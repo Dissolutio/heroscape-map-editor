@@ -1,0 +1,83 @@
+MODEL SOURCES (for ASSETS.md and the licenses and credits cleanup)
+
+Every 3D model file the app ships, all in public/. Fill in "Source:" for each
+(for example: Renegade, Virtualscape, John, other + who).
+
+The graphics tiers (low, medium, high) don't load different model files. They
+only change materials and textures, palm frond cutouts, and how land is drawn.
+So each model is listed once.
+
+LAND
+- subterrain_1.glb       land tile body, 1-hex        Source:
+- subterrain_2.glb       land tile body, 2-hex        Source:
+- subterrain_3.glb       land tile body, 3-hex        Source:
+- subterrain_4.glb       land tile body, 4-hex        Source:
+- subterrain_5.glb       land tile body, 5-hex        Source:
+- subterrain_6.glb       land tile body, 6-hex        Source:
+- subterrain_6B.glb      land tile body, 6-hex (B)    Source:
+- subterrain_7.glb       land tile body, 7-hex        Source:
+- subterrain_7B.glb      land tile body, 7-hex (B)    Source:
+- subterrain_9.glb       land tile body, 9-hex        Source:
+- subterrain_24.glb      land tile body, 24-hex       Source:
+
+TREES, JUNGLE, SHROUDSHROOMS
+- forgotten-forest-tree-textured.glb        forest tree               Source:
+- forgotten-forest-tree-low-poly-colored.glb  snow evergreen tree     Source:
+- big-tree-415-textured.glb                 big tree (415)            Source:
+- laur-jungle.glb                           Ticalla palm and brush    Source:
+- shroudshroom7.glb                         shroudshroom 7            Source:
+- shroudshroom10.glb                        shroudshroom 10           Source:
+- shroudshroom13_2.glb                      shroudshroom 13           Source:
+
+OUTCROPS, RUINS, HIVE
+- uncolored-decimated-glacier-outcrop-1.glb  outcrop 1                Source:
+- uncolored-decimated-glacier-outcrop-3.glb  outcrop 3                Source:
+- uncolored-decimated-glacier-outcrop-4.glb  outcrop 4                Source:
+- uncolored-decimated-glacier-outcrop-6.glb  outcrop 6                Source:
+- ruins2-textured.glb                        ruins 2                  Source:
+- ruins3-textured.glb                        ruins 3                  Source:
+- marvel-ruin-6-textured.glb                 Marvel ruin              Source:
+- marro-hive-6-textured.glb                  Marro hive               Source:
+
+RUINS AT LAUR'S EDGE
+- laur-pillar-from-hs-blendfile.glb           square pillar            Source:
+- laur-triangle-pillar-from-hs-blendfile.glb  triangle pillar          Source:
+- laurwall-short-from-hs-models-blendfile.glb short wall               Source:
+- laurwall-long_v2.glb                        long wall                Source:
+- laurwall-long-arch_v2.glb                   long arch                Source:
+- laurwall-ruin-from-hs-models-blendfile.glb  wall ruin                Source:
+
+CASTLE / FORTRESS (Virtualscape-converted, drawn on screen)
+- vs-castle-base.glb          castle bases                             Source:
+- vs-castle-wall.glb          castle walls                             Source:
+- vs-fortress-arch.glb        castle arch                              Source:
+- vs-fortress-door.glb        castle arch door                         Source:
+- vs-fortress-ladder.glb      fortress ladder                          Source:
+- vs-fortress-battlement.glb  battlement                               Source:
+- vs-fortress-banner.glb      banner (not a piece yet)                 Source:
+
+CASTLE, OLD MODELS (still shipped; not drawn, only used as invisible
+click targets on wall and arch tops)
+- adjustable-castle-walls.glb   old castle walls and bases             Source:
+- castle-arch-handmade.glb      old castle arch                        Source:
+
+OTHER PIECES
+- road-wall-textured.glb   road wall                                   Source:
+- FortifiedWall.glb        fortified wall                              Source:
+- cannon.glb               cannon                                      Source:
+- glyph-with-logo.glb      glyph                                       Source:
+- ship-bow_v3.glb          ship bow                                    Source:
+- ship-wall_v2.glb         ship wall                                   Source:
+- rope-ladder_v2.glb       rope ladder                                 Source:
+- pylon2.glb               pylon 2 (void and pylons)                   Source:
+- pylon3.glb               pylon 3 (void and pylons)                   Source:
+- deflector-shield.glb     deflector shield (void and pylons)          Source:
+
+NOT MODELS, BUT ALSO NEED A SOURCE
+- textures/caps-diffuse.png, caps-diffuse-pbr.png, caps-normal.png,
+  caps-orm.png             land tile tops                              Source:
+- textures/sides-diffuse.png, sides-normal.png, sides-orm.png
+                           land tile sides                             Source:
+- textures/void-mat.webp   void mat                                    Source:
+- fonts/ProximaNovaCondensedBlack.otf  commercial font                 Source:
+- fonts/Inter* (3 files)   Inter, OFL license                          Source:
