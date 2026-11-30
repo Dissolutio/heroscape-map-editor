@@ -10,6 +10,9 @@ One bullet per item, 80 characters or less. Same text as the Project doc
 
 ## Next
 
+- 👤 Licenses and credits: ASSETS.md, README, fonts (licensing plan doc)
+- 👤 Ask Renegade for their model terms in writing (blocks ASSETS.md)
+- After next promotion: check /format/version.json and its docsUrl
 - 👤 Ask Caps if he wants a Virtualscape compatibility doc
 - Fortress Banner piece: 7 tall, on a battlement (GLB from Virtualscape ready)
 - ❓ Confirm cells for obstacles still marked "full hex" (list in #404)
@@ -21,7 +24,7 @@ One bullet per item, 80 characters or less. Same text as the Project doc
 - Virtualscape-style color option
 - Edges and nodes step 5: 3D picking and previews on edges
 - Edges and nodes step 6: SVG and PDF geometry on edges
-- Edges and nodes step 7: occupancy and saving on edges
+- Edges and nodes step 7: occupancy and saving on edges (formatVersion?)
 - ❓ Snow trees texture plan (no Virtualscape model)
 - 👤 Laur Ruin 1 redo
 
