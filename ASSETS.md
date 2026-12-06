@@ -30,8 +30,9 @@ Only decimated versions are hosted, never Renegade's full-detail files.
 [SkyWalls (for Heroscape) Thickened](https://www.thingiverse.com/thing:6732242)
 by [SkyWhaIe](https://www.thingiverse.com/SkyWhaIe/designs), licensed under
 Creative Commons Attribution-NonCommercial-ShareAlike (version as stated on
-each Thingiverse page). Hexoscape's changes to these models are shared under
-the same license. Not CC0; no commercial use.
+each Thingiverse page). SkyWhaIe confirmed Hexoscape may keep using them
+(2026-12-06). Hexoscape's changes to these models are shared under the same
+license. Not CC0; no commercial use.
 
 - `laur-pillar-from-hs-blendfile.glb`,
   `laur-triangle-pillar-from-hs-blendfile.glb`: the pillar top is from
@@ -74,8 +75,9 @@ Not CC0. Don't use them in anything sold or paid for, and credit VirtualScape.
 `public/textures/caps-*.png` and `public/textures/sides-*.png`: diffuse
 textures from VirtualScape (terms above), some upgraded by superfrog
 (Superfrog Tiles; HeroScape community member); the normal, ORM and PBR maps were made by John with Materialize
-(Bounding Box Software), GIMP and ImageMagick. Not CC0; terms being confirmed
-with superfrog.
+(Bounding Box Software), GIMP and ImageMagick. superfrog gave permission to
+use his textures in Hexoscape (2026-12-06). Not CC0; ask superfrog before
+reusing his textures elsewhere.
 
 ## Void and Pylons: provided by LeafIt for Hexoscape
 
