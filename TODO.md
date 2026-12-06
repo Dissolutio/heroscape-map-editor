@@ -5,7 +5,8 @@ One bullet per item, 80 characters or less. Same text as the Project doc
 
 ## In progress
 
-- 👤 Licenses (top priority): fill in docs/model-sources.txt, then ASSETS.md
+- 👤 Licenses (top priority): ask Virtualscape, VC, superfrog for terms
+- 👤 Ask SkyWhaIe if Hexoscape may use the SkyWalls models (CC BY-NC-SA)
 - 👤 Ask Renegade: may other fan apps use their models? (default: no)
 - Dependabot #490: update Cargo.lock to tauri 2.13 first, then merge
 - 👤 Smoke-test the Windows desktop app on the next release
