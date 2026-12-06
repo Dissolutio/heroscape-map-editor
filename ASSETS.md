@@ -77,10 +77,10 @@ textures from VirtualScape (terms above), some upgraded by superfrog
 (Bounding Box Software), GIMP and ImageMagick. Not CC0; terms being confirmed
 with superfrog.
 
-## Valhalla Council (VC) community: provided by LeafIt for Hexoscape
+## Void and Pylons: provided by LeafIt for Hexoscape
 
-The Void and Pylons custom terrain set. LeafIt (VC community) provided the
-model files and asked for them to be added to Hexoscape. Not CC0; ask LeafIt
+A community custom terrain set. LeafIt provided the model files and asked for
+them to be added to Hexoscape (full credit wording to come from LeafIt). Not CC0; ask LeafIt
 before reusing them elsewhere.
 
 - `pylon2.glb`, `pylon3.glb`, `deflector-shield.glb`: decimated and
