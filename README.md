@@ -172,7 +172,7 @@ public domain under the [CC0 1.0 Universal](./LICENSE) waiver. Refer to the
 license for its terms and limitations.
 
 **Third-party assets are not CC0.** Models, textures, fonts and maps from
-Renegade Game Studios, Virtualscape, Thingiverse creators, the Valhalla Council
+Renegade Game Studios, VirtualScape, Thingiverse creators, the Valhalla Council
 community and others keep their own terms, listed in [ASSETS.md](./ASSETS.md).
 Check it before reusing any file from `public/` or `assets-src/`.
 

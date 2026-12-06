@@ -53,11 +53,13 @@ By [Arthur Schlauch (aschlauch)](https://www.thingiverse.com/aschlauch/designs).
   Creative Commons Attribution (CC BY). Decimated and adjusted. Credit
   aschlauch when reusing.
 
-## Virtualscape: terms not yet confirmed
+## VirtualScape: free to share, no commercial use
 
-Converted from Virtualscape's terrain data. Not CC0. Terms are being
-confirmed with the Virtualscape maintainers; until then, don't reuse these
-outside Hexoscape.
+Converted from the terrain models in the original VirtualScape (release 1.070,
+2009) by Didier (virtualscape@free.fr), not from later re-releases.
+VirtualScape's terms: it may be used and distributed freely, but no one may
+earn money with it. Hexoscape is free and earns nothing from these models.
+Not CC0. Don't use them in anything sold or paid for, and credit VirtualScape.
 
 - `vs-castle-base.glb`, `vs-castle-wall.glb`, `vs-fortress-arch.glb`,
   `vs-fortress-door.glb`, `vs-fortress-ladder.glb`,
@@ -67,20 +69,22 @@ outside Hexoscape.
   `marvel-ruin-6-textured.glb`, `marro-hive-6-textured.glb`
 - `road-wall-textured.glb`
 
-## Land textures: Virtualscape, superfrog and John
+## Land textures: VirtualScape, superfrog and John
 
 `public/textures/caps-*.png` and `public/textures/sides-*.png`: diffuse
-textures from Virtualscape, some upgraded by superfrog (HeroScape community
-member); the normal, ORM and PBR maps were made by John with Materialize
+textures from VirtualScape (terms above), some upgraded by superfrog
+(Superfrog Tiles; HeroScape community member); the normal, ORM and PBR maps were made by John with Materialize
 (Bounding Box Software), GIMP and ImageMagick. Not CC0; terms being confirmed
-with Virtualscape and superfrog.
+with superfrog.
 
-## Valhalla Council (VC) community: terms not yet confirmed
+## Valhalla Council (VC) community: provided by LeafIt for Hexoscape
 
-The Void and Pylons custom terrain set. Not CC0; terms being confirmed.
+The Void and Pylons custom terrain set. LeafIt (VC community) provided the
+model files and asked for them to be added to Hexoscape. Not CC0; ask LeafIt
+before reusing them elsewhere.
 
-- `pylon2.glb`, `pylon3.glb`, `deflector-shield.glb`: from VC community model
-  files, decimated and adjusted.
+- `pylon2.glb`, `pylon3.glb`, `deflector-shield.glb`: decimated and
+  adjusted.
 - `textures/void-mat.webp` and `assets-src/void-and-pylons/printable-void-terrain-mats.pdf`
 - `assets-src/void-and-pylons/map-pylon-2-way.svg`, `map-pylon-3-way.svg`
 
@@ -118,7 +122,8 @@ Made by John (Dissolutio) for Hexoscape, dedicated to the public domain under
   `laurwall-ruin-from-hs-models-blendfile.glb`
 - `adjustable-castle-walls.glb`, `castle-arch-handmade.glb` (old castle
   models, kept as click targets)
-- `glyph-with-logo.glb` (any HeroScape logo on it remains Hasbro's trademark)
+- `glyph-with-logo.glb`. The model is CC0; the HeroScape logo on it is
+  Hasbro's trademark.
 - The source code, tests, generated data and other example maps in
   `public/json-maps/`.
 
