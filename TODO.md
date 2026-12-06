@@ -5,13 +5,14 @@ One bullet per item, 80 characters or less. Same text as the Project doc
 
 ## In progress
 
+- 👤 Licenses (top priority): fill in docs/model-sources.txt, then ASSETS.md
+- 👤 Ask Renegade: may other fan apps use their models? (default: no)
+- Dependabot #490: update Cargo.lock to tauri 2.13 first, then merge
 - 👤 Smoke-test the Windows desktop app on the next release
 - Sentry: confirm the next web error reports the right release (#463)
 
 ## Next
 
-- 👤 Licenses: fill in docs/model-sources.txt, then ASSETS.md, README, fonts
-- 👤 Ask Renegade: may other fan apps use their models? (default: no)
 - After next promotion: check /format/version.json and its docsUrl
 - 👤 Ask Caps if he wants a Virtualscape compatibility doc
 - Fortress Banner piece: 7 tall, on a battlement (GLB from Virtualscape ready)
