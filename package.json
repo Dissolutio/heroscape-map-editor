@@ -10,6 +10,7 @@
     "build": "tsc -b && node --max-old-space-size=4096 node_modules/vite/bin/vite.js build",
     "textures:pack": "node scripts/pack-textures.mjs",
     "textures:check": "node scripts/pack-textures.mjs --check",
+    "models:fingerprints": "node scripts/glb-fingerprints.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

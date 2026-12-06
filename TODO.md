@@ -5,13 +5,14 @@ One bullet per item, 80 characters or less. Same text as the Project doc
 
 ## In progress
 
+- 👤 Licenses (top priority): fill in docs/model-sources.txt, then ASSETS.md
+- 👤 Ask Renegade: may other fan apps use their models? (default: no)
+- Dependabot #490: update Cargo.lock to tauri 2.13 first, then merge
 - 👤 Smoke-test the Windows desktop app on the next release
 - Sentry: confirm the next web error reports the right release (#463)
 
 ## Next
 
-- 👤 Licenses and credits: ASSETS.md, README, fonts (licensing plan doc)
-- 👤 Ask Renegade for their model terms in writing (blocks ASSETS.md)
 - After next promotion: check /format/version.json and its docsUrl
 - 👤 Ask Caps if he wants a Virtualscape compatibility doc
 - Fortress Banner piece: 7 tall, on a battlement (GLB from Virtualscape ready)
@@ -27,6 +28,7 @@ One bullet per item, 80 characters or less. Same text as the Project doc
 - Edges and nodes step 7: occupancy and saving on edges (formatVersion?)
 - ❓ Snow trees texture plan (no Virtualscape model)
 - 👤 Laur Ruin 1 redo
+- Link previews: edge function shows the map name from share links
 
 ## Upgrades (Dependabot skips these on purpose)
 
@@ -50,8 +52,16 @@ One bullet per item, 80 characters or less. Same text as the Project doc
 - Inventory hints in the pen selector
 - Conflict lens (heat map of problem pieces)
 - Command palette, help, tutorial, About
-- Homepage: Gallery, New map, Load, About, Desktop downloads
+- Homepage: New map, Continue last map, Gallery, Settings (with accounts)
 - Database: accounts, saved maps, short share links, browse by terrain
+- ❓ Backend: Supabase free tier? (pauses when idle, no backups, 5 GB egress)
+- Stay on Vite (no Next.js): Tauri needs a static build; edge functions do SEO
+- Maps in Postgres, thumbnails in storage; nightly backup of saved maps
+- Map search fields worked out at save (sets, levels, start zones, lava)
+- Desktop app sign-in (browser login that hands back to the app)
+- Gallery: privacy policy, upload terms, report button, official map credits
+- Link preview images for saved gallery maps (from their thumbnails)
+- MCP map search for AI assistants (after the Gallery ships)
 - Collection in the database; tournament view with TOTK kits
 - Shareable map image URL
 - 2D builder: zoom, select, rotate, convert
