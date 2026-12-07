@@ -167,6 +167,14 @@ the implementation and registration tests.
 
 ## License
 
-This project is dedicated to the public domain under the
-[CC0 1.0 Universal](./LICENSE) waiver. Refer to the license for its terms and
-limitations.
+Hexoscape's code and the assets Hexoscape made itself are dedicated to the
+public domain under the [CC0 1.0 Universal](./LICENSE) waiver. Refer to the
+license for its terms and limitations.
+
+**Third-party assets are not CC0.** Models, textures, fonts and maps from
+Renegade Game Studios, VirtualScape, Thingiverse creators, HeroScape community
+members and others keep their own terms, listed in [ASSETS.md](./ASSETS.md).
+Check it before reusing any file from `public/` or `assets-src/`.
+
+HeroScape is a trademark of Hasbro, licensed to Renegade Game Studios.
+Hexoscape is a fan-made map editor, not affiliated with or endorsed by Hasbro.
