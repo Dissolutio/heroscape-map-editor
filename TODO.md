@@ -5,8 +5,10 @@ One bullet per item, 80 characters or less. Same text as the Project doc
 
 ## In progress
 
-- 👤 Licenses: LeafIt's credit wording; optional email to VirtualScape
-- 👤 Ask Renegade: may other fan apps use their models? (default: no)
+- 👤 Level logo font: Sofia Sans Condensed; SVG option writes Proxima Nova text
+- Licenses: waiting on LeafIt (credit wording) and Didier (VirtualScape)
+- Renegade producer: may other fan apps use their models? (asked Dec 7)
+- 👤 Tell Ryan what Project Hexagon may reuse (per ASSETS.md)
 - 👤 Smoke-test the Windows desktop app on the next release
 - Sentry: confirm the next web error reports the right release (#463)
 
@@ -17,7 +19,6 @@ One bullet per item, 80 characters or less. Same text as the Project doc
 - Fortress Banner piece: 7 tall, on a battlement (GLB from Virtualscape ready)
 - ❓ Confirm cells for obstacles still marked "full hex" (list in #404)
 - 👤 Check Ruins 2/3 cells with `?cells=1` (some may be 1 level off)
-- Level logo font: Sofia Sans Condensed; SVG option writes Proxima Nova text
 - ❓ SVG key "Notice centers" wording, maybe "Size and border color"
 - OHS picture preset: see-through jungle leaves, quiet glyphs, no table
 - SVG: classic shapes that don't scale well (Marvel ruin)
