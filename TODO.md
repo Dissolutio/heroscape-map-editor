@@ -18,7 +18,7 @@ One bullet per item, 80 characters or less. Same text as the Project doc
 - Fortress Banner piece: 7 tall, on a battlement (GLB from Virtualscape ready)
 - ❓ Confirm cells for obstacles still marked "full hex" (list in #404)
 - 👤 Check Ruins 2/3 cells with `?cells=1` (some may be 1 level off)
-- ❓ Piece key font: Proxima Nova license, or free Sofia Sans Condensed
+- Level logo font: Sofia Sans Condensed; SVG option writes Proxima Nova text
 - ❓ SVG key "Notice centers" wording, maybe "Size and border color"
 - OHS picture preset: see-through jungle leaves, quiet glyphs, no table
 - SVG: classic shapes that don't scale well (Marvel ruin)

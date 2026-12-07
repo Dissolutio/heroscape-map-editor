@@ -108,7 +108,9 @@ The unit data snapshot (`scripts/sync-units.mjs`) comes from
   Project Authors, SIL Open Font License 1.1 (`public/fonts/Inter-OFL.txt`).
 - `public/fonts/ProximaNovaCondensedBlack.otf`: Proxima Nova by Mark Simonson
   Studio, a commercial font licensed to Renegade Game Studios. Not CC0, not
-  for reuse. Being replaced or properly licensed (see the TODO).
+  for reuse. Being replaced by Sofia Sans Condensed (OFL), as agreed with
+  Renegade on 2026-12-07; the SVG export will be able to name Proxima Nova as
+  live text for Renegade's designers, without Hexoscape shipping the font.
 
 ## Hexoscape's own work: CC0
 
