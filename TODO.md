@@ -7,7 +7,6 @@ One bullet per item, 80 characters or less. Same text as the Project doc
 
 - 👤 Licenses: LeafIt's credit wording; optional email to VirtualScape
 - 👤 Ask Renegade: may other fan apps use their models? (default: no)
-- Dependabot #490: update Cargo.lock to tauri 2.13 first, then merge
 - 👤 Smoke-test the Windows desktop app on the next release
 - Sentry: confirm the next web error reports the right release (#463)
 
