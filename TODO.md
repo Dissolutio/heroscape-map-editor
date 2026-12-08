@@ -5,6 +5,7 @@ One bullet per item, 80 characters or less. Same text as the Project doc
 
 ## In progress
 
+- 👤 Send Renegade the Proxima Nova guide (docx)
 - Licenses: waiting on LeafIt (credit wording) and Didier (VirtualScape)
 - Renegade producer: may other fan apps use their models? (asked Dec 7)
 - 👤 Tell Ryan what Project Hexagon may reuse (per ASSETS.md)
