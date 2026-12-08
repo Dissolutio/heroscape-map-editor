@@ -34,7 +34,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: lts/*
 
@@ -49,7 +49,13 @@ jobs:
 
   build-and-release:
     needs: version
-    if: needs.version.outputs.skip != 'true' && inputs.dry_run != true
+    # Only main or a v* tag may publish, and only after the owner approves the
+    # run in the release environment, which holds the signing and Sentry
+    # secrets. A merge to main alone never publishes an auto-update.
+    if: >-
+      needs.version.outputs.skip != 'true' && inputs.dry_run != true &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    environment: release
     strategy:
       matrix:
         include:
@@ -67,7 +73,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: lts/*
           cache: "npm"

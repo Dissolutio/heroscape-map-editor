@@ -130,6 +130,16 @@ authoritative when behavior changes.
 - [ ] For non-land or special GLB pieces, add the asset under `public/`, wire
       dispatch in [`src/world/MapBoardPiece3D.tsx`](../src/world/MapBoardPiece3D.tsx),
       and update previews, picking and pointer forwarding.
+- [ ] **Record the model's source and license in `ASSETS.md`** (who made it,
+      what you changed, its license or permission). Third-party files are not
+      CC0.
+- [ ] **Never replace a model under its old file name.** Browsers cache `.glb`
+      files for a year by name (`public/_headers`), so returning users would
+      keep the old model. Give the new file a new name (for example add `_v2`),
+      update the code that loads it, and delete the old file. After adding,
+      renaming or removing models, run `npm run models:fingerprints`; the
+      `glb-fingerprints` test fails if a model's contents change under the same
+      name.
 - [ ] Apply object transforms in Blender before export when the component uses
       mesh geometry directly. Preserve names consumed by the component; pylon
       beams are identified by `beam` in the mesh or material name.

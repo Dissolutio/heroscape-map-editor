@@ -337,7 +337,7 @@ const PdfLevelChunkHeading = ({
             ? LEVEL_LOGO_OVERLAY_LAYER_PDF_LINE_HEIGHT
             : NO_LEVEL_LOGO_OVERLAY_LAYER_PDF_LINE_HEIGHT,
           fontFamily: isShowPdfLevelLogo
-            ? 'Proxima Nova Condensed Black'
+            ? 'Sofia Sans Condensed Black'
             : undefined,
         }}
       >

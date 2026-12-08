@@ -12,10 +12,12 @@ export async function renderSvgExportPage({
   viewingLevel,
   legendOnly = false,
   logoLevel,
+  levelLogoAsLiveText = false,
 }: {
   viewingLevel?: number
   legendOnly?: boolean
   logoLevel?: number
+  levelLogoAsLiveText?: boolean
 }) {
   const [{ default: SvgMapDisplay }, { createRoot }, { flushSync }] =
     await Promise.all([
@@ -48,7 +50,9 @@ export async function renderSvgExportPage({
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
     const svg = container.querySelector('svg')
     if (!svg) throw new Error('Could not render the SVG export page')
-    return await serializeSvgWithEmbeddedFont(svg, logoLevel)
+    return await serializeSvgWithEmbeddedFont(svg, logoLevel, {
+      levelLogoAsLiveText,
+    })
   } finally {
     flushSync(() => root.unmount())
     container.remove()

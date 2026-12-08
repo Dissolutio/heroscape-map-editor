@@ -49,6 +49,7 @@ export type SettingsValues = {
   isShowPdfLadderOverlay: boolean
   is2DOverlayLevelEnabled: boolean
   isShow2DExportLevelLogo: boolean
+  isShow2DExportLevelLogoLiveText: boolean
   isShow2DExportTileLetters: boolean
   isShow2DExportBuriedMarks: boolean
   lastPenMode: string
@@ -92,6 +93,7 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   isShowPdfLadderOverlay: false,
   is2DOverlayLevelEnabled: true,
   isShow2DExportLevelLogo: true,
+  isShow2DExportLevelLogoLiveText: false,
   isShow2DExportTileLetters: true,
   isShow2DExportBuriedMarks: false,
   lastPenMode: 'g',
@@ -197,6 +199,7 @@ const validSettingValue = (
       'isShowPdfLadderOverlay',
       'is2DOverlayLevelEnabled',
       'isShow2DExportLevelLogo',
+      'isShow2DExportLevelLogoLiveText',
       'isShow2DExportTileLetters',
       'isShow2DExportBuriedMarks',
     ].includes(key)

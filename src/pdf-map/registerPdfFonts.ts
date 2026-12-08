@@ -22,10 +22,10 @@ export function registerPdfFonts() {
     ],
   })
   Font.register({
-    family: 'Proxima Nova Condensed Black',
+    family: 'Sofia Sans Condensed Black',
     fonts: [
       {
-        src: 'fonts/ProximaNovaCondensedBlack.otf',
+        src: 'fonts/SofiaSansCondensed-Black.ttf',
       },
     ],
   })

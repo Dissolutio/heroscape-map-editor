@@ -58,6 +58,7 @@ describe('settings persistence', () => {
   it('uses defaults when no settings are stored', () => {
     expect(loadSettings()).toEqual(SETTINGS_DEFAULTS)
     expect(SETTINGS_DEFAULTS).toMatchObject({
+      isShow2DExportLevelLogoLiveText: false,
       genericSolidCapColor: '#e63cc8',
       genericSolidSideColor: '#a01e8c',
       genericFluidCapColor: '#ff96e6',
@@ -91,6 +92,7 @@ describe('settings persistence', () => {
       isShowPdfBuriedMarks: true,
       isShowPdfPieceLegend: true,
       isShow2DExportBuriedMarks: true,
+      isShow2DExportLevelLogoLiveText: true,
       lightPositions: { key: [1, 2, 3] as [number, number, number] },
       genericSolidCapColor: '#123456',
       genericSolidSideColor: '#234567',
@@ -118,6 +120,7 @@ describe('settings persistence', () => {
         isShowPdfBuriedMarks: true,
         isShowPdfPieceLegend: true,
         isShow2DExportBuriedMarks: true,
+        isShow2DExportLevelLogoLiveText: true,
         lightPositions: { key: [1, 2, 3] },
         genericSolidCapColor: '#123456',
         genericSolidSideColor: '#234567',
