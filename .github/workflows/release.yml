@@ -49,7 +49,13 @@ jobs:
 
   build-and-release:
     needs: version
-    if: needs.version.outputs.skip != 'true' && inputs.dry_run != true
+    # Only main or a v* tag may publish, and only after the owner approves the
+    # run in the release environment, which holds the signing and Sentry
+    # secrets. A merge to main alone never publishes an auto-update.
+    if: >-
+      needs.version.outputs.skip != 'true' && inputs.dry_run != true &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    environment: release
     strategy:
       matrix:
         include:
