@@ -743,11 +743,14 @@ const getLogoTextFill = (
   },
 })
 
+// Live designer text is drawn like the traced version: a white copy grown by
+// a round-joined stroke underneath, then the purple letters on top. Two copies
+// instead of paint-order, which Illustrator and other editors may ignore.
 const getLiveLogoTextElement = (
   text: string,
   baselineY: number,
   fontSize: number,
-  strokeWidth: number,
+  layer: { fill: string; strokeWidth?: number },
 ): LevelLogoTextElement => ({
   tagName: 'text',
   textContent: text,
@@ -758,11 +761,14 @@ const getLiveLogoTextElement = (
     'font-family': LEVEL_LOGO_LIVE_TEXT_FONT_FAMILY,
     'font-size': String(fontSize),
     'font-weight': '900',
-    fill: LEVEL_LOGO_TEXT_FILL,
-    stroke: LEVEL_LOGO_TEXT_STROKE,
-    'stroke-width': String(strokeWidth),
-    'stroke-linejoin': 'round',
-    'paint-order': 'stroke',
+    fill: layer.fill,
+    ...(layer.strokeWidth
+      ? {
+          stroke: layer.fill,
+          'stroke-width': String(layer.strokeWidth),
+          'stroke-linejoin': 'round',
+        }
+      : {}),
   },
 })
 
@@ -771,18 +777,36 @@ export async function getLevelLogoTextElements(
   levelLogoAsLiveText = false,
 ): Promise<LevelLogoTextElement[]> {
   if (levelLogoAsLiveText) {
+    const number = formatLevelNumber(level)
+    const outline = (strokeWidth: number) => ({
+      fill: LEVEL_LOGO_TEXT_STROKE,
+      strokeWidth,
+    })
+    const letters = { fill: LEVEL_LOGO_TEXT_FILL }
     return [
       getLiveLogoTextElement(
         'LEVEL',
         LEVEL_LOGO_LABEL_BASELINE_Y,
         LEVEL_LOGO_LABEL_FONT_SIZE,
-        LEVEL_LOGO_LABEL_STROKE_WIDTH,
+        outline(LEVEL_LOGO_LABEL_STROKE_WIDTH),
       ),
       getLiveLogoTextElement(
-        formatLevelNumber(level),
+        number,
         LEVEL_LOGO_NUMBER_BASELINE_Y,
         LEVEL_LOGO_NUMBER_FONT_SIZE,
-        LEVEL_LOGO_NUMBER_STROKE_WIDTH,
+        outline(LEVEL_LOGO_NUMBER_STROKE_WIDTH),
+      ),
+      getLiveLogoTextElement(
+        'LEVEL',
+        LEVEL_LOGO_LABEL_BASELINE_Y,
+        LEVEL_LOGO_LABEL_FONT_SIZE,
+        letters,
+      ),
+      getLiveLogoTextElement(
+        number,
+        LEVEL_LOGO_NUMBER_BASELINE_Y,
+        LEVEL_LOGO_NUMBER_FONT_SIZE,
+        letters,
       ),
     ]
   }

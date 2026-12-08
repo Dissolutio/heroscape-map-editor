@@ -1266,6 +1266,7 @@ const SVGPreferencesSwitchForm = () => {
             />
           }
           label="Level logo as live Proxima Nova text (for designers who have the font)"
+          title="For designers with Proxima Nova installed. In Illustrator, select all, then Type > Create Outlines and Object > Expand Appearance, so the logo scales cleanly."
         />
         <FormControlLabel
           control={

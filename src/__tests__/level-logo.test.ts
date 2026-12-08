@@ -73,33 +73,47 @@ describe('level logo SVG text', () => {
     expect(elements[4].attributes.fill).toBe('#3A2665')
   })
 
-  it('uses outlined live designer text when requested', async () => {
+  it('draws live text as a white copy under the letters', async () => {
     const elements = await getLevelLogoTextElements(1.5, true)
+    const fontFamily =
+      "'Proxima Nova Condensed', 'ProximaNovaCond-Black', 'Proxima Nova Cn Bl', 'Proxima Nova', 'Sofia Sans Condensed', sans-serif"
 
-    expect(elements.map((element) => element.tagName)).toEqual(['text', 'text'])
+    const attribute = (name: string) =>
+      elements.map((element) => element.attributes[name])
+
+    expect(elements.map((element) => element.tagName)).toEqual([
+      'text',
+      'text',
+      'text',
+      'text',
+    ])
     expect(elements.map((element) => element.textContent)).toEqual([
       'LEVEL',
       '1.5',
+      'LEVEL',
+      '1.5',
     ])
-    expect(elements[0].attributes).toMatchObject({
-      'font-family':
-        "'Proxima Nova Condensed', 'ProximaNovaCond-Black', 'Proxima Nova Cn Bl', 'Proxima Nova', 'Sofia Sans Condensed', sans-serif",
-      'font-size': '10',
-      'font-weight': '900',
-      x: String(LEVEL_LOGO_WIDTH / 2),
-      y: '8',
-      stroke: '#ffffff',
-      'paint-order': 'stroke',
-    })
-    expect(elements[1].attributes).toMatchObject({
-      'font-family':
-        "'Proxima Nova Condensed', 'ProximaNovaCond-Black', 'Proxima Nova Cn Bl', 'Proxima Nova', 'Sofia Sans Condensed', sans-serif",
-      'font-size': '12',
-      'font-weight': '900',
-      x: String(LEVEL_LOGO_WIDTH / 2),
-      y: '17.5',
-      'paint-order': 'stroke',
-      stroke: '#ffffff',
-    })
+    for (const element of elements) {
+      expect(element.attributes['font-family']).toBe(fontFamily)
+      expect(element.attributes['font-weight']).toBe('900')
+      expect(element.attributes.x).toBe(String(LEVEL_LOGO_WIDTH / 2))
+      expect(element.attributes).not.toHaveProperty('paint-order')
+    }
+    expect(attribute('font-size')).toEqual(['10', '12', '10', '12'])
+    expect(attribute('y')).toEqual(['8', '17.5', '8', '17.5'])
+    // the outline copies come first, white, grown by a round-joined stroke
+    for (const outline of elements.slice(0, 2)) {
+      expect(outline.attributes).toMatchObject({
+        fill: '#ffffff',
+        stroke: '#ffffff',
+        'stroke-width': '1.2',
+        'stroke-linejoin': 'round',
+      })
+    }
+    // the letters on top are purple and have no stroke
+    for (const letters of elements.slice(2)) {
+      expect(letters.attributes.fill).toBe('#3A2665')
+      expect(letters.attributes).not.toHaveProperty('stroke')
+    }
   })
 })
