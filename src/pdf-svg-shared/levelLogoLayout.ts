@@ -23,6 +23,8 @@ export const LEVEL_LOGO_TEXT_FILL = '#3A2665'
 export const LEVEL_LOGO_TEXT_STROKE = '#ffffff'
 export const LEVEL_LOGO_LABEL_STROKE_WIDTH = 1.2
 export const LEVEL_LOGO_NUMBER_STROKE_WIDTH = 1.2
+export const LEVEL_LOGO_LABEL_FONT_SIZE = 10
+export const LEVEL_LOGO_NUMBER_FONT_SIZE = 12
 
 export const LEVEL_LOGO_LABEL_BASELINE_Y = 8
 export const LEVEL_LOGO_LABEL_X =

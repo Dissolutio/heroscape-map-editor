@@ -36,6 +36,9 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
   const isShow2DExportLevelLogo = useBoundStore(
     (s) => s.isShow2DExportLevelLogo,
   )
+  const isShow2DExportLevelLogoLiveText = useBoundStore(
+    (s) => s.isShow2DExportLevelLogoLiveText,
+  )
   const mapPortraitBase64 = hexMap?.mapPortraitBase64 ?? ''
   const toggleIsNewMapDialogOpen = useBoundStore(
     (state) => state.toggleIsNewMapDialogOpen,
@@ -79,6 +82,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
         isShow2DExportLevelLogo && !isLegendLevel && !isOverlayLevel
           ? viewingLevel
           : undefined,
+        { levelLogoAsLiveText: isShow2DExportLevelLogoLiveText },
       )
       downloadSvgString(
         isLegendLevel
@@ -116,6 +120,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
         content: await renderSvgExportPage({
           viewingLevel: level,
           logoLevel: isShow2DExportLevelLogo ? level : undefined,
+          levelLogoAsLiveText: isShow2DExportLevelLogoLiveText,
         }),
       })
     }

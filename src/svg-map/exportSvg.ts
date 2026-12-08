@@ -1,14 +1,17 @@
 import {
   LEVEL_LOGO_ASPECT_RATIO,
   LEVEL_LOGO_LABEL_BASELINE_Y,
-  LEVEL_LOGO_LABEL_STROKE_WIDTH,
+  LEVEL_LOGO_LABEL_FONT_SIZE,
   LEVEL_LOGO_LABEL_X,
+  LEVEL_LOGO_LABEL_STROKE_WIDTH,
   LEVEL_LOGO_NUMBER_BASELINE_Y,
+  LEVEL_LOGO_NUMBER_FONT_SIZE,
   LEVEL_LOGO_NUMBER_STROKE_WIDTH,
   LEVEL_LOGO_TEXT_BLOCK_HEIGHT,
   LEVEL_LOGO_TEXT_FILL,
   LEVEL_LOGO_TEXT_STROKE,
   LEVEL_LOGO_WIDTH,
+  formatLevelNumber,
   getLevelNumberDigits,
 } from '../pdf-svg-shared/levelLogoLayout'
 import { levelLogoShapes } from '../pdf-svg-shared/levelLogoShapes'
@@ -16,6 +19,8 @@ import { LEVEL_LOGO_LABEL_PATH } from '../pdf-svg-shared/levelLogoTextPaths'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const INTER_FONT_FILE_PATH = '/fonts/Inter_18pt-Bold.ttf'
+const LEVEL_LOGO_LIVE_TEXT_FONT_FAMILY =
+  "'Proxima Nova Condensed', 'Proxima Nova', 'Sofia Sans Condensed', sans-serif"
 /** Level logo occupies this fraction of the exported map's width. */
 const LEVEL_LOGO_WIDTH_RATIO = 0.2
 
@@ -696,35 +701,109 @@ async function replaceTextNodesWithPaths(
   }
 }
 
-function appendLogoTextPath(
-  group: SVGGElement,
-  pathData: string,
-  transform: string | null,
-  fill: string,
-) {
-  const pathNode = document.createElementNS(SVG_NS, 'path')
-  pathNode.setAttribute('d', pathData)
-  if (transform) {
-    pathNode.setAttribute('transform', transform)
-  }
-  pathNode.setAttribute('fill', fill)
-  group.appendChild(pathNode)
+type LevelLogoTextElement = {
+  tagName: 'path' | 'text'
+  attributes: Record<string, string>
+  textContent?: string
 }
 
-async function appendLogoTextOutline(
-  group: SVGGElement,
+async function getLogoTextOutline(
   pathData: string,
   transform: string,
   radius: number,
-) {
+): Promise<LevelLogoTextElement> {
   const outlinePathData = await getOutlinePathData(pathData, radius)
-  // fall back to the plain glyph (no outline) if clipper-lib failed to load
-  appendLogoTextPath(
-    group,
-    outlinePathData ?? pathData,
+  return {
+    tagName: 'path',
+    attributes: {
+      d: outlinePathData ?? pathData,
+      transform,
+      fill: LEVEL_LOGO_TEXT_STROKE,
+    },
+  }
+}
+
+const getLogoTextFill = (
+  pathData: string,
+  transform: string,
+): LevelLogoTextElement => ({
+  tagName: 'path',
+  attributes: {
+    d: pathData,
     transform,
-    LEVEL_LOGO_TEXT_STROKE,
-  )
+    fill: LEVEL_LOGO_TEXT_FILL,
+  },
+})
+
+const getLiveLogoTextElement = (
+  text: string,
+  baselineY: number,
+  fontSize: number,
+  strokeWidth: number,
+): LevelLogoTextElement => ({
+  tagName: 'text',
+  textContent: text,
+  attributes: {
+    x: String(LEVEL_LOGO_WIDTH / 2),
+    y: String(baselineY),
+    'text-anchor': 'middle',
+    'font-family': LEVEL_LOGO_LIVE_TEXT_FONT_FAMILY,
+    'font-size': String(fontSize),
+    'font-weight': '900',
+    fill: LEVEL_LOGO_TEXT_FILL,
+    stroke: LEVEL_LOGO_TEXT_STROKE,
+    'stroke-width': String(strokeWidth),
+    'stroke-linejoin': 'round',
+    'paint-order': 'stroke',
+  },
+})
+
+export async function getLevelLogoTextElements(
+  level: number,
+  levelLogoAsLiveText = false,
+): Promise<LevelLogoTextElement[]> {
+  if (levelLogoAsLiveText) {
+    return [
+      getLiveLogoTextElement(
+        'LEVEL',
+        LEVEL_LOGO_LABEL_BASELINE_Y,
+        LEVEL_LOGO_LABEL_FONT_SIZE,
+        LEVEL_LOGO_LABEL_STROKE_WIDTH,
+      ),
+      getLiveLogoTextElement(
+        formatLevelNumber(level),
+        LEVEL_LOGO_NUMBER_BASELINE_Y,
+        LEVEL_LOGO_NUMBER_FONT_SIZE,
+        LEVEL_LOGO_NUMBER_STROKE_WIDTH,
+      ),
+    ]
+  }
+
+  const digits = getLevelNumberDigits(level)
+  const labelTransform = `translate(${LEVEL_LOGO_LABEL_X} ${LEVEL_LOGO_LABEL_BASELINE_Y})`
+  const digitTransform = (x: number) =>
+    `translate(${x} ${LEVEL_LOGO_NUMBER_BASELINE_Y})`
+  const outlinedElements = [
+    await getLogoTextOutline(
+      LEVEL_LOGO_LABEL_PATH,
+      labelTransform,
+      LEVEL_LOGO_LABEL_STROKE_WIDTH / 2,
+    ),
+    ...(await Promise.all(
+      digits.map((digit) =>
+        getLogoTextOutline(
+          digit.d,
+          digitTransform(digit.x),
+          LEVEL_LOGO_NUMBER_STROKE_WIDTH / 2,
+        ),
+      ),
+    )),
+  ]
+  return [
+    ...outlinedElements,
+    getLogoTextFill(LEVEL_LOGO_LABEL_PATH, labelTransform),
+    ...digits.map((digit) => getLogoTextFill(digit.d, digitTransform(digit.x))),
+  ]
 }
 
 /**
@@ -736,7 +815,11 @@ async function appendLogoTextOutline(
  * Draws the level plaque above the map in the exported SVG only. The viewBox is
  * grown upwards so the logo never overlaps the map itself.
  */
-async function prependLevelLogo(clonedSvg: SVGSVGElement, level: number) {
+async function prependLevelLogo(
+  clonedSvg: SVGSVGElement,
+  level: number,
+  levelLogoAsLiveText: boolean,
+) {
   const [viewBoxX, viewBoxY, viewBoxWidth, viewBoxHeight] = (
     clonedSvg.getAttribute('viewBox') ?? ''
   )
@@ -779,46 +862,30 @@ async function prependLevelLogo(clonedSvg: SVGSVGElement, level: number) {
   }
   logoGroup.appendChild(artGroup)
 
-  // the outline is drawn before the fill copy: emulates paint-order:stroke
-  const digits = getLevelNumberDigits(level)
-  const labelTransform = `translate(${LEVEL_LOGO_LABEL_X} ${LEVEL_LOGO_LABEL_BASELINE_Y})`
-  const digitTransform = (x: number) =>
-    `translate(${x} ${LEVEL_LOGO_NUMBER_BASELINE_Y})`
-  await appendLogoTextOutline(
-    logoGroup,
-    LEVEL_LOGO_LABEL_PATH,
-    labelTransform,
-    LEVEL_LOGO_LABEL_STROKE_WIDTH / 2,
+  const textElements = await getLevelLogoTextElements(
+    level,
+    levelLogoAsLiveText,
   )
-  for (const digit of digits) {
-    await appendLogoTextOutline(
-      logoGroup,
-      digit.d,
-      digitTransform(digit.x),
-      LEVEL_LOGO_NUMBER_STROKE_WIDTH / 2,
-    )
-  }
-  appendLogoTextPath(
-    logoGroup,
-    LEVEL_LOGO_LABEL_PATH,
-    labelTransform,
-    LEVEL_LOGO_TEXT_FILL,
-  )
-  for (const digit of digits) {
-    appendLogoTextPath(
-      logoGroup,
-      digit.d,
-      digitTransform(digit.x),
-      LEVEL_LOGO_TEXT_FILL,
-    )
+  for (const textElement of textElements) {
+    const node = document.createElementNS(SVG_NS, textElement.tagName)
+    for (const [attribute, value] of Object.entries(textElement.attributes)) {
+      node.setAttribute(attribute, value)
+    }
+    if (textElement.textContent) node.textContent = textElement.textContent
+    logoGroup.appendChild(node)
   }
 
   clonedSvg.appendChild(logoGroup)
 }
 
+export type SvgSerializationOptions = {
+  levelLogoAsLiveText?: boolean
+}
+
 export async function serializeSvgWithEmbeddedFont(
   svgElement: SVGSVGElement,
   levelLogoLevel?: number,
+  options: SvgSerializationOptions = {},
 ): Promise<string> {
   const sourceSvg = svgElement
   const clonedSvg = sourceSvg.cloneNode(true) as SVGSVGElement
@@ -827,7 +894,11 @@ export async function serializeSvgWithEmbeddedFont(
   await replaceTextNodesWithPaths(sourceSvg, clonedSvg)
 
   if (levelLogoLevel !== undefined) {
-    await prependLevelLogo(clonedSvg, levelLogoLevel)
+    await prependLevelLogo(
+      clonedSvg,
+      levelLogoLevel,
+      options.levelLogoAsLiveText ?? false,
+    )
   }
 
   const viewBox = clonedSvg

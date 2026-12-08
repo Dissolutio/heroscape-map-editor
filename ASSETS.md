@@ -106,11 +106,11 @@ The unit data snapshot (`scripts/sync-units.mjs`) comes from
 
 - `public/fonts/Inter*`: [Inter](https://github.com/rsms/inter), © The Inter
   Project Authors, SIL Open Font License 1.1 (`public/fonts/Inter-OFL.txt`).
-- `public/fonts/ProximaNovaCondensedBlack.otf`: Proxima Nova by Mark Simonson
-  Studio, a commercial font licensed to Renegade Game Studios. Not CC0, not
-  for reuse. Being replaced by Sofia Sans Condensed (OFL), as agreed with
-  Renegade on 2026-12-07; the SVG export will be able to name Proxima Nova as
-  live text for Renegade's designers, without Hexoscape shipping the font.
+- `public/fonts/SofiaSansCondensed-Black.ttf`: [Sofia Sans Condensed](https://github.com/lettersoup/Sofia-Sans/blob/master/fonts/ttf/Condensed/SofiaSansCondensed-Black.ttf),
+  © The Sofia Sans Project Authors (Lettersoup, Botio Nikoltchev and Ani
+  Petrova), SIL Open Font License 1.1 (`public/fonts/SofiaSans-OFL.txt`).
+- The optional SVG setting names Proxima Nova for Renegade's designers;
+  Hexoscape doesn't ship it.
 
 ## Hexoscape's own work: CC0
 

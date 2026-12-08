@@ -151,8 +151,8 @@ const fontFile = (name: string) =>
 const registerNodeFonts = () => {
   Font.register({ family: 'Inter', src: fontFile('Inter_18pt-Bold.ttf') })
   Font.register({
-    family: 'Proxima Nova Condensed Black',
-    src: fontFile('ProximaNovaCondensedBlack.otf'),
+    family: 'Sofia Sans Condensed Black',
+    src: fontFile('SofiaSansCondensed-Black.ttf'),
   })
 }
 
