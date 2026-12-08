@@ -19,8 +19,16 @@ import { LEVEL_LOGO_LABEL_PATH } from '../pdf-svg-shared/levelLogoTextPaths'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const INTER_FONT_FILE_PATH = '/fonts/Inter_18pt-Bold.ttf'
-const LEVEL_LOGO_LIVE_TEXT_FONT_FAMILY =
-  "'Proxima Nova Condensed', 'Proxima Nova', 'Sofia Sans Condensed', sans-serif"
+// Proxima Nova Condensed Black's typographic family name, its PostScript name
+// (what Illustrator matches) and its legacy family name, then fallbacks.
+const LEVEL_LOGO_LIVE_TEXT_FONT_FAMILY = [
+  "'Proxima Nova Condensed'",
+  "'ProximaNovaCond-Black'",
+  "'Proxima Nova Cn Bl'",
+  "'Proxima Nova'",
+  "'Sofia Sans Condensed'",
+  'sans-serif',
+].join(', ')
 /** Level logo occupies this fraction of the exported map's width. */
 const LEVEL_LOGO_WIDTH_RATIO = 0.2
 

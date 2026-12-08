@@ -83,7 +83,7 @@ describe('level logo SVG text', () => {
     ])
     expect(elements[0].attributes).toMatchObject({
       'font-family':
-        "'Proxima Nova Condensed', 'Proxima Nova', 'Sofia Sans Condensed', sans-serif",
+        "'Proxima Nova Condensed', 'ProximaNovaCond-Black', 'Proxima Nova Cn Bl', 'Proxima Nova', 'Sofia Sans Condensed', sans-serif",
       'font-size': '10',
       'font-weight': '900',
       x: String(LEVEL_LOGO_WIDTH / 2),
@@ -93,7 +93,7 @@ describe('level logo SVG text', () => {
     })
     expect(elements[1].attributes).toMatchObject({
       'font-family':
-        "'Proxima Nova Condensed', 'Proxima Nova', 'Sofia Sans Condensed', sans-serif",
+        "'Proxima Nova Condensed', 'ProximaNovaCond-Black', 'Proxima Nova Cn Bl', 'Proxima Nova', 'Sofia Sans Condensed', sans-serif",
       'font-size': '12',
       'font-weight': '900',
       x: String(LEVEL_LOGO_WIDTH / 2),
