@@ -1178,6 +1178,12 @@ const SVGPreferencesSwitchForm = () => {
   const toggleIsShow2DExportLevelLogo = useBoundStore(
     (s) => s.toggleIsShow2DExportLevelLogo,
   )
+  const isShow2DExportLevelLogoLiveText = useBoundStore(
+    (s) => s.isShow2DExportLevelLogoLiveText,
+  )
+  const toggleIsShow2DExportLevelLogoLiveText = useBoundStore(
+    (s) => s.toggleIsShow2DExportLevelLogoLiveText,
+  )
   const isShow2DExportTileLetters = useBoundStore(
     (s) => s.isShow2DExportTileLetters,
   )
@@ -1203,6 +1209,11 @@ const SVGPreferencesSwitchForm = () => {
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
     toggleIsShow2DExportLevelLogo(event.target.checked)
+  }
+  const handleChangeShow2DExportLevelLogoLiveText = (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    toggleIsShow2DExportLevelLogoLiveText(event.target.checked)
   }
   const handleChangeShow2DExportTileLetters = (
     event: React.ChangeEvent<HTMLInputElement>,
@@ -1245,6 +1256,17 @@ const SVGPreferencesSwitchForm = () => {
           }
           label="Add Level Logo to SVG Exports"
           title="Enable/disable the illustrated level plaque added above the map when downloading SVGs (it is never shown in the 2D view itself)"
+        />
+        <FormControlLabel
+          control={
+            <Switch
+              size="small"
+              checked={isShow2DExportLevelLogoLiveText}
+              onChange={handleChangeShow2DExportLevelLogoLiveText}
+            />
+          }
+          label="Level logo as live Proxima Nova text (for designers who have the font)"
+          title="For designers with Proxima Nova installed. In Illustrator, select all, then Type > Create Outlines and Object > Expand Appearance, so the logo scales cleanly."
         />
         <FormControlLabel
           control={

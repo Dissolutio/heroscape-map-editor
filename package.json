@@ -11,6 +11,7 @@
     "textures:pack": "node scripts/pack-textures.mjs",
     "textures:check": "node scripts/pack-textures.mjs --check",
     "models:fingerprints": "node scripts/glb-fingerprints.mjs",
+    "logo:paths": "node scripts/generate-level-logo-paths.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

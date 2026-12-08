@@ -276,6 +276,8 @@ export interface UISlice {
   toggleIs2DOverlayLevelEnabled: (b: boolean) => void
   isShow2DExportLevelLogo: boolean
   toggleIsShow2DExportLevelLogo: (b: boolean) => void
+  isShow2DExportLevelLogoLiveText: boolean
+  toggleIsShow2DExportLevelLogoLiveText: (b: boolean) => void
   isShow2DExportTileLetters: boolean
   toggleIsShow2DExportTileLetters: (b: boolean) => void
   isShow2DExportBuriedMarks: boolean
@@ -1074,6 +1076,12 @@ const createUISlice: StateCreator<
     set(
       produce((s) => {
         s.isShow2DExportLevelLogo = b
+      }),
+    ),
+  toggleIsShow2DExportLevelLogoLiveText: (b: boolean) =>
+    set(
+      produce((s) => {
+        s.isShow2DExportLevelLogoLiveText = b
       }),
     ),
   toggleIsShow2DExportTileLetters: (b: boolean) =>
