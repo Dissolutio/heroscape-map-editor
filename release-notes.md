@@ -1,9 +1,9 @@
 Dec-08-2026
-TLDR: New free font for the level logo. Optional Proxima Nova text in SVG exports for print designers. Credits for every model, texture and font.
+TLDR: New font for the level logo. Optional font in SVG exports for print designers. Credits for every model, texture and font.
 
-- **Level logo font**: The level plaque in SVG and PDF exports now uses Sofia Sans Condensed, a free font.
+- **Level logo font**: The level plaque in SVG and PDF exports now uses Sofia Sans Condensed.
 - **Proxima Nova text (for designers)**: View tab, 2D/SVG options: "Level logo as live Proxima Nova text". The SVG keeps the level logo as editable text for designers who have Proxima Nova installed. Hover the switch for Illustrator tips.
-- **Credits**: ASSETS.md in the repo lists who made each model, texture and font, and what can be reused. Thank you Renegade Game Studios, VirtualScape, SkyWhaIe, aschlauch, superfrog and LeafIt!
+- **Credits**: ASSETS.md in the repo lists who made each model, texture and font, and what can be reused. Thank you Renegade Game Studios, VirtualScape, SkyWhaIe, aschlauch, superfrog, heroscape.org, and LeafIt!
 - **Share links**: The share-link format is documented, for apps that want to read Hexoscape maps.
 - **Desktop app**: Updated to Tauri 2.13.
 
