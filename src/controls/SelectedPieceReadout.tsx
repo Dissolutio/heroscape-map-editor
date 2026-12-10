@@ -1,4 +1,4 @@
-import { Card, CardContent } from '@mui/material'
+import { Card } from '@/components/ui/misc'
 import type { CameraControls } from '@react-three/drei'
 import type { RefObject } from 'react'
 import type { ObjectiveMarker } from '../data/objectiveMarkers'
@@ -68,11 +68,11 @@ const SelectedPieceReadout = ({
         margin: isSmallScreenWidth ? 4 : 10,
       }}
     >
-      <Card sx={{ width: cardWidth, p: 0 }}>
-        <CardContent sx={{ p: 1, '&:last-child': { pb: 1 } }}>
+      <Card className="p-0" style={{ width: cardWidth }}>
+        <div className="p-2">
           <SelectedPieceControls cameraControlsRef={cameraControlsRef} />
           <SaveSelectionButton />
-        </CardContent>
+        </div>
       </Card>
     </div>
   )

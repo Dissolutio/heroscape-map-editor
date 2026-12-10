@@ -1,4 +1,5 @@
-import { Box, ClickAwayListener, Collapse, List } from '@mui/material'
+import { Collapse } from '@/components/ui/misc'
+import { useClickAway } from '../hooks/useClickAway'
 import { type SnackbarAction, type SnackbarKey, useSnackbar } from 'notistack'
 import React from 'react'
 import { FaDiscord, FaSlack } from 'react-icons/fa'
@@ -57,13 +58,13 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
   //   (state) => state.toggleIsPieceInventoryDialogOpen,
   // )
   const handleClickUploadMap = (
-    e: React.MouseEvent<HTMLDivElement> | undefined,
+    e: React.MouseEvent<HTMLElement> | undefined,
   ) => {
     e?.stopPropagation()
     setIsUploadOpen(!isUploadOpen)
   }
   const handleClickDownload = (
-    e: React.MouseEvent<HTMLDivElement> | undefined,
+    e: React.MouseEvent<HTMLElement> | undefined,
   ) => {
     e?.stopPropagation()
     setIsDownloadOpen(!isDownloadOpen)
@@ -253,7 +254,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       })
     }
   }
-  // const handleClickUploadPersonalInventoryTsv = (e: React.MouseEvent<HTMLDivElement> | undefined) => {
+  // const handleClickUploadPersonalInventoryTsv = (e: React.MouseEvent<HTMLElement> | undefined) => {
   //   e?.stopPropagation()
   //   const element = document.getElementById(personalInventoryTsvUploadElementID)
   //   if (element) {
@@ -393,14 +394,12 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       handleShareError(err)
     }
   }
-  const handleClickShare = (
-    e: React.MouseEvent<HTMLDivElement> | undefined,
-  ) => {
+  const handleClickShare = (e: React.MouseEvent<HTMLElement> | undefined) => {
     e?.stopPropagation()
     setIsShareOpen(!isShareOpen)
   }
   const handleClickDownloadPhoto = (
-    e: React.MouseEvent<HTMLDivElement> | undefined,
+    e: React.MouseEvent<HTMLElement> | undefined,
   ) => {
     e?.stopPropagation()
     setIsDownloadPhotoOpen(!isDownloadPhotoOpen)
@@ -411,12 +410,15 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
     setIsDownloadPhotoOpen(false)
     setIsShareOpen(false)
   }
+  const listRef = React.useRef<HTMLDivElement>(null)
+  useClickAway(listRef, handleClickAway)
   return (
-    <Box role="presentation" onClick={handleClickAway}>
-      <ClickAwayListener onClickAway={handleClickAway}>
-        <List>
-          {/* OPEN EDIT MY PIECE INVENTORY DIALOG */}
-          {/* <ListItemButton
+    // biome-ignore lint/a11y/useKeyWithClickEvents: closing open sections on any click; keyboard users use the toggles
+    // biome-ignore lint/a11y/noStaticElementInteractions: same as above
+    <div role="presentation" onClick={handleClickAway}>
+      <div ref={listRef} className="py-2">
+        {/* OPEN EDIT MY PIECE INVENTORY DIALOG */}
+        {/* <ListItemButton
               onClick={() => toggleIsPieceInventoryDialogOpen(true)}
             >
               <ListItemIcon>
@@ -425,153 +427,152 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
               <ListItemText primary={'Edit My Piece Inventory'} />
             </ListItemButton> */}
 
-          {/* OPEN CREATE MAP DIALOG */}
-          <ControlTabsListItemButton
-            primary={'Create New Map'}
-            onClick={() => toggleIsNewMapDialogOpen(!isNewMapDialogOpen)}
-            icon={<FcAddImage />}
-          />
+        {/* OPEN CREATE MAP DIALOG */}
+        <ControlTabsListItemButton
+          primary={'Create New Map'}
+          onClick={() => toggleIsNewMapDialogOpen(!isNewMapDialogOpen)}
+          icon={<FcAddImage />}
+        />
 
-          {/* SHARE URL */}
-          <ControlTabsListItemButton
-            primary={isDesktop ? 'Share Map URL on the Web' : 'Share Map URL'}
-            onClick={handleClickShare}
-            icon={<FcLink />}
-            endIcon={isShareOpen ? <MdExpandLess /> : <MdExpandMore />}
-          />
-          <Collapse in={isShareOpen} timeout="auto">
-            <List component="div">
-              <ControlTabsListItemButton
-                primary="Copy URL"
-                title="Copies a plain link to this map that you can paste anywhere — in a browser, chat, or email."
-                onClick={onClickCopy}
-                icon={<FcLink />}
-              />
-              <ControlTabsListItemButton
-                primary="Copy as Markdown Link"
-                title="Copies a formatted link (e.g. for Slack or Discord) that shows the map name instead of a raw URL."
-                onClick={onClickCopyMarkdownLink}
-                icon={<FcLink />}
-                endIcon={
-                  <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
-                    <FaDiscord />
-                    <FaSlack />
-                  </Box>
-                }
-              />
-              <ControlTabsListItemButton
-                primary="Copy Build Instructions URL"
-                title="Copies a link that opens this map directly in the build instructions (PDF) view."
-                onClick={onClickCopyBuildInstructionsLink}
-                icon={<FcLink />}
-              />
-              <ControlTabsListItemButton
-                primary="Copy Build Instructions as Markdown Link"
-                title="Copies a formatted link (e.g. for Slack or Discord) that opens this map directly in the build instructions (PDF) view."
-                onClick={onClickCopyBuildInstructionsMarkdownLink}
-                icon={<FcLink />}
-                endIcon={
-                  <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
-                    <FaDiscord />
-                    <FaSlack />
-                  </Box>
-                }
-              />
-            </List>
-          </Collapse>
+        {/* SHARE URL */}
+        <ControlTabsListItemButton
+          primary={isDesktop ? 'Share Map URL on the Web' : 'Share Map URL'}
+          onClick={handleClickShare}
+          icon={<FcLink />}
+          endIcon={isShareOpen ? <MdExpandLess /> : <MdExpandMore />}
+        />
+        <Collapse open={isShareOpen}>
+          <div>
+            <ControlTabsListItemButton
+              primary="Copy URL"
+              title="Copies a plain link to this map that you can paste anywhere — in a browser, chat, or email."
+              onClick={onClickCopy}
+              icon={<FcLink />}
+            />
+            <ControlTabsListItemButton
+              primary="Copy as Markdown Link"
+              title="Copies a formatted link (e.g. for Slack or Discord) that shows the map name instead of a raw URL."
+              onClick={onClickCopyMarkdownLink}
+              icon={<FcLink />}
+              endIcon={
+                <span className="flex items-center gap-1">
+                  <FaDiscord />
+                  <FaSlack />
+                </span>
+              }
+            />
+            <ControlTabsListItemButton
+              primary="Copy Build Instructions URL"
+              title="Copies a link that opens this map directly in the build instructions (PDF) view."
+              onClick={onClickCopyBuildInstructionsLink}
+              icon={<FcLink />}
+            />
+            <ControlTabsListItemButton
+              primary="Copy Build Instructions as Markdown Link"
+              title="Copies a formatted link (e.g. for Slack or Discord) that opens this map directly in the build instructions (PDF) view."
+              onClick={onClickCopyBuildInstructionsMarkdownLink}
+              icon={<FcLink />}
+              endIcon={
+                <span className="flex items-center gap-1">
+                  <FaDiscord />
+                  <FaSlack />
+                </span>
+              }
+            />
+          </div>
+        </Collapse>
 
-          {/* DOWNLOAD 2D-MODE SVG IMAGE */}
-          {is2DOpen && (
+        {/* DOWNLOAD 2D-MODE SVG IMAGE */}
+        {is2DOpen && (
+          <ControlTabsListItemButton
+            primary="Download this level (SVG)"
+            onClick={handleDownloadCurrent2DSvg}
+            icon={<FcDownload />}
+          />
+        )}
+        {is2DOpen && (
+          <ControlTabsListItemButton
+            primary="Download Legend (SVG)"
+            onClick={handleDownloadLegend}
+            icon={<FcDownload />}
+            disabled={!boardPieces.length || isExportingSvg}
+          />
+        )}
+        {is2DOpen && (
+          <ControlTabsListItemButton
+            primary="Download whole map (.zip)"
+            onClick={handleDownloadWholeMapZip}
+            icon={<MdFolderZip />}
+            disabled={isExportingSvg}
+          />
+        )}
+        {is2DOpen && (
+          <ControlTabsListItemButton
+            primary="Download whole map (one SVG)"
+            onClick={handleDownloadWholeMapSvg}
+            icon={<FcDownload />}
+            disabled={isExportingSvg}
+          />
+        )}
+
+        {/* EXPAND DOWNLAD MAP FILE BTNS */}
+        <ControlTabsListItemButton
+          primary="Download Map File"
+          onClick={handleClickDownload}
+          icon={<FcDownload />}
+          endIcon={isDownloadOpen ? <MdExpandLess /> : <MdExpandMore />}
+        />
+        <Collapse open={isDownloadOpen}>
+          <div>
+            <DownloadMapFileButtons />
+          </div>
+        </Collapse>
+
+        {/* EXPAND DOWNLAD MAP PHOTO BTNS */}
+        <ControlTabsListItemButton
+          primary="Download Map Picture"
+          onClick={handleClickDownloadPhoto}
+          disabled={!hexMap.mapPortraitBase64}
+          icon={<FcDownload />}
+          endIcon={isDownloadOpen ? <MdExpandLess /> : <MdExpandMore />}
+        />
+        <Collapse open={isDownloadPhotoOpen}>
+          <div>
+            {mapPortraitBase64 && (
+              <ControlTabsListItemButton
+                primary="Crop picture"
+                onClick={() => openCropMapPortraitDialog()}
+                icon={<FcAddImage />}
+              />
+            )}
             <ControlTabsListItemButton
-              primary="Download this level (SVG)"
-              onClick={handleDownloadCurrent2DSvg}
-              icon={<FcDownload />}
-            />
-          )}
-          {is2DOpen && (
-            <ControlTabsListItemButton
-              primary="Download Legend (SVG)"
-              onClick={handleDownloadLegend}
-              icon={<FcDownload />}
-              disabled={!boardPieces.length || isExportingSvg}
-            />
-          )}
-          {is2DOpen && (
-            <ControlTabsListItemButton
-              primary="Download whole map (.zip)"
-              onClick={handleDownloadWholeMapZip}
+              primary="Download map picture as .JPG"
+              onClick={handleDownloadJpg}
               icon={<MdFolderZip />}
-              disabled={isExportingSvg}
             />
-          )}
-          {is2DOpen && (
             <ControlTabsListItemButton
-              primary="Download whole map (one SVG)"
-              onClick={handleDownloadWholeMapSvg}
-              icon={<FcDownload />}
-              disabled={isExportingSvg}
+              primary="Download map picture as .PNG"
+              onClick={handleDownloadPng}
+              icon={<MdFolderZip />}
             />
-          )}
+          </div>
+        </Collapse>
 
-          {/* EXPAND DOWNLAD MAP FILE BTNS */}
-          <ControlTabsListItemButton
-            primary="Download Map File"
-            onClick={handleClickDownload}
-            icon={<FcDownload />}
-            endIcon={isDownloadOpen ? <MdExpandLess /> : <MdExpandMore />}
-          />
-          <Collapse in={isDownloadOpen} timeout="auto">
-            <List component="div">
-              <DownloadMapFileButtons />
-            </List>
-          </Collapse>
-
-          {/* EXPAND DOWNLAD MAP PHOTO BTNS */}
-          <ControlTabsListItemButton
-            primary="Download Map Picture"
-            onClick={handleClickDownloadPhoto}
-            disabled={!hexMap.mapPortraitBase64}
-            icon={<FcDownload />}
-            endIcon={isDownloadOpen ? <MdExpandLess /> : <MdExpandMore />}
-          />
-          <Collapse in={isDownloadPhotoOpen} timeout="auto">
-            <List component="div">
-              {mapPortraitBase64 && (
-                <ControlTabsListItemButton
-                  primary="Crop picture"
-                  onClick={() => openCropMapPortraitDialog()}
-                  icon={<FcAddImage />}
-                />
-              )}
-              <ControlTabsListItemButton
-                primary="Download map picture as .JPG"
-                onClick={handleDownloadJpg}
-                icon={<MdFolderZip />}
-              />
-              <ControlTabsListItemButton
-                primary="Download map picture as .PNG"
-                onClick={handleDownloadPng}
-                icon={<MdFolderZip />}
-              />
-            </List>
-          </Collapse>
-
-          {/* EXPAND LOAD MAP BTNS */}
-          <ControlTabsListItemButton
-            primary="Load Map"
-            onClick={handleClickUploadMap}
-            icon={<FcUpload />}
-            endIcon={isUploadOpen ? <MdExpandLess /> : <MdExpandMore />}
-          />
-          <Collapse in={isUploadOpen} timeout="auto">
-            <List component="div">
-              <LoadMapButtons />
-            </List>
-          </Collapse>
-        </List>
-        {/* HIDDEN FILE INPUTS */}
-      </ClickAwayListener>
+        {/* EXPAND LOAD MAP BTNS */}
+        <ControlTabsListItemButton
+          primary="Load Map"
+          onClick={handleClickUploadMap}
+          icon={<FcUpload />}
+          endIcon={isUploadOpen ? <MdExpandLess /> : <MdExpandMore />}
+        />
+        <Collapse open={isUploadOpen}>
+          <div>
+            <LoadMapButtons />
+          </div>
+        </Collapse>
+      </div>
+      {/* HIDDEN FILE INPUTS */}
       <LoadFileHiddenInputs />
-    </Box>
+    </div>
   )
 }

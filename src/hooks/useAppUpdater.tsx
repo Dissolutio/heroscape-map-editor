@@ -1,4 +1,4 @@
-import { Button } from '@mui/material'
+import { Button } from '@/components/ui/button'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check } from '@tauri-apps/plugin-updater'
 import { closeSnackbar, useSnackbar } from 'notistack'
@@ -45,12 +45,11 @@ const useAppUpdater = () => {
         }
         const action = () => (
           <>
-            <Button color="info" variant="contained" onClick={installUpdate}>
+            <Button variant="info" onClick={installUpdate}>
               Update &amp; Restart
             </Button>
             <Button
-              color="warning"
-              variant="contained"
+              variant="warning"
               onClick={() => {
                 closeSnackbar(snackbarId)
                 setIsUpdatePromptOpen(false)

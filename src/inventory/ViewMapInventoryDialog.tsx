@@ -1,16 +1,14 @@
+import { Button } from '@/components/ui/button'
 import {
-  Button,
-  ButtonBase,
   Dialog,
-  DialogActions,
+  DialogBody,
   DialogContent,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
-  Tooltip,
-  Typography,
-  useMediaQuery,
-} from '@mui/material'
-import { yellow } from '@mui/material/colors'
-import { Box } from '@mui/system'
+} from '@/components/ui/dialog'
+import { SimpleTooltip } from '@/components/ui/tooltip'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import React from 'react'
 import { piecesSoFar } from '../data/pieces'
 import { isPieceOfferedForVC } from '../data/vcContent'
@@ -127,16 +125,18 @@ const ViewMapInventoryDialog = () => {
   })
 
   return (
-    <React.Fragment>
-      <Dialog
-        open={isDialogOpen}
-        onClose={handleClose}
-        fullScreen={fullScreen}
-        fullWidth={!fullScreen}
-      >
-        <DialogTitle>View Map Inventory</DialogTitle>
-        <DialogContent>
-          <Box>
+    <Dialog
+      open={isDialogOpen}
+      onOpenChange={(open) => {
+        if (!open) handleClose()
+      }}
+    >
+      <DialogContent fullScreen={fullScreen} fullWidth={!fullScreen}>
+        <DialogHeader>
+          <DialogTitle>View Map Inventory</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <div>
             {sortedPieceIDs.map((pieceID) => {
               const available = combinedInventory[pieceID] || 0
               const usedCount = piecesUsed[pieceID] || 0
@@ -157,41 +157,33 @@ const ViewMapInventoryDialog = () => {
                 : !isAvailable
                   ? 'This piece is not available in the active terrain constraints.'
                   : ''
-              let color = 'inherit'
-              if ((isOver || isNotAllowed) && !skipAlert) color = 'error.main'
-              else if (isExact && !skipAlert) color = yellow[700]
+              let colorClass = 'text-inherit'
+              if ((isOver || isNotAllowed) && !skipAlert)
+                colorClass = 'text-destructive'
+              // MUI yellow[700]
+              else if (isExact && !skipAlert) colorClass = 'text-[#fbc02d]'
               return (
-                <Box
+                <div
                   key={pieceID}
-                  sx={{
-                    color,
-                    display: 'flex',
-                    alignItems: 'center',
-                    mb: 1,
-                  }}
+                  className={`mb-2 flex items-center ${colorClass}`}
                 >
-                  <Tooltip
-                    title={disabledReason}
-                    disableHoverListener={!disabledReason}
-                  >
+                  <SimpleTooltip title={disabledReason}>
                     <span>
-                      <ButtonBase
+                      <button
+                        type="button"
+                        data-slot="button"
                         disabled={Boolean(disabledReason)}
                         onClick={() => togglePenMode(pieceID)}
                         aria-label={`Set ${piece?.title || pieceID} as pen mode`}
-                        sx={{
-                          color: 'inherit',
-                          display: 'block',
-                          textAlign: 'left',
-                        }}
+                        className="block cursor-pointer text-left text-inherit disabled:cursor-default"
                       >
                         {piece?.title || pieceID}: {usedCount}{' '}
                         {available > 0 ? `/ ${available}` : ''}
-                      </ButtonBase>
+                      </button>
                     </span>
-                  </Tooltip>
+                  </SimpleTooltip>
                   {conversion && (
-                    <Tooltip
+                    <SimpleTooltip
                       title={`${conversion.converted} ${piecesSoFar[conversion.stackableID]?.title ?? conversion.stackableID} counted as non-stacking usage because ${piecesSoFar[conversion.legacyID]?.title ?? conversion.legacyID} exceeded available constrained inventory.`}
                     >
                       <span
@@ -205,23 +197,23 @@ const ViewMapInventoryDialog = () => {
                       >
                         *
                       </span>
-                    </Tooltip>
+                    </SimpleTooltip>
                   )}
                   {isNotAllowed && !skipAlert && (
                     <span style={{ marginLeft: 8, fontWeight: 'bold' }}>
                       (Not allowed by constraints)
                     </span>
                   )}
-                </Box>
+                </div>
               )
             })}
-          </Box>
-        </DialogContent>
-        <DialogActions>
+          </div>
+        </DialogBody>
+        <DialogFooter>
           <Button onClick={handleClose}>Close</Button>
-        </DialogActions>
-      </Dialog>
-    </React.Fragment>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 

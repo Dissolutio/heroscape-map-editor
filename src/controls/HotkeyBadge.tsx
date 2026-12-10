@@ -1,6 +1,5 @@
-import { Badge } from '@mui/material'
-import React from 'react'
 import { MdKeyboardCommandKey } from 'react-icons/md'
+import { Badge } from '@/components/ui/misc'
 
 type Props = {
   hotkey: string
@@ -8,7 +7,7 @@ type Props = {
 
 const HotkeyBadge = ({ hotkey }: Props) => {
   return (
-    <Badge badgeContent={hotkey} color="primary">
+    <Badge content={hotkey}>
       <MdKeyboardCommandKey />
     </Badge>
   )

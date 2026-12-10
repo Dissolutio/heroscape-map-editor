@@ -1,4 +1,3 @@
-import { Box, Typography } from '@mui/material'
 import { useMemo } from 'react'
 import {
   formatMapPhysicalSize,
@@ -20,28 +19,24 @@ export function MapSizeDisplay({
   const summary = formatMapPhysicalSize(size)
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-      <Typography
+    <div className="flex flex-col gap-1">
+      <p
         aria-live="polite"
         data-testid="map-size-summary"
-        variant="body2"
+        className="m-0 text-sm"
       >
         {summary}
-      </Typography>
+      </p>
       {showDiagram && (
-        <Box sx={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
+        <div className="flex w-full justify-center">
           <MapSizeDiagram
             ariaLabel={summary}
             isHexagon={hexMap.shape === 'hexagon'}
             size={size}
           />
-        </Box>
+        </div>
       )}
-      {hint && (
-        <Typography color="text.secondary" variant="caption">
-          {hint}
-        </Typography>
-      )}
-    </Box>
+      {hint && <span className="text-muted-foreground text-xs">{hint}</span>}
+    </div>
   )
 }

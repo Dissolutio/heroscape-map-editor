@@ -1,4 +1,3 @@
-import { Box } from '@mui/material'
 import type { CameraControls } from '@react-three/drei'
 import React, { Suspense, useEffect, useRef, useState } from 'react'
 import type { Group, Object3DEventMap } from 'three'
@@ -184,7 +183,7 @@ export default function HomePage() {
         }}
       >
         <HeaderNav onOpenWhatsNew={openLatestWhatsNew} />
-        <Box
+        <div
           style={{
             display: 'flex',
             flex: 1,
@@ -195,8 +194,8 @@ export default function HomePage() {
             overflow: 'auto',
           }}
         >
-          <Box
-            sx={{
+          <div
+            style={{
               flex: 1,
               position: 'relative',
               flexGrow: 1,
@@ -223,7 +222,7 @@ export default function HomePage() {
                 />
               </Suspense>
             )}
-          </Box>
+          </div>
           <ControlsWidthContextProvider containerRef={controlsContainerRef}>
             <div
               style={{
@@ -246,7 +245,7 @@ export default function HomePage() {
               />
             </div>
           </ControlsWidthContextProvider>
-        </Box>
+        </div>
       </div>
     </>
   )

@@ -1,14 +1,20 @@
+import { Fragment, useLayoutEffect, useMemo, useRef } from 'react'
+import { Button } from '@/components/ui/button'
 import {
-  Button,
   Dialog,
-  DialogActions,
+  DialogBody,
   DialogContent,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
-  Divider,
+} from '@/components/ui/dialog'
+import {
   Menu,
+  MenuContent,
   MenuItem,
-} from '@mui/material'
-import { Fragment, useLayoutEffect, useRef } from 'react'
+  MenuSeparator,
+  anchorAtPoint,
+} from '@/components/ui/menu'
 import {
   ConvertTerrainQuickSelect,
   useConvertTerrainAvailability,
@@ -48,6 +54,13 @@ export default function SelectionContextMenu({
   const items = getSelectionMenuItems(selectionMenuActions, actionContext)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  const anchor = useMemo(
+    () =>
+      anchorPosition
+        ? anchorAtPoint(anchorPosition.left, anchorPosition.top)
+        : undefined,
+    [anchorPosition],
+  )
 
   useLayoutEffect(() => {
     if (!anchorPosition) return
@@ -99,53 +112,57 @@ export default function SelectionContextMenu({
     <>
       <Menu
         open={anchorPosition !== null}
-        anchorReference="anchorPosition"
-        anchorPosition={anchorPosition ?? undefined}
-        onClose={onClose}
-        MenuListProps={{
-          'aria-label': 'Piece selection actions',
-          autoFocus: true,
-          autoFocusItem: anchorPosition !== null,
+        onOpenChange={(open) => {
+          if (!open) onClose()
         }}
       >
-        {items.map(({ action, enabled, disabledReason }, index) => {
-          const previousGroup = items[index - 1]?.action.group
-          const title = enabled ? action.tooltip : disabledReason
-          return (
-            <Fragment key={action.id}>
-              {index > 0 && action.group !== previousGroup && <Divider />}
-              <MenuItem
-                disabled={!enabled}
-                title={title}
-                onClick={() => {
-                  if (!enabled) return
-                  action.run(actionContext)
-                  onClose()
-                }}
-              >
-                {action.label}
-              </MenuItem>
-            </Fragment>
-          )
-        })}
+        <MenuContent anchor={anchor} aria-label="Piece selection actions">
+          {items.map(({ action, enabled, disabledReason }, index) => {
+            const previousGroup = items[index - 1]?.action.group
+            const title = enabled ? action.tooltip : disabledReason
+            return (
+              <Fragment key={action.id}>
+                {index > 0 && action.group !== previousGroup && (
+                  <MenuSeparator />
+                )}
+                <MenuItem
+                  disabled={!enabled}
+                  title={title}
+                  closeOnClick={false}
+                  onClick={() => {
+                    if (!enabled) return
+                    action.run(actionContext)
+                    onClose()
+                  }}
+                >
+                  {action.label}
+                </MenuItem>
+              </Fragment>
+            )
+          })}
+        </MenuContent>
       </Menu>
       <Dialog
         open={isConvertTerrainPickerOpen}
-        onClose={() => toggleCurrentDialog('')}
-        maxWidth="xs"
-        fullWidth
+        onOpenChange={(open) => {
+          if (!open) toggleCurrentDialog('')
+        }}
       >
-        <DialogTitle>Convert terrain</DialogTitle>
-        <DialogContent dividers>
-          <ConvertTerrainQuickSelect
-            pieceUIDs={[...context.selectedPieceIDs]}
-            alwaysRender
-            onConvert={() => toggleCurrentDialog('')}
-          />
+        <DialogContent size="xs" fullWidth>
+          <DialogHeader>
+            <DialogTitle>Convert terrain</DialogTitle>
+          </DialogHeader>
+          <DialogBody dividers>
+            <ConvertTerrainQuickSelect
+              pieceUIDs={[...context.selectedPieceIDs]}
+              alwaysRender
+              onConvert={() => toggleCurrentDialog('')}
+            />
+          </DialogBody>
+          <DialogFooter>
+            <Button onClick={() => toggleCurrentDialog('')}>Close</Button>
+          </DialogFooter>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => toggleCurrentDialog('')}>Close</Button>
-        </DialogActions>
       </Dialog>
     </>
   )

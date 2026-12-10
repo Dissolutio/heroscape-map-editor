@@ -1,4 +1,5 @@
-import { IconButton, Tooltip } from '@mui/material'
+import { IconButton } from '@/components/ui/button'
+import { SimpleTooltip } from '@/components/ui/tooltip'
 import { MdDeleteOutline, MdEdit } from 'react-icons/md'
 import SelectionRecallButton from '../controls/SelectionRecallButton'
 import useBoundStore from '../store/store'
@@ -26,7 +27,7 @@ export default function SavedSelections() {
           >
             {selection.name}
           </SelectionRecallButton>
-          <Tooltip title={`Rename ${selection.name}`}>
+          <SimpleTooltip title={`Rename ${selection.name}`}>
             <IconButton
               aria-label={`Rename saved selection ${selection.name}`}
               className="action-log__saved-action"
@@ -34,21 +35,21 @@ export default function SavedSelections() {
                 const name = window.prompt('Rename selection', selection.name)
                 if (name !== null) renameSavedSelection(selection.id, name)
               }}
-              size="small"
+              size="sm"
             >
               <MdEdit size={12} />
             </IconButton>
-          </Tooltip>
-          <Tooltip title={`Delete ${selection.name}`}>
+          </SimpleTooltip>
+          <SimpleTooltip title={`Delete ${selection.name}`}>
             <IconButton
               aria-label={`Delete saved selection ${selection.name}`}
               className="action-log__saved-action"
               onClick={() => deleteSavedSelection(selection.id)}
-              size="small"
+              size="sm"
             >
               <MdDeleteOutline size={14} />
             </IconButton>
-          </Tooltip>
+          </SimpleTooltip>
         </div>
       ))}
     </section>

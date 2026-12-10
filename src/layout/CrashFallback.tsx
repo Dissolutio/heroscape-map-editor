@@ -1,4 +1,5 @@
-import { Box, Button, Paper, Stack, TextField, Typography } from '@mui/material'
+import { Button } from '@/components/ui/button'
+import { TextField } from '@/components/ui/input'
 import { type FormEvent, useState } from 'react'
 import {
   MAX_CRASH_FEEDBACK_LENGTH,
@@ -13,7 +14,7 @@ type Status = 'idle' | 'sent' | 'failed'
  * though this app has no accounts. Collects one anonymous free-text note and
  * links it to the crash event.
  *
- * Must render inside the MUI ThemeProvider (see App.tsx).
+ * Uses only src/components/ui, so it renders without any theme provider.
  */
 export default function CrashFallback({ eventId }: { eventId?: string }) {
   const [message, setMessage] = useState('')
@@ -29,50 +30,41 @@ export default function CrashFallback({ eventId }: { eventId?: string }) {
   }
 
   return (
-    <Box
-      sx={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        p: 2,
-      }}
-    >
-      <Paper sx={{ width: '100%', maxWidth: 560, p: 3 }}>
-        <Stack spacing={2}>
-          <Typography variant="h5" component="h1">
+    <div className="flex min-h-screen items-center justify-center bg-background p-4 text-foreground">
+      <div className="w-full max-w-[560px] rounded-lg bg-card p-6 shadow-lg">
+        <div className="flex flex-col gap-4">
+          <h1 className="m-0 font-normal text-2xl">
             It looks like we're having issues.
-          </Typography>
+          </h1>
           {status === 'sent' ? (
             <>
-              <Typography color="text.secondary">
+              <p className="m-0 text-muted-foreground">
                 Thanks, your report was sent.
-              </Typography>
-              <Box>
+              </p>
+              <div>
                 <Button
-                  variant="contained"
+                  variant="default"
                   onClick={() => window.location.reload()}
                 >
                   Reload
                 </Button>
-              </Box>
+              </div>
             </>
           ) : (
             <form onSubmit={handleSubmit}>
-              <Stack spacing={2}>
-                <Typography color="text.secondary">
+              <div className="flex flex-col gap-4">
+                <p className="m-0 text-muted-foreground">
                   Our team has been notified. If you'd like to help, tell us
                   what happened below.
-                </Typography>
+                </p>
                 <TextField
                   label="What happened?"
                   placeholder="I clicked on 'X' and then hit 'Confirm'"
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   multiline
-                  minRows={4}
-                  maxRows={10}
-                  fullWidth
+                  rows={4}
+                  // biome-ignore lint/a11y/noAutofocus: the crash screen's only input
                   autoFocus
                   error={status === 'failed'}
                   helperText={
@@ -80,23 +72,21 @@ export default function CrashFallback({ eventId }: { eventId?: string }) {
                       ? "Couldn't send your report. You can reload and try again."
                       : undefined
                   }
-                  slotProps={{
-                    htmlInput: { maxLength: MAX_CRASH_FEEDBACK_LENGTH },
-                  }}
+                  maxLength={MAX_CRASH_FEEDBACK_LENGTH}
                 />
-                <Stack direction="row" spacing={1}>
-                  <Button type="submit" variant="contained" disabled={!canSend}>
+                <div className="flex gap-2">
+                  <Button type="submit" variant="default" disabled={!canSend}>
                     Send report
                   </Button>
                   <Button onClick={() => window.location.reload()}>
                     Reload
                   </Button>
-                </Stack>
-              </Stack>
+                </div>
+              </div>
             </form>
           )}
-        </Stack>
-      </Paper>
-    </Box>
+        </div>
+      </div>
+    </div>
   )
 }

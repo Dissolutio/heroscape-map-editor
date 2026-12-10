@@ -181,3 +181,42 @@ function ControlLabel({
 
 export { Checkbox, ControlLabel, Radio, Switch }
 export type { CheckboxProps, RadioProps, SwitchProps }
+
+/** A labelled group of radios or checkboxes (MUI FormControl + FormLabel). */
+function ChoiceGroup({
+  label,
+  labelId,
+  role = 'radiogroup',
+  row = false,
+  className,
+  children,
+}: {
+  label?: React.ReactNode
+  labelId?: string
+  role?: 'radiogroup' | 'group'
+  row?: boolean
+  className?: string
+  children: React.ReactNode
+}) {
+  const generatedId = React.useId()
+  const id = labelId ?? generatedId
+  return (
+    <div data-slot="choice-group" className={cn('flex flex-col', className)}>
+      {label !== undefined && (
+        <span id={id} className="text-muted-foreground text-sm">
+          {label}
+        </span>
+      )}
+      {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: role is radiogroup or group, both take a label */}
+      <div
+        role={role}
+        aria-labelledby={label !== undefined ? id : undefined}
+        className={cn('flex', row ? 'flex-row flex-wrap gap-x-4' : 'flex-col')}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export { ChoiceGroup }

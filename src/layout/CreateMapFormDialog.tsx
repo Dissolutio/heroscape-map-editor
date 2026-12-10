@@ -1,15 +1,20 @@
-import { Box, Checkbox, useMediaQuery } from '@mui/material'
-import Button from '@mui/material/Button'
-import Dialog from '@mui/material/Dialog'
-import DialogActions from '@mui/material/DialogActions'
-import DialogContent from '@mui/material/DialogContent'
-import DialogTitle from '@mui/material/DialogTitle'
-import FormControl from '@mui/material/FormControl'
-import FormControlLabel from '@mui/material/FormControlLabel'
-import FormLabel from '@mui/material/FormLabel'
-import Radio from '@mui/material/Radio'
-import RadioGroup from '@mui/material/RadioGroup'
-import Slider from '@mui/material/Slider'
+import { Button } from '@/components/ui/button'
+import {
+  Checkbox,
+  ChoiceGroup,
+  ControlLabel,
+  Radio,
+} from '@/components/ui/checkbox'
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Slider } from '@/components/ui/slider'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useSnackbar } from 'notistack'
 import * as React from 'react'
 import { useLocation } from 'wouter'
@@ -198,109 +203,96 @@ export default function CreateMapFormDialog() {
   }
 
   return (
-    <React.Fragment>
-      <Dialog
-        open={isNewMapDialogOpen}
-        onClose={handleClose}
+    <Dialog
+      open={isNewMapDialogOpen}
+      onOpenChange={(open) => {
+        if (!open) handleClose()
+      }}
+    >
+      <DialogContent
         fullScreen={fullScreen}
         fullWidth={!fullScreen}
-        slotProps={{
-          paper: {
-            component: 'form',
-            onSubmit: (event: React.FormEvent<HTMLFormElement>) => {
+        render={
+          <form
+            onSubmit={(event: React.FormEvent<HTMLFormElement>) => {
               event.preventDefault()
               handleSubmit(event)
               handleClose()
-            },
-          },
-        }}
-      >
-        <DialogTitle>New Map</DialogTitle>
-        <DialogContent>
-          <MapNameField value={mapName} onChange={setMapName} />
-          <FormControl>
-            <FormLabel id="map-shape-label">Map Shape</FormLabel>
-            <RadioGroup
-              row
-              aria-labelledby="map-shape-label"
-              defaultValue="rectangle"
-              name="map-shape-radio-buttons-group"
-              value={mapShape}
-              onChange={handleChangeMapShape}
-            >
-              <FormControlLabel
-                value="rectangle"
-                control={<Radio />}
-                label="Rectangle"
-              />
-              <FormControlLabel
-                value="hexagon"
-                control={<Radio />}
-                label="Hexagon"
-              />
-            </RadioGroup>
-          </FormControl>
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 2,
             }}
-          >
-            <Box sx={{ width: '100%' }}>
+          />
+        }
+      >
+        <DialogHeader>
+          <DialogTitle>New Map</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <MapNameField value={mapName} onChange={setMapName} />
+          <ChoiceGroup label="Map Shape" labelId="map-shape-label" row>
+            {(['rectangle', 'hexagon'] as const).map((shape) => (
+              <ControlLabel
+                key={shape}
+                control={
+                  <Radio
+                    name="map-shape-radio-buttons-group"
+                    value={shape}
+                    checked={mapShape === shape}
+                    onChange={handleChangeMapShape}
+                  />
+                }
+                label={shape === 'rectangle' ? 'Rectangle' : 'Hexagon'}
+                className="text-base"
+              />
+            ))}
+          </ChoiceGroup>
+          <div className="flex flex-col gap-4">
+            <div className="w-full">
               {mapShape === 'rectangle' ? (
                 <>
-                  <Box sx={{ marginY: '1em' }}>
+                  <div className="my-4">
                     <div>Map length: </div>
                     <Slider
                       aria-label="Map length"
                       min={1}
                       max={MAX_RECTANGLE_MAP_DIMENSION}
                       value={mapLength}
-                      onChange={(_e: Event, value: number | number[]) => {
-                        setMapLength(value as number)
-                      }}
+                      onValueChange={setMapLength}
                       step={1}
-                      valueLabelDisplay="on"
+                      showValue
                       marks={rectangleMarks}
                     />
-                  </Box>
-                  <Box sx={{ marginY: '1em' }}>
+                  </div>
+                  <div className="my-4">
                     <div>Map width: </div>
                     <Slider
                       aria-label="Map width"
                       min={1}
                       max={MAX_RECTANGLE_MAP_DIMENSION}
                       value={mapWidth}
-                      onChange={(_e: Event, value: number | number[]) => {
-                        setMapWidth(value as number)
-                      }}
+                      onValueChange={setMapWidth}
                       step={1}
-                      valueLabelDisplay="on"
+                      showValue
                       marks={rectangleMarks}
                     />
-                  </Box>
+                  </div>
                 </>
               ) : (
-                <Box sx={{ marginY: '1em' }}>
+                <div className="my-4">
                   <div>Map radius/side-length: </div>
                   <Slider
                     aria-label="Map radius"
                     min={1}
                     max={MAX_HEXAGON_MAP_DIMENSION}
                     value={mapSize}
-                    onChange={(_e: Event, value: number | number[]) => {
-                      setMapSize(value as number)
-                    }}
+                    onValueChange={setMapSize}
                     step={1}
-                    valueLabelDisplay="on"
+                    showValue
                     marks={hexagonMarks}
                   />
-                </Box>
+                </div>
               )}
-            </Box>
+            </div>
             <MapSizeDisplay hexMap={physicalSizeMap} showDiagram />
-          </Box>
+          </div>
           {/* TERRAIN SETS */}
           <InputSetsUsedCard isCreateNewMap />
           <MapAuthorNotesFields
@@ -309,7 +301,7 @@ export default function CreateMapFormDialog() {
             mapNotes={mapNotes}
             onMapNotesChange={setMapNotes}
             authorControl={
-              <FormControlLabel
+              <ControlLabel
                 control={
                   <Checkbox
                     checked={rememberAuthor}
@@ -317,15 +309,16 @@ export default function CreateMapFormDialog() {
                   />
                 }
                 label="Remember my name for new maps"
+                className="text-base"
               />
             }
           />
-        </DialogContent>
-        <DialogActions>
+        </DialogBody>
+        <DialogFooter>
           <Button onClick={handleClose}>Cancel</Button>
           <Button type="submit">Create</Button>
-        </DialogActions>
-      </Dialog>
-    </React.Fragment>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

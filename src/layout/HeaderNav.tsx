@@ -1,7 +1,5 @@
-import { Typography } from '@mui/material'
-import AppBar from '@mui/material/AppBar'
-import IconButton from '@mui/material/IconButton'
-import Toolbar from '@mui/material/Toolbar'
+import { IconButton } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import React from 'react'
 import { FcPrint } from 'react-icons/fc'
 import { MdFullscreen, MdFullscreenExit, MdNewReleases } from 'react-icons/md'
@@ -39,6 +37,14 @@ export function HeaderNav({ onOpenWhatsNew }: { onOpenWhatsNew: () => void }) {
   const viewButtons: ViewMode[] = (['2d', '3d', 'pdf'] as const).filter(
     (mode) => mode !== viewMode && (!isSmallScreenWidth || mode !== 'pdf'),
   )
+  // Icon button size and spacing by screen width.
+  const iconButtonClass = cn(
+    isSmallScreenWidth
+      ? 'mr-0 size-8 text-lg'
+      : isMediumScreenWidth
+        ? 'mr-2 size-10 text-2xl'
+        : 'mr-4 size-12 text-[1.75rem]',
+  )
   const fontSizeHeaderMapName =
     isSmallScreenWidth && hexMap.name.length > 32
       ? '0.6em'
@@ -49,26 +55,18 @@ export function HeaderNav({ onOpenWhatsNew }: { onOpenWhatsNew: () => void }) {
           : '1em'
 
   return (
-    <AppBar
-      position="static"
-      // sx={{ backgroundColor: 'var(--black)' }}
-      // sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }} //drawer is 1200, appbar is 1100
+    <header
+      data-slot="app-bar"
+      className="relative z-[1100] flex shrink-0 bg-[#272727] text-foreground shadow-md"
     >
-      <Toolbar>
-        <Typography
-          variant="h6"
-          noWrap
-          component="h1"
+      <div className="flex min-h-14 w-full items-center px-4 sm:min-h-16 sm:px-6">
+        <h1
           title="Name of this map"
-          sx={{
-            flexGrow: 1,
-            m: 0,
-            p: 0,
-            fontSize: fontSizeHeaderMapName,
-          }}
+          className="m-0 min-w-0 grow truncate p-0 font-medium text-xl leading-relaxed"
+          style={{ fontSize: fontSizeHeaderMapName }}
         >
           {hexMap.name || 'Hexoscape Map Editor'}
-        </Typography>
+        </h1>
 
         {viewButtons.map((mode) => {
           const title =
@@ -80,16 +78,9 @@ export function HeaderNav({ onOpenWhatsNew }: { onOpenWhatsNew: () => void }) {
           return (
             <IconButton
               key={mode}
-              size={
-                isSmallScreenWidth
-                  ? 'small'
-                  : isMediumScreenWidth
-                    ? undefined
-                    : 'large'
-              }
               aria-label={title}
               title={title}
-              sx={{ mr: isSmallScreenWidth ? 0 : isMediumScreenWidth ? 1 : 2 }}
+              className={iconButtonClass}
               onClick={() => handleViewModeChange(mode)}
             >
               {mode === '2d' ? (
@@ -104,31 +95,17 @@ export function HeaderNav({ onOpenWhatsNew }: { onOpenWhatsNew: () => void }) {
         })}
 
         <IconButton
-          size={
-            isSmallScreenWidth
-              ? 'small'
-              : isMediumScreenWidth
-                ? undefined
-                : 'large'
-          }
           aria-label="What's new"
           title="What's new"
-          sx={{ mr: isSmallScreenWidth ? 0 : isMediumScreenWidth ? 1 : 2 }}
+          className={iconButtonClass}
           onClick={onOpenWhatsNew}
         >
           <MdNewReleases />
         </IconButton>
         <IconButton
-          size={
-            isSmallScreenWidth
-              ? 'small'
-              : isMediumScreenWidth
-                ? undefined
-                : 'large'
-          }
           aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
           title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-          sx={{ mr: isSmallScreenWidth ? 0 : isMediumScreenWidth ? 1 : 2 }}
+          className={iconButtonClass}
           onClick={() => toggleFullscreen()}
         >
           {isFullscreen ? <MdFullscreenExit /> : <MdFullscreen />}
@@ -138,7 +115,8 @@ export function HeaderNav({ onOpenWhatsNew }: { onOpenWhatsNew: () => void }) {
           <React.Suspense fallback={null}>
             <ReactPdfDownloadLink>
               <IconButton
-                size="small"
+                size="sm"
+                className="text-lg"
                 title={'Download pdf build instructions'}
                 aria-label={'Download pdf build instructions'}
               >
@@ -147,7 +125,7 @@ export function HeaderNav({ onOpenWhatsNew }: { onOpenWhatsNew: () => void }) {
             </ReactPdfDownloadLink>
           </React.Suspense>
         )}
-      </Toolbar>
-    </AppBar>
+      </div>
+    </header>
   )
 }

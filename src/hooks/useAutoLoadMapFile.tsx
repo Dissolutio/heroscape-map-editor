@@ -1,4 +1,4 @@
-import { Button, IconButton } from '@mui/material'
+import { Button, IconButton } from '@/components/ui/button'
 import { type SnackbarKey, closeSnackbar, useSnackbar } from 'notistack'
 import { useEffect } from 'react'
 import { MdClose } from 'react-icons/md'
@@ -94,8 +94,7 @@ const useAutoLoadMapFile = () => {
             <>
               {localMapState ? (
                 <Button
-                  color="info"
-                  variant="contained"
+                  variant="info"
                   onClick={() => {
                     // load last map instead, close original snackbar, open a new one, remove map from URL bar
                     loadMapWithoutUndo(localMapState, false)
@@ -112,7 +111,7 @@ const useAutoLoadMapFile = () => {
                 </Button>
               ) : null}
               <IconButton
-                color="warning"
+                className="text-warning"
                 title="Dismiss notification"
                 aria-label="Dismiss notification"
                 onClick={() => {

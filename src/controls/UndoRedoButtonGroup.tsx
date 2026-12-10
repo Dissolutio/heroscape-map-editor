@@ -1,4 +1,4 @@
-import { Button, ButtonGroup } from '@mui/material'
+import { Button } from '@/components/ui/button'
 import { FcRedo, FcUndo } from 'react-icons/fc'
 import useTemporalStore from '../hooks/useTemporalStore'
 import {
@@ -15,31 +15,32 @@ const UndoRedoButtonGroup = () => {
     (state: any) => state,
   )
   return (
-    <ButtonGroup sx={{ padding: '10px' }} variant="contained" size={'small'}>
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
+    <div role="group" className="inline-flex p-2.5">
       {/* <Button onClick={() => useBoundStore.temporal.getState().clear()}>CLEAR</Button> */}
       <Button
-        // variant="contained"
+        variant="default"
         title={`(ctrl/cmd + Z) (${pastStates.length} undoable actions)`}
         aria-label={`Undo (${pastStates.length} undoable actions)`}
         onClick={() => undoWithSelectionRestore()}
-        startIcon={<FcUndo size={16} />}
-        size="small"
-        style={{ fontSize: '0.7em' }}
+        size="sm"
+        className="rounded-r-none border-primary-foreground/20 border-r text-[0.7em]"
       >
+        <FcUndo size={16} />
         Undo
       </Button>
       <Button
-        variant="contained"
+        variant="default"
         title={`(ctrl/cmd + Y) (${futureStates.length} redoable actions)`}
         aria-label={`Redo (${pastStates.length} undoable actions)`}
         onClick={() => redoWithSelectionRestore()}
-        startIcon={<FcRedo size={16} />}
-        size="small"
-        style={{ fontSize: '0.7em' }}
+        size="sm"
+        className="rounded-l-none text-[0.7em]"
       >
+        <FcRedo size={16} />
         Redo
       </Button>
-    </ButtonGroup>
+    </div>
   )
 }
 

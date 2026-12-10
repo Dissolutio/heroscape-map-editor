@@ -1,4 +1,3 @@
-import { useTheme } from '@mui/material'
 import type { MapPhysicalSize } from '../utils/mapPhysicalSize'
 import { formatMapPhysicalDimension } from '../utils/mapPhysicalSize'
 
@@ -15,6 +14,15 @@ const TABLE_AREA = {
   height: 88,
 }
 
+// SVG presentation attributes can't read CSS variables, so the diagram keeps
+// literal values that match the theme tokens in src/styles/globals.css.
+const DIAGRAM_COLORS = {
+  text: '#ffffff',
+  mutedText: 'rgba(255, 255, 255, 0.7)',
+  background: '#121212',
+}
+const DIAGRAM_FONT = 'Inter, -apple-system, BlinkMacSystemFont, sans-serif'
+
 export function MapSizeDiagram({
   isHexagon,
   size,
@@ -24,7 +32,6 @@ export function MapSizeDiagram({
   size: MapPhysicalSize
   ariaLabel: string
 }) {
-  const theme = useTheme()
   const scale = Math.min(
     TABLE_AREA.width / size.widthIn,
     TABLE_AREA.height / size.lengthIn,
@@ -57,9 +64,9 @@ export function MapSizeDiagram({
     size.diagonalIn,
     size.diagonalCm,
   )
-  const primary = theme.palette.text.primary
-  const secondary = theme.palette.text.secondary
-  const background = theme.palette.background.paper
+  const primary = DIAGRAM_COLORS.text
+  const secondary = DIAGRAM_COLORS.mutedText
+  const background = DIAGRAM_COLORS.background
 
   return (
     <svg
@@ -103,7 +110,7 @@ export function MapSizeDiagram({
         x="0"
         y="0"
         fill={secondary}
-        fontFamily={theme.typography.fontFamily}
+        fontFamily={DIAGRAM_FONT}
         fontSize="11"
         paintOrder="stroke"
         stroke={background}
@@ -137,7 +144,7 @@ export function MapSizeDiagram({
         x={(x + right) / 2}
         y={widthDimensionY + 11}
         fill={secondary}
-        fontFamily={theme.typography.fontFamily}
+        fontFamily={DIAGRAM_FONT}
         fontSize="11"
         textAnchor="middle"
       >
@@ -169,7 +176,7 @@ export function MapSizeDiagram({
         x={lengthDimensionX + 10}
         y={(y + bottom) / 2}
         fill={secondary}
-        fontFamily={theme.typography.fontFamily}
+        fontFamily={DIAGRAM_FONT}
         fontSize="11"
         textAnchor="middle"
       >

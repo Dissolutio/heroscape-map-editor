@@ -1,10 +1,15 @@
-import { Box, Tooltip, useMediaQuery } from '@mui/material'
-import Button from '@mui/material/Button'
-import Dialog from '@mui/material/Dialog'
-import DialogActions from '@mui/material/DialogActions'
-import DialogContent from '@mui/material/DialogContent'
-import DialogTitle from '@mui/material/DialogTitle'
-import TextField from '@mui/material/TextField'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { TextField } from '@/components/ui/input'
+import { SimpleTooltip } from '@/components/ui/tooltip'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import * as React from 'react'
 import { useSnackbar } from 'notistack'
 import { terrainSetsByShortID } from '../data/terrainSets'
@@ -105,99 +110,84 @@ export default function EditMapFormDialog() {
   return (
     <Dialog
       open={isEditMapDialogOpen}
-      onClose={handleClose}
-      fullScreen={fullScreen}
-      fullWidth={!fullScreen}
-      slotProps={{
-        paper: {
-          component: 'form',
-          onSubmit: handleSubmitEditMapForm,
-        },
+      onOpenChange={(open) => {
+        if (!open) handleClose()
       }}
     >
-      <DialogTitle>Edit Map</DialogTitle>
-      <DialogContent>
-        <Box
-          sx={{
-            p: '1em 4px',
-            // display: 'flex',
-            // alignItems: 'center',
-            // width: '100%',
-          }}
-        >
-          <TextField
-            id="newMapName"
-            name="newMapName"
-            autoFocus
-            required
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            margin="dense"
-            label="Map Title"
-            type="text"
-            fullWidth
-            variant="outlined"
-          />
-        </Box>
-        <Box sx={{ px: '4px', pb: 1 }}>
-          <MapSizeDisplay
-            hexMap={hexMap}
-            hint="Change the map size in the Edit tab."
-            showDiagram
-          />
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 1,
-              mt: 1,
-            }}
-          >
-            <Box component="span">
-              Shape: {hexMap.shape === 'hexagon' ? 'Hexagon' : 'Rectangle'}
-            </Box>
-            <Tooltip
-              describeChild
-              title="Changes only the empty table under your map. Pieces stay where they are."
-            >
-              <Button type="button" size="small" onClick={convertMap}>
-                {hexMap.shape === 'hexagon'
-                  ? 'Convert to rectangle map'
-                  : 'Convert to hexagon map'}
-              </Button>
-            </Tooltip>
-          </Box>
-        </Box>
-
-        {/* TERRAIN SETS */}
-        <InputSetsUsedCard />
-
-        <MapAuthorNotesFields
-          authorName={newAuthor}
-          onAuthorNameChange={setNewAuthor}
-          mapNotes={newNotes}
-          onMapNotesChange={setNewNotes}
-        />
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 1 }}>
-          {mapPortraitBase64 ? (
-            <img
-              src={mapPortraitBase64}
-              alt="Current map portrait"
-              style={{ maxWidth: 160, maxHeight: 100, objectFit: 'contain' }}
+      <DialogContent
+        fullScreen={fullScreen}
+        fullWidth={!fullScreen}
+        render={<form onSubmit={handleSubmitEditMapForm} />}
+      >
+        <DialogHeader>
+          <DialogTitle>Edit Map</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <div className="px-1 py-4">
+            <TextField
+              id="newMapName"
+              name="newMapName"
+              // biome-ignore lint/a11y/noAutofocus: the dialog opens to edit the name
+              autoFocus
+              required
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              label="Map Title"
+              type="text"
             />
-          ) : (
-            <Box sx={{ color: 'text.secondary' }}>No map picture</Box>
-          )}
-          <Button type="button" onClick={() => openCropMapPortraitDialog(true)}>
-            Crop or replace picture
-          </Button>
-        </Box>
+          </div>
+          <div className="px-1 pb-2">
+            <MapSizeDisplay
+              hexMap={hexMap}
+              hint="Change the map size in the Edit tab."
+              showDiagram
+            />
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <span>
+                Shape: {hexMap.shape === 'hexagon' ? 'Hexagon' : 'Rectangle'}
+              </span>
+              <SimpleTooltip
+                describeChild
+                title="Changes only the empty table under your map. Pieces stay where they are."
+              >
+                <Button size="sm" onClick={convertMap}>
+                  {hexMap.shape === 'hexagon'
+                    ? 'Convert to rectangle map'
+                    : 'Convert to hexagon map'}
+                </Button>
+              </SimpleTooltip>
+            </div>
+          </div>
+
+          {/* TERRAIN SETS */}
+          <InputSetsUsedCard />
+
+          <MapAuthorNotesFields
+            authorName={newAuthor}
+            onAuthorNameChange={setNewAuthor}
+            mapNotes={newNotes}
+            onMapNotesChange={setNewNotes}
+          />
+          <div className="flex items-center gap-4 py-2">
+            {mapPortraitBase64 ? (
+              <img
+                src={mapPortraitBase64}
+                alt="Current map portrait"
+                style={{ maxWidth: 160, maxHeight: 100, objectFit: 'contain' }}
+              />
+            ) : (
+              <div className="text-muted-foreground">No map picture</div>
+            )}
+            <Button onClick={() => openCropMapPortraitDialog(true)}>
+              Crop or replace picture
+            </Button>
+          </div>
+        </DialogBody>
+        <DialogFooter>
+          <Button onClick={handleClose}>Cancel</Button>
+          <Button type="submit">Submit</Button>
+        </DialogFooter>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={handleClose}>Cancel</Button>
-        <Button type="submit">Submit</Button>
-      </DialogActions>
     </Dialog>
   )
 }

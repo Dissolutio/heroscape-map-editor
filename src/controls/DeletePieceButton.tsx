@@ -1,4 +1,5 @@
-import { Button } from '@mui/material'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import useBoundStore from '../store/store'
 import { useMuiMediaQuery } from '../layout/useMuiMediaQuery'
 import { deleteSelectedPieces } from './deleteSelectedPieces'
@@ -16,17 +17,17 @@ const DeletePieceButton = () => {
     <Button
       // variant='contained'
       // color="error"
-      size="small"
+      size="sm"
       onClick={deleteSelectedPieces}
       onMouseEnter={() => setPiecePreviews([])}
       onMouseLeave={() => setPiecePreviews(null)}
       onFocus={() => setPiecePreviews([])}
       onBlur={() => setPiecePreviews(null)}
       title="Hotkey: delete"
-      sx={{
-        p: 0,
-        fontSize: isSmallScreenWidth ? 10 : 12,
-      }}
+      className={cn(
+        'min-h-0 px-1 py-0.5',
+        isSmallScreenWidth ? 'text-[10px]' : 'text-xs',
+      )}
     >
       {`Delete Piece${selectedPieceIDs.length > 1 ? 's' : ''}`}
     </Button>

@@ -1,4 +1,4 @@
-import { Box, Button } from '@mui/material'
+import { Button } from '@/components/ui/button'
 
 export const HEX_DIRECTION_BUTTONS = [
   { direction: 4, name: 'north-west', glyph: '↖', column: 2, offset: -0.75 },
@@ -21,17 +21,11 @@ export function HexDirectionPad({
   onClearPreview: () => void
 }) {
   return (
-    <Box
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
+    <div
       role="group"
       aria-label={label}
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(4, 34px)',
-        gridTemplateRows: '32px',
-        columnGap: '2px',
-        paddingBlock: '24px',
-        width: 'max-content',
-      }}
+      className="grid w-max grid-cols-[repeat(4,34px)] grid-rows-[32px] gap-x-0.5 py-6"
     >
       {HEX_DIRECTION_BUTTONS.map(
         ({ direction, name, glyph, column, offset }) => {
@@ -46,14 +40,9 @@ export function HexDirectionPad({
               onMouseLeave={onClearPreview}
               onFocus={() => onPreviewMove(direction)}
               onBlur={onClearPreview}
-              sx={{
+              className="row-start-1 h-8 min-h-0 min-w-[34px] p-0 text-lg leading-none"
+              style={{
                 gridColumn: column,
-                gridRow: 1,
-                height: 32,
-                minWidth: 34,
-                padding: 0,
-                fontSize: 18,
-                lineHeight: 1,
                 transform: `translateY(${offset * 100}%)`,
               }}
             >
@@ -62,6 +51,6 @@ export function HexDirectionPad({
           )
         },
       )}
-    </Box>
+    </div>
   )
 }

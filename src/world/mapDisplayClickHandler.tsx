@@ -1,4 +1,4 @@
-import { Button } from '@mui/material'
+import { Button } from '@/components/ui/button'
 import type { ThreeEvent } from '@react-three/fiber'
 import { closeSnackbar, enqueueSnackbar } from 'notistack'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes.ts'
@@ -159,7 +159,7 @@ function placeStackableLaurVariant(
     variant: 'success',
     action: (snackbarId) => (
       <Button
-        color="inherit"
+        variant="plain"
         onClick={() => {
           closeSnackbar(snackbarId)
           undoWithSelectionRestore()
@@ -352,7 +352,7 @@ export function createMapClickHandler({
             variant: 'warning',
             action: (snackbarId) => (
               <Button
-                color="inherit"
+                variant="plain"
                 onClick={() => {
                   closeSnackbar(snackbarId)
                   placeStackableLaurVariant(stackablePiece, stackablePlacement)
