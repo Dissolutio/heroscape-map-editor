@@ -80,13 +80,8 @@ export default defineConfig(({ mode }) => {
             const modulePath = id.replace(/\\/g, '/')
             if (!modulePath.includes('/node_modules/')) return
 
-            if (modulePath.includes('/@mui/x-data-grid/'))
-              return 'mui-data-grid'
-            if (
-              modulePath.includes('/@mui/') ||
-              modulePath.includes('/@emotion/')
-            ) {
-              return 'mui'
+            if (/\/(?:@base-ui|@floating-ui)\//.test(modulePath)) {
+              return 'ui-vendor'
             }
 
             if (modulePath.includes('/three/build/three.module.js')) {

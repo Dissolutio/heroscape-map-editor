@@ -19,10 +19,6 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "@emotion/react": "^11.13.3",
-    "@emotion/styled": "^11.13.0",
-    "@mui/material": "^6.1.6",
-    "@mui/x-data-grid": "^7.29.13",
     "@react-pdf/renderer": "^4.9.2",
     "@react-three/drei": "^9.116.0",
     "@react-three/fiber": "^8.17.10",
