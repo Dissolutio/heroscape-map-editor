@@ -104,8 +104,8 @@ export default function LoadMapFromUrlDialog() {
         </DialogHeader>
         <DialogBody>
           <DialogDescription className="mb-4 text-base">
-            Paste a Hexoscape share link — from the website or the desktop app
-            — to load that map.
+            Paste a Hexoscape share link — from the website or the desktop app —
+            to load that map.
           </DialogDescription>
           <TextField
             // biome-ignore lint/a11y/noAutofocus: the dialog exists to take this input

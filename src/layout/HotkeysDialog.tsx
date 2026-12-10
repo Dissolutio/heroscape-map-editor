@@ -398,14 +398,14 @@ export default function HotkeysDialog({
                 className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0 py-1"
               >
                 <p className="m-0 flex-[1_1_190px]">{action.label}</p>
-                <p
+                <output
                   className="m-0 min-w-[105px] text-muted-foreground text-sm"
                   aria-label={`${action.label} current keys`}
                 >
                   {currentBindings[action.id].length
                     ? currentBindings[action.id].map(formatHotkey).join(', ')
                     : 'Unbound'}
-                </p>
+                </output>
                 <Button
                   size="sm"
                   onClick={() => {

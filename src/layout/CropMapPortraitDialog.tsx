@@ -187,7 +187,9 @@ export default function CropMapPortraitDialog() {
     >
       <DialogContent size="lg" fullWidth fullScreen={!isLargeScreenWidth}>
         <DialogHeader>
-          <DialogTitle id="crop-map-picture-title">Crop map picture</DialogTitle>
+          <DialogTitle id="crop-map-picture-title">
+            Crop map picture
+          </DialogTitle>
         </DialogHeader>
         <DialogBody
           className={cn(

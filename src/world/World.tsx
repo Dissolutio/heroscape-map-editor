@@ -351,6 +351,10 @@ const World = ({
   const handleContainerPointerDown = (
     event: React.PointerEvent<HTMLDivElement>,
   ) => {
+    // React passes events from portals (the selection menu, dialogs) up
+    // through this container. Only presses on the 3D view itself count:
+    // a press on a menu item must not close the menu before its click runs.
+    if (!event.currentTarget.contains(event.target as Node)) return
     if (event.button === 0) closeSelectionMenu()
     if (event.button !== 2) return
     rightContextMenuRequest.current = null

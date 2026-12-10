@@ -207,6 +207,7 @@ function ChoiceGroup({
           {label}
         </span>
       )}
+      {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: role is radiogroup or group, both take a label */}
       <div
         role={role}
         aria-labelledby={label !== undefined ? id : undefined}
