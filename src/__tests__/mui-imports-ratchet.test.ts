@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
  * The number of source files that import `@mui/` may only go down. When a PR
  * removes MUI from more files, lower MAX_FILES_IMPORTING_MUI to the new count.
  */
-const MAX_FILES_IMPORTING_MUI = 10
+const MAX_FILES_IMPORTING_MUI = 2
 
 const SRC = join(__dirname, '..')
 

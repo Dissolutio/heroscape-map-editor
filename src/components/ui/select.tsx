@@ -61,7 +61,9 @@ function SelectContent({
         <SelectPrimitive.Popup
           data-slot="select-content"
           className={cn(
-            'max-h-[min(var(--available-height),24rem)] min-w-[var(--anchor-width)] overflow-y-auto rounded-md bg-popover py-1 text-popover-foreground shadow-xl outline-none transition-opacity duration-100 data-ending-style:opacity-0 data-starting-style:opacity-0',
+            // No closing animation: focus goes straight back to the trigger, so
+            // keys typed right after Escape reach the app's hotkeys.
+            'max-h-[min(var(--available-height),24rem)] min-w-[var(--anchor-width)] overflow-y-auto rounded-md bg-popover py-1 text-popover-foreground shadow-xl outline-none',
             className,
           )}
           {...props}

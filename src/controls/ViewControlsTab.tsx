@@ -1,22 +1,8 @@
-import {
-  Box,
-  Button,
-  Checkbox,
-  CircularProgress,
-  Collapse,
-  FormControl,
-  FormControlLabel,
-  FormGroup,
-  FormHelperText,
-  FormLabel,
-  List,
-  MenuItem,
-  Select,
-  type SelectChangeEvent,
-  Switch,
-  TextField,
-  Tooltip,
-} from '@mui/material'
+import { Button } from '@/components/ui/button'
+import { Checkbox, ControlLabel, Switch } from '@/components/ui/checkbox'
+import { Collapse, Spinner } from '@/components/ui/misc'
+import { SelectField } from '@/components/ui/select'
+import { SimpleTooltip } from '@/components/ui/tooltip'
 import type { CameraControls } from '@react-three/drei'
 import { useSnackbar } from 'notistack'
 import React from 'react'
@@ -244,7 +230,7 @@ export default function ViewControlsTab({
     }, 100)
   }
   return (
-    <Box sx={{ width: '100%', height: '100%' }} role="presentation">
+    <div className="h-full w-full" role="presentation">
       <div
         style={{
           height: '100%',
@@ -254,7 +240,7 @@ export default function ViewControlsTab({
           padding: 0,
         }}
       >
-        <List>
+        <div className="py-2">
           <ControlTabsListItemButton
             title="View and edit keyboard shortcuts"
             primary="Hotkeys"
@@ -273,9 +259,9 @@ export default function ViewControlsTab({
             }
             icon={<FcTodoList />}
           />
-        </List>
+        </div>
         {is3DOpen && (
-          <List>
+          <div className="py-2">
             {/* Center map in camera view */}
             <ControlTabsListItemButton
               title="Center the camera on entire map"
@@ -343,17 +329,17 @@ export default function ViewControlsTab({
                 isTakingPictureOptionsOpen ? <MdExpandLess /> : <MdExpandMore />
               }
             />
-            <Collapse in={isTakingPictureOptionsOpen} timeout="auto">
-              <List component="div">
-                <Box sx={{ px: 2, py: 0.5 }}>
-                  <Tooltip
+            <Collapse open={isTakingPictureOptionsOpen}>
+              <div>
+                <div className="flex flex-col px-4 py-1">
+                  <SimpleTooltip
                     title={PICTURE_CAPTURE_TOOLTIP_COPY.defaults}
                     describeChild
                   >
-                    <FormControlLabel
+                    <ControlLabel
                       control={
                         <Checkbox
-                          size="small"
+                          size="sm"
                           checked={lookSettings.transparentPictureBackground}
                           disabled={isTakingPicture}
                           onChange={(event) =>
@@ -366,8 +352,8 @@ export default function ViewControlsTab({
                       }
                       label="Transparent background by default"
                     />
-                  </Tooltip>
-                  <Tooltip
+                  </SimpleTooltip>
+                  <SimpleTooltip
                     title={
                       isHighQualityCaptureUnavailable
                         ? PICTURE_CAPTURE_TOOLTIP_COPY.highUnavailable
@@ -375,10 +361,10 @@ export default function ViewControlsTab({
                     }
                     describeChild
                   >
-                    <FormControlLabel
+                    <ControlLabel
                       control={
                         <Checkbox
-                          size="small"
+                          size="sm"
                           checked={useHighQualityForPicture}
                           disabled={
                             isTakingPicture || isHighQualityCaptureUnavailable
@@ -390,8 +376,8 @@ export default function ViewControlsTab({
                       }
                       label="High Quality graphics by default"
                     />
-                  </Tooltip>
-                </Box>
+                  </SimpleTooltip>
+                </div>
                 <ControlTabsListItemButton
                   title={PICTURE_CAPTURE_TOOLTIP_COPY.take}
                   primary="Take picture"
@@ -408,7 +394,7 @@ export default function ViewControlsTab({
                   icon={<FcOldTimeCamera />}
                   disabled={isTakingPicture}
                 />
-                <Tooltip
+                <SimpleTooltip
                   title={
                     isHighQualityCaptureUnavailable
                       ? PICTURE_CAPTURE_TOOLTIP_COPY.highUnavailable
@@ -416,7 +402,7 @@ export default function ViewControlsTab({
                   }
                   describeChild
                 >
-                  <Box component="span" sx={{ display: 'block' }}>
+                  <span className="block">
                     <ControlTabsListItemButton
                       title={PICTURE_CAPTURE_TOOLTIP_COPY.highQuality}
                       primary="With High Quality graphics"
@@ -428,9 +414,9 @@ export default function ViewControlsTab({
                         isTakingPicture || isHighQualityCaptureUnavailable
                       }
                     />
-                  </Box>
-                </Tooltip>
-                <Tooltip
+                  </span>
+                </SimpleTooltip>
+                <SimpleTooltip
                   title={
                     isHighQualityCaptureUnavailable
                       ? PICTURE_CAPTURE_TOOLTIP_COPY.highUnavailable
@@ -438,7 +424,7 @@ export default function ViewControlsTab({
                   }
                   describeChild
                 >
-                  <Box component="span" sx={{ display: 'block' }}>
+                  <span className="block">
                     <ControlTabsListItemButton
                       title={
                         PICTURE_CAPTURE_TOOLTIP_COPY.transparentAndHighQuality
@@ -455,18 +441,18 @@ export default function ViewControlsTab({
                         isTakingPicture || isHighQualityCaptureUnavailable
                       }
                     />
-                  </Box>
-                </Tooltip>
-              </List>
+                  </span>
+                </SimpleTooltip>
+              </div>
             </Collapse>
-          </List>
+          </div>
         )}
       </div>
       <HotkeysDialog
         open={isHotkeysDialogOpen}
         onClose={() => setIsHotkeysDialogOpen(false)}
       />
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+      <div className="flex flex-col gap-2">
         {is3DOpen && <ViewPreferencesSwitchForm />}
         {isPdfOpen && <PdfPreferencesSwitchForm />}
         {is2DOpen && <SVGPreferencesSwitchForm />}
@@ -474,14 +460,14 @@ export default function ViewControlsTab({
         <GenericTerrainColorsForm />
         <Button
           onClick={handleResetSettings}
-          size="small"
+          size="sm"
           title="Restore default settings"
-          variant="outlined"
+          variant="outline"
         >
           Reset settings
         </Button>
-      </Box>
-    </Box>
+      </div>
+    </div>
   )
 }
 
@@ -492,22 +478,22 @@ const GeneralContentSettings = () => {
   )
 
   return (
-    <Tooltip
+    <SimpleTooltip
       title="Show community custom (VC) units and content."
       describeChild
     >
-      <FormControlLabel
+      <ControlLabel
         control={
           <Switch
             checked={includeVCContent}
             onChange={(event) => toggleIncludeVCContent(event.target.checked)}
-            inputProps={{ 'aria-label': 'Include VC unit/terrain data' }}
-            size="small"
+            aria-label="Include VC unit/terrain data"
+            size="sm"
           />
         }
         label="Include VC unit/terrain data"
       />
-    </Tooltip>
+    </SimpleTooltip>
   )
 }
 
@@ -530,27 +516,12 @@ const GenericTerrainColorsForm = () => {
   ] as const
 
   return (
-    <Box
-      component="fieldset"
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: '1fr 1fr',
-        gap: 0.5,
-        m: 0,
-        px: 1,
-        pb: 1,
-        border: '1px solid',
-        borderColor: 'divider',
-      }}
-    >
-      <Tooltip title={GENERIC_PIECE_COLORS_TOOLTIP} describeChild>
-        <FormLabel
-          component="legend"
-          aria-label={`Generic piece colors. ${GENERIC_PIECE_COLORS_TOOLTIP}`}
-        >
+    <fieldset className="m-0 grid grid-cols-2 gap-1 border border-border px-2 pb-2">
+      <SimpleTooltip title={GENERIC_PIECE_COLORS_TOOLTIP} describeChild>
+        <legend className="px-1 text-muted-foreground">
           Generic piece colors
-        </FormLabel>
-      </Tooltip>
+        </legend>
+      </SimpleTooltip>
       {colors.map(([label, color, setColor]) => (
         <label
           key={label}
@@ -572,12 +543,12 @@ const GenericTerrainColorsForm = () => {
       ))}
       <Button
         onClick={resetColors}
-        size="small"
-        sx={{ gridColumn: '1 / -1', justifySelf: 'start' }}
+        size="sm"
+        className="col-span-full justify-self-start"
       >
         Reset generic colors
       </Button>
-    </Box>
+    </fieldset>
   )
 }
 
@@ -680,56 +651,57 @@ const ViewPreferencesSwitchForm = () => {
   // }
 
   return (
-    <FormControl component="fieldset" variant="standard">
-      <FormLabel component="legend">3D View options:</FormLabel>
-      <FormGroup>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-          <Tooltip title="Low uses the classic look with no textures. Medium uses diffuse textures. High adds PBR normal and ORM maps, enables lights and shadows, and uses alternate cap images.">
-            <FormLabel
+    <fieldset className="m-0 border-0 p-0">
+      <legend className="p-0 text-muted-foreground">3D View options:</legend>
+      <div className="flex flex-col">
+        <div className="flex flex-col gap-1">
+          <SimpleTooltip title="Low uses the classic look with no textures. Medium uses diffuse textures. High adds PBR normal and ORM maps, enables lights and shadows, and uses alternate cap images.">
+            <label
               id="graphics-tier-label"
-              component="label"
               htmlFor="graphics-tier-select"
+              className="text-muted-foreground"
             >
               Graphics
-            </FormLabel>
-          </Tooltip>
-          <FormControl size="small">
-            <Select
-              id="graphics-tier-select"
-              labelId="graphics-tier-label"
-              data-testid="graphics-tier-select"
-              value={graphicsTier}
-              onChange={(event: SelectChangeEvent) => {
-                void setGraphicsTier(event.target.value as GraphicsTier)
-              }}
-            >
-              <MenuItem value="low">Low (classic look)</MenuItem>
-              <MenuItem value="medium">Medium (diffuse textures)</MenuItem>
-              <MenuItem value="high">High (PBR textures)</MenuItem>
-            </Select>
-          </FormControl>
+            </label>
+          </SimpleTooltip>
+          <SelectField
+            id="graphics-tier-select"
+            aria-label="Graphics"
+            data-testid="graphics-tier-select"
+            size="sm"
+            value={graphicsTier}
+            onValueChange={(value: GraphicsTier) => {
+              void setGraphicsTier(value)
+            }}
+            options={[
+              { value: 'low', label: 'Low (classic look)' },
+              { value: 'medium', label: 'Medium (diffuse textures)' },
+              { value: 'high', label: 'High (PBR textures)' },
+            ]}
+          />
           {showLookSettings && (
             <Button
               onClick={() => setIsLookSettingsDialogOpen(true)}
-              size="small"
-              startIcon={<FcSettings />}
+              size="sm"
+              className="uppercase"
               title="Adjust scene lighting, tone mapping, shine, and colors"
             >
+              <FcSettings />
               3D look...
             </Button>
           )}
           {textureLoadStatus === 'loading' && (
-            <Box
+            <div
               aria-live="polite"
               data-testid="graphics-texture-status"
-              sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+              className="flex items-center gap-2"
             >
-              <CircularProgress aria-label="Loading textures" size={16} />
+              <Spinner aria-label="Loading textures" size={16} />
               <span>
                 Loading textures ({textureLoadProgress.loaded}/
                 {textureLoadProgress.total})
               </span>
-            </Box>
+            </div>
           )}
           {textureLoadStatus === 'ready' && (
             <span
@@ -749,11 +721,11 @@ const ViewPreferencesSwitchForm = () => {
               High PBR unavailable; using Medium textures
             </span>
           )}
-        </Box>
-        <FormControlLabel
+        </div>
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isTopOutlinedInterlockHexes}
               onChange={handleChangeShowOutlinedInterlockHexes}
               title="Enable/disable a black border around the top of land pieces, to help distinguish them from eachother"
@@ -762,10 +734,10 @@ const ViewPreferencesSwitchForm = () => {
           title="Enable/disable a black border around the top of land pieces, to help distinguish them from eachother"
           label="Show piece outlines"
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isLightsAndShadowsRender}
               onChange={handleChangeLightsAndRender}
             />
@@ -775,11 +747,11 @@ const ViewPreferencesSwitchForm = () => {
         />
 
         {isLightsAndShadowsRender && (
-          <Box sx={{ display: 'flex', alignItems: 'center' }}>
-            <FormControlLabel
+          <div className="flex items-center">
+            <ControlLabel
               control={
                 <Switch
-                  size="small"
+                  size="sm"
                   checked={isShowLightControls}
                   onChange={(event) =>
                     toggleIsShowLightControls(event.target.checked)
@@ -789,17 +761,21 @@ const ViewPreferencesSwitchForm = () => {
               title="Show/hide the handles used to reposition lights"
               label="Show Light Controls"
             />
-            <Button size="small" onClick={resetLightPositions}>
+            <Button
+              size="sm"
+              className="uppercase"
+              onClick={resetLightPositions}
+            >
               Reset lights
             </Button>
-          </Box>
+          </div>
         )}
 
         {isLightsAndShadowsRender && (
-          <FormControlLabel
+          <ControlLabel
             control={
               <Switch
-                size="small"
+                size="sm"
                 checked={isHideTableTop}
                 onChange={handleChangeHideTableTop}
               />
@@ -808,10 +784,10 @@ const ViewPreferencesSwitchForm = () => {
             label="Hide TableTop"
           />
         )}
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isDisplayCapHeights}
               onChange={handleChangeDisplayCapHeights}
             />
@@ -819,14 +795,14 @@ const ViewPreferencesSwitchForm = () => {
           title="Show/hide each hex's height, if a unit can be on that hex"
           label="Display Hex Heights"
         />
-        {/* <FormControlLabel
+        {/* <ControlLabel
           control={<Switch checked={isFrameloopDemand} onChange={handleChangeFrameloopDemand} />}
           label="Frameloop Demand"
         /> */}
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={useLegacyStartZones}
               onChange={handleChangeUseLegacyStartZones}
             />
@@ -834,10 +810,10 @@ const ViewPreferencesSwitchForm = () => {
           label="Use Legacy Start Zones"
           title="Enable/disable rendering start zones as circles and with classic colors"
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isShowStartZones}
               onChange={handleChangeShowStartZones}
               title={showStartZonesTooltip}
@@ -846,10 +822,10 @@ const ViewPreferencesSwitchForm = () => {
           label="Show Start Zones"
           title={showStartZonesTooltip}
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isShowGlyphs}
               onChange={(event) => toggleIsShowGlyphs(event.target.checked)}
               title={showGlyphsTooltip}
@@ -858,10 +834,10 @@ const ViewPreferencesSwitchForm = () => {
           label="Show Glyphs"
           title={showGlyphsTooltip}
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isShowObjectiveMarkers}
               onChange={(event) =>
                 toggleIsShowObjectiveMarkers(event.target.checked)
@@ -872,10 +848,10 @@ const ViewPreferencesSwitchForm = () => {
           label="Show Objective Markers"
           title={showObjectiveMarkersTooltip}
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isObjectiveMarkerNumbersFaceCamera}
               onChange={(event) =>
                 toggleIsObjectiveMarkerNumbersFaceCamera(event.target.checked)
@@ -885,18 +861,18 @@ const ViewPreferencesSwitchForm = () => {
           label="Objective text follow camera"
           title="Turns objective marker numbers to face the camera in 3D. 2D and PDF exports are not affected."
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isShowActionLog}
               onChange={(event) => toggleIsShowActionLog(event.target.checked)}
             />
           }
           label="Show action log"
         />
-      </FormGroup>
-    </FormControl>
+      </div>
+    </fieldset>
   )
 }
 const PdfPreferencesSwitchForm = () => {
@@ -991,16 +967,9 @@ const PdfPreferencesSwitchForm = () => {
     toggleIsShowPdfBuriedMarks(event.target.checked)
   }
   const handleChangePdfRenderFormat = (
-    event: SelectChangeEvent<
-      'coversheet' | 'shortHeader' | 'condensedCoversheet'
-    >,
+    format: 'coversheet' | 'shortHeader' | 'condensedCoversheet',
   ) => {
-    setPdfRenderFormat(
-      event.target.value as
-        | 'coversheet'
-        | 'shortHeader'
-        | 'condensedCoversheet',
-    )
+    setPdfRenderFormat(format)
   }
   const handleChangeUseLegacyStartZones = (
     event: React.ChangeEvent<HTMLInputElement>,
@@ -1009,13 +978,13 @@ const PdfPreferencesSwitchForm = () => {
   }
 
   return (
-    <FormControl component="fieldset" variant="standard">
-      <FormLabel component="legend">PDF options:</FormLabel>
-      <FormGroup>
-        <FormControlLabel
+    <fieldset className="m-0 border-0 p-0">
+      <legend className="p-0 text-muted-foreground">PDF options:</legend>
+      <div className="flex flex-col">
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isShowPDFInventory}
               onChange={handleChangeShowPDFInventory}
             />
@@ -1023,10 +992,10 @@ const PdfPreferencesSwitchForm = () => {
           label="PDF piece inventory"
           title="Enable/disable a piece inventory on the PDF build instructions"
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isPdfColorBorders}
               onChange={handleChangePdfColorBorders}
             />
@@ -1034,10 +1003,10 @@ const PdfPreferencesSwitchForm = () => {
           label="PDF Color Borders"
           title="Enable/disable hex-count based color borders for land tiles in PDF output"
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isShowPdfOverlayLayer}
               onChange={handleChangeShowPdfOverlayLayer}
             />
@@ -1045,10 +1014,10 @@ const PdfPreferencesSwitchForm = () => {
           label="Show StartZones/Glyphs on last level"
           title="Enable/disable a final level for start zones and glyphs"
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isShowPdfLadderOverlay}
               onChange={(event) =>
                 toggleIsShowPdfLadderOverlay(event.target.checked)
@@ -1058,10 +1027,10 @@ const PdfPreferencesSwitchForm = () => {
           label="Show ladder overlay"
           title="Add level(s) to the PDF showing how many ladders are in each ladder stack"
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isShowPdfOverlayOnPlacedLevel}
               onChange={handleChangeShowPdfOverlayOnPlacedLevel}
             />
@@ -1069,10 +1038,10 @@ const PdfPreferencesSwitchForm = () => {
           label="Show StartZones/Glyphs on placed level"
           title="Enable/disable rendering start zones and glyphs on their placed map levels in PDF"
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isShowPdfGridLinesOverSublevels}
               onChange={handleChangeShowPdfGridLinesOverSublevels}
             />
@@ -1080,10 +1049,10 @@ const PdfPreferencesSwitchForm = () => {
           label="Show Grid Lines over Sublevels"
           title="Enable/disable rendering the grid lines on top of sublevel pieces in PDF"
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isShowPdfLevelLogo}
               onChange={handleChangeShowPdfLevelLogo}
             />
@@ -1091,10 +1060,10 @@ const PdfPreferencesSwitchForm = () => {
           label="Show Level Logo"
           title="Enable/disable the illustrated level plaque above each level in PDF, when disabled a plain text label is used instead"
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isShowPdfTileLetters}
               onChange={handleChangeShowPdfTileLetters}
             />
@@ -1102,11 +1071,11 @@ const PdfPreferencesSwitchForm = () => {
           label="Show Tile Letters"
           title="Enable/disable terrain tile letters on current-level land in PDF output"
         />
-        <Tooltip title={BURIED_MARKS_TOOLTIP} describeChild>
-          <FormControlLabel
+        <SimpleTooltip title={BURIED_MARKS_TOOLTIP} describeChild>
+          <ControlLabel
             control={
               <Switch
-                size="small"
+                size="sm"
                 checked={isShowPdfBuriedMarks}
                 onChange={handleChangeShowPdfBuriedMarks}
                 aria-label={`Show Buried-Tile Marks. ${BURIED_MARKS_TOOLTIP}`}
@@ -1115,11 +1084,11 @@ const PdfPreferencesSwitchForm = () => {
             label="Show Buried-Tile Marks"
             title="Mark land tiles whose tops or sides will be covered in PDF output"
           />
-        </Tooltip>
-        <FormControlLabel
+        </SimpleTooltip>
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isShowPdfPieceLegend}
               onChange={(event) =>
                 toggleIsShowPdfPieceLegend(event.target.checked)
@@ -1129,10 +1098,10 @@ const PdfPreferencesSwitchForm = () => {
           label="Include piece key in SVG and PDF"
           title="Add an official-style key of the pieces used in the map to SVG and PDF exports"
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={useLegacyStartZones}
               onChange={handleChangeUseLegacyStartZones}
             />
@@ -1140,28 +1109,24 @@ const PdfPreferencesSwitchForm = () => {
           label="Use Legacy Start Zones"
           title="Enable/disable rendering start zones as circles and with classic colors"
         />
-        <FormControl size="small" fullWidth sx={{ mt: 1 }}>
-          <FormLabel component="legend" sx={{ mb: 0.5, fontSize: '0.875rem' }}>
-            PDF Layout Format
-          </FormLabel>
-          <Select
+        <div title={PDF_FORMAT_DESCRIPTIONS[pdfRenderFormat]} className="mt-2">
+          <SelectField
+            label="PDF Layout Format"
+            size="sm"
             value={pdfRenderFormat}
-            onChange={handleChangePdfRenderFormat}
-            title={PDF_FORMAT_DESCRIPTIONS[pdfRenderFormat]}
-          >
-            <MenuItem value={PDF_RENDER_FORMATS.COVERSHEET}>
-              {PDF_FORMAT_LABELS[PDF_RENDER_FORMATS.COVERSHEET]}
-            </MenuItem>
-            <MenuItem value={PDF_RENDER_FORMATS.SHORT_HEADER}>
-              {PDF_FORMAT_LABELS[PDF_RENDER_FORMATS.SHORT_HEADER]}
-            </MenuItem>
-            <MenuItem value={PDF_RENDER_FORMATS.CONDENSED_COVERSHEET}>
-              {PDF_FORMAT_LABELS[PDF_RENDER_FORMATS.CONDENSED_COVERSHEET]}
-            </MenuItem>
-          </Select>
-        </FormControl>
-      </FormGroup>
-    </FormControl>
+            onValueChange={handleChangePdfRenderFormat}
+            options={[
+              PDF_RENDER_FORMATS.COVERSHEET,
+              PDF_RENDER_FORMATS.SHORT_HEADER,
+              PDF_RENDER_FORMATS.CONDENSED_COVERSHEET,
+            ].map((format) => ({
+              value: format,
+              label: PDF_FORMAT_LABELS[format],
+            }))}
+          />
+        </div>
+      </div>
+    </fieldset>
   )
 }
 
@@ -1232,13 +1197,13 @@ const SVGPreferencesSwitchForm = () => {
   }
 
   return (
-    <FormControl component="fieldset" variant="standard">
-      <FormLabel component="legend">2D/SVG options:</FormLabel>
-      <FormGroup>
-        <FormControlLabel
+    <fieldset className="m-0 border-0 p-0">
+      <legend className="p-0 text-muted-foreground">2D/SVG options:</legend>
+      <div className="flex flex-col">
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={is2DOverlayLevelEnabled}
               onChange={handleChangeis2DOverlayLevelEnabled}
             />
@@ -1246,10 +1211,10 @@ const SVGPreferencesSwitchForm = () => {
           label="Show Overlay Level"
           title="Enable/disable an overlay level of the map with startzones, objectives, and glyphs (they will not be shown on their placed levels)"
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isShow2DExportLevelLogo}
               onChange={handleChangeShow2DExportLevelLogo}
             />
@@ -1257,10 +1222,10 @@ const SVGPreferencesSwitchForm = () => {
           label="Add Level Logo to SVG Exports"
           title="Enable/disable the illustrated level plaque added above the map when downloading SVGs (it is never shown in the 2D view itself)"
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isShow2DExportLevelLogoLiveText}
               onChange={handleChangeShow2DExportLevelLogoLiveText}
             />
@@ -1268,10 +1233,10 @@ const SVGPreferencesSwitchForm = () => {
           label="Level logo as live Proxima Nova text (for designers who have the font)"
           title="For designers with Proxima Nova installed. In Illustrator, select all, then Type > Create Outlines and Object > Expand Appearance, so the logo scales cleanly."
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isShow2DExportTileLetters}
               onChange={handleChangeShow2DExportTileLetters}
             />
@@ -1279,10 +1244,10 @@ const SVGPreferencesSwitchForm = () => {
           label="Show Tile Letters"
           title="Enable/disable terrain tile letters on current-level land in SVG output"
         />
-        <FormControlLabel
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={isShow2DExportBuriedMarks}
               onChange={handleChangeShow2DExportBuriedMarks}
             />
@@ -1290,15 +1255,15 @@ const SVGPreferencesSwitchForm = () => {
           label="Show Buried-Tile Marks"
           title="Mark land tiles whose tops or sides will be covered in SVG output"
         />
-        <FormHelperText sx={{ ml: 5, mt: -0.5, mb: 1 }}>
+        <p className="-mt-1 mb-2 ml-10 text-muted-foreground text-xs">
           * = the top of this tile will be covered. † = its sides will be
           covered. Both = fully hidden, so any piece of the same size and kind
           (solid for solid, fluid for fluid) works.
-        </FormHelperText>
-        <FormControlLabel
+        </p>
+        <ControlLabel
           control={
             <Switch
-              size="small"
+              size="sm"
               checked={useLegacyStartZones}
               onChange={handleChangeUseLegacyStartZones}
             />
@@ -1306,7 +1271,7 @@ const SVGPreferencesSwitchForm = () => {
           label="Use Legacy Start Zones"
           title="Enable/disable rendering start zones as circles and with classic colors"
         />
-      </FormGroup>
-    </FormControl>
+      </div>
+    </fieldset>
   )
 }

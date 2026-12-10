@@ -1,4 +1,6 @@
-import { Box, Button, ButtonGroup, Tooltip, Typography } from '@mui/material'
+import { Button, ButtonGroup } from '@/components/ui/button'
+import { SimpleTooltip } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 import type { CameraControls } from '@react-three/drei'
 import type { RefObject } from 'react'
 import { getGroupRotationBlockedReason } from '../data/evaluateGroupRotation'
@@ -52,7 +54,7 @@ function PieceInfo({
 }) {
   return (
     <>
-      <Tooltip
+      <SimpleTooltip
         title={
           isMulti ? (
             <span style={{ whiteSpace: 'pre-line' }}>{tooltip}</span>
@@ -60,26 +62,25 @@ function PieceInfo({
             ''
           )
         }
-        placement="left"
-        arrow
-        disableHoverListener={!isMulti}
+        side="left"
       >
-        <Typography
-          sx={{
-            fontSize: 11,
-            fontWeight: 600,
-            cursor: isMulti ? 'help' : 'default',
-            mb: 0.5,
-          }}
+        <p
+          className={cn(
+            'm-0 mb-1 font-semibold text-[11px]',
+            isMulti ? 'cursor-help' : 'cursor-default',
+          )}
         >
           {title}
-        </Typography>
-      </Tooltip>
-      <Typography
-        sx={{ fontSize: 10, color: 'text.secondary', mb: hasStatus ? 0.25 : 1 }}
+        </p>
+      </SimpleTooltip>
+      <p
+        className={cn(
+          'm-0 text-[10px] text-muted-foreground',
+          hasStatus ? 'mb-0.5' : 'mb-2',
+        )}
       >
         Alt: {altitude} &nbsp; Rot: {rotation}
-      </Typography>
+      </p>
     </>
   )
 }
@@ -100,47 +101,42 @@ function PieceStatusIndicators({
   if (!conflicted && !buried && !partiallyBuried && !subBuried) return null
 
   return (
-    <Box sx={{ mb: 0.75 }}>
+    <div className="mb-1.5">
       {conflicted > 0 && (
-        <Typography
+        <p
           title="Piece collides with other pieces"
-          sx={{
-            fontSize: 10,
-            color: 'error.main',
-            fontWeight: 700,
-            lineHeight: 1.4,
-          }}
+          className="m-0 font-bold text-[10px] text-destructive leading-snug"
         >
           {isMulti ? `${conflicted} conflicted` : 'Conflicted'}
-        </Typography>
+        </p>
       )}
       {buried > 0 && (
-        <Typography
+        <p
           title="No hexes from this piece show to the surface"
-          sx={{ fontSize: 10, color: 'text.secondary', lineHeight: 1.4 }}
+          className="m-0 text-[10px] text-muted-foreground leading-snug"
         >
           {isMulti ? `${buried} buried` : 'Buried'}
-        </Typography>
+        </p>
       )}
       {partiallyBuried > 0 && (isMulti || buried === 0) && (
-        <Typography
+        <p
           title="At least one hex from this piece is covered by land above it"
-          sx={{ fontSize: 10, color: 'text.secondary', lineHeight: 1.4 }}
+          className="m-0 text-[10px] text-muted-foreground leading-snug"
         >
           {isMulti
             ? `${partiallyBuried - buried} partially buried`
             : 'Partially buried'}
-        </Typography>
+        </p>
       )}
       {subBuried > 0 && (
-        <Typography
+        <p
           title="All sides of this piece are connected to other pieces"
-          sx={{ fontSize: 10, color: 'text.secondary', lineHeight: 1.4 }}
+          className="m-0 text-[10px] text-muted-foreground leading-snug"
         >
           {isMulti ? `${subBuried} subterrain-buried` : 'Subterrain-buried'}
-        </Typography>
+        </p>
       )}
-    </Box>
+    </div>
   )
 }
 
@@ -179,7 +175,10 @@ function PieceTransformControls({
       onMouseLeave={onClearPreview}
       onFocus={() => onPreviewRotate(direction)}
       onBlur={onClearPreview}
-      sx={{ fontSize: FONT_SIZE }}
+      variant="outline"
+      size="sm"
+      className="min-h-7 px-2 uppercase"
+      style={{ fontSize: FONT_SIZE }}
     >
       {label}
     </Button>
@@ -194,7 +193,10 @@ function PieceTransformControls({
       onMouseLeave={onClearPreview}
       onFocus={() => onPreviewAltitude(delta)}
       onBlur={onClearPreview}
-      sx={{ fontSize: FONT_SIZE }}
+      variant="outline"
+      size="sm"
+      className="min-h-7 px-2 uppercase"
+      style={{ fontSize: FONT_SIZE }}
     >
       {label}
     </Button>
@@ -203,11 +205,12 @@ function PieceTransformControls({
   return (
     <>
       <Button
-        variant="outlined"
-        size="small"
+        variant="outline"
+        size="sm"
         title={`Zoom to selected terrain${selectedPieceIDs.length > 1 ? 's' : ''}`}
         onClick={onZoom}
-        sx={{ fontSize: FONT_SIZE, mt: 0.25, mb: 0.5, width: '100%' }}
+        className="mt-0.5 mb-1 min-h-7 w-full uppercase"
+        style={{ fontSize: FONT_SIZE }}
       >
         {`Zoom To Selected${selectedPieceIDs.length > 1 ? ' Pieces' : ' Piece'}`}
       </Button>
@@ -223,8 +226,7 @@ function PieceTransformControls({
             ? 'Rotate selected pieces around the pivot hex'
             : 'Rotate selected piece'
         }
-        size="small"
-        sx={{ mt: 0.5 }}
+        className="mt-1"
       >
         {rotateButton(
           -1,
@@ -241,19 +243,14 @@ function PieceTransformControls({
           'CW ↻',
         )}
       </ButtonGroup>
-      <ButtonGroup
-        aria-label="Move selected piece altitude"
-        size="small"
-        sx={{ mt: 0.5 }}
-      >
+      <ButtonGroup aria-label="Move selected piece altitude" className="mt-1">
         {altitudeButton(1, 'Move selected piece up one level', '↑ Up')}
         {altitudeButton(-1, 'Move selected piece down one level', '↓ Down')}
       </ButtonGroup>
       {allHalfLevelFluid && (
         <ButtonGroup
           aria-label="Move selected piece half-level"
-          size="small"
-          sx={{ mt: 0.5 }}
+          className="mt-1"
         >
           {altitudeButton(0.5, 'Move selected piece up half a level', '↑ Up ½')}
           {altitudeButton(
@@ -263,7 +260,7 @@ function PieceTransformControls({
           )}
         </ButtonGroup>
       )}
-      <ButtonGroup size="small" sx={{ mt: 0.5 }}>
+      <ButtonGroup className="mt-1">
         <DeletePieceButton />
       </ButtonGroup>
       <ConvertTerrainQuickSelect pieceUIDs={selectedPieceIDs} />
@@ -559,24 +556,25 @@ export function SelectedPieceControls({
         subBuried={subBuriedCount}
       />
       {hiddenSelectionMessage && (
-        <Typography sx={{ fontSize: 10, color: 'text.secondary', mb: 0.5 }}>
+        <p className="m-0 mb-1 text-[10px] text-muted-foreground">
           {hiddenSelectionMessage}
-        </Typography>
+        </p>
       )}
       {selectedPieceIDs.length === 1 && selectedBoardPieces.length === 1 && (
-        <Tooltip title="Use this piece as the pen">
+        <SimpleTooltip title="Use this piece as the pen">
           <Button
-            variant="outlined"
-            size="small"
+            variant="outline"
+            size="sm"
             aria-label="Use selected piece as pen"
             onClick={() =>
               pickPieceAsPenMode(firstBp.uid, { preserveSelection: true })
             }
-            sx={{ fontSize: FONT_SIZE, mt: 0.25, mb: 0.5, width: '100%' }}
+            className="mt-0.5 mb-1 min-h-7 w-full uppercase"
+            style={{ fontSize: FONT_SIZE }}
           >
             Use as Pen
           </Button>
-        </Tooltip>
+        </SimpleTooltip>
       )}
       <PieceTransformControls
         selectedPieceIDs={selectedPieceIDs}

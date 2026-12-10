@@ -95,5 +95,24 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
 )
 IconButton.displayName = 'IconButton'
 
-export { Button, IconButton, buttonVariants }
+/**
+ * Buttons joined into one bordered row (MUI ButtonGroup, outlined). Give it
+ * an `aria-label` when the buttons need a shared name.
+ */
+function ButtonGroup({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
+    <div
+      role="group"
+      data-slot="button-group"
+      className={cn(
+        'inline-flex w-fit items-stretch [&>*:first-child]:rounded-l-md [&>*:last-child]:rounded-r-md [&>*:not(:first-child)]:-ml-px [&>*]:rounded-none [&>*]:border [&>*]:border-primary/50',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export { Button, ButtonGroup, IconButton, buttonVariants }
 export type { ButtonProps, IconButtonProps }

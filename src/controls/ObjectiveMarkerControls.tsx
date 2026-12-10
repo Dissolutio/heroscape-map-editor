@@ -1,21 +1,10 @@
-import {
-  Autocomplete,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Checkbox,
-  FormControl,
-  FormControlLabel,
-  FormHelperText,
-  IconButton,
-  InputAdornment,
-  TextField,
-  Tooltip,
-  ToggleButton,
-  ToggleButtonGroup,
-  Typography,
-} from '@mui/material'
+import { AutocompleteField } from '@/components/ui/autocomplete'
+import { Button, IconButton } from '@/components/ui/button'
+import { Checkbox, ControlLabel } from '@/components/ui/checkbox'
+import { TextField } from '@/components/ui/input'
+import { Card } from '@/components/ui/misc'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { SimpleTooltip } from '@/components/ui/tooltip'
 import { useMemo, useState } from 'react'
 import { mapTableHexes } from '../data/fitMapToPieces'
 import {
@@ -215,146 +204,136 @@ export default function ObjectiveMarkerControls({
     else updateDraft(updates as Partial<ObjectiveMarkerDraft>)
   }
 
+  const nameSuggestions = getObjectiveMarkerNameSuggestions(
+    unitNames,
+    nameValue,
+  )
+
   return (
-    <Card sx={{ mb: 1 }}>
-      <CardContent sx={{ p: 1, '&:last-child': { pb: 1 } }}>
-        <Typography sx={{ fontSize: 13, fontWeight: 700, mb: 0.75 }}>
+    <Card className="mb-2 rounded-sm border-0">
+      <div className="p-2">
+        <p className="m-0 mb-1.5 font-bold text-[13px]">
           {isEditing ? 'Selected Objective Marker' : 'Objective Marker'}
-        </Typography>
+        </p>
         {marker && (
-          <Box sx={{ mb: 1 }}>
-            <Typography sx={{ fontSize: 11 }}>
+          <div className="mb-2 text-[11px]">
+            <p className="m-0">
               Type: Objective marker · Size: {marker.size}{' '}
               {marker.size === 1 ? 'hex' : 'hexes'}
-            </Typography>
-            <Typography sx={{ fontSize: 11 }}>
+            </p>
+            <p className="m-0">
               Content:{' '}
               {content.kind === 'number'
                 ? `Number ${content.value}`
                 : `Text ${content.value}`}
-            </Typography>
-            {marker.name && (
-              <Typography sx={{ fontSize: 11 }}>Name: {marker.name}</Typography>
-            )}
-            <Typography sx={{ fontSize: 11 }}>
+            </p>
+            {marker.name && <p className="m-0">Name: {marker.name}</p>}
+            <p className="m-0">
               Style: {marker.style === 'black' ? 'Black' : 'White'}
-            </Typography>
-            <Typography sx={{ fontSize: 11, mt: 0.5 }}>
+            </p>
+            <p className="m-0 mt-1">
               Drag the marker to move it. Selecting a marker switches to Select
               mode.
-            </Typography>
-          </Box>
+            </p>
+          </div>
         )}
-        <Box sx={{ mb: 1 }}>
-          <Typography sx={{ fontSize: 11, mb: 0.25 }}>Size</Typography>
-          <ToggleButtonGroup
+        <div className="mb-2">
+          <p className="m-0 mb-0.5 text-[11px]">Size</p>
+          <ToggleGroup
             value={String(current.size)}
-            exclusive
-            size="small"
+            size="sm"
             aria-label="Marker size"
-            onChange={(_, value: string | null) => {
-              if (value) updatePlacementField({ size: Number(value) as 1 | 2 })
-            }}
+            onValueChange={(value) =>
+              updatePlacementField({ size: Number(value) as 1 | 2 })
+            }
           >
-            <ToggleButton
+            <ToggleGroupItem
               value="1"
               aria-label="1-hex marker"
               title={`Hotkey: ${hotkeyLookup.togglePieceSize1}`}
             >
               1 hex
-            </ToggleButton>
-            <ToggleButton
+            </ToggleGroupItem>
+            <ToggleGroupItem
               value="2"
               aria-label="2-hex marker"
               title={`Hotkey: ${hotkeyLookup.togglePieceSize2}`}
             >
               2 hexes
-            </ToggleButton>
-          </ToggleButtonGroup>
-        </Box>
-        <Box sx={{ mb: 1 }}>
-          <Typography sx={{ fontSize: 11, mb: 0.25 }}>Style</Typography>
-          <ToggleButtonGroup
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
+        <div className="mb-2">
+          <p className="m-0 mb-0.5 text-[11px]">Style</p>
+          <ToggleGroup
             value={current.style}
-            exclusive
-            size="small"
+            size="sm"
             aria-label="Marker style"
-            onChange={(_, value: 'black' | 'white' | null) => {
-              if (value) updateSimpleField({ style: value })
-            }}
+            onValueChange={(value: 'black' | 'white') =>
+              updateSimpleField({ style: value })
+            }
           >
-            <ToggleButton
+            <ToggleGroupItem
               value="black"
               title={`Hotkey: ${hotkeyLookup.togglePenModeObjectiveMarker}`}
             >
               Black
-            </ToggleButton>
-            <ToggleButton
+            </ToggleGroupItem>
+            <ToggleGroupItem
               value="white"
               title={`Hotkey: ${hotkeyLookup.togglePenModeObjectiveMarkerWhite}`}
             >
               White
-            </ToggleButton>
-          </ToggleButtonGroup>
-        </Box>
-        <FormControl error={Boolean(contentError)} fullWidth sx={{ mb: 1 }}>
-          <Typography sx={{ fontSize: 11, mb: 0.25 }}>Content</Typography>
-          <ToggleButtonGroup
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
+        <div className="mb-2 flex w-full flex-col">
+          <p className="m-0 mb-0.5 text-[11px]">Content</p>
+          <ToggleGroup
             value={content.kind}
-            exclusive
-            size="small"
+            size="sm"
             aria-label="Marker content kind"
-            onChange={(_, value: ObjectiveMarkerContent['kind'] | null) => {
-              if (value) changeContentKind(value)
-            }}
-            sx={{ mb: 0.75, width: 'fit-content' }}
+            onValueChange={(value: ObjectiveMarkerContent['kind']) =>
+              changeContentKind(value)
+            }
+            className="mb-1.5"
           >
-            <ToggleButton value="number">Number</ToggleButton>
-            <ToggleButton value="text">Text</ToggleButton>
-          </ToggleButtonGroup>
+            <ToggleGroupItem value="number">Number</ToggleGroupItem>
+            <ToggleGroupItem value="text">Text</ToggleGroupItem>
+          </ToggleGroup>
           <TextField
-            size="small"
+            size="sm"
             label={
               content.kind === 'number' ? 'Number (1–99)' : 'Text (1–3 chars)'
             }
             type={content.kind}
-            inputProps={{
-              'aria-label':
-                content.kind === 'number' ? 'Marker number' : 'Marker text',
-              inputMode: content.kind === 'number' ? 'numeric' : 'text',
-              maxLength: content.kind === 'text' ? 3 : undefined,
-              ...(content.kind === 'number'
-                ? { min: 1, max: 99, step: 1 }
-                : {}),
-            }}
+            aria-label={
+              content.kind === 'number' ? 'Marker number' : 'Marker text'
+            }
+            inputMode={content.kind === 'number' ? 'numeric' : 'text'}
+            maxLength={content.kind === 'text' ? 3 : undefined}
+            {...(content.kind === 'number' ? { min: 1, max: 99, step: 1 } : {})}
             value={contentValue}
             onChange={(event) => handleContentChange(event.target.value)}
             error={Boolean(contentError)}
+            helperText={contentError || undefined}
           />
-          {contentError && <FormHelperText>{contentError}</FormHelperText>}
-        </FormControl>
+        </div>
         {!isEditing && content.kind === 'number' && (
-          <Tooltip title="Keep this number for every marker you place, instead of counting up.">
-            <FormControlLabel
+          <SimpleTooltip title="Keep this number for every marker you place, instead of counting up.">
+            <ControlLabel
               control={
                 <Checkbox
-                  size="small"
+                  size="sm"
                   checked={draft.pinNumber}
-                  inputProps={{ 'aria-label': 'Pin value' }}
+                  aria-label="Pin value"
                   onChange={(event) =>
                     updateDraft({ pinNumber: event.target.checked })
                   }
                 />
               }
               label={
-                <Box
-                  component="span"
-                  sx={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 0.5,
-                  }}
-                >
+                <span className="inline-flex items-center gap-1">
                   <svg
                     aria-hidden="true"
                     viewBox="0 0 24 24"
@@ -368,127 +347,101 @@ export default function ObjectiveMarkerControls({
                     />
                   </svg>
                   Pin value
-                </Box>
+                </span>
               }
             />
-          </Tooltip>
+          </SimpleTooltip>
         )}
-        <Autocomplete
+        <AutocompleteField
           key={nameSource}
-          freeSolo
-          openOnFocus
-          clearIcon={null}
-          options={unitNames}
-          value={current.name ?? null}
-          inputValue={nameValue}
-          filterOptions={(_, state) =>
-            getObjectiveMarkerNameSuggestions(unitNames, state.inputValue)
-          }
-          onInputChange={(_, value, reason) => {
-            if (reason === 'input' || reason === 'clear') {
+          size="sm"
+          label="Name"
+          aria-label="Objective marker name"
+          items={unitNames}
+          filteredItems={nameSuggestions}
+          value={nameValue}
+          maxLength={MAX_OBJECTIVE_MARKER_NAME_LENGTH}
+          onFocus={loadUnitNames}
+          onBlur={() => saveName(nameValue)}
+          onValueChange={(value, reason) => {
+            if (reason === 'item-press') {
+              setNameInput({ source: nameSource, value })
+              saveName(value)
+              return
+            }
+            if (reason === 'input-change' || reason === 'input-clear') {
               setNameInput({ source: nameSource, value })
             }
           }}
-          onChange={(_, value) => {
-            if (typeof value === 'string') saveName(value)
-            else saveName('')
-          }}
-          onBlur={() => saveName(nameValue)}
-          renderInput={(params) => (
-            <TextField
-              {...params}
-              size="small"
-              label="Name"
-              onFocus={loadUnitNames}
-              InputProps={{
-                ...params.InputProps,
-                endAdornment: (
-                  <>
-                    {nameValue && (
-                      <InputAdornment position="end">
-                        <IconButton
-                          aria-label="Clear objective marker name"
-                          edge="end"
-                          size="small"
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => {
-                            setNameInput({ source: nameSource, value: '' })
-                            if (marker)
-                              updateMarker(marker.uid, { name: undefined })
-                            else updateDraft({ name: undefined })
-                          }}
-                        >
-                          <span aria-hidden="true" style={{ fontSize: 18 }}>
-                            ×
-                          </span>
-                        </IconButton>
-                      </InputAdornment>
-                    )}
-                    {params.InputProps.endAdornment}
-                  </>
-                ),
-              }}
-              inputProps={{
-                ...params.inputProps,
-                'aria-label': 'Objective marker name',
-                maxLength: MAX_OBJECTIVE_MARKER_NAME_LENGTH,
-              }}
-            />
-          )}
+          endAdornment={
+            nameValue ? (
+              <IconButton
+                aria-label="Clear objective marker name"
+                size="sm"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  setNameInput({ source: nameSource, value: '' })
+                  if (marker) updateMarker(marker.uid, { name: undefined })
+                  else updateDraft({ name: undefined })
+                }}
+              >
+                <span aria-hidden="true" style={{ fontSize: 18 }}>
+                  ×
+                </span>
+              </IconButton>
+            ) : undefined
+          }
         />
         {isEditing && (
-          <Box sx={{ mb: 1 }}>
-            <Typography sx={{ fontSize: 11, mb: 0.25 }}>Rotation</Typography>
-            <ToggleButtonGroup
+          <div className="my-2">
+            <p className="m-0 mb-0.5 text-[11px]">Rotation</p>
+            <ToggleGroup
               value={String(marker.rotation)}
-              exclusive
-              size="small"
+              size="sm"
               aria-label="Marker rotation"
-              onChange={(_, value: string | null) => {
-                if (value !== null) {
-                  updatePlacementField({
-                    rotation: Number(value) as 0 | 1 | 2 | 3 | 4 | 5,
-                  })
-                }
-              }}
+              onValueChange={(value) =>
+                updatePlacementField({
+                  rotation: Number(value) as 0 | 1 | 2 | 3 | 4 | 5,
+                })
+              }
             >
               {[0, 1, 2, 3, 4, 5].map((rotation) => (
-                <ToggleButton
+                <ToggleGroupItem
                   key={rotation}
                   value={String(rotation)}
                   aria-label={`Rotate marker ${rotation} steps`}
                 >
                   {rotation}
-                </ToggleButton>
+                </ToggleGroupItem>
               ))}
-            </ToggleButtonGroup>
-          </Box>
+            </ToggleGroup>
+          </div>
         )}
         {placementError && (
-          <Typography color="error" sx={{ fontSize: 10, mb: 0.75 }}>
+          <p className="m-0 mb-1.5 text-[10px] text-destructive">
             {placementError}
-          </Typography>
+          </p>
         )}
         {marker && (
-          <Box sx={{ display: 'flex', gap: 0.5 }}>
+          <div className="flex gap-1">
             <Button
-              size="small"
+              size="sm"
               onClick={() => pickMarkerAsPen(marker.uid)}
               aria-label="Use as pen"
             >
               Use as pen
             </Button>
             <Button
-              size="small"
-              color="error"
+              size="sm"
+              variant="destructive-ghost"
               onClick={() => removeMarker(marker.uid)}
               aria-label="Delete objective marker"
             >
               Delete Marker
             </Button>
-          </Box>
+          </div>
         )}
-      </CardContent>
+      </div>
     </Card>
   )
 }

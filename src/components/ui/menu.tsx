@@ -46,7 +46,7 @@ function MenuContent({
         <MenuPrimitive.Popup
           data-slot="menu-content"
           className={cn(
-            'max-h-[var(--available-height)] min-w-40 overflow-y-auto rounded-md bg-popover py-1 text-popover-foreground shadow-xl outline-none transition-opacity duration-100 data-ending-style:opacity-0 data-starting-style:opacity-0',
+            'max-h-[var(--available-height)] min-w-40 overflow-y-auto rounded-md bg-popover py-1 text-popover-foreground shadow-xl outline-none',
             className,
           )}
           {...props}

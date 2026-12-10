@@ -246,7 +246,8 @@ export async function pickFromMenu(page: Page, name: string | RegExp) {
 export async function waitForPopupsClosed(page: Page) {
   await expect(
     page.locator(
-      '.MuiMenu-root, [data-slot="select-positioner"], [data-slot="menu-positioner"]',
+      // Base UI keeps a closed Select's positioner in the page, hidden.
+      '.MuiMenu-root, [data-slot="select-positioner"]:not([hidden]), [data-slot="menu-positioner"]:not([hidden])',
     ),
   ).toHaveCount(0)
 }
