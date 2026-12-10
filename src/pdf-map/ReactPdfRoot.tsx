@@ -1,5 +1,5 @@
 import { withoutUndrawnExportPieces } from '../pdf-svg-shared/undrawnExportPieces'
-import { useMediaQuery } from '@mui/material'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import {
   Document,
   Image,

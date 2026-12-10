@@ -1,10 +1,5 @@
-import {
-  Box,
-  Button,
-  ClickAwayListener,
-  Stack,
-  Typography,
-} from '@mui/material'
+import { Button } from '@/components/ui/button'
+import { useClickAway } from '../hooks/useClickAway'
 import * as Sentry from '@sentry/react'
 import {
   Billboard,
@@ -202,41 +197,35 @@ function WebGLFailure({ error }: { error: unknown }) {
   }
 
   return (
-    <Box
+    <div
       data-testid="webgl-failure"
       role="alert"
-      sx={{
-        alignItems: 'center',
-        display: 'flex',
-        height: '100%',
-        justifyContent: 'center',
-        p: 3,
-      }}
+      className="flex h-full items-center justify-center p-6"
     >
-      <Stack alignItems="center" maxWidth={560} spacing={2} textAlign="center">
-        <Typography component="h1" variant="h5">
+      <div className="flex max-w-[560px] flex-col items-center gap-4 text-center">
+        <h1 className="m-0 font-normal text-2xl">
           The 3D view could not start
-        </Typography>
-        <Typography color="text.secondary">
+        </h1>
+        <p className="m-0 text-muted-foreground">
           This device could not create a WebGL graphics context. The 2D and PDF
           views are still available.
-        </Typography>
-        <Stack direction="row" flexWrap="wrap" gap={1} justifyContent="center">
+        </p>
+        <div className="flex flex-wrap justify-center gap-2">
           <Button
-            variant="contained"
+            variant="default"
             onClick={() => useBoundStore.getState().toggleIs2DOpen(true)}
           >
             Switch to 2D view
           </Button>
           <Button onClick={copyDiagnostics}>Copy diagnostics</Button>
-        </Stack>
+        </div>
         {copyStatus && (
-          <Typography aria-live="polite" color="text.secondary">
+          <p aria-live="polite" className="m-0 text-muted-foreground">
             {copyStatus}
-          </Typography>
+          </p>
         )}
-      </Stack>
-    </Box>
+      </div>
+    </div>
   )
 }
 
@@ -455,6 +444,7 @@ const World = ({
     toggleHoveredPieceID('')
     // toggleSelectedPieceID('')
   }
+  useClickAway(worldContainerRef, handleClickAway)
 
   useEffect(() => {
     const handleVisibility = () => setIsTabActive(!document.hidden)
@@ -479,61 +469,60 @@ const World = ({
   }, [])
 
   return (
-    <ClickAwayListener onClickAway={handleClickAway}>
-      <div
-        ref={worldContainerRef}
-        onPointerDownCapture={handleContainerPointerDown}
-        onPointerUpCapture={handleContainerPointerUp}
-        onContextMenuCapture={handleCanvasContextMenu}
-        style={{
-          width: '100%',
-          height: '100%',
-          display: isHidden ? 'none' : 'block',
-          position: 'relative',
-          backgroundColor: 'var(--black)',
+    <div
+      ref={worldContainerRef}
+      onPointerDownCapture={handleContainerPointerDown}
+      onPointerUpCapture={handleContainerPointerUp}
+      onContextMenuCapture={handleCanvasContextMenu}
+      style={{
+        width: '100%',
+        height: '100%',
+        display: isHidden ? 'none' : 'block',
+        position: 'relative',
+        backgroundColor: 'var(--black)',
+      }}
+    >
+      <WebGLCanvas
+        gl={(canvas) => {
+          try {
+            return createWebGLRenderer(canvas)
+          } catch (error) {
+            if (error instanceof WebGLContextCreationError) {
+              handleWebGLFailure(error)
+            }
+            throw error
+          }
         }}
+        onCreated={({ gl }) => handleWebGLReady(gl)}
+        events={
+          isPerformanceEventsDisabled
+            ? () => ({
+                enabled: false,
+                priority: 1,
+                connected: undefined,
+              })
+            : undefined
+        }
+        onPointerMissed={(event) => {
+          if (event.button !== 0) {
+            return
+          }
+          toggleHoveredPieceID('')
+          toggleSelectedPieceID('')
+          setSelectedObjectiveMarkerUID(null)
+        }}
+        onPointerLeave={() => {
+          toggleHoveredPieceID('')
+          clearLastPointerWorldPoint()
+        }}
+        /* Setting frameloop to "never" entirely halts the GPU loop when idle */
+        frameloop={
+          !isTabActive ? 'never' : isFrameloopDemand ? 'demand' : 'always'
+        }
+        hidden={isHidden}
+        shadows={isLightsAndShadowsRender ? 'percentage' : false}
       >
-        <WebGLCanvas
-          gl={(canvas) => {
-            try {
-              return createWebGLRenderer(canvas)
-            } catch (error) {
-              if (error instanceof WebGLContextCreationError) {
-                handleWebGLFailure(error)
-              }
-              throw error
-            }
-          }}
-          onCreated={({ gl }) => handleWebGLReady(gl)}
-          events={
-            isPerformanceEventsDisabled
-              ? () => ({
-                  enabled: false,
-                  priority: 1,
-                  connected: undefined,
-                })
-              : undefined
-          }
-          onPointerMissed={(event) => {
-            if (event.button !== 0) {
-              return
-            }
-            toggleHoveredPieceID('')
-            toggleSelectedPieceID('')
-            setSelectedObjectiveMarkerUID(null)
-          }}
-          onPointerLeave={() => {
-            toggleHoveredPieceID('')
-            clearLastPointerWorldPoint()
-          }}
-          /* Setting frameloop to "never" entirely halts the GPU loop when idle */
-          frameloop={
-            !isTabActive ? 'never' : isFrameloopDemand ? 'demand' : 'always'
-          }
-          hidden={isHidden}
-          shadows={isLightsAndShadowsRender ? 'percentage' : false}
-        >
-          {/* <Stars
+        {/* <Stars
             radius={100}
             depth={50}
             count={50000}
@@ -542,105 +531,102 @@ const World = ({
             fade
             speed={1}
           /> */}
-          <LookSettingsApplier />
-          <PerspectiveCamera
-            ref={perspectiveCameraRef}
-            position={[10, 10, 10]}
-            fov={fov}
-            makeDefault={!isOrthoCam}
-          />
-          <PerspectiveFovApplier
-            cameraControlsRef={cameraControlsRef}
-            perspectiveCameraRef={perspectiveCameraRef}
-          />
-          {/* // Example: FOV set to 15 (instead of the standard 50-75) and moved 1000 units away */}
-          {/* <PerspectiveCamera
+        <LookSettingsApplier />
+        <PerspectiveCamera
+          ref={perspectiveCameraRef}
+          position={[10, 10, 10]}
+          fov={fov}
+          makeDefault={!isOrthoCam}
+        />
+        <PerspectiveFovApplier
+          cameraControlsRef={cameraControlsRef}
+          perspectiveCameraRef={perspectiveCameraRef}
+        />
+        {/* // Example: FOV set to 15 (instead of the standard 50-75) and moved 1000 units away */}
+        {/* <PerspectiveCamera
             makeDefault={!isOrthoCam}
             fov={15}
             position={[500, 500, 1000]}
             near={10}
             far={2000}
           /> */}
-          <OrthographicCamera
-            makeDefault={isOrthoCam}
-            position={[100, 1000, 100]}
-            zoom={30}
-          />
-          {/* Stats displays the fps */}
-          {!isHidden && import.meta.env.DEV && (
-            <Stats className="stats-panel" />
-          )}
-          {/* TOP LEFT */}
-          {!isTakingPicture && (
-            <axesHelper position={[0, 0.1, 0]} scale={[width, 0, length]} />
-          )}
+        <OrthographicCamera
+          makeDefault={isOrthoCam}
+          position={[100, 1000, 100]}
+          zoom={30}
+        />
+        {/* Stats displays the fps */}
+        {!isHidden && import.meta.env.DEV && <Stats className="stats-panel" />}
+        {/* TOP LEFT */}
+        {!isTakingPicture && (
+          <axesHelper position={[0, 0.1, 0]} scale={[width, 0, length]} />
+        )}
 
-          {/* BOTTOM RIGHT */}
-          {/* <axesHelper
+        {/* BOTTOM RIGHT */}
+        {/* <axesHelper
                   position={[width, 0, length]}
                   // position={[height - HEXGRID_HEX_APOTHEM, 0, length - 1]}
                   scale={[width, 0, length]}
                 // rotation={new Euler(0, Math.PI, 0)}
                 /> */}
-          <Bvh firstHitOnly>
-            {isPerformanceEnabled ? (
-              <Profiler
-                id="MapDisplay3D"
-                onRender={(_, __, duration) => recordReactRender(duration)}
-              >
-                <MapDisplay3D
-                  mapGroupRef={mapGroupRef}
-                  onRightClickPiece={handleRightClickPiece}
-                />
-              </Profiler>
-            ) : (
+        <Bvh firstHitOnly>
+          {isPerformanceEnabled ? (
+            <Profiler
+              id="MapDisplay3D"
+              onRender={(_, __, duration) => recordReactRender(duration)}
+            >
               <MapDisplay3D
                 mapGroupRef={mapGroupRef}
                 onRightClickPiece={handleRightClickPiece}
               />
-            )}
-          </Bvh>
-          <PerformanceProbeGate />
-          <ShadowMapInvalidator />
-          <BillboardWarmup />
-          <Lights width={width} length={length} />
-          {/* {!isTakingPicture && <GridHelper />} */}
-          <MyCameraControls
-            cameraControlsRef={cameraControlsRef}
-            onCameraMove={closeSelectionMenu}
-            isSelectionMenuOpen={selectionMenuAnchor !== null}
-          />
-          <DragContext cameraControlsRef={cameraControlsRef} />
-          <AutoZoomToMap
-            cameraControlsRef={cameraControlsRef}
-            mapGroupRef={mapGroupRef}
-          />
-          <TakeAPictureBox />
-          {/* Readiness is shared with startup UI; browser hooks stay e2e-only. */}
-          <ReadySignal mapGroupRef={mapGroupRef} />
-          <TestBridge />
-        </WebGLCanvas>
-        <SelectionContextMenu
-          anchorPosition={selectionMenuAnchor}
-          context={selectionMenuContext}
-          onClose={closeSelectionMenu}
+            </Profiler>
+          ) : (
+            <MapDisplay3D
+              mapGroupRef={mapGroupRef}
+              onRightClickPiece={handleRightClickPiece}
+            />
+          )}
+        </Bvh>
+        <PerformanceProbeGate />
+        <ShadowMapInvalidator />
+        <BillboardWarmup />
+        <Lights width={width} length={length} />
+        {/* {!isTakingPicture && <GridHelper />} */}
+        <MyCameraControls
+          cameraControlsRef={cameraControlsRef}
+          onCameraMove={closeSelectionMenu}
+          isSelectionMenuOpen={selectionMenuAnchor !== null}
         />
-        <E2EStatus />
-        {!isHidden &&
-          !isTakingPicture &&
-          !is2DOpen &&
-          !isPdfOpen &&
-          isShowActionLog &&
-          !(
-            selectedObjectiveMarkerUID &&
-            (isSmallScreenWidth || isNarrowWorld)
-          ) && <ActionLog />}
-        {isPerformanceEnabled && <PerformanceOverlay />}
-        <SelectedPieceReadout cameraControlsRef={cameraControlsRef} />
-        <LookSettingsDialog />
-        {/* <HoveredPieceReadout /> */}
-      </div>
-    </ClickAwayListener>
+        <DragContext cameraControlsRef={cameraControlsRef} />
+        <AutoZoomToMap
+          cameraControlsRef={cameraControlsRef}
+          mapGroupRef={mapGroupRef}
+        />
+        <TakeAPictureBox />
+        {/* Readiness is shared with startup UI; browser hooks stay e2e-only. */}
+        <ReadySignal mapGroupRef={mapGroupRef} />
+        <TestBridge />
+      </WebGLCanvas>
+      <SelectionContextMenu
+        anchorPosition={selectionMenuAnchor}
+        context={selectionMenuContext}
+        onClose={closeSelectionMenu}
+      />
+      <E2EStatus />
+      {!isHidden &&
+        !isTakingPicture &&
+        !is2DOpen &&
+        !isPdfOpen &&
+        isShowActionLog &&
+        !(
+          selectedObjectiveMarkerUID &&
+          (isSmallScreenWidth || isNarrowWorld)
+        ) && <ActionLog />}
+      {isPerformanceEnabled && <PerformanceOverlay />}
+      <SelectedPieceReadout cameraControlsRef={cameraControlsRef} />
+      <LookSettingsDialog />
+      {/* <HoveredPieceReadout /> */}
+    </div>
   )
 }
 

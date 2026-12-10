@@ -1,4 +1,4 @@
-import { Box, Button, Typography } from '@mui/material'
+import { Button } from '@/components/ui/button'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useSnackbar } from 'notistack'
 import { useEffect, useRef, useState } from 'react'
@@ -405,29 +405,16 @@ export function PerformanceOverlay() {
     : ['Collecting performance data…']
 
   return (
-    <Box
+    <div
       data-testid="performance-overlay"
-      sx={{
-        position: 'absolute',
-        zIndex: 20,
-        top: 8,
-        right: 8,
-        maxWidth: 'min(540px, 90vw)',
-        p: 1,
-        color: 'white',
-        bgcolor: 'rgba(0, 0, 0, 0.82)',
-        fontFamily: 'monospace',
-        fontSize: 11,
-      }}
+      className="absolute top-2 right-2 z-20 max-w-[min(540px,90vw)] bg-black/80 p-2 font-mono text-[11px] text-white"
     >
       {visibleMetrics.map((metric) => (
-        <Typography key={metric} component="div" fontSize="inherit">
-          {metric}
-        </Typography>
+        <div key={metric}>{metric}</div>
       ))}
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
+      <div className="mt-1 flex flex-wrap gap-1">
         <Button
-          size="small"
+          size="sm"
           disabled={running}
           onClick={() => {
             setRunning(true)
@@ -444,7 +431,7 @@ export function PerformanceOverlay() {
           {running ? 'Running…' : `Run ${performanceSeconds}s benchmark`}
         </Button>
         <Button
-          size="small"
+          size="sm"
           disabled={running}
           onClick={() => {
             setRunning(true)
@@ -454,7 +441,7 @@ export function PerformanceOverlay() {
           Run 120s leak check
         </Button>
         <Button
-          size="small"
+          size="sm"
           onClick={async () => {
             const payload = JSON.stringify(
               { snapshot, benchmarkResults, leakResults },
@@ -473,8 +460,8 @@ export function PerformanceOverlay() {
         >
           Copy JSON
         </Button>
-      </Box>
-    </Box>
+      </div>
+    </div>
   )
 }
 

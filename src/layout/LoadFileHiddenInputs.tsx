@@ -7,7 +7,7 @@ import useBoundStore from '../store/store'
 import type { MapFileState } from '../types'
 import { normalizeBoardPiecesWithDropped } from '../utils/map-utils'
 import { warnAboutLoadedMap } from '../utils/warnAboutLoadedMap'
-import { Button } from '@mui/material'
+import { Button } from '@/components/ui/button'
 
 export const uploadElementID = 'upload'
 export const jsonUploadElementID = 'jsonupload'

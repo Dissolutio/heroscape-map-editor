@@ -37,12 +37,15 @@ function Alert({
   className,
   severity = 'info',
   icon,
+  action,
   children,
   ...props
 }: React.ComponentProps<'div'> &
   VariantProps<typeof alertVariants> & {
     /** Replace the icon, or pass `false` for none. */
     icon?: React.ReactNode | false
+    /** Buttons shown at the end of the alert. */
+    action?: React.ReactNode
   }) {
   const Icon = alertIcons[severity ?? 'info']
   return (
@@ -56,6 +59,9 @@ function Alert({
         ? null
         : (icon ?? <Icon aria-hidden className="mt-0.5 size-5 shrink-0" />)}
       <div className="min-w-0 flex-1">{children}</div>
+      {action && (
+        <div className="-my-1 ml-auto flex shrink-0 items-center">{action}</div>
+      )}
     </div>
   )
 }

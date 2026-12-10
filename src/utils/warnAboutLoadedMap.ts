@@ -1,4 +1,4 @@
-import { Button } from '@mui/material'
+import { Button } from '@/components/ui/button'
 import {
   type ProviderContext,
   type SnackbarKey,

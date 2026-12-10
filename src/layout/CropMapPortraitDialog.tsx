@@ -1,11 +1,13 @@
+import { Button } from '@/components/ui/button'
 import {
-  Box,
-  Button,
   Dialog,
-  DialogActions,
+  DialogBody,
   DialogContent,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
-} from '@mui/material'
+} from '@/components/ui/dialog'
+import { cn } from '@/lib/utils'
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import ReactCrop, { type Crop, type PixelCrop } from 'react-image-crop'
@@ -179,148 +181,141 @@ export default function CropMapPortraitDialog() {
   return (
     <Dialog
       open={isOpen}
-      onClose={closeCropDialog}
-      fullScreen={!isLargeScreenWidth}
-      fullWidth
-      maxWidth="lg"
-      aria-labelledby="crop-map-picture-title"
+      onOpenChange={(open) => {
+        if (!open) closeCropDialog()
+      }}
     >
-      <DialogTitle id="crop-map-picture-title">Crop map picture</DialogTitle>
-      <DialogContent
-        sx={{
-          display: 'flex',
-          flexDirection: isSmallScreenWidth ? 'column' : 'row',
-          gap: 2,
-          minHeight: 0,
-        }}
-      >
-        <Box
-          component="section"
-          aria-label="Original picture"
-          sx={{ flex: 1, minWidth: 0, textAlign: 'center' }}
-        >
-          <Box component="h2" sx={{ fontSize: '1rem', mt: 0 }}>
-            Original
-          </Box>
-          {imageSrc ? (
-            <ReactCrop
-              crop={crop}
-              onChange={(_, percentCrop) => setCrop(percentCrop)}
-              onComplete={(nextCrop) => setCompletedCrop(nextCrop)}
-              minWidth={1}
-              minHeight={1}
-            >
-              <img
-                ref={imageRef}
-                src={imageSrc}
-                alt="Original map portrait with adjustable crop"
-                onLoad={handleImageLoad}
-                style={{
-                  display: 'block',
-                  maxWidth: '100%',
-                  maxHeight: isSmallScreenWidth ? '38vh' : '55vh',
-                  objectFit: 'contain',
-                }}
-              />
-            </ReactCrop>
-          ) : (
-            <Box sx={{ py: 4 }}>No map picture available.</Box>
+      <DialogContent size="lg" fullWidth fullScreen={!isLargeScreenWidth}>
+        <DialogHeader>
+          <DialogTitle id="crop-map-picture-title">Crop map picture</DialogTitle>
+        </DialogHeader>
+        <DialogBody
+          className={cn(
+            'flex min-h-0 gap-4',
+            isSmallScreenWidth ? 'flex-col' : 'flex-row',
           )}
-          <Button
-            component="label"
-            size="small"
-            startIcon={<MdCloudUpload />}
-            sx={{ mt: 1 }}
-          >
-            Upload a different picture
-            <input
-              hidden
-              type="file"
-              accept="image/*"
-              onChange={handleUpload}
-            />
-          </Button>
-          <Button
-            size="small"
-            onClick={() => {
-              setCrop(fullImageCrop())
-              if (imageRef.current && imageSize) {
-                setCompletedCrop({
-                  unit: 'px',
-                  x: 0,
-                  y: 0,
-                  width: imageRef.current.width,
-                  height: imageRef.current.height,
-                })
-              }
-            }}
-            disabled={!imageSize}
-          >
-            Reset crop
-          </Button>
-        </Box>
-        <Box
-          component="section"
-          aria-label="Crop result preview"
-          sx={{
-            flex: 1,
-            minWidth: 0,
-            textAlign: 'center',
-            borderLeft: isSmallScreenWidth ? 0 : 1,
-            borderColor: 'divider',
-            pl: isSmallScreenWidth ? 0 : 2,
-          }}
         >
-          <Box component="h2" sx={{ fontSize: '1rem', mt: 0 }}>
-            Result
-          </Box>
-          {previewSrc ? (
-            <Box
-              sx={{
-                display: 'inline-block',
-                p: preserveAlpha ? 1 : 0,
-                backgroundColor: preserveAlpha ? '#fff' : 'transparent',
-                backgroundImage: preserveAlpha
-                  ? 'linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)'
-                  : 'none',
-                backgroundSize: '16px 16px',
-                backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
+          <section
+            aria-label="Original picture"
+            className="min-w-0 flex-1 text-center"
+          >
+            <h2 className="mt-0 font-bold text-base">Original</h2>
+            {imageSrc ? (
+              <ReactCrop
+                crop={crop}
+                onChange={(_, percentCrop) => setCrop(percentCrop)}
+                onComplete={(nextCrop) => setCompletedCrop(nextCrop)}
+                minWidth={1}
+                minHeight={1}
+              >
+                <img
+                  ref={imageRef}
+                  src={imageSrc}
+                  alt="Original map portrait with adjustable crop"
+                  onLoad={handleImageLoad}
+                  style={{
+                    display: 'block',
+                    maxWidth: '100%',
+                    maxHeight: isSmallScreenWidth ? '38vh' : '55vh',
+                    objectFit: 'contain',
+                  }}
+                />
+              </ReactCrop>
+            ) : (
+              <div className="py-8">No map picture available.</div>
+            )}
+            <Button
+              // biome-ignore lint/a11y/noLabelWithoutControl: the file input is inside
+              render={<label />}
+              nativeButton={false}
+              size="sm"
+              className="mt-2"
+            >
+              <MdCloudUpload />
+              Upload a different picture
+              <input
+                hidden
+                type="file"
+                accept="image/*"
+                onChange={handleUpload}
+              />
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                setCrop(fullImageCrop())
+                if (imageRef.current && imageSize) {
+                  setCompletedCrop({
+                    unit: 'px',
+                    x: 0,
+                    y: 0,
+                    width: imageRef.current.width,
+                    height: imageRef.current.height,
+                  })
+                }
               }}
+              disabled={!imageSize}
             >
-              <img
-                src={previewSrc}
-                alt="Cropped result preview"
+              Reset crop
+            </Button>
+          </section>
+          <section
+            aria-label="Crop result preview"
+            className={cn(
+              'min-w-0 flex-1 text-center',
+              !isSmallScreenWidth && 'border-border border-l pl-4',
+            )}
+          >
+            <h2 className="mt-0 font-bold text-base">Result</h2>
+            {previewSrc ? (
+              <div
+                className="inline-block"
                 style={{
-                  display: 'block',
-                  maxWidth: '100%',
-                  maxHeight: isSmallScreenWidth ? '30vh' : '45vh',
-                  objectFit: 'contain',
-                  margin: '0 auto',
+                  padding: preserveAlpha ? 8 : 0,
+                  backgroundColor: preserveAlpha ? '#fff' : 'transparent',
+                  backgroundImage: preserveAlpha
+                    ? 'linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)'
+                    : 'none',
+                  backgroundSize: '16px 16px',
+                  backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
                 }}
-              />
-            </Box>
-          ) : (
-            <Box sx={{ py: 4 }}>Preview unavailable</Box>
-          )}
-          <Box aria-live="polite">
-            {resultDimensions ? `${resultDimensions} px` : ''}
-          </Box>
-        </Box>
+              >
+                <img
+                  src={previewSrc}
+                  alt="Cropped result preview"
+                  style={{
+                    display: 'block',
+                    maxWidth: '100%',
+                    maxHeight: isSmallScreenWidth ? '30vh' : '45vh',
+                    objectFit: 'contain',
+                    margin: '0 auto',
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="py-8">Preview unavailable</div>
+            )}
+            <div aria-live="polite">
+              {resultDimensions ? `${resultDimensions} px` : ''}
+            </div>
+          </section>
+        </DialogBody>
+        <DialogFooter>
+          <Button onClick={closeCropDialog}>Cancel</Button>
+          <Button onClick={() => handleSave(true)} disabled={!imageSize}>
+            Use full picture
+          </Button>
+          <Button
+            onClick={() => handleSave()}
+            disabled={!imageSize || !completedCrop || !previewSrc}
+            // biome-ignore lint/a11y/noAutofocus: the main action
+            autoFocus
+            variant="default"
+          >
+            Save
+          </Button>
+        </DialogFooter>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={closeCropDialog}>Cancel</Button>
-        <Button onClick={() => handleSave(true)} disabled={!imageSize}>
-          Use full picture
-        </Button>
-        <Button
-          onClick={() => handleSave()}
-          disabled={!imageSize || !completedCrop || !previewSrc}
-          autoFocus
-          variant="contained"
-        >
-          Save
-        </Button>
-      </DialogActions>
     </Dialog>
   )
 }

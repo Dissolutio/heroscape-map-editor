@@ -1,19 +1,14 @@
+import { Button } from '@/components/ui/button'
 import {
-  Alert,
-  Box,
-  Button,
   Dialog,
-  DialogActions,
   DialogContent,
-  DialogContentText,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
-  Divider,
-  Fade,
-  Paper,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material'
+} from '@/components/ui/dialog'
+import { TextField } from '@/components/ui/input'
+import { Alert, Separator } from '@/components/ui/misc'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSnackbar } from 'notistack'
 import {
@@ -255,43 +250,25 @@ export default function HotkeysDialog({
     : ''
 
   return (
-    <Paper
-      component="dialog"
+    <dialog
       open
       aria-label="Hotkeys"
-      elevation={8}
-      sx={{
-        position: 'fixed',
-        zIndex: 1200,
-        top: '50%',
-        left: '50%',
-        transform: 'translate(-50%, -50%)',
-        m: 0,
-        width: 'min(760px, calc(100% - 24px))',
-        maxHeight: 'min(85vh, 900px)',
-        overflowY: 'auto',
-        p: 2,
-      }}
+      className="fixed top-1/2 left-1/2 z-[1200] m-0 max-h-[min(85vh,900px)] w-[min(760px,calc(100%-24px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md border-0 bg-popover p-4 text-popover-foreground shadow-xl"
     >
-      <Stack spacing={1.5}>
-        <Box display="flex" justifyContent="space-between" alignItems="center">
-          <Typography variant="h6">Hotkeys</Typography>
-          <Button size="small" onClick={onClose}>
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <h2 className="m-0 font-medium text-xl">Hotkeys</h2>
+          <Button size="sm" onClick={onClose}>
             Close
           </Button>
-        </Box>
+        </div>
         <TextField
           label="Search hotkeys"
-          size="small"
-          fullWidth
+          size="sm"
           value={searchText}
           onChange={(event) => setSearchText(event.target.value)}
         />
-        <Fade
-          in={Boolean(listeningAction || recordedFeedback)}
-          timeout={400}
-          unmountOnExit
-        >
+        {Boolean(listeningAction || recordedFeedback) && (
           <Alert severity="info">
             {listeningAction
               ? recordingPreview
@@ -299,15 +276,15 @@ export default function HotkeysDialog({
                 : `Press a key combination for ${actionName(listeningAction)}. Escape cancels.`
               : feedbackMessage}
           </Alert>
-        </Fade>
+        )}
         {pendingConflict && (
           <Alert
             severity="warning"
             action={
-              <Stack direction="row" spacing={1}>
+              <div className="flex gap-2">
                 <Button
-                  color="inherit"
-                  size="small"
+                  variant="plain"
+                  size="sm"
                   onClick={() => {
                     const conflict = pendingConflict
                     setHotkeyOverrides(
@@ -336,8 +313,8 @@ export default function HotkeysDialog({
                   Swap
                 </Button>
                 <Button
-                  color="inherit"
-                  size="small"
+                  variant="plain"
+                  size="sm"
                   onClick={() => {
                     setPendingConflict(null)
                     setListeningAction(null)
@@ -347,7 +324,7 @@ export default function HotkeysDialog({
                 >
                   Cancel
                 </Button>
-              </Stack>
+              </div>
             }
           >
             {pendingConflict.reset
@@ -362,10 +339,10 @@ export default function HotkeysDialog({
             . Swap the bindings or cancel.
           </Alert>
         )}
-        <Stack direction="row" spacing={1} flexWrap="wrap">
+        <div className="flex flex-wrap gap-2">
           <Button
-            size="small"
-            variant="outlined"
+            size="sm"
+            variant="outline"
             onClick={() => {
               if (shouldConfirmHotkeyReset(overrides)) {
                 setIsResetAllConfirmOpen(true)
@@ -376,12 +353,12 @@ export default function HotkeysDialog({
           >
             Reset all hotkeys
           </Button>
-          <Button size="small" variant="outlined" onClick={downloadOverrides}>
+          <Button size="sm" variant="outline" onClick={downloadOverrides}>
             Export hotkeys
           </Button>
           <Button
-            size="small"
-            variant="outlined"
+            size="sm"
+            variant="outline"
             onClick={() => fileInputRef.current?.click()}
           >
             Import hotkeys
@@ -398,7 +375,7 @@ export default function HotkeysDialog({
               void importOverrides(file)
             }}
           />
-        </Stack>
+        </div>
         {filteredActions.length ? (
           filteredActions.reduce<ReactNode[]>((sections, action, index) => {
             if (
@@ -406,37 +383,31 @@ export default function HotkeysDialog({
               filteredActions[index - 1].group !== action.group
             ) {
               sections.push(
-                <Typography key={`group-${action.group}`} variant="subtitle1">
+                <h3
+                  key={`group-${action.group}`}
+                  className="m-0 font-normal text-base"
+                >
                   {action.group}
-                </Typography>,
+                </h3>,
               )
             }
             sections.push(
-              <Box
+              <fieldset
                 key={action.id}
-                component="fieldset"
-                display="flex"
                 aria-label={`${action.label} hotkey`}
-                alignItems="center"
-                gap={1}
-                flexWrap="wrap"
-                sx={{ border: 0, m: 0, minWidth: 0, p: 0, py: 0.5 }}
+                className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0 py-1"
               >
-                <Typography sx={{ flex: '1 1 190px' }}>
-                  {action.label}
-                </Typography>
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ minWidth: 105 }}
+                <p className="m-0 flex-[1_1_190px]">{action.label}</p>
+                <p
+                  className="m-0 min-w-[105px] text-muted-foreground text-sm"
                   aria-label={`${action.label} current keys`}
                 >
                   {currentBindings[action.id].length
                     ? currentBindings[action.id].map(formatHotkey).join(', ')
                     : 'Unbound'}
-                </Typography>
+                </p>
                 <Button
-                  size="small"
+                  size="sm"
                   onClick={() => {
                     setPendingConflict(null)
                     setRecordedFeedback(null)
@@ -448,7 +419,7 @@ export default function HotkeysDialog({
                   Change
                 </Button>
                 <Button
-                  size="small"
+                  size="sm"
                   onClick={() =>
                     setHotkeyOverrides(
                       updateActionHotkeys(overrides, action.id, []),
@@ -458,7 +429,7 @@ export default function HotkeysDialog({
                   Clear
                 </Button>
                 <Button
-                  size="small"
+                  size="sm"
                   onClick={() => {
                     const result = resetActionHotkeys(overrides, action.id)
                     if (result.conflicts.length) {
@@ -478,51 +449,56 @@ export default function HotkeysDialog({
                 >
                   Reset
                 </Button>
-              </Box>,
+              </fieldset>,
             )
             if (
               index === filteredActions.length - 1 ||
               filteredActions[index + 1].group !== action.group
             ) {
-              sections.push(<Divider key={`divider-${action.group}`} />)
+              sections.push(<Separator key={`divider-${action.group}`} />)
             }
             return sections
           }, [])
         ) : (
           <output>No matches</output>
         )}
-      </Stack>
+      </div>
       <Dialog
         open={isResetAllConfirmOpen}
-        onClose={() => setIsResetAllConfirmOpen(false)}
-        aria-labelledby="reset-all-hotkeys-title"
+        onOpenChange={(open) => {
+          if (!open) setIsResetAllConfirmOpen(false)
+        }}
       >
-        <DialogTitle id="reset-all-hotkeys-title">
-          Reset all hotkeys?
-        </DialogTitle>
         <DialogContent>
-          <DialogContentText>
-            This replaces your {customHotkeyCount} custom hotkeys with the
-            defaults. You can download your current hotkeys first to keep a
-            copy.
-          </DialogContentText>
+          <DialogHeader>
+            <DialogTitle id="reset-all-hotkeys-title">
+              Reset all hotkeys?
+            </DialogTitle>
+          </DialogHeader>
+          <div className="px-6 py-2">
+            <DialogDescription className="text-base">
+              This replaces your {customHotkeyCount} custom hotkeys with the
+              defaults. You can download your current hotkeys first to keep a
+              copy.
+            </DialogDescription>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setIsResetAllConfirmOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (downloadOverrides()) resetAllHotkeys()
+              }}
+            >
+              Download and reset
+            </Button>
+            <Button variant="destructive" onClick={resetAllHotkeys}>
+              Reset anyway
+            </Button>
+          </DialogFooter>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setIsResetAllConfirmOpen(false)}>
-            Cancel
-          </Button>
-          <Button
-            onClick={() => {
-              if (downloadOverrides()) resetAllHotkeys()
-            }}
-          >
-            Download and reset
-          </Button>
-          <Button color="error" variant="contained" onClick={resetAllHotkeys}>
-            Reset anyway
-          </Button>
-        </DialogActions>
       </Dialog>
-    </Paper>
+    </dialog>
   )
 }

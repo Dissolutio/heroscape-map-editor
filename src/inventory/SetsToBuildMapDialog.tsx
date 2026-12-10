@@ -1,13 +1,13 @@
+import { Button } from '@/components/ui/button'
 import {
-  Button,
   Dialog,
-  DialogActions,
+  DialogBody,
   DialogContent,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
-  Typography,
-  useMediaQuery,
-} from '@mui/material'
-import { Box } from '@mui/system'
+} from '@/components/ui/dialog'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import React from 'react'
 import { DIALOGS } from '../layout/dialogNames'
 import useBoundStore from '../store/store'
@@ -67,29 +67,31 @@ const SetsToBuildMapDialog = () => {
   return (
     <Dialog
       open={isDialogOpen}
-      onClose={handleClose}
-      fullScreen={fullScreen}
-      fullWidth={!fullScreen}
+      onOpenChange={(open) => {
+        if (!open) handleClose()
+      }}
     >
-      <DialogTitle>Sets to build this map</DialogTitle>
-      <DialogContent>
+      <DialogContent fullScreen={fullScreen} fullWidth={!fullScreen}>
+        <DialogHeader>
+          <DialogTitle>Sets to build this map</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
         {catalog?.categories.map((category) => {
           const expanded = expandedCategories[category.id] ?? false
           const visibleOptions = expanded
             ? category.options
             : category.options.slice(0, DEFAULT_VISIBLE_OPTION_COUNT)
           return (
-            <Box
+            <section
               key={category.id}
-              component="section"
               aria-label={category.title}
-              sx={{ mb: 2 }}
+              className="mb-4"
             >
-              <Typography variant="h6" component="h2">
+              <h2 className="m-0 font-medium text-xl leading-relaxed">
                 {category.title}
-              </Typography>
+              </h2>
               {category.reason && (
-                <Typography variant="body2">{category.reason}</Typography>
+                <p className="m-0 text-sm">{category.reason}</p>
               )}
               {visibleOptions.map((option, index) => {
                 const sets = option.sets
@@ -99,18 +101,18 @@ const SetsToBuildMapDialog = () => {
                   .join(' + ')
                 const total = formatSetKindTotals(option.sets)
                 return (
-                  <Typography key={`${category.id}-${index}`} variant="body2">
+                  <p key={`${category.id}-${index}`} className="m-0 text-sm">
                     {sets || 'No terrain set boxes needed'}
                     {total && ` — ${total}`}
-                  </Typography>
+                  </p>
                 )
               })}
               {category.approximate && (
-                <Typography variant="body2">Approximate</Typography>
+                <p className="m-0 text-sm">Approximate</p>
               )}
               {category.options.length > DEFAULT_VISIBLE_OPTION_COUNT && (
                 <Button
-                  size="small"
+                  size="sm"
                   onClick={() =>
                     setExpandedCategories((current) => ({
                       ...current,
@@ -125,52 +127,53 @@ const SetsToBuildMapDialog = () => {
                       } more`}
                 </Button>
               )}
-            </Box>
+            </section>
           )
         })}
         {catalog?.notInAnySet.length ? (
-          <Typography variant="body2">
+          <p className="m-0 text-sm">
             Not in any set:{' '}
             {catalog.notInAnySet
               .map((piece) => `${piece.count}× ${piece.title}`)
               .join(', ')}
-          </Typography>
+          </p>
         ) : null}
         {catalog?.ignored.length ? (
-          <Typography variant="body2" color="text.secondary">
+          <p className="m-0 text-muted-foreground text-sm">
             Not counted (generic, start zones, or glyphs):{' '}
             {catalog.ignored
               .map((piece) => `${piece.count}× ${piece.title}`)
               .join(', ')}
-          </Typography>
+          </p>
         ) : null}
         {objectiveMarkerCount > 0 && (
-          <Typography variant="body2" color="text.secondary">
+          <p className="m-0 text-muted-foreground text-sm">
             Objective markers: {objectiveMarkerCount} (not counted)
-          </Typography>
+          </p>
         )}
         {collectionSupply.hasAnyPieces && (
-          <Box sx={{ mt: 1 }}>
-            <Typography variant="subtitle1">
+          <div className="mt-2">
+            <p className="m-0 text-base">
               Missing from your inventory to build this map:
-            </Typography>
+            </p>
             {missingFromCollection.length > 0 ? (
               missingFromCollection.map((piece) => (
-                <Typography key={piece.inventoryID} variant="body2">
+                <p key={piece.inventoryID} className="m-0 text-sm">
                   {piece.count}× {piece.title}
-                </Typography>
+                </p>
               ))
             ) : (
-              <Typography variant="body2">
+              <p className="m-0 text-sm">
                 Nothing is missing from your inventory.
-              </Typography>
+              </p>
             )}
-          </Box>
+          </div>
         )}
+        </DialogBody>
+        <DialogFooter>
+          <Button onClick={handleClose}>Close</Button>
+        </DialogFooter>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={handleClose}>Close</Button>
-      </DialogActions>
     </Dialog>
   )
 }

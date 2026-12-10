@@ -1,18 +1,8 @@
-import {
-  Box,
-  Button,
-  FormControl,
-  FormHelperText,
-  InputLabel,
-  MenuItem,
-  Paper,
-  Select,
-  Slider,
-  Stack,
-  TextField,
-  Tooltip,
-  Typography,
-} from '@mui/material'
+import { Button } from '@/components/ui/button'
+import { TextField } from '@/components/ui/input'
+import { SelectField } from '@/components/ui/select'
+import { Slider } from '@/components/ui/slider'
+import { SimpleTooltip } from '@/components/ui/tooltip'
 import { useEffect } from 'react'
 import { useSnackbar } from 'notistack'
 import {
@@ -74,137 +64,118 @@ export default function LookSettingsDialog() {
   }
 
   return (
-    <Paper
-      component="dialog"
+    <dialog
       open
       aria-label="3D look settings"
-      elevation={8}
-      sx={{
-        position: 'absolute',
-        zIndex: 5,
-        top: 12,
-        right: 12,
-        m: 0,
-        width: 'min(360px, calc(100% - 24px))',
-        maxHeight: 'calc(100% - 24px)',
-        overflowY: 'auto',
-        p: 2,
-      }}
+      className="absolute top-3 right-3 z-[5] m-0 max-h-[calc(100%-24px)] w-[min(360px,calc(100%-24px))] overflow-y-auto rounded-md border-0 bg-popover p-4 text-popover-foreground shadow-xl"
     >
-      <Stack spacing={1.5}>
-        <Box display="flex" justifyContent="space-between" alignItems="center">
-          <Typography variant="h6">3D look</Typography>
-          <Tooltip title={LOOK_SETTINGS_TOOLTIP_COPY.close} arrow describeChild>
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <h2 className="m-0 font-medium text-xl">3D look</h2>
+          <SimpleTooltip title={LOOK_SETTINGS_TOOLTIP_COPY.close} describeChild>
             <Button
-              size="small"
+              size="sm"
               aria-label="Close 3D look settings"
               onClick={() => setIsOpen(false)}
             >
               Close
             </Button>
-          </Tooltip>
-        </Box>
-        <FormControl size="small" fullWidth>
-          <InputLabel id="look-tone-mapping-label">Tone mapping</InputLabel>
-          <Tooltip
-            title={LOOK_SETTINGS_TOOLTIP_COPY.toneMapping}
-            arrow
-            describeChild
-          >
-            <Select
-              labelId="look-tone-mapping-label"
+          </SimpleTooltip>
+        </div>
+        <SimpleTooltip
+          title={LOOK_SETTINGS_TOOLTIP_COPY.toneMapping}
+          describeChild
+        >
+          <div>
+            <SelectField
+              id="look-tone-mapping"
               label="Tone mapping"
+              size="sm"
               value={lookSettings.toneMapping}
-              onChange={(event) =>
-                setLookSettings({
-                  toneMapping: event.target.value as ToneMapping,
-                })
+              onValueChange={(toneMapping: ToneMapping) =>
+                setLookSettings({ toneMapping })
               }
-            >
-              <MenuItem value="none">None</MenuItem>
-              <MenuItem value="neutral">Neutral</MenuItem>
-              <MenuItem value="aces">ACES Filmic</MenuItem>
-              <MenuItem value="agx">AgX</MenuItem>
-            </Select>
-          </Tooltip>
-        </FormControl>
+              options={[
+                { value: 'none', label: 'None' },
+                { value: 'neutral', label: 'Neutral' },
+                { value: 'aces', label: 'ACES Filmic' },
+                { value: 'agx', label: 'AgX' },
+              ]}
+            />
+          </div>
+        </SimpleTooltip>
         {numericSettings.map(([key, label]) => {
           const range = LOOK_SETTING_RANGES[key]
           const value = lookSettings[key]
-          const slider = (
-            <Slider
-              aria-label={label}
-              value={value}
-              min={range.min}
-              max={range.max}
-              step={range.step}
-              disabled={key === 'fov' && isOrthoCam}
-              onChange={(_, nextValue) =>
-                setLookSettings({ [key]: nextValue as number })
-              }
-            />
-          )
           return (
-            <Box key={key}>
-              <Typography id={`look-${key}-label`} variant="body2">
+            <div key={key}>
+              <p id={`look-${key}-label`} className="m-0 text-sm">
                 {label}:{' '}
                 {key === 'fov' ? Math.round(value) : Number(value.toFixed(2))}
-              </Typography>
-              <Tooltip
+              </p>
+              <SimpleTooltip
                 title={LOOK_SETTINGS_TOOLTIP_COPY[key]}
-                arrow
                 describeChild
               >
-                {key === 'fov' && isOrthoCam ? (
-                  <span style={{ display: 'block' }}>{slider}</span>
-                ) : (
-                  slider
-                )}
-              </Tooltip>
+                <div>
+                  <Slider
+                    aria-label={label}
+                    value={value}
+                    min={range.min}
+                    max={range.max}
+                    step={range.step}
+                    disabled={key === 'fov' && isOrthoCam}
+                    onValueChange={(nextValue) =>
+                      setLookSettings({ [key]: nextValue })
+                    }
+                  />
+                </div>
+              </SimpleTooltip>
               {key === 'fov' && isOrthoCam && (
-                <FormHelperText>
+                <p className="m-0 text-muted-foreground text-xs">
                   Field of view is only used by the perspective camera.
-                </FormHelperText>
+                </p>
               )}
-            </Box>
+            </div>
           )
         })}
         {colorSettings.map(([key, label]) => (
-          <Tooltip
+          <SimpleTooltip
             key={key}
             title={LOOK_SETTINGS_TOOLTIP_COPY[key]}
-            arrow
             describeChild
           >
-            <TextField
-              label={label}
-              type="color"
-              size="small"
-              value={lookSettings[key]}
-              onChange={(event) =>
-                setLookSettings({ [key]: event.target.value })
-              }
-              slotProps={{ htmlInput: { 'aria-label': label } }}
-            />
-          </Tooltip>
+            <div>
+              <TextField
+                label={label}
+                type="color"
+                size="sm"
+                value={lookSettings[key]}
+                onChange={(event) =>
+                  setLookSettings({ [key]: event.target.value })
+                }
+                aria-label={label}
+              />
+            </div>
+          </SimpleTooltip>
         ))}
-        <Stack direction="row" spacing={1}>
-          <Tooltip title={LOOK_SETTINGS_TOOLTIP_COPY.reset} arrow describeChild>
+        <div className="flex flex-wrap gap-2">
+          <SimpleTooltip title={LOOK_SETTINGS_TOOLTIP_COPY.reset} describeChild>
             <Button
-              size="small"
-              variant="outlined"
+              size="sm"
+              variant="outline"
               onClick={() => setLookSettings(DEFAULT_LOOK_SETTINGS)}
             >
               Reset to defaults
             </Button>
-          </Tooltip>
-          <Tooltip title={LOOK_SETTINGS_TOOLTIP_COPY.copy} arrow describeChild>
-            <Button size="small" variant="contained" onClick={copySettings}>
+          </SimpleTooltip>
+          <SimpleTooltip title={LOOK_SETTINGS_TOOLTIP_COPY.copy} describeChild>
+            <Button size="sm" variant="default" onClick={copySettings}>
               Copy settings as JSON
             </Button>
-          </Tooltip>
-        </Stack>
-      </Stack>
-    </Paper>
+          </SimpleTooltip>
+        </div>
+      </div>
+    </dialog>
   )
 }

@@ -1,4 +1,4 @@
-import { Button } from '@mui/material'
+import { Button } from '@/components/ui/button'
 import { enqueueSnackbar } from 'notistack'
 import useBoundStore from '../store/store'
 import { HotkeyText } from './HotKeyText'
@@ -34,10 +34,10 @@ export default function SaveSelectionButton() {
     <Button
       aria-keyshortcuts={hotkey ?? undefined}
       onClick={promptToSaveSelection}
-      size="small"
-      sx={{ fontSize: 9, mt: 0.5, width: '100%' }}
+      size="sm"
+      className="mt-1 min-h-7 w-full text-[9px]"
       title={`Save this selection${hotkey ? ` (${hotkey})` : ''}`}
-      variant="outlined"
+      variant="outline"
     >
       Save selection
       {hotkey && <HotkeyText text={hotkey} />}

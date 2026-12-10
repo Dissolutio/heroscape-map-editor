@@ -1,23 +1,9 @@
-import {
-  Alert,
-  CardActions,
-  CardContent,
-  Collapse,
-  IconButton,
-  Radio,
-  RadioGroup,
-  FormControl,
-  FormControlLabel,
-  FormLabel,
-  Stack,
-  type IconButtonProps,
-  Typography,
-} from '@mui/material'
-import Button from '@mui/material/Button'
-import TextField from '@mui/material/TextField'
 import * as React from 'react'
-import { styled } from '@mui/material/styles'
-import Card from '@mui/material/Card'
+import { Button, IconButton } from '@/components/ui/button'
+import { ChoiceGroup, ControlLabel, Radio } from '@/components/ui/checkbox'
+import { TextField } from '@/components/ui/input'
+import { Alert, Card, Collapse } from '@/components/ui/misc'
+import { cn } from '@/lib/utils'
 import { useSnackbar } from 'notistack'
 import useBoundStore from '../store/store'
 import { FcExpand } from 'react-icons/fc'
@@ -119,30 +105,26 @@ export function InputSetsUsedCard({ isCreateNewMap }: Props) {
   }
 
   const setSourceActive = terrainConstraintSource === 'setsUsed'
-  const renderTerrainSetInput = (set: TerrainSet) => (
-    <TextField
-      key={set.id}
-      variant="outlined"
-      margin="dense"
-      defaultValue={
-        isCreateNewMap ? 0 : countStringInArrayLoop(setsUsed, set.id)
-      }
-      slotProps={{
-        htmlInput: { min: 0 },
-      }}
-      color={
-        !isCreateNewMap && countStringInArrayLoop(setsUsed, set.id) > 0
-          ? 'success'
-          : undefined
-      }
-      focused
-      disabled={!setSourceActive}
-      name={`${setsUsedInputNameForFormData}${set.id}`}
-      label={`${set.name} - ${set.setType}`}
-      title={`${set.name} - ${set.setType}`}
-      type="number"
-    />
-  )
+  const renderTerrainSetInput = (set: TerrainSet) => {
+    const isUsed =
+      !isCreateNewMap && countStringInArrayLoop(setsUsed, set.id) > 0
+    return (
+      <TextField
+        key={set.id}
+        className="my-2"
+        inputClassName={isUsed ? 'border-success' : 'border-primary'}
+        defaultValue={
+          isCreateNewMap ? 0 : countStringInArrayLoop(setsUsed, set.id)
+        }
+        min={0}
+        disabled={!setSourceActive}
+        name={`${setsUsedInputNameForFormData}${set.id}`}
+        label={`${set.name} - ${set.setType}`}
+        title={`${set.name} - ${set.setType}`}
+        type="number"
+      />
+    )
+  }
   const constraintSummaryText =
     terrainConstraintSource === 'personalInventory'
       ? 'Personal inventory constraints active'
@@ -161,77 +143,67 @@ export function InputSetsUsedCard({ isCreateNewMap }: Props) {
   //         ? '0.8em'
   //         : '1em'
 
+  const constraintSources: ReadonlyArray<{
+    value: TerrainConstraintSource
+    label: string
+  }> = [
+    { value: 'none', label: 'No terrain constraints' },
+    { value: 'setsUsed', label: 'Use terrain sets' },
+    { value: 'personalInventory', label: 'Use my personal inventory' },
+    { value: 'inventoryFile', label: 'Use an inventory file (.csv or .tsv)' },
+  ]
+
   return (
-    <Card
-      sx={{
-        backgroundColor: 'transparent',
-        border: '1px solid var(--sub-white)',
-      }}
-    >
-      <CardContent sx={{ backgroundColor: 'transparent' }}>
+    <Card className="border-[var(--sub-white)] bg-transparent">
+      <div className="p-4">
         <Button onClick={toggleIsSetsUsedOpen}>
           {setsUsedText
             ? 'Edit terrain set constraints:'
             : 'Add terrain set constraints:'}
         </Button>
         {!isCreateNewMap && (
-          <Typography
-            variant="subtitle1"
-            component="span"
+          <span
             title="Terrain constraints for this map"
-            noWrap
-            sx={{
-              flexGrow: 1,
-              textAlign: 'left',
-              // fontSize: `calc(${fontSizeHeaderMapName} * 0.7)`,
-              color: 'var(--sub-white)',
-              px: 2,
-              overflow: 'hidden',
-              maxHeight: 68,
-            }}
+            className="block max-h-[68px] grow overflow-hidden truncate px-4 text-left text-[var(--sub-white)]"
           >
             {constraintSummaryText}
-          </Typography>
+          </span>
         )}
-        <Collapse in={isSetUsedOpen} timeout="auto">
-          <FormControl sx={{ mt: 1 }}>
-            <FormLabel>Constraint Source</FormLabel>
-            <RadioGroup
-              value={terrainConstraintSource}
-              onChange={handleChangeConstraintSource}
-            >
-              <FormControlLabel
-                value="none"
-                control={<Radio />}
-                label="No terrain constraints"
+        {/* Kept mounted while closed: the set-count inputs are read from the
+            surrounding form on submit. */}
+        <Collapse open={isSetUsedOpen} keepMounted>
+          <ChoiceGroup label="Constraint Source" className="mt-2">
+            {constraintSources.map((source) => (
+              <ControlLabel
+                key={source.value}
+                control={
+                  <Radio
+                    name="terrain-constraint-source"
+                    value={source.value}
+                    checked={terrainConstraintSource === source.value}
+                    onChange={handleChangeConstraintSource}
+                  />
+                }
+                label={source.label}
+                className="text-base"
               />
-              <FormControlLabel
-                value="setsUsed"
-                control={<Radio />}
-                label="Use terrain sets"
-              />
-              <FormControlLabel
-                value="personalInventory"
-                control={<Radio />}
-                label="Use my personal inventory"
-              />
-              <FormControlLabel
-                value="inventoryFile"
-                control={<Radio />}
-                label="Use an inventory file (.csv or .tsv)"
-              />
-            </RadioGroup>
-          </FormControl>
+            ))}
+          </ChoiceGroup>
 
           {terrainConstraintSource === 'personalInventory' && (
-            <Alert severity="info" sx={{ mt: 1 }}>
+            <Alert severity="info" className="mt-2">
               Terrain limits will follow your saved personal inventory and will
               not be added to the map&apos;s terrain set list.
             </Alert>
           )}
 
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
-            <Button variant="outlined" component="label">
+          <div className="mt-2 flex items-center gap-2">
+            <Button
+              variant="outline"
+              // biome-ignore lint/a11y/noLabelWithoutControl: the file input is inside
+              render={<label />}
+              nativeButton={false}
+            >
               Load Constraint Inventory
               <input
                 hidden
@@ -241,84 +213,53 @@ export function InputSetsUsedCard({ isCreateNewMap }: Props) {
               />
             </Button>
             {customConstraintInventoryFileName ? (
-              <Typography variant="body2" color="text.secondary">
+              <span className="text-muted-foreground text-sm">
                 {customConstraintInventoryFileName}
-              </Typography>
+              </span>
             ) : null}
-          </Stack>
+          </div>
 
           {terrainConstraintSource === 'inventoryFile' &&
             !customConstraintInventoryFileName && (
-              <Alert severity="warning" sx={{ mt: 1 }}>
+              <Alert severity="warning" className="mt-2">
                 Load a `.csv` or `.tsv` inventory file to activate file-based
                 terrain constraints.
               </Alert>
             )}
 
           {!setSourceActive && (
-            <Alert severity="info" sx={{ mt: 2 }}>
+            <Alert severity="info" className="mt-4">
               Terrain set counts are ignored while inventory-based constraints
               are active.
             </Alert>
           )}
 
-          <Typography variant="subtitle2" sx={{ mt: 1 }}>
-            Contemporary
-          </Typography>
+          <h3 className="mt-2 mb-0 font-medium text-sm">Contemporary</h3>
           {contemporaryTerrainSets.map(renderTerrainSetInput)}
 
-          <Typography variant="subtitle2" sx={{ mt: 2 }}>
-            Classic
-          </Typography>
+          <h3 className="mt-4 mb-0 font-medium text-sm">Classic</h3>
           {classicTerrainSets.map(renderTerrainSetInput)}
           {includeVCContent && (
             <>
-              <Typography variant="subtitle2" sx={{ mt: 2 }}>
-                Community
-              </Typography>
+              <h3 className="mt-4 mb-0 font-medium text-sm">Community</h3>
               {communityTerrainSets.map(renderTerrainSetInput)}
             </>
           )}
         </Collapse>
-      </CardContent>
-      <CardActions disableSpacing>
-        <ExpandMore
-          expand={isSetUsedOpen}
+      </div>
+      <div className="flex items-center p-2">
+        <IconButton
           onClick={toggleIsSetsUsedOpen}
           aria-expanded={isSetUsedOpen}
           aria-label="show more"
+          className={cn(
+            'ml-auto transition-transform duration-150',
+            isSetUsedOpen && 'rotate-180',
+          )}
         >
           <FcExpand />
-        </ExpandMore>
-      </CardActions>
+        </IconButton>
+      </div>
     </Card>
   )
 }
-
-interface ExpandMoreProps extends IconButtonProps {
-  expand: boolean
-}
-
-export const ExpandMore = styled((props: ExpandMoreProps) => {
-  const { expand, ...other } = props
-  return <IconButton {...other} />
-})(({ theme }) => ({
-  marginLeft: 'auto',
-  transition: theme.transitions.create('transform', {
-    duration: theme.transitions.duration.shortest,
-  }),
-  variants: [
-    {
-      props: ({ expand }) => !expand,
-      style: {
-        transform: 'rotate(0deg)',
-      },
-    },
-    {
-      props: ({ expand }) => !!expand,
-      style: {
-        transform: 'rotate(180deg)',
-      },
-    },
-  ],
-}))
