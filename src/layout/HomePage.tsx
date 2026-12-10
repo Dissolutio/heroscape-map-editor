@@ -58,6 +58,12 @@ export default function HomePage() {
   const isPiecesGridOpen = useBoundStore(
     (s) => s.currentDialog === DIALOGS.viewPiecesGrid,
   )
+  // Load the grid on first open, then keep it mounted so its search and
+  // filters survive closing it (for example after "Zoom To").
+  const [hasOpenedPiecesGrid, setHasOpenedPiecesGrid] = useState(false)
+  useEffect(() => {
+    if (isPiecesGridOpen) setHasOpenedPiecesGrid(true)
+  }, [isPiecesGridOpen])
   const { isCheckingUpdate, isUpdatePromptOpen } = useAppUpdater()
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false)
   const [whatsNewEntries, setWhatsNewEntries] = useState<ReleaseNoteEntry[]>([])
@@ -160,7 +166,7 @@ export default function HomePage() {
       <EditPieceInventoryDialog />
       <ViewMapInventoryDialog />
       <SetsToBuildMapDialog />
-      {isPiecesGridOpen && (
+      {hasOpenedPiecesGrid && (
         <Suspense fallback={null}>
           <PiecesGridDialog cameraControlsRef={cameraControlsRef} />
         </Suspense>
