@@ -225,7 +225,7 @@ export async function clickShipDeck(
 }
 
 /**
- * Pick an option from the open MUI menu (a Select such as Pen Mode or the
+ * Pick an option from the open dropdown (a Select such as Pen Mode or the
  * graphics tier), then wait until the menu is fully gone. The listbox turns
  * aria-hidden (so "hidden") as soon as the menu starts to close, but its
  * full-screen root and invisible backdrop stay over the canvas through the
@@ -235,7 +235,20 @@ export async function clickShipDeck(
  */
 export async function pickFromMenu(page: Page, name: string | RegExp) {
   await page.getByRole('option', { name }).click()
-  await page.locator('.MuiMenu-root').waitFor({ state: 'detached' })
+  await waitForPopupsClosed(page)
+}
+
+/**
+ * Wait until no dropdown or menu popup is left in the page (MUI's menu root,
+ * or the Base UI positioners used by src/components/ui). Their layers can
+ * cover the canvas during the closing transition.
+ */
+export async function waitForPopupsClosed(page: Page) {
+  await expect(
+    page.locator(
+      '.MuiMenu-root, [data-slot="select-positioner"], [data-slot="menu-positioner"]',
+    ),
+  ).toHaveCount(0)
 }
 
 /** Move the pointer to a hex using its projected canvas position. */

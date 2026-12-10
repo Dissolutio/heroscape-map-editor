@@ -3,9 +3,11 @@ import * as Sentry from '@sentry/react'
 import { SnackbarProvider } from 'notistack'
 import { Redirect, Route, Switch } from 'wouter'
 
+import { TooltipProvider } from './components/ui/tooltip'
 import { EventProvider } from './hooks/useEvent'
 import CrashFallback from './layout/CrashFallback'
 import ErrorPage from './layout/ErrorPage'
+import './styles/globals.css'
 import './layout/index.css'
 import { ROUTES } from './ROUTES'
 import HomePage from './layout/HomePage'
@@ -65,26 +67,28 @@ const App = () => {
         }}
       >
         <EventProvider>
-          <SnackbarProvider
-            dense
-            style={{
-              maxWidth: '100vw',
-              fontSize: snackbarFontSize,
-            }}
-            anchorOrigin={{ horizontal: 'center', vertical: 'top' }}
-            maxSnack={3}
-            autoHideDuration={3000}
-          >
-            <Switch>
-              <Route path={ROUTES.root} component={RootPage} />
-              <Route path={`${ROUTES.heroscapeHome}`} component={HomePage} />
+          <TooltipProvider>
+            <SnackbarProvider
+              dense
+              style={{
+                maxWidth: '100vw',
+                fontSize: snackbarFontSize,
+              }}
+              anchorOrigin={{ horizontal: 'center', vertical: 'top' }}
+              maxSnack={3}
+              autoHideDuration={3000}
+            >
+              <Switch>
+                <Route path={ROUTES.root} component={RootPage} />
+                <Route path={`${ROUTES.heroscapeHome}`} component={HomePage} />
 
-              {/* Default route in a switch */}
-              <Route>
-                <ErrorPage />
-              </Route>
-            </Switch>
-          </SnackbarProvider>
+                {/* Default route in a switch */}
+                <Route>
+                  <ErrorPage />
+                </Route>
+              </Switch>
+            </SnackbarProvider>
+          </TooltipProvider>
         </EventProvider>
       </Sentry.ErrorBoundary>
     </ThemeProvider>
