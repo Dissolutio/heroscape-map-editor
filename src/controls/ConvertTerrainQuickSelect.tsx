@@ -1,14 +1,13 @@
+import { Button } from '@/components/ui/button'
 import {
-  Button,
-  Divider,
-  FormControl,
-  InputLabel,
-  MenuItem,
   Select,
-  type SelectChangeEvent,
-  type SxProps,
-  type Theme,
-} from '@mui/material'
+  SelectContent,
+  SelectItem,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { cn } from '@/lib/utils'
 import { useSnackbar } from 'notistack'
 import { useId, useMemo } from 'react'
 import { piecesSoFar } from '../data/pieces'
@@ -77,7 +76,7 @@ export function ConvertTerrainQuickSelect({
   compact = false,
   prominent = false,
   alwaysRender = false,
-  sx,
+  className,
   onConvert,
 }: {
   pieceUIDs: string[]
@@ -85,7 +84,7 @@ export function ConvertTerrainQuickSelect({
   compact?: boolean
   prominent?: boolean
   alwaysRender?: boolean
-  sx?: SxProps<Theme>
+  className?: string
   onConvert?: () => void
 }) {
   const availability = useConvertTerrainAvailability(pieceUIDs, compact)
@@ -121,8 +120,7 @@ export function ConvertTerrainQuickSelect({
   const { enqueueSnackbar } = useSnackbar()
   const id = useId()
 
-  const handleChange = (event: SelectChangeEvent) => {
-    const targetInventoryID = event.target.value
+  const handleChange = (targetInventoryID: string) => {
     console.log('🚀 ~ handleChange ~ targetInventoryID:', targetInventoryID)
     if (!targetInventoryID) return
 
@@ -209,142 +207,117 @@ export function ConvertTerrainQuickSelect({
 
   if (!alwaysRender && !shouldRender) return null
   const labelId = `quick-convert-terrain-label-${id}`
-  const controlSize = compact ? 'small' : prominent ? 'medium' : 'small'
-  const labelFontSize = compact ? 9 : prominent ? 12 : 10
-  const labelTop = compact ? '-4px' : prominent ? undefined : '-2px'
-  const selectFontSize = compact ? 9 : prominent ? 12 : 10
-  const menuItemFontSize = compact ? 10 : prominent ? 12 : 12
+  const textSize = compact
+    ? 'text-[9px]'
+    : prominent
+      ? 'text-xs'
+      : 'text-[10px]'
+  const itemTextSize = compact ? 'text-[10px]' : 'text-xs'
 
   return (
-    <FormControl
-      fullWidth
-      size={controlSize}
-      sx={{
-        mt: compact ? 0 : 0.5,
-        ...sx,
-        '& .MuiOutlinedInput-root': prominent
-          ? {
-              minHeight: 44,
-              borderRadius: 1.5,
-              backgroundColor: 'background.paper',
-            }
-          : undefined,
-      }}
-    >
-      <InputLabel id={labelId} sx={{ fontSize: labelFontSize, top: labelTop }}>
+    <div className={cn('w-full', compact ? 'mt-0' : 'mt-1', className)}>
+      <span id={labelId} className="sr-only">
         {label}
-      </InputLabel>
+      </span>
+      {/* Always empty: picking a terrain converts at once and resets. */}
       <Select
-        labelId={labelId}
-        label={label}
-        // Always empty — selecting immediately fires conversion and resets
-        value=""
-        onChange={handleChange}
+        value={null}
+        onValueChange={(value) => {
+          if (typeof value === 'string') handleChange(value)
+        }}
         disabled={isDisabled}
-        sx={{ fontSize: selectFontSize }}
       >
-        {isDisabled && (
-          <MenuItem value="" disabled sx={{ fontSize: menuItemFontSize }}>
-            {disabledMessage}
-          </MenuItem>
-        )}
-        {availableTerrains.map((terrain) => (
-          <MenuItem
-            key={terrain}
-            value={terrain}
-            sx={{ fontSize: menuItemFontSize }}
-          >
-            {formatTerrainLabel(terrain)}
-          </MenuItem>
-        ))}
-        {(canConvertVoidMatToMarkers || canConvertVoidMarkersToMat) && (
-          <Divider />
-        )}
-        {canConvertVoidMatToMarkers && (
-          <MenuItem
-            value={Pieces.voidMarker}
-            sx={{ fontSize: menuItemFontSize }}
-          >
-            Convert to Void Markers
-          </MenuItem>
-        )}
-        {canConvertVoidMarkersToMat && (
-          <MenuItem value={Pieces.voidMat} sx={{ fontSize: menuItemFontSize }}>
-            Convert to Void Mat
-          </MenuItem>
-        )}
-        {selectedStartZonePieces.length > 0 && availableTerrains.length > 0 && (
-          <Divider />
-        )}
-        {selectedStartZonePieces.length > 0 &&
-          startZoneInventoryIDs.map((inventoryID) => (
-            <MenuItem
-              key={inventoryID}
-              value={inventoryID}
-              disabled={hasMixedStartZoneSelection}
-              sx={{ display: 'flex', gap: 1, fontSize: menuItemFontSize }}
-            >
-              <span
-                aria-hidden="true"
-                style={{
-                  backgroundColor: useLegacyStartZones
-                    ? hexTerrainColor[inventoryID]
-                    : svgColors[inventoryID],
-                  border: '1px solid rgba(0, 0, 0, 0.25)',
-                  borderRadius: useLegacyStartZones ? '50%' : 0,
-                  clipPath: useLegacyStartZones
-                    ? undefined
-                    : 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)',
-                  display: 'inline-block',
-                  flex: '0 0 12px',
-                  height: 12,
-                  width: 12,
-                }}
-              />
-              {piecesSoFar[inventoryID]?.title}
-            </MenuItem>
+        <SelectTrigger
+          aria-labelledby={labelId}
+          size="sm"
+          className={cn(
+            textSize,
+            compact ? 'min-h-7 px-2 py-0.5' : undefined,
+            prominent && 'min-h-11 rounded-md bg-card',
+          )}
+        >
+          <SelectValue placeholder={label} />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false}>
+          {isDisabled && (
+            <SelectItem value="" disabled className={itemTextSize}>
+              {disabledMessage}
+            </SelectItem>
+          )}
+          {availableTerrains.map((terrain) => (
+            <SelectItem key={terrain} value={terrain} className={itemTextSize}>
+              {formatTerrainLabel(terrain)}
+            </SelectItem>
           ))}
-        {showConstraintNotice && (
-          <>
-            <Divider />
-            <MenuItem
-              disableRipple
-              disableTouchRipple
-              onClick={(event) => event.preventDefault()}
-              sx={{
-                alignItems: 'flex-start',
-                cursor: 'default',
-                display: 'block',
-                py: 1,
-              }}
-            >
-              <span
-                style={{
-                  display: 'block',
-                  fontSize: '0.8em',
-                  marginBottom: '0.35rem',
-                  whiteSpace: 'normal',
-                }}
+          {(canConvertVoidMatToMarkers || canConvertVoidMarkersToMat) && (
+            <SelectSeparator />
+          )}
+          {canConvertVoidMatToMarkers && (
+            <SelectItem value={Pieces.voidMarker} className={itemTextSize}>
+              Convert to Void Markers
+            </SelectItem>
+          )}
+          {canConvertVoidMarkersToMat && (
+            <SelectItem value={Pieces.voidMat} className={itemTextSize}>
+              Convert to Void Mat
+            </SelectItem>
+          )}
+          {selectedStartZonePieces.length > 0 &&
+            availableTerrains.length > 0 && <SelectSeparator />}
+          {selectedStartZonePieces.length > 0 &&
+            startZoneInventoryIDs.map((inventoryID) => (
+              <SelectItem
+                key={inventoryID}
+                value={inventoryID}
+                disabled={hasMixedStartZoneSelection}
+                className={itemTextSize}
               >
-                {constraintNoticeText}
-              </span>
-              {hasSetConstraints && (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  onMouseDown={(event) => event.stopPropagation()}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    toggleIsEditMapDialogOpen(true)
-                  }}
-                >
-                  Edit Constraints
-                </Button>
-              )}
-            </MenuItem>
-          </>
-        )}
+                <span className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      backgroundColor: useLegacyStartZones
+                        ? hexTerrainColor[inventoryID]
+                        : svgColors[inventoryID],
+                      border: '1px solid rgba(0, 0, 0, 0.25)',
+                      borderRadius: useLegacyStartZones ? '50%' : 0,
+                      clipPath: useLegacyStartZones
+                        ? undefined
+                        : 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)',
+                      display: 'inline-block',
+                      flex: '0 0 12px',
+                      height: 12,
+                      width: 12,
+                    }}
+                  />
+                  {piecesSoFar[inventoryID]?.title}
+                </span>
+              </SelectItem>
+            ))}
+          {showConstraintNotice && (
+            <>
+              <SelectSeparator />
+              <div className="px-4 py-2">
+                <span className="mb-1.5 block whitespace-normal text-[0.8em]">
+                  {constraintNoticeText}
+                </span>
+                {hasSetConstraints && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      toggleIsEditMapDialogOpen(true)
+                    }}
+                  >
+                    Edit Constraints
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
+        </SelectContent>
       </Select>
-    </FormControl>
+    </div>
   )
 }

@@ -542,7 +542,7 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
                   label={`Convert Terrain (${rowSelectionModel.length})`}
                   prominent
                   alwaysRender
-                  sx={{ flex: 1, mt: 0 }}
+                  className="mt-0 flex-1"
                 />
                 <Button
                   variant="contained"

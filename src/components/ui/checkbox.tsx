@@ -148,36 +148,38 @@ Radio.displayName = 'Radio'
  * A control with its label text, clickable as one: the replacement for MUI's
  * FormControlLabel. The label names the control for assistive tech.
  */
-function ControlLabel({
-  control,
-  label,
-  className,
-  labelPlacement = 'end',
-  disabled,
-  ...props
-}: Omit<React.ComponentProps<'label'>, 'children'> & {
+type ControlLabelProps = Omit<React.ComponentProps<'label'>, 'children'> & {
   control: React.ReactNode
   label: React.ReactNode
   labelPlacement?: 'end' | 'start'
   disabled?: boolean
-}) {
-  return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: the control is passed in and rendered inside
-    <label
-      data-slot="control-label"
-      className={cn(
-        'inline-flex cursor-pointer select-none items-center gap-1 text-sm',
-        labelPlacement === 'start' && 'flex-row-reverse justify-end',
-        disabled && 'cursor-default opacity-60',
-        className,
-      )}
-      {...props}
-    >
-      {control}
-      <span>{label}</span>
-    </label>
-  )
 }
+
+// forwardRef: tooltips attach to it.
+const ControlLabel = React.forwardRef<HTMLLabelElement, ControlLabelProps>(
+  function ControlLabel(
+    { control, label, className, labelPlacement = 'end', disabled, ...props },
+    ref,
+  ) {
+    return (
+      // biome-ignore lint/a11y/noLabelWithoutControl: the control is passed in and rendered inside
+      <label
+        ref={ref}
+        data-slot="control-label"
+        className={cn(
+          'inline-flex cursor-pointer select-none items-center gap-1 text-sm',
+          labelPlacement === 'start' && 'flex-row-reverse justify-end',
+          disabled && 'cursor-default opacity-60',
+          className,
+        )}
+        {...props}
+      >
+        {control}
+        <span>{label}</span>
+      </label>
+    )
+  },
+)
 
 export { Checkbox, ControlLabel, Radio, Switch }
 export type { CheckboxProps, RadioProps, SwitchProps }
