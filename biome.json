@@ -13,6 +13,11 @@
 		"indentStyle": "space",
 		"lineWidth": 80
 	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
+	},
 	"assist": { "actions": { "source": { "organizeImports": "off" } } },
 	"linter": {
 		"enabled": true,

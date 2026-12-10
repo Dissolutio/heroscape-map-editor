@@ -1,0 +1,129 @@
+/*
+ * Hexoscape design tokens and Tailwind setup.
+ *
+ * The UI components in src/components/ui are shadcn-style components built on
+ * Base UI and styled with Tailwind. Colors, radius and fonts all come from the
+ * CSS variables below, so a new look is mostly a change to this file.
+ *
+ * While MUI is still installed, Tailwind's preflight (its CSS reset) is left
+ * out so it cannot restyle MUI-rendered parts of the app. A small, scoped base
+ * layer below covers what our own components need. Preflight comes back when
+ * MUI is removed.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* Scan the app sources for class names. */
+@source "../";
+
+/*
+ * Token values match the MUI dark theme the app used before the move, so the
+ * app keeps its look during the migration.
+ */
+:root {
+  color-scheme: dark;
+  --background: #121212;
+  --foreground: #ffffff;
+  --card: #1e1e1e;
+  --card-foreground: #ffffff;
+  --popover: #2c2c2c;
+  --popover-foreground: #ffffff;
+  --primary: #90caf9;
+  --primary-foreground: rgb(0 0 0 / 0.87);
+  --secondary: #ce93d8;
+  --secondary-foreground: rgb(0 0 0 / 0.87);
+  --muted: rgb(255 255 255 / 0.08);
+  --muted-foreground: rgb(255 255 255 / 0.7);
+  --accent: rgb(255 255 255 / 0.08);
+  --accent-foreground: #ffffff;
+  --destructive: #f44336;
+  --destructive-foreground: #ffffff;
+  --warning: #ffa726;
+  --warning-foreground: rgb(0 0 0 / 0.87);
+  --success: #66bb6a;
+  --success-foreground: rgb(0 0 0 / 0.87);
+  --info: #29b6f6;
+  --info-foreground: rgb(0 0 0 / 0.87);
+  --border: rgb(255 255 255 / 0.12);
+  --input: rgb(255 255 255 / 0.23);
+  --ring: #90caf9;
+  --tooltip: rgb(97 97 97 / 0.92);
+  --tooltip-foreground: #ffffff;
+  --radius: 0.25rem;
+}
+
+@theme inline {
+  --font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+    Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-tooltip: var(--tooltip);
+  --color-tooltip-foreground: var(--tooltip-foreground);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) * 2);
+  --radius-xl: calc(var(--radius) * 3);
+}
+
+/*
+ * Minimal base styles for our own components (Tailwind preflight is off while
+ * MUI is installed). Scoped to elements that carry a data-slot attribute, which
+ * every component in src/components/ui sets.
+ */
+@layer base {
+  [data-slot],
+  [data-slot]::before,
+  [data-slot]::after {
+    box-sizing: border-box;
+    border-width: 0;
+    border-style: solid;
+    border-color: var(--border);
+  }
+  button[data-slot],
+  input[data-slot],
+  textarea[data-slot],
+  select[data-slot],
+  label[data-slot] {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    margin: 0;
+  }
+  button[data-slot] {
+    background: transparent;
+    padding: 0;
+  }
+  h1[data-slot],
+  h2[data-slot],
+  h3[data-slot],
+  p[data-slot] {
+    margin: 0;
+  }
+}

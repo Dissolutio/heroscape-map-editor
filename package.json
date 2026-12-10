@@ -18,6 +18,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@emotion/react": "^11.13.3",
     "@emotion/styled": "^11.13.0",
     "@mui/material": "^6.1.6",
@@ -27,12 +28,15 @@
     "@react-three/fiber": "^8.17.10",
     "@sentry/react": "^11.21.0",
     "@sentry/vite-plugin": "^11.21.0",
+    "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-process": "~2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
     "@types/papaparse": "^5.3.16",
     "@types/three": "^0.170.0",
+    "class-variance-authority": "^0.7.1",
     "clipper-lib": "^6.4.2",
+    "clsx": "^2.1.1",
     "fflate": "^0.8.3",
     "immer": "^11.2.14",
     "jsoncrush": "^1.1.8",
@@ -46,6 +50,8 @@
     "react-hotkeys-hook": "^5.4.0",
     "react-icons": "^5.3.0",
     "react-image-crop": "^11.0.10",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
     "wouter": "^3.13.0",
     "zundo": "^2.3.0",
     "zustand": "^5.1.0"
