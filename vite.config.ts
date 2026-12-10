@@ -1,4 +1,6 @@
+import { fileURLToPath, URL } from 'node:url'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react-swc'
 import { defineConfig } from 'vite'
 import { getBuildReleaseVersion } from './scripts/release-version.mjs'
@@ -17,6 +19,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       react(),
+      tailwindcss(),
       shareLinkFormatPlugin(),
       // Only include and activate Sentry if we are in production AND have a token/CI environment
       isProduction && isCI
@@ -31,6 +34,11 @@ export default defineConfig(({ mode }) => {
           })
         : null,
     ],
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+      },
+    },
     define: {
       'import.meta.env.VITE_RELEASE_VERSION': JSON.stringify(releaseVersion),
     },
@@ -84,13 +92,20 @@ export default defineConfig(({ mode }) => {
             if (modulePath.includes('/three/build/three.module.js')) {
               return 'three-core'
             }
+            // bidi-js is shared by troika (3D text) and @react-pdf; keep it
+            // here so the 3D chunk does not pull in the PDF chunks.
             if (
-              /\/(?:@react-three|three-stdlib|three-mesh-bvh|camera-controls|troika-three-text|troika-three-utils|troika-worker-utils|webgl-sdf-generator)\//.test(
+              /\/(?:@react-three|three-stdlib|three-mesh-bvh|camera-controls|troika-three-text|troika-three-utils|troika-worker-utils|webgl-sdf-generator|bidi-js)\//.test(
                 modulePath,
               )
             ) {
               return 'three-ecosystem'
             }
+
+            // fflate is shared by the app (zip export) and the PDF fonts. Without
+            // its own chunk, Rollup puts it inside pdf-fonts, and the app entry
+            // then preloads every PDF chunk at startup.
+            if (/\/fflate\//.test(modulePath)) return 'fflate'
 
             if (/\/pdfkit\//.test(modulePath)) return 'pdf-writer'
             if (/\/yoga-layout\//.test(modulePath)) return 'pdf-layout'
@@ -104,7 +119,7 @@ export default defineConfig(({ mode }) => {
             if (modulePath.includes('/@react-pdf/')) return 'pdf-renderer'
 
             if (
-              /\/(?:react|react-dom|scheduler|react-reconciler)\//.test(
+              /\/(?:react|react-dom|scheduler|react-reconciler|use-sync-external-store)\//.test(
                 modulePath,
               )
             ) {

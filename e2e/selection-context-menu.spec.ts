@@ -7,6 +7,7 @@ import {
   setPen,
   test,
   waitForAppReady,
+  waitForPopupsClosed,
 } from './fixtures'
 
 const snapshot = (page: import('@playwright/test').Page) =>
@@ -44,7 +45,7 @@ async function chooseAction(
   ).toBeVisible()
   await page.mouse.move(0, 0)
   await page.getByRole('menuitem', { name: label, exact: true }).click()
-  await page.locator('.MuiMenu-root').waitFor({ state: 'detached' })
+  await waitForPopupsClosed(page)
 }
 
 test('right-click selection actions work in every graphics tier', async ({
@@ -82,7 +83,7 @@ test('right-click selection actions work in every graphics tier', async ({
       page.getByRole('menu', { name: 'Piece selection actions' }),
     ).toBeVisible()
     await page.keyboard.press('Escape')
-    await page.locator('.MuiMenu-root').waitFor({ state: 'detached' })
+    await waitForPopupsClosed(page)
     await expect(
       page.getByRole('menu', { name: 'Piece selection actions' }),
     ).toBeHidden()
@@ -93,7 +94,7 @@ test('right-click selection actions work in every graphics tier', async ({
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([grass])
   await page.keyboard.press('Escape')
-  await page.locator('.MuiMenu-root').waitFor({ state: 'detached' })
+  await waitForPopupsClosed(page)
   await setPen(page, 'select', 1)
 
   const pieces = await page.evaluate(() => window.__TEST__?.listPieces() ?? [])
@@ -114,7 +115,7 @@ test('right-click selection actions work in every graphics tier', async ({
   await expect(
     page.getByRole('menu', { name: 'Piece selection actions' }),
   ).toBeHidden()
-  await page.locator('.MuiMenu-root').waitFor({ state: 'detached' })
+  await waitForPopupsClosed(page)
 
   await rightClickPiece(page, grass)
   await expect(
