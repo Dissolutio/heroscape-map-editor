@@ -4,17 +4,12 @@
  * The UI components in src/components/ui are shadcn-style components built on
  * Base UI and styled with Tailwind. Colors, radius and fonts all come from the
  * CSS variables below, so a new look is mostly a change to this file.
- *
- * While MUI is still installed, Tailwind's preflight (its CSS reset) is left
- * out so it cannot restyle MUI-rendered parts of the app. A small, scoped base
- * layer below covers what our own components need. Preflight comes back when
- * MUI is removed.
  */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities);
 
-/* Scan the app sources for class names. */
 @source "../";
 
 /*
@@ -92,38 +87,34 @@
   --radius-xl: calc(var(--radius) * 3);
 }
 
-/*
- * Minimal base styles for our own components (Tailwind preflight is off while
- * MUI is installed). Scoped to elements that carry a data-slot attribute, which
- * every component in src/components/ui sets.
- */
+/* Page defaults (what MUI's CssBaseline used to set). */
 @layer base {
-  [data-slot],
-  [data-slot]::before,
-  [data-slot]::after {
-    box-sizing: border-box;
-    border-width: 0;
-    border-style: solid;
-    border-color: var(--border);
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
-  button[data-slot],
-  input[data-slot],
-  textarea[data-slot],
-  select[data-slot],
-  label[data-slot] {
-    font: inherit;
-    color: inherit;
-    letter-spacing: inherit;
+  body {
     margin: 0;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    letter-spacing: 0.00938em;
   }
-  button[data-slot] {
-    background: transparent;
-    padding: 0;
+  /* Preflight makes these block-level; the app was laid out with them
+     inline (icons sit in text and buttons). */
+  img,
+  svg {
+    display: inline;
+    vertical-align: baseline;
   }
-  h1[data-slot],
-  h2[data-slot],
-  h3[data-slot],
-  p[data-slot] {
-    margin: 0;
+  /* The 3D canvas fills its container. */
+  canvas {
+    display: block;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
   }
 }

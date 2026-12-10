@@ -19,14 +19,14 @@ export const LoadFileHiddenInputs = () => {
   const { enqueueSnackbar, closeSnackbar } = useSnackbar()
   const closeSnackbarIDAction: SnackbarAction = (snackbarId: SnackbarKey) => (
     <>
-      <button
-        type="button"
+      <Button
+        variant="plain"
         onClick={() => {
           closeSnackbar(snackbarId)
         }}
       >
         Dismiss
-      </button>
+      </Button>
     </>
   )
   const readGzipFile = async (event: ChangeEvent<HTMLInputElement>) => {

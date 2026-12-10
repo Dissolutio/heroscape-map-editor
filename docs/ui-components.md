@@ -1,8 +1,8 @@
 # UI components (Tailwind + shadcn-style on Base UI)
 
-Hexoscape is moving off MUI (plan and progress: Project docs
-`claude/mui-exit-plan-2026-12-10.md` and `claude/mui-exit-status-2026-12-10.md`).
-New UI code uses:
+Hexoscape no longer uses MUI (moved off in December 2026; plan and progress in
+the Project docs `claude/mui-exit-plan-2026-12-10.md` and
+`claude/mui-exit-status-2026-12-10.md`). UI code uses:
 
 - **Tailwind CSS v4** for styling (`src/styles/globals.css`).
 - **Base UI** (`@base-ui/react`) for behavior and accessibility of interactive
@@ -20,9 +20,9 @@ to Tailwind as `bg-background`, `text-primary`, `border-border` and so on. Use
 those names instead of raw colors so a new look is a change to one file. The
 current values reproduce the MUI dark theme the app had.
 
-While MUI is still installed, Tailwind's preflight reset is off (it would
-restyle MUI parts). Our components carry a `data-slot` attribute, and a small
-base layer in `globals.css` resets only those elements.
+Tailwind's preflight reset is on. `globals.css` adds the page defaults MUI's
+CssBaseline used to set, and keeps `img` and `svg` inline (preflight makes them
+blocks), because icons sit inside text and buttons across the app.
 
 ## What to use
 
@@ -38,6 +38,8 @@ base layer in `globals.css` resets only those elements.
 | Pressed-button group | `ToggleGroup`, `ToggleGroupItem`, `Toggle` |
 | Tabs | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` |
 | Slider | `Slider` |
+| Text with suggestions | `AutocompleteField` |
+| Joined buttons | `ButtonGroup` |
 | Other | `Alert`, `Spinner`, `Card`, `CardContent`, `Separator`, `Badge`, `Collapse`, `Table*` |
 
 ## Rules
@@ -48,7 +50,11 @@ base layer in `globals.css` resets only those elements.
 - Every icon-only button needs an `aria-label`.
 - Don't rely on hover: tooltips don't exist on touch screens. Use a 44 px
   minimum touch target for anything used on phones.
-- New files must not import `@mui/*`; `src/__tests__/mui-imports-ratchet.test.ts`
-  enforces that the count only goes down.
+- Don't add MUI back: `src/__tests__/mui-imports-ratchet.test.ts` fails if any
+  file imports `@mui/*`.
+- A component used inside `SimpleTooltip` must forward its ref (React 18).
+- Base UI hides the rest of the page from assistive tech while a Select, Menu
+  or typeable combobox is open; keep popups closed when they have nothing to
+  show.
 - The shadcn CLI (`npx shadcn add ...`) can add more components later; adapt
   them to our tokens and keep them in `src/components/ui/`.

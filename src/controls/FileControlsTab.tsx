@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { Collapse } from '@/components/ui/misc'
 import { useClickAway } from '../hooks/useClickAway'
 import { type SnackbarAction, type SnackbarKey, useSnackbar } from 'notistack'
@@ -300,9 +301,9 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
           ? `${labels[0]} and ${labels[1]}`
           : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`
     const action: SnackbarAction = (snackbarId: SnackbarKey) => (
-      <button type="button" onClick={() => closeSnackbar(snackbarId)}>
+      <Button variant="plain" onClick={() => closeSnackbar(snackbarId)}>
         Dismiss
-      </button>
+      </Button>
     )
     enqueueSnackbar({
       message: [
@@ -318,14 +319,14 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
     console.log('Attempted clipboard write, failed:', err)
     const action: SnackbarAction = (snackbarId: SnackbarKey) => (
       <>
-        <button
-          type="button"
+        <Button
+          variant="plain"
           onClick={() => {
             closeSnackbar(snackbarId)
           }}
         >
           Dismiss
-        </button>
+        </Button>
       </>
     )
     enqueueSnackbar({

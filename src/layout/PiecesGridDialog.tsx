@@ -1,20 +1,24 @@
+import { Button, IconButton } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
-  Box,
-  Button,
-  CircularProgress,
   Dialog,
-  DialogActions,
+  DialogBody,
   DialogContent,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
-  IconButton,
-  Typography,
-} from '@mui/material'
+} from '@/components/ui/dialog'
+import { Spinner } from '@/components/ui/misc'
+import { SelectField } from '@/components/ui/select'
 import {
-  DataGrid,
-  type GridColDef,
-  type GridRowSelectionModel,
-  GridToolbar,
-} from '@mui/x-data-grid'
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 import type { CameraControls } from '@react-three/drei'
 import type React from 'react'
 import { useCallback, useMemo, useState } from 'react'
@@ -52,6 +56,22 @@ interface PieceRow {
   count: number
 }
 
+type GridSort = { field: string; direction: 'asc' | 'desc' }
+
+type GridColumn = {
+  field: string
+  headerName: string
+  description?: string
+  width: number
+  align?: 'center'
+  /** Plain text of the cell: used for search and sorting (sortable if set). */
+  text?: (row: PieceRow) => string
+  /** Sort by this instead of the text. */
+  sortValue?: (row: PieceRow) => number
+  /** Custom cell content (otherwise the text). */
+  renderCell?: (row: PieceRow) => React.ReactNode
+}
+
 type Props = {
   cameraControlsRef: React.RefObject<CameraControls>
 }
@@ -69,9 +89,13 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
   const pushPendingUndoSelectionRestore = useBoundStore(
     (s) => s.pushPendingUndoSelectionRestore,
   )
-  // const [selectedRowIds, setSelectedRowIds] = useState([]);
-  const [rowSelectionModel, setRowSelectionModel] =
-    useState<GridRowSelectionModel>([])
+  const [rowSelectionModel, setRowSelectionModel] = useState<string[]>([])
+  // Kept in this component (which stays mounted after the first open), so
+  // the search, sort and page survive closing the dialog.
+  const [quickFilter, setQuickFilter] = useState('')
+  const [sort, setSort] = useState<GridSort | null>(null)
+  const [pageSize, setPageSize] = useState(100)
+  const [page, setPage] = useState(0)
   const { width: mapWidth, length: mapLength } =
     getBoardHexesRectangularMapDimensions(boardHexes)
   const isOpen = currentDialog === DIALOGS.viewPiecesGrid
@@ -259,35 +283,35 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
     {} as Record<string, number>,
   )
 
-  const columns: GridColDef<PieceRow>[] = [
+  const yesNo = (row: PieceRow, value: boolean) =>
+    row.isLandPiece ? (value ? 'Yes' : 'No') : '-'
+  const columns: GridColumn[] = [
     {
       field: 'pieceName',
       headerName: 'Piece Name',
       description: 'The name of this type of piece',
       width: 200,
-      renderCell: (params) => (
-        <Box
-          component="span"
-          sx={{
-            color: params.row.isConflicted ? 'error.main' : 'text.secondary',
-            fontWeight: params.row.isConflicted ? 700 : 400,
-          }}
+      text: (row) => row.pieceName,
+      renderCell: (row) => (
+        <span
+          className={cn(
+            row.isConflicted
+              ? 'font-bold text-destructive'
+              : 'text-muted-foreground',
+          )}
         >
-          {params.row.pieceName}
-        </Box>
+          {row.pieceName}
+        </span>
       ),
     },
     {
       field: 'surfaceAltitude',
       headerName: 'Altitude',
       description: 'The level this piece is on',
-      type: 'number',
       width: 90,
       align: 'center',
-      headerAlign: 'center',
-      renderCell: (params) => (
-        <Box component="span">{params.row.surfaceAltitude}</Box>
-      ),
+      text: (row) => String(row.surfaceAltitude),
+      sortValue: (row) => row.surfaceAltitude,
     },
     {
       field: 'isConflicted',
@@ -295,17 +319,17 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
       description: 'Does this piece have errors in its placement',
       width: 110,
       align: 'center',
-      headerAlign: 'center',
-      renderCell: (params) => (
-        <Box
-          component="span"
-          sx={{
-            color: params.row.isConflicted ? 'error.main' : 'text.secondary',
-            fontWeight: params.row.isConflicted ? 700 : 400,
-          }}
+      text: (row) => (row.isConflicted ? 'Yes' : 'No'),
+      renderCell: (row) => (
+        <span
+          className={cn(
+            row.isConflicted
+              ? 'font-bold text-destructive'
+              : 'text-muted-foreground',
+          )}
         >
-          {params.row.isConflicted ? 'Yes' : 'No'}
-        </Box>
+          {row.isConflicted ? 'Yes' : 'No'}
+        </span>
       ),
     },
     {
@@ -315,16 +339,7 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
         'If this is a land tile, are all of its sides connected to other pieces',
       width: 170,
       align: 'center',
-      headerAlign: 'center',
-      renderCell: (params) => (
-        <Box component="span">
-          {params.row.isLandPiece
-            ? params.row.isSubterrainBuried
-              ? 'Yes'
-              : 'No'
-            : '-'}
-        </Box>
-      ),
+      text: (row) => yesNo(row, row.isSubterrainBuried),
     },
     {
       field: 'isBuried',
@@ -333,12 +348,7 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
         'If this is a land tile, is each hex above it occupied by other land tiles such that no hexes from this piece show to the surface',
       width: 110,
       align: 'center',
-      headerAlign: 'center',
-      renderCell: (params) => (
-        <Box component="span">
-          {params.row.isLandPiece ? (params.row.isBuried ? 'Yes' : 'No') : '-'}
-        </Box>
-      ),
+      text: (row) => yesNo(row, row.isBuried),
     },
     {
       field: 'isPartiallyBuried',
@@ -347,57 +357,34 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
         'If this is a land tile, does at least one hex above it contain another land tile',
       width: 140,
       align: 'center',
-      headerAlign: 'center',
-      renderCell: (params) => (
-        <Box component="span">
-          {params.row.isLandPiece
-            ? params.row.isPartiallyBuried
-              ? 'Yes'
-              : 'No'
-            : '-'}
-        </Box>
-      ),
+      text: (row) => yesNo(row, row.isPartiallyBuried),
     },
     {
       field: 'quickConvert',
       headerName: 'Quick Convert',
       width: 150,
-      sortable: false,
-      filterable: false,
-      renderCell: (params) => (
-        <Box
-          sx={{ width: '100%' }}
-          onClick={(e) => {
-            e.stopPropagation()
-          }}
-        >
-          {params.row.isLandPiece ? (
-            <ConvertTerrainQuickSelect
-              pieceUIDs={[params.row.id]}
-              compact
-              label="Convert"
-            />
-          ) : (
-            <Box component="span">-</Box>
-          )}
-        </Box>
-      ),
+      renderCell: (row) =>
+        row.isLandPiece ? (
+          <ConvertTerrainQuickSelect
+            pieceUIDs={[row.id]}
+            compact
+            label="Convert"
+          />
+        ) : (
+          <span>-</span>
+        ),
     },
     {
       field: 'actions',
       headerName: 'Actions',
       width: 150,
-      sortable: false,
-      filterable: false,
-      renderCell: (params) => (
+      renderCell: (row) => (
         <Button
-          size="small"
+          size="sm"
           title="Move the camera to frame this piece"
-          variant="outlined"
-          onClick={() => handleZoomToPiece(params.row as PieceRow)}
-          sx={{
-            fontSize: '8px',
-          }}
+          variant="outline"
+          onClick={() => handleZoomToPiece(row)}
+          className="min-h-7 text-[8px] uppercase"
         >
           Zoom To
         </Button>
@@ -405,10 +392,72 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
     },
   ]
 
+  // Quick filter: every word must appear in some text column of the row.
+  const filterWords = quickFilter
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+  const filteredRows = filterWords.length
+    ? rows.filter((row) => {
+        const haystack = columns
+          .map((column) => column.text?.(row) ?? '')
+          .join(' ')
+          .toLowerCase()
+        return filterWords.every((word) => haystack.includes(word))
+      })
+    : rows
+  const sortColumn = sort
+    ? columns.find((column) => column.field === sort.field)
+    : undefined
+  const sortedRows = sortColumn
+    ? [...filteredRows].sort((a, b) => {
+        const getValue = sortColumn.sortValue ?? sortColumn.text
+        const av = getValue?.(a) ?? ''
+        const bv = getValue?.(b) ?? ''
+        const order =
+          typeof av === 'number' && typeof bv === 'number'
+            ? av - bv
+            : String(av).localeCompare(String(bv))
+        return sort?.direction === 'desc' ? -order : order
+      })
+    : filteredRows
+  const pageCount = Math.max(1, Math.ceil(sortedRows.length / pageSize))
+  const currentPage = Math.min(page, pageCount - 1)
+  const pageRows = sortedRows.slice(
+    currentPage * pageSize,
+    (currentPage + 1) * pageSize,
+  )
+  const selectedSet = new Set(rowSelectionModel)
+  const allPageSelected =
+    pageRows.length > 0 && pageRows.every((row) => selectedSet.has(row.id))
+  const somePageSelected = pageRows.some((row) => selectedSet.has(row.id))
+  const toggleRow = (id: string, checked: boolean) =>
+    setRowSelectionModel((current) =>
+      checked ? [...current, id] : current.filter((rowID) => rowID !== id),
+    )
+  const togglePage = (checked: boolean) => {
+    const pageIDs = pageRows.map((row) => row.id)
+    setRowSelectionModel((current) =>
+      checked
+        ? [...new Set([...current, ...pageIDs])]
+        : current.filter((id) => !pageIDs.includes(id)),
+    )
+  }
+  const toggleSort = (field: string) => {
+    setSort((current) =>
+      current?.field !== field
+        ? { field, direction: 'asc' }
+        : current.direction === 'asc'
+          ? { field, direction: 'desc' }
+          : null,
+    )
+  }
+
   const handleBulkDelete = () => {
     setPiecePreviews(null)
     // Save the IDs so undo() can re-select them
-    pushPendingUndoSelectionRestore(rowSelectionModel.map(String))
+    pushPendingUndoSelectionRestore(rowSelectionModel)
     // Zundo batching: let the first delete run normally so zundo records the
     // pre-batch snapshot into history, then pause so intermediate deletes are
     // not individually tracked. resume() after the loop collapses everything
@@ -423,150 +472,217 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
   return (
     <Dialog
       open={isOpen}
-      onClose={handleClose}
-      fullScreen
-      keepMounted
-      PaperProps={{
-        sx: {
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-        },
+      onOpenChange={(open) => {
+        if (!open) handleClose()
       }}
     >
-      <DialogTitle
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <Box component="span">
-          Pieces Grid ({boardPieces.length} pieces,{' '}
-          {Object.keys(pieceCountsByType).length} types)
-        </Box>
-        <IconButton
-          aria-label="Close Pieces Grid"
-          onClick={handleClose}
-          edge="end"
-        >
-          <MdClose />
-        </IconButton>
-      </DialogTitle>
-      <DialogContent sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-        {boardPieces.length === 0 ? (
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flex: 1,
-            }}
-          >
-            <CircularProgress />
-          </Box>
-        ) : (
-          <>
-            <DataGrid
-              rows={rows}
-              columns={columns}
-              initialState={{
-                pagination: {
-                  paginationModel: { pageSize: 100, page: 0 },
-                },
-                filter: {
-                  filterModel: {
-                    items: [],
-                    quickFilterExcludeHiddenColumns: true,
-                  },
-                },
-              }}
-              pageSizeOptions={[10, 25, 50, 100]}
-              checkboxSelection
-              disableRowSelectionOnClick
-              onRowSelectionModelChange={(newRowSelectionModel) => {
-                setRowSelectionModel(newRowSelectionModel)
-              }}
-              rowSelectionModel={rowSelectionModel}
-              disableColumnSelector
-              disableDensitySelector
-              slots={{ toolbar: GridToolbar }}
-              slotProps={{
-                toolbar: {
-                  csvOptions: { disableToolbarButton: true },
-                  printOptions: { disableToolbarButton: true },
-                  showQuickFilter: true,
-                },
-              }}
-              sx={{
-                flex: 1,
-                '& .MuiDataGrid-root': {
-                  border: 'none',
-                },
-              }}
-            />
-            <Box
-              sx={{
-                mt: 1,
-                mb: 1,
-                px: 1.25,
-                py: 1,
-                border: '1px solid',
-                borderColor: 'divider',
-                borderRadius: 1.5,
-                backgroundColor: 'action.hover',
-              }}
-            >
-              <Box
-                sx={{
-                  display: 'flex',
-                  flexDirection: { xs: 'column', sm: 'row' },
-                  gap: 1,
-                  alignItems: { xs: 'stretch', sm: 'center' },
-                }}
-              >
-                <Typography
-                  variant="overline"
-                  sx={{
-                    color: 'text.secondary',
-                    whiteSpace: 'nowrap',
-                    lineHeight: 1.2,
-                    minWidth: { sm: 'auto' },
-                    pt: { sm: 0.25 },
+      <DialogContent fullScreen>
+        <DialogHeader className="flex-row items-center justify-between">
+          <DialogTitle>
+            Pieces Grid ({boardPieces.length} pieces,{' '}
+            {Object.keys(pieceCountsByType).length} types)
+          </DialogTitle>
+          <IconButton aria-label="Close Pieces Grid" onClick={handleClose}>
+            <MdClose />
+          </IconButton>
+        </DialogHeader>
+        <DialogBody className="flex flex-col">
+          {boardPieces.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center">
+              <Spinner />
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-end gap-2 pb-2">
+                <input
+                  type="search"
+                  data-slot="input"
+                  aria-label="Search"
+                  placeholder="Search…"
+                  value={quickFilter}
+                  onChange={(event) => {
+                    setQuickFilter(event.target.value)
+                    setPage(0)
                   }}
-                >
-                  Bulk Actions
-                </Typography>
-                <ConvertTerrainQuickSelect
-                  pieceUIDs={rowSelectionModel.map(String)}
-                  label={`Convert Terrain (${rowSelectionModel.length})`}
-                  prominent
-                  alwaysRender
-                  className="mt-0 flex-1"
+                  className="min-h-9 w-56 border-0 border-muted-foreground border-b bg-transparent px-1 text-sm outline-none focus:border-primary"
                 />
-                <Button
-                  variant="contained"
-                  color="error"
-                  onClick={handleBulkDelete}
-                  disabled={rowSelectionModel.length === 0}
-                  title="Delete the selected pieces"
-                  sx={{
-                    minHeight: 44,
-                    fontWeight: 600,
-                    px: 2.25,
-                    whiteSpace: 'nowrap',
+              </div>
+              <div className="min-h-0 flex-1 overflow-auto rounded-md border border-border">
+                <Table className="table-fixed">
+                  <TableHeader className="sticky top-0 z-[1] bg-card">
+                    <TableRow>
+                      <TableHead className="w-12">
+                        <Checkbox
+                          size="sm"
+                          aria-label="Select all rows"
+                          checked={allPageSelected}
+                          indeterminate={somePageSelected && !allPageSelected}
+                          onChange={(event) => togglePage(event.target.checked)}
+                        />
+                      </TableHead>
+                      {columns.map((column) => {
+                        const sortable = Boolean(column.text)
+                        const direction =
+                          sort?.field === column.field
+                            ? sort.direction
+                            : undefined
+                        return (
+                          <TableHead
+                            key={column.field}
+                            title={column.description}
+                            style={{ width: column.width }}
+                            aria-sort={
+                              direction === 'asc'
+                                ? 'ascending'
+                                : direction === 'desc'
+                                  ? 'descending'
+                                  : undefined
+                            }
+                            className={cn(
+                              column.align === 'center' && 'text-center',
+                            )}
+                          >
+                            {sortable ? (
+                              <button
+                                type="button"
+                                data-slot="button"
+                                onClick={() => toggleSort(column.field)}
+                                className="inline-flex cursor-pointer items-center gap-1 font-medium hover:text-primary"
+                              >
+                                {column.headerName}
+                                <span aria-hidden className="text-xs">
+                                  {direction === 'asc'
+                                    ? '↑'
+                                    : direction === 'desc'
+                                      ? '↓'
+                                      : ''}
+                                </span>
+                              </button>
+                            ) : (
+                              column.headerName
+                            )}
+                          </TableHead>
+                        )
+                      })}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pageRows.map((row) => (
+                      <TableRow
+                        key={row.id}
+                        data-state={
+                          selectedSet.has(row.id) ? 'selected' : undefined
+                        }
+                      >
+                        <TableCell>
+                          <Checkbox
+                            size="sm"
+                            aria-label="Select row"
+                            checked={selectedSet.has(row.id)}
+                            onChange={(event) =>
+                              toggleRow(row.id, event.target.checked)
+                            }
+                          />
+                        </TableCell>
+                        {columns.map((column) => (
+                          <TableCell
+                            key={column.field}
+                            className={cn(
+                              'truncate',
+                              column.align === 'center' && 'text-center',
+                            )}
+                          >
+                            {column.renderCell
+                              ? column.renderCell(row)
+                              : column.text?.(row)}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    ))}
+                    {pageRows.length === 0 && (
+                      <TableRow>
+                        <TableCell
+                          colSpan={columns.length + 1}
+                          className="py-8 text-center text-muted-foreground"
+                        >
+                          No pieces match the search.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+              <div className="flex flex-wrap items-center justify-end gap-3 py-2 text-sm">
+                <span className="text-muted-foreground">Rows per page:</span>
+                <SelectField
+                  aria-label="Rows per page"
+                  size="sm"
+                  className="w-24"
+                  value={String(pageSize)}
+                  onValueChange={(value) => {
+                    setPageSize(Number(value))
+                    setPage(0)
                   }}
+                  options={['10', '25', '50', '100'].map((value) => ({
+                    value,
+                    label: value,
+                  }))}
+                />
+                <span>
+                  {sortedRows.length === 0
+                    ? '0–0 of 0'
+                    : `${currentPage * pageSize + 1}–${Math.min(
+                        (currentPage + 1) * pageSize,
+                        sortedRows.length,
+                      )} of ${sortedRows.length}`}
+                </span>
+                <Button
+                  size="sm"
+                  aria-label="Previous page"
+                  disabled={currentPage === 0}
+                  onClick={() => setPage(currentPage - 1)}
                 >
-                  Delete Selected ({rowSelectionModel.length})
+                  ‹
                 </Button>
-              </Box>
-            </Box>
-          </>
-        )}
+                <Button
+                  size="sm"
+                  aria-label="Next page"
+                  disabled={currentPage >= pageCount - 1}
+                  onClick={() => setPage(currentPage + 1)}
+                >
+                  ›
+                </Button>
+              </div>
+              <div className="my-2 rounded-lg border border-border bg-accent px-2.5 py-2">
+                <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+                  <span className="whitespace-nowrap text-muted-foreground text-xs uppercase leading-tight tracking-widest sm:pt-0.5">
+                    Bulk Actions
+                  </span>
+                  <ConvertTerrainQuickSelect
+                    pieceUIDs={rowSelectionModel}
+                    label={`Convert Terrain (${rowSelectionModel.length})`}
+                    prominent
+                    alwaysRender
+                    className="mt-0 flex-1"
+                  />
+                  <Button
+                    variant="destructive"
+                    onClick={handleBulkDelete}
+                    disabled={rowSelectionModel.length === 0}
+                    title="Delete the selected pieces"
+                    className="min-h-11 whitespace-nowrap px-4.5 font-semibold"
+                  >
+                    Delete Selected ({rowSelectionModel.length})
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button onClick={handleClose}>Close</Button>
+        </DialogFooter>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={handleClose}>Close</Button>
-      </DialogActions>
     </Dialog>
   )
 }
