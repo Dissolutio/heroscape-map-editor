@@ -468,6 +468,9 @@ export type AddRemovePieceReturn = {
   error: AddRemovePieceError
   displacedUIDs?: string[] // UIDs of pieces whose hexes were overwritten by this placement
 }
+export type AddPieceReturn = AddRemovePieceReturn & {
+  surfaceAltitude: number
+}
 export type HexoscapeGlyph = {
   id: string
   name: string
