@@ -2,7 +2,7 @@ import { clone } from 'lodash'
 import { nanoid } from 'nanoid'
 import {
   type AddRemovePieceError,
-  type AddRemovePieceReturn,
+  type AddPieceReturn,
   type BoardHex,
   type BoardHexes,
   type BoardPiece,
@@ -65,7 +65,7 @@ export function addPiece({
   isVsTile: boolean
   uid?: string
   permissive?: boolean
-}): AddRemovePieceReturn {
+}): AddPieceReturn {
   let addPieceError: AddRemovePieceError
   const uid = incomingUid ?? nanoid(10)
   const newBoardHexes = clone(boardHexes)
@@ -958,5 +958,6 @@ export function addPiece({
     newBoardPieces,
     error: addPieceError,
     displacedUIDs: [...displacedUIDs],
+    surfaceAltitude: newPieceAltitude,
   }
 }

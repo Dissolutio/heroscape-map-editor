@@ -22,8 +22,8 @@ type MoveBoard = {
 
 export type MovedBoard = MoveBoard & {
   unsupportedPieceUIDs: string[]
-  /** The highest altitude a piece was placed at (for the viewing level). */
-  highestAltitude: number
+  /** The highest surface altitude of the pieces just placed. */
+  highestSurfaceAltitude: number
 }
 
 /**
@@ -115,6 +115,7 @@ export function applyPieceMoves(
   const placingOrder = [...resolved].sort(
     (a, b) => a.altitude - b.altitude || a.order - b.order,
   )
+  let highestSurfaceAltitude = Number.NEGATIVE_INFINITY
   for (const move of placingOrder) {
     const placed = addPiece({
       piece: move.piece,
@@ -129,6 +130,10 @@ export function applyPieceMoves(
     })
     workingHexes = placed.newBoardHexes
     workingPieces = placed.newBoardPieces
+    highestSurfaceAltitude = Math.max(
+      highestSurfaceAltitude,
+      placed.surfaceAltitude,
+    )
   }
 
   const finalPiecesByUID = new Map(
@@ -148,6 +153,6 @@ export function applyPieceMoves(
       boardPieces: rebuilt.boardPieces,
       boardHexes: rebuilt.boardHexes,
     }),
-    highestAltitude: Math.max(...resolved.map((m) => m.altitude)),
+    highestSurfaceAltitude,
   }
 }

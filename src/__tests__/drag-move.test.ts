@@ -1739,22 +1739,19 @@ describe('viewing level after a move', () => {
     })
   const level = () => useBoundStore.getState().viewingLevel
 
-  it('is the same rule paintTile always used', () => {
-    // paintTile's original expression, before it became a shared helper
-    const original = (viewingLevel: number, altitude: number) => {
-      const placedAtLevel = altitude + 1
-      return placedAtLevel > viewingLevel
-        ? viewingLevel + (placedAtLevel - viewingLevel)
-        : viewingLevel
-    }
-    for (const viewingLevel of [0, 1, 2, 3, 5, 9]) {
-      for (const altitude of [0, 1, 2, 3, 4, 8, 12]) {
-        expect(getViewingLevelAfterPlacing(viewingLevel, altitude)).toBe(
-          original(viewingLevel, altitude),
-        )
-      }
-    }
-  })
+  it.each([
+    [0, 1.5, 1.5],
+    [2, 1.5, 2],
+    [0, 5, 5],
+    [5, 4, 5],
+  ])(
+    'raises viewing level %s to surface %s, but never lowers it',
+    (viewingLevel, surfaceAltitude, expected) => {
+      expect(getViewingLevelAfterPlacing(viewingLevel, surfaceAltitude)).toBe(
+        expected,
+      )
+    },
+  )
 
   it('rises when the piece lands above the current level', () => {
     setUp(2)

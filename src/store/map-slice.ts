@@ -192,16 +192,14 @@ type ConvertTerrainArgs = {
 }
 
 /**
- * The viewing level after placing (or moving) a piece at `altitude`: raised
- * to the level of the piece's top (altitude + 1) when that is higher, never
- * lowered.
+ * The viewing level after placing (or moving) a piece: raised to its surface
+ * altitude when that is higher, never lowered.
  */
 export function getViewingLevelAfterPlacing(
   viewingLevel: number,
-  altitude: number,
+  surfaceAltitude: number,
 ) {
-  const placedAtLevel = altitude + 1
-  return placedAtLevel > viewingLevel ? placedAtLevel : viewingLevel
+  return surfaceAltitude > viewingLevel ? surfaceAltitude : viewingLevel
 }
 
 const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
@@ -276,6 +274,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           newBoardHexes,
           newBoardPieces,
           error: addPieceError,
+          surfaceAltitude,
         } = addPiece({
           piece,
           boardHexes,
@@ -290,7 +289,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         error = addPieceError
         draft.viewingLevel = getViewingLevelAfterPlacing(
           state.viewingLevel,
-          altitude,
+          surfaceAltitude,
         )
         draft.boardHexes = newBoardHexes
         draft.boardPieces = newBoardPieces
@@ -772,7 +771,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         // same as painting: keep a piece moved up into view
         draft.viewingLevel = getViewingLevelAfterPlacing(
           state.viewingLevel,
-          moved.highestAltitude,
+          moved.highestSurfaceAltitude,
         )
       })
     })

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { addPiece } from '../data/addPiece'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import { piecesSoFar } from '../data/pieces'
+import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import { getViewingLevelAfterPlacing } from '../store/map-slice'
 import type { BoardPiece, HexMap } from '../types'
+import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import {
   getFluidRunLengthAt,
   getFluidStackWarning,
@@ -46,16 +49,21 @@ const waterStack = (count: number) => {
   return { board, top: altitude, coords: table.center }
 }
 
+const savedPiece = (
+  uid: string,
+  inventoryID: string,
+  altitude: number,
+): BoardPiece => ({
+  uid,
+  inventoryID,
+  altitude,
+  rotation: 0,
+  pieceCoords: { q: 7, r: 7, s: -14 },
+})
+
 const savedWaterStack = (count: number, altitudeStep: number) =>
-  Array.from(
-    { length: count },
-    (_, index): BoardPiece => ({
-      uid: `saved-water-${index}`,
-      inventoryID: 'w1',
-      altitude: index * altitudeStep,
-      rotation: 0,
-      pieceCoords: { q: 7, r: 7, s: -14 },
-    }),
+  Array.from({ length: count }, (_, index) =>
+    savedPiece(`saved-water-${index}`, 'w1', index * altitudeStep),
   )
 
 describe('fluid stacking audit', () => {
@@ -206,20 +214,80 @@ describe('fluid stacking audit', () => {
     ).toBe(3)
   })
 
-  it.fails('KNOWN GAP: loading a legacy 9-tile stack loses its run length and warning', () => {
-    // Older maps stored each fluid piece one whole level above the previous
-    // one. They should replay as one current half-level stack; no migration
-    // currently compacts the saved support altitudes.
-    const loaded = buildupJsonFileMap(savedWaterStack(9, 1), hexMap)
+  it('loads legacy 9-tile stacks at saved altitudes without a long-run warning', () => {
+    const savedPieces = savedWaterStack(9, 1)
+    const loaded = buildupJsonFileMap(savedPieces, hexMap)
+    const surfaceAltitudes = loaded.boardPieces.map((piece) => {
+      const surface = Object.values(loaded.boardHexes).find(
+        (hex) => hex.boardPieceUID === piece.uid,
+      )
+      if (!surface) throw new Error(`Missing surface for ${piece.uid}`)
+      return surface.altitude
+    })
     const tallest = getTallestFluidStack(loaded.boardHexes)
 
-    expect(tallest).toBe(9)
-    expect(getFluidStackWarning(tallest)).not.toBeNull()
+    expect(loaded.boardPieces.map((piece) => piece.altitude)).toEqual(
+      savedPieces.map((piece) => piece.altitude),
+    )
+    expect(surfaceAltitudes).toEqual([1, 1.5, 3, 3.5, 5, 5.5, 7, 7.5, 9])
+    expect(tallest).toBe(2)
+    expect(getFluidStackWarning(tallest)).toBeNull()
+    expect(computeConflictedPieceUIDs(loaded.boardPieces)).toEqual([])
+    expect(getUnsupportedPieceUIDs(loaded)).toEqual([])
   })
 
-  it.fails('KNOWN GAP: placing fluid on fluid selects its support plus a whole level', () => {
-    // A fluid piece placed at support altitude 1 has a real surface at 1.5.
-    // The store helper does not know the piece kind and always adds one.
-    expect(getViewingLevelAfterPlacing(0, 1)).toBe(1.5)
+  it('does not flag a fluid tile floating above a gap', () => {
+    const loaded = buildupJsonFileMap(
+      [
+        savedPiece('water-bottom', 'w1', 0),
+        savedPiece('floating-water', 'w1', 2),
+      ],
+      hexMap,
+    )
+    const conflictedUIDs = computeConflictedPieceUIDs(loaded.boardPieces)
+    const unsupportedUIDs = getUnsupportedPieceUIDs(loaded)
+
+    expect(conflictedUIDs).not.toContain('floating-water')
+    expect(unsupportedUIDs).not.toContain('floating-water')
+  })
+
+  it('flags a fluid tile that collides with land in conflictedPieceUIDs', () => {
+    const loaded = buildupJsonFileMap(
+      [
+        savedPiece('water-bottom', 'w1', 0),
+        savedPiece('colliding-land', 'g1', 0.5),
+        savedPiece('water-upper', 'w1', 1),
+      ],
+      hexMap,
+    )
+    const conflictedUIDs = computeConflictedPieceUIDs(loaded.boardPieces)
+
+    expect(conflictedUIDs).toContain('colliding-land')
+    expect(conflictedUIDs).toContain('water-upper')
+  })
+
+  it('uses the placed fluid surface for the viewing level', () => {
+    const table = makeTable()
+    const bottom = place({
+      board: table,
+      pieceID: 'w1',
+      at: table.center,
+      altitude: 0,
+      uid: 'bottom',
+    })
+    const placed = addPiece({
+      piece: piecesSoFar.w1,
+      boardHexes: bottom.board.boardHexes,
+      boardPieces: bottom.board.boardPieces,
+      pieceCoords: table.center,
+      placementAltitude: 1,
+      rotation: 0,
+      isVsTile: false,
+      uid: 'upper',
+      permissive: true,
+    })
+
+    expect(placed.surfaceAltitude).toBe(1.5)
+    expect(getViewingLevelAfterPlacing(0, placed.surfaceAltitude)).toBe(1.5)
   })
 })

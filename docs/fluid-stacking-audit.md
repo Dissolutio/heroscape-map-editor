@@ -1,14 +1,18 @@
 # Fluid double-stacking audit
 
-Audited from the latest fetched `dev`. No application behavior was changed.
+Updated for owner decisions from 2026-12-12. Existing fluid stacks load as
+saved, with no migration. Fluid stacking remains stable; the tests pin its
+current behavior.
 
 ## Findings
 
 | Area | Finding | Evidence | Severity | Test |
 | --- | --- | --- | --- | --- |
-| Legacy map loading and warning | A pre-half-level stack saved at whole-level support altitudes is replayed without compacting those altitudes. A 9-tile stack at saved support altitudes 0–8 becomes surface altitudes 1, 1.5, 3, 3.5, 5, 5.5, 7, 7.5, 9; the longest run is 2, so the over-8 warning is missed. | `src/data/buildupMap.ts:266-291`; `src/data/addPiece.ts:151-164`; `src/utils/fluidStacks.ts:33-69`; `src/utils/warnAboutLoadedMap.ts:44-49` | wrong data | `KNOWN GAP: loading a legacy 9-tile stack loses its run length and warning` |
-| Post-placement viewing level | `getViewingLevelAfterPlacing` always uses `placementAltitude + 1`; a fluid piece placed at support altitude 1 has a surface at 1.5, but this helper selects 2. `ViewingLevelInput` later clamps to the actual maximum, so the discrepancy is transient/state-level rather than a persistent wrong maximum. | `src/store/map-slice.ts:199-204`; `src/controls/ViewingLevelInput.tsx:22-44` | cosmetic | `KNOWN GAP: placing fluid on fluid selects its support plus a whole level` |
-| Multi-hex fluid preview | Placement and smart placement use the complete footprint, but `LandPieceGhost` computes its vertical increment from only the hovered support hex. Hovering the fluid-supported cell of a 3-hex fluid piece that also spans solid support previews it half a level below the committed whole-step placement. | `src/data/addPiece.ts:153-164`; `src/world/PiecePreview.tsx:549-553`; `src/world/LandPieceGhost.tsx:139-149`; drag preview also passes one support cell in `src/world/drag/DragPreview3D.tsx:49-63` | wrong picture | report only |
+| Legacy map loading and warning | **By design (owner, 2026-12-12):** old maps load as saved; no migration. A 9-tile stack at saved support altitudes 0–8 keeps those altitudes and becomes surface altitudes 1, 1.5, 3, 3.5, 5, 5.5, 7, 7.5, 9. Its longest run is 2, so there is no over-8 warning. This stack is not conflicted or unsupported today. | `src/data/buildupMap.ts:266-291`; `src/data/addPiece.ts:151-164`; `src/utils/fluidStacks.ts:33-69`; `src/utils/warnAboutLoadedMap.ts:44-49` | by design | `loads legacy 9-tile stacks at saved altitudes without a long-run warning` |
+| Floating fluid above a gap | A fluid tile one whole level above a single water tile is not included in `conflictedPieceUIDs` or `unsupportedPieceUIDs` today. | `src/data/rebuildBoardState.ts`; `src/data/unsupportedPieces.ts` | not flagged today | `does not flag a fluid tile floating above a gap` |
+| Fluid-on-fluid collision with land | When the upper fluid tile's surface collides with land, both pieces appear in `conflictedPieceUIDs`. | `src/data/rebuildBoardState.ts`; `src/data/addPiece.ts:151-164` | flagged today | `flags a fluid tile that collides with land in conflictedPieceUIDs` |
+| Post-placement viewing level | **Fixed in this PR:** placement and moves use the actual surface altitude returned by `addPiece`, preserving half-level fluid placement while keeping whole-level behavior and never-lower behavior. Ships retain their whole-level placement rule. | `src/store/map-slice.ts`; `src/data/addPiece.ts`; `src/data/movePieces.ts` | fixed | `uses the placed fluid surface for the viewing level` |
+| Multi-hex fluid preview | Placement and smart placement use the complete footprint, but `LandPieceGhost` computes its vertical increment from only the hovered support hex. Hovering the fluid-supported cell of a 3-hex fluid piece that also spans solid support previews it half a level below the committed whole-step placement. | `src/data/addPiece.ts:153-164`; `src/world/PiecePreview.tsx:549-553`; `src/world/LandPieceGhost.tsx:139-149`; drag preview also passes one support cell in `src/world/drag/DragPreview3D.tsx:49-63` | report only; owner to check by hand | report only |
 
 ## Owner hand-testing checklist
 
@@ -26,7 +30,7 @@ modeled half-level altitudes, not the physical-height warning threshold.
 | Remove the middle tile from a 3-water stack | The lower tile's cap should be restored; the top tile remains at its saved altitude, leaving the expected gap. | Check the lower and upper surfaces are independently visible at levels 1 and 2. | Check the lower and upper tiles appear on their respective pages, with no removed middle tile. |
 | Save/share a current 3-water stack, then reload from the share link | The reloaded stack should still have surfaces 1, 1.5 and 2, with the same cap visibility. | Check the half-level page and top surface remain present after reload. | Check the level pages and labels match the pre-save map. |
 | Import a Virtualscape Water 2 tile on a solid base | Check the two imported Water 1 pieces remain adjacent in height rather than leaving a gap. | Check both water surfaces and their cap visibility. | Check both water layers appear at the expected levels. |
-| Load an old JSON map with 9 water pieces saved at support altitudes 0–8 | This known gap currently produces separated pairs of water and no 9-tile warning. | Check the unexpected gaps and missing warning against the original map. | Check for the same split levels; record that the import is not a continuous 9-tile stack. |
+| Load an old JSON map with 9 water pieces saved at support altitudes 0–8 | The pieces load at their saved altitudes, with surfaces 1, 1.5, 3, 3.5, 5, 5.5, 7, 7.5, 9; longest run is 2 and there is no over-8 warning. No conflict or unsupported flags are produced for this stack today. | Check the preserved gaps and flags against the original map; no migration is expected. | Check for the same split levels and no over-8 warning; record that the import is not a continuous 9-tile stack. |
 
 ## Checked and found consistent
 
