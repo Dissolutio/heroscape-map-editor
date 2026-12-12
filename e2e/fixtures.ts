@@ -75,6 +75,13 @@ export async function waitForAppReady(page: Page, timeout = READY_TIMEOUT_MS) {
     await page.waitForFunction(() => window.__APP_READY__ === true, null, {
       timeout,
     })
+    // A late web font can resize the header and shift the canvas.
+    await page.evaluate(async () => {
+      await document.fonts.ready
+    })
+    await page.waitForFunction(() => window.__APP_READY__ === true, null, {
+      timeout,
+    })
   } catch (error) {
     if (!String(error).includes('Timeout')) throw error
     let snapshot: unknown
