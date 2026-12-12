@@ -8,6 +8,22 @@
   /* Improves performance */
 }
 
+@font-face {
+  font-family: "Caudex";
+  src: url("/fonts/Caudex-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Caudex";
+  src: url("/fonts/Caudex-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* many custom colors are not yet used */
 html {
   /* THEME */
