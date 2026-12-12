@@ -28,6 +28,7 @@ async function rightClickPiece(
   page: import('@playwright/test').Page,
   uid: string,
 ) {
+  await waitForAppReady(page)
   const point = await page.evaluate(
     (pieceUID) => window.__TEST__?.screenPosOfPiece(pieceUID) ?? null,
     uid,

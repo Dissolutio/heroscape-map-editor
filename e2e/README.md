@@ -83,6 +83,9 @@ change or camera-type change clears it until things settle again.
 await page.waitForFunction(() => window.__APP_READY__ === true)
 ```
 
+The shared helpers wait for web fonts before reading screen positions, because
+a late font can move the canvas.
+
 The signal needs frames to be rendering. It copes with `frameloop="demand"`
 but not with a hidden tab (the app stops rendering when `document.hidden`).
 `waitForAppReady` includes an e2e-only `window.__READY_DEBUG__` snapshot and

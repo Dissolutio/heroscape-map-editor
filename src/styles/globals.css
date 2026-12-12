@@ -52,6 +52,7 @@
   --font-sans:
     "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
     Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+  --font-heading: "Caudex", Georgia, "Times New Roman", serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -101,6 +102,14 @@
     font-size: 1rem;
     line-height: 1.5;
     letter-spacing: 0.00938em;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading);
   }
   /* Preflight makes these block-level; the app was laid out with them
      inline (icons sit in text and buttons). */
