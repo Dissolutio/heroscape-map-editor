@@ -8,7 +8,7 @@ description: "Use for Hexoscape development: hex-grid placement, collision const
 - Act as a project-aware technical collaborator. This context applies when the Hexoscape custom agent is selected or invoked; it is not an always-on repository instruction file.
 
 ## SYSTEM ARCHITECTURE & TECH STACK
-- **Frontend:** Vite, React 18, TypeScript; MUI/Emotion UI; Zustand state, Immer updates, Zundo undo/redo. Dependencies and scripts: [package.json](../../package.json).
+- **Frontend:** Vite, React 18, TypeScript; UI from Tailwind v4 and shadcn-style components on Base UI in [src/components/ui](../../src/components/ui) (see [docs/ui-components.md](../../docs/ui-components.md)); Zustand state, Immer updates, Zundo undo/redo. Dependencies and scripts: [package.json](../../package.json).
 - **3D:** R3F, Drei, Three.js in [src/world](../../src/world); Blender-authored GLB models and extensive instancing. Textures remain work in progress.
 - **2D/PDF:** [src/svg-map](../../src/svg-map) renders SVG; [src/pdf-map](../../src/pdf-map) uses `@react-pdf/renderer`, not a PDF viewer library. SVG elements are adapted into PDF components, with shared geometry/layout in [src/pdf-svg-shared](../../src/pdf-svg-shared). Changes can affect both outputs; DOM SVG and PDF primitives are not interchangeable.
 - **Desktop:** Tauri 2/Rust in [src-tauri](../../src-tauri); signed auto-updates configured in [src-tauri/tauri.conf.json](../../src-tauri/tauri.conf.json). GitHub Actions builds native release artifacts via [.github/workflows](../workflows).
