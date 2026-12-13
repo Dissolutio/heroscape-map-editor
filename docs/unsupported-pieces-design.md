@@ -105,6 +105,39 @@ though water exists lower down. Conversely, an intact half-level fluid stack
 must remain intact and use `isSettledOnFluid`; do not normalize saved heights.
 The owner-decided physical rules must be layered in only after parity.
 
+## Decisions (owner, 2026-12-12)
+
+The owner accepted every recommended default in section 3. In short:
+
+- **Q1:** one supported hex is enough for multi-hex land, fluid included.
+- **Q2:** floating fluid over a gap is unsupported (amber).
+- **Q3:** a glyph on a whole-level fluid cap is fine.
+- **Q4, Q12:** support cascades: a piece resting only on unsupported pieces is
+  amber too, unless an alternative supported contact holds it. Ports count
+  only when their provider is itself supported.
+- **Q5:** objective markers move from refusing placement to placing and
+  flagging amber, and stay visible when their tile is gone. Separate, later
+  PR (step 6). Start zones need no support.
+- **Q6–Q8, Q10:** keep the current per-family rules until physically verified.
+- **Q9:** battlements, road walls, rope ladders and ladders are flagged when
+  their attachment is missing, but only after the owner confirms which sides
+  and rotations hold each physical piece. Not before.
+- **Q11:** Ship Wall keeps its four interlocks; Ship Bow stays self-supporting
+  at any altitude.
+- **Q13:** old maps load exactly as saved, flags are computed on load, one
+  non-blocking summary. No migration, no auto-fix.
+
+**Recomputation (PM decision, supersedes the index-first plan in section 4):**
+start with a full bottom-up support pass over the board after each edit, load
+and undo/redo, the same way conflicts are already recomputed. Measure it on
+the owner's largest real maps and the synthetic 5,000-piece board. Build the
+incremental reverse-dependency index only if the measurement misses the
+budget. Section 4's index design stays here as the fallback plan.
+
+**Order:** solid and fluid land first (deleting a tile from under something is
+where floating pieces come from), then obstacles and the other families one at
+a time as their physical rules are confirmed.
+
 ## 3. Owner questions and recommended defaults
 
 Recommendations are proposals, not descriptions of today's behavior. Preserve
