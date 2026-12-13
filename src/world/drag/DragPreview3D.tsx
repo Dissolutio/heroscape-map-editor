@@ -7,6 +7,7 @@ import { HexTerrain } from '../../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../../utils/board-utils'
 import { genBoardHexID } from '../../utils/map-utils'
 import { LandPieceGhost } from '../LandPieceGhost'
+import { getLandPieceGhostSupport } from '../landPieceGhostSupport'
 import { LaurAddonPreview } from '../LaurAddonPreview'
 import { OperationPiecePreviewItem } from '../OperationPiecePreviews'
 import { PlacementFootprint } from '../PlacementFootprint'
@@ -49,6 +50,14 @@ export function DragPreview3D() {
           const { pieceCoords, altitude, rotation } = member.previewBp
           const support =
             boardHexes[genBoardHexID({ ...pieceCoords, altitude })]
+          const ghostSupport = getLandPieceGhostSupport({
+            boardHexes,
+            boardPieces,
+            piece,
+            pieceCoords,
+            altitude,
+            rotation,
+          })
           return (
             <LandPieceGhost
               piece={piece}
@@ -57,6 +66,8 @@ export function DragPreview3D() {
                 altitude,
                 terrain: support?.terrain ?? HexTerrain.empty,
               }}
+              underHexes={ghostSupport.underHexes}
+              isShipDeckUnder={ghostSupport.isShipDeckUnder}
               rotation={rotation}
               isRaycastable={false}
             />

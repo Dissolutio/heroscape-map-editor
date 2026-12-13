@@ -5,6 +5,7 @@ import { piecesSoFar } from '../data/pieces'
 import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import { getViewingLevelAfterPlacing } from '../store/map-slice'
+import { Pieces } from '../types'
 import type { BoardPiece, HexMap } from '../types'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import {
@@ -17,7 +18,9 @@ import {
   inflateBoardPiecesFromIds,
   getBoardPiecesMaxLevel,
   getCycleableLevels,
+  genBoardHexID,
 } from '../utils/map-utils'
+import { getShipDeckHexIDs } from '../data/shipDeck'
 import { type Board, remove, hexAt, makeTable, place } from './helpers/board'
 
 const hexMap: HexMap = {
@@ -123,7 +126,71 @@ describe('fluid stacking audit', () => {
     },
   )
 
-  it('uses every support hex to choose the increment for mixed 3-hex fluid', () => {
+  it('settles 3-hex fluid over one water hex and empty hexes at surface 1.5', () => {
+    const table = makeTable()
+    const footprint = getPieceTemplateCoords({
+      clickedHex: table.center,
+      rotation: 0,
+      template: piecesSoFar.w3.template,
+      isVsTile: false,
+    })
+    const bottom = place({
+      board: table,
+      pieceID: 'w1',
+      at: footprint[0],
+      altitude: 0,
+    })
+    expect(bottom.error).toBeUndefined()
+
+    const upper = place({
+      board: bottom.board,
+      pieceID: 'w3',
+      at: table.center,
+      altitude: 1,
+    })
+    expect(upper.error).toBeUndefined()
+    for (const coords of footprint) {
+      expect(hexAt(upper.board, coords, 1.5)?.terrain).toBe('water')
+      expect(hexAt(upper.board, coords, 2)).toBeUndefined()
+    }
+  })
+
+  it('settles a solid on one half-level water hex and empty hexes at level 2', () => {
+    const table = makeTable()
+    const footprint = getPieceTemplateCoords({
+      clickedHex: table.center,
+      rotation: 0,
+      template: piecesSoFar.g3.template,
+      isVsTile: false,
+    })
+    const bottom = place({
+      board: table,
+      pieceID: 'w1',
+      at: footprint[0],
+      altitude: 0,
+    })
+    const halfLevelWater = place({
+      board: bottom.board,
+      pieceID: 'w1',
+      at: footprint[0],
+      altitude: 1,
+    })
+    expect(halfLevelWater.error).toBeUndefined()
+
+    const solid = place({
+      board: halfLevelWater.board,
+      pieceID: 'g3',
+      at: table.center,
+      altitude: 1.5,
+    })
+    expect(solid.error).toBeUndefined()
+    for (const coords of footprint) {
+      expect(hexAt(solid.board, coords, 2)?.terrain).toBe('grass')
+      expect(hexAt(solid.board, coords, 2.5)).toBeUndefined()
+    }
+  })
+
+  it('keeps mixed fluid and solid support at a whole-level surface', () => {
     const table = makeTable()
     const footprint = getPieceTemplateCoords({
       clickedHex: table.center,
@@ -153,6 +220,131 @@ describe('fluid stacking audit', () => {
     for (const coords of footprint) {
       expect(hexAt(mixedFluid.board, coords, 2)?.terrain).toBe('water')
       expect(hexAt(mixedFluid.board, coords, 1.5)).toBeUndefined()
+    }
+  })
+
+  it('keeps fluid over fluid and an obstacle at a whole-level surface', () => {
+    const table = makeTable()
+    const footprint = getPieceTemplateCoords({
+      clickedHex: table.center,
+      rotation: 0,
+      template: piecesSoFar.w3.template,
+      isVsTile: false,
+    })
+    const bottom = place({
+      board: table,
+      pieceID: 'w1',
+      at: footprint[0],
+      altitude: 0,
+    })
+    expect(bottom.error).toBeUndefined()
+    const obstacle = place({
+      board: bottom.board,
+      pieceID: Pieces.castleBaseEnd,
+      at: footprint[1],
+      altitude: 0,
+    })
+    expect(obstacle.error).toBeUndefined()
+
+    const upper = place({
+      board: obstacle.board,
+      pieceID: 'w3',
+      at: table.center,
+      altitude: 1,
+    })
+    expect(upper.error).toBeUndefined()
+    for (const coords of footprint) {
+      expect(hexAt(upper.board, coords, 2)?.terrain).toBe('water')
+      expect(hexAt(upper.board, coords, 1.5)).toBeUndefined()
+    }
+  })
+
+  it('keeps fluid over fluid and a ship deck at a whole-level surface', () => {
+    const table = makeTable()
+    const ship = place({
+      board: table,
+      pieceID: Pieces.shipWall,
+      at: table.center,
+      altitude: 0,
+    })
+    expect(ship.error).toBeUndefined()
+    const shipDeckHexIDs = getShipDeckHexIDs(ship.board.boardPieces)
+    let target:
+      | {
+          pieceCoords: { q: number; r: number; s: number }
+          waterCoords: { q: number; r: number; s: number }
+          footprint: { q: number; r: number; s: number }[]
+        }
+      | undefined
+
+    for (const hex of Object.values(table.boardHexes)) {
+      const pieceCoords = { q: hex.q, r: hex.r, s: hex.s }
+      const footprint = getPieceTemplateCoords({
+        clickedHex: pieceCoords,
+        rotation: 0,
+        template: piecesSoFar.w3.template,
+        isVsTile: false,
+      })
+      if (
+        footprint.some(
+          (coords) =>
+            ship.board.boardHexes[genBoardHexID({ ...coords, altitude: 7 })],
+        )
+      ) {
+        continue
+      }
+      if (
+        !footprint.some((coords) =>
+          shipDeckHexIDs.has(genBoardHexID({ ...coords, altitude: 6 })),
+        )
+      ) {
+        continue
+      }
+      const waterCoords = footprint.find(
+        (coords) =>
+          !shipDeckHexIDs.has(genBoardHexID({ ...coords, altitude: 6 })) &&
+          [1, 2, 3, 4, 5, 6, 7].every(
+            (altitude) =>
+              !ship.board.boardHexes[genBoardHexID({ ...coords, altitude })],
+          ),
+      )
+      if (waterCoords) {
+        target = { pieceCoords, waterCoords, footprint }
+        break
+      }
+    }
+
+    if (!target)
+      throw new Error('no clear fluid footprint across the ship deck')
+    let board: Board = ship.board
+    for (let altitude = 0; altitude < 5; altitude += 1) {
+      const grass = place({
+        board,
+        pieceID: 'g1',
+        at: target.waterCoords,
+        altitude,
+      })
+      expect(grass.error).toBeUndefined()
+      board = grass.board
+    }
+    const water = place({
+      board,
+      pieceID: 'w1',
+      at: target.waterCoords,
+      altitude: 5,
+    })
+    expect(water.error).toBeUndefined()
+
+    const upper = place({
+      board: water.board,
+      pieceID: 'w3',
+      at: target.pieceCoords,
+      altitude: 6,
+    })
+    expect(upper.error).toBeUndefined()
+    for (const coords of target.footprint) {
+      expect(hexAt(upper.board, coords, 7)?.terrain).toBe('water')
+      expect(hexAt(upper.board, coords, 6.5)).toBeUndefined()
     }
   })
 

@@ -34,6 +34,7 @@ import {
   getRoadWallClickedHexCoords,
 } from '../utils/map-utils'
 import { LandPieceGhost } from './LandPieceGhost'
+import { getLandPieceGhostSupport } from './landPieceGhostSupport'
 import { LaurAddonPreview } from './LaurAddonPreview'
 import { PlacementFootprint } from './PlacementFootprint'
 import { BattlementPreview } from './models/Battlement'
@@ -220,6 +221,23 @@ export default function PiecePreview() {
         terrain: HexTerrain.empty,
       },
   )
+  const automaticBaseGhostSupports = previewState.automaticBases?.map(
+    (automaticBase, index) => {
+      const supportHex = automaticBaseSupportHexes?.[index]
+      if (!supportHex) return undefined
+      return {
+        supportHex,
+        ...getLandPieceGhostSupport({
+          boardHexes,
+          boardPieces,
+          piece: automaticBase.piece,
+          pieceCoords: automaticBase.coords,
+          altitude: automaticBase.altitude,
+          rotation: automaticBase.rotation,
+        }),
+      }
+    },
+  )
   const seatedDefinition =
     piece && getSeatedObstacleDefinition(piece.id, setsUsed)
   const seatedSupportHex =
@@ -257,12 +275,14 @@ export default function PiecePreview() {
       />
       {evaluation.status !== 'blocked' &&
         previewState.automaticBases?.map((automaticBase, index) => {
-          const supportHex = automaticBaseSupportHexes?.[index]
-          return supportHex ? (
+          const ghostSupport = automaticBaseGhostSupports?.[index]
+          return ghostSupport ? (
             <LandPieceGhost
               key={`${automaticBase.piece.id}-${index}`}
               piece={automaticBase.piece}
-              supportHex={supportHex}
+              supportHex={ghostSupport.supportHex}
+              underHexes={ghostSupport.underHexes}
+              isShipDeckUnder={ghostSupport.isShipDeckUnder}
               rotation={automaticBase.rotation}
             />
           ) : null
@@ -518,6 +538,17 @@ function PiecePreviewModel({
   )
   const canStackOnPillar =
     isPillarPenMode && isUnderHexLaurPillar && isMatchingPillarStackTarget
+  const landGhostSupport =
+    isSolidSubterrain || isFluidSubterrain
+      ? getLandPieceGhostSupport({
+          boardHexes,
+          boardPieces,
+          piece,
+          pieceCoords: hoveredHexForPreview,
+          altitude: hoveredHexForPreview.altitude,
+          rotation: penModeRotation,
+        })
+      : undefined
   const supportingPillar = canStackOnPillar
     ? boardPieces.find((bp) => bp.uid === hoveredHexForPreview.boardPieceUID)
     : undefined
@@ -549,6 +580,8 @@ function PiecePreviewModel({
       <LandPieceGhost
         piece={piece}
         supportHex={hoveredHexForPreview}
+        underHexes={landGhostSupport?.underHexes ?? []}
+        isShipDeckUnder={landGhostSupport?.isShipDeckUnder}
         rotation={penModeRotation}
       />
     )

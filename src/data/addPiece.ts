@@ -17,6 +17,7 @@ import {
   getLandAltitudeIncrement,
   isBridgingObstaclePieceID,
   isFluidTerrainHex,
+  isSettledOnFluid,
   getShipPlacementAltitude,
   isShipPieceID,
   isSolidTerrainHex,
@@ -148,18 +149,23 @@ export function addPiece({
   const underHexIds = piecePlaneCoords.map((cubeCoord) =>
     genBoardHexID({ ...cubeCoord, altitude: placementAltitude }),
   )
-  // Fluid on fluid, and solid on a half-level fluid, rise only a half level; every other
-  // combination (including a fluid tile placed on solid/table) rises a whole level.
-  const isFluidUnderAllForIncrement = underHexIds.every((id) =>
-    isFluidTerrainHex(newBoardHexes?.[id]?.terrain ?? ''),
+  const underHexes = underHexIds.map((id) => newBoardHexes[id])
+  const shipDeckHexIDs = getShipDeckHexIDs(newBoardPieces)
+  const isShipDeckUnderAtLeastOne = underHexIds.some((id) =>
+    shipDeckHexIDs.has(id),
   )
+  // Fluid on fluid, and solid on a half-level fluid, rise only a half level; every other
+  // combination (including a fluid tile placed on solid/table or a ship deck)
+  // rises a whole level.
+  const isSettledOnFluidForIncrement =
+    isSettledOnFluid(underHexes) && !isShipDeckUnderAtLeastOne
   // Ships sit at a full level: a half-level fluid cap counts as a full one.
   const newPieceAltitude = isShipPieceID(piece.id)
     ? getShipPlacementAltitude(placementAltitude) + 1
     : placementAltitude +
       getLandAltitudeIncrement(
         piece.terrain,
-        isFluidUnderAllForIncrement,
+        isSettledOnFluidForIncrement,
         placementAltitude,
       )
   const newHexIds = piecePlaneCoords.map((cubeCoord) =>
@@ -859,15 +865,11 @@ export function addPiece({
   // LAND
   else if (isPlacingLandTile) {
     // castle-wallwalk placed here as normal land
-    const isFluidUnderAtLeastOne = underHexIds.some((id) =>
-      isFluidTerrainHex(newBoardHexes?.[id]?.terrain ?? ''),
+    const isFluidUnderAtLeastOne = underHexes.some((hex) =>
+      isFluidTerrainHex(hex?.terrain ?? ''),
     )
     // a land tile with a hex on a ship's deck (level 7 over its notch hexes)
     // is held up by the ship, as one hex on land would be (John, 2026-11-12)
-    const shipDeckHexIDs = getShipDeckHexIDs(newBoardPieces)
-    const isShipDeckUnderAtLeastOne = underHexIds.some((id) =>
-      shipDeckHexIDs.has(id),
-    )
     const isLandPieceSupported =
       isPlacingOnTable ||
       isSolidUnderAtLeastOne ||
