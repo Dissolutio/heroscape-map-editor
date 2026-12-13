@@ -1,6 +1,6 @@
 # Design: unsupported-piece flags
 
-Status: proposal, pending owner decisions. This is not a change to placement,
+Status: owner decisions recorded 2026-12-12 (see Decisions). This is not a change to placement,
 saved maps, or the physical rules. Citations describe `dev` at design time;
 source and characterization tests take precedence over this inventory.
 
