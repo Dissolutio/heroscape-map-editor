@@ -1,0 +1,423 @@
+import type {
+  BoardHex,
+  BoardHexes,
+  BoardPieces,
+  BoardPiece,
+  CubeCoordinate,
+} from '../types'
+import { HexTerrain, PiecePrefixes, Pieces } from '../types'
+import {
+  isBridgingObstaclePieceID,
+  isFluidTerrainHex,
+  isShipPieceID,
+  isSolidTerrainHex,
+  isWholeLevelAltitude,
+} from '../utils/board-utils'
+import { genBoardHexID } from '../utils/map-utils'
+import { piecesSoFar } from './pieces'
+import getPieceTemplateCoords from './rotationTransforms'
+import { getMissingLaurAddonPorts } from './laurAddonSupport'
+import {
+  getPortPieceRotations,
+  isPortAddonPieceID,
+  isPortPillarID,
+} from './portPieces'
+import { getShipDeckHexIDs } from './shipDeck'
+import { evaluateShipWallSupport } from './shipWallSupport'
+import { verticalSupportTemplates } from './vertical-obstruction-templates'
+import { getSupportingLaurPillar, isLaurPillarID } from './laurPillarStacking'
+
+export type PieceSupportCandidate = Pick<
+  BoardPiece,
+  'inventoryID' | 'pieceCoords' | 'rotation' | 'altitude'
+>
+
+export type SupportReason =
+  | { code: 'unknownPiece'; inventoryID: string }
+  | {
+      code: 'invalidRotation'
+      inventoryID: string
+      rotation: number
+      allowedRotations: readonly number[]
+    }
+  | {
+      code: 'noSupportUnderFootprint'
+      inventoryID: string
+      requirement: SupportRequirement
+      hexes: CubeCoordinate[]
+    }
+  | {
+      code: 'missingPortPillar'
+      inventoryID: string
+      missingPorts: NonNullable<ReturnType<typeof getMissingLaurAddonPorts>>
+    }
+  | {
+      code: 'missingShipWallInterface'
+      inventoryID: string
+      missingInterfaceHexes: CubeCoordinate[]
+    }
+
+export type SupportRequirement =
+  | 'tableOrOneSolidOrDeckOrValidFluidContact'
+  | 'criticalSolidHexes'
+  | 'tableOrOneSolidHex'
+  | 'tableOrBothSolidOuterHexes'
+  | 'allSolidOrTableOrCastle'
+  | 'allTableOrLandOrLadderClearance'
+  | 'allSolidOrSpecialLandOrBridgeOrTableOrPillarStack'
+
+export type PieceSupport =
+  | { supported: true }
+  | { supported: false; reason: SupportReason }
+
+export type PieceSupportBoard = {
+  boardHexes: BoardHexes
+  boardPieces: BoardPieces
+}
+
+const ALL_ROTATIONS = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5] as const
+
+const isAllowedRotation = (
+  inventoryID: string,
+  rotation: number,
+): rotation is number => {
+  const allowedRotations = isPortAddonPieceID(inventoryID)
+    ? (getPortPieceRotations(inventoryID) ?? ALL_ROTATIONS)
+    : ALL_ROTATIONS
+  return allowedRotations.includes(rotation)
+}
+
+const missingHexes = (
+  coords: CubeCoordinate[],
+  underHexes: (BoardHex | undefined)[],
+  predicate: (hex: BoardHex | undefined, index: number) => boolean,
+) => coords.filter((_, index) => !predicate(underHexes[index], index))
+
+const unsupportedAt = (
+  candidate: PieceSupportCandidate,
+  requirement: SupportRequirement,
+  hexes: CubeCoordinate[],
+): PieceSupport => ({
+  supported: false,
+  reason: {
+    code: 'noSupportUnderFootprint',
+    inventoryID: candidate.inventoryID,
+    requirement,
+    hexes,
+  },
+})
+
+const isCastlePiece = (pieceID: string | undefined, prefix: PiecePrefixes) =>
+  pieceID?.includes(prefix) ?? false
+
+const isCastlePieceTerrain = (hex: BoardHex | undefined) =>
+  isCastlePiece(hex?.pieceID, PiecePrefixes.castleBase) ||
+  isCastlePiece(hex?.pieceID, PiecePrefixes.castleWall) ||
+  isCastlePiece(hex?.pieceID, PiecePrefixes.castleArch)
+
+export function getPieceSupport(
+  board: PieceSupportBoard,
+  candidate: PieceSupportCandidate,
+): PieceSupport {
+  const piece = piecesSoFar[candidate.inventoryID]
+  if (!piece || piece.id !== candidate.inventoryID) {
+    return {
+      supported: false,
+      reason: {
+        code: 'unknownPiece',
+        inventoryID: candidate.inventoryID,
+      },
+    }
+  }
+
+  const allowedRotations = isPortAddonPieceID(candidate.inventoryID)
+    ? (getPortPieceRotations(candidate.inventoryID) ?? ALL_ROTATIONS)
+    : ALL_ROTATIONS
+  if (!isAllowedRotation(candidate.inventoryID, candidate.rotation)) {
+    return {
+      supported: false,
+      reason: {
+        code: 'invalidRotation',
+        inventoryID: candidate.inventoryID,
+        rotation: candidate.rotation,
+        allowedRotations,
+      },
+    }
+  }
+
+  const footprintCoords = getPieceTemplateCoords({
+    clickedHex: candidate.pieceCoords,
+    rotation: candidate.rotation,
+    template: piece.template,
+    isVsTile: false,
+  })
+  const underHexes = footprintCoords.map(
+    (coords) =>
+      board.boardHexes[
+        genBoardHexID({ ...coords, altitude: candidate.altitude })
+      ],
+  )
+  const isPlacingOnTable = underHexes.every(
+    (hex) => hex?.terrain === HexTerrain.empty,
+  )
+  const isSolidUnderAtLeastOne = underHexes.some(
+    (hex) =>
+      isSolidTerrainHex(hex?.terrain ?? '') ||
+      isCastlePiece(hex?.pieceID, PiecePrefixes.castleBase),
+  )
+  const isSolidUnderAll = underHexes.every((hex) =>
+    isSolidTerrainHex(hex?.terrain ?? ''),
+  )
+  const isLandUnderAll = underHexes.every(
+    (hex) =>
+      isSolidTerrainHex(hex?.terrain ?? '') ||
+      isFluidTerrainHex(hex?.terrain ?? ''),
+  )
+  const isEmptyUnderAll = underHexes.every(
+    (hex) => hex?.terrain === HexTerrain.empty,
+  )
+
+  if (isPortAddonPieceID(candidate.inventoryID)) {
+    const missingPorts = getMissingLaurAddonPorts(board, {
+      ...candidate,
+      uid: '',
+    })
+    if (missingPorts?.length === 0) return { supported: true }
+    return {
+      supported: false,
+      reason: {
+        code: 'missingPortPillar',
+        inventoryID: candidate.inventoryID,
+        missingPorts: missingPorts ?? [],
+      },
+    }
+  }
+
+  if (candidate.inventoryID === Pieces.shipWall) {
+    const shipWall = evaluateShipWallSupport(
+      candidate,
+      board.boardHexes,
+      board.boardPieces,
+    )
+    if (shipWall.supported) return { supported: true }
+    return {
+      supported: false,
+      reason: {
+        code: 'missingShipWallInterface',
+        inventoryID: candidate.inventoryID,
+        missingInterfaceHexes: shipWall.missingInterfaceHexes,
+      },
+    }
+  }
+
+  if (candidate.inventoryID === Pieces.shipBow) return { supported: true }
+
+  if (piece.terrain === HexTerrain.startZone) return { supported: true }
+
+  if (
+    piece.terrain === HexTerrain.battlement ||
+    piece.terrain === HexTerrain.roadWall ||
+    piece.terrain === HexTerrain.ropeLadder ||
+    piece.terrain === HexTerrain.voidMat
+  ) {
+    return { supported: true }
+  }
+
+  if (
+    piece.terrain === HexTerrain.ruin ||
+    piece.terrain === HexTerrain.fortifiedWall
+  ) {
+    const required = verticalSupportTemplates[candidate.inventoryID] ?? []
+    const failed = missingHexes(
+      footprintCoords,
+      underHexes,
+      (_, index) =>
+        !required[index] || isSolidTerrainHex(underHexes[index]?.terrain ?? ''),
+    )
+    return failed.length === 0
+      ? { supported: true }
+      : unsupportedAt(candidate, 'criticalSolidHexes', failed)
+  }
+
+  if (isCastlePiece(candidate.inventoryID, PiecePrefixes.castleBase)) {
+    return isPlacingOnTable || isSolidUnderAtLeastOne
+      ? { supported: true }
+      : unsupportedAt(
+          candidate,
+          'tableOrOneSolidHex',
+          missingHexes(
+            footprintCoords,
+            underHexes,
+            (hex) =>
+              hex?.terrain === HexTerrain.empty ||
+              isSolidTerrainHex(hex?.terrain ?? '') ||
+              isCastlePiece(hex?.pieceID, PiecePrefixes.castleBase),
+          ),
+        )
+  }
+
+  if (
+    candidate.inventoryID === Pieces.castleArch ||
+    candidate.inventoryID === Pieces.castleArchNoDoor
+  ) {
+    const hasSolidOuterSupport = underHexes.every(
+      (hex, index) => index === 1 || isSolidTerrainHex(hex?.terrain ?? ''),
+    )
+    return hasSolidOuterSupport || isEmptyUnderAll
+      ? { supported: true }
+      : unsupportedAt(
+          candidate,
+          'tableOrBothSolidOuterHexes',
+          missingHexes(
+            footprintCoords,
+            underHexes,
+            (hex, index) =>
+              isEmptyUnderAll ||
+              (index !== 1 && isSolidTerrainHex(hex?.terrain ?? '')),
+          ),
+        )
+  }
+
+  if (isCastlePiece(candidate.inventoryID, PiecePrefixes.castleWall)) {
+    const isCastleUnderAll = underHexes.every(isCastlePieceTerrain)
+    return isSolidUnderAll || isEmptyUnderAll || isCastleUnderAll
+      ? { supported: true }
+      : unsupportedAt(
+          candidate,
+          'allSolidOrTableOrCastle',
+          missingHexes(
+            footprintCoords,
+            underHexes,
+            (hex) =>
+              isCastlePieceTerrain(hex) ||
+              isSolidTerrainHex(hex?.terrain ?? '') ||
+              hex?.terrain === HexTerrain.empty,
+          ),
+        )
+  }
+
+  const isCastleWallUnder = underHexes.some(
+    (hex) => hex?.terrain === HexTerrain.castleWall,
+  )
+  const isWallWalkOnWall =
+    piece.terrain === HexTerrain.wallWalk && isCastleWallUnder
+  if (isWallWalkOnWall) return { supported: true }
+
+  if (piece.terrain === HexTerrain.ladder) {
+    const isLadderAuxiliaryUnderAll = underHexes.every(
+      (hex) =>
+        hex?.terrain === HexTerrain.ladder &&
+        hex.isVerticalClearanceHex === true,
+    )
+    return isPlacingOnTable || isLandUnderAll || isLadderAuxiliaryUnderAll
+      ? { supported: true }
+      : unsupportedAt(
+          candidate,
+          'allTableOrLandOrLadderClearance',
+          missingHexes(
+            footprintCoords,
+            underHexes,
+            (hex) =>
+              hex?.terrain === HexTerrain.empty ||
+              isSolidTerrainHex(hex?.terrain ?? '') ||
+              isFluidTerrainHex(hex?.terrain ?? '') ||
+              (hex?.terrain === HexTerrain.ladder &&
+                hex.isVerticalClearanceHex === true),
+          ),
+        )
+  }
+
+  if (isSolidTerrainHex(piece.terrain) || isFluidTerrainHex(piece.terrain)) {
+    const shipDeckHexIDs = getShipDeckHexIDs(board.boardPieces)
+    const underHexIDs = footprintCoords.map((coords) =>
+      genBoardHexID({ ...coords, altitude: candidate.altitude }),
+    )
+    const isShipDeckUnderAtLeastOne = underHexIDs.some((id) =>
+      shipDeckHexIDs.has(id),
+    )
+    const isFluidUnderAtLeastOne = underHexes.some((hex) =>
+      isFluidTerrainHex(hex?.terrain ?? ''),
+    )
+    const isSupported =
+      isPlacingOnTable ||
+      isSolidUnderAtLeastOne ||
+      isShipDeckUnderAtLeastOne ||
+      (isFluidTerrainHex(piece.terrain) && isFluidUnderAtLeastOne) ||
+      (isSolidTerrainHex(piece.terrain) &&
+        isFluidUnderAtLeastOne &&
+        !isWholeLevelAltitude(candidate.altitude))
+    if (isSupported) return { supported: true }
+    return unsupportedAt(
+      candidate,
+      'tableOrOneSolidOrDeckOrValidFluidContact',
+      missingHexes(
+        footprintCoords,
+        underHexes,
+        (hex, index) =>
+          hex?.terrain === HexTerrain.empty ||
+          isSolidTerrainHex(hex?.terrain ?? '') ||
+          shipDeckHexIDs.has(
+            genBoardHexID({
+              ...footprintCoords[index],
+              altitude: candidate.altitude,
+            }),
+          ) ||
+          (isFluidTerrainHex(piece.terrain) &&
+            isFluidTerrainHex(hex?.terrain ?? '')) ||
+          (isSolidTerrainHex(piece.terrain) &&
+            isFluidTerrainHex(hex?.terrain ?? '') &&
+            !isWholeLevelAltitude(candidate.altitude)),
+      ),
+    )
+  }
+
+  if (piece.isObstaclePiece) {
+    const isGlyph =
+      piece.terrain === HexTerrain.glyphPower ||
+      piece.terrain === HexTerrain.glyphTreasure
+    const isObstacleSupported =
+      isSolidUnderAll ||
+      isShipPieceID(candidate.inventoryID) ||
+      ((isPortPillarID(candidate.inventoryID) ||
+        candidate.inventoryID === Pieces.cannon ||
+        isGlyph) &&
+        isLandUnderAll) ||
+      (isBridgingObstaclePieceID(candidate.inventoryID) &&
+        isSolidUnderAtLeastOne) ||
+      (isPlacingOnTable && !isGlyph)
+    const isLaurPillarStack =
+      isLaurPillarID(candidate.inventoryID) &&
+      Boolean(
+        getSupportingLaurPillar(board.boardPieces, {
+          uid: '',
+          inventoryID: candidate.inventoryID,
+          pieceCoords: candidate.pieceCoords,
+          rotation: candidate.rotation,
+          altitude: candidate.altitude,
+        }),
+      )
+    return isObstacleSupported || isLaurPillarStack
+      ? { supported: true }
+      : unsupportedAt(
+          candidate,
+          'allSolidOrSpecialLandOrBridgeOrTableOrPillarStack',
+          missingHexes(
+            footprintCoords,
+            underHexes,
+            (hex) =>
+              isSolidTerrainHex(hex?.terrain ?? '') ||
+              ((isPortPillarID(candidate.inventoryID) ||
+                candidate.inventoryID === Pieces.cannon ||
+                isGlyph) &&
+                (isSolidTerrainHex(hex?.terrain ?? '') ||
+                  isFluidTerrainHex(hex?.terrain ?? ''))) ||
+              (isBridgingObstaclePieceID(candidate.inventoryID) &&
+                (isSolidTerrainHex(hex?.terrain ?? '') ||
+                  isCastlePiece(hex?.pieceID, PiecePrefixes.castleBase))) ||
+              (isPlacingOnTable && !isGlyph),
+          ),
+        )
+  }
+
+  return { supported: true }
+}
