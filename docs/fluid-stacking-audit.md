@@ -12,7 +12,7 @@ current behavior.
 | Floating fluid above a gap | A fluid tile one whole level above a single water tile is not included in `conflictedPieceUIDs` or `unsupportedPieceUIDs` today. | `src/data/rebuildBoardState.ts`; `src/data/unsupportedPieces.ts` | not flagged today | `does not flag a fluid tile floating above a gap` |
 | Fluid-on-fluid collision with land | When the upper fluid tile's surface collides with land, both pieces appear in `conflictedPieceUIDs`. | `src/data/rebuildBoardState.ts`; `src/data/addPiece.ts:151-164` | flagged today | `flags a fluid tile that collides with land in conflictedPieceUIDs` |
 | Post-placement viewing level | **Fixed in this PR:** placement and moves use the actual surface altitude returned by `addPiece`, preserving half-level fluid placement while keeping whole-level behavior and never-lower behavior. Ships retain their whole-level placement rule. | `src/store/map-slice.ts`; `src/data/addPiece.ts`; `src/data/movePieces.ts` | fixed | `uses the placed fluid surface for the viewing level` |
-| Multi-hex fluid preview | Placement and smart placement use the complete footprint, but `LandPieceGhost` computes its vertical increment from only the hovered support hex. Hovering the fluid-supported cell of a 3-hex fluid piece that also spans solid support previews it half a level below the committed whole-step placement. | `src/data/addPiece.ts:153-164`; `src/world/PiecePreview.tsx:549-553`; `src/world/LandPieceGhost.tsx:139-149`; drag preview also passes one support cell in `src/world/drag/DragPreview3D.tsx:49-63` | report only; owner to check by hand | report only |
+| Multi-hex fluid preview | **Fixed:** the pen and drag ghosts now use the same complete-footprint fluid-settling rule as placement, including the whole-level result when solid, obstacle, or ship-deck support is present. | `src/data/addPiece.ts`; `src/world/PiecePreview.tsx`; `src/world/LandPieceGhost.tsx`; `src/world/drag/DragPreview3D.tsx` | fixed | `settles 3-hex fluid over one water hex and empty hexes at surface 1.5`; `keeps mixed fluid and solid support at a whole-level surface` |
 
 ## Owner hand-testing checklist
 
@@ -24,7 +24,8 @@ modeled half-level altitudes, not the physical-height warning threshold.
 | --- | --- | --- | --- |
 | Stack 2, 3, 8, then 9 single-hex water tiles | Count layers and check each new tile rises half a level. The 8-tile stack should not warn; the 9-tile stack should warn. | Check the 1.5, 2, 4 and 4.5 surfaces are viewable and caps/side faces agree with the 3D stack. | Check separate pages/levels include half-level headings such as `1.5` and that the 8/9-tile tops match the SVG. |
 | Try solid on 1 water tile, then on 2 stacked water tiles | Solid on the whole-level cap of one water tile should be refused. On the half-level cap of two tiles, it should sit flush at the next whole level. | Confirm no solid appears in the refused case; in the accepted case its surface is at level 2. | Confirm the accepted solid appears on level 2, with no solid on the refused case. |
-| Place a 3-hex water piece partly over water and partly over solid; hover over its fluid-supported cell first | Compare the ghost to the committed tile. The ghost is expected to sit half a level too low in this mixed-footprint case; after placement, the tile is flat at the whole-step altitude. | Check all three cells render at the same surface altitude; no footprint cell should appear at 1.5 when the placed surface is 2. | Check all three water cells occupy the same level/page and have no split-height appearance. |
+| Place a 3-hex water piece over one water hex and empty hexes, then over water plus grass | In both cases the ghost must match the placed tile. The fluid-plus-empty tile lands at surface 1.5; the fluid-plus-grass tile stays at surface 2. | Check all three cells render at the same surface altitude in each case. | Check all three water cells occupy the same level/page and have no split-height appearance in either case. |
+| Put a fluid tile a whole level above another fluid tile | The lower fluid cap remains visible through the half-level gap. | Confirm the lower cap is shown while the upper tile remains on its own level. | Confirm the lower cap is included on the lower level page. |
 | Put a Ship Wall and Ship Bow, plus a glyph, on 2 stacked water tiles | Ship placement should use the whole level above the half-level cap; check the Bow model's resting height and that the glyph remains visible on the water. | Check ship symbols and the glyph at the placed/overlay level, using the current overlay setting. | Check the ship and glyph are present on the expected map/overlay pages, with the glyph not hidden by the fluid surface. |
 | Build 4 water tiles; convert the third tile from the bottom to solid, then convert it back to fluid | The solid should reach level 2; the fluid above it should rise to level 3. Converting back should restore the continuous half-level fluid stack without stale caps. | Check the solid and upper water appear at their respective levels (2 and 3), then at 2 and 2.5 after conversion back. | Check the corresponding level pages and half-level labels before and after conversion. |
 | Remove the middle tile from a 3-water stack | The lower tile's cap should be restored; the top tile remains at its saved altitude, leaving the expected gap. | Check the lower and upper surfaces are independently visible at levels 1 and 2. | Check the lower and upper tiles appear on their respective pages, with no removed middle tile. |
@@ -34,17 +35,17 @@ modeled half-level altitudes, not the physical-height warning threshold.
 
 ## Checked and found consistent
 
-- Placement uses a half-level increment for fluid-on-fluid and a solid on a
-  half-level fluid cap. Strict placement refuses a solid on a whole-level
-  single-water cap. For a multi-hex fluid piece with mixed fluid/solid
-  support, the increment uses `every` while support uses `at least one`;
-  this keeps the tile level with its solid support and is covered by the
-  normal mixed-footprint test.
+- Placement uses a half-level increment when a footprint has at least one
+  fluid hex and every other position is fluid or missing. Empty space does not
+  hold the tile up; solid hexes, obstacles, ship decks, and the table do.
+  Strict support still accepts fluid over fluid plus empty footprint positions.
+  Mixed fluid/solid support stays at a whole level, and a solid on half-level
+  fluid settles flush at the next whole level.
 - `overHexIds` checks one whole level above the new surface, not the
   half-level where the next fluid surface would be. Ordinary stacking clears
-  the supporting cap when the next piece is written, and fluid cap rendering
-  separately checks the half-level above. The half-stack and removal tests
-  pin cap state and restoration.
+  the supporting cap when the next piece is written. Fluid cap rendering hides
+  a cap only for a solid or fluid hex exactly half a level above; whole-level
+  tiles leave the cap visible through the gap.
 - Smart placement probes the full footprint through `addPiece`; drag/group
   moves and rotation keep fractional altitudes and rebuild through the same
   placement rules. Rotation itself changes coordinates/rotation, not the
@@ -65,5 +66,5 @@ modeled half-level altitudes, not the physical-height warning threshold.
   reload remains on the manual checklist.
 
 The UI/rendering checklist was not exercised in a browser; no local e2e run
-was performed. The mixed-footprint ghost finding is therefore documented as
-report-only, not visually confirmed here.
+was performed. The preview change is covered by the shared placement rule and
+the pen/drag callers pass the complete footprint, but was not visually checked.

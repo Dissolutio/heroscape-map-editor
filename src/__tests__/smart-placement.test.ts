@@ -96,6 +96,32 @@ describe('altitude-smart placement', () => {
     expect(resolve(exampleBoard(), 'g1', 0, 0, rock)).toBe(0)
   })
 
+  it('keeps a fluid tile over fluid and empty footprint hexes at the fluid level', () => {
+    const table = makeTable()
+    const footprint = getPieceTemplateCoords({
+      clickedHex: table.center,
+      template: piecesSoFar.w3.template,
+      rotation: 0,
+      isVsTile: false,
+    })
+    const board = add(table, 'w1', footprint[0], 0)
+    const altitude = resolve(board, 'w3', 0, 0, table.center)
+
+    expect(altitude).toBe(1)
+    const placed = place({
+      board,
+      pieceID: 'w3',
+      at: table.center,
+      altitude,
+      rotation: 0,
+    })
+    expect(placed.error).toBeUndefined()
+    for (const coords of footprint) {
+      expect(hexAt(placed.board, coords, 1.5)?.terrain).toBe('water')
+      expect(hexAt(placed.board, coords, 2)).toBeUndefined()
+    }
+  })
+
   it('keeps the original altitude if no supported level fits', () => {
     expect(resolve(makeTable(3), 'g2', 0, 5)).toBe(5)
   })
