@@ -2,6 +2,7 @@ import type { BoardPiece, BoardPieces, CubeCoordinate } from '../types'
 import type { HexFeatureId } from './hexGrid/edgesAndNodes'
 import { getPillarPortFeatures } from './laurPillarPorts'
 import {
+  type PortAddonEnd,
   type PortFamily,
   getPortAddon,
   getPortAddonEnds,
@@ -47,27 +48,41 @@ function buildPillarPortIndex(boardPieces: BoardPieces): PillarPortIndex {
   return portsByAltitude
 }
 
-function supportedByIndex(addon: BoardPiece, portsByLocation: PillarPortIndex) {
+function missingPortsByIndex(
+  addon: BoardPiece,
+  portsByLocation: PillarPortIndex,
+): PortAddonEnd[] | undefined {
   const family = getPortAddon(addon.inventoryID)?.family
   const requiredPorts = getPortAddonEnds(addon)
-  if (!family || !requiredPorts) return false
-  return requiredPorts.every(({ coords, featureId }) =>
-    portsByLocation
-      .get(addon.altitude)
-      ?.get(featureId)
-      ?.some(
-        (provider) =>
-          provider.family === family && sameCoords(provider.coords, coords),
-      ),
+  if (!family || !requiredPorts) return undefined
+  return requiredPorts.filter(
+    ({ coords, featureId }) =>
+      !portsByLocation
+        .get(addon.altitude)
+        ?.get(featureId)
+        ?.some(
+          (provider) =>
+            provider.family === family && sameCoords(provider.coords, coords),
+        ),
   )
+}
+
+export function getMissingLaurAddonPorts(
+  board: LaurAddonSupportBoard,
+  addonPiece: BoardPiece,
+): PortAddonEnd[] | null {
+  const missingPorts = missingPortsByIndex(
+    addonPiece,
+    buildPillarPortIndex(board.boardPieces),
+  )
+  return missingPorts ?? null
 }
 
 export function isLaurAddonSupported(
   board: LaurAddonSupportBoard,
   addonPiece: BoardPiece,
 ): LaurAddonSupport {
-  const portsByLocation = buildPillarPortIndex(board.boardPieces)
-  return supportedByIndex(addonPiece, portsByLocation)
+  return getMissingLaurAddonPorts(board, addonPiece)?.length === 0
     ? 'supported'
     : 'unsupported'
 }
@@ -78,6 +93,8 @@ export function getUnsupportedLaurAddonUIDs(
   const portsByLocation = buildPillarPortIndex(board.boardPieces)
   return board.boardPieces
     .filter((piece) => isPortAddonPieceID(piece.inventoryID))
-    .filter((piece) => !supportedByIndex(piece, portsByLocation))
+    .filter(
+      (piece) => missingPortsByIndex(piece, portsByLocation)?.length !== 0,
+    )
     .map(({ uid }) => uid)
 }
