@@ -28,6 +28,9 @@ These match CI (`.github/workflows/ci.yml`):
 
 CI runs the e2e suite in 5 shards on every PR into `dev`. Agents on the
 owner's machine don't run it locally (it takes about 40 minutes there).
+They run any checks they need locally, then push, report and stop. They
+never wait for or watch cloud CI on a PR; the PM reviews CI and re-prompts
+if more is needed.
 
 ## Project decisions
 
