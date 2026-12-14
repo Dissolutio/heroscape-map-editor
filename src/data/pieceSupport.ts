@@ -35,6 +35,9 @@ export type PieceSupportCandidate = Pick<
   'inventoryID' | 'pieceCoords' | 'rotation' | 'altitude'
 >
 
+/** A hex at a level: `altitude` is the hex's own altitude in boardHexes. */
+export type SupportLevelHex = CubeCoordinate & { altitude: number }
+
 export type SupportReason =
   | { code: 'unknownPiece'; inventoryID: string }
   | {
@@ -58,6 +61,28 @@ export type SupportReason =
       code: 'missingShipWallInterface'
       inventoryID: string
       missingInterfaceHexes: CubeCoordinate[]
+    }
+  /*
+   The codes below come only from getAttachedPieceSupport (the amber pass),
+   never from getPieceSupport.
+  */
+  | {
+      /** Rope ladder, battlement: no land at the hex it holds onto. */
+      code: 'missingLandInterlock'
+      inventoryID: string
+      hexes: SupportLevelHex[]
+    }
+  | {
+      /** No ladder in the stack has land at any of these hexes. */
+      code: 'ladderStackNotAnchored'
+      inventoryID: string
+      hexes: SupportLevelHex[]
+    }
+  | {
+      /** The interlocks, out of 5, that have no land. */
+      code: 'missingRoadWallInterlocks'
+      inventoryID: string
+      hexes: SupportLevelHex[]
     }
 
 export type SupportRequirement =
@@ -84,9 +109,10 @@ export type PieceSupportBoard = {
  */
 export type PieceSupportOptions = {
   /**
-   * Cascade: whether the piece with this UID can hold others up. Only solid
-   * and fluid land use it, for the solid, castle-base, fluid and ship-deck
-   * hexes under them; the table always counts. Omit it for no cascade.
+   * Cascade: whether the piece with this UID can hold others up. Solid and
+   * fluid land use it for the solid, castle-base, fluid and ship-deck hexes
+   * under them (the table always counts), and Ship Walls for the land they
+   * interlock with. Omit it for no cascade.
    */
   isSupportedProvider?: (uid: string) => boolean
   /** Prebuilt once per board; built here when omitted. */
@@ -221,6 +247,7 @@ export function getPieceSupport(
       candidate,
       board.boardHexes,
       board.boardPieces,
+      isSupportedProvider,
     )
     if (shipWall.supported) return { supported: true }
     return {

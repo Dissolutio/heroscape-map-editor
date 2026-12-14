@@ -73,12 +73,14 @@ const isLandAt = (
   boardHexes: BoardHexes,
   coords: CubeCoordinate,
   altitude: number,
+  isSupportedProvider?: (uid: string) => boolean,
 ) => {
   const hex = boardHexes[genBoardHexID({ ...coords, altitude })]
   return (
     hex !== undefined &&
     !hex.isVerticalClearanceHex &&
-    isSolidTerrainHex(hex.terrain)
+    isSolidTerrainHex(hex.terrain) &&
+    (!isSupportedProvider || isSupportedProvider(hex.boardPieceUID ?? ''))
   )
 }
 
@@ -90,13 +92,17 @@ export function evaluateShipWallSupport(
   boardHexes: BoardHexes,
   // kept in the signature with the other support checks; hexes carry what we need
   _boardPieces?: BoardPieces,
+  // cascade (amber pass only): land owned by an unsupported piece is missing
+  isSupportedProvider?: (uid: string) => boolean,
 ): ShipWallSupport {
   const level = getShipWallLevel(piece)
   const rotation = piece.rotation
   const interfaceHexes = SHIP_WALL_INTERFACE_OFFSETS.map((o) =>
     place(piece.pieceCoords, o, rotation),
   )
-  const connected = interfaceHexes.filter((c) => isLandAt(boardHexes, c, level))
+  const connected = interfaceHexes.filter((c) =>
+    isLandAt(boardHexes, c, level, isSupportedProvider),
+  )
   const missingInterfaceHexes = interfaceHexes.filter(
     (c) => !connected.some((k) => sameCoords(k, c)),
   )

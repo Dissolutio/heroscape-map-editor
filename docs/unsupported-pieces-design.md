@@ -122,6 +122,12 @@ The owner accepted every recommended default in section 3. In short:
 - **Q9:** battlements, road walls, rope ladders and ladders are flagged when
   their attachment is missing, but only after the owner confirms which sides
   and rotations hold each physical piece. Not before.
+  Confirmed 2026-12-13 and implemented, amber only, in
+  [`attachedPieceSupport.ts`](../src/data/attachedPieceSupport.ts): land
+  (solid, fluid, wall walk; not castle wall or base) holds a rope ladder at
+  its own hex, a battlement at the hex in its rotation direction, a ladder
+  stack at any one ladder's facing hex, and a road wall only at all five
+  hexes along its side.
 - **Q11:** Ship Wall keeps its four interlocks; Ship Bow stays self-supporting
   at any altitude.
 - **Q13:** old maps load exactly as saved, flags are computed on load, one

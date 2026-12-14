@@ -66,12 +66,20 @@ describe('unsupported presentation', () => {
       missingShipWallInterface: getSupportReasonText(
         'missingShipWallInterface',
       ),
+      missingLandInterlock: getSupportReasonText('missingLandInterlock'),
+      ladderStackNotAnchored: getSupportReasonText('ladderStackNotAnchored'),
+      missingRoadWallInterlocks: getSupportReasonText(
+        'missingRoadWallInterlocks',
+      ),
     }).toEqual({
       unknownPiece: 'Unknown piece',
       invalidRotation: 'Invalid rotation',
       noSupportUnderFootprint: 'Nothing under it',
       missingPortPillar: 'Missing pillar port',
       missingShipWallInterface: 'Ship Wall not locked to a deck',
+      missingLandInterlock: 'No land for it to hold onto',
+      ladderStackNotAnchored: 'No land beside the ladder to hold it',
+      missingRoadWallInterlocks: 'Road wall needs land along its whole side',
     })
   })
 
