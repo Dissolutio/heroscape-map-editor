@@ -13,6 +13,9 @@ on:
       - ".github/workflows/release.yml"
       - ".github/workflows/appimage.yml"
       - "scripts/check-appimage.sh"
+      # The Tauri CLI version decides how the AppImage is packed.
+      - "package.json"
+      - "package-lock.json"
   workflow_dispatch:
 
 permissions:
