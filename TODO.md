@@ -31,9 +31,9 @@ One bullet per item, 80 characters or less. Same text as the Project doc
 - Link previews: edge function shows the map name from share links
 - Fluid stacks: show the tall-stack warning once, not on every click
 - Castle arch: wall walk pen shows no preview on its 3 top hexes
-- Pen mode selector: give focus back so hotkeys work (prompt ready)
-- Unsupported pieces: how amber looks (marker, readout, load summary, drag)
-- Unsupported pieces: ladders, rope ladders, battlements, road walls
+- Convert terrain dropdown: give focus back after a choice (as pen mode)
+- Attached pieces: block the cells the template maps show (prompt ready)
+- Placing or dragging ladders, battlements etc.: show amber in the preview
 - Glyphs, objective markers, start zones float up and sink (with a toggle)
 - Rope ladder below level 6: allowed, but a red conflict with the table
 - Ladder column: block one more level above the top ladder (connectors)
