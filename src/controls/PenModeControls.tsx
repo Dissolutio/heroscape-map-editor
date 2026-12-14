@@ -1,5 +1,5 @@
 import type React from 'react'
-import { createContext, useContext, useMemo } from 'react'
+import { createContext, useContext, useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -351,6 +351,18 @@ export default function PenModeControls() {
     return isPieceAvailable(value)
   }
   const { hotkeyLookup } = useHotkeyConfig()
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const closedByChoiceRef = useRef(false)
+  // After a choice, keep focus off the trigger: a closed Select reads letters
+  // as type-to-search and arrows as "open", so it would act on the app's
+  // hotkeys. Focus passes through the trigger so Tab continues from there.
+  // Any other close (Escape, outside click) returns focus to the trigger.
+  const getFinalFocus = () => {
+    if (!closedByChoiceRef.current) return true
+    triggerRef.current?.focus({ preventScroll: true })
+    triggerRef.current?.blur()
+    return false
+  }
   return (
     <MenuItemFilterContext.Provider value={shouldShowMenuValue}>
       <div className="flex w-full flex-col">
@@ -358,6 +370,9 @@ export default function PenModeControls() {
           value={penMode}
           onValueChange={(value) => {
             if (typeof value === 'string') handleChange(value)
+          }}
+          onOpenChange={(_, { reason }) => {
+            closedByChoiceRef.current = reason === 'item-press'
           }}
         >
           <span
@@ -367,6 +382,7 @@ export default function PenModeControls() {
             Pen Mode
           </span>
           <SelectTrigger
+            ref={triggerRef}
             id="pen-terrain-select"
             aria-labelledby="pen-terrain-select-label"
             className="rounded-b-none border-0 border-muted-foreground border-b bg-white/[0.09] hover:bg-white/[0.13]"
@@ -375,7 +391,10 @@ export default function PenModeControls() {
               {(value: string) => penModeLabel(value ?? '')}
             </SelectValue>
           </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
+          <SelectContent
+            alignItemWithTrigger={false}
+            finalFocus={getFinalFocus}
+          >
             <MenuItem value={SELECT_PEN_MODE}>
               <ListItemIcon>
                 <GiArrowCursor />
