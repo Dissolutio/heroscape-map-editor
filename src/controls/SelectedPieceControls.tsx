@@ -5,6 +5,7 @@ import type { CameraControls } from '@react-three/drei'
 import type { RefObject } from 'react'
 import { getGroupRotationBlockedReason } from '../data/evaluateGroupRotation'
 import { piecesSoFar } from '../data/pieces'
+import { getUnsupportedReasonText } from '../data/supportReasonText'
 import { rotateGroupAroundPivot } from '../data/rotateGroup'
 import {
   isRotationPivotAtPieceOrigin,
@@ -88,17 +89,22 @@ function PieceInfo({
 function PieceStatusIndicators({
   isMulti,
   conflicted,
+  unsupported,
+  unsupportedReason,
   buried,
   partiallyBuried,
   subBuried,
 }: {
   isMulti: boolean
   conflicted: number
+  unsupported: number
+  unsupportedReason?: string
   buried: number
   partiallyBuried: number
   subBuried: number
 }) {
-  if (!conflicted && !buried && !partiallyBuried && !subBuried) return null
+  if (!conflicted && !unsupported && !buried && !partiallyBuried && !subBuried)
+    return null
 
   return (
     <div className="mb-1.5">
@@ -108,6 +114,13 @@ function PieceStatusIndicators({
           className="m-0 font-bold text-[10px] text-destructive leading-snug"
         >
           {isMulti ? `${conflicted} conflicted` : 'Conflicted'}
+        </p>
+      )}
+      {unsupported > 0 && (
+        <p className="m-0 font-bold text-[10px] text-warning leading-snug">
+          {isMulti
+            ? `${unsupported} unsupported`
+            : `Unsupported: ${unsupportedReason}`}
         </p>
       )}
       {buried > 0 && (
@@ -291,6 +304,7 @@ export function SelectedPieceControls({
   const isShowGlyphs = useBoundStore((s) => s.isShowGlyphs)
   const storedRotationPivot = useBoundStore((s) => s.rotationPivot)
   const conflictedPieceUIDs = useBoundStore((s) => s.conflictedPieceUIDs)
+  const unsupportedPieceUIDs = useBoundStore((s) => s.unsupportedPieceUIDs)
   const movePieces = useBoundStore((s) => s.movePieces)
   const setPiecePreviews = useBoundStore((s) => s.setPiecePreviews)
   const { width: mapWidth, length: mapLength } =
@@ -337,6 +351,18 @@ export function SelectedPieceControls({
 
   // --- Status computations ---
   const conflictedUIDSet = new Set(conflictedPieceUIDs)
+  const unsupportedUIDSet = new Set(unsupportedPieceUIDs)
+  const unsupportedCount = selectedBoardPieces.filter((bp) =>
+    unsupportedUIDSet.has(bp.uid),
+  ).length
+  const unsupportedReason =
+    !isMulti && unsupportedCount
+      ? getUnsupportedReasonText(
+          { boardHexes, boardPieces },
+          firstBp,
+          unsupportedUIDSet,
+        )
+      : undefined
   const isLandTerrain = (terrain: string) =>
     isSolidTerrainHex(terrain) || isFluidTerrainHex(terrain)
 
@@ -543,6 +569,7 @@ export function SelectedPieceControls({
         rotation={rotLabel}
         hasStatus={Boolean(
           conflictedCount ||
+            unsupportedCount ||
             buriedCount ||
             partiallyBuriedCount ||
             subBuriedCount,
@@ -551,6 +578,8 @@ export function SelectedPieceControls({
       <PieceStatusIndicators
         isMulti={isMulti}
         conflicted={conflictedCount}
+        unsupported={unsupportedCount}
+        unsupportedReason={unsupportedReason}
         buried={buriedCount}
         partiallyBuried={partiallyBuriedCount}
         subBuried={subBuriedCount}

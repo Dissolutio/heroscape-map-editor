@@ -363,11 +363,17 @@ describe('Virtualscape binary import', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const enqueueSnackbar = vi.fn()
     warnAboutLoadedMap(enqueueSnackbar, loaded)
-    expect(enqueueSnackbar).toHaveBeenCalledOnce()
+    expect(enqueueSnackbar).toHaveBeenCalledTimes(2)
     expect(enqueueSnackbar).toHaveBeenCalledWith(
       expect.objectContaining({
         message:
           'Skipped 1 unknown piece (16403). Updating the app may let you load unknown pieces.',
+        variant: 'warning',
+      }),
+    )
+    expect(enqueueSnackbar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "3 pieces aren't held up. They're marked in amber.",
         variant: 'warning',
       }),
     )

@@ -10,6 +10,11 @@ Most tests are **pure-logic tests** (hex math, placement rules, serialization,
 load). They run in Node with no browser or three.js rendering. The focused
 export-border test also renders minimal SVG and PDF output.
 
+`unsupported-presentation.test.ts` covers support explanations, marker
+surfaces, visibility-aware selection, load warnings and drag simulation.
+`unsupported-overlay-colors.test.ts` keeps the 3D overlay fallbacks in sync
+with the warning and destructive CSS tokens.
+
 When adding a piece, expect new lines in `export-colors-lock.test.ts.snap`.
 Existing snapshot lines must never change.
 

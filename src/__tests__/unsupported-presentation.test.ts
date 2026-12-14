@@ -1,0 +1,211 @@
+import { enqueueSnackbar } from 'notistack'
+import { describe, expect, it, vi } from 'vitest'
+import { buildupJsonFileMap } from '../data/buildupMap'
+import { evaluateDragTarget } from '../data/dragMove'
+import { piecesSoFar } from '../data/pieces'
+import {
+  getSupportReasonText,
+  getUnsupportedReasonText,
+} from '../data/supportReasonText'
+import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
+import {
+  selectUnsupported,
+  type SelectionMenuContext,
+} from '../selection/selectionMenuActions'
+import useBoundStore from '../store/store'
+import type { BoardPiece, HexMap } from '../types'
+import {
+  HEXGRID_HEXCAP_FLUID_HEIGHT,
+  HEXGRID_HEXCAP_HEIGHT,
+  HEXGRID_HEX_HEIGHT,
+} from '../utils/constants'
+import { genBoardHexID, getSurfaceAltitudeByPieceUID } from '../utils/map-utils'
+import { warnAboutLoadedMap } from '../utils/warnAboutLoadedMap'
+import {
+  getUnsupportedMarkerHexes,
+  markerWorldPoint,
+} from '../world/unsupportedMarker'
+
+vi.mock('notistack', () => ({
+  enqueueSnackbar: vi.fn(),
+  closeSnackbar: vi.fn(),
+}))
+
+const hexMap: HexMap = {
+  id: 'unsupported-presentation',
+  name: 'Unsupported presentation',
+  author: '',
+  version: 1,
+  shape: 'rectangle',
+  width: 8,
+  length: 8,
+}
+
+function piece(
+  uid: string,
+  inventoryID: string,
+  altitude: number,
+  q = 2,
+): BoardPiece {
+  return {
+    uid,
+    inventoryID,
+    altitude,
+    rotation: 0,
+    pieceCoords: { q, r: 2, s: -q - 2 },
+  }
+}
+
+describe('unsupported presentation', () => {
+  it('explains every support reason code', () => {
+    expect({
+      unknownPiece: getSupportReasonText('unknownPiece'),
+      invalidRotation: getSupportReasonText('invalidRotation'),
+      noSupportUnderFootprint: getSupportReasonText('noSupportUnderFootprint'),
+      missingPortPillar: getSupportReasonText('missingPortPillar'),
+      missingShipWallInterface: getSupportReasonText(
+        'missingShipWallInterface',
+      ),
+    }).toEqual({
+      unknownPiece: 'Unknown piece',
+      invalidRotation: 'Invalid rotation',
+      noSupportUnderFootprint: 'Nothing under it',
+      missingPortPillar: 'Missing pillar port',
+      missingShipWallInterface: 'Ship Wall not locked to a deck',
+    })
+  })
+
+  it('distinguishes a cascade from a directly floating tile', () => {
+    const bottom = piece('bottom', 'g1', 1)
+    const top = piece('top', 'g1', 2)
+    const board = buildupJsonFileMap([bottom, top], hexMap)
+    const unsupported = new Set(getUnsupportedPieceUIDs(board))
+    expect(getUnsupportedReasonText(board, bottom, unsupported)).toBe(
+      'Nothing under it',
+    )
+    expect(getUnsupportedReasonText(board, top, unsupported)).toBe(
+      'Resting on unsupported pieces',
+    )
+  })
+
+  it('places each land marker on its real surface, including half-level fluid and seven hexes', () => {
+    const solid = piece('solid', 'g1', 1)
+    const fluid = piece('fluid', 'w1', 1)
+    const seven = piece('seven', 'g7', 2)
+    const surfaces = new Map([
+      ['solid', 2],
+      ['fluid', 1.5],
+      ['seven', 3],
+    ])
+    expect(getUnsupportedMarkerHexes(solid, surfaces)[0]).toMatchObject({
+      altitude: 2,
+      y: 2 * HEXGRID_HEX_HEIGHT,
+    })
+    expect(getUnsupportedMarkerHexes(fluid, surfaces)[0]).toMatchObject({
+      altitude: 1.5,
+      y: 1.5 * HEXGRID_HEX_HEIGHT - HEXGRID_HEXCAP_FLUID_HEIGHT,
+    })
+    const markers = getUnsupportedMarkerHexes(seven, surfaces)
+    expect(markers).toHaveLength(7)
+    expect(new Set(markers.map(({ q, r }) => `${q}~${r}`)).size).toBe(7)
+    expect(
+      markers.every(
+        ({ altitude, y }) => altitude === 3 && y === 3 * HEXGRID_HEX_HEIGHT,
+      ),
+    ).toBe(true)
+  })
+
+  it('places the marker above the legacy solid cap', () => {
+    const [hex] = getUnsupportedMarkerHexes(piece('solid', 'g1', 1), new Map())
+    expect(markerWorldPoint(hex).y).toBeGreaterThan(
+      hex.y + HEXGRID_HEXCAP_HEIGHT / 2,
+    )
+  })
+
+  it('selects only visible unsupported pieces, respecting visibility toggles and half levels', () => {
+    const boardPieces = [
+      piece('lower', 'g1', 0),
+      piece('water', 'w1', 1, 3),
+      piece('higher', 'g1', 2, 4),
+      piece('zone', 'z1', 0, 5),
+      piece('glyph', 'y0', 0, 6),
+    ]
+    const board = buildupJsonFileMap(boardPieces, hexMap)
+    const waterHex = Object.values(board.boardHexes).find(
+      (hex) => hex.boardPieceUID === 'water',
+    )
+    if (!waterHex) throw new Error('Missing water surface')
+    delete board.boardHexes[waterHex.id]
+    waterHex.altitude = 1.5
+    waterHex.id = genBoardHexID(waterHex)
+    board.boardHexes[waterHex.id] = waterHex
+    const context: SelectionMenuContext = {
+      ...board,
+      seedPieceIDs: [],
+      selectedPieceIDs: [],
+      unsupportedPieceUIDs: boardPieces.map(({ uid }) => uid),
+      viewingLevel: 1.5,
+      isShowStartZones: false,
+      isShowGlyphs: false,
+      setSelectedPieceIDs: () => undefined,
+      deleteSelectedPieces: () => undefined,
+      pickPieceAsPen: () => undefined,
+    }
+    expect(getSurfaceAltitudeByPieceUID(board.boardHexes).get('water')).toBe(
+      1.5,
+    )
+    expect(selectUnsupported(context)).toEqual(['lower', 'water'])
+    expect(
+      selectUnsupported({
+        ...context,
+        isShowStartZones: true,
+        isShowGlyphs: true,
+      }).sort(),
+    ).toEqual(['glyph', 'lower', 'water', 'zone'])
+    expect(selectUnsupported({ ...context, unsupportedPieceUIDs: [] })).toEqual(
+      [],
+    )
+  })
+
+  it('warns once on load only when there are unsupported pieces, not on edits', () => {
+    const floating = buildupJsonFileMap([piece('floating', 'g1', 1)], hexMap)
+    const clean = buildupJsonFileMap([piece('ground', 'g1', 0)], hexMap)
+    const notify = vi.fn()
+    warnAboutLoadedMap(notify, clean)
+    expect(notify).not.toHaveBeenCalled()
+    warnAboutLoadedMap(notify, floating)
+    expect(notify).toHaveBeenCalledTimes(1)
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "1 piece isn't held up. It's marked in amber.",
+      }),
+    )
+    useBoundStore.getState().loadMap(clean, { holdAutosave: true })
+    vi.mocked(enqueueSnackbar).mockClear()
+    useBoundStore.getState().movePiece({
+      uid: 'ground',
+      newPieceCoords: { q: 3, r: 2, s: -5 },
+      newAltitude: 1,
+    })
+    expect(enqueueSnackbar).not.toHaveBeenCalled()
+  })
+
+  it('simulates support for dragged land and pieces left behind', () => {
+    const bottom = piece('bottom', 'g1', 0)
+    const top = piece('top', 'g1', 1)
+    const floating = piece('floating', 'g1', 1, 4)
+    const board = buildupJsonFileMap([bottom, top, floating], hexMap)
+    const target =
+      board.boardHexes[genBoardHexID({ q: 4, r: 2, s: -6, altitude: 2 })]
+    if (!target) throw new Error('Missing drag target')
+    const result = evaluateDragTarget(board, piecesSoFar.g1, bottom, target, {
+      q: 0,
+      r: 0,
+      s: 0,
+    })
+    expect(result.members[0].unsupported).toBe(true)
+    expect(result.unsupportedPieceUIDs).toEqual(
+      expect.arrayContaining(['bottom', 'top', 'floating']),
+    )
+  })
+})

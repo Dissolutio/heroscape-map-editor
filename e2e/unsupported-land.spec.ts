@@ -67,3 +67,39 @@ test('deleting the tile under a tile flags the top one, and undo clears it', asy
     .poll(async () => (await snapshot(page))?.unsupportedPieceUIDs)
     .toEqual([])
 })
+
+test('loading a floating tile explains it and selects it from the menu', async ({
+  page,
+}) => {
+  await page.goto(mapUrl(hexMap, ['1~2~2~0~g1']))
+  await waitForAppReady(page)
+  const message = page.getByText(
+    "1 piece isn't held up. It's marked in amber.",
+    {
+      exact: true,
+    },
+  )
+  await expect(message).toHaveCount(1)
+  await expect(message).toBeVisible()
+
+  const floating = await findPieceUid(page, { inventoryID: 'g1', q: 2, r: 2 })
+  await clickPiece(page, floating)
+  await expect(page.getByText('Unsupported: Nothing under it')).toBeVisible()
+
+  const point = await page.evaluate(
+    (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+    floating,
+  )
+  const canvas = await page.locator('canvas').first().boundingBox()
+  if (!point || !canvas) throw new Error('Floating piece is not on screen')
+  await page.mouse.click(canvas.x + point.x, canvas.y + point.y, {
+    button: 'right',
+  })
+  await page
+    .getByRole('menuitem', { name: 'Select unsupported', exact: true })
+    .click()
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual([floating])
+  await expect(message).toHaveCount(1)
+})

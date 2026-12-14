@@ -1,6 +1,6 @@
 import { Button, IconButton } from '@/components/ui/button'
 import { type SnackbarKey, closeSnackbar, useSnackbar } from 'notistack'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { MdClose } from 'react-icons/md'
 import { useLocation, useSearch } from 'wouter'
 import { ROUTES } from '../ROUTES'
@@ -24,6 +24,7 @@ const useAutoLoadMapFile = () => {
   const toggleIsPdfOpen = useBoundStore((s) => s.toggleIsPdfOpen)
   const { enqueueSnackbar } = useSnackbar()
   const searchString = useSearch()
+  const initialized = useRef(false)
 
   const [, navigate] = useLocation()
 
@@ -46,6 +47,8 @@ const useAutoLoadMapFile = () => {
   // USE EFFECT: automatically load up map from URL, OR from file
   // biome-ignore lint/correctness/useExhaustiveDependencies: only run on-load
   useEffect(() => {
+    if (initialized.current) return
+    initialized.current = true
     // Map might be loaded from local storage already
     const { m: urlMapString, v: viewModeParam } =
       getMapShareUrlParams(searchString)
@@ -189,6 +192,7 @@ const useAutoLoadMapFile = () => {
           jsonMap.hexMap.name = fileName
         }
         loadMapWithoutUndo(jsonMap)
+        warnAboutLoadedMap(enqueueSnackbar, jsonMap)
         enqueueSnackbar({
           message: 'WELCOME!',
           variant: 'success',

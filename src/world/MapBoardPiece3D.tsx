@@ -95,6 +95,7 @@ import {
 
 type MapBoardPiece3DProps = {
   bp: BoardPiece
+  isUnsupported?: boolean
   onPointerUpPaintPiece: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
 }
 
@@ -106,9 +107,7 @@ type MapBoardPiece3DProps = {
  */
 export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
   const { uid, pieceCoords, altitude } = props.bp
-  const isUnsupported = useBoundStore((s) =>
-    s.unsupportedPieceUIDs.includes(uid),
-  )
+  const isUnsupported = props.isUnsupported ?? false
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const rotationPivot = useBoundStore((s) => s.rotationPivot)
@@ -181,14 +180,17 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
       onPointerMove={onPointerMove}
     >
       <MapBoardPiece3DModel {...props} />
-      {isUnsupported && altitude + 1 <= viewingLevel && (
-        <PlacementFootprint
-          status="ok"
-          unsupported
-          footprintHexes={[]}
-          hoveredHex={{ ...pieceCoords, altitude }}
-        />
-      )}
+      {isUnsupported &&
+        !isSolidTerrainHex(piecesSoFar[props.bp.inventoryID]?.terrain) &&
+        !isFluidTerrainHex(piecesSoFar[props.bp.inventoryID]?.terrain) &&
+        altitude + 1 <= viewingLevel && (
+          <PlacementFootprint
+            status="ok"
+            unsupported
+            footprintHexes={[]}
+            hoveredHex={{ ...pieceCoords, altitude }}
+          />
+        )}
       {isPivot && isVisible && isPivotVisible && (
         <mesh
           position={[
