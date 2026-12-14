@@ -10,6 +10,8 @@ export type E2ESnapshot = {
   mapOriginQ: number
   mapOriginR: number
   conflictedPieceCount: number
+  /** The derived amber (unsupported) set, in board order. Read-only. */
+  unsupportedPieceUIDs: string[]
   pieceCount: number
   objectiveMarkerCount: number
   objectiveMarkerDraft: {

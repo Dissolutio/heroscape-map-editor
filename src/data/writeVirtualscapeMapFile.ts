@@ -137,16 +137,14 @@ export function writeVirtualscapeMap(
     }
   }
   const boardHexes = rebuildBoardStateFromPieces(boardPieces).boardHexes
+  const isMarvelRuin = (inventoryID: string) =>
+    inventoryID === Pieces.marvel ||
+    inventoryID === Pieces.marvelBroken ||
+    inventoryID === Pieces.marvelNoUpper ||
+    inventoryID === Pieces.marvelNoUpperBroken
   const marvelBaseUIDs = new Set<string>()
   for (const piece of boardPieces) {
-    if (
-      piece.inventoryID !== Pieces.marvel &&
-      piece.inventoryID !== Pieces.marvelBroken &&
-      piece.inventoryID !== Pieces.marvelNoUpper &&
-      piece.inventoryID !== Pieces.marvelNoUpperBroken
-    ) {
-      continue
-    }
+    if (!isMarvelRuin(piece.inventoryID)) continue
     for (const uid of getSeatedGroupUIDs(piece.uid, boardHexes, boardPieces)) {
       if (uid !== piece.uid) marvelBaseUIDs.add(uid)
     }
@@ -188,10 +186,14 @@ export function writeVirtualscapeMap(
         )
       : false
     const rotation = getExportRotation(piece)
+    // Virtualscape draws a Marvel Ruin's base itself and records the ruin at
+    // its base's level, one below the Hexoscape ruin (see buildupMap.ts).
     const altitude =
       piece.inventoryID === Pieces.ropeLadder
         ? getVirtualscapeRopeLadderAltitude(piece.altitude)
-        : piece.altitude + (isPillar || hasPillarAtCoords ? 1 : 0)
+        : isMarvelRuin(piece.inventoryID)
+          ? piece.altitude - 1
+          : piece.altitude + (isPillar || hasPillarAtCoords ? 1 : 0)
     tiles.push(createTile(metadata, piece, { rotation, altitude }))
 
     if (isPillar) {

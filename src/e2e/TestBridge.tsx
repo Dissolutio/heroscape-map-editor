@@ -395,6 +395,7 @@ function TestBridgeInner() {
           mapOriginQ: s.hexMap.originQ ?? 0,
           mapOriginR: s.hexMap.originR ?? 0,
           conflictedPieceCount: s.conflictedPieceUIDs.length,
+          unsupportedPieceUIDs: [...s.unsupportedPieceUIDs],
           pieceCount: s.boardPieces.length,
           objectiveMarkerCount: s.hexMap.objectiveMarkers?.length ?? 0,
           objectiveMarkerDraft: {

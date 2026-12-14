@@ -1,0 +1,69 @@
+import {
+  clickHex,
+  clickPiece,
+  expect,
+  findPieceUid,
+  mapUrl,
+  setPen,
+  test,
+  waitForAppReady,
+} from './fixtures'
+
+/**
+ * Deleting the tile under a stack turns the tile on top amber
+ * (unsupported), and undo clears it. The bottom is a 3-hex tile so its
+ * origin stays uncovered and clickable; the top goes on another of its
+ * hexes.
+ */
+const hexMap = {
+  id: 'unsupported-land',
+  name: 'Unsupported Land',
+  author: '',
+  version: 1,
+  shape: 'rectangle',
+  width: 8,
+  length: 8,
+}
+
+// g3 at (2, 2), rotation 0, covers (2, 2), (3, 2) and (2, 3).
+const BOTTOM_ID = '0~2~2~0~g3'
+const TOP_AT = { q: 3, r: 2 }
+
+const snapshot = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => window.__TEST__?.snapshot())
+
+test('deleting the tile under a tile flags the top one, and undo clears it', async ({
+  page,
+}) => {
+  await page.goto(mapUrl(hexMap, [BOTTOM_ID]))
+  await waitForAppReady(page)
+  const bottom = await findPieceUid(page, { inventoryID: 'g3', q: 2, r: 2 })
+
+  // Place a tile on the tile with the real pen.
+  await setPen(page, 'g', 1)
+  await clickHex(page, { ...TOP_AT, altitude: 1 })
+  await expect.poll(async () => (await snapshot(page))?.pieceCount).toBe(2)
+  const top = await findPieceUid(page, { inventoryID: 'g1', ...TOP_AT })
+  const placed = await page.evaluate(() => window.__TEST__?.listPieces())
+  expect(placed?.find((piece) => piece.uid === top)?.altitude).toBe(1)
+  expect((await snapshot(page))?.unsupportedPieceUIDs).toEqual([])
+
+  // Select the bottom tile and delete it through the UI.
+  await setPen(page, 'select', 1)
+  await clickPiece(page, bottom)
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual([bottom])
+  await page.getByRole('button', { name: /delete piece/i }).click()
+  await expect.poll(async () => (await snapshot(page))?.pieceCount).toBe(1)
+  await expect
+    .poll(async () => (await snapshot(page))?.unsupportedPieceUIDs)
+    .toEqual([top])
+
+  // Undo brings the bottom back and clears the flag.
+  await page.keyboard.press('Control+z')
+  await expect.poll(async () => (await snapshot(page))?.pieceCount).toBe(2)
+  await expect
+    .poll(async () => (await snapshot(page))?.unsupportedPieceUIDs)
+    .toEqual([])
+})

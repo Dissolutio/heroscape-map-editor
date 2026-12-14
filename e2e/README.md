@@ -100,7 +100,7 @@ The canvas is invisible to accessibility snapshots, so read state in text:
   tree): map name, piece count, level, pen mode, how many pieces are selected.
 - `window.__TEST__.snapshot()`: the same, structured (`mapId`, `mapWidth`,
   `mapLength`, `pieceCount`, `hexCount`, `viewingLevel`, `penMode`, `selectedPieceIDs`,
-  `penPieceID`,
+  `penPieceID`, `unsupportedPieceUIDs` (the derived amber set, read-only),
   `marroHiveMaterials` (rendered hive UIDs, material types, and whether each
   material has a base-color map), `evergreenTreeMaterials` (rendered tree UIDs,
   part names, material types, and base-color map state), `marvelRuinMaterials`
@@ -247,6 +247,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Group rotation around a clicked footprint hex                                                                                                                                                                                        | `e2e/group-rotate-pivot.spec.ts`                                                    |
 | Single-piece rotation around a clicked footprint hex                                                                                                                                                                                 | `e2e/single-rotate-pivot.spec.ts`                                                   |
 | Deleting unrelated water beside a permissively overlapped Ship Wall and reloading its share link                                                                                                                                     | `e2e/conflicted-delete.spec.ts`                                                     |
+| Deleting the tile under a tile flags the top tile unsupported, and undo clears it                                                                                                                                                    | `e2e/unsupported-land.spec.ts`                                                      |
 | Copying an oversized map as a reduced share link without changing the editor map                                                                                                                                                     | `e2e/share-url-fallback.spec.ts`                                                    |
 | Ship Wall symbols remain in the 2D view after a water tile takes their origin hex                                                                                                                                                    | `e2e/origin-symbol-overlap.spec.ts`                                                 |
 | Empty-hex deselection, pen placement, and camera-drag selection safety                                                                                                                                                               | `e2e/empty-hex-selection.spec.ts`                                                   |

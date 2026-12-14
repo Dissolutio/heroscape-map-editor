@@ -257,7 +257,7 @@ describe('Virtualscape binary import', () => {
           rotation: 0,
           posX: 2,
           posY: 2,
-          posZ: inventoryID === Pieces.concrete6 ? 0 : 1,
+          posZ: 0,
         },
       ])
       expect(
@@ -274,6 +274,69 @@ describe('Virtualscape binary import', () => {
         ).toBe(true)
       }
     }
+  })
+
+  describe('Marvel Ruin levels', () => {
+    // Virtualscape draws a Marvel Ruin's base itself and records the ruin at
+    // its base's level. Hexoscape adds a Concrete-6 there, ruin one level up.
+    const marvelCodes = [11006, 11007, 11008, 11009] as const
+    const grassCode = Number(virtualscapePieceCodesByID[Pieces.grass1])
+    const levels = (
+      loaded: Awaited<ReturnType<typeof importVirtualscapeTiles>>,
+    ) =>
+      loaded.boardPieces
+        .filter(({ inventoryID }) => inventoryID !== Pieces.grass1)
+        .map(({ inventoryID, altitude }) => ({ inventoryID, altitude }))
+        .sort((a, b) => a.altitude - b.altitude)
+
+    it.each(marvelCodes)(
+      'a %i on the table (posZ 0) imports as Concrete-6 at 0 and the ruin at 1, all supported',
+      async (code) => {
+        const loaded = await importVirtualscapeTiles([
+          { type: code, rotation: 0, posX: 4, posY: 4, posZ: 0 },
+        ])
+        expect(loaded.droppedPieces).toEqual([])
+        expect(levels(loaded)).toEqual([
+          { inventoryID: Pieces.concrete6, altitude: 0 },
+          { inventoryID: pieceCodes[String(code)], altitude: 1 },
+        ])
+        expect(getUnsupportedPieceUIDs(loaded)).toEqual([])
+        expect(
+          rebuildBoardStateFromPieces(loaded.boardPieces).conflictedPieceUIDs,
+        ).toEqual([])
+      },
+    )
+
+    it.each(marvelCodes)(
+      'a %i on level-2 land (posZ 2) sits on the land, all supported',
+      async (code) => {
+        // Two layers of grass under the whole area: surfaces at level 2.
+        const land = Array.from({ length: 10 }, (_, x) =>
+          Array.from({ length: 10 }, (_, y) =>
+            [0, 1].map((posZ) => ({
+              type: grassCode,
+              rotation: 0,
+              posX: x,
+              posY: y,
+              posZ,
+            })),
+          ),
+        ).flat(2)
+        const loaded = await importVirtualscapeTiles([
+          ...land,
+          { type: code, rotation: 0, posX: 4, posY: 4, posZ: 2 },
+        ])
+        expect(loaded.droppedPieces).toEqual([])
+        expect(levels(loaded)).toEqual([
+          { inventoryID: Pieces.concrete6, altitude: 2 },
+          { inventoryID: pieceCodes[String(code)], altitude: 3 },
+        ])
+        expect(getUnsupportedPieceUIDs(loaded)).toEqual([])
+        expect(
+          rebuildBoardStateFromPieces(loaded.boardPieces).conflictedPieceUIDs,
+        ).toEqual([])
+      },
+    )
   })
 
   it('imports the complete Virtualscape tile catalogue with an exact drop list', async () => {

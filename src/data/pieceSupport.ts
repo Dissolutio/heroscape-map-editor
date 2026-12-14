@@ -16,13 +16,16 @@ import {
 import { genBoardHexID } from '../utils/map-utils'
 import { piecesSoFar } from './pieces'
 import getPieceTemplateCoords from './rotationTransforms'
-import { getMissingLaurAddonPorts } from './laurAddonSupport'
+import {
+  type PillarPortIndex,
+  getMissingLaurAddonPorts,
+} from './laurAddonSupport'
 import {
   getPortPieceRotations,
   isPortAddonPieceID,
   isPortPillarID,
 } from './portPieces'
-import { getShipDeckHexIDs } from './shipDeck'
+import { type ShipDeckIndex, buildShipDeckIndex } from './shipDeck'
 import { evaluateShipWallSupport } from './shipWallSupport'
 import { verticalSupportTemplates } from './vertical-obstruction-templates'
 import { getSupportingLaurPillar, isLaurPillarID } from './laurPillarStacking'
@@ -75,6 +78,23 @@ export type PieceSupportBoard = {
   boardPieces: BoardPieces
 }
 
+/**
+ * Optional inputs for the derived (amber) pass. Placement never passes them,
+ * and without them every result is exactly what strict placement sees.
+ */
+export type PieceSupportOptions = {
+  /**
+   * Cascade: whether the piece with this UID can hold others up. Only solid
+   * and fluid land use it, for the solid, castle-base, fluid and ship-deck
+   * hexes under them; the table always counts. Omit it for no cascade.
+   */
+  isSupportedProvider?: (uid: string) => boolean
+  /** Prebuilt once per board; built here when omitted. */
+  shipDeckIndex?: ShipDeckIndex
+  /** Prebuilt once per board; built here when omitted. */
+  pillarPortIndex?: PillarPortIndex
+}
+
 const ALL_ROTATIONS = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5] as const
 
 const isAllowedRotation = (
@@ -118,7 +138,9 @@ const isCastlePieceTerrain = (hex: BoardHex | undefined) =>
 export function getPieceSupport(
   board: PieceSupportBoard,
   candidate: PieceSupportCandidate,
+  options: PieceSupportOptions = {},
 ): PieceSupport {
+  const { isSupportedProvider } = options
   const piece = piecesSoFar[candidate.inventoryID]
   if (!piece || piece.id !== candidate.inventoryID) {
     return {
@@ -157,31 +179,32 @@ export function getPieceSupport(
         genBoardHexID({ ...coords, altitude: candidate.altitude })
       ],
   )
-  const isPlacingOnTable = underHexes.every(
-    (hex) => hex?.terrain === HexTerrain.empty,
-  )
-  const isSolidUnderAtLeastOne = underHexes.some(
-    (hex) =>
-      isSolidTerrainHex(hex?.terrain ?? '') ||
-      isCastlePiece(hex?.pieceID, PiecePrefixes.castleBase),
-  )
-  const isSolidUnderAll = underHexes.every((hex) =>
-    isSolidTerrainHex(hex?.terrain ?? ''),
-  )
-  const isLandUnderAll = underHexes.every(
-    (hex) =>
-      isSolidTerrainHex(hex?.terrain ?? '') ||
-      isFluidTerrainHex(hex?.terrain ?? ''),
-  )
-  const isEmptyUnderAll = underHexes.every(
-    (hex) => hex?.terrain === HexTerrain.empty,
-  )
+  // Computed on demand: most branches need only one or two of these.
+  const isPlacingOnTable = () =>
+    underHexes.every((hex) => hex?.terrain === HexTerrain.empty)
+  const isSolidUnderAtLeastOne = () =>
+    underHexes.some(
+      (hex) =>
+        isSolidTerrainHex(hex?.terrain ?? '') ||
+        isCastlePiece(hex?.pieceID, PiecePrefixes.castleBase),
+    )
+  const isSolidUnderAll = () =>
+    underHexes.every((hex) => isSolidTerrainHex(hex?.terrain ?? ''))
+  const isLandUnderAll = () =>
+    underHexes.every(
+      (hex) =>
+        isSolidTerrainHex(hex?.terrain ?? '') ||
+        isFluidTerrainHex(hex?.terrain ?? ''),
+    )
+  const isEmptyUnderAll = () =>
+    underHexes.every((hex) => hex?.terrain === HexTerrain.empty)
 
   if (isPortAddonPieceID(candidate.inventoryID)) {
-    const missingPorts = getMissingLaurAddonPorts(board, {
-      ...candidate,
-      uid: '',
-    })
+    const missingPorts = getMissingLaurAddonPorts(
+      board,
+      { ...candidate, uid: '' },
+      options.pillarPortIndex,
+    )
     if (missingPorts?.length === 0) return { supported: true }
     return {
       supported: false,
@@ -240,7 +263,7 @@ export function getPieceSupport(
   }
 
   if (isCastlePiece(candidate.inventoryID, PiecePrefixes.castleBase)) {
-    return isPlacingOnTable || isSolidUnderAtLeastOne
+    return isPlacingOnTable() || isSolidUnderAtLeastOne()
       ? { supported: true }
       : unsupportedAt(
           candidate,
@@ -263,7 +286,7 @@ export function getPieceSupport(
     const hasSolidOuterSupport = underHexes.every(
       (hex, index) => index === 1 || isSolidTerrainHex(hex?.terrain ?? ''),
     )
-    return hasSolidOuterSupport || isEmptyUnderAll
+    return hasSolidOuterSupport || isEmptyUnderAll()
       ? { supported: true }
       : unsupportedAt(
           candidate,
@@ -272,7 +295,7 @@ export function getPieceSupport(
             footprintCoords,
             underHexes,
             (hex, index) =>
-              isEmptyUnderAll ||
+              isEmptyUnderAll() ||
               (index !== 1 && isSolidTerrainHex(hex?.terrain ?? '')),
           ),
         )
@@ -280,7 +303,7 @@ export function getPieceSupport(
 
   if (isCastlePiece(candidate.inventoryID, PiecePrefixes.castleWall)) {
     const isCastleUnderAll = underHexes.every(isCastlePieceTerrain)
-    return isSolidUnderAll || isEmptyUnderAll || isCastleUnderAll
+    return isSolidUnderAll() || isEmptyUnderAll() || isCastleUnderAll
       ? { supported: true }
       : unsupportedAt(
           candidate,
@@ -309,7 +332,7 @@ export function getPieceSupport(
         hex?.terrain === HexTerrain.ladder &&
         hex.isVerticalClearanceHex === true,
     )
-    return isPlacingOnTable || isLandUnderAll || isLadderAuxiliaryUnderAll
+    return isPlacingOnTable() || isLandUnderAll() || isLadderAuxiliaryUnderAll
       ? { supported: true }
       : unsupportedAt(
           candidate,
@@ -328,20 +351,33 @@ export function getPieceSupport(
   }
 
   if (isSolidTerrainHex(piece.terrain) || isFluidTerrainHex(piece.terrain)) {
-    const shipDeckHexIDs = getShipDeckHexIDs(board.boardPieces)
-    const underHexIDs = footprintCoords.map((coords) =>
-      genBoardHexID({ ...coords, altitude: candidate.altitude }),
-    )
-    const isShipDeckUnderAtLeastOne = underHexIDs.some((id) =>
-      shipDeckHexIDs.has(id),
-    )
-    const isFluidUnderAtLeastOne = underHexes.some((hex) =>
-      isFluidTerrainHex(hex?.terrain ?? ''),
-    )
+    const shipDeckIndex =
+      options.shipDeckIndex ?? buildShipDeckIndex(board.boardPieces)
+    // Without a provider check (placement), every piece's hex counts.
+    const holds = (hex: BoardHex | undefined) =>
+      !isSupportedProvider || isSupportedProvider(hex?.boardPieceUID ?? '')
+    const isDeckAt = (index: number) => {
+      if (shipDeckIndex.size === 0) return false
+      const ships = shipDeckIndex.get(
+        genBoardHexID({
+          ...footprintCoords[index],
+          altitude: candidate.altitude,
+        }),
+      )
+      if (!ships) return false
+      return !isSupportedProvider || ships.some(isSupportedProvider)
+    }
+    const isSolidContact = (hex: BoardHex | undefined) =>
+      (isSolidTerrainHex(hex?.terrain ?? '') ||
+        isCastlePiece(hex?.pieceID, PiecePrefixes.castleBase)) &&
+      holds(hex)
+    const isFluidContact = (hex: BoardHex | undefined) =>
+      isFluidTerrainHex(hex?.terrain ?? '') && holds(hex)
+    const isFluidUnderAtLeastOne = underHexes.some(isFluidContact)
     const isSupported =
-      isPlacingOnTable ||
-      isSolidUnderAtLeastOne ||
-      isShipDeckUnderAtLeastOne ||
+      isPlacingOnTable() ||
+      underHexes.some(isSolidContact) ||
+      footprintCoords.some((_, index) => isDeckAt(index)) ||
       (isFluidTerrainHex(piece.terrain) && isFluidUnderAtLeastOne) ||
       (isSolidTerrainHex(piece.terrain) &&
         isFluidUnderAtLeastOne &&
@@ -355,17 +391,11 @@ export function getPieceSupport(
         underHexes,
         (hex, index) =>
           hex?.terrain === HexTerrain.empty ||
-          isSolidTerrainHex(hex?.terrain ?? '') ||
-          shipDeckHexIDs.has(
-            genBoardHexID({
-              ...footprintCoords[index],
-              altitude: candidate.altitude,
-            }),
-          ) ||
-          (isFluidTerrainHex(piece.terrain) &&
-            isFluidTerrainHex(hex?.terrain ?? '')) ||
+          (isSolidTerrainHex(hex?.terrain ?? '') && holds(hex)) ||
+          isDeckAt(index) ||
+          (isFluidTerrainHex(piece.terrain) && isFluidContact(hex)) ||
           (isSolidTerrainHex(piece.terrain) &&
-            isFluidTerrainHex(hex?.terrain ?? '') &&
+            isFluidContact(hex) &&
             !isWholeLevelAltitude(candidate.altitude)),
       ),
     )
@@ -376,15 +406,15 @@ export function getPieceSupport(
       piece.terrain === HexTerrain.glyphPower ||
       piece.terrain === HexTerrain.glyphTreasure
     const isObstacleSupported =
-      isSolidUnderAll ||
+      isSolidUnderAll() ||
       isShipPieceID(candidate.inventoryID) ||
       ((isPortPillarID(candidate.inventoryID) ||
         candidate.inventoryID === Pieces.cannon ||
         isGlyph) &&
-        isLandUnderAll) ||
+        isLandUnderAll()) ||
       (isBridgingObstaclePieceID(candidate.inventoryID) &&
-        isSolidUnderAtLeastOne) ||
-      (isPlacingOnTable && !isGlyph)
+        isSolidUnderAtLeastOne()) ||
+      (isPlacingOnTable() && !isGlyph)
     const isLaurPillarStack =
       isLaurPillarID(candidate.inventoryID) &&
       Boolean(
@@ -414,7 +444,7 @@ export function getPieceSupport(
               (isBridgingObstaclePieceID(candidate.inventoryID) &&
                 (isSolidTerrainHex(hex?.terrain ?? '') ||
                   isCastlePiece(hex?.pieceID, PiecePrefixes.castleBase))) ||
-              (isPlacingOnTable && !isGlyph),
+              (isPlacingOnTable() && !isGlyph),
           ),
         )
   }
