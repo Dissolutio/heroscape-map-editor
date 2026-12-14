@@ -126,7 +126,8 @@ The owner accepted every recommended default in section 3. In short:
   [`attachedPieceSupport.ts`](../src/data/attachedPieceSupport.ts): land
   (solid, fluid, wall walk; not castle wall or base) holds a rope ladder at
   its own hex, a battlement at the hex in its rotation direction, a ladder
-  stack at any one ladder's facing hex, and a road wall only at all five
+  stack (same hex, same rotation, touching levels) at any one ladder's facing
+  hex, and a road wall only at all five
   hexes along its side.
 - **Q11:** Ship Wall keeps its four interlocks; Ship Bow stays self-supporting
   at any altitude.

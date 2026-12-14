@@ -67,16 +67,17 @@ const ATTACHED_PIECE_IDS: ReadonlySet<string> = new Set([
 export const isAttachedPieceID = (inventoryID: string): boolean =>
   ATTACHED_PIECE_IDS.has(inventoryID)
 
-/** Ladders by column, then by saved altitude. */
+/** Ladders by hex and facing, then by saved altitude. */
 export type LadderIndex = Map<string, Map<number, BoardPiece[]>>
 
-const columnKey = ({ q, r }: CubeCoordinate) => `${q}~${r}`
+const ladderKey = ({ pieceCoords, rotation }: PieceSupportCandidate) =>
+  `${pieceCoords.q}~${pieceCoords.r}~${rotation % 6}`
 
 export function buildLadderIndex(boardPieces: BoardPieces): LadderIndex {
   const index: LadderIndex = new Map()
   for (const piece of boardPieces) {
     if (piece.inventoryID !== Pieces.ladder) continue
-    const key = columnKey(piece.pieceCoords)
+    const key = ladderKey(piece)
     const column = index.get(key) ?? new Map<number, BoardPiece[]>()
     index.set(key, column)
     const level = column.get(piece.altitude)
@@ -115,14 +116,15 @@ function getLadderInterlocks(ladder: PieceSupportCandidate): SupportLevelHex[] {
 }
 
 /**
- * The ladder and every ladder stacked directly below or above it, lowest
- * first. Stacking goes by hex and altitude only; rotation does not matter.
+ * The ladder and every ladder stacked below or above it, lowest first. Ladders
+ * stack only when they face the same way (John, 2026-12-14): same hex, same
+ * rotation, on touching levels. One that faces another way ends the stack.
  */
 function getLadderStack(
   ladder: PieceSupportCandidate,
   index: LadderIndex,
 ): PieceSupportCandidate[] {
-  const column = index.get(columnKey(ladder.pieceCoords))
+  const column = index.get(ladderKey(ladder))
   const stack: PieceSupportCandidate[] = [ladder]
   for (const step of [-LADDER_LEVELS, LADDER_LEVELS]) {
     let altitude = ladder.altitude + step

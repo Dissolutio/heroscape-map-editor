@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 import {
   clickPiece,
+  dragPiece,
   dragPieceToPiece,
   expect,
   findPieceUid,
@@ -104,4 +105,34 @@ test('dragging the top ladder to another stack moves only it and undo restores t
     s: -4,
   })
   expect((await piece(page, targetLadder))?.altitude).toBe(1)
+})
+
+test('an amber ladder can be clicked and dragged, and stays selected', async ({
+  page,
+}) => {
+  await page.goto(LADDER_URL)
+  await waitForAppReady(page)
+  const ladder = await findPieceUid(page, {
+    inventoryID: 'ld',
+    q: 4,
+    r: 3,
+    altitude: 1,
+  })
+  // It stands on grass with no land beside it, so nothing holds it.
+  expect((await snapshot(page))?.unsupportedPieceUIDs).toContain(ladder)
+
+  await clickPiece(page, ladder)
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual([ladder])
+
+  const undos = await undoCount(page)
+  await dragPiece(page, ladder, { q: 3, r: 5, altitude: 0 })
+  await expect
+    .poll(async () => (await piece(page, ladder))?.pieceCoords)
+    .toEqual({ q: 3, r: 5, s: -8 })
+  expect((await piece(page, ladder))?.altitude).toBe(0)
+  expect((await snapshot(page))?.selectedPieceIDs).toEqual([ladder])
+  expect((await snapshot(page))?.unsupportedPieceUIDs).toContain(ladder)
+  expect(await undoCount(page)).toBe(undos + 1)
 })

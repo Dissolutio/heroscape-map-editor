@@ -171,15 +171,44 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
     }
   }
   return (
-    <group
-      userData={{
-        boardPieceUID: uid,
-        inventoryID: props.bp.inventoryID,
-      }}
-      onPointerDown={(e: ThreeEvent<PointerEvent>) => pressPieceForDrag(e, uid)}
-      onPointerMove={onPointerMove}
-    >
-      <MapBoardPiece3DModel {...props} />
+    <>
+      <group
+        userData={{
+          boardPieceUID: uid,
+          inventoryID: props.bp.inventoryID,
+        }}
+        onPointerDown={(e: ThreeEvent<PointerEvent>) =>
+          pressPieceForDrag(e, uid)
+        }
+        onPointerMove={onPointerMove}
+      >
+        <MapBoardPiece3DModel {...props} />
+        {isPivot && isVisible && isPivotVisible && (
+          <mesh
+            position={[
+              x,
+              y - HEXGRID_HEX_HEIGHT + HEXGRID_HEXCAP_HEIGHT + 0.03,
+              z,
+            ]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            raycast={() => null}
+            renderOrder={ROTATION_PIVOT_MARKER_RENDER_ORDER}
+          >
+            <ringGeometry
+              args={[
+                HEXGRID_HEX_RADIUS * 0.72,
+                HEXGRID_HEX_RADIUS * 0.82,
+                6,
+                1,
+                Math.PI / 6,
+              ]}
+            />
+            <meshBasicMaterial {...ROTATION_PIVOT_MARKER_MATERIAL} />
+          </mesh>
+        )}
+      </group>
+      {/* Outside the piece's group: anything that measures the group (the e2e
+          screenPosOfPiece hook) must get the model's bounds, not the marker's. */}
       {isUnsupported &&
         !isSolidTerrainHex(piecesSoFar[props.bp.inventoryID]?.terrain) &&
         !isFluidTerrainHex(piecesSoFar[props.bp.inventoryID]?.terrain) &&
@@ -191,30 +220,7 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
             hoveredHex={{ ...pieceCoords, altitude }}
           />
         )}
-      {isPivot && isVisible && isPivotVisible && (
-        <mesh
-          position={[
-            x,
-            y - HEXGRID_HEX_HEIGHT + HEXGRID_HEXCAP_HEIGHT + 0.03,
-            z,
-          ]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          raycast={() => null}
-          renderOrder={ROTATION_PIVOT_MARKER_RENDER_ORDER}
-        >
-          <ringGeometry
-            args={[
-              HEXGRID_HEX_RADIUS * 0.72,
-              HEXGRID_HEX_RADIUS * 0.82,
-              6,
-              1,
-              Math.PI / 6,
-            ]}
-          />
-          <meshBasicMaterial {...ROTATION_PIVOT_MARKER_MATERIAL} />
-        </mesh>
-      )}
-    </group>
+    </>
   )
 }
 

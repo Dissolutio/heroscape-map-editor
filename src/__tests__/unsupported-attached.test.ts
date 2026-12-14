@@ -7,7 +7,8 @@
  * - Rope ladder: land at its own hex, at its first level.
  * - Battlement: land at the hex in its rotation direction.
  * - Ladder: land in its rotation direction at either of its two levels; one
- *   anchored ladder holds the whole stack.
+ *   anchored ladder holds the whole stack. Only ladders that face the same way
+ *   stack (2026-12-14).
  * - Road wall: land at all 5 hexes along its side.
  * - Land is solid, fluid and wall walk; not castle wall, not castle base.
  * - Holding onto amber land does not count.
@@ -360,6 +361,50 @@ describe('ladder', () => {
     expect(
       amberOf(without(pieces, 'land-1', 'land-2', 'land-3', 'land-4')),
     ).toEqual(['land-5', ...all])
+  })
+
+  it.each([
+    ['bottom', 0, 2],
+    ['top', 2, 0],
+  ])(
+    'touching ladders that face different ways do not stack: only the %s one is held',
+    (_, heldAltitude, looseAltitude) => {
+      const anchor = column('land', toward(C, 0), heldAltitude + 1)
+      const pair = (looseRotation: number) => [
+        ...anchor,
+        ladder('held', heldAltitude, 0),
+        ladder('loose', looseAltitude, looseRotation),
+      ]
+      expect(amberOf(pair(0))).toEqual([])
+      for (const rotation of [1, 2, 3, 4, 5]) {
+        expect(amberOf(pair(rotation))).toEqual(['loose'])
+        // Its own interlock is enough.
+        expect(
+          amberOf([
+            ...pair(rotation),
+            ...column('own', toward(C, rotation), looseAltitude + 1),
+          ]),
+        ).toEqual([])
+      }
+      expect(reasonOf(pair(2), 'loose')).toEqual({
+        code: 'ladderStackNotAnchored',
+        inventoryID: Pieces.ladder,
+        hexes: [1, 2].map((level) => ({
+          ...toward(C, 2),
+          altitude: looseAltitude + level,
+        })),
+      })
+    },
+  )
+
+  it('a ladder facing another way splits the stack around it', () => {
+    const pieces = [
+      ...column('land', toward(C, 0), 1),
+      ladder('low', 0),
+      ladder('mid', 2, 3),
+      ladder('top', 4),
+    ]
+    expect(amberOf(pieces)).toEqual(['mid', 'top'])
   })
 
   it('a gap splits a stack', () => {
