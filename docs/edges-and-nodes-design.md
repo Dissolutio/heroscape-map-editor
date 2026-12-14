@@ -180,6 +180,44 @@ remain unmigrated.
    share links before changing formats. **Risk: highest; impacts old maps,
    conflicts, undo/redo, and URL compatibility.**
 
+## Blocked hexes of the attached pieces
+
+Ladders, rope ladders, battlements and road walls hang on land beside them and
+block land over different levels in different hexes. They declare their own kind
+of cell footprint in `pieceCellDeclarations`
+([`pieceFeatures.ts`](../src/data/hexGrid/pieceFeatures.ts)), `blocked-hexes`.
+The source is the owner's template maps in
+`src/__tests__/fixtures/physical-templates`, checked tile by tile in
+[`attached-blocked-cells.test.ts`](../src/__tests__/attached-blocked-cells.test.ts).
+
+- **One level range per hex.** `footprint` maps a hex cell, relative to the
+  saved hex at rotation 0, to `{ from, to }`. Level 1 is the piece's first
+  level; 0 and below are under it (the rope ladder starts at -4).
+- **Half-level bottom.** `fluidFits: true` raises the bottom of that range half
+  a level. Against these pieces a fluid tile fills only the lower half of its
+  level (`[a - 1, a - 0.5)` for a hex at altitude `a`), so one fluid fits there
+  and a solid, or a second fluid, does not. All other pairs still compare whole
+  levels.
+- **`stackRise`** (ladder: 2). Two of the piece conflict unless they share hex
+  and rotation and are exactly that far apart. Without it, two attached pieces
+  never conflict by this rule.
+- **`stopsAtTable`** (rope ladder). Reaching below the table is a conflict.
+  The table is not a piece, so only the rope ladder is flagged
+  (`getIsBelowTable`, read by `rebuildBoardStateFromPieces`).
+
+`findBlockedHexConflicts` in
+[`pieceCells.ts`](../src/data/hexGrid/pieceCells.ts) compares these cells with
+everything that fills a hex cell: board hexes, and the hex cells of walls, ships,
+pylons and Laur add-ons. It compares hex cells only, not edges or nodes, and
+sits beside `findCellConflicts`, whose rules did not change. `addPiece` calls
+both; strict placement refuses land and an attached piece in each other's way,
+while an obstacle in the way is only a conflict. The ladder still writes its two
+levels into `boardHexes`; its third level, the connectors, exists only as a
+cell. A new piece of this kind needs one declaration and no code.
+
+These pieces still have no edge or node cells, so two of them on the same edge do
+not conflict.
+
 ## Prototype coverage
 
 The existing [`edges-and-nodes.test.ts`](../src/__tests__/edges-and-nodes.test.ts)

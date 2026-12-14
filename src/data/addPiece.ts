@@ -37,7 +37,9 @@ import { isPortAddonPieceID } from './portPieces'
 import { getPieceSupport } from './pieceSupport'
 import { getShipDeckHexIDs } from './shipDeck'
 import {
+  findBlockedHexConflicts,
   findCellConflicts,
+  isBlockedHexesPieceID,
   isEdgeNodePieceID,
   shareEdgeNodeIndex,
 } from './hexGrid/pieceCells'
@@ -875,7 +877,7 @@ export function addPiece({
   if (hasBoardPiece) {
     // The cell rule: pairs that share an edge or node with an edges-and-nodes
     // piece at an overlapping level conflict, like two owners of one hex.
-    for (const conflictUID of findCellConflicts({
+    const cellInput = {
       piece: {
         inventoryID: piece.id,
         pieceCoords: originOfTile,
@@ -888,7 +890,54 @@ export function addPiece({
         .filter((hex) => hex?.boardPieceUID === uid),
       boardHexes,
       boardPieces,
-    })) {
+    }
+    // What attached pieces (ladders, rope ladders, battlements, road walls)
+    // block.
+    const blockedUIDs = findBlockedHexConflicts({
+      ...cellInput,
+      piece: {
+        ...cellInput.piece,
+        // The rotation a VirtualScape ladder or battlement is saved with.
+        rotation:
+          isLadderPieceID || isBattlementPieceID
+            ? ladderBattlementPieceRotation
+            : rotation,
+      },
+    })
+    // Strict placement refuses land and an attached piece in each other's way,
+    // and two ladders that do not plug together. Obstacles only conflict.
+    const isAttached = isBlockedHexesPieceID(piece.id)
+    const isRefused =
+      isPlacingLandTile ||
+      (isAttached &&
+        blockedUIDs.some((blockedUID) => {
+          const id = boardPieces.find(
+            (bp) => bp.uid === blockedUID,
+          )?.inventoryID
+          const terrain = piecesSoFar[id ?? '']?.terrain ?? ''
+          return (
+            isSolidTerrainHex(terrain) ||
+            isFluidTerrainHex(terrain) ||
+            isBlockedHexesPieceID(id)
+          )
+        }))
+    if (!permissive && blockedUIDs.length > 0 && isRefused) {
+      return {
+        newBoardHexes: clone(boardHexes),
+        newBoardPieces: clone(boardPieces),
+        error: {
+          message: isAttached
+            ? `Something is in the way of the ${piece.title.toLowerCase()}`
+            : 'A ladder, battlement or road wall blocks that space',
+        },
+        displacedUIDs: [],
+        surfaceAltitude: newPieceAltitude,
+      }
+    }
+    for (const conflictUID of [
+      ...findCellConflicts(cellInput),
+      ...blockedUIDs,
+    ]) {
       displacedUIDs.add(conflictUID)
     }
     shareEdgeNodeIndex(boardPieces, newBoardPieces, piece.id)

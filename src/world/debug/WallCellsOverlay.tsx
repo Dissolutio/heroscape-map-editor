@@ -12,6 +12,7 @@ import {
   type FilledCell,
   getPieceFootprintCells,
   hasCellFootprint,
+  isBlockedHexesPieceID,
 } from '../../data/hexGrid/pieceCells'
 import useBoundStore from '../../store/store'
 import { HEXGRID_HEX_HEIGHT } from '../../utils/constants'
@@ -19,7 +20,8 @@ import { cubeToPixel } from '../../utils/hex-utils'
 
 /*
  * Debug overlay for `?cells=1` (see src/e2e/isE2E.ts): the cells of every
- * wall (Fortified Wall, Ruins 2/3), Laur add-on and ship (Ship Wall, Ship Bow)
+ * wall (Fortified Wall, Ruins 2/3), Laur add-on, ship (Ship Wall, Ship Bow)
+ * and attached piece (ladder, rope ladder, battlement, road wall)
  * cells at their level ranges, as
  * pieceCells.ts sees them. A thin bar per edge and a thin post per node, each
  * with a bright marker at its top level. Drawn through the models and never
@@ -166,7 +168,8 @@ export default function WallCellsOverlay() {
     () =>
       boardPieces.filter(
         (piece) =>
-          hasCellFootprint(piece.inventoryID) &&
+          (hasCellFootprint(piece.inventoryID) ||
+            isBlockedHexesPieceID(piece.inventoryID)) &&
           piece.altitude + 1 <= viewingLevel,
       ),
     [boardPieces, viewingLevel],

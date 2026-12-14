@@ -163,6 +163,14 @@ export const pieceTopologyDeclarations = {
  *   against an edges-and-nodes piece it fills only its footprint: hex cells,
  *   and the edges and nodes its model reaches (the ships' hulls).
  *
+ * - `blocked-hexes`: the piece hangs on land beside it and blocks whole hexes,
+ *   each over its own levels (see BlockedLevels). It conflicts with any other
+ *   piece that fills one of those hexes at an overlapping level, but not with
+ *   another `blocked-hexes` piece, unless `stackRise` says so. Against one of
+ *   these, a fluid tile fills only the lower half of its level, as it does
+ *   physically. This is in addition to any hexes the piece writes into
+ *   boardHexes (the ladder), which keep the default rules.
+ *
  * For a static footprint, derive its table (scripts/derive-cell-footprints.mjs
  * writes pieceFootprints.ts) and add one entry here. Port pieces derive their
  * cells from portPieces.ts or laurAddonFootprints.ts instead.
@@ -179,6 +187,31 @@ export type PieceCellDeclaration =
     }
   | { fills: 'footprint'; footprint: CellFootprint }
   | { fills: 'laur-addon' }
+  | {
+      fills: 'blocked-hexes'
+      footprint: BlockedHexFootprint
+      /**
+       * Two of this piece conflict when they block the same cell, except when
+       * they plug together: same hex and rotation, one saved exactly this many
+       * levels above the other. Without it, two of them never conflict here.
+       */
+      stackRise?: number
+      /** Reaching below the table is a conflict for this piece. */
+      stopsAtTable?: true
+    }
+
+/**
+ * The levels a `blocked-hexes` piece blocks in one hex, `from`..`to`
+ * inclusive. Level 1 is the piece's own first level, as in ObstructionEntry;
+ * 0 and below are the levels under it. `fluidFits`: the piece's bottom is half
+ * a level up, so a fluid tile fits at level `from` but a solid one does not.
+ */
+export type BlockedLevels = { from: number; to: number; fluidFits?: true }
+
+/** Blocked hexes at rotation 0, relative to the piece's saved coordinates. */
+export type BlockedHexFootprint = Readonly<
+  Partial<Record<HexCellId, BlockedLevels>>
+>
 
 const ORIGIN = { q: 0, r: 0, s: 0 }
 
@@ -232,6 +265,48 @@ function longAddonFootprint(pieceID: string): CellFootprint {
     ...ends.map((end) => [end.featureId, height]),
     [middleEdge, height],
   ])
+}
+
+/**
+ * The attached pieces' blocked hexes (owner's template maps, 2026-12-13; see
+ * src/__tests__/fixtures/physical-templates). O is the saved hex, at
+ * rotation 0, where the piece faces east.
+ */
+const ladderBlocks: BlockedHexFootprint = {
+  // Level 3 is the top connectors, where the next ladder plugs in.
+  'hex:0,0,0': { from: 1, to: 3 },
+}
+const ropeLadderBlocks: BlockedHexFootprint = {
+  // The hook, on top of the land it holds (level 1).
+  'hex:0,0,0': { from: 2, to: 2 },
+  // The ladder, hanging 5 levels below that land's level.
+  'hex:1,0,-1': { from: -4, to: 2, fluidFits: true },
+}
+const battlementBlocks: BlockedHexFootprint = {
+  'hex:0,0,0': { from: 1, to: 5, fluidFits: true },
+  // Over the land it holds (level 1).
+  'hex:1,0,-1': { from: 2, to: 5 },
+}
+/**
+ * Road wall: 4 footprint hexes and one past each end (f), and the 5 land
+ * hexes it interlocks with (i), which it blocks from one level up.
+ *
+ *    f   O   f   f   f   f
+ *      i   i   i   i   i
+ */
+const roadWallBlocks: BlockedHexFootprint = {
+  ...Object.fromEntries(
+    [-1, 0, 1, 2, 3, 4].map((q) => [
+      hexCellId({ q, r: 0, s: -q }),
+      { from: 1, to: 4, fluidFits: true } as const,
+    ]),
+  ),
+  ...Object.fromEntries(
+    [-1, 0, 1, 2, 3].map((q) => [
+      hexCellId({ q, r: 1, s: -q - 1 }),
+      { from: 2, to: 4 },
+    ]),
+  ),
 }
 
 const isGlyphTerrain = (terrain: string) =>
@@ -291,6 +366,18 @@ export const pieceCellDeclarations: Readonly<
     footprint: longAddonFootprint(Pieces.deflectorShield),
     rotationOffset: 0.5,
   },
+  [Pieces.ladder]: {
+    fills: 'blocked-hexes',
+    footprint: ladderBlocks,
+    stackRise: 2,
+  },
+  [Pieces.ropeLadder]: {
+    fills: 'blocked-hexes',
+    footprint: ropeLadderBlocks,
+    stopsAtTable: true,
+  },
+  [Pieces.battlement]: { fills: 'blocked-hexes', footprint: battlementBlocks },
+  [Pieces.roadWall]: { fills: 'blocked-hexes', footprint: roadWallBlocks },
 }
 
 type PieceFeatureInput = {
