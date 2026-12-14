@@ -16,16 +16,18 @@ function SelectValue(
   return <SelectPrimitive.Value data-slot="select-value" {...props} />
 }
 
-function SelectTrigger({
-  className,
-  children,
-  size = 'default',
-  ...props
-}: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
-  size?: 'default' | 'sm'
-}) {
+const SelectTrigger = React.forwardRef<
+  HTMLButtonElement,
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & {
+    size?: 'default' | 'sm'
+  }
+>(function SelectTrigger(
+  { className, children, size = 'default', ...props },
+  ref,
+) {
   return (
     <SelectPrimitive.Trigger
+      ref={ref}
       data-slot="select-trigger"
       className={cn(
         'flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-left outline-none transition-colors hover:border-foreground focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary data-disabled:cursor-default data-disabled:opacity-50 data-popup-open:border-primary',
@@ -40,7 +42,7 @@ function SelectTrigger({
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   )
-}
+})
 
 function SelectContent({
   className,
