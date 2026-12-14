@@ -29,13 +29,22 @@ One bullet per item, 80 characters or less. Same text as the Project doc
 - ❓ Snow trees texture plan (no Virtualscape model)
 - 👤 Laur Ruin 1 redo
 - Link previews: edge function shows the map name from share links
+- Fluid stacks: show the tall-stack warning once, not on every click
+- Castle arch: wall walk pen shows no preview on its 3 top hexes
+- Pen mode selector: give focus back so hotkeys work (prompt ready)
+- Unsupported pieces: how amber looks (marker, readout, load summary, drag)
+- Unsupported pieces: ladders, rope ladders, battlements, road walls
+- Glyphs, objective markers, start zones float up and sink (with a toggle)
+- Rope ladder below level 6: allowed, but a red conflict with the table
+- Ladder column: block one more level above the top ladder (connectors)
+- Road wall on fluid: lower it onto the fluid in 3D only
+- Ship Bow: warn when deck-side land joins land half a level off
 
 ## Upgrades (Dependabot skips these on purpose)
 
 - React 19, @react-three/fiber 9 and drei 10
 - Vite 8 and its React plugin
 - TypeScript 7 (native compiler)
-- MUI 7+ (for X Data Grid 9)
 - Vitest 5
 - three and @types/three, together
 - opentype.js 2 (can't read our Inter font yet)
@@ -51,6 +60,9 @@ One bullet per item, 80 characters or less. Same text as the Project doc
 - Always-visible pen, level and errors
 - Inventory hints in the pen selector
 - Conflict lens (heat map of problem pieces)
+- ❓ Conflict override: let authors accept a conflict (how is it saved?)
+- Tell gameplay-rule problems apart from physical ones (Ship Wall, road wall)
+- Red-conflict recompute: about 8 s per edit on a 5,000-piece board
 - Command palette, help, tutorial, About
 - Homepage: New map, Continue last map, Gallery, Settings (with accounts)
 - Database: accounts, saved maps, short share links, browse by terrain
