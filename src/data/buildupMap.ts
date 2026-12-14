@@ -50,33 +50,45 @@ import { isLaurPillarID } from './laurPillarStacking'
 import { isPortAddonPieceID } from './portPieces'
 import { virtualscapeLaurPillarBaseName } from './pieceCodes'
 
+const isMarvelRuinID = (inventoryID: string) =>
+  inventoryID === Pieces.marvel ||
+  inventoryID === Pieces.marvelBroken ||
+  inventoryID === Pieces.marvelNoUpper ||
+  inventoryID === Pieces.marvelNoUpperBroken
+
+/**
+ * Virtualscape draws a Marvel Ruin's Concrete-6 base itself and records the
+ * ruin at its base's level (on the table, `posZ` 0, like the land beside it).
+ * Hexoscape places a separate Concrete-6 there and the ruin one level up.
+ *
+ * - No Concrete-6 in the ruin's hex with the ruin's rotation: add one at
+ *   `posZ` and put the ruin at `posZ + 1`.
+ * - A hand-placed Concrete-6 there at `posZ` or at `posZ - 1` (preferred in
+ *   that order): keep it and put the ruin directly on top of it.
+ */
 function addMissingMarvelBases(tiles: VirtualScapeTile[]) {
-  const hasConcreteBase = (marvel: VirtualScapeTile) =>
-    tiles.some((tile) => {
-      if (tile.posX !== marvel.posX || tile.posY !== marvel.posY) return false
-      if (tile.posZ !== marvel.posZ - 1 || tile.rotation !== marvel.rotation) {
-        return false
-      }
-      const code = getCodeForVSPersonalTile(tile)
-      const inventoryID = pieceCodes[code] ?? String(code ?? tile.type)
-      return inventoryID === Pieces.concrete6
-    })
+  const inventoryIDOf = (tile: VirtualScapeTile) => {
+    const code = getCodeForVSPersonalTile(tile)
+    return pieceCodes[code] ?? String(code ?? tile.type)
+  }
+  const findConcreteBase = (marvel: VirtualScapeTile, posZ: number) =>
+    tiles.find(
+      (tile) =>
+        tile.posX === marvel.posX &&
+        tile.posY === marvel.posY &&
+        tile.posZ === posZ &&
+        tile.rotation === marvel.rotation &&
+        inventoryIDOf(tile) === Pieces.concrete6,
+    )
 
   return tiles.flatMap((tile) => {
-    const code = getCodeForVSPersonalTile(tile)
-    const inventoryID = pieceCodes[code] ?? String(code ?? tile.type)
-    if (
-      (inventoryID !== Pieces.marvel &&
-        inventoryID !== Pieces.marvelBroken &&
-        inventoryID !== Pieces.marvelNoUpper &&
-        inventoryID !== Pieces.marvelNoUpperBroken) ||
-      hasConcreteBase(tile)
-    ) {
-      return [tile]
-    }
+    if (!isMarvelRuinID(inventoryIDOf(tile))) return [tile]
+    const existingBase =
+      findConcreteBase(tile, tile.posZ) ?? findConcreteBase(tile, tile.posZ - 1)
+    if (existingBase) return [{ ...tile, posZ: existingBase.posZ + 1 }]
     return [
-      { ...tile, type: 21006, virtualscapeName: '', posZ: tile.posZ - 1 },
-      tile,
+      { ...tile, type: 21006, virtualscapeName: '', posZ: tile.posZ },
+      { ...tile, posZ: tile.posZ + 1 },
     ]
   })
 }
