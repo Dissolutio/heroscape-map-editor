@@ -290,6 +290,7 @@ const World = ({
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
+  const unsupportedPieceUIDs = useBoundStore((s) => s.unsupportedPieceUIDs)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const isShowStartZones = useBoundStore((s) => s.isShowStartZones)
   const isShowGlyphs = useBoundStore((s) => s.isShowGlyphs)
@@ -430,6 +431,7 @@ const World = ({
   const selectionMenuContext: SelectionMenuContext = {
     seedPieceIDs: selectionMenuSeedPieceIDs,
     selectedPieceIDs,
+    unsupportedPieceUIDs,
     boardPieces,
     boardHexes,
     viewingLevel,

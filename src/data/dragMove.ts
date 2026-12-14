@@ -3,6 +3,7 @@ import { isGlyphBoardPiece, isStartZoneBoardPiece } from './startZoneVisibility'
 import { HexTerrain, Pieces } from '../types'
 import { isPortAddonPieceID } from './portPieces'
 import { CLICK_DRAG_TOLERANCE_PX, HEXGRID_HEX_RADIUS } from '../utils/constants'
+import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
 import { cubeToPixel } from '../utils/hex-utils'
 import { genBoardHexID } from '../utils/map-utils'
 import { type IgnoredPieceUIDs, toIgnoredPieceUIDSet } from './ignoredPieceUIDs'
@@ -205,6 +206,7 @@ export type DragTarget = {
   resolution: PlacementResolution
   evaluation: PlacementEvaluation
   members: DragTargetMember[]
+  unsupportedPieceUIDs?: string[]
 }
 
 export type DragTargetMember = {
@@ -308,6 +310,7 @@ export function evaluateDragTarget(
     ? 0
     : resolution.altitude - bp.altitude
   const targetMembers: DragTargetMember[] = []
+  let unsupportedPieceUIDs: string[] | undefined
   for (const member of members) {
     const memberPiece =
       member.uid === bp.uid ? piece : piecesSoFar[member.inventoryID]
@@ -401,8 +404,14 @@ export function evaluateDragTarget(
   const hasMovingLadderStack = targetMembers.some((member) =>
     hasMovingLadderSupport(member, targetMembers),
   )
+  const hasMovingSupportedFamily = targetMembers.some(
+    (member) =>
+      isSolidTerrainHex(member.piece.terrain) ||
+      isFluidTerrainHex(member.piece.terrain) ||
+      member.piece.id === Pieces.shipWall,
+  )
   if (
-    (hasLaurWallAddon || hasMovingLadderStack) &&
+    (hasLaurWallAddon || hasMovingLadderStack || hasMovingSupportedFamily) &&
     targetMembers.every(
       (member) =>
         !isPlacementBlocked(member.resolution) &&
@@ -428,16 +437,10 @@ export function evaluateDragTarget(
       ),
     )
     if (simulated) {
+      unsupportedPieceUIDs = simulated.unsupportedPieceUIDs
       for (const member of targetMembers) {
         const conflicted = simulated.conflictedPieceUIDs.includes(member.uid)
-        if (
-          isPortAddonPieceID(member.piece.id) ||
-          member.piece.id === Pieces.shipWall
-        ) {
-          member.unsupported = simulated.unsupportedPieceUIDs.includes(
-            member.uid,
-          )
-        }
+        member.unsupported = simulated.unsupportedPieceUIDs.includes(member.uid)
         if (hasMovingLadderSupport(member, targetMembers)) {
           member.evaluation = {
             ...member.evaluation,
@@ -485,6 +488,7 @@ export function evaluateDragTarget(
     resolution,
     evaluation: combinedEvaluation,
     members: targetMembers,
+    ...(unsupportedPieceUIDs ? { unsupportedPieceUIDs } : {}),
   }
 }
 
@@ -690,6 +694,7 @@ export type DragPreview = {
   previewBp: BoardPiece | null
   /** Per-piece status and ghost data for a multi-selection drag. */
   members?: DragPreviewMember[]
+  unsupportedPieceUIDs?: string[]
 }
 
 export type DragPreviewMember = {
@@ -755,6 +760,9 @@ export function getDragPreview(
         ? {}
         : { edgeIndex: member.edgeIndex }),
     })),
+    ...(target.unsupportedPieceUIDs
+      ? { unsupportedPieceUIDs: target.unsupportedPieceUIDs }
+      : {}),
   }
 }
 

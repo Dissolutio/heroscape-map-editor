@@ -76,6 +76,7 @@ function getConnectionEdgeId(piece: BoardPiece) {
 export type SelectionMenuContext = {
   seedPieceIDs: readonly string[]
   selectedPieceIDs: readonly string[]
+  unsupportedPieceUIDs?: readonly string[]
   boardPieces: readonly BoardPiece[]
   boardHexes: BoardHexes
   viewingLevel: number
@@ -157,6 +158,19 @@ export function getHiddenSelectionPieces(
   return boardPieces.filter(
     (piece) => selectedIDs.has(piece.uid) && !visibleIDs.has(piece.uid),
   )
+}
+
+export function selectUnsupported(ctx: SelectionMenuContext) {
+  const unsupported = new Set(ctx.unsupportedPieceUIDs)
+  return getVisibleSelectionPieces(
+    ctx.boardPieces,
+    ctx.boardHexes,
+    ctx.viewingLevel,
+    ctx.isShowStartZones,
+    ctx.isShowGlyphs,
+  )
+    .filter((piece) => unsupported.has(piece.uid))
+    .map((piece) => piece.uid)
 }
 
 function getVisibleSeeds(ctx: SelectionMenuContext) {
@@ -649,6 +663,16 @@ export const selectionMenuActions: SelectionMenuAction[] = [
       const pieceUID = getUseAsPenPieceUID(ctx)
       if (pieceUID) ctx.pickPieceAsPen(pieceUID)
     },
+  },
+  {
+    id: 'unsupported',
+    label: 'Select unsupported',
+    group: 'global',
+    tooltip: 'Select every visible unsupported piece.',
+    isVisible: (ctx) => ctx.unsupportedPieceUIDs !== undefined,
+    isEnabled: (ctx) => selectUnsupported(ctx).length > 0,
+    disabledReason: () => 'There are no visible unsupported pieces.',
+    run: (ctx) => ctx.setSelectedPieceIDs(selectUnsupported(ctx)),
   },
   {
     id: 'invert',

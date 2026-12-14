@@ -1,5 +1,5 @@
 import { Button, IconButton } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Checkbox, ControlLabel } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogBody,
@@ -40,6 +40,7 @@ interface PieceRow {
   id: string
   pieceName: string
   isConflicted: boolean
+  isUnsupported: boolean
   isLandPiece: boolean
   isSubterrainBuried: boolean
   isBuried: boolean
@@ -81,6 +82,7 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const includeVCContent = useBoundStore((s) => s.includeVCContent)
   const conflictedPieceUIDs = useBoundStore((s) => s.conflictedPieceUIDs)
+  const unsupportedPieceUIDs = useBoundStore((s) => s.unsupportedPieceUIDs)
   const currentDialog = useBoundStore((s) => s.currentDialog)
   const toggleCurrentDialog = useBoundStore((s) => s.toggleCurrentDialog)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
@@ -93,6 +95,8 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
   // Kept in this component (which stays mounted after the first open), so
   // the search, sort and page survive closing the dialog.
   const [quickFilter, setQuickFilter] = useState('')
+  const [conflictedOnly, setConflictedOnly] = useState(false)
+  const [unsupportedOnly, setUnsupportedOnly] = useState(false)
   const [sort, setSort] = useState<GridSort | null>(null)
   const [pageSize, setPageSize] = useState(100)
   const [page, setPage] = useState(0)
@@ -100,6 +104,7 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
     getBoardHexesRectangularMapDimensions(boardHexes)
   const isOpen = currentDialog === DIALOGS.viewPiecesGrid
   const conflictedUIDSet = new Set(conflictedPieceUIDs)
+  const unsupportedUIDSet = new Set(unsupportedPieceUIDs)
 
   const pieceOrderByInventoryID = new Map<string, number>()
 
@@ -204,6 +209,7 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
             id: bp.uid,
             pieceName,
             isConflicted: conflictedUIDSet.has(bp.uid),
+            isUnsupported: unsupportedUIDSet.has(bp.uid),
             isLandPiece,
             ...(checkBuriedStatus(bp) ?? {
               isSubterrainBuried: false,
@@ -264,6 +270,7 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
       boardPieces,
       includeVCContent,
       conflictedUIDSet,
+      unsupportedUIDSet,
       getLandFootprintAtTopAltitude,
       checkBuriedStatus,
       getSurfaceAltitude,
@@ -333,6 +340,25 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
       ),
     },
     {
+      field: 'isUnsupported',
+      headerName: 'Unsupported',
+      description: 'Is this piece unsupported',
+      width: 120,
+      align: 'center',
+      text: (row) => (row.isUnsupported ? 'Yes' : 'No'),
+      renderCell: (row) => (
+        <span
+          className={
+            row.isUnsupported
+              ? 'font-bold text-warning'
+              : 'text-muted-foreground'
+          }
+        >
+          {row.isUnsupported ? 'Yes' : 'No'}
+        </span>
+      ),
+    },
+    {
       field: 'isSubterrainBuried',
       headerName: 'Is Subterrain Buried',
       description:
@@ -398,15 +424,15 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
     .toLowerCase()
     .split(/\s+/)
     .filter(Boolean)
-  const filteredRows = filterWords.length
-    ? rows.filter((row) => {
-        const haystack = columns
-          .map((column) => column.text?.(row) ?? '')
-          .join(' ')
-          .toLowerCase()
-        return filterWords.every((word) => haystack.includes(word))
-      })
-    : rows
+  const filteredRows = rows.filter((row) => {
+    if (conflictedOnly && !row.isConflicted) return false
+    if (unsupportedOnly && !row.isUnsupported) return false
+    const haystack = columns
+      .map((column) => column.text?.(row) ?? '')
+      .join(' ')
+      .toLowerCase()
+    return filterWords.every((word) => haystack.includes(word))
+  })
   const sortColumn = sort
     ? columns.find((column) => column.field === sort.field)
     : undefined
@@ -494,6 +520,30 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-end gap-2 pb-2">
+                <ControlLabel
+                  label="Conflicted only"
+                  control={
+                    <Checkbox
+                      checked={conflictedOnly}
+                      onChange={(event) => {
+                        setConflictedOnly(event.target.checked)
+                        setPage(0)
+                      }}
+                    />
+                  }
+                />
+                <ControlLabel
+                  label="Unsupported only"
+                  control={
+                    <Checkbox
+                      checked={unsupportedOnly}
+                      onChange={(event) => {
+                        setUnsupportedOnly(event.target.checked)
+                        setPage(0)
+                      }}
+                    />
+                  }
+                />
                 <input
                   type="search"
                   data-slot="input"
