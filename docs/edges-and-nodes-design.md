@@ -207,13 +207,13 @@ The source is the owner's template maps in
 
 `findBlockedHexConflicts` in
 [`pieceCells.ts`](../src/data/hexGrid/pieceCells.ts) compares these cells with
-everything that fills a hex cell: board hexes, and the hex cells of walls, ships,
-pylons and Laur add-ons. It compares hex cells only, not edges or nodes, and
-sits beside `findCellConflicts`, whose rules did not change. `addPiece` calls
-both; strict placement refuses land and an attached piece in each other's way,
-while an obstacle in the way is only a conflict. The ladder still writes its two
-levels into `boardHexes`; its third level, the connectors, exists only as a
-cell. A new piece of this kind needs one declaration and no code.
+**land only** (solid, fluid, wall walk). Obstacles, glyphs, castle pieces, ships
+and walls conflict with these four pieces by the older rules alone; blocking
+those is a separate step. It sits beside `findCellConflicts`, whose rules did
+not change. `addPiece` calls both, and strict placement refuses land and an
+attached piece in each other's way. The ladder still writes its two levels into
+`boardHexes`; its third level, the connectors, exists only as a cell. A new
+piece of this kind needs one declaration and no code.
 
 These pieces still have no edge or node cells, so two of them on the same edge do
 not conflict.

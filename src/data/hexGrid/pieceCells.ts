@@ -23,10 +23,11 @@
  * [A, A + n).
  *
  * Attached pieces (ladders, rope ladders, battlements, road walls) declare
- * `blocked-hexes`: hex cells only, each over its own levels, whose bottom can
- * be half a level up where a fluid tile fits. Against them a fluid tile fills
- * only the lower half of its level: [a - 1, a - 0.5) for a hex at altitude
- * `a`. Every other pair still compares whole levels.
+ * `blocked-hexes`: hex cells only, each over its own levels, and against land
+ * only. The bottom can be half a level up where a fluid tile fits: against
+ * these pieces a fluid tile fills only the lower half of its level,
+ * [a - 1, a - 0.5) for a hex at altitude `a`. Every other pair still compares
+ * whole levels.
  *
  * Weight, balance and counterweight are out of scope: this is coordinates
  * only.
@@ -43,6 +44,7 @@ import {
   isFluidTerrainHex,
   isLaurWallAddonPieceID,
   isShipPieceID,
+  isSolidTerrainHex,
 } from '../../utils/board-utils'
 import {
   hexUtilsAdd,
@@ -626,7 +628,13 @@ function isAttachedPairConflict(first: CellPiece, second: CellPiece) {
   )
 }
 
-/** The levels a board hex fills against an attached piece. */
+const hexCellOf = ({ q, r, s }: CubeCoordinate) => `hex:${q},${r},${s}`
+
+/** Land: solid and fluid terrain, wall walk included. */
+const isLandHex = ({ terrain }: BoardHex) =>
+  isSolidTerrainHex(terrain) || isFluidTerrainHex(terrain)
+
+/** The levels a land hex fills against an attached piece. */
 function getHexLevels({ altitude, terrain }: BoardHex) {
   return {
     bottom: altitude - 1,
@@ -651,8 +659,11 @@ export function getBlockedHexIDs(piece: CellPiece): string[] {
 }
 
 /**
- * Conflicts between an attached piece (`blocked-hexes`) and everything else
- * that fills a hex it blocks. `boardHexes` must hold getBlockedHexIDs.
+ * Conflicts between an attached piece (`blocked-hexes`) and the land in the
+ * hexes it blocks, and between two ladders that do not plug together.
+ * Everything else (obstacles, glyphs, castle pieces, ships) is out of scope
+ * here: it conflicts with these pieces only by the rules in addPiece and
+ * findCellConflicts. `boardHexes` must hold getBlockedHexIDs.
  */
 export function findBlockedHexConflicts({
   piece,
@@ -668,15 +679,10 @@ export function findBlockedHexConflicts({
   boardPieces: BoardPieces
 }): string[] {
   const conflicts = new Set<string>()
-  const index = getEdgeNodeIndex(boardPieces)
+  const { blocked } = getEdgeNodeIndex(boardPieces)
   if (isBlockedHexesPieceID(piece.inventoryID)) {
     for (const cell of getPieceFootprintCells(piece)) {
-      for (const other of index.byCell.get(cell.cell) ?? []) {
-        if (other.uid !== uid && overlaps(cell.bottom, cell.top, other)) {
-          conflicts.add(other.uid)
-        }
-      }
-      for (const other of index.blocked.get(cell.cell) ?? []) {
+      for (const other of blocked.get(cell.cell) ?? []) {
         if (
           other.uid !== uid &&
           overlaps(cell.bottom, cell.top, other) &&
@@ -686,38 +692,25 @@ export function findBlockedHexConflicts({
         }
       }
     }
-    for (const cell of getPieceFootprintCells(piece)) {
-      for (
-        let altitude = cell.bottom + 0.5;
-        altitude < cell.top + 1;
-        altitude += 0.5
-      ) {
-        const hex = boardHexes[hexKey(cell.hexes[0], altitude)]
-        if (
-          !hex?.boardPieceUID ||
-          hex.boardPieceUID === uid ||
-          // Compared above, by their own cells.
-          hasCellFootprint(hex.inventoryID) ||
-          isBlockedHexesPieceID(hex.inventoryID)
-        ) {
-          continue
-        }
-        const { bottom, top } = getHexLevels(hex)
-        if (overlaps(bottom, top, cell)) conflicts.add(hex.boardPieceUID)
+    for (const id of getBlockedHexIDs(piece)) {
+      const hex = boardHexes[id]
+      if (!hex?.boardPieceUID || hex.boardPieceUID === uid || !isLandHex(hex)) {
+        continue
       }
+      const { bottom, top } = getHexLevels(hex)
+      const isBlocked = getPieceFootprintCells(piece).some(
+        (cell) => cell.cell === hexCellOf(hex) && overlaps(bottom, top, cell),
+      )
+      if (isBlocked) conflicts.add(hex.boardPieceUID)
     }
     return [...conflicts]
   }
 
-  if (index.blocked.size === 0) return []
-  const filled = hasCellFootprint(piece.inventoryID)
-    ? getPieceFootprintCells(piece)
-    : writtenHexes.map((hex) => ({
-        cell: `hex:${hex.q},${hex.r},${hex.s}`,
-        ...getHexLevels(hex),
-      }))
-  for (const { cell, bottom, top } of filled) {
-    for (const attached of index.blocked.get(cell) ?? []) {
+  if (blocked.size === 0) return []
+  for (const hex of writtenHexes) {
+    if (!isLandHex(hex)) continue
+    const { bottom, top } = getHexLevels(hex)
+    for (const attached of blocked.get(hexCellOf(hex)) ?? []) {
       if (attached.uid !== uid && overlaps(bottom, top, attached)) {
         conflicts.add(attached.uid)
       }

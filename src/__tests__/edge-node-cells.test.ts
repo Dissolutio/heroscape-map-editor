@@ -359,7 +359,7 @@ describe('the cell rule', () => {
 })
 
 describe('the declarations', () => {
-  it('declares the walls, the ships, the Cannon and every glyph', () => {
+  it('declares the walls, the ships, the attached pieces, the Cannon and every glyph', () => {
     const glyphIDs = Object.values(piecesSoFar)
       .filter(
         (piece) =>
@@ -374,10 +374,14 @@ describe('the declarations', () => {
         .sort(),
     ).toEqual(
       [
+        'bt:blocked-hexes',
         'cn:hex-center',
         'fw:edges-and-nodes',
+        'ld:blocked-hexes',
+        'rl:blocked-hexes',
         'rs2:edges-and-nodes',
         'rs3:edges-and-nodes',
+        'rw:blocked-hexes',
         'sb:footprint',
         'sl:footprint',
         'vc2:footprint',

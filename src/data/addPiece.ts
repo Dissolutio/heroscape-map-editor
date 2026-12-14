@@ -891,8 +891,9 @@ export function addPiece({
       boardHexes,
       boardPieces,
     }
-    // What attached pieces (ladders, rope ladders, battlements, road walls)
-    // block.
+    // The land attached pieces (ladders, rope ladders, battlements, road
+    // walls) block, and ladders that do not plug together. Strict placement
+    // refuses these.
     const blockedUIDs = findBlockedHexConflicts({
       ...cellInput,
       piece: {
@@ -904,29 +905,12 @@ export function addPiece({
             : rotation,
       },
     })
-    // Strict placement refuses land and an attached piece in each other's way,
-    // and two ladders that do not plug together. Obstacles only conflict.
-    const isAttached = isBlockedHexesPieceID(piece.id)
-    const isRefused =
-      isPlacingLandTile ||
-      (isAttached &&
-        blockedUIDs.some((blockedUID) => {
-          const id = boardPieces.find(
-            (bp) => bp.uid === blockedUID,
-          )?.inventoryID
-          const terrain = piecesSoFar[id ?? '']?.terrain ?? ''
-          return (
-            isSolidTerrainHex(terrain) ||
-            isFluidTerrainHex(terrain) ||
-            isBlockedHexesPieceID(id)
-          )
-        }))
-    if (!permissive && blockedUIDs.length > 0 && isRefused) {
+    if (!permissive && blockedUIDs.length > 0) {
       return {
         newBoardHexes: clone(boardHexes),
         newBoardPieces: clone(boardPieces),
         error: {
-          message: isAttached
+          message: isBlockedHexesPieceID(piece.id)
             ? `Something is in the way of the ${piece.title.toLowerCase()}`
             : 'A ladder, battlement or road wall blocks that space',
         },

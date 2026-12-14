@@ -336,7 +336,12 @@ describe('edge-piece drag placement', () => {
         edgeIndex: edge,
         previewHex: { ...destination, altitude: 0 },
       })
-      expect(target.evaluation.status).toBe('ok')
+      // This low, a rope ladder hangs into the table: allowed, but red.
+      const isRope = pieceID === Pieces.ropeLadder
+      expect(target.evaluation.status).toBe(isRope ? 'conflict' : 'ok')
+      expect(target.evaluation.reason).toBe(
+        isRope ? 'Hangs into the table' : undefined,
+      )
     },
   )
 
@@ -484,12 +489,35 @@ describe('edge-piece drag placement', () => {
   )
 
   it('keeps a rigid mixed group together without member conflicts', () => {
+    // Both supports are 6 levels high, so the rope ladder clears the table.
+    const level = 6
     let board: Board = makeTable(8)
     const source = { q: 1, r: 3, s: -4 }
-    board = placeEdgePiece(board, Pieces.battlement, 'BATTLEMENT', source, 0)
-    board = placeEdgePiece(board, Pieces.battlement, 'BATTLEMENT-2', source, 3)
-    board = placeEdgePiece(board, Pieces.roadWall, 'ROAD', source, 2)
-    board = placeEdgePiece(board, Pieces.ropeLadder, 'LADDER', source, 4)
+    for (const at of [source, { q: 4, r: 3, s: -7 }]) {
+      for (let altitude = 0; altitude < level; altitude += 1) {
+        const support = place({ board, pieceID: 'g1', at, altitude })
+        if (support.error) throw new Error(support.error.message)
+        board = support.board
+      }
+    }
+    board = placeEdgePiece(
+      board,
+      Pieces.battlement,
+      'BATTLEMENT',
+      source,
+      0,
+      level,
+    )
+    board = placeEdgePiece(
+      board,
+      Pieces.battlement,
+      'BATTLEMENT-2',
+      source,
+      3,
+      level,
+    )
+    board = placeEdgePiece(board, Pieces.roadWall, 'ROAD', source, 2, level)
+    board = placeEdgePiece(board, Pieces.ropeLadder, 'LADDER', source, 4, level)
     const normal = place({
       board,
       pieceID: 'g1',
@@ -502,7 +530,7 @@ describe('edge-piece drag placement', () => {
     const grabbed = board.boardPieces.find(
       (piece) => piece.uid === 'BATTLEMENT',
     )
-    const pointerHex = hexAt(board, { q: 4, r: 3, s: -7 }, 0)
+    const pointerHex = hexAt(board, { q: 4, r: 3, s: -7 }, level)
     if (!grabbed || !pointerHex) throw new Error('mixed group is incomplete')
     const group = getDraggableSelectionGroup(
       ['BATTLEMENT', 'BATTLEMENT-2', 'ROAD', 'LADDER', 'NORMAL'],
@@ -582,7 +610,7 @@ describe('edge-piece drag placement', () => {
     expect(
       target.members
         .filter((member) => member.edgeIndex !== undefined)
-        .every((member) => member.previewHex.altitude === 0),
+        .every((member) => member.previewHex.altitude === level),
     ).toBe(true)
     const decision = decideDrop(grabbed.uid, target)
     if (decision.type !== 'move') throw new Error('expected rigid group move')
@@ -814,8 +842,6 @@ describe('edge-piece drag placement', () => {
   it('keeps edge members rigid when a normal piece is grabbed', () => {
     let board: Board = makeTable(8)
     const source = { q: 2, r: 3, s: -5 }
-    board = placeEdgePiece(board, Pieces.battlement, 'BATTLEMENT', source, 1)
-    board = placeEdgePiece(board, Pieces.roadWall, 'ROAD', source, 3)
     const normal = place({
       board,
       pieceID: 'g1',
@@ -825,6 +851,9 @@ describe('edge-piece drag placement', () => {
     })
     if (normal.error) throw new Error(normal.error.message)
     board = normal.board
+    // The edge pieces hold onto the tile's own level, not the one under it.
+    board = placeEdgePiece(board, Pieces.battlement, 'BATTLEMENT', source, 1, 1)
+    board = placeEdgePiece(board, Pieces.roadWall, 'ROAD', source, 3, 1)
     const grabbed = board.boardPieces.find((bp) => bp.uid === 'NORMAL')
     const destination = { q: 4, r: 3, s: -7 }
     const pointerHex = hexAt(board, destination, 0)
@@ -964,7 +993,7 @@ describe('edge-piece drag placement', () => {
       board = support.board
     }
     board = placeEdgePiece(board, Pieces.battlement, 'GRABBED', source, 2, 1)
-    board = placeEdgePiece(board, Pieces.roadWall, 'MEMBER', memberSource, 4, 1)
+    board = placeEdgePiece(board, Pieces.roadWall, 'MEMBER', memberSource, 1, 1)
     const wallAt = {
       q: destination.q + offset.q,
       r: destination.r + offset.r,

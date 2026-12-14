@@ -151,16 +151,46 @@ function addResolved(
   }
 }
 
-function capAt(board: Board, coords: CubeCoordinate) {
-  const cap = hexAt(board, coords, 1)
+/**
+ * Pieces that hang on land beside them, and block land around it. A grass
+ * floor would be in their way, so they get two separate columns of grass.
+ */
+const ATTACHED_IDS = new Set<string>([
+  Pieces.ropeLadder,
+  Pieces.battlement,
+  Pieces.roadWall,
+])
+/** The land the piece goes on. A rope ladder needs 6 levels to hang down. */
+const capLevel = (pieceID: string) => (pieceID === Pieces.ropeLadder ? 6 : 1)
+
+function makeColumns(mapSize: number, level: number): Board {
+  const table = makeTable(mapSize)
+  let board: Board = table
+  const southEast = HEX_DIRECTIONS[1]
+  const target = [1, 2, 3].reduce<CubeCoordinate>(
+    (coords) => hexUtilsAdd(coords, southEast),
+    table.center,
+  )
+  for (const at of [table.center, target]) {
+    for (let altitude = 0; altitude < level; altitude += 1) {
+      const placed = place({ board, pieceID: 'g1', at, altitude })
+      if (placed.error) throw new Error(placed.error.message)
+      board = placed.board
+    }
+  }
+  return board
+}
+
+function capAt(board: Board, coords: CubeCoordinate, level: number) {
+  const cap = hexAt(board, coords, level)
   if (!cap) throw new Error(`Missing land cap at ${JSON.stringify(coords)}`)
   return cap
 }
 
-function candidateCaps(board: Board, origin: CubeCoordinate) {
+function candidateCaps(board: Board, origin: CubeCoordinate, level: number) {
   const seen = new Set<string>()
   return Object.values(board.boardHexes)
-    .filter((hex) => hex.altitude === 1 && hex.isCap)
+    .filter((hex) => hex.altitude === level && hex.isCap)
     .filter((hex) => {
       const key = `${hex.q},${hex.r},${hex.s}`
       if (seen.has(key)) return false
@@ -247,7 +277,9 @@ function makeFixture(piece: Piece): Fixture {
         : mapSize === 10
           ? FLOOR_10
           : FLOOR_15
-  let board: Board = cloneBoard(blankTable)
+  let board: Board = ATTACHED_IDS.has(piece.id)
+    ? makeColumns(mapSize, capLevel(piece.id))
+    : cloneBoard(blankTable)
   const sourceCoords = blankTable.center
   const rotation = getPossibleRotationsForPenMode(piece.id)[0] ?? 0
   let pointerHex: BoardHex | undefined
@@ -306,7 +338,7 @@ function makeFixture(piece: Piece): Fixture {
     targetAddonHex = pillarPartialHex(board, 'target-pillar')
   }
 
-  if (!pointerHex) pointerHex = capAt(board, sourceCoords)
+  if (!pointerHex) pointerHex = capAt(board, sourceCoords, capLevel(piece.id))
   const resolved = requireResolution(
     resolvePlacement(piece, pointerHex, rotation, board),
     piece.id,
@@ -353,7 +385,11 @@ function findDragTarget(fixture: Fixture) {
     return target
   }
 
-  for (const cap of candidateCaps(fixture.pieceBoard, subject.pieceCoords)) {
+  for (const cap of candidateCaps(
+    fixture.pieceBoard,
+    subject.pieceCoords,
+    capLevel(piece.id),
+  )) {
     const worldPoint = EDGE_IDS.has(piece.id) ? edgePoint(cap, 0) : undefined
     const target = evaluateDragTarget(
       fixture.pieceBoard,

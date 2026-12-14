@@ -163,13 +163,13 @@ export const pieceTopologyDeclarations = {
  *   against an edges-and-nodes piece it fills only its footprint: hex cells,
  *   and the edges and nodes its model reaches (the ships' hulls).
  *
- * - `blocked-hexes`: the piece hangs on land beside it and blocks whole hexes,
- *   each over its own levels (see BlockedLevels). It conflicts with any other
- *   piece that fills one of those hexes at an overlapping level, but not with
- *   another `blocked-hexes` piece, unless `stackRise` says so. Against one of
- *   these, a fluid tile fills only the lower half of its level, as it does
- *   physically. This is in addition to any hexes the piece writes into
- *   boardHexes (the ladder), which keep the default rules.
+ * - `blocked-hexes`: the piece hangs on land beside it and blocks land in
+ *   whole hexes, each over its own levels (see BlockedLevels). It is land
+ *   only: anything else follows the other rules, as if the piece were not
+ *   declared. Two `blocked-hexes` pieces conflict only where `stackRise` says
+ *   so. Against one of these, a fluid tile fills only the lower half of its
+ *   level, as it does physically. This is in addition to any hexes the piece
+ *   writes into boardHexes (the ladder), which keep the default rules.
  *
  * For a static footprint, derive its table (scripts/derive-cell-footprints.mjs
  * writes pieceFootprints.ts) and add one entry here. Port pieces derive their

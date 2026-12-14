@@ -316,6 +316,40 @@ it('other attached pieces do not conflict with each other', () => {
   expect(redOf(...all, saved('ladder', Pieces.ladder, 5))).toEqual([])
 })
 
+it('blocks land only: anything else in a blocked hex conflicts as before', () => {
+  const at = walk(0, E)
+  const others = [
+    Pieces.glyphPower,
+    Pieces.cannon,
+    Pieces.tree10,
+    Pieces.outcrop1,
+    Pieces.castleBaseEnd,
+    Pieces.castleWallEnd,
+    Pieces.laurWallSquarePillar,
+    Pieces.shipWall,
+  ]
+  for (const id of others) {
+    for (const level of [1, 2, 6, 7]) {
+      const other = saved('other', id, level - 1, at)
+      for (const attached of [
+        saved('rope', Pieces.ropeLadder, 5),
+        saved('battlement', Pieces.battlement, 0, at),
+        saved('road', Pieces.roadWall, 0),
+      ]) {
+        expect(isPair(attached, other), `${id} ${attached.uid}`).toBe(false)
+      }
+    }
+    // A ladder shares its own 2 levels with nothing, but its connector level
+    // blocks land only.
+    const ladder = saved('ladder', Pieces.ladder, 0, at)
+    expect(isPair(ladder, saved('other', id, 0, at)), id).toBe(true)
+    expect(isPair(ladder, saved('other', id, 2, at)), id).toBe(false)
+  }
+  // Wall walk is land.
+  const walkTile = saved('walk', Pieces.wallWalk1, 1, at)
+  expect(isPair(saved('rope', Pieces.ropeLadder, 5), walkTile)).toBe(true)
+})
+
 describe('strict placement', () => {
   const { boardHexes } = makeTable()
   const board = (...pieces: BoardPiece[]): Board =>
@@ -369,6 +403,22 @@ describe('strict placement', () => {
       })
       expect(error === undefined).toBe(rotation === 2)
     }
+  })
+
+  it('the placement preview is red for a rope ladder below level 6', () => {
+    const preview = (altitude: number) =>
+      evaluatePlacement(board(), {
+        piece: piecesSoFar[Pieces.ropeLadder],
+        coords: C,
+        altitude,
+        rotation: 0,
+        rule: 'ropeLadder',
+      })
+    expect(preview(4)).toMatchObject({
+      status: 'conflict',
+      reason: HANGS_INTO_TABLE_MESSAGE,
+    })
+    expect(preview(5)).toMatchObject({ status: 'ok' })
   })
 
   it('the placement preview sees land outside the template and below', () => {

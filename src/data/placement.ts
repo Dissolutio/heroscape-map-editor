@@ -45,7 +45,12 @@ import {
 import { getSmartPlacementAltitude } from './smartPlacement'
 import { getTemplateTopLevel } from './vertical-obstruction-templates'
 import { type HexEdgeId, edgeIdFromHex } from './hexGrid/edgesAndNodes'
-import { getBlockedHexIDs, getEdgeNodePieceColumns } from './hexGrid/pieceCells'
+import {
+  getBlockedHexIDs,
+  getEdgeNodePieceColumns,
+  getIsBelowTable,
+  HANGS_INTO_TABLE_MESSAGE,
+} from './hexGrid/pieceCells'
 
 /** The two pieces of state placement reads. */
 export type PlacementBoard = {
@@ -727,6 +732,16 @@ export function evaluatePlacement(
   }
   if (strict.error && !isMissingSeatSupport) {
     return result('conflict', strict.error.message)
+  }
+  if (
+    getIsBelowTable({
+      inventoryID: piece.id,
+      pieceCoords: coords,
+      rotation,
+      altitude,
+    })
+  ) {
+    return result('conflict', HANGS_INTO_TABLE_MESSAGE)
   }
   return result('ok')
 }

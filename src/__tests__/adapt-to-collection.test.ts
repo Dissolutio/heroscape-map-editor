@@ -267,7 +267,9 @@ describe('collection adaptation planning', () => {
       },
       buriedFillByKind: noBuriedFill,
     })
-    expect(Object.keys(plan.mapping)).toEqual(['tree', 'cannon'])
+    // This low, a rope ladder would hang into the table: no swap that adds a
+    // conflict, so the cannon stays.
+    expect(Object.keys(plan.mapping)).toEqual(['tree'])
   })
 
   it('leaves obstacles with no possible substitute unchanged and reports them', () => {
