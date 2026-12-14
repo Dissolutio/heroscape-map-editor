@@ -19,12 +19,19 @@ export type LaurAddonSupport = 'supported' | 'unsupported'
 export type LaurAddonSupportBoard = { boardPieces: BoardPieces }
 
 type PortProvider = { coords: CubeCoordinate; family: PortFamily }
-type PillarPortIndex = Map<number, Map<HexFeatureId, PortProvider[]>>
+export type PillarPortIndex = Map<number, Map<HexFeatureId, PortProvider[]>>
 
 const sameCoords = (first: CubeCoordinate, second: CubeCoordinate) =>
   first.q === second.q && first.r === second.r && first.s === second.s
 
-function buildPillarPortIndex(boardPieces: BoardPieces): PillarPortIndex {
+/**
+ * Every pillar port on the board, by altitude and canonical feature. Build it
+ * once per board and pass it to `getMissingLaurAddonPorts` when checking many
+ * add-ons.
+ */
+export function buildPillarPortIndex(
+  boardPieces: BoardPieces,
+): PillarPortIndex {
   const portsByAltitude: PillarPortIndex = new Map()
   for (const piece of boardPieces) {
     const pillar = getPortPillar(piece.inventoryID)
@@ -70,11 +77,9 @@ function missingPortsByIndex(
 export function getMissingLaurAddonPorts(
   board: LaurAddonSupportBoard,
   addonPiece: BoardPiece,
+  pillarPortIndex: PillarPortIndex = buildPillarPortIndex(board.boardPieces),
 ): PortAddonEnd[] | null {
-  const missingPorts = missingPortsByIndex(
-    addonPiece,
-    buildPillarPortIndex(board.boardPieces),
-  )
+  const missingPorts = missingPortsByIndex(addonPiece, pillarPortIndex)
   return missingPorts ?? null
 }
 

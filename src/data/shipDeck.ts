@@ -67,6 +67,28 @@ export function getShipDeckHexIDs(boardPieces: BoardPieces): Set<string> {
 }
 
 /**
+ * Deck hex ID to the UIDs of the ships whose deck is there, over all ships,
+ * in board order. Lets support checks ask whether the ship holding a deck is
+ * itself supported.
+ */
+export type ShipDeckIndex = Map<string, string[]>
+
+export function buildShipDeckIndex(boardPieces: BoardPieces): ShipDeckIndex {
+  const index: ShipDeckIndex = new Map()
+  for (const bp of boardPieces) {
+    if (!isShipPieceID(bp.inventoryID)) continue
+    const { forward, aft } = getShipDeckHexes(bp)
+    for (const deckHex of [forward, aft]) {
+      const id = genBoardHexID(deckHex)
+      const ships = index.get(id)
+      if (ships) ships.push(bp.uid)
+      else index.set(id, [bp.uid])
+    }
+  }
+  return index
+}
+
+/**
  * The hex a click on a ship's deck section hands the click handler: the
  * section's hex at the deck altitude, so land built there sits at level 7.
  * The ship's own clearance hex at that key (the Ship Bow's notch range reaches

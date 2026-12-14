@@ -13,6 +13,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
+import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import type { BoardPiece } from '../types'
 import { type Board, hexAt, makeTable, place, remove } from './helpers/board'
 
@@ -118,19 +119,13 @@ describe('rebuildBoardStateFromPieces', () => {
     })
   })
 
-  it.fails('KNOWN GAP: a piece left floating after its support is deleted is reported as a problem', () => {
+  it('a piece left floating after its support is deleted is unsupported, not conflicted', () => {
     // app-requirements.md lists, as a must-have inherited from Virtualscape,
-    // "verify basic physics: every piece has something underneath it". Strict
-    // placement does check this (see "land needs support" in
-    // place-and-remove.test.ts), but the app places and loads with
-    // `permissive: true` and the only thing permissive mode reports is a
-    // displaced hex. So deleting the bottom of a stack silently leaves the
-    // top piece hovering in the air: no error from removePiece, and no
-    // conflict here.
-    //
-    // The contract asserted below (flag it in conflictedPieceUIDs) is a
-    // proposal. A separate "unsupported" list would be equally reasonable;
-    // change this test to match the design you choose.
+    // "verify basic physics: every piece has something underneath it". The
+    // app places and loads with `permissive: true`, so deleting the bottom of
+    // a stack is allowed and leaves the top piece hovering. The owner chose a
+    // separate derived unsupported (amber) list for that, independent of
+    // conflicts (docs/unsupported-pieces-design.md, Q4).
     let board: Board = table
     board = place({
       board,
@@ -153,6 +148,7 @@ describe('rebuildBoardStateFromPieces', () => {
     const { conflictedPieceUIDs } = rebuildBoardStateFromPieces(
       afterDelete.board.boardPieces,
     )
-    expect(conflictedPieceUIDs).toContain('top')
+    expect(getUnsupportedPieceUIDs(afterDelete.board)).toEqual(['top'])
+    expect(conflictedPieceUIDs).not.toContain('top')
   })
 })

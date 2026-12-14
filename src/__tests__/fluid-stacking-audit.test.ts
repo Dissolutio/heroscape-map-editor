@@ -425,10 +425,23 @@ describe('fluid stacking audit', () => {
     expect(tallest).toBe(2)
     expect(getFluidStackWarning(tallest)).toBeNull()
     expect(computeConflictedPieceUIDs(loaded.boardPieces)).toEqual([])
-    expect(getUnsupportedPieceUIDs(loaded)).toEqual([])
+    // Saved altitudes 0..8 with whole-level steps: 0 sits on the table and
+    // 1 settles on the fluid at 1 (surface 1.5). Nothing is at altitude 2,
+    // so saved-water-2 floats; every tile above rests only on it or on tiles
+    // that rest on it (the even ones float over a gap, the odd ones sit on
+    // an amber tile), so all of them cascade amber.
+    expect(getUnsupportedPieceUIDs(loaded)).toEqual([
+      'saved-water-2',
+      'saved-water-3',
+      'saved-water-4',
+      'saved-water-5',
+      'saved-water-6',
+      'saved-water-7',
+      'saved-water-8',
+    ])
   })
 
-  it('does not flag a fluid tile floating above a gap', () => {
+  it('flags a fluid tile floating above a gap as unsupported, not conflicted', () => {
     const loaded = buildupJsonFileMap(
       [
         savedPiece('water-bottom', 'w1', 0),
@@ -440,7 +453,7 @@ describe('fluid stacking audit', () => {
     const unsupportedUIDs = getUnsupportedPieceUIDs(loaded)
 
     expect(conflictedUIDs).not.toContain('floating-water')
-    expect(unsupportedUIDs).not.toContain('floating-water')
+    expect(unsupportedUIDs).toEqual(['floating-water'])
   })
 
   it('flags a fluid tile that collides with land in conflictedPieceUIDs', () => {
