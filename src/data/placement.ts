@@ -45,7 +45,12 @@ import {
 import { getSmartPlacementAltitude } from './smartPlacement'
 import { getTemplateTopLevel } from './vertical-obstruction-templates'
 import { type HexEdgeId, edgeIdFromHex } from './hexGrid/edgesAndNodes'
-import { getEdgeNodePieceColumns } from './hexGrid/pieceCells'
+import {
+  getBlockedHexIDs,
+  getEdgeNodePieceColumns,
+  getIsBelowTable,
+  HANGS_INTO_TABLE_MESSAGE,
+} from './hexGrid/pieceCells'
 
 /** The two pieces of state placement reads. */
 export type PlacementBoard = {
@@ -639,6 +644,16 @@ export function evaluatePlacement(
       }
     }
   }
+  // An attached piece blocks hexes outside its template and below itself.
+  for (const id of getBlockedHexIDs({
+    inventoryID: piece.id,
+    pieceCoords: coords,
+    rotation,
+    altitude,
+  })) {
+    const hex = board.boardHexes[id]
+    if (hex && !ignoredUIDs.has(hex.boardPieceUID ?? '')) localHexes[id] = hex
+  }
   const boardPieces = ignoredUIDs.size
     ? board.boardPieces.filter((bp) => !ignoredUIDs.has(bp.uid))
     : board.boardPieces
@@ -717,6 +732,16 @@ export function evaluatePlacement(
   }
   if (strict.error && !isMissingSeatSupport) {
     return result('conflict', strict.error.message)
+  }
+  if (
+    getIsBelowTable({
+      inventoryID: piece.id,
+      pieceCoords: coords,
+      rotation,
+      altitude,
+    })
+  ) {
+    return result('conflict', HANGS_INTO_TABLE_MESSAGE)
   }
   return result('ok')
 }

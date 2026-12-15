@@ -22,6 +22,13 @@
  * getShipPlacementAltitude), so a footprint entry `n` (levels 1..n) fills
  * [A, A + n).
  *
+ * Attached pieces (ladders, rope ladders, battlements, road walls) declare
+ * `blocked-hexes`: hex cells only, each over its own levels, and against land
+ * only. The bottom can be half a level up where a fluid tile fits: against
+ * these pieces a fluid tile fills only the lower half of its level,
+ * [a - 1, a - 0.5) for a hex at altitude `a`. Every other pair still compares
+ * whole levels.
+ *
  * Weight, balance and counterweight are out of scope: this is coordinates
  * only.
  */
@@ -34,8 +41,10 @@ import type {
 } from '../../types'
 import {
   getShipPlacementAltitude,
+  isFluidTerrainHex,
   isLaurWallAddonPieceID,
   isShipPieceID,
+  isSolidTerrainHex,
 } from '../../utils/board-utils'
 import {
   hexUtilsAdd,
@@ -63,7 +72,11 @@ import {
   hexesForNode,
   nodesForHex,
 } from './edgesAndNodes'
-import { type HexCellId, pieceCellDeclarations } from './pieceFeatures'
+import {
+  type BlockedLevels,
+  type HexCellId,
+  pieceCellDeclarations,
+} from './pieceFeatures'
 
 export type PieceCellId = HexCellId | HexEdgeId | HexNodeId
 
@@ -121,18 +134,48 @@ export function isHexCenterPieceID(inventoryID: string | undefined) {
   )
 }
 
+/**
+ * Pieces that hang on land beside them and block land over their own levels:
+ * ladders, rope ladders, battlements and road walls.
+ */
+export function isBlockedHexesPieceID(inventoryID: string | undefined) {
+  return (
+    inventoryID !== undefined &&
+    pieceCellDeclarations[inventoryID]?.fills === 'blocked-hexes'
+  )
+}
+
+/** Shown for a piece that getIsBelowTable reports. */
+export const HANGS_INTO_TABLE_MESSAGE = 'Hangs into the table'
+
+/**
+ * Whether the piece reaches below the table. It may still be placed (it can
+ * hang off the table's edge), but it counts as a conflict with the table. Only
+ * for pieces that declare `stopsAtTable`.
+ */
+export function getIsBelowTable(piece: CellPiece): boolean {
+  const declaration = pieceCellDeclarations[piece.inventoryID]
+  if (declaration?.fills !== 'blocked-hexes' || !declaration.stopsAtTable) {
+    return false
+  }
+  // Whole levels: the half level kept free for a fluid does not count.
+  return getPieceFootprintCells(piece).some(
+    ({ bottom }) => Math.floor(bottom) < 0,
+  )
+}
+
 type CellKind = 'hex' | 'edge' | 'node'
 const SCALE: Record<CellKind, number> = { hex: 1, edge: 2, node: 3 }
 
 type RelativeCell = {
   kind: CellKind
   coords: CubeCoordinate
-  entry: ObstructionEntry
+  entry: ObstructionEntry | BlockedLevels
 }
 
 const parsedFootprints = new Map<string, RelativeCell[][]>()
 
-function parseFootprintCell(id: string, entry: ObstructionEntry) {
+function parseFootprintCell(id: string, entry: RelativeCell['entry']) {
   const match = /^(hex|edge|node):(-?\d+),(-?\d+),(-?\d+)$/.exec(id)
   if (!match) throw new RangeError(`Invalid footprint cell ${id}`)
   return {
@@ -151,13 +194,14 @@ function getRotatedFootprints(inventoryID: string) {
   const declaration = pieceCellDeclarations[inventoryID]
   if (
     declaration?.fills !== 'edges-and-nodes' &&
-    declaration?.fills !== 'footprint'
+    declaration?.fills !== 'footprint' &&
+    declaration?.fills !== 'blocked-hexes'
   ) {
     return undefined
   }
-  const base = Object.entries(declaration.footprint).map(([id, entry]) =>
-    parseFootprintCell(id, entry),
-  )
+  const base = Object.entries<RelativeCell['entry'] | undefined>(
+    declaration.footprint,
+  ).flatMap(([id, entry]) => (entry ? [parseFootprintCell(id, entry)] : []))
   // Hex, edge and node ids are cube coordinates scaled by 1, 2 and 3, so
   // they rotate around the origin exactly like the tile templates do.
   const rotated = Array.from({ length: 6 }, (_, rotation) =>
@@ -180,7 +224,7 @@ const pieceSignature = (piece: CellPiece) =>
   `${piece.inventoryID}|${piece.pieceCoords.q},${piece.pieceCoords.r},${piece.pieceCoords.s}|${piece.rotation}|${piece.altitude}`
 
 /**
- * The cells a piece with a cell footprint (wall or ship) fills, absolute,
+ * The cells a piece with a cell footprint (wall, ship or attached piece) fills, absolute,
  * with their level ranges. Empty for any other piece, or a rotation that is
  * not a whole step.
  */
@@ -234,7 +278,10 @@ export function getPieceFootprintCells(piece: CellPiece): FilledCell[] {
       )},${normalizeZero(scale * s + coords.s)}` as PieceCellId
     return {
       cell,
-      bottom: base + Math.min(...offsets),
+      bottom:
+        base +
+        Math.min(...offsets) +
+        (typeof entry !== 'number' && 'fluidFits' in entry ? 0.5 : 0),
       top: base + Math.max(...offsets) + 1,
       hexes: hexesTouchingCell(cell),
     }
@@ -486,6 +533,8 @@ type EdgeNodeIndex = {
   byCell: Map<string, IndexedCell[]>
   /** Every column a wall touches. */
   columns: Set<string>
+  /** The hexes attached pieces block, by cell id. Kept apart from byCell. */
+  blocked: Map<string, IndexedCell[]>
 }
 
 // The index of a board piece list, built once per list. An index is never
@@ -499,8 +548,20 @@ const indexByPieces = new WeakMap<
 function getEdgeNodeIndex(boardPieces: BoardPieces): EdgeNodeIndex {
   const cached = indexByPieces.get(boardPieces)
   if (cached?.length === boardPieces.length) return cached.index
-  const index: EdgeNodeIndex = { byCell: new Map(), columns: new Set() }
+  const index: EdgeNodeIndex = {
+    byCell: new Map(),
+    columns: new Set(),
+    blocked: new Map(),
+  }
   for (const piece of boardPieces) {
+    if (isBlockedHexesPieceID(piece.inventoryID)) {
+      for (const entry of getIndexedCells(piece).cells) {
+        const entries = index.blocked.get(entry.cell)
+        if (entries) entries.push(entry)
+        else index.blocked.set(entry.cell, [entry])
+      }
+      continue
+    }
     const isLaurAddon = isLaurWallAddonPieceID(piece.inventoryID)
     if (!hasCellFootprint(piece.inventoryID) && !isLaurAddon) continue
     const indexedPiece = snapshotCellPiece(piece)
@@ -539,6 +600,7 @@ export function shareEdgeNodeIndex(
 ) {
   if (
     hasCellFootprint(addedInventoryID) ||
+    isBlockedHexesPieceID(addedInventoryID) ||
     isLaurWallAddonPieceID(addedInventoryID)
   ) {
     return
@@ -547,6 +609,114 @@ export function shareEdgeNodeIndex(
   if (cached?.length === previous.length) {
     indexByPieces.set(next, { length: next.length, index: cached.index })
   }
+}
+
+/** Two attached pieces conflict only where a declared `stackRise` says so. */
+function isAttachedPairConflict(first: CellPiece, second: CellPiece) {
+  const declaration = pieceCellDeclarations[first.inventoryID]
+  if (
+    first.inventoryID !== second.inventoryID ||
+    declaration?.fills !== 'blocked-hexes' ||
+    declaration.stackRise === undefined
+  ) {
+    return false
+  }
+  // Their cells overlap, so a stack can only be in the same hex.
+  return !(
+    first.rotation === second.rotation &&
+    Math.abs(first.altitude - second.altitude) === declaration.stackRise
+  )
+}
+
+const hexCellOf = ({ q, r, s }: CubeCoordinate) => `hex:${q},${r},${s}`
+
+/** Land: solid and fluid terrain, wall walk included. */
+const isLandHex = ({ terrain }: BoardHex) =>
+  isSolidTerrainHex(terrain) || isFluidTerrainHex(terrain)
+
+/** The levels a land hex fills against an attached piece. */
+function getHexLevels({ altitude, terrain }: BoardHex) {
+  return {
+    bottom: altitude - 1,
+    top: isFluidTerrainHex(terrain) ? altitude - 0.5 : altitude,
+  }
+}
+
+/**
+ * The board hexes that can overlap the piece's blocked cells: what
+ * findBlockedHexConflicts reads, so a probe of part of a board must hold them.
+ */
+export function getBlockedHexIDs(piece: CellPiece): string[] {
+  if (!isBlockedHexesPieceID(piece.inventoryID)) return []
+  return getPieceFootprintCells(piece).flatMap(({ hexes, bottom, top }) => {
+    const ids: string[] = []
+    // A hex at altitude a fills at most [a - 1, a).
+    for (let altitude = bottom + 0.5; altitude < top + 1; altitude += 0.5) {
+      ids.push(hexKey(hexes[0], altitude))
+    }
+    return ids
+  })
+}
+
+/**
+ * Conflicts between an attached piece (`blocked-hexes`) and the land in the
+ * hexes it blocks, and between two ladders that do not plug together.
+ * Everything else (obstacles, glyphs, castle pieces, ships) is out of scope
+ * here: it conflicts with these pieces only by the rules in addPiece and
+ * findCellConflicts. `boardHexes` must hold getBlockedHexIDs.
+ */
+export function findBlockedHexConflicts({
+  piece,
+  uid,
+  writtenHexes,
+  boardHexes,
+  boardPieces,
+}: {
+  piece: CellPiece
+  uid: string
+  writtenHexes: BoardHex[]
+  boardHexes: BoardHexes
+  boardPieces: BoardPieces
+}): string[] {
+  const conflicts = new Set<string>()
+  const { blocked } = getEdgeNodeIndex(boardPieces)
+  if (isBlockedHexesPieceID(piece.inventoryID)) {
+    for (const cell of getPieceFootprintCells(piece)) {
+      for (const other of blocked.get(cell.cell) ?? []) {
+        if (
+          other.uid !== uid &&
+          overlaps(cell.bottom, cell.top, other) &&
+          isAttachedPairConflict(piece, other.piece)
+        ) {
+          conflicts.add(other.uid)
+        }
+      }
+    }
+    for (const id of getBlockedHexIDs(piece)) {
+      const hex = boardHexes[id]
+      if (!hex?.boardPieceUID || hex.boardPieceUID === uid || !isLandHex(hex)) {
+        continue
+      }
+      const { bottom, top } = getHexLevels(hex)
+      const isBlocked = getPieceFootprintCells(piece).some(
+        (cell) => cell.cell === hexCellOf(hex) && overlaps(bottom, top, cell),
+      )
+      if (isBlocked) conflicts.add(hex.boardPieceUID)
+    }
+    return [...conflicts]
+  }
+
+  if (blocked.size === 0) return []
+  for (const hex of writtenHexes) {
+    if (!isLandHex(hex)) continue
+    const { bottom, top } = getHexLevels(hex)
+    for (const attached of blocked.get(hexCellOf(hex)) ?? []) {
+      if (attached.uid !== uid && overlaps(bottom, top, attached)) {
+        conflicts.add(attached.uid)
+      }
+    }
+  }
+  return [...conflicts]
 }
 
 /**

@@ -37,7 +37,9 @@ import { isPortAddonPieceID } from './portPieces'
 import { getPieceSupport } from './pieceSupport'
 import { getShipDeckHexIDs } from './shipDeck'
 import {
+  findBlockedHexConflicts,
   findCellConflicts,
+  isBlockedHexesPieceID,
   isEdgeNodePieceID,
   shareEdgeNodeIndex,
 } from './hexGrid/pieceCells'
@@ -875,7 +877,7 @@ export function addPiece({
   if (hasBoardPiece) {
     // The cell rule: pairs that share an edge or node with an edges-and-nodes
     // piece at an overlapping level conflict, like two owners of one hex.
-    for (const conflictUID of findCellConflicts({
+    const cellInput = {
       piece: {
         inventoryID: piece.id,
         pieceCoords: originOfTile,
@@ -888,7 +890,38 @@ export function addPiece({
         .filter((hex) => hex?.boardPieceUID === uid),
       boardHexes,
       boardPieces,
-    })) {
+    }
+    // The land attached pieces (ladders, rope ladders, battlements, road
+    // walls) block, and ladders that do not plug together. Strict placement
+    // refuses these.
+    const blockedUIDs = findBlockedHexConflicts({
+      ...cellInput,
+      piece: {
+        ...cellInput.piece,
+        // The rotation a VirtualScape ladder or battlement is saved with.
+        rotation:
+          isLadderPieceID || isBattlementPieceID
+            ? ladderBattlementPieceRotation
+            : rotation,
+      },
+    })
+    if (!permissive && blockedUIDs.length > 0) {
+      return {
+        newBoardHexes: clone(boardHexes),
+        newBoardPieces: clone(boardPieces),
+        error: {
+          message: isBlockedHexesPieceID(piece.id)
+            ? `Something is in the way of the ${piece.title.toLowerCase()}`
+            : 'A ladder, battlement or road wall blocks that space',
+        },
+        displacedUIDs: [],
+        surfaceAltitude: newPieceAltitude,
+      }
+    }
+    for (const conflictUID of [
+      ...findCellConflicts(cellInput),
+      ...blockedUIDs,
+    ]) {
       displacedUIDs.add(conflictUID)
     }
     shareEdgeNodeIndex(boardPieces, newBoardPieces, piece.id)

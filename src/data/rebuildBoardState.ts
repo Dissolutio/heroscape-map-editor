@@ -2,6 +2,7 @@ import { HexTerrain, type MapState } from '../types'
 import { normalizeBoardPieces } from '../utils/map-utils'
 import { addPiece } from './addPiece'
 import { piecesSoFar } from './pieces'
+import { getIsBelowTable } from './hexGrid/pieceCells'
 import { evaluateLaurAddonConflicts } from './laurAddonConflicts'
 
 /** Just the list of conflicted piece uids from a full replay. */
@@ -23,6 +24,8 @@ export function computeConflictedPieceUIDs(
  *    it and the piece it displaced are reported as conflicted.
  *  - Pieces whose inventoryID is not registered are skipped (and therefore
  *    absent from the returned boardPieces).
+ *  - A rope ladder that reaches below the table conflicts on its own: the
+ *    table is not a piece.
  *  - Laur add-on edges and verified footprints also contribute conflicts.
  *
  * (Moved verbatim out of store/map-slice.ts so it can be tested without
@@ -65,6 +68,7 @@ export function rebuildBoardStateFromPieces(
       conflicts.add(displacedUID)
       conflicts.add(boardPiece.uid)
     }
+    if (getIsBelowTable(boardPiece)) conflicts.add(boardPiece.uid)
   }
 
   for (const uid of evaluateLaurAddonConflicts(workingPieces, workingHexes)) {

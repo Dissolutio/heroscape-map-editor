@@ -5,7 +5,7 @@ import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
 import { HEXGRID_MAX_ALTITUDE } from '../utils/constants'
 import { genBoardHexID } from '../utils/map-utils'
 import { addPiece } from './addPiece'
-import { isEdgeNodePieceID } from './hexGrid/pieceCells'
+import { isBlockedHexesPieceID, isEdgeNodePieceID } from './hexGrid/pieceCells'
 import { type IgnoredPieceUIDs, toIgnoredPieceUIDSet } from './ignoredPieceUIDs'
 import getPieceTemplateCoords from './rotationTransforms'
 import { getTemplateTopLevel } from './vertical-obstruction-templates'
@@ -21,8 +21,9 @@ export function getSmartPlacementAltitude({
 }: {
   boardHexes: BoardHexes
   /**
-   * The board's pieces. Only the edges-and-nodes pieces (walls) are read:
-   * a level where the piece would share a wall's edge or node is not clean.
+   * The board's pieces. Only the edges-and-nodes pieces (walls) and the
+   * attached pieces (ladders, battlements, ...) are read: a level where the
+   * piece would share a wall's edge or node, or a hex one blocks, is not clean.
    */
   boardPieces?: BoardPieces
   piece: Piece
@@ -59,7 +60,8 @@ export function getSmartPlacementAltitude({
   const ignoredUIDs = toIgnoredPieceUIDSet(ignoreUID)
   const walls = boardPieces.filter(
     (boardPiece) =>
-      isEdgeNodePieceID(boardPiece.inventoryID) &&
+      (isEdgeNodePieceID(boardPiece.inventoryID) ||
+        isBlockedHexesPieceID(boardPiece.inventoryID)) &&
       !ignoredUIDs.has(boardPiece.uid),
   )
   const clearance = Math.max(piece.height, getTemplateTopLevel(piece.id))

@@ -20,6 +20,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { produce } from 'immer'
 import { getPossibleRotationsForPenMode } from '../controls/getPossibleRotationsForPenMode'
 import { piecesSoFar } from '../data/pieces'
+import { Pieces } from '../types'
 import {
   type Table,
   cloneBoard,
@@ -47,13 +48,15 @@ describe('every registered piece can be placed on solid ground and removed again
   // Each piece at every rotation the UI offers for it (Laur long walls only
   // at half-steps, Laur ruins and triangle pillars at all twelve).
   it.each(SWEEP_PIECE_IDS)('%s', (pieceID) => {
+    // A rope ladder hangs 5 levels below the land it holds: clear the floor.
+    const altitude = pieceID === Pieces.ropeLadder ? 6 : 1
     for (const rotation of getPossibleRotationsForPenMode(pieceID)) {
       const start = cloneBoard(floor)
       const placed = place({
         board: start,
         pieceID,
         at: floor.center,
-        altitude: 1,
+        altitude,
         rotation,
         uid: 'subject',
       })

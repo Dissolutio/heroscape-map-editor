@@ -4,6 +4,10 @@ import { cn } from '@/lib/utils'
 import type { CameraControls } from '@react-three/drei'
 import type { RefObject } from 'react'
 import { getGroupRotationBlockedReason } from '../data/evaluateGroupRotation'
+import {
+  getIsBelowTable,
+  HANGS_INTO_TABLE_MESSAGE,
+} from '../data/hexGrid/pieceCells'
 import { piecesSoFar } from '../data/pieces'
 import { getUnsupportedReasonText } from '../data/supportReasonText'
 import { rotateGroupAroundPivot } from '../data/rotateGroup'
@@ -89,6 +93,7 @@ function PieceInfo({
 function PieceStatusIndicators({
   isMulti,
   conflicted,
+  conflictedReason,
   unsupported,
   unsupportedReason,
   buried,
@@ -97,6 +102,7 @@ function PieceStatusIndicators({
 }: {
   isMulti: boolean
   conflicted: number
+  conflictedReason?: string
   unsupported: number
   unsupportedReason?: string
   buried: number
@@ -110,10 +116,14 @@ function PieceStatusIndicators({
     <div className="mb-1.5">
       {conflicted > 0 && (
         <p
-          title="Piece collides with other pieces"
+          title={conflictedReason ?? 'Piece collides with other pieces'}
           className="m-0 font-bold text-[10px] text-destructive leading-snug"
         >
-          {isMulti ? `${conflicted} conflicted` : 'Conflicted'}
+          {isMulti
+            ? `${conflicted} conflicted`
+            : conflictedReason
+              ? `Conflicted: ${conflictedReason}`
+              : 'Conflicted'}
         </p>
       )}
       {unsupported > 0 && (
@@ -363,6 +373,8 @@ export function SelectedPieceControls({
           unsupportedUIDSet,
         )
       : undefined
+  const conflictedReason =
+    !isMulti && getIsBelowTable(firstBp) ? HANGS_INTO_TABLE_MESSAGE : undefined
   const isLandTerrain = (terrain: string) =>
     isSolidTerrainHex(terrain) || isFluidTerrainHex(terrain)
 
@@ -578,6 +590,7 @@ export function SelectedPieceControls({
       <PieceStatusIndicators
         isMulti={isMulti}
         conflicted={conflictedCount}
+        conflictedReason={conflictedReason}
         unsupported={unsupportedCount}
         unsupportedReason={unsupportedReason}
         buried={buriedCount}

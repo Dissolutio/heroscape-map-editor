@@ -45,26 +45,29 @@ const ruin3 = {
   rotation: 0.5,
   supportKind: 'ruin' as const,
 }
+// The surface is land the piece holds onto, clear of the cells it blocks: a
+// road wall's is beside it, a rope ladder's is its own hex at level 6.
 const boardPiecesOnlyOverlays = [
   {
     inventoryID: Pieces.roadWall,
     rotation: 0,
     supportKind: 'surface' as const,
+    surfaceOffset: HEX_DIRECTIONS[1],
   },
   {
     inventoryID: Pieces.ropeLadder,
     rotation: 0,
     supportKind: 'surface' as const,
+    altitude: 5,
   },
 ]
-const missingPieces = [
-  shortWall,
-  longWall,
-  arch,
-  ruin2,
-  ruin3,
-  ...boardPiecesOnlyOverlays,
-]
+const missingPieces: {
+  inventoryID: string
+  rotation: number
+  supportKind: 'short' | 'long' | 'ruin' | 'surface'
+  surfaceOffset?: BoardPiece['pieceCoords']
+  altitude?: number
+}[] = [shortWall, longWall, arch, ruin2, ruin3, ...boardPiecesOnlyOverlays]
 
 function makePiece(
   uid: string,
@@ -187,13 +190,39 @@ function replayInArrayOrder(boardPieces: BoardPiece[]) {
 describe('buildupJsonFileMap support-dependent load order', () => {
   it.each(missingPieces)(
     '$inventoryID loads after its same-altitude support and overlap',
-    ({ inventoryID, rotation, supportKind }) => {
+    ({
+      inventoryID,
+      rotation,
+      supportKind,
+      surfaceOffset = { q: 0, r: 0, s: 0 },
+      altitude = 0,
+    }) => {
       const anchor = makeTable().center
-      const target = makePiece('target', inventoryID, anchor, rotation)
-      const overlap = makePiece('overlap', inventoryID, anchor, rotation)
+      const target = makePiece(
+        'target',
+        inventoryID,
+        anchor,
+        rotation,
+        altitude,
+      )
+      const overlap = makePiece(
+        'overlap',
+        inventoryID,
+        anchor,
+        rotation,
+        altitude,
+      )
       const supports =
         supportKind === 'surface'
-          ? [makePiece('surface', Pieces.grass1, anchor)]
+          ? [
+              makePiece(
+                'surface',
+                Pieces.grass1,
+                hexUtilsAdd(anchor, surfaceOffset),
+                0,
+                altitude,
+              ),
+            ]
           : getLaurSupports(supportKind, anchor, rotation)
 
       const savedOrder = [target, ...supports, overlap]
