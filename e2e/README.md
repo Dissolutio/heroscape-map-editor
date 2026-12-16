@@ -18,6 +18,9 @@ itself (or reuses one already on port 5173).
 
 `sets-to-build-map.spec.ts` loads the standard fixture map and verifies the
 catalog dialog, its set recommendations, and the Map Inventory separation.
+`road-wall-on-fluid.spec.ts` places fluid and grass-seated road walls through
+the UI, checks their saved levels in the snapshot, and selects the fluid-seated
+wall through its rendered-model click target.
 
 ## Running
 
@@ -101,6 +104,7 @@ The canvas is invisible to accessibility snapshots, so read state in text:
 - `window.__TEST__.snapshot()`: the same, structured (`mapId`, `mapWidth`,
   `mapLength`, `pieceCount`, `hexCount`, `viewingLevel`, `penMode`, `selectedPieceIDs`,
   `penPieceID`, `unsupportedPieceUIDs` (the derived amber set, read-only),
+  `roadWalls` (UID, saved altitude, rotation, and coordinates),
   `marroHiveMaterials` (rendered hive UIDs, material types, and whether each
   material has a base-color map), `evergreenTreeMaterials` (rendered tree UIDs,
   part names, material types, and base-color map state), `marvelRuinMaterials`

@@ -43,6 +43,7 @@ import {
   getShipPlacementAltitude,
   isFluidTerrainHex,
   isLaurWallAddonPieceID,
+  isSettledOnFluid,
   isShipPieceID,
   isSolidTerrainHex,
 } from '../../utils/board-utils'
@@ -58,6 +59,7 @@ import {
 } from '../portPieces'
 import { getLaurAddonFootprint } from '../laurAddonFootprints'
 import { piecesSoFar } from '../pieces'
+import { getShipDeckHexIDs } from '../shipDeck'
 import {
   getObstructedLevelOffsets,
   type ObstructionEntry,
@@ -86,6 +88,8 @@ export type FilledCell = {
   bottom: number
   /** Level the cell is filled up to (exclusive). */
   top: number
+  /** Road-wall land interlocks may intentionally occupy this support level. */
+  supportContact?: true
   /** The hex of a hex cell, or the 2 (edge) or 3 (node) hexes it borders. */
   hexes: readonly CubeCoordinate[]
 }
@@ -228,8 +232,15 @@ const pieceSignature = (piece: CellPiece) =>
  * with their level ranges. Empty for any other piece, or a rotation that is
  * not a whole step.
  */
-export function getPieceFootprintCells(piece: CellPiece): FilledCell[] {
-  const signature = pieceSignature(piece)
+export function getPieceFootprintCells(
+  piece: CellPiece,
+  boardHexes?: BoardHexes,
+  boardPieces: BoardPieces = [],
+): FilledCell[] {
+  const seatedOnFluid =
+    boardHexes !== undefined &&
+    isPieceSeatedOnFluid(piece, boardHexes, boardPieces)
+  const signature = `${pieceSignature(piece)}|fluidSeat:${seatedOnFluid}`
   const cached = cellsByPiece.get(piece)
   if (cached?.signature === signature) return cached.cells
   if (pieceCellDeclarations[piece.inventoryID]?.fills === 'laur-addon') {
@@ -269,6 +280,7 @@ export function getPieceFootprintCells(piece: CellPiece): FilledCell[] {
   const base = isShipPieceID(piece.inventoryID)
     ? getShipPlacementAltitude(piece.altitude)
     : piece.altitude
+  const baseOffset = seatedOnFluid ? -0.5 : 0
   const cells = footprints[rotation].map(({ kind, coords, entry }) => {
     const scale = SCALE[kind]
     const offsets = getObstructedLevelOffsets(entry)
@@ -280,9 +292,15 @@ export function getPieceFootprintCells(piece: CellPiece): FilledCell[] {
       cell,
       bottom:
         base +
+        baseOffset +
         Math.min(...offsets) +
         (typeof entry !== 'number' && 'fluidFits' in entry ? 0.5 : 0),
-      top: base + Math.max(...offsets) + 1,
+      top: base + baseOffset + Math.max(...offsets) + 1,
+      ...(typeof entry !== 'number' &&
+      'supportContact' in entry &&
+      entry.supportContact
+        ? { supportContact: true as const }
+        : {}),
       hexes: hexesTouchingCell(cell),
     }
   })
@@ -426,6 +444,11 @@ function isSupportedLaurAddonEndGround(
 const overlaps = (bottom: number, top: number, other: FilledCell) =>
   bottom < other.top && other.bottom < top
 
+const isSupportContact = (cell: FilledCell, hex: BoardHex, piece: CellPiece) =>
+  cell.supportContact === true &&
+  isSolidTerrainHex(hex.terrain) &&
+  hex.altitude === piece.altitude + 1
+
 type IndexedCell = FilledCell & {
   uid: string
   /** An edges-and-nodes piece, not a footprint piece. */
@@ -490,6 +513,39 @@ function hexKey({ q, r }: CubeCoordinate, altitude: number) {
   return `${text}~${q}~${r}`
 }
 
+export function isPieceSeatedOnFluid(
+  piece: CellPiece,
+  boardHexes: BoardHexes,
+  boardPieces: BoardPieces = [],
+): boolean {
+  const declaration = pieceCellDeclarations[piece.inventoryID]
+  if (
+    declaration?.fills !== 'blocked-hexes' ||
+    !declaration.seatsHalfLevelOnFluid ||
+    !Number.isInteger(piece.rotation)
+  ) {
+    return false
+  }
+  const footprint = declaration.seatsHalfLevelOnFluid.map((id) =>
+    hexUtilsAdd(
+      piece.pieceCoords,
+      hexUtilsRotateAroundOrigin_000(
+        parseFootprintCell(id, { from: 1, to: 1 }).coords,
+        piece.rotation,
+      ),
+    ),
+  )
+  const deckHexes = getShipDeckHexIDs(boardPieces)
+  if (
+    footprint.some((coords) => deckHexes.has(hexKey(coords, piece.altitude)))
+  ) {
+    return false
+  }
+  return isSettledOnFluid(
+    footprint.map((coords) => boardHexes[hexKey(coords, piece.altitude)]),
+  )
+}
+
 // A piece's cells tagged with its uid, and the columns they touch.
 const indexedCellsByPiece = new WeakMap<
   BoardPiece,
@@ -507,8 +563,12 @@ const snapshotCellPiece = (piece: CellPiece): CellPiece => ({
   altitude: piece.altitude,
 })
 
-function getIndexedCells(piece: BoardPiece) {
-  const cells = getPieceFootprintCells(piece)
+function getIndexedCells(
+  piece: BoardPiece,
+  boardHexes?: BoardHexes,
+  boardPieces: BoardPieces = [],
+) {
+  const cells = getPieceFootprintCells(piece, boardHexes, boardPieces)
   const cached = indexedCellsByPiece.get(piece)
   if (cached?.cells === cells && cached.uid === piece.uid) {
     return { cells: cached.indexed, columns: cached.columns }
@@ -542,12 +602,20 @@ type EdgeNodeIndex = {
 // after it was indexed.
 const indexByPieces = new WeakMap<
   BoardPieces,
-  { length: number; index: EdgeNodeIndex }
+  { length: number; boardHexes?: BoardHexes; index: EdgeNodeIndex }
 >()
 
-function getEdgeNodeIndex(boardPieces: BoardPieces): EdgeNodeIndex {
+function getEdgeNodeIndex(
+  boardPieces: BoardPieces,
+  boardHexes?: BoardHexes,
+): EdgeNodeIndex {
   const cached = indexByPieces.get(boardPieces)
-  if (cached?.length === boardPieces.length) return cached.index
+  if (
+    cached?.length === boardPieces.length &&
+    cached.boardHexes === boardHexes
+  ) {
+    return cached.index
+  }
   const index: EdgeNodeIndex = {
     byCell: new Map(),
     columns: new Set(),
@@ -555,7 +623,8 @@ function getEdgeNodeIndex(boardPieces: BoardPieces): EdgeNodeIndex {
   }
   for (const piece of boardPieces) {
     if (isBlockedHexesPieceID(piece.inventoryID)) {
-      for (const entry of getIndexedCells(piece).cells) {
+      for (const entry of getIndexedCells(piece, boardHexes, boardPieces)
+        .cells) {
         const entries = index.blocked.get(entry.cell)
         if (entries) entries.push(entry)
         else index.blocked.set(entry.cell, [entry])
@@ -584,7 +653,11 @@ function getEdgeNodeIndex(boardPieces: BoardPieces): EdgeNodeIndex {
       }
     }
   }
-  indexByPieces.set(boardPieces, { length: boardPieces.length, index })
+  indexByPieces.set(boardPieces, {
+    length: boardPieces.length,
+    boardHexes,
+    index,
+  })
   return index
 }
 
@@ -646,16 +719,22 @@ function getHexLevels({ altitude, terrain }: BoardHex) {
  * The board hexes that can overlap the piece's blocked cells: what
  * findBlockedHexConflicts reads, so a probe of part of a board must hold them.
  */
-export function getBlockedHexIDs(piece: CellPiece): string[] {
+export function getBlockedHexIDs(
+  piece: CellPiece,
+  boardHexes?: BoardHexes,
+  boardPieces: BoardPieces = [],
+): string[] {
   if (!isBlockedHexesPieceID(piece.inventoryID)) return []
-  return getPieceFootprintCells(piece).flatMap(({ hexes, bottom, top }) => {
-    const ids: string[] = []
-    // A hex at altitude a fills at most [a - 1, a).
-    for (let altitude = bottom + 0.5; altitude < top + 1; altitude += 0.5) {
-      ids.push(hexKey(hexes[0], altitude))
-    }
-    return ids
-  })
+  return getPieceFootprintCells(piece, boardHexes, boardPieces).flatMap(
+    ({ hexes, bottom, top }) => {
+      const ids: string[] = []
+      // A hex at altitude a fills at most [a - 1, a).
+      for (let altitude = bottom + 0.5; altitude < top + 1; altitude += 0.5) {
+        ids.push(hexKey(hexes[0], altitude))
+      }
+      return ids
+    },
+  )
 }
 
 /**
@@ -679,9 +758,10 @@ export function findBlockedHexConflicts({
   boardPieces: BoardPieces
 }): string[] {
   const conflicts = new Set<string>()
-  const { blocked } = getEdgeNodeIndex(boardPieces)
+  const { blocked } = getEdgeNodeIndex(boardPieces, boardHexes)
   if (isBlockedHexesPieceID(piece.inventoryID)) {
-    for (const cell of getPieceFootprintCells(piece)) {
+    const cells = getPieceFootprintCells(piece, boardHexes, boardPieces)
+    for (const cell of cells) {
       for (const other of blocked.get(cell.cell) ?? []) {
         if (
           other.uid !== uid &&
@@ -692,14 +772,17 @@ export function findBlockedHexConflicts({
         }
       }
     }
-    for (const id of getBlockedHexIDs(piece)) {
+    for (const id of getBlockedHexIDs(piece, boardHexes, boardPieces)) {
       const hex = boardHexes[id]
       if (!hex?.boardPieceUID || hex.boardPieceUID === uid || !isLandHex(hex)) {
         continue
       }
       const { bottom, top } = getHexLevels(hex)
-      const isBlocked = getPieceFootprintCells(piece).some(
-        (cell) => cell.cell === hexCellOf(hex) && overlaps(bottom, top, cell),
+      const isBlocked = cells.some(
+        (cell) =>
+          cell.cell === hexCellOf(hex) &&
+          !isSupportContact(cell, hex, piece) &&
+          overlaps(bottom, top, cell),
       )
       if (isBlocked) conflicts.add(hex.boardPieceUID)
     }
@@ -711,7 +794,11 @@ export function findBlockedHexConflicts({
     if (!isLandHex(hex)) continue
     const { bottom, top } = getHexLevels(hex)
     for (const attached of blocked.get(hexCellOf(hex)) ?? []) {
-      if (attached.uid !== uid && overlaps(bottom, top, attached)) {
+      if (
+        attached.uid !== uid &&
+        !isSupportContact(attached, hex, attached.piece) &&
+        overlaps(bottom, top, attached)
+      ) {
         conflicts.add(attached.uid)
       }
     }
@@ -748,9 +835,10 @@ export function findCellConflicts({
 }): string[] {
   const conflicts = new Set<string>()
   if (isFootprintPieceID(piece.inventoryID)) {
-    const walls = getEdgeNodeIndex(boardPieces).byCell
+    const walls = getEdgeNodeIndex(boardPieces, boardHexes).byCell
     const compareAllCells = isShipPieceID(piece.inventoryID)
-    for (const cell of getPieceFootprintCells(piece)) {
+    const cells = getPieceFootprintCells(piece, boardHexes, boardPieces)
+    for (const cell of cells) {
       for (const wall of walls.get(cell.cell) ?? []) {
         if (
           (wall.isWall ||
@@ -767,9 +855,7 @@ export function findCellConflicts({
       }
     }
     if (compareAllCells) {
-      const cellsByID = new Map(
-        getPieceFootprintCells(piece).map((cell) => [cell.cell, cell]),
-      )
+      const cellsByID = new Map(cells.map((cell) => [cell.cell, cell]))
       for (const cell of cellsByID.values()) {
         if (!cell.cell.startsWith('hex:')) continue
         const [q, r, s] = cell.cell.slice(4).split(',').map(Number)
@@ -796,8 +882,8 @@ export function findCellConflicts({
     return [...conflicts]
   }
   if (isEdgeNodePieceID(piece.inventoryID)) {
-    const cells = getPieceFootprintCells(piece)
-    const others = getEdgeNodeIndex(boardPieces).byCell
+    const cells = getPieceFootprintCells(piece, boardHexes, boardPieces)
+    const others = getEdgeNodeIndex(boardPieces, boardHexes).byCell
     // Each column this piece touches, with the level span of its cells there.
     const columns = new Map<
       string,
@@ -845,7 +931,7 @@ export function findCellConflicts({
   }
 
   if (writtenHexes.length === 0) return []
-  const walls = getEdgeNodeIndex(boardPieces)
+  const walls = getEdgeNodeIndex(boardPieces, boardHexes)
   if (walls.byCell.size === 0) return []
   for (const hex of writtenHexes) {
     const hexCell = `hex:${hex.q},${hex.r},${hex.s}`

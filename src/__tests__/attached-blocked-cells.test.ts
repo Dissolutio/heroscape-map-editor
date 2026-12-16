@@ -195,8 +195,9 @@ const CASES: {
     level: 1,
     higher: 4,
     blocks: [
+      // Fluid under a too-low wall conflicts; fluid seating is tested separately.
       ...[[W], [], [E], [E, E], [E, E, E], [E, E, E, E]].map(
-        (path): [number[], number, number, boolean] => [path, 0, 3, true],
+        (path): [number[], number, number, boolean] => [path, 0, 3, false],
       ),
       ...[[SW], [SE], [E, SE], [E, E, SE], [E, E, E, SE]].map(
         (path): [number[], number, number, boolean] => [path, 1, 3, false],

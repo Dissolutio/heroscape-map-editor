@@ -3,6 +3,7 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { Suspense } from 'react'
 import { Vector3 } from 'three'
 import { hasSupportingLaurPillar } from '../data/laurPillarStacking'
+import { isPieceSeatedOnFluid } from '../data/hexGrid/pieceCells'
 import { piecesSoFar } from '../data/pieces'
 import { isVoidMatPieceID } from '../data/voidMat'
 import { isPortPillarID } from '../data/portPieces'
@@ -59,6 +60,7 @@ import Outcrop3 from './models/Outcrop3'
 import Outcrop4 from './models/Outcrop4'
 import Outcrop6 from './models/Outcrop6'
 import { RoadWall } from './models/RoadWall'
+import { getRoadWallHeightOffset } from './roadWallHeight'
 import { RopeLadder } from './models/RopeLadder'
 import Ruins2 from './models/Ruins2'
 import Ruins3 from './models/Ruins3'
@@ -138,6 +140,9 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
   )
   const isVisible =
     altitude + (isVoidMatPieceID(props.bp.inventoryID) ? 0 : 1) <= viewingLevel
+  const isRoadWallSeatedOnFluid =
+    props.bp.inventoryID === Pieces.roadWall &&
+    isPieceSeatedOnFluid(props.bp, boardHexes, boardPieces)
   const isPivotVisible = pivotAltitude <= viewingLevel
   const { x, y, z } = getBoardHex3DCoords({
     ...pivotCoords,
@@ -217,7 +222,10 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
             status="ok"
             unsupported
             footprintHexes={[]}
-            hoveredHex={{ ...pieceCoords, altitude }}
+            hoveredHex={{
+              ...pieceCoords,
+              altitude: altitude - (isRoadWallSeatedOnFluid ? 0.5 : 0),
+            }}
           />
         )}
     </>
@@ -242,6 +250,9 @@ const MapBoardPiece3DModel = ({
   const underHexID = genBoardHexID({ ...pieceCoords, altitude })
   const underHexTerrain = boardHexes?.[underHexID]?.terrain ?? HexTerrain.grass
   const isUnderHexFluid = isFluidTerrainHex(underHexTerrain)
+  const isRoadWallSeatedOnFluid =
+    inventoryID === Pieces.roadWall &&
+    isPieceSeatedOnFluid(bp, boardHexes, boardPieces)
   const {
     x: xLaurWall,
     z: zLaurWall,
@@ -446,7 +457,9 @@ const MapBoardPiece3DModel = ({
       <group
         position={[
           x + getRoadWallOptions(rotation).xAdd,
-          y - HEXGRID_HEX_HEIGHT,
+          y -
+            HEXGRID_HEX_HEIGHT +
+            getRoadWallHeightOffset(isRoadWallSeatedOnFluid),
           z + getRoadWallOptions(rotation).zAdd,
         ]}
         rotation={[0, (rotation * -Math.PI) / 3, 0]}
