@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeRectangleScenario } from '../utils/map-gen'
 import { piecesSoFar } from '../data/pieces'
+import { objectiveMarkersOverlap } from '../data/objectiveMarkers'
 import type { BoardPiece, CubeCoordinate } from '../types'
 import { HexTerrain, Pieces } from '../types'
 
@@ -176,6 +177,28 @@ describe('glyphs, markers and start zones follow land', () => {
         .hexMap.objectiveMarkers?.find((marker) => marker.uid === markerUID)
         ?.anchor.altitude,
     ).toBe(1)
+  })
+
+  it('can make objective markers at different levels converge and overlap', () => {
+    for (const altitude of [0, 1]) {
+      const markerUID = store.getState().addObjectiveMarker({
+        anchor: { ...at, altitude },
+        size: 1,
+        rotation: 0,
+        style: 'black',
+        content: { kind: 'number', value: altitude + 1 },
+      })
+      expect(markerUID).toBeTruthy()
+    }
+
+    paint(Pieces.grass1, at, 0)
+
+    const markers = store.getState().hexMap.objectiveMarkers ?? []
+    expect(markers.map(({ anchor }) => anchor.altitude)).toEqual([1, 1])
+    expect(markers[0] && markers[1]).toBeTruthy()
+    if (markers[0] && markers[1]) {
+      expect(objectiveMarkersOverlap(markers[0], markers[1])).toBe(true)
+    }
   })
 
   it('leaves overlays in place and conflict-free when following is off', () => {

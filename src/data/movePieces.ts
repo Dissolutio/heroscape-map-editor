@@ -41,6 +41,7 @@ export type MovedBoard = MoveBoard & {
 export function applyPieceMoves(
   board: MoveBoard,
   moves: MovePieceArgs[],
+  glyphsFollowLand = true,
 ): MovedBoard | null {
   // 1. Resolve every move against the starting board
   const resolved: {
@@ -143,7 +144,11 @@ export function applyPieceMoves(
     const updatedPiece = finalPiecesByUID.get(piece.uid)
     return updatedPiece ? [updatedPiece] : []
   })
-  const rebuilt = rebuildBoardStateFromPieces(orderedPieces, board.boardHexes)
+  const rebuilt = rebuildBoardStateFromPieces(
+    orderedPieces,
+    board.boardHexes,
+    glyphsFollowLand,
+  )
 
   return {
     boardHexes: rebuilt.boardHexes,

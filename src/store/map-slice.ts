@@ -229,6 +229,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
       produce(state, (draft) => {
         draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
           draft.boardPieces,
+          draft.isOverlayPiecesFollowLand,
         )
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: draft.boardPieces,
@@ -308,7 +309,10 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         }
         draft.boardPieces = nextBoardPieces
         // Recompute from boardPieces so conflict state stays correct even after load/rehydrate drift.
-        draft.conflictedPieceUIDs = computeConflictedPieceUIDs(nextBoardPieces)
+        draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
+          nextBoardPieces,
+          draft.isOverlayPiecesFollowLand,
+        )
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: nextBoardPieces,
           boardHexes: newBoardHexes,
@@ -355,6 +359,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         const rebuilt = rebuildBoardStateFromPieces(
           remainingPieces,
           draft.boardHexes,
+          draft.isOverlayPiecesFollowLand,
         )
         draft.boardHexes = rebuilt.boardHexes
         let nextBoardPieces = rebuilt.boardPieces
@@ -442,7 +447,11 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           }
         }
 
-        const rebuilt = rebuildBoardStateFromPieces(workingPieces, workingHexes)
+        const rebuilt = rebuildBoardStateFromPieces(
+          workingPieces,
+          workingHexes,
+          draft.isOverlayPiecesFollowLand,
+        )
         draft.boardHexes = rebuilt.boardHexes
         draft.boardPieces = rebuilt.boardPieces
         draft.conflictedPieceUIDs = rebuilt.conflictedPieceUIDs
@@ -505,6 +514,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         const rebuilt = rebuildBoardStateFromPieces(
           added.newBoardPieces,
           added.newBoardHexes,
+          draft.isOverlayPiecesFollowLand,
         )
         draft.boardHexes = rebuilt.boardHexes
         draft.boardPieces = rebuilt.boardPieces
@@ -641,6 +651,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           const rebuilt = rebuildBoardStateFromPieces(
             workingPieces,
             draft.boardHexes,
+            draft.isOverlayPiecesFollowLand,
           )
           workingPieces = rebuilt.boardPieces
           draft.boardHexes = rebuilt.boardHexes
@@ -787,7 +798,11 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
       // One update makes the whole group one undo step. No-op moves should
       // not reorder board pieces or create history entries.
       return produce(state, (draft) => {
-        const moved = applyPieceMoves(draft, effectiveMoves)
+        const moved = applyPieceMoves(
+          draft,
+          effectiveMoves,
+          draft.isOverlayPiecesFollowLand,
+        )
         if (!moved) return
         let nextBoardPieces = moved.boardPieces
         if (draft.isOverlayPiecesFollowLand) {
@@ -1168,6 +1183,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.rotationPivot = null
         draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
           mapState.boardPieces,
+          draft.isOverlayPiecesFollowLand,
         )
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: mapState.boardPieces,

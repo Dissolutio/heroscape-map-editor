@@ -1095,8 +1095,10 @@ const createUISlice: StateCreator<
         s.useLegacyStartZones = b
       }),
     ),
-  toggleIsOverlayPiecesFollowLand: (follow) =>
-    set({ isOverlayPiecesFollowLand: follow }),
+  toggleIsOverlayPiecesFollowLand: (follow) => {
+    set({ isOverlayPiecesFollowLand: follow })
+    get().recomputeConflicts()
+  },
   currentDialog: '',
   cropDialogReturnToEditMap: false,
   toggleIsNewMapDialogOpen: (b: boolean) =>

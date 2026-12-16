@@ -417,11 +417,12 @@ describe('Virtualscape binary import', () => {
           loaded.boardPieces.find((piece) => piece.uid === uid)?.inventoryID,
       )
       .sort()
-    // Expected overlaps: three castle base/wall pairs and two Fortified Wall
-    // samples. With the ship and
-    // wall anchors from #446, the Concrete-6, outcrop, road and Ship Bow no
-    // longer collide. A road wall blocks the Concrete-6 beside it, and a rope
-    // ladder on the ground blocks a Wood-2 and hangs into the table.
+    // The Laur ruin remains conflicted with the glyph in its blocked hex, but
+    // the overlay glyph itself is not marked conflicted. Other glyph
+    // interactions are omitted. With the ship and wall anchors from #446, the
+    // Concrete-6, outcrop, road and Ship Bow no longer collide. A road wall
+    // blocks the Concrete-6 beside it, and a rope ladder on the ground blocks
+    // a Wood-2 and hangs into the table.
     expect(conflicts).toEqual([
       'c6',
       'cbc',
@@ -432,6 +433,7 @@ describe('Virtualscape binary import', () => {
       'cws',
       'fw',
       'fw',
+      'lwr',
       'rl',
       'rw',
       'wd2',

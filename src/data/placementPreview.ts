@@ -29,6 +29,7 @@ export function getPlacementPreviewState(
   rotation: number,
   board: PlacementBoard,
   worldPoint?: { x: number; z: number },
+  glyphsFollowLand = true,
 ): PlacementPreviewState {
   const plan = resolvePlacementPlan(piece, pointerHex, rotation, board, {
     deferOffMapCheck: true,
@@ -49,6 +50,7 @@ export function getPlacementPreviewState(
     const conflicted = evaluateLaurAddonConflicts(
       [...board.boardPieces, previewPiece],
       board.boardHexes,
+      glyphsFollowLand,
     ).includes(previewPiece.uid)
     if (conflicted && evaluation.status !== 'blocked') {
       evaluation.status = 'conflict'

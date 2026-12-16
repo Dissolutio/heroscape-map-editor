@@ -8,8 +8,13 @@ import { evaluateLaurAddonConflicts } from './laurAddonConflicts'
 /** Just the list of conflicted piece uids from a full replay. */
 export function computeConflictedPieceUIDs(
   boardPieces: MapState['boardPieces'],
+  glyphsFollowLand = true,
 ) {
-  const { conflictedPieceUIDs } = rebuildBoardStateFromPieces(boardPieces)
+  const { conflictedPieceUIDs } = rebuildBoardStateFromPieces(
+    boardPieces,
+    {},
+    glyphsFollowLand,
+  )
   return conflictedPieceUIDs
 }
 
@@ -34,6 +39,7 @@ export function computeConflictedPieceUIDs(
 export function rebuildBoardStateFromPieces(
   boardPieces: MapState['boardPieces'],
   initialBoardHexes: MapState['boardHexes'] = {},
+  glyphsFollowLand = true,
 ) {
   const conflicts = new Set<string>()
   let workingHexes: MapState['boardHexes'] = Object.fromEntries(
@@ -71,7 +77,11 @@ export function rebuildBoardStateFromPieces(
     if (getIsBelowTable(boardPiece)) conflicts.add(boardPiece.uid)
   }
 
-  for (const uid of evaluateLaurAddonConflicts(workingPieces, workingHexes)) {
+  for (const uid of evaluateLaurAddonConflicts(
+    workingPieces,
+    workingHexes,
+    glyphsFollowLand,
+  )) {
     conflicts.add(uid)
   }
 
