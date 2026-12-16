@@ -240,7 +240,12 @@ function TestBridgeInner() {
           materialTypes: string[]
         }> = []
         const marvelRuinMaterials: E2ESnapshot['marvelRuinMaterials'] = []
+        const placementGhosts: E2ESnapshot['placementGhosts'] = []
         get().scene.traverse((object) => {
+          const placementGhost = object.userData.placementGhost
+          if (typeof placementGhost?.pieceID === 'string') {
+            placementGhosts.push(placementGhost)
+          }
           if (!(object instanceof Mesh)) return
           const materials = (
             Array.isArray(object.material) ? object.material : [object.material]
@@ -464,6 +469,7 @@ function TestBridgeInner() {
           isOrthoCam: s.isOrthoCam,
           cameraFov: camera instanceof PerspectiveCamera ? camera.fov : null,
           placementPreview: getPlacementPreview(),
+          placementGhosts,
           drag: getDragSnapshot(),
           ghostingOtherLevels: isVoidMatDragging(),
         }

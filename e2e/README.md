@@ -117,8 +117,9 @@ The canvas is invisible to accessibility snapshots, so read state in text:
   `selectedObjectiveMarkerUID`, and `voidPieces` (Void Mat/Marker positions),
   `hoveredPieceID`, `isOrthoCam`, `ready`, `placementPreview`
   (`status`, `reason`, `footprintCount`, `unsupported`, `altitude`, and
-  `rotation`, or `null`), `ghostingOtherLevels` (true during a Void Mat or
-  Marker drag), and
+  `rotation`, or `null`), `placementGhosts` (mounted land-piece ghosts, with
+  piece IDs and support hexes), and
+  `ghostingOtherLevels` (true during a Void Mat or Marker drag), and
   `drag`: a piece
   press or drag in progress, or `null` (`state` is `'pressed'` or
   `'dragging'`; `targetStatus` is the drop's `'ok'`, `'conflict'` or
