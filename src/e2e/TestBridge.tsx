@@ -11,6 +11,7 @@ import {
   Vector3,
 } from 'three'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
+import { isPieceSeatedOnFluid } from '../data/hexGrid/pieceCells'
 import { getLaurAddonFeaturePoint } from '../data/laurAddonPlacement'
 import { piecesSoFar } from '../data/pieces'
 import { resolveRotationPivot } from '../data/rotationPivot'
@@ -34,6 +35,7 @@ import {
   getLadderBattlementOptions,
   getRoadWallOptions,
 } from '../world/models/piece-adjustments'
+import { getRoadWallHeightOffset } from '../world/roadWallHeight'
 import { isE2E, isPerHexLandOverride } from './isE2E'
 import { getPlacementPreview } from './placementPreviewStore'
 import { getReady } from './readyStore'
@@ -665,9 +667,12 @@ function TestBridgeInner() {
             return project(center.x, center.y, center.z)
           }
           const offset = getRoadWallOptions(bp.rotation)
+          const heightOffset = getRoadWallHeightOffset(
+            isPieceSeatedOnFluid(bp, boardHexes, boardPieces),
+          )
           return project(
             anchor.x + offset.xAdd,
-            anchor.y - HEXGRID_HEX_HEIGHT,
+            anchor.y - HEXGRID_HEX_HEIGHT + heightOffset,
             anchor.z + offset.zAdd,
           )
         }

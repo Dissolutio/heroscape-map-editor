@@ -190,6 +190,8 @@ export type PieceCellDeclaration =
   | {
       fills: 'blocked-hexes'
       footprint: BlockedHexFootprint
+      /** Hexes that seat the piece half a level lower when they are fluid. */
+      seatsHalfLevelOnFluid?: readonly HexCellId[]
       /**
        * Two of this piece conflict when they block the same cell, except when
        * they plug together: same hex and rotation, one saved exactly this many
@@ -206,7 +208,12 @@ export type PieceCellDeclaration =
  * 0 and below are the levels under it. `fluidFits`: the piece's bottom is half
  * a level up, so a fluid tile fits at level `from` but a solid one does not.
  */
-export type BlockedLevels = { from: number; to: number; fluidFits?: true }
+export type BlockedLevels = {
+  from: number
+  to: number
+  fluidFits?: true
+  supportContact?: true
+}
 
 /** Blocked hexes at rotation 0, relative to the piece's saved coordinates. */
 export type BlockedHexFootprint = Readonly<
@@ -298,13 +305,13 @@ const roadWallBlocks: BlockedHexFootprint = {
   ...Object.fromEntries(
     [-1, 0, 1, 2, 3, 4].map((q) => [
       hexCellId({ q, r: 0, s: -q }),
-      { from: 1, to: 4, fluidFits: true } as const,
+      { from: 1, to: 4 } as const,
     ]),
   ),
   ...Object.fromEntries(
     [-1, 0, 1, 2, 3].map((q) => [
       hexCellId({ q, r: 1, s: -q - 1 }),
-      { from: 2, to: 4 },
+      { from: 2, to: 4, supportContact: true } as const,
     ]),
   ),
 }
@@ -377,7 +384,13 @@ export const pieceCellDeclarations: Readonly<
     stopsAtTable: true,
   },
   [Pieces.battlement]: { fills: 'blocked-hexes', footprint: battlementBlocks },
-  [Pieces.roadWall]: { fills: 'blocked-hexes', footprint: roadWallBlocks },
+  [Pieces.roadWall]: {
+    fills: 'blocked-hexes',
+    footprint: roadWallBlocks,
+    seatsHalfLevelOnFluid: [0, 1, 2, 3].map((q) =>
+      hexCellId({ q, r: 0, s: -q }),
+    ),
+  },
 }
 
 type PieceFeatureInput = {

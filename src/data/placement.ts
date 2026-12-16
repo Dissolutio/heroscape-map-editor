@@ -50,6 +50,7 @@ import {
   getEdgeNodePieceColumns,
   getIsBelowTable,
   HANGS_INTO_TABLE_MESSAGE,
+  isPieceSeatedOnFluid,
 } from './hexGrid/pieceCells'
 
 /** The two pieces of state placement reads. */
@@ -508,11 +509,24 @@ function resolveByRule(
     )
   }
   if (piece.id === Pieces.roadWall) {
+    const roadWallCoords = getRoadWallClickedHexCoords(clickedHex, rotation)
+    const altitude = isPieceSeatedOnFluid(
+      {
+        inventoryID: piece.id,
+        pieceCoords: roadWallCoords,
+        rotation,
+        altitude: clickedAltitude,
+      },
+      boardHexes,
+      boardPieces,
+    )
+      ? clickedAltitude
+      : clickedAltitude - 1
     return at(
       'roadWall',
-      clickedAltitude - 1,
+      altitude,
       rotation,
-      getRoadWallClickedHexCoords(clickedHex, rotation),
+      roadWallCoords,
     )
   }
   if (piece.id === Pieces.ropeLadder) {
@@ -644,19 +658,23 @@ export function evaluatePlacement(
       }
     }
   }
-  // An attached piece blocks hexes outside its template and below itself.
-  for (const id of getBlockedHexIDs({
-    inventoryID: piece.id,
-    pieceCoords: coords,
-    rotation,
-    altitude,
-  })) {
-    const hex = board.boardHexes[id]
-    if (hex && !ignoredUIDs.has(hex.boardPieceUID ?? '')) localHexes[id] = hex
-  }
   const boardPieces = ignoredUIDs.size
     ? board.boardPieces.filter((bp) => !ignoredUIDs.has(bp.uid))
     : board.boardPieces
+  // An attached piece blocks hexes outside its template and below itself.
+  for (const id of getBlockedHexIDs(
+    {
+      inventoryID: piece.id,
+      pieceCoords: coords,
+      rotation,
+      altitude,
+    },
+    board.boardHexes,
+    boardPieces,
+  )) {
+    const hex = board.boardHexes[id]
+    if (hex && !ignoredUIDs.has(hex.boardPieceUID ?? '')) localHexes[id] = hex
+  }
   if (
     piece.terrain === HexTerrain.startZone &&
     boardPieces.some((bp) => {
@@ -685,6 +703,8 @@ export function evaluatePlacement(
     isVsTile: false,
     boardPieces,
     uid: PROBE_UID,
+    conflictBoardHexes: board.boardHexes,
+    conflictBoardPieces: board.boardPieces,
   }
   const strict = addPiece({ ...args, boardHexes: localHexes })
   const painted = addPiece({

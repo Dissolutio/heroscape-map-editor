@@ -56,6 +56,8 @@ export function addPiece({
   isVsTile,
   uid: incomingUid,
   permissive = false,
+  conflictBoardHexes,
+  conflictBoardPieces,
 }: {
   piece: Piece
   boardHexes: BoardHexes
@@ -66,6 +68,10 @@ export function addPiece({
   isVsTile: boolean
   uid?: string
   permissive?: boolean
+  /** Full board context when boardHexes is a placement probe subset. */
+  conflictBoardHexes?: BoardHexes
+  /** Full piece context when boardPieces is filtered for a placement probe. */
+  conflictBoardPieces?: BoardPieces
 }): AddPieceReturn {
   let addPieceError: AddRemovePieceError
   const uid = incomingUid ?? nanoid(10)
@@ -888,8 +894,8 @@ export function addPiece({
       writtenHexes: claimedHexIDs
         .map((id) => newBoardHexes[id])
         .filter((hex) => hex?.boardPieceUID === uid),
-      boardHexes,
-      boardPieces,
+      boardHexes: conflictBoardHexes ?? boardHexes,
+      boardPieces: conflictBoardPieces ?? boardPieces,
     }
     // The land attached pieces (ladders, rope ladders, battlements, road
     // walls) block, and ladders that do not plug together. Strict placement

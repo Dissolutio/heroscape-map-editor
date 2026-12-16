@@ -93,6 +93,8 @@ export function getSmartPlacementAltitude({
       rotation,
       isVsTile: false,
       boardPieces: walls,
+      conflictBoardHexes: boardHexes,
+      conflictBoardPieces: boardPieces,
     }
     // addPiece clones the board hexes before editing them.
     const strict = addPiece({

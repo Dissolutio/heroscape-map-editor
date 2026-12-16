@@ -8,6 +8,8 @@ import {
 import { piecesSoFar } from '../data/pieces'
 import { isPortAddonPieceID } from '../data/portPieces'
 import { getPlacementPreviewState } from '../data/placementPreview'
+import { isPieceSeatedOnFluid } from '../data/hexGrid/pieceCells'
+import type { ResolvedPlacement } from '../data/placement'
 import { getSeatedObstacleDefinition } from '../data/seatedObstacles'
 import { getSmartPlacementAltitude } from '../data/smartPlacement'
 import { isE2E } from '../e2e/isE2E'
@@ -62,6 +64,7 @@ import { Ruins2Preview } from './models/Ruins2'
 import { Ruins3Preview } from './models/Ruins3'
 import { ShipBow } from './models/ShipBow'
 import { getShipBowRestOffset } from '../data/shipBowRest'
+import { getRoadWallHeightOffset } from './roadWallHeight'
 import { ShipWall } from './models/ShipWall'
 import Shroudshroom7 from './models/Shroudshroom7'
 import Shroudshroom10 from './models/Shroudshroom10'
@@ -296,6 +299,11 @@ export default function PiecePreview() {
           rotationOverride={
             'blocked' in resolution ? undefined : resolution.rotation
           }
+          roadWallPlacement={
+            !('blocked' in resolution) && piece.id === Pieces.roadWall
+              ? resolution
+              : undefined
+          }
         />
       )}
     </>
@@ -306,10 +314,12 @@ function PiecePreviewModel({
   hoveredHexOverride,
   rotationOverride,
   unsupported,
+  roadWallPlacement,
 }: {
   hoveredHexOverride?: BoardHex
   rotationOverride?: number
   unsupported: boolean
+  roadWallPlacement?: Pick<ResolvedPlacement, 'coords' | 'altitude'>
 }) {
   const hoveredHex = useBoundStore((s) => s.hoveredHex)
   const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
@@ -1138,20 +1148,34 @@ function PiecePreviewModel({
     )
   }
   if (isRoadWall) {
-    const roadWallClickedHexCoords = {
-      ...getRoadWallClickedHexCoords(hoveredHexForPreview, penModeRotation),
-      altitude: hoveredHexForPreview.altitude - 1,
-    }
-    const {
-      x: xRoadWall,
-      y: yRoadWall,
-      z: zRoadWall,
-    } = getBoardHex3DCoords(roadWallClickedHexCoords)
+    const roadWallCoords =
+      roadWallPlacement?.coords ??
+      getRoadWallClickedHexCoords(hoveredHexForPreview, penModeRotation)
+    const roadWallAltitude =
+      roadWallPlacement?.altitude ?? hoveredHexForPreview.altitude - 1
+    const { x: xRoadWall, y: yRoadWall, z: zRoadWall } =
+      getBoardHex3DCoords({
+        ...roadWallCoords,
+        altitude: roadWallAltitude + 1,
+      })
+    const heightOffset = getRoadWallHeightOffset(
+      roadWallPlacement !== undefined &&
+        isPieceSeatedOnFluid(
+          {
+            inventoryID: piece.id,
+            pieceCoords: roadWallCoords,
+            rotation: resolvedRotation,
+            altitude: roadWallAltitude,
+          },
+          boardHexes,
+          boardPieces,
+        ),
+    )
     return (
       <group
         position={[
           xRoadWall + getRoadWallOptions(penModeRotation).xAdd,
-          yRoadWall,
+          yRoadWall - HEXGRID_HEX_HEIGHT + heightOffset,
           zRoadWall + getRoadWallOptions(penModeRotation).zAdd,
         ]}
         rotation={[0, pieceRotation, 0]}
