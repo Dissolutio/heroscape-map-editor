@@ -36,22 +36,28 @@ if more is needed.
 
 ### Goals
 
+- A 2D editor, and an app that is usable on phones.
+- Accounts and saved maps in a database (Supabase).
+- Collections of maps: for tournaments, or pools of maps that fit given
+  terrain constraints (`hexMap.setsUsed`).
+- Better lighting and theming in the 3D view.
+- A homepage worth landing on.
+- Finish the hex grid's edges and nodes (some pieces fit, and compute
+  conflicts, better that way). Design and remaining steps:
+  [docs/edges-and-nodes-design.md](docs/edges-and-nodes-design.md).
+- Make it easy for future developers to add new terrain, with good tests.
+- Pieces model real physical product: conflict and support checks should
+  eventually match reality exactly.
+
 The full list is `TODO.md` (one bullet per item).
 
 ### Workflow
 
-<<<<<<< Updated upstream
-- Work happens on `dev`. Branch from `dev` and open a PR into `dev`. Local CLI agents
-  never push to `dev` and never merge.
-- After reporting on a PR and getting the owner's go-ahead, the PM (Claude, in the cloud)
-  merges it into `dev` (merge commit, no squash). The owner tests `dev` by hand.
-=======
-- Work happens on `dev`. Branch from `dev` and open a PR into `dev`. 
+- Work happens on `dev`. Branch from `dev` and open a PR into `dev`.
   Local CLI agents never push to `dev` and never merge.
 - After reporting on a PR and getting the owner's go-ahead, the PM (Claude, in
-  the cloud) merges it into `dev` (merge commit, no squash). The owner tests 
+  the cloud) merges it into `dev` (merge commit, no squash). The owner tests
   `dev` by hand.
->>>>>>> Stashed changes
 - `main` is the owner's. It only changes through a release PR from `dev`, and
   a merge into `main` publishes a release. Never push or merge to `main`, and
   never force-push.
@@ -76,7 +82,7 @@ The full list is `TODO.md` (one bullet per item).
 
 ### Tests and the `it.fails` convention
 
-Read [src/**tests**/README.md](src/__tests__/README.md) first, and register
+Read [src/__tests__/README.md](src/__tests__/README.md) first, and register
 new tests there. Tests are pure-logic characterization tests. A known defect is
 written as an `it.fails` test titled `KNOWN GAP: ...`: it passes while the
 defect exists and goes red when someone fixes it. Fixing one means changing it
