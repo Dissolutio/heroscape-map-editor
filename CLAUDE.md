@@ -53,9 +53,8 @@ The full list is `TODO.md` (one bullet per item).
 
 ### Workflow
 
-- Work happens on `dev`. Branch from `dev` and open a PR into `dev`. Local
-  agents never push to `dev` and never merge.
-- After reporting on a PR and getting the owner's go-ahead, Claude merges it
+- Work happens on `dev`. Branch from `dev` and open a PR into `dev`. Local CLI agents never push to `dev` and never merge.
+- After reporting on a PR and getting the owner's go-ahead, Cloud Claude Project Manager merge it
   into `dev` (merge commit, no squash). The owner tests `dev` by hand.
 - `main` is the owner's. It only changes through a release PR from `dev`, and
   a merge into `main` publishes a release. Never push or merge to `main`, and
