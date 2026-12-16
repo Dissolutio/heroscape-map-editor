@@ -12,7 +12,7 @@ import { genBoardHexID } from '../utils/map-utils'
 import { SHIP_NOTCH_OFFSETS } from './tileTemplates'
 
 /*
- Ship decks (John, 2026-11-12). Both ships have 2 hexes of decking at level 7
+ Ship decks. Both ships have 2 hexes of decking at level 7
  (level 1 is the ship's own level): the ship's two notch hexes, CUBE_NE of the
  origin and CUBE_EAST of that one, rotated with the piece. Land attaches there,
  so a land tile whose bottom is on a deck is supported by the ship.

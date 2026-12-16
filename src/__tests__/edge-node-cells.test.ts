@@ -99,7 +99,7 @@ const loadFixture = (fixture: { hexMap: unknown; boardPieces: unknown }) => {
   return { map, conflicted: computeConflictedPieceUIDs(map.boardPieces) }
 }
 
-describe('fixture maps John built physically', () => {
+describe('fixture maps built physically', () => {
   it('fortified-walls-and-ruins loads with zero conflicted pieces', () => {
     const { map, conflicted } = loadFixture(fortifiedWallsAndRuins)
     expect(map.droppedPieces).toEqual([])

@@ -891,8 +891,8 @@ describe('Virtualscape binary import', () => {
     ])
   })
 
-  it('puts each Void Mat on the hexes John marked', async () => {
-    // John's VoidMatTemplates.hsc: one mat at each Virtualscape rotation
+  it('puts each Void Mat on the hexes marked', async () => {
+    // VoidMatTemplates.hsc: one mat at each Virtualscape rotation
     // (0, 1, 2), lava on the hex he clicked, water on the 14 full hexes and
     // Wellspring Water on the ring of half hexes.
     vi.stubGlobal('FileReader', MemoryFileReader)

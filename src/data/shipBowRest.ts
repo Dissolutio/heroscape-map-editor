@@ -19,7 +19,7 @@ export const SHIP_BOW_FLUID_REST_DROP =
   HEXGRID_HEX_HEIGHT - HEXGRID_HEX_HEIGHT * HEXGRID_HEXCAP_FLUID_SCALE
 
 /*
- Ship Bow resting on fluid (John, 2026-11-12). Visual only: the bow's
+ Ship Bow resting on fluid. Visual only: the bow's
  altitude, level, cells and conflicts stay at the full level
  (getShipPlacementAltitude), as on solid. Only the model drops half a level
  when the bow rests on a single fluid tile. The Ship Wall is held by friction

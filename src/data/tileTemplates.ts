@@ -292,7 +292,7 @@ const ruins3 = [
 ]
 /**
  * Void Mat (VC): the origin hex plus 13 auxiliary hexes, the 14 full hexes
- * printed on the mat, in rows of 2, 3, 4, 3 and 2 (John, 2026-11-25). Cube
+ * printed on the mat, in rows of 2, 3, 4, 3 and 2. Cube
  * offsets at rotation 0; O is the origin. The printed ring of half hexes
  * around them is drawn only (src/world/models/voidMatGeometry.ts) and is not
  * part of the footprint.

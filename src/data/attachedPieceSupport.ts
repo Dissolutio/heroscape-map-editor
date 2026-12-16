@@ -26,7 +26,7 @@ import {
 
 /*
  What holds up ladders, rope ladders, battlements and road walls (physical
- rules, John 2026-12-13). Each one hangs on land beside it, never on what is
+ rules). Each one hangs on land beside it, never on what is
  underneath.
 
  - Land is all solid and fluid terrain, wall walk included. Castle walls and
@@ -117,7 +117,7 @@ function getLadderInterlocks(ladder: PieceSupportCandidate): SupportLevelHex[] {
 
 /**
  * The ladder and every ladder stacked below or above it, lowest first. Ladders
- * stack only when they face the same way (John, 2026-12-14): same hex, same
+ * stack only when they face the same way: same hex, same
  * rotation, on touching levels. One that faces another way ends the stack.
  */
 function getLadderStack(

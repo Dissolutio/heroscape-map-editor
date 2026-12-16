@@ -659,7 +659,7 @@ describe('Void Mat', () => {
         ),
       )
     }
-    // In John's order, origin first.
+    // In order, origin first.
     expect(
       getPieceTemplateCoords({
         clickedHex: { q: 0, r: 0, s: 0 },

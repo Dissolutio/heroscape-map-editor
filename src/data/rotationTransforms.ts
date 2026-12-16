@@ -160,7 +160,7 @@ const marvel6 = [
 ]
 // Virtualscape anchors the Void Mat at the leftmost hex of the top row of its
 // printed ring of half hexes, one row above the top row of its 14 full hexes.
-// Measured from John's VoidMatTemplates.hsc (lava on each anchor, water on
+// Measured from VoidMatTemplates.hsc (lava on each anchor, water on
 // the full hexes): this shifts the recorded hex to our template origin.
 const voidMatOrigins = [
   { q: 0, r: 1, s: -1 },

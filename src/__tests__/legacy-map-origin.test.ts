@@ -79,7 +79,7 @@ function createHexagonMap(): HexMap {
 }
 
 describe('legacy map origins', () => {
-  function expectNormalizedJohnMap(
+  function expectNormalizedTestMap(
     loaded: ReturnType<typeof buildupJsonFileMap>,
     originalPieces: BoardPiece[],
   ) {
@@ -121,14 +121,14 @@ describe('legacy map origins', () => {
   }
 
   it('moves the saved-map fixture onto the new-map axes', () => {
-    expectNormalizedJohnMap(
+    expectNormalizedTestMap(
       buildupJsonFileMap(fixture.boardPieces, fixture.hexMap),
       fixture.boardPieces,
     )
   })
 
   it('decodes the share link and moves it onto the new-map axes', () => {
-    expectNormalizedJohnMap(
+    expectNormalizedTestMap(
       loadShareUrl(),
       inflateBoardPiecesFromIds(getShareData().boardPiecesEncodedArr),
     )
