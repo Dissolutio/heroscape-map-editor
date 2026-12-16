@@ -104,6 +104,14 @@ function TestBridgeInner() {
   const get = useThree((s) => s.get)
 
   useEffect(() => {
+    const hasPerHexLandRenderer = () => {
+      let found = false
+      get().scene.traverse((object) => {
+        if (object.userData.landHexRenderer === true) found = true
+      })
+      return found
+    }
+
     const project = (x: number, y: number, z: number): ScreenPoint | null => {
       const { camera, size } = get()
       camera.updateMatrixWorld()
@@ -208,12 +216,6 @@ function TestBridgeInner() {
                 s.boardHexes,
                 s.viewingLevel,
               )
-        let hasPerHexLandRenderer = false
-        get().scene.traverse((object) => {
-          if (object.userData.landHexRenderer === true) {
-            hasPerHexLandRenderer = true
-          }
-        })
         const marroHiveMaterials: Array<{
           uid: string
           hasMap: boolean
@@ -441,7 +443,7 @@ function TestBridgeInner() {
             },
             { solid: 0, fluid: 0 },
           ),
-          landRenderer: hasPerHexLandRenderer ? 'per-hex' : 'legacy',
+          landRenderer: hasPerHexLandRenderer() ? 'per-hex' : 'legacy',
           marroHiveMaterials,
           junglePalmMaterials,
           evergreenTreeMaterials,
@@ -467,6 +469,28 @@ function TestBridgeInner() {
           drag: getDragSnapshot(),
           ghostingOtherLevels: isVoidMatDragging(),
         }
+      },
+      isGraphicsTierReady: (tier) => {
+        const state = useBoundStore.getState()
+        if (
+          state.graphicsTier !== tier ||
+          state.textureLoadStatus === 'loading'
+        ) {
+          return false
+        }
+        const expectsPerHexRenderer =
+          getLandRendererMode(
+            state.effectiveGraphicsTier,
+            isPerHexLandOverride,
+          ) === 'per-hex'
+        const { gl, size } = get()
+        const bounds = gl.domElement.getBoundingClientRect()
+        const canvasSizeMatches =
+          Math.abs(bounds.width - size.width) < 0.5 &&
+          Math.abs(bounds.height - size.height) < 0.5
+        return (
+          canvasSizeMatches && hasPerHexLandRenderer() === expectsPerHexRenderer
+        )
       },
       listPieces: () =>
         useBoundStore.getState().boardPieces.map((bp) => ({

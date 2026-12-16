@@ -3,9 +3,11 @@ import { useFrame, useThree } from '@react-three/fiber'
 import type React from 'react'
 import { useEffect, useRef } from 'react'
 import type { Group, Object3DEventMap } from 'three'
+import type { GraphicsTier } from '../local-storage/settings'
 import useBoundStore from '../store/store'
 import { getMapBoundsSize } from '../utils/camera-utils'
 import { createMapSettleTracker } from '../world/camera/mapSettleTracker'
+import type { TextureLoadStatus } from '../world/textures/terrainTextureArrays'
 import { isE2E } from './isE2E'
 import { setReady } from './readyStore'
 
@@ -35,8 +37,15 @@ type ReadyInputs = {
   mapID: string
   boardPieces: unknown
   boardHexes: unknown
+  canvasWidth: number
+  canvasHeight: number
+  penMode: string
+  pieceSize: number
   viewingLevel: number
   isOrthoCam: boolean
+  graphicsTier: GraphicsTier
+  effectiveGraphicsTier: GraphicsTier
+  textureLoadStatus: TextureLoadStatus
 }
 
 const arm = (now: number): Armed => ({
@@ -60,8 +69,9 @@ const sameSignature = (a: number[], b: number[]) =>
  *
  * Ready means all of: the map's bounding box has stopped changing (same
  * tracker AutoZoomToMap uses), no loader has been active for LOADER_IDLE_MS,
- * and the camera has stopped moving. E2E mode re-arms on map, level, camera
- * type, or camera changes. Other builds stop tracking after the first ready.
+ * and the camera has stopped moving. E2E mode also re-arms on canvas-size,
+ * pen-preview, and graphics-tier changes. Other builds stop tracking after
+ * the first ready.
  *
  * Assumes frames are being rendered. It calls invalidate() while waiting, so
  * it also works with frameloop="demand", but not with frameloop="never".
@@ -80,11 +90,17 @@ function ReadySignalInner({
   mapGroupRef: React.RefObject<Group<Object3DEventMap>>
 }) {
   const canvas = useThree((s) => s.gl.domElement)
+  const { width: canvasWidth, height: canvasHeight } = useThree((s) => s.size)
   const mapID = useBoundStore((s) => s.hexMap.id)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const boardHexes = useBoundStore((s) => s.boardHexes)
+  const penMode = useBoundStore((s) => s.penMode)
+  const pieceSize = useBoundStore((s) => s.pieceSize)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const isOrthoCam = useBoundStore((s) => s.isOrthoCam)
+  const graphicsTier = useBoundStore((s) => s.graphicsTier)
+  const effectiveGraphicsTier = useBoundStore((s) => s.effectiveGraphicsTier)
+  const textureLoadStatus = useBoundStore((s) => s.textureLoadStatus)
   const armedRef = useRef<Armed | null>(null)
   const hasPublishedReadyRef = useRef(false)
   const armInputsRef = useRef<ReadyInputs | null>(null)
@@ -131,15 +147,31 @@ function ReadySignalInner({
         if (previous.mapID !== mapID) changes.push('mapID')
         if (previous.boardPieces !== boardPieces) changes.push('boardPieces')
         if (previous.boardHexes !== boardHexes) changes.push('boardHexes')
+        if (previous.canvasWidth !== canvasWidth) changes.push('canvasWidth')
+        if (previous.canvasHeight !== canvasHeight) changes.push('canvasHeight')
+        if (previous.penMode !== penMode) changes.push('penMode')
+        if (previous.pieceSize !== pieceSize) changes.push('pieceSize')
         if (previous.viewingLevel !== viewingLevel) changes.push('viewingLevel')
         if (previous.isOrthoCam !== isOrthoCam) changes.push('isOrthoCam')
+        if (previous.graphicsTier !== graphicsTier) changes.push('graphicsTier')
+        if (previous.effectiveGraphicsTier !== effectiveGraphicsTier)
+          changes.push('effectiveGraphicsTier')
+        if (previous.textureLoadStatus !== textureLoadStatus)
+          changes.push('textureLoadStatus')
       }
       armInputsRef.current = {
         mapID,
         boardPieces,
         boardHexes,
+        canvasWidth,
+        canvasHeight,
+        penMode,
+        pieceSize,
         viewingLevel,
         isOrthoCam,
+        graphicsTier,
+        effectiveGraphicsTier,
+        textureLoadStatus,
       }
       armCountRef.current++
       window.__READY_DEBUG__ = {
@@ -163,7 +195,20 @@ function ReadySignalInner({
       }
     }
     publish(false)
-  }, [mapID, boardPieces, boardHexes, viewingLevel, isOrthoCam])
+  }, [
+    mapID,
+    boardPieces,
+    boardHexes,
+    canvasWidth,
+    canvasHeight,
+    penMode,
+    pieceSize,
+    viewingLevel,
+    isOrthoCam,
+    graphicsTier,
+    effectiveGraphicsTier,
+    textureLoadStatus,
+  ])
 
   useEffect(() => {
     return () => {

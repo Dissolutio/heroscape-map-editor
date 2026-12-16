@@ -13,6 +13,18 @@ import {
 const snapshot = (page: import('@playwright/test').Page) =>
   page.evaluate(() => window.__TEST__?.snapshot())
 
+async function waitForGraphicsTierReady(
+  page: import('@playwright/test').Page,
+  tier: 'low' | 'medium' | 'high',
+) {
+  await page.waitForFunction(
+    (expectedTier) =>
+      window.__TEST__?.isGraphicsTierReady(expectedTier) === true,
+    tier,
+  )
+  await waitForAppReady(page)
+}
+
 async function rightClickCanvasPoint(
   page: import('@playwright/test').Page,
   point: { x: number; y: number },
@@ -68,17 +80,17 @@ test('right-click selection actions work in every graphics tier', async ({
   await page.locator('#simple-tab-3').click()
   const graphics = page.getByTestId('graphics-tier-select')
   const tiers = [
-    'Low (classic look)',
-    'Medium (diffuse textures)',
-    'High (PBR textures)',
-  ]
+    { value: 'low', label: 'Low (classic look)' },
+    { value: 'medium', label: 'Medium (diffuse textures)' },
+    { value: 'high', label: 'High (PBR textures)' },
+  ] as const
 
   for (const [index, tier] of tiers.entries()) {
     if (index > 0) {
       await graphics.click()
-      await pickFromMenu(page, tier)
+      await pickFromMenu(page, tier.label)
     }
-    await waitForAppReady(page)
+    await waitForGraphicsTierReady(page, tier.value)
     await rightClickPiece(page, grass)
     await expect(
       page.getByRole('menu', { name: 'Piece selection actions' }),

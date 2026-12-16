@@ -75,8 +75,9 @@ The What's New spec reads the current release IDs from `release-notes.md`.
 ## Waiting: use the ready signal, never a fixed sleep
 
 The map is "ready" when its bounding box has stopped changing, no model is
-still loading, and the camera has stopped moving. Any edit, map change, level
-change or camera-type change clears it until things settle again.
+still loading, the camera has stopped moving, and the canvas size matches its
+current layout. In e2e mode, graphics-tier, texture-loading, and pen-preview
+changes also clear readiness until the renderer settles.
 
 - `window.__APP_READY__ === true`
 - `canvas[data-ready="true"]` (also `data-map-id`)
@@ -101,6 +102,9 @@ The canvas is invisible to accessibility snapshots, so read state in text:
 
 - `[data-testid="app-status"]` (visually hidden, still in the accessibility
   tree): map name, piece count, level, pen mode, how many pieces are selected.
+- `window.__TEST__.isGraphicsTierReady(tier)`: the requested tier's textures
+  have finished loading, its effective renderer is mounted, and canvas sizing
+  matches the current layout.
 - `window.__TEST__.snapshot()`: the same, structured (`mapId`, `mapWidth`,
   `mapLength`, `pieceCount`, `hexCount`, `viewingLevel`, `penMode`, `selectedPieceIDs`,
   `penPieceID`, `unsupportedPieceUIDs` (the derived amber set, read-only),
