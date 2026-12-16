@@ -33,10 +33,10 @@ export const fortressCapUserData = (pieceUID: string) => ({
 })
 
 /**
- * The fortress models' walkways are level with the cap targets, so a click on
- * the top can hit the model first. When the same pointer ray also goes through
- * this piece's own cap, step aside (no handler, no stopPropagation) and let
- * the cap take the event.
+ * The fortress models' walkways are level with the cap targets, so a pointer
+ * event on the top can hit the model first. When the same pointer ray also
+ * goes through this piece's own cap, step aside (no handler, no
+ * stopPropagation) and let the cap take the event.
  */
 export function deferToOwnCap<E extends ThreeEvent<PointerEvent>>(
   pieceUID: string,

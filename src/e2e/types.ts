@@ -119,6 +119,11 @@ export type E2ESnapshot = {
     altitude: number | null
     rotation: number | null
   } | null
+  placementGhosts: Array<{
+    pieceID: string
+    coords: { q: number; r: number; s: number }
+    altitude: number
+  }>
   ghostingOtherLevels: boolean
   /** A piece press or drag in progress (drag-to-move), or null. */
   drag: E2EDragSnapshot | null

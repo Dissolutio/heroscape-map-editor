@@ -593,6 +593,42 @@ describe('placementBlockedMessages', () => {
   })
 })
 
+describe('castle arch wall-walk preview resolution', () => {
+  it('resolves every top hex for both arch variants at all rotations', () => {
+    for (const pieceID of [
+      Pieces.castleArch,
+      Pieces.castleArchNoDoor,
+    ] as const) {
+      for (let archRotation = 0; archRotation < 6; archRotation++) {
+        const board = add(table, pieceID, c, 1, archRotation)
+        const topCoords = getPieceTemplateCoords({
+          clickedHex: c,
+          rotation: archRotation,
+          template: piecesSoFar[pieceID].template,
+          isVsTile: false,
+        })
+
+        expect(topCoords).toHaveLength(3)
+        for (const coords of topCoords) {
+          const preview = getPlacementPreviewState(
+            piecesSoFar[Pieces.wallWalk1],
+            topHex(board, coords, 2),
+            0,
+            board,
+          )
+          expect(preview.resolution).toMatchObject({
+            coords,
+            altitude: 11,
+            rotation: 0,
+            rule: 'castleCap',
+          })
+          expect(preview.evaluation.status).toBe('ok')
+        }
+      }
+    }
+  })
+})
+
 describe('evaluatePlacement', () => {
   it('checks height bounds only when the caller opts in', () => {
     const resolution = {
