@@ -316,19 +316,10 @@ const roadWallBlocks: BlockedHexFootprint = {
   ),
 }
 
-const isGlyphTerrain = (terrain: string) =>
-  terrain === HexTerrain.glyphPower || terrain === HexTerrain.glyphTreasure
-
 export const pieceCellDeclarations: Readonly<
   Record<string, PieceCellDeclaration>
 > = {
   [Pieces.cannon]: { fills: 'hex-center' },
-  // Glyphs (Power, Treasure and the named tokens): a flat disc in the center.
-  ...Object.fromEntries(
-    Object.values(piecesSoFar)
-      .filter((piece) => isGlyphTerrain(piece.terrain))
-      .map((piece) => [piece.id, { fills: 'hex-center' } as const]),
-  ),
   [Pieces.fortifiedWall]: {
     fills: 'edges-and-nodes',
     footprint: pieceFootprints[Pieces.fortifiedWall],

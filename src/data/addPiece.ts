@@ -211,6 +211,9 @@ export function addPiece({
   const isCastleArchPiece =
     piece.id === Pieces.castleArch || piece.id === Pieces.castleArchNoDoor
   const isStartZonePiece = piece.terrain === HexTerrain.startZone
+  const isGlyphPiece =
+    piece.terrain === HexTerrain.glyphPower ||
+    piece.terrain === HexTerrain.glyphTreasure
   // Validate
   // A hex whose template range starts above level 1 (the Ship Bow figurehead,
   // the ships' notch hexes) leaves its own level to whatever is there.
@@ -275,6 +278,10 @@ export function addPiece({
     if (!isDuplicateStartZone) {
       addBoardPiece(rotation)
     }
+  }
+  // Glyphs are overlays: they render from boardPieces and never own a cell.
+  else if (isGlyphPiece) {
+    addBoardPiece(rotation)
   }
 
   // ROPE LADDER: Autoadd piece id, render from boardPieces

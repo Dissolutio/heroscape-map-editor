@@ -417,8 +417,8 @@ describe('Virtualscape binary import', () => {
           loaded.boardPieces.find((piece) => piece.uid === uid)?.inventoryID,
       )
       .sort()
-    // Expected overlaps: three castle base/wall pairs, two Fortified Wall
-    // samples, a Laur ruin sharing its pillar, and a glyph. With the ship and
+    // Expected overlaps: three castle base/wall pairs and two Fortified Wall
+    // samples. With the ship and
     // wall anchors from #446, the Concrete-6, outcrop, road and Ship Bow no
     // longer collide. A road wall blocks the Concrete-6 beside it, and a rope
     // ladder on the ground blocks a Wood-2 and hangs into the table.
@@ -432,11 +432,9 @@ describe('Virtualscape binary import', () => {
       'cws',
       'fw',
       'fw',
-      'lwr',
       'rl',
       'rw',
       'wd2',
-      'y0',
     ])
     // Laur add-ons lack their required support features. The Ship Wall,
     // turned the right way by #446, is supported now.

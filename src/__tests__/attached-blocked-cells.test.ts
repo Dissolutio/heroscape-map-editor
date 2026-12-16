@@ -343,7 +343,9 @@ it('blocks land only: anything else in a blocked hex conflicts as before', () =>
     // A ladder shares its own 2 levels with nothing, but its connector level
     // blocks land only.
     const ladder = saved('ladder', Pieces.ladder, 0, at)
-    expect(isPair(ladder, saved('other', id, 0, at)), id).toBe(true)
+    expect(isPair(ladder, saved('other', id, 0, at)), id).toBe(
+      id !== Pieces.glyphPower,
+    )
     expect(isPair(ladder, saved('other', id, 2, at)), id).toBe(false)
   }
   // Wall walk is land.

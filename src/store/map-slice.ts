@@ -10,6 +10,7 @@ import { getPieceEdgeId } from '../data/hexGrid/pieceFeatures'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import { type MovePieceArgs, applyPieceMoves } from '../data/movePieces'
 import { filterVisibleObjectiveMarkerUIDs } from '../data/objectiveMarkerVisibility'
+import { floatOverlaysWithChangedLand } from '../data/floatingOverlays'
 import { findVoidMatLayoutForMarkers, getVoidMatHexes } from '../data/voidMat'
 import {
   type NewObjectiveMarker,
@@ -292,11 +293,24 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           surfaceAltitude,
         )
         draft.boardHexes = newBoardHexes
-        draft.boardPieces = newBoardPieces
+        let nextBoardPieces = newBoardPieces
+        if (draft.isOverlayPiecesFollowLand) {
+          const floating = floatOverlaysWithChangedLand({
+            previousBoardHexes: state.boardHexes,
+            boardHexes: newBoardHexes,
+            boardPieces: newBoardPieces,
+            objectiveMarkers: draft.hexMap.objectiveMarkers,
+          })
+          nextBoardPieces = floating.boardPieces
+          if (floating.objectiveMarkers !== draft.hexMap.objectiveMarkers) {
+            draft.hexMap.objectiveMarkers = floating.objectiveMarkers
+          }
+        }
+        draft.boardPieces = nextBoardPieces
         // Recompute from boardPieces so conflict state stays correct even after load/rehydrate drift.
-        draft.conflictedPieceUIDs = computeConflictedPieceUIDs(newBoardPieces)
+        draft.conflictedPieceUIDs = computeConflictedPieceUIDs(nextBoardPieces)
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
-          boardPieces: newBoardPieces,
+          boardPieces: nextBoardPieces,
           boardHexes: newBoardHexes,
         })
       })
@@ -343,14 +357,27 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           draft.boardHexes,
         )
         draft.boardHexes = rebuilt.boardHexes
-        draft.boardPieces = rebuilt.boardPieces
+        let nextBoardPieces = rebuilt.boardPieces
+        if (draft.isOverlayPiecesFollowLand) {
+          const floating = floatOverlaysWithChangedLand({
+            previousBoardHexes: state.boardHexes,
+            boardHexes: rebuilt.boardHexes,
+            boardPieces: rebuilt.boardPieces,
+            objectiveMarkers: draft.hexMap.objectiveMarkers,
+          })
+          nextBoardPieces = floating.boardPieces
+          if (floating.objectiveMarkers !== draft.hexMap.objectiveMarkers) {
+            draft.hexMap.objectiveMarkers = floating.objectiveMarkers
+          }
+        }
+        draft.boardPieces = nextBoardPieces
         draft.savedSelections = deletedUIDs.reduce(
           (selections, deletedUID) => pruneDeletedPiece(selections, deletedUID),
           draft.savedSelections,
         )
         draft.conflictedPieceUIDs = rebuilt.conflictedPieceUIDs
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
-          boardPieces: rebuilt.boardPieces,
+          boardPieces: nextBoardPieces,
           boardHexes: rebuilt.boardHexes,
         })
       })
@@ -617,7 +644,19 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           )
           workingPieces = rebuilt.boardPieces
           draft.boardHexes = rebuilt.boardHexes
-          draft.boardPieces = rebuilt.boardPieces
+          if (draft.isOverlayPiecesFollowLand) {
+            const floating = floatOverlaysWithChangedLand({
+              previousBoardHexes: state.boardHexes,
+              boardHexes: rebuilt.boardHexes,
+              boardPieces: rebuilt.boardPieces,
+              objectiveMarkers: draft.hexMap.objectiveMarkers,
+            })
+            workingPieces = floating.boardPieces
+            if (floating.objectiveMarkers !== draft.hexMap.objectiveMarkers) {
+              draft.hexMap.objectiveMarkers = floating.objectiveMarkers
+            }
+          }
+          draft.boardPieces = workingPieces
           draft.conflictedPieceUIDs = rebuilt.conflictedPieceUIDs
           draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
             boardPieces: workingPieces,
@@ -750,6 +789,19 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
       return produce(state, (draft) => {
         const moved = applyPieceMoves(draft, effectiveMoves)
         if (!moved) return
+        let nextBoardPieces = moved.boardPieces
+        if (draft.isOverlayPiecesFollowLand) {
+          const floating = floatOverlaysWithChangedLand({
+            previousBoardHexes: state.boardHexes,
+            boardHexes: moved.boardHexes,
+            boardPieces: moved.boardPieces,
+            objectiveMarkers: draft.hexMap.objectiveMarkers,
+          })
+          nextBoardPieces = floating.boardPieces
+          if (floating.objectiveMarkers !== draft.hexMap.objectiveMarkers) {
+            draft.hexMap.objectiveMarkers = floating.objectiveMarkers
+          }
+        }
         const pivotUID =
           state.selectedPieceIDs[state.selectedPieceIDs.length - 1]
         if (effectiveMoves.some((move) => move.uid === pivotUID)) {
@@ -765,7 +817,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
             : null
         }
         draft.boardHexes = moved.boardHexes
-        draft.boardPieces = moved.boardPieces
+        draft.boardPieces = nextBoardPieces
         draft.conflictedPieceUIDs = moved.conflictedPieceUIDs
         draft.unsupportedPieceUIDs = moved.unsupportedPieceUIDs
         // same as painting: keep a piece moved up into view

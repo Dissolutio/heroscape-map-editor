@@ -13,6 +13,7 @@ export type E2ESnapshot = {
   /** The derived amber (unsupported) set, in board order. Read-only. */
   unsupportedPieceUIDs: string[]
   pieceCount: number
+  glyphs: E2EPieceSummary[]
   roadWalls: E2EPieceSummary[]
   objectiveMarkerCount: number
   objectiveMarkerDraft: {

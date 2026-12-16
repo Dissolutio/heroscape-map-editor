@@ -218,12 +218,16 @@ describe('placement rules (strict mode)', () => {
     )
   })
 
-  it('glyphs cannot sit directly on the table, but can sit on land', () => {
+  it('glyphs are overlays that do not claim a cell on the table or land', () => {
     const table = makeTable()
-    expect(
-      place({ board: table, pieceID: 'y0', at: table.center, altitude: 0 })
-        .error?.message,
-    ).toBe('Obstacle is not supported there')
+    const tableGlyph = place({
+      board: table,
+      pieceID: 'y0',
+      at: table.center,
+      altitude: 0,
+    })
+    expect(tableGlyph.error).toBeUndefined()
+    expect(tableGlyph.board.boardHexes).toEqual(table.boardHexes)
 
     const land = place({
       board: makeTable(),
@@ -231,10 +235,14 @@ describe('placement rules (strict mode)', () => {
       at: table.center,
       altitude: 0,
     })
-    expect(
-      place({ board: land.board, pieceID: 'y0', at: table.center, altitude: 1 })
-        .error,
-    ).toBeUndefined()
+    const landGlyph = place({
+      board: land.board,
+      pieceID: 'y0',
+      at: table.center,
+      altitude: 1,
+    })
+    expect(landGlyph.error).toBeUndefined()
+    expect(landGlyph.board.boardHexes).toEqual(land.board.boardHexes)
   })
 
   it('start zones are overlays: they are recorded as pieces but write no hexes, and duplicates are ignored', () => {

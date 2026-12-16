@@ -144,7 +144,6 @@ describe('generated share-link format files', () => {
   it.each([
     ['g7', 2],
     ['g24', 1],
-    ['y0', 3],
   ])(
     'matches placement footprints for %s at rotations 0 and %i',
     (pieceID, otherRotation) => {
@@ -162,6 +161,14 @@ describe('generated share-link format files', () => {
       }
     },
   )
+
+  it('keeps the glyph anchor in format metadata without occupying a board hex', () => {
+    const glyph = pieces.find(({ id }) => id === 'y0')
+    expect(
+      glyph?.footprints?.find(({ rotation }) => rotation === 0)?.offsets,
+    ).toEqual([{ q: 0, r: 0, s: 0 }])
+    expect(placedFootprint('y0', 0)).toEqual([])
+  })
 
   it('uses the app constants in version.json', () => {
     expect(version).toMatchObject({

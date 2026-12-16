@@ -451,17 +451,14 @@ describe('getPieceSupport', () => {
     }
   })
 
-  it('accepts a glyph on a whole-level fluid cap and start zones without support', () => {
+  it('does not mark glyphs or start zones unsupported', () => {
     const table = makeTable()
     const waterCap = placeOrThrow(table, Pieces.water1, table.center, 0)
     expect(
       query(waterCap, candidatePiece(waterCap, Pieces.glyphPower, 1)),
     ).toEqual({ supported: true })
-    expect(
-      query(table, candidatePiece(table, Pieces.glyphPower)),
-    ).toMatchObject({
-      supported: false,
-      reason: { code: 'noSupportUnderFootprint' },
+    expect(query(table, candidatePiece(table, Pieces.glyphPower))).toEqual({
+      supported: true,
     })
     expect(
       query(
