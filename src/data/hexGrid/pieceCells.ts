@@ -537,9 +537,7 @@ export function isPieceSeatedOnFluid(
   )
   const deckHexes = getShipDeckHexIDs(boardPieces)
   if (
-    footprint.some((coords) =>
-      deckHexes.has(hexKey(coords, piece.altitude)),
-    )
+    footprint.some((coords) => deckHexes.has(hexKey(coords, piece.altitude)))
   ) {
     return false
   }
@@ -625,11 +623,8 @@ function getEdgeNodeIndex(
   }
   for (const piece of boardPieces) {
     if (isBlockedHexesPieceID(piece.inventoryID)) {
-      for (const entry of getIndexedCells(
-        piece,
-        boardHexes,
-        boardPieces,
-      ).cells) {
+      for (const entry of getIndexedCells(piece, boardHexes, boardPieces)
+        .cells) {
         const entries = index.blocked.get(entry.cell)
         if (entries) entries.push(entry)
         else index.blocked.set(entry.cell, [entry])
@@ -734,11 +729,7 @@ export function getBlockedHexIDs(
     ({ hexes, bottom, top }) => {
       const ids: string[] = []
       // A hex at altitude a fills at most [a - 1, a).
-      for (
-        let altitude = bottom + 0.5;
-        altitude < top + 1;
-        altitude += 0.5
-      ) {
+      for (let altitude = bottom + 0.5; altitude < top + 1; altitude += 0.5) {
         ids.push(hexKey(hexes[0], altitude))
       }
       return ids
@@ -864,9 +855,7 @@ export function findCellConflicts({
       }
     }
     if (compareAllCells) {
-      const cellsByID = new Map(
-        cells.map((cell) => [cell.cell, cell]),
-      )
+      const cellsByID = new Map(cells.map((cell) => [cell.cell, cell]))
       for (const cell of cellsByID.values()) {
         if (!cell.cell.startsWith('hex:')) continue
         const [q, r, s] = cell.cell.slice(4).split(',').map(Number)

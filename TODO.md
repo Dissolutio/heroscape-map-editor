@@ -5,12 +5,6 @@ One bullet per item, 80 characters or less. Same text as the Project doc
 
 ## In progress
 
-<<<<<<< Updated upstream
-=======
-- Renegade producer: may other fan apps use their models? (asked Dec 7)
-- 👤 Tell Ryan what Project Hexagon may reuse (per ASSETS.md)
-- 👤 Smoke-test the Windows desktop app on the next release
->>>>>>> Stashed changes
 - Sentry: confirm the next web error reports the right release (#463)
 - Licenses: wording received from LeafIt, awaiting deployment greenlight from their team, and awaiting response from Didier (VirtualScape)
 - Renegade producer: may other fan apps use their models? (asked Dec 7)

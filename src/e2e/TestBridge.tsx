@@ -399,6 +399,15 @@ function TestBridgeInner() {
           conflictedPieceCount: s.conflictedPieceUIDs.length,
           unsupportedPieceUIDs: [...s.unsupportedPieceUIDs],
           pieceCount: s.boardPieces.length,
+          roadWalls: s.boardPieces
+            .filter(({ inventoryID }) => inventoryID === Pieces.roadWall)
+            .map(({ uid, inventoryID, altitude, rotation, pieceCoords }) => ({
+              uid,
+              inventoryID,
+              altitude,
+              rotation,
+              pieceCoords: { ...pieceCoords },
+            })),
           objectiveMarkerCount: s.hexMap.objectiveMarkers?.length ?? 0,
           objectiveMarkerDraft: {
             size: s.objectiveMarkerDraft.size,

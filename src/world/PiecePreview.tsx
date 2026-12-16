@@ -1153,11 +1153,14 @@ function PiecePreviewModel({
       getRoadWallClickedHexCoords(hoveredHexForPreview, penModeRotation)
     const roadWallAltitude =
       roadWallPlacement?.altitude ?? hoveredHexForPreview.altitude - 1
-    const { x: xRoadWall, y: yRoadWall, z: zRoadWall } =
-      getBoardHex3DCoords({
-        ...roadWallCoords,
-        altitude: roadWallAltitude + 1,
-      })
+    const {
+      x: xRoadWall,
+      y: yRoadWall,
+      z: zRoadWall,
+    } = getBoardHex3DCoords({
+      ...roadWallCoords,
+      altitude: roadWallAltitude + 1,
+    })
     const heightOffset = getRoadWallHeightOffset(
       roadWallPlacement !== undefined &&
         isPieceSeatedOnFluid(

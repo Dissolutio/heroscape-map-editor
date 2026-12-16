@@ -522,12 +522,7 @@ function resolveByRule(
     )
       ? clickedAltitude
       : clickedAltitude - 1
-    return at(
-      'roadWall',
-      altitude,
-      rotation,
-      roadWallCoords,
-    )
+    return at('roadWall', altitude, rotation, roadWallCoords)
   }
   if (piece.id === Pieces.ropeLadder) {
     return at('ropeLadder', clickedAltitude - 1)
