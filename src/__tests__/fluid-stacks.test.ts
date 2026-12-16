@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import {
   MAX_FLUID_STACK_BEFORE_WARNING,
+  didFluidStackCrossWarningLimit,
   getFluidRunLengthAt,
   getFluidStackWarning,
   getTallestFluidStack,
@@ -71,6 +72,13 @@ describe('fluid stack runs', () => {
     expect(getFluidStackWarning(9)).toBe(
       'Fluid stacks are modeled at half height, but real tiles are slightly taller. Stacks over 8 may exceed the map (10 tiles are taller than 5 solid levels); note this for builders.',
     )
+  })
+
+  it('warns only when a fluid stack crosses the limit', () => {
+    expect(didFluidStackCrossWarningLimit(8, 9)).toBe(true)
+    expect(didFluidStackCrossWarningLimit(9, 10)).toBe(false)
+    expect(didFluidStackCrossWarningLimit(0, 9)).toBe(true)
+    expect(didFluidStackCrossWarningLimit(7, 8)).toBe(false)
   })
 
   it('a saved map with a 9-tile water stack is measured as 9 after loading', () => {

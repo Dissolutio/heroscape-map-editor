@@ -44,7 +44,10 @@ import {
   SELECT_PEN_MODE,
 } from '../types.ts'
 import { isFluidTerrainHex } from '../utils/board-utils.ts'
-import { getFluidRunLengthAt } from '../utils/fluidStacks.ts'
+import {
+  didFluidStackCrossWarningLimit,
+  getFluidRunLengthAt,
+} from '../utils/fluidStacks.ts'
 import {
   getEffectiveTerrainConstraintInventory,
   hasActiveTerrainConstraints,
@@ -401,12 +404,20 @@ export function createMapClickHandler({
         template: piece.template,
         isVsTile: false,
       })
-      const runLength = Math.max(
-        ...footprint.map((coord) =>
-          getFluidRunLengthAt(hexesAfterPaint, coord, altitude + 0.5),
-        ),
-      )
-      warnIfTallFluidStack(enqueueSnackbar, runLength)
+      const runLengths = footprint.map((coord) => ({
+        previous: getFluidRunLengthAt(boardHexes, coord, altitude),
+        current: getFluidRunLengthAt(hexesAfterPaint, coord, altitude + 0.5),
+      }))
+      if (
+        runLengths.some(({ previous, current }) =>
+          didFluidStackCrossWarningLimit(previous, current),
+        )
+      ) {
+        warnIfTallFluidStack(
+          enqueueSnackbar,
+          Math.max(...runLengths.map(({ current }) => current)),
+        )
+      }
     }
     // Error from add/remove piece, report error and select piece
     if (error) {
