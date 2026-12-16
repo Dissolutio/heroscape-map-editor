@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { useSnackbar } from 'notistack'
-import { useId, useMemo } from 'react'
+import { useId, useMemo, useRef } from 'react'
 import { piecesSoFar } from '../data/pieces'
 import useBoundStore from '../store/store'
 import { Pieces } from '../types'
@@ -119,6 +119,15 @@ export function ConvertTerrainQuickSelect({
   )
   const { enqueueSnackbar } = useSnackbar()
   const id = useId()
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const closedByChoiceRef = useRef(false)
+
+  const getFinalFocus = () => {
+    if (!closedByChoiceRef.current) return true
+    triggerRef.current?.focus({ preventScroll: true })
+    triggerRef.current?.blur()
+    return false
+  }
 
   const handleChange = (targetInventoryID: string) => {
     console.log('🚀 ~ handleChange ~ targetInventoryID:', targetInventoryID)
@@ -225,9 +234,13 @@ export function ConvertTerrainQuickSelect({
         onValueChange={(value) => {
           if (typeof value === 'string') handleChange(value)
         }}
+        onOpenChange={(_, { reason }) => {
+          closedByChoiceRef.current = reason === 'item-press'
+        }}
         disabled={isDisabled}
       >
         <SelectTrigger
+          ref={triggerRef}
           aria-labelledby={labelId}
           size="sm"
           className={cn(
@@ -238,7 +251,7 @@ export function ConvertTerrainQuickSelect({
         >
           <SelectValue placeholder={label} />
         </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false}>
+        <SelectContent alignItemWithTrigger={false} finalFocus={getFinalFocus}>
           {isDisabled && (
             <SelectItem value="" disabled className={itemTextSize}>
               {disabledMessage}

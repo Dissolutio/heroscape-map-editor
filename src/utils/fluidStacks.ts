@@ -12,6 +12,17 @@ import { genBoardHexID } from './map-utils'
  */
 export const MAX_FLUID_STACK_BEFORE_WARNING = 8
 
+/** Whether a fluid run has just crossed the warning threshold. */
+export function didFluidStackCrossWarningLimit(
+  previousRunLength: number,
+  currentRunLength: number,
+) {
+  return (
+    previousRunLength <= MAX_FLUID_STACK_BEFORE_WARNING &&
+    currentRunLength > MAX_FLUID_STACK_BEFORE_WARNING
+  )
+}
+
 // Fluid on fluid always rises exactly half a level (getLandAltitudeIncrement).
 const FLUID_STACK_STEP = 0.5
 
