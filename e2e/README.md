@@ -75,9 +75,8 @@ The What's New spec reads the current release IDs from `release-notes.md`.
 ## Waiting: use the ready signal, never a fixed sleep
 
 The map is "ready" when its bounding box has stopped changing, no model is
-still loading, the camera has stopped moving, and the canvas size matches its
-current layout. In e2e mode, graphics-tier, texture-loading, and pen-preview
-changes also clear readiness until the renderer settles.
+still loading, and the camera has stopped moving. In e2e mode, graphics-tier
+and texture-loading changes also clear readiness until the renderer settles.
 
 - `window.__APP_READY__ === true`
 - `canvas[data-ready="true"]` (also `data-map-id`)

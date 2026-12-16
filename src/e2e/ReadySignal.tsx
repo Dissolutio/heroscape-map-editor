@@ -37,10 +37,6 @@ type ReadyInputs = {
   mapID: string
   boardPieces: unknown
   boardHexes: unknown
-  canvasWidth: number
-  canvasHeight: number
-  penMode: string
-  pieceSize: number
   viewingLevel: number
   isOrthoCam: boolean
   graphicsTier: GraphicsTier
@@ -69,9 +65,9 @@ const sameSignature = (a: number[], b: number[]) =>
  *
  * Ready means all of: the map's bounding box has stopped changing (same
  * tracker AutoZoomToMap uses), no loader has been active for LOADER_IDLE_MS,
- * and the camera has stopped moving. E2E mode also re-arms on canvas-size,
- * pen-preview, and graphics-tier changes. Other builds stop tracking after
- * the first ready.
+ * and the camera has stopped moving. E2E mode also re-arms on graphics-tier
+ * and texture-loading changes. Other builds stop tracking after the first
+ * ready.
  *
  * Assumes frames are being rendered. It calls invalidate() while waiting, so
  * it also works with frameloop="demand", but not with frameloop="never".
@@ -90,12 +86,9 @@ function ReadySignalInner({
   mapGroupRef: React.RefObject<Group<Object3DEventMap>>
 }) {
   const canvas = useThree((s) => s.gl.domElement)
-  const { width: canvasWidth, height: canvasHeight } = useThree((s) => s.size)
   const mapID = useBoundStore((s) => s.hexMap.id)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const boardHexes = useBoundStore((s) => s.boardHexes)
-  const penMode = useBoundStore((s) => s.penMode)
-  const pieceSize = useBoundStore((s) => s.pieceSize)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const isOrthoCam = useBoundStore((s) => s.isOrthoCam)
   const graphicsTier = useBoundStore((s) => s.graphicsTier)
@@ -147,10 +140,6 @@ function ReadySignalInner({
         if (previous.mapID !== mapID) changes.push('mapID')
         if (previous.boardPieces !== boardPieces) changes.push('boardPieces')
         if (previous.boardHexes !== boardHexes) changes.push('boardHexes')
-        if (previous.canvasWidth !== canvasWidth) changes.push('canvasWidth')
-        if (previous.canvasHeight !== canvasHeight) changes.push('canvasHeight')
-        if (previous.penMode !== penMode) changes.push('penMode')
-        if (previous.pieceSize !== pieceSize) changes.push('pieceSize')
         if (previous.viewingLevel !== viewingLevel) changes.push('viewingLevel')
         if (previous.isOrthoCam !== isOrthoCam) changes.push('isOrthoCam')
         if (previous.graphicsTier !== graphicsTier) changes.push('graphicsTier')
@@ -163,10 +152,6 @@ function ReadySignalInner({
         mapID,
         boardPieces,
         boardHexes,
-        canvasWidth,
-        canvasHeight,
-        penMode,
-        pieceSize,
         viewingLevel,
         isOrthoCam,
         graphicsTier,
@@ -199,10 +184,6 @@ function ReadySignalInner({
     mapID,
     boardPieces,
     boardHexes,
-    canvasWidth,
-    canvasHeight,
-    penMode,
-    pieceSize,
     viewingLevel,
     isOrthoCam,
     graphicsTier,
