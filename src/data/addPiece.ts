@@ -190,6 +190,10 @@ export function addPiece({
         isSettledOnFluidForIncrement,
         placementAltitude,
       )
+  // A Void Mat or Marker is flat paper on the table: its surface is the level
+  // it lies on, not one above it, so editing it never raises the viewing level.
+  const reportedSurfaceAltitude =
+    piece.terrain === HexTerrain.voidMat ? placementAltitude : newPieceAltitude
   const newHexIds = piecePlaneCoords.map((cubeCoord) =>
     genBoardHexID({ ...cubeCoord, altitude: newPieceAltitude }),
   )
@@ -921,7 +925,7 @@ export function addPiece({
             : 'A ladder, battlement or road wall blocks that space',
         },
         displacedUIDs: [],
-        surfaceAltitude: newPieceAltitude,
+        surfaceAltitude: reportedSurfaceAltitude,
       }
     }
     for (const conflictUID of [
@@ -943,6 +947,6 @@ export function addPiece({
     newBoardPieces,
     error: addPieceError,
     displacedUIDs: [...displacedUIDs],
-    surfaceAltitude: newPieceAltitude,
+    surfaceAltitude: reportedSurfaceAltitude,
   }
 }

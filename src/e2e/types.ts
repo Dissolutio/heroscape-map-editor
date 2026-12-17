@@ -199,6 +199,11 @@ export type E2ETestBridge = {
   /** Where to click the canvas to hit a placed piece, or null. */
   screenPosOfPiece: (uid: string) => ScreenPoint | null
   /**
+   * A point on a Void Mat's printed half hexes (outside its full hexes, inside
+   * its outline), or null. Follows the mat's rotation.
+   */
+  screenPosOfVoidMatHalfHex: (uid: string) => ScreenPoint | null
+  /**
    * Where to point at a placed ship's deck section (its own mesh, the top of
    * the notch hex), or null.
    */

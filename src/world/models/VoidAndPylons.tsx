@@ -22,6 +22,7 @@ import {
   SELECT_PEN_MODE,
 } from '../../types'
 import { PIECE_PREVIEW_OPACITY } from '../../utils/constants'
+import { pressPieceForDrag } from '../drag/dragController'
 import { hexTerrainColor } from '../maphex/hexColors'
 import { PLACEMENT_UNSUPPORTED_COLOR } from '../placementPreviewStyle'
 import { basicDoubleSideModelMaterial, basicModelMaterial } from './materials'
@@ -334,5 +335,56 @@ export function VoidMatFallback({
       )}
       raycast={() => null}
     />
+  )
+}
+
+/**
+ * An invisible hit target in the mat's outline (full hexes and the half hexes
+ * around them). It takes the pointer only where it is the nearest thing hit,
+ * so a visible piece standing on the mat keeps its own clicks, and a covered
+ * mat is still reachable where its cover is hidden (viewing level 0). Other
+ * pens only get the mat's press-to-drag: placing and previews keep going to
+ * the table hex underneath, which this target leaves alone (no pointer-up).
+ */
+export function VoidMatHitTarget({
+  uid,
+  isMarker = false,
+}: {
+  uid: string
+  isMarker?: boolean
+}) {
+  const { onPointerEnterPID } = usePieceHoverState()
+  const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
+  const isNearest = (event: ThreeEvent<MouseEvent | PointerEvent>) =>
+    event.intersections[0]?.eventObject === event.eventObject
+  const isSelectPen = () => useBoundStore.getState().penMode === SELECT_PEN_MODE
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a three.js mesh, not a DOM element
+    <mesh
+      geometry={getVoidMatGeometry(isMarker)}
+      renderOrder={-1}
+      onPointerDown={(event: ThreeEvent<PointerEvent>) => {
+        if (isNearest(event)) pressPieceForDrag(event, uid)
+      }}
+      onPointerEnter={(event: ThreeEvent<PointerEvent>) => {
+        if (isSelectPen() && isNearest(event)) onPointerEnterPID(event, uid)
+      }}
+      onPointerOut={() => {
+        if (useBoundStore.getState().hoveredPieceID === uid) {
+          useBoundStore.getState().toggleHoveredPieceID('')
+        }
+      }}
+      onClick={(event: ThreeEvent<MouseEvent>) => {
+        if (!isNearest(event) || event.button !== 0 || !isSelectPen()) return
+        event.stopPropagation()
+        toggleSelectedPieceID(
+          uid,
+          event.shiftKey || event.ctrlKey || event.metaKey,
+          { x: event.point.x, z: event.point.z },
+        )
+      }}
+    >
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+    </mesh>
   )
 }
