@@ -140,6 +140,8 @@ export const virtualscapeNamedPieceCodes: Dictionary<string> = {
   'custom.ancient_land_3': Pieces.ancientTerrain3,
   'custom.ancient_land_7': Pieces.ancientTerrain7,
   'custom.ancient_shroudshroom': Pieces.shroudshroom13,
+  // Put the installed VirtualScape ID last so the reverse lookup exports it.
+  'core.aoa_long_wall': Pieces.laurWallLong,
   'custom.aoa_long_wall': Pieces.laurWallLong,
   'custom.aoa_pillar': Pieces.laurWallSquarePillar,
   'custom.aoa_ruined_wall': Pieces.laurWallRuin1,
