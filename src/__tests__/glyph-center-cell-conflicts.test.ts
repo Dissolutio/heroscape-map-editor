@@ -4,6 +4,7 @@ import { getPieceFootprintCells } from '../data/hexGrid/pieceCells'
 import { getPlacementPreviewState } from '../data/placementPreview'
 import { piecesSoFar } from '../data/pieces'
 import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
+import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement'
 import type { BoardPiece, CubeCoordinate } from '../types'
 import { HexTerrain, Pieces } from '../types'
 import { genBoardHexID } from '../utils/map-utils'
@@ -180,6 +181,8 @@ describe('glyph center-cell conflicts', () => {
       boardPiece('power', Pieces.glyphPower, origin),
       boardPiece('treasure', Pieces.glyphTreasure, origin),
     ]
+    const [powerGlyph] = glyphs
+    if (!powerGlyph) throw new Error('Expected a glyph fixture')
     expect(
       getOverlayCellConflicts({
         boardPieces: [...floor.boardPieces, ...glyphs],
@@ -188,17 +191,35 @@ describe('glyph center-cell conflicts', () => {
     ).toEqual(['power', 'treasure'])
     expect(
       getOverlayCellConflicts({
-        boardPieces: [...floor.boardPieces, glyphs[0]!],
+        boardPieces: [...floor.boardPieces, powerGlyph],
         boardHexes: floor.boardHexes,
       }),
     ).toEqual([])
   })
 
-  it('keeps start zones outside the conflict cells', () => {
+  it('marks start zones under center-filling obstacles and glyphs conflicted', () => {
     const glyph = boardPiece('glyph', Pieces.glyphPower, origin)
     const zone = boardPiece('zone', Pieces.startZone1, origin)
     expect(
       computeConflictedPieceUIDs([...floor.boardPieces, glyph, zone]),
+    ).toEqual(['zone', 'glyph'])
+
+    const tree = placePiece(floor, Pieces.tree10, origin, 1, 'tree')
+    expect(
+      computeConflictedPieceUIDs([
+        ...tree.board.boardPieces,
+        boardPiece('zone', Pieces.startZone1, origin),
+      ]).sort(),
+    ).toEqual(['tree', 'zone'])
+  })
+
+  it('keeps start zones clear beside Ruins 2', () => {
+    const ruin = placePiece(floor, Pieces.ruins2, origin, 1, 'ruin')
+    expect(
+      computeConflictedPieceUIDs([
+        ...ruin.board.boardPieces,
+        boardPiece('zone', Pieces.startZone1, origin),
+      ]),
     ).toEqual([])
   })
 
@@ -234,7 +255,23 @@ describe('glyph center-cell conflicts', () => {
         boardHexes: tree.board.boardHexes,
         objectiveMarkers: [marker],
       }).sort(),
-    ).toEqual(['marker', 'tree'])
+    ).toEqual([])
+    const markerOnTreeAnchor = {
+      ...marker,
+      anchor: { ...marker.anchor, altitude: 2 },
+    }
+    const markerOnTree = getObjectiveMarkerPlacementStatus({
+      marker: markerOnTreeAnchor,
+      boardHexes: tree.board.boardHexes,
+      mapHexIDs: new Set(
+        Object.values(tree.board.boardHexes)
+          .filter(({ altitude }) => altitude === 0)
+          .map(({ q, r, s }) => genBoardHexID({ q, r, s, altitude: 0 })),
+      ),
+      markers: [],
+      boardPieces: tree.board.boardPieces,
+    })
+    expect(markerOnTree.status).toBe('ok')
     const ruin = placePiece(floor, Pieces.ruins2, origin, 1, 'ruin')
     expect(
       getOverlayCellConflicts({

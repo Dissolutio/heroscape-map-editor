@@ -10,6 +10,7 @@ import {
   buildShareUrlWithFallback,
   type ShareUrlRemoved,
 } from '../data/shareUrl'
+import { getObjectiveMarkerExportWarning } from '../data/objectiveMarkerExportWarning'
 import { piecesSoFar } from '../data/pieces'
 import DownloadMapFileButtons from '../layout/DownloadMapFileButtons'
 import { LoadFileHiddenInputs } from '../layout/LoadFileHiddenInputs'
@@ -49,6 +50,14 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
     (state) => state.openCropMapPortraitDialog,
   )
   const { enqueueSnackbar, closeSnackbar } = useSnackbar()
+  const warnAboutMarkerOverlaps = (format: 'PDF' | 'SVG') => {
+    const warning = getObjectiveMarkerExportWarning(
+      hexMap.objectiveMarkers ?? [],
+      boardPieces,
+      format,
+    )
+    if (warning) enqueueSnackbar(warning, { variant: 'warning' })
+  }
   const [isUploadOpen, setIsUploadOpen] = React.useState(false)
   const [isDownloadOpen, setIsDownloadOpen] = React.useState(false)
   const [isDownloadPhotoOpen, setIsDownloadPhotoOpen] = React.useState(false)
@@ -92,6 +101,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
           : `${hexMap.name}-level-${isOverlayLevel ? 'overlay' : viewingLevel}.svg`,
         svgContent,
       )
+      if (!isLegendLevel) warnAboutMarkerOverlaps('SVG')
     }
   }
   const [isExportingSvg, setIsExportingSvg] = React.useState(false)
@@ -180,6 +190,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
         `${mapFolderName}.zip`,
         new Blob([zipBytes as BlobPart], { type: 'application/zip' }),
       )
+      warnAboutMarkerOverlaps('SVG')
     } catch (err) {
       console.error('Failed to download whole map SVG ZIP', err)
       enqueueSnackbar({
@@ -197,6 +208,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       const pages = await renderWholeMapPages()
       const svgContent = combineSvgExportPages(pages)
       downloadSvgString(`${mapFolderName}.svg`, svgContent)
+      warnAboutMarkerOverlaps('SVG')
     } catch (err) {
       console.error('Failed to download whole map SVG', err)
       enqueueSnackbar({

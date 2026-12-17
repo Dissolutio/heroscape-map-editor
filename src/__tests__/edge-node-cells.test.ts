@@ -107,10 +107,19 @@ describe('fixture maps built physically', () => {
     expect(conflicted).toEqual([])
   })
 
-  it('twin-irons-dockyard loads with zero conflicted pieces', () => {
+  it('flags start zones over center-filling ship walls in the dockyard', () => {
     const { map, conflicted } = loadFixture(twinIronsDockyard)
     expect(map.droppedPieces).toEqual([])
-    expect(conflicted).toEqual([])
+    expect(conflicted.sort()).toEqual(
+      [
+        'E33heLuAEL',
+        'aiA0lYUp1X',
+        'BYc3nX8H2O',
+        'L7HmlI7AVr',
+        'MTdDRn1ZL6',
+        'VuqIJ_2rVe',
+      ].sort(),
+    )
   })
 })
 

@@ -53,6 +53,7 @@ export function getObjectiveMarkerPlacementStatus({
         hex,
         marker.anchor.altitude,
         boardPieces,
+        true,
       )
     })
   ) {

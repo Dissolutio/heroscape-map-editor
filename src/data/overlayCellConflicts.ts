@@ -32,6 +32,14 @@ function isGlyph(inventoryID: string) {
   )
 }
 
+function isStartZone(inventoryID: string) {
+  return piecesSoFar[inventoryID]?.terrain === HexTerrain.startZone
+}
+
+function isOverlay(inventoryID: string) {
+  return isGlyph(inventoryID) || isStartZone(inventoryID)
+}
+
 function markerCells(marker: ObjectiveMarker): FilledCell[] {
   return getObjectiveMarkerFootprint(marker).map((coords) => ({
     cell: `hex:${coords.q},${coords.r},${coords.s}`,
@@ -51,12 +59,21 @@ export function isOverlaySurface(
   coords: CubeCoordinate,
   altitude: number,
   boardPieces: BoardPieces,
+  allowObstacle = false,
 ) {
   if (!hex) return false
   if (
     hex.altitude === altitude &&
     hex.isCap === true &&
     (isSolidTerrainHex(hex.terrain) || isFluidTerrainHex(hex.terrain))
+  ) {
+    return true
+  }
+  if (
+    allowObstacle &&
+    hex.altitude === altitude &&
+    (hex.isObstacleOrigin || hex.isObstacleAuxiliary) &&
+    piecesSoFar[hex.inventoryID]?.isObstaclePiece
   ) {
     return true
   }
@@ -101,20 +118,28 @@ export function getOverlayCellConflicts({
   if (!followLand) return []
 
   const overlays: CenterOverlay[] = boardPieces
-    .filter(({ inventoryID }) => isGlyph(inventoryID))
+    .filter(({ inventoryID }) => isOverlay(inventoryID))
     .map((piece) => ({
       uid: piece.uid,
-      cells: getPieceFootprintCells(piece, boardHexes, boardPieces),
+      cells: isStartZone(piece.inventoryID)
+        ? [
+            {
+              cell: `hex:${piece.pieceCoords.q},${piece.pieceCoords.r},${piece.pieceCoords.s}`,
+              bottom: piece.altitude,
+              top: piece.altitude + 1,
+              hexes: [piece.pieceCoords],
+            },
+          ]
+        : getPieceFootprintCells(piece, boardHexes, boardPieces),
     }))
-  overlays.push(
-    ...objectiveMarkers.map((marker) => ({
-      uid: marker.uid,
-      cells: markerCells(marker),
-    })),
-  )
+  const glyphsAndZones = overlays
+  const markerOverlays = objectiveMarkers.map((marker) => ({
+    uid: marker.uid,
+    cells: markerCells(marker),
+  }))
 
   const conflicts = new Set<string>()
-  for (const overlay of overlays) {
+  for (const overlay of glyphsAndZones) {
     const pieceConflicts = findCenterCellConflicts({
       cells: overlay.cells,
       uid: overlay.uid,
@@ -127,10 +152,21 @@ export function getOverlayCellConflicts({
     }
   }
 
-  for (let firstIndex = 0; firstIndex < overlays.length; firstIndex += 1) {
-    const first = overlays[firstIndex]
+  const pairwiseOverlays = [
+    ...glyphsAndZones.filter(({ uid }) => {
+      const piece = boardPieces.find(({ uid: pieceUID }) => pieceUID === uid)
+      return piece ? isGlyph(piece.inventoryID) : false
+    }),
+    ...markerOverlays,
+  ]
+  for (
+    let firstIndex = 0;
+    firstIndex < pairwiseOverlays.length;
+    firstIndex += 1
+  ) {
+    const first = pairwiseOverlays[firstIndex]
     if (!first) continue
-    for (const second of overlays.slice(firstIndex + 1)) {
+    for (const second of pairwiseOverlays.slice(firstIndex + 1)) {
       if (
         !first.cells.some((firstCell) =>
           second.cells.some((secondCell) => overlaps(firstCell, secondCell)),

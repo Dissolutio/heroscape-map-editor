@@ -165,6 +165,27 @@ describe('objective marker 3D helpers', () => {
     })
   })
 
+  it('positions a marker on an obstacle space', () => {
+    const floor = withGrassFloor(makeTable(5))
+    const tree = place({
+      board: floor,
+      pieceID: Pieces.tree10,
+      at: floor.center,
+      altitude: 1,
+    })
+    const target = marker({
+      anchor: { ...floor.center, altitude: 2 },
+    })
+
+    expect(
+      getObjectiveMarker3DPosition(
+        target,
+        tree.board.boardHexes,
+        tree.board.boardPieces,
+      ),
+    ).not.toBeNull()
+  })
+
   it('centers a two-hex token and preserves its own six rotation steps', () => {
     const board = makeTable(5)
     const target = marker({

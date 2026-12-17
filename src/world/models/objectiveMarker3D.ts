@@ -265,7 +265,13 @@ export function getObjectiveMarker3DPosition(
       const coords = footprint[index]
       if (!coords) return true
       return !(
-        isOverlaySurface(hex, coords, marker.anchor.altitude, boardPieces) ||
+        isOverlaySurface(
+          hex,
+          coords,
+          marker.anchor.altitude,
+          boardPieces,
+          true,
+        ) ||
         (marker.anchor.altitude === 0 &&
           hex?.isCap === true &&
           hex.terrain === HexTerrain.empty)
