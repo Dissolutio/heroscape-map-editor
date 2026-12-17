@@ -475,6 +475,7 @@ describe('Virtualscape binary import', () => {
     // Concrete-6, outcrop, road and Ship Bow no longer collide. A road wall
     // blocks the Concrete-6 beside it. The rope ladder clears the table
     // and the Wood-2 when mounted from the intended side of the edge.
+    // The long wall and corner-angle short wall project into the same hex.
     expect(conflicts).toEqual([
       'c6',
       'cbc',
@@ -485,6 +486,8 @@ describe('Virtualscape binary import', () => {
       'cws',
       'fw',
       'fw',
+      'lwl',
+      'lws',
       'rw',
     ])
     // The short wall lacks its required support features.
@@ -543,6 +546,28 @@ describe('Virtualscape binary import', () => {
         )
         .sort()
     expect(poses(reloaded.boardPieces)).toEqual(poses(loaded.boardPieces))
+  })
+
+  it('detects rock intersecting a VirtualScape short wall aimed at a corner', async () => {
+    const loaded = await importVirtualscapeFixture(
+      'virtualscape-short-wall-corner-clearance.hsc',
+    )
+    expect(loaded.droppedPieces).toEqual([])
+    const wall = loaded.boardPieces.find(
+      ({ inventoryID }) => inventoryID === Pieces.laurWallShort,
+    )
+    expect(wall?.rotation).toBe(4.5)
+    const conflicted = rebuildBoardStateFromPieces(
+      loaded.boardPieces,
+    ).conflictedPieceUIDs
+    expect(conflicted).toContain(wall?.uid)
+    const terrainAtTheCorner = loaded.boardPieces.filter(
+      ({ inventoryID, altitude }) =>
+        inventoryID === Pieces.rock1 && altitude > 0,
+    )
+    expect(terrainAtTheCorner.some(({ uid }) => conflicted.includes(uid))).toBe(
+      true,
+    )
   })
 
   it('converts Laur tile rotations to Hexoscape port orientations', () => {
