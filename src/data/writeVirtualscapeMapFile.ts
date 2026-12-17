@@ -176,10 +176,11 @@ export function writeVirtualscapeMap(
     }
 
     const isPillar = isLaurPillarID(piece.inventoryID)
-    const hasPillarAtCoords = isPortAddonPieceID(piece.inventoryID)
+    const hasPillarAtSameLevel = isPortAddonPieceID(piece.inventoryID)
       ? boardPieces.some(
           (other) =>
             isLaurPillarID(other.inventoryID) &&
+            other.altitude === piece.altitude &&
             other.pieceCoords.q === piece.pieceCoords.q &&
             other.pieceCoords.r === piece.pieceCoords.r &&
             other.pieceCoords.s === piece.pieceCoords.s,
@@ -193,7 +194,7 @@ export function writeVirtualscapeMap(
         ? getVirtualscapeRopeLadderAltitude(piece.altitude)
         : isMarvelRuin(piece.inventoryID)
           ? piece.altitude - 1
-          : piece.altitude + (isPillar || hasPillarAtCoords ? 1 : 0)
+          : piece.altitude + (isPillar || hasPillarAtSameLevel ? 1 : 0)
     tiles.push(createTile(metadata, piece, { rotation, altitude }))
 
     if (isPillar) {

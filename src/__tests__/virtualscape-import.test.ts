@@ -156,6 +156,35 @@ afterEach(() => {
 })
 
 describe('Virtualscape binary import', () => {
+  it('retains short walls at distinct VirtualScape corner poses', async () => {
+    const corners = [1, 3, 5, 7, 9, 11].map((rotation, index) => ({
+      type: 28013,
+      virtualscapeName: 'custom.aoa_short_wall',
+      rotation,
+      posX: 2 + index * 3,
+      posY: 2,
+      posZ: 1,
+    }))
+    const otherCornerAtSameOrigin = { ...corners[0], rotation: 3 }
+    const distinct = [...corners, otherCornerAtSameOrigin]
+    const loaded = await importVirtualscapeTiles([...distinct, corners[0]])
+
+    expect(loaded.droppedPieces).toEqual([
+      { inventoryID: Pieces.laurWallShort, reason: 'duplicate' },
+    ])
+    expect(
+      loaded.boardPieces.map(({ pieceCoords, rotation }) => ({
+        pieceCoords,
+        rotation,
+      })),
+    ).toEqual(
+      distinct.map(({ posX, posY, rotation }) => ({
+        pieceCoords: hexUtilsOddRToCube(posX, posY),
+        rotation: (4 + rotation / 2) % 6,
+      })),
+    )
+  })
+
   it('drops duplicate tiles and reports one counted warning', async () => {
     const loaded = await importVirtualscapeTiles([
       { type: 1001, rotation: 0, posX: 2, posY: 2, posZ: 0 },
