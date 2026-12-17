@@ -224,6 +224,8 @@ function TestBridgeInner() {
           materialTypes: string[]
         }> = []
         const junglePalmMaterials: E2ESnapshot['junglePalmMaterials'] = []
+        const superfrogJungleMaterials: E2ESnapshot['superfrogJungleMaterials'] =
+          []
         const evergreenTreeMaterials: Array<{
           uid: string
           part: 'tree' | 'boulders' | 'base'
@@ -296,6 +298,24 @@ function TestBridgeInner() {
               previewMeshes.push({
                 family: 'junglePalm',
                 part: junglePalmPart,
+                ...previewMaterial,
+              })
+            }
+          }
+          const superfrogUID = object.userData.superfrogJungleUID
+          const superfrogModel = object.userData.superfrogJungleModel
+          if (typeof superfrogModel === 'string') {
+            if (typeof superfrogUID === 'string') {
+              superfrogJungleMaterials.push({
+                uid: superfrogUID,
+                model: superfrogModel,
+                transparent: firstMaterial?.transparent ?? false,
+                opacity: firstMaterial?.opacity ?? 1,
+              })
+            } else {
+              previewMeshes.push({
+                family: 'superfrogJungle',
+                part: superfrogModel,
                 ...previewMaterial,
               })
             }
@@ -462,6 +482,7 @@ function TestBridgeInner() {
           landRenderer: hasPerHexLandRenderer() ? 'per-hex' : 'legacy',
           marroHiveMaterials,
           junglePalmMaterials,
+          superfrogJungleMaterials,
           evergreenTreeMaterials,
           previewMeshes,
           ruinsMaterials,

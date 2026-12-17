@@ -40,7 +40,11 @@ export default function JungleBrush({
         onPointerEnter={(e) => onPointerEnterPID(e, pid)}
         onPointerOut={(e) => onPointerOut(e)}
       >
-        <SuperfrogJungle pieceID={inventoryID} isHighlighted={isHighlighted} />
+        <SuperfrogJungle
+          pieceID={inventoryID}
+          uid={pid}
+          isHighlighted={isHighlighted}
+        />
       </group>
     )
   }

@@ -11,7 +11,7 @@ import { useDisposableGLTF } from './useDisposableGLTF'
 // node per piece; the node name is the piece ID. Scale, base height and
 // rotation are baked into each piece node by
 // scripts/optimize-superfrog-jungle.mjs.
-const LAUR_SET = '/superfrog-laur-jungle.glb'
+const LAUR_SET = '/superfrog-laur-jungle_v2.glb'
 const TICALLA_SET = '/superfrog-ticalla-jungle.glb'
 
 export const SUPERFROG_JUNGLE: Record<string, { set: string; node: string }> = {
@@ -45,10 +45,14 @@ type Part = {
 
 export default function SuperfrogJungle({
   pieceID,
+  uid,
   opacity = 1,
   isHighlighted,
 }: {
   pieceID: string
+  // Board piece uid (null for placement previews); only tags the meshes so
+  // the e2e bridge can find them.
+  uid?: string
   opacity?: number
   isHighlighted?: boolean
 }) {
@@ -85,6 +89,10 @@ export default function SuperfrogJungle({
           castShadow={isLightsAndShadowsRender}
           receiveShadow={isLightsAndShadowsRender}
           geometry={part.geometry}
+          userData={{
+            superfrogJungleUID: uid ?? null,
+            superfrogJungleModel: entry?.node,
+          }}
           matrixAutoUpdate={false}
           matrix={part.matrix}
           material={basicModelMaterial(

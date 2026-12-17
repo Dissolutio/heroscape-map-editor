@@ -1,5 +1,5 @@
 // Turns superfrog's one-file-per-piece jungle models into two Hexoscape
-// jungle sets (public/superfrog-laur-jungle.glb and
+// jungle sets (public/superfrog-laur-jungle_v2.glb and
 // public/superfrog-ticalla-jungle.glb), one named node per piece.
 //
 // The originals are NOT in the repo (large, differently scaled; never commit
@@ -44,16 +44,24 @@ import { join, resolve } from 'node:path'
 
 const HEX_RADIUS = 1 // src/utils/constants.ts HEXGRID_HEX_RADIUS
 const ROTATE_STEPS = 0 // default; per-piece overrides below
+const LEVEL_HEIGHT = 0.35 // src/utils/constants.ts HEXGRID_HEX_HEIGHT
+// Physical heights come from the owner's templates: `levels` is the number of
+// levels the piece is tall (top at the top of level B + levels - 1). Pieces
+// without `levels` (Ticalla, no templates yet) are scaled so the mound spans
+// one hex.
 
 // Piece IDs are the Pieces enum values in src/types.ts; node names are the
 // same IDs so the app can find a piece's node by its ID.
 const SETS = {
-  'superfrog-laur-jungle.glb': [
-    { node: 'laurPalm13', file: 'aoa_palm_13.glb' },
-    { node: 'laurPalm14', file: 'aoa_palm_14.glb' },
-    { node: 'laurPalm15', file: 'aoa_palm_15.glb' },
-    { node: 'laurBrush10', file: 'aoa_bush_assembly.glb' },
-    { node: 'swampBrush10', file: 'Aoa_swamp_bush.glb' },
+  'superfrog-laur-jungle_v2.glb': [
+    // Owner checked the sheets: new rotation 2 matches old rotation 0 for the
+    // Laur palms, so the model is turned by -2 steps. The Laur and swamp
+    // underbrush stay at 0 (the swamp facing is not yet confirmed).
+    { node: 'laurPalm13', file: 'aoa_palm_13.glb', rotateSteps: -2, levels: 15 },
+    { node: 'laurPalm14', file: 'aoa_palm_14.glb', rotateSteps: -2, levels: 16 },
+    { node: 'laurPalm15', file: 'aoa_palm_15.glb', rotateSteps: -2, levels: 16 },
+    { node: 'laurBrush10', file: 'aoa_bush_assembly.glb', levels: 7 },
+    { node: 'swampBrush10', file: 'Aoa_swamp_bush.glb', levels: 7 },
   ],
   'superfrog-ticalla-jungle.glb': [
     { node: 'palm14', file: 'jungle_palm_14.glb' },
@@ -230,7 +238,13 @@ for (const [outName, pieces] of Object.entries(SETS)) {
     if (Math.hypot(...centre) > 1e-5) {
       throw new Error(`${piece.file}: mound is not centred on the origin`)
     }
-    const scale = hexDepth / (mx[2] - mn[2])
+    const bounds = fn.getBounds(scene)
+    const modelHeight = bounds.max[1] - mn[1]
+    const scale = piece.levels
+      ? (piece.levels * LEVEL_HEIGHT) / modelHeight
+      : hexDepth / (mx[2] - mn[2])
+    const moundDepth = (mx[2] - mn[2]) * scale
+    const moundWidth = (mx[0] - mn[0]) * scale
     const steps = piece.rotateSteps ?? ROTATE_STEPS
     const angle = (steps * Math.PI) / 3
     const wrapper = doc.createNode(piece.node)
@@ -245,7 +259,7 @@ for (const [outName, pieces] of Object.entries(SETS)) {
     const copies = fn.mergeDocuments(target, doc)
     targetScene.addChild(copies.get(wrapper))
     log(
-      `- ${piece.node}: ${piece.file} ${kb(size)} -> ${kb(soloSize)} on its own, scale ${scale.toFixed(3)}, rotate ${steps * 60} deg`,
+      `- ${piece.node}: ${piece.file} ${kb(size)} -> ${kb(soloSize)} on its own, scale ${scale.toFixed(3)}, rotate ${steps * 60} deg, height ${(modelHeight * scale).toFixed(3)}${piece.levels ? ` (${piece.levels} levels)` : ' (hex footprint)'}, mound ${moundWidth.toFixed(2)} x ${moundDepth.toFixed(2)} (hex 1.73 x 2)`,
     )
   }
 

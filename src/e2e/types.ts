@@ -59,6 +59,12 @@ export type E2ESnapshot = {
     transparent: boolean
     opacity: number
   }>
+  superfrogJungleMaterials: Array<{
+    uid: string
+    model: string
+    transparent: boolean
+    opacity: number
+  }>
   evergreenTreeMaterials: Array<{
     uid: string
     part: 'tree' | 'boulders' | 'base'
@@ -69,6 +75,7 @@ export type E2ESnapshot = {
     family:
       | 'marroHive'
       | 'junglePalm'
+      | 'superfrogJungle'
       | 'evergreenTree'
       | 'snowEvergreenTree'
       | 'marvelRuin'

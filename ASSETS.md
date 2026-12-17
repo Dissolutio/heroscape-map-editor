@@ -95,7 +95,7 @@ deduplicated and compressed it (meshopt) with
 `scripts/optimize-superfrog-jungle.mjs`. The originals are not in this
 repository.
 
-- `superfrog-laur-jungle.glb`: Laur Palm 13, 14 and 15, Laur Underbrush, and
+- `superfrog-laur-jungle_v2.glb`: Laur Palm 13, 14 and 15, Laur Underbrush, and
   Swamp Underbrush (superfrog's `aoa_palm_13`, `aoa_palm_14`, `aoa_palm_15`,
   `aoa_bush_assembly` and `Aoa_swamp_bush`).
 - `superfrog-ticalla-jungle.glb`: Ticalla Palm 14, 15 and 16, and Ticalla

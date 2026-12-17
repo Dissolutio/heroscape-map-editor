@@ -773,7 +773,7 @@ test('tree placement previews render transparently in every graphics tier', asyn
   }
 })
 
-test('jungle palms use tiered cutout fronds and stay selectable with transparent previews', async ({
+test('superfrog jungle palms render in every graphics tier, stay selectable and preview transparently', async ({
   page,
 }) => {
   await page.goto(PALM_FIXTURE_URL)
@@ -781,25 +781,15 @@ test('jungle palms use tiered cutout fronds and stay selectable with transparent
   await page.locator('#simple-tab-3').click()
   const graphics = page.getByTestId('graphics-tier-select')
   const tiers = [
-    {
-      label: 'Low (classic look)',
-      hasMap: false,
-      evidenceName: 'low',
-    },
-    {
-      label: 'Medium (diffuse textures)',
-      hasMap: true,
-      evidenceName: 'medium',
-    },
-    {
-      label: 'High (PBR textures)',
-      hasMap: true,
-      evidenceName: 'high',
-    },
+    { label: 'Low (classic look)', evidenceName: 'low' },
+    { label: 'Medium (diffuse textures)', evidenceName: 'medium' },
+    { label: 'High (PBR textures)', evidenceName: 'high' },
   ]
   const palmUIDs = await Promise.all(
     PALM_PIECES.map((piece) => findPieceUid(page, piece)),
   )
+  // superfrog's models are one .glb node per piece, named by the piece.
+  const palmNodes = ['palm14', 'laurPalm13']
   const defaultCameraPose = await page.evaluate(
     () => window.__TEST__?.cameraPose() ?? null,
   )
@@ -837,9 +827,6 @@ test('jungle palms use tiered cutout fronds and stay selectable with transparent
       )
       await waitForAppReady(page)
       await saveEvidence(page, `jungle-palms-${tier.evidenceName}-side`)
-      if (process.env.E2E_EVIDENCE === '1' && tier.evidenceName === 'high') {
-        await saveEvidence(page, 'palm-frond-body-side')
-      }
       await page.evaluate(
         async ({ position, target }) =>
           window.__TEST__?.setCamera(position, target),
@@ -848,37 +835,32 @@ test('jungle palms use tiered cutout fronds and stay selectable with transparent
       await waitForAppReady(page)
     }
 
+    // Each palm draws its own node of the superfrog model, opaque, and the
+    // old procedural fronds are gone.
     await expect
       .poll(async () =>
-        page.evaluate(() => window.__TEST__?.snapshot().junglePalmMaterials),
+        page.evaluate(
+          () => window.__TEST__?.snapshot().superfrogJungleMaterials,
+        ),
       )
       .toEqual(
         expect.arrayContaining(
-          palmUIDs.map((uid) =>
+          palmUIDs.map((uid, i) =>
             expect.objectContaining({
               uid,
-              part: 'fronds',
-              hasMap: tier.hasMap,
-              alphaTest: tier.hasMap ? 0.25 : 0,
+              model: palmNodes[i],
+              transparent: false,
+              opacity: 1,
             }),
           ),
         ),
       )
-    if (process.env.E2E_EVIDENCE === '1' && tier.evidenceName === 'high') {
-      await saveEvidence(page, 'palm-frond-body-after')
-    }
+    expect(
+      await page.evaluate(
+        () => window.__TEST__?.snapshot().junglePalmMaterials,
+      ),
+    ).toEqual([])
     for (const uid of palmUIDs) {
-      const materials = await page.evaluate(
-        (id) =>
-          window.__TEST__
-            ?.snapshot()
-            .junglePalmMaterials.filter((material) => material.uid === id),
-        uid,
-      )
-      expect(materials?.length).toBeGreaterThan(0)
-      expect(
-        materials?.every((material) => material.hasMap === tier.hasMap),
-      ).toBe(true)
       await page.mouse.move(0, 0)
       const alreadySelected = await page.evaluate(
         (id) =>
@@ -892,14 +874,6 @@ test('jungle palms use tiered cutout fronds and stay selectable with transparent
           page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
         )
         .toContain(uid)
-      if (
-        process.env.E2E_EVIDENCE === '1' &&
-        tier.evidenceName === 'high' &&
-        uid === palmUIDs[0]
-      ) {
-        await waitForAppReady(page)
-        await saveEvidence(page, 'palm-frond-body-selected')
-      }
     }
 
     await setPen(page, 'tp14', 0)
@@ -909,15 +883,14 @@ test('jungle palms use tiered cutout fronds and stay selectable with transparent
         page.evaluate(() =>
           window.__TEST__
             ?.snapshot()
-            .previewMeshes.filter((mesh) => mesh.family === 'junglePalm'),
+            .previewMeshes.filter((mesh) => mesh.family === 'superfrogJungle'),
         ),
       )
       .toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            family: 'junglePalm',
-            part: 'fronds',
-            hasMap: tier.hasMap,
+            family: 'superfrogJungle',
+            part: 'palm14',
             transparent: true,
           }),
         ]),
@@ -925,9 +898,16 @@ test('jungle palms use tiered cutout fronds and stay selectable with transparent
     const previews = await page.evaluate(() =>
       window.__TEST__
         ?.snapshot()
-        .previewMeshes.filter((mesh) => mesh.family === 'junglePalm'),
+        .previewMeshes.filter((mesh) => mesh.family === 'superfrogJungle'),
     )
     expect(previews?.length).toBeGreaterThan(0)
     expect(previews?.every((mesh) => mesh.opacity < 1)).toBe(true)
+    expect(
+      await page.evaluate(() =>
+        window.__TEST__
+          ?.snapshot()
+          .previewMeshes.filter((mesh) => mesh.family === 'junglePalm'),
+      ),
+    ).toEqual([])
   }
 })
