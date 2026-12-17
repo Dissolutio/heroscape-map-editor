@@ -2,6 +2,7 @@ import type { BoardPiece, BoardPieces, HexMap } from '../types'
 import { Pieces } from '../types'
 import { hexUtilsCubeToOddR } from '../utils/hex-utils'
 import {
+  getRopeLadderOppositeAnchor,
   getVirtualscapeLadderBattlementRotation,
   getVirtualscapeLaurRotation,
   getVirtualscapeRopeLadderAltitude,
@@ -107,11 +108,15 @@ function createTile(
     piece,
     piecesSoFar[piece.inventoryID]?.template ?? '1',
   )
-  const { x, y } = hexUtilsCubeToOddR(virtualscapeCoordinate)
+  const anchor =
+    piece.inventoryID === Pieces.ropeLadder
+      ? getRopeLadderOppositeAnchor(virtualscapeCoordinate, rotation)
+      : { coords: virtualscapeCoordinate, rotation }
+  const { x, y } = hexUtilsCubeToOddR(anchor.coords)
   return {
     type: options.type ?? metadata.type,
     version: 0.0003,
-    rotation,
+    rotation: anchor.rotation,
     posX: x,
     posY: y,
     posZ: options.altitude ?? piece.altitude,
