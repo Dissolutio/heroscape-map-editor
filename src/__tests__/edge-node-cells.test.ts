@@ -375,7 +375,7 @@ describe('the cell rule', () => {
 })
 
 describe('the declarations', () => {
-  it('declares glyphs as center cells alongside walls, ships and attached pieces', () => {
+  it('declares glyphs as center cells alongside walls, ships, attached pieces and Laur jungle pieces', () => {
     const glyphIDs = Object.values(piecesSoFar)
       .filter(
         (piece) =>
@@ -393,11 +393,16 @@ describe('the declarations', () => {
         'bt:blocked-hexes',
         'cn:hex-center',
         'fw:edges-and-nodes',
+        'lb10:blocked-hexes',
         'ld:blocked-hexes',
+        'lp13:blocked-hexes',
+        'lp14:blocked-hexes',
+        'lp15:blocked-hexes',
         'rl:blocked-hexes',
         'rs2:edges-and-nodes',
         'rs3:edges-and-nodes',
         'rw:blocked-hexes',
+        'sb10:blocked-hexes',
         'sb:footprint',
         'sl:footprint',
         'vc2:footprint',

@@ -169,10 +169,22 @@ describe('owner template maps', () => {
   })
 })
 
-it('the attached pieces are the ones that declare blocked hexes', () => {
+it('attached pieces and Laur jungle pieces declare blocked hexes', () => {
+  // The Laur jungle (laur-jungle-cells.test.ts) declares them with `ownsHex`.
+  const laurJungle: string[] = [
+    Pieces.laurPalm13,
+    Pieces.laurPalm14,
+    Pieces.laurPalm15,
+    Pieces.laurBrush10,
+    Pieces.swampBrush10,
+  ]
   expect(
     Object.keys(piecesSoFar).filter((id) => isBlockedHexesPieceID(id)),
-  ).toEqual(Object.keys(piecesSoFar).filter((id) => isAttachedPieceID(id)))
+  ).toEqual(
+    Object.keys(piecesSoFar).filter(
+      (id) => isAttachedPieceID(id) || laurJungle.includes(id),
+    ),
+  )
 })
 
 /**

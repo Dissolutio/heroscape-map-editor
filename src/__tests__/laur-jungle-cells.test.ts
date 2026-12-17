@@ -85,7 +85,7 @@ describe.each(JUNGLE)('%s', (pieceID, levels, frondRel) => {
     })
 
     it.runIf(gameHeight > levels).fails(
-      'KNOWN GAP: land fits just above its physical top, inside its game height',
+      "KNOWN GAP: game height 10 vs physical height 7: land should fit just above the brush's physical top (B+7) but its game-height clearance hexes still block it",
       () => {
         expect(blocks('g1', C, levels)).toBe(false)
       },
