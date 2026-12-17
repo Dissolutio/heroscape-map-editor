@@ -12,9 +12,8 @@
  * behavior we want, they PASS while the defect exists, and they turn red the
  * day it is fixed, which is your cue to change `it.fails` to `it`.
  *
- * Remember the app itself always places with `permissive: true` (see
- * store/map-slice.ts), so strict-mode errors are what the placement preview
- * and these tests see; the store only ever learns about overlaps.
+ * The store paints permissively to preserve overlaps, but glyph placement
+ * still requires a supported surface. Strict-mode errors also drive previews.
  */
 import { beforeAll, describe, expect, it } from 'vitest'
 import { produce } from 'immer'
@@ -218,7 +217,7 @@ describe('placement rules (strict mode)', () => {
     )
   })
 
-  it('glyphs are overlays that do not claim a cell on the table or land', () => {
+  it('glyphs need a supported surface and do not claim a terrain cell', () => {
     const table = makeTable()
     const tableGlyph = place({
       board: table,
@@ -226,7 +225,9 @@ describe('placement rules (strict mode)', () => {
       at: table.center,
       altitude: 0,
     })
-    expect(tableGlyph.error).toBeUndefined()
+    expect(tableGlyph.error?.message).toBe(
+      'Glyphs need a land cap or Marvel Ruin floor',
+    )
     expect(tableGlyph.board.boardHexes).toEqual(table.boardHexes)
 
     const land = place({
@@ -243,6 +244,9 @@ describe('placement rules (strict mode)', () => {
     })
     expect(landGlyph.error).toBeUndefined()
     expect(landGlyph.board.boardHexes).toEqual(land.board.boardHexes)
+    expect(landGlyph.board.boardPieces).toHaveLength(
+      land.board.boardPieces.length + 1,
+    )
   })
 
   it('start zones are overlays: they are recorded as pieces but write no hexes, and duplicates are ignored', () => {

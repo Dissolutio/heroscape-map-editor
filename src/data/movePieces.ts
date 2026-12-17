@@ -1,4 +1,10 @@
-import type { BoardHexes, BoardPieces, CubeCoordinate, Piece } from '../types'
+import {
+  HexTerrain,
+  type BoardHexes,
+  type BoardPieces,
+  type CubeCoordinate,
+  type Piece,
+} from '../types'
 import type { HexEdgeId } from './hexGrid/edgesAndNodes'
 import { addPiece } from './addPiece'
 import { getUnsupportedPieceUIDs } from './unsupportedPieces'
@@ -130,9 +136,17 @@ export function applyPieceMoves(
       isVsTile: false,
       uid: move.uid,
       permissive: true,
+      allowUnsupportedGlyph: false,
       allowDuplicate: false,
     })
     if (placed.error?.message === IDENTICAL_PIECE_MESSAGE) return null
+    if (
+      placed.error &&
+      (move.piece.terrain === HexTerrain.glyphPower ||
+        move.piece.terrain === HexTerrain.glyphTreasure)
+    ) {
+      return null
+    }
     workingHexes = placed.newBoardHexes
     workingPieces = placed.newBoardPieces
     highestSurfaceAltitude = Math.max(

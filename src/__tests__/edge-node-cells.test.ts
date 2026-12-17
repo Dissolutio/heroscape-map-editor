@@ -285,17 +285,23 @@ describe('the cell rule', () => {
     ).toEqual(['ship', 'tree'])
   })
 
-  it('glyph overlays do not conflict with ships, walls, or land', () => {
+  it('glyphs conflict with ship center cells, but not edge walls or land below', () => {
     expect(
       conflictsOn(
         bp('ship', Pieces.shipWall, O),
         bp('glyph', Pieces.glyphPower, O),
       ),
-    ).toEqual([])
+    ).toEqual(['glyph', 'ship'])
     expect(
-      conflictsOn(bp('wall', Pieces.fortifiedWall, O), bp('glyph', 'y0', SE)),
+      conflictsOn(
+        bp('glyph', Pieces.glyphPower, O),
+        bp('ship', Pieces.shipWall, O),
+      ),
+    ).toEqual(['glyph', 'ship'])
+    expect(
+      conflictsOn(bp('wall', Pieces.fortifiedWall, O), bp('glyph', 'y0', O)),
     ).toEqual([])
-    expect(conflictsOn(bp('glyph', 'y0', SE), bp('land', 'g1', SE))).toEqual([])
+    expect(conflictsOn(bp('glyph', 'y0', O))).toEqual([])
   })
 
   it('ships conflict with overlapping Laur attachment cells in either order', () => {
@@ -322,14 +328,14 @@ describe('the cell rule', () => {
     ).toEqual(['bow', 'land-same-level'])
   })
 
-  it('glyph overlays do not fill cells next to walls or land', () => {
+  it('glyphs fit on edge cells and do not conflict with land below', () => {
     expect(
       conflictsOn(bp('wall', Pieces.fortifiedWall, O), bp('glyph', 'y0', SE)),
     ).toEqual([])
     expect(
       conflictsOn(bp('wall', Pieces.fortifiedWall, O), bp('glyph', 'y31', SE)),
     ).toEqual([])
-    expect(conflictsOn(bp('glyph', 'y0', SE), bp('land', 'g1', SE))).toEqual([])
+    expect(conflictsOn(bp('glyph', 'y0', SE))).toEqual([])
   })
 
   it('a tree beside the wall: the default (all 6 edges and nodes) conflicts', () => {
@@ -360,7 +366,7 @@ describe('the cell rule', () => {
 })
 
 describe('the declarations', () => {
-  it('declares walls, ships, attached pieces and the Cannon, but not glyph overlays', () => {
+  it('declares glyphs as center cells alongside walls, ships and attached pieces', () => {
     const glyphIDs = Object.values(piecesSoFar)
       .filter(
         (piece) =>
@@ -388,6 +394,7 @@ describe('the declarations', () => {
         'vc2:footprint',
         'vc3:footprint',
         'vc4:edges-and-nodes',
+        ...glyphIDs.map((id) => `${id}:hex-center`),
         ...[
           Pieces.laurWallArch,
           Pieces.laurWallLong,
@@ -401,7 +408,7 @@ describe('the declarations', () => {
       ].sort(),
     )
     for (const id of glyphIDs) {
-      expect(pieceCellDeclarations[id]).toBeUndefined()
+      expect(pieceCellDeclarations[id]?.fills).toBe('hex-center')
     }
     for (const id of Object.keys(pieceCellDeclarations)) {
       expect(piecesSoFar[id], id).toBeDefined()
@@ -411,7 +418,7 @@ describe('the declarations', () => {
     expect(hasCellFootprint(Pieces.laurWallLong)).toBe(true)
     expect(isEdgeNodePieceID('g1')).toBe(false)
     expect(isHexCenterPieceID(Pieces.cannon)).toBe(true)
-    expect(isHexCenterPieceID(Pieces.glyphPower)).toBe(false)
+    expect(isHexCenterPieceID(Pieces.glyphPower)).toBe(true)
     expect(isFootprintPieceID(Pieces.shipWall)).toBe(true)
   })
 })

@@ -36,7 +36,7 @@ export function getPlacementPreviewState(
     worldPoint,
   })
   const { resolution } = plan
-  const evaluation = evaluatePlacementPlan(board, plan)
+  const evaluation = evaluatePlacementPlan(board, plan, { glyphsFollowLand })
   let unsupported = false
   if (isPortAddonPieceID(piece.id) && !('blocked' in resolution)) {
     const previewPiece = {
@@ -50,7 +50,6 @@ export function getPlacementPreviewState(
     const conflicted = evaluateLaurAddonConflicts(
       [...board.boardPieces, previewPiece],
       board.boardHexes,
-      glyphsFollowLand,
     ).includes(previewPiece.uid)
     if (conflicted && evaluation.status !== 'blocked') {
       evaluation.status = 'conflict'

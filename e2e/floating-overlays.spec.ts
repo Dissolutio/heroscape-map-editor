@@ -27,21 +27,25 @@ test('a glyph follows land placement and undo restores both pieces', async ({
   await page.goto(mapUrl(FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS))
   await waitForAppReady(page)
 
-  await setPen(page, 'y0', 1)
+  await setPen(page, 'g1', 0)
   await clickHex(page, { q: 0, r: 0, altitude: 0 })
-  await expect.poll(glyphAtOrigin).toBe(0)
+  await waitForAppReady(page)
+
+  await setPen(page, 'y0', 1)
+  await clickHex(page, { q: 0, r: 0, altitude: 1 })
+  await expect.poll(glyphAtOrigin).toBe(1)
 
   const painted = await page.evaluate(() =>
-    window.__TEST__?.paintPiece('g1', { q: 0, r: 0, s: 0 }, 0, 0),
+    window.__TEST__?.paintPiece('g1', { q: 0, r: 0, s: 0 }, 1, 0),
   )
   expect(painted).toBe(true)
   await waitForAppReady(page)
-  await expect.poll(glyphAtOrigin).toBe(1)
+  await expect.poll(glyphAtOrigin).toBe(2)
 
   await page.keyboard.press('Control+z')
   await waitForAppReady(page)
 
-  await expect.poll(glyphAtOrigin).toBe(0)
+  await expect.poll(glyphAtOrigin).toBe(1)
   expect(
     await page.evaluate(() =>
       window.__TEST__
@@ -51,7 +55,8 @@ test('a glyph follows land placement and undo restores both pieces', async ({
             piece.inventoryID === 'g1' &&
             piece.pieceCoords.q === 0 &&
             piece.pieceCoords.r === 0 &&
-            piece.pieceCoords.s === 0,
+            piece.pieceCoords.s === 0 &&
+            piece.altitude === 1,
         ),
     ),
   ).toBe(false)

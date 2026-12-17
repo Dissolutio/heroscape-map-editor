@@ -330,6 +330,15 @@ const roadWallBlocks: BlockedHexFootprint = {
 export const pieceCellDeclarations: Readonly<
   Record<string, PieceCellDeclaration>
 > = {
+  ...Object.fromEntries(
+    Object.values(piecesSoFar)
+      .filter(
+        (piece) =>
+          piece.terrain === HexTerrain.glyphPower ||
+          piece.terrain === HexTerrain.glyphTreasure,
+      )
+      .map(({ id }) => [id, { fills: 'hex-center' as const }]),
+  ),
   [Pieces.cannon]: { fills: 'hex-center' },
   [Pieces.fortifiedWall]: {
     fills: 'edges-and-nodes',

@@ -76,9 +76,8 @@ afterEach(() => {
 
 describe('glyphs, markers and start zones follow land', () => {
   it('floats over stacked land, then sinks to each lower surface and table', () => {
-    paint(Pieces.glyphPower, at, 0)
-
     const ground = paint(Pieces.grass1, at, 0)
+    paint(Pieces.glyphPower, at, 1)
     expect(findPiece(Pieces.glyphPower, at).altitude).toBe(1)
 
     const upper = paint(Pieces.grass1, at, 1)
@@ -132,66 +131,79 @@ describe('glyphs, markers and start zones follow land', () => {
   })
 
   it('moves objective markers with land and restores both in one undo step', () => {
+    paint(Pieces.grass1, at, 0)
     const markerUID = store.getState().addObjectiveMarker({
-      anchor: { ...at, altitude: 0 },
+      anchor: { ...at, altitude: 1 },
       size: 1,
       rotation: 0,
       style: 'black',
       content: { kind: 'number', value: 1 },
     })
     if (!markerUID) throw new Error('Expected the marker to be added')
-    const glyph = paint(Pieces.glyphPower, at, 0)
+    const glyph = paint(Pieces.glyphPower, at, 1)
     store.temporal.getState().clear()
 
-    const ground = paint(Pieces.grass1, at, 0)
+    const upper = paint(Pieces.grass1, at, 1)
 
-    expect(findPiece(Pieces.glyphPower, at).altitude).toBe(1)
+    expect(findPiece(Pieces.glyphPower, at).altitude).toBe(2)
     expect(
       store
         .getState()
         .hexMap.objectiveMarkers?.find((marker) => marker.uid === markerUID)
         ?.anchor.altitude,
-    ).toBe(1)
+    ).toBe(2)
     expect(store.temporal.getState().pastStates).toHaveLength(1)
 
     store.temporal.getState().undo()
     expect(
       store.getState().boardPieces.find((piece) => piece.uid === glyph.uid)
         ?.altitude,
-    ).toBe(0)
-    expect(
-      store
-        .getState()
-        .hexMap.objectiveMarkers?.find((marker) => marker.uid === markerUID)
-        ?.anchor.altitude,
-    ).toBe(0)
-    expect(
-      store.getState().boardPieces.some((piece) => piece.uid === ground.uid),
-    ).toBe(false)
-
-    store.temporal.getState().redo()
-    expect(findPiece(Pieces.glyphPower, at).altitude).toBe(1)
+    ).toBe(1)
     expect(
       store
         .getState()
         .hexMap.objectiveMarkers?.find((marker) => marker.uid === markerUID)
         ?.anchor.altitude,
     ).toBe(1)
+    expect(
+      store.getState().boardPieces.some((piece) => piece.uid === upper.uid),
+    ).toBe(false)
+
+    store.temporal.getState().redo()
+    expect(findPiece(Pieces.glyphPower, at).altitude).toBe(2)
+    expect(
+      store
+        .getState()
+        .hexMap.objectiveMarkers?.find((marker) => marker.uid === markerUID)
+        ?.anchor.altitude,
+    ).toBe(2)
   })
 
-  it('can make objective markers at different levels converge and overlap', () => {
-    for (const altitude of [0, 1]) {
-      const markerUID = store.getState().addObjectiveMarker({
-        anchor: { ...at, altitude },
-        size: 1,
-        rotation: 0,
-        style: 'black',
-        content: { kind: 'number', value: altitude + 1 },
-      })
-      expect(markerUID).toBeTruthy()
-    }
-
+  it('lets objective markers converge and marks both conflicting', () => {
     paint(Pieces.grass1, at, 0)
+    const markerUIDs: string[] = []
+    const firstUID = store.getState().addObjectiveMarker({
+      anchor: { ...at, altitude: 1 },
+      size: 1,
+      rotation: 0,
+      style: 'black',
+      content: { kind: 'number', value: 1 },
+    })
+    expect(firstUID).toBeTruthy()
+    if (firstUID) markerUIDs.push(firstUID)
+
+    const upper = paint(Pieces.grass1, at, 1)
+    const secondUID = store.getState().addObjectiveMarker({
+      anchor: { ...at, altitude: 2 },
+      size: 1,
+      rotation: 0,
+      style: 'black',
+      content: { kind: 'number', value: 2 },
+    })
+    expect(secondUID).toBeTruthy()
+    if (secondUID) markerUIDs.push(secondUID)
+
+    store.getState().unpaintTile(upper.uid)
 
     const markers = store.getState().hexMap.objectiveMarkers ?? []
     expect(markers.map(({ anchor }) => anchor.altitude)).toEqual([1, 1])
@@ -199,20 +211,35 @@ describe('glyphs, markers and start zones follow land', () => {
     if (markers[0] && markers[1]) {
       expect(objectiveMarkersOverlap(markers[0], markers[1])).toBe(true)
     }
+    expect(markerUIDs).toHaveLength(2)
+    expect(store.getState().conflictedPieceUIDs).toEqual(markerUIDs)
   })
 
   it('leaves overlays in place and conflict-free when following is off', () => {
-    store.getState().toggleIsOverlayPiecesFollowLand(false)
-    paint(Pieces.glyphPower, at, 0)
-
     paint(Pieces.grass1, at, 0)
+    store.getState().toggleIsOverlayPiecesFollowLand(false)
+    paint(Pieces.glyphPower, at, 1)
+    paint(Pieces.grass1, at, 1)
 
-    expect(findPiece(Pieces.glyphPower, at).altitude).toBe(0)
+    expect(findPiece(Pieces.glyphPower, at).altitude).toBe(1)
     expect(store.getState().conflictedPieceUIDs).toEqual([])
     expect(store.getState().unsupportedPieceUIDs).not.toContain(
       findPiece(Pieces.glyphPower, at).uid,
     )
-    expect(store.getState().boardHexes['1~2~2']?.terrain).toBe(HexTerrain.grass)
+    expect(store.getState().boardHexes['2~2~2']?.terrain).toBe(HexTerrain.grass)
+  })
+
+  it('does not hand-move a glyph to the bare table', () => {
+    paint(Pieces.grass1, at, 0)
+    const glyph = paint(Pieces.glyphPower, at, 1)
+
+    store.getState().movePiece({
+      uid: glyph.uid,
+      newPieceCoords: beside,
+      newAltitude: 0,
+    })
+
+    expect(findPiece(Pieces.glyphPower, at).altitude).toBe(1)
   })
 
   it('keeps saved overlay altitudes unchanged on load', () => {

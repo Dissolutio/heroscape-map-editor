@@ -43,6 +43,7 @@ import {
   isEdgeNodePieceID,
   shareEdgeNodeIndex,
 } from './hexGrid/pieceCells'
+import { GLYPH_SURFACE_MESSAGE, isOverlaySurface } from './overlayCellConflicts'
 import { findIdenticalPiece, IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 
 export function addPiece({
@@ -59,6 +60,8 @@ export function addPiece({
   permissive = false,
   conflictBoardHexes,
   conflictBoardPieces,
+  glyphsFollowLand = true,
+  allowUnsupportedGlyph = permissive,
   allowDuplicate = permissive,
 }: {
   piece: Piece
@@ -74,6 +77,8 @@ export function addPiece({
   conflictBoardHexes?: BoardHexes
   /** Full piece context when boardPieces is filtered for a placement probe. */
   conflictBoardPieces?: BoardPieces
+  glyphsFollowLand?: boolean
+  allowUnsupportedGlyph?: boolean
   /** Replays keep existing duplicates so conflict detection can report them. */
   allowDuplicate?: boolean
 }): AddPieceReturn {
@@ -311,7 +316,23 @@ export function addPiece({
   }
   // Glyphs are overlays: they render from boardPieces and never own a cell.
   else if (isGlyphPiece) {
-    addBoardPiece(rotation)
+    if (
+      allowUnsupportedGlyph ||
+      piecePlaneCoords.every((coords, index) =>
+        isOverlaySurface(
+          underHexes[index],
+          coords,
+          placementAltitude,
+          boardPieces,
+        ),
+      )
+    ) {
+      addBoardPiece(rotation)
+    } else {
+      addPieceError = {
+        message: GLYPH_SURFACE_MESSAGE,
+      }
+    }
   }
 
   // ROPE LADDER: Autoadd piece id, render from boardPieces
@@ -962,7 +983,7 @@ export function addPiece({
       }
     }
     for (const conflictUID of [
-      ...findCellConflicts(cellInput),
+      ...findCellConflicts(cellInput, glyphsFollowLand),
       ...blockedUIDs,
     ]) {
       displacedUIDs.add(conflictUID)

@@ -149,7 +149,7 @@ export interface UISlice {
   updateObjectiveMarkerDraft: (updates: Partial<ObjectiveMarkerDraft>) => void
   objectiveMarkerDragPreview: {
     marker: ObjectiveMarker
-    status: 'ok' | 'blocked'
+    status: 'ok' | 'conflict' | 'blocked'
     reason?: 'outOfBounds' | 'unsupported' | 'overlap'
   } | null
   setObjectiveMarkerDragPreview: (

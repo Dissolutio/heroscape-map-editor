@@ -82,7 +82,6 @@ function addOverlappingIntervalConflicts(
 export function evaluateLaurAddonConflicts(
   boardPieces: BoardPieces,
   boardHexes: BoardHexes,
-  glyphsFollowLand = true,
 ) {
   const conflicts = new Set<string>()
   const pieceByUID = new Map(boardPieces.map((piece) => [piece.uid, piece]))
@@ -156,18 +155,9 @@ export function evaluateLaurAddonConflicts(
     }
   }
   const pillarsByCoordinate = new Map<string, BoardPiece[]>()
-  const glyphsByCoordinate = new Map<string, BoardPiece[]>()
   for (const piece of boardPieces) {
     if (pillarIDs.has(piece.inventoryID)) {
       addToIndex(pillarsByCoordinate, coordKey(piece.pieceCoords), piece)
-    }
-    const terrain = piecesSoFar[piece.inventoryID]?.terrain
-    if (
-      glyphsFollowLand &&
-      (terrain === HexTerrain.glyphPower ||
-        terrain === HexTerrain.glyphTreasure)
-    ) {
-      addToIndex(glyphsByCoordinate, coordKey(piece.pieceCoords), piece)
     }
   }
 
@@ -225,19 +215,6 @@ export function evaluateLaurAddonConflicts(
           ) {
             conflicts.add(addon.piece.uid)
             conflicts.add(uid)
-          }
-        }
-        for (const glyph of glyphsByCoordinate.get(coordKey(coordinate)) ??
-          []) {
-          if (
-            glyph.uid !== addon.piece.uid &&
-            overlapsAltitude(
-              footprintBaseHexAltitude,
-              footprint.heightInLevels,
-              glyph.altitude + 1,
-            )
-          ) {
-            conflicts.add(addon.piece.uid)
           }
         }
       }

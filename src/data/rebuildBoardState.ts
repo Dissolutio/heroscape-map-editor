@@ -5,16 +5,20 @@ import { piecesSoFar } from './pieces'
 import { getIsBelowTable } from './hexGrid/pieceCells'
 import { evaluateLaurAddonConflicts } from './laurAddonConflicts'
 import { getPieceIdentityKey } from './duplicatePieces'
+import type { ObjectiveMarker } from './objectiveMarkers'
+import { getOverlayCellConflicts } from './overlayCellConflicts'
 
 /** Just the list of conflicted piece uids from a full replay. */
 export function computeConflictedPieceUIDs(
   boardPieces: MapState['boardPieces'],
   glyphsFollowLand = true,
+  objectiveMarkers: readonly ObjectiveMarker[] = [],
 ) {
   const { conflictedPieceUIDs } = rebuildBoardStateFromPieces(
     boardPieces,
     {},
     glyphsFollowLand,
+    objectiveMarkers,
   )
   return conflictedPieceUIDs
 }
@@ -41,6 +45,7 @@ export function rebuildBoardStateFromPieces(
   boardPieces: MapState['boardPieces'],
   initialBoardHexes: MapState['boardHexes'] = {},
   glyphsFollowLand = true,
+  objectiveMarkers: readonly ObjectiveMarker[] = [],
 ) {
   const conflicts = new Set<string>()
   let workingHexes: MapState['boardHexes'] = Object.fromEntries(
@@ -77,6 +82,7 @@ export function rebuildBoardStateFromPieces(
       uid: boardPiece.uid,
       permissive: true,
       allowDuplicate: true,
+      glyphsFollowLand,
     })
 
     workingHexes = result.newBoardHexes
@@ -88,11 +94,15 @@ export function rebuildBoardStateFromPieces(
     if (getIsBelowTable(boardPiece)) conflicts.add(boardPiece.uid)
   }
 
-  for (const uid of evaluateLaurAddonConflicts(
-    workingPieces,
-    workingHexes,
-    glyphsFollowLand,
-  )) {
+  for (const uid of evaluateLaurAddonConflicts(workingPieces, workingHexes)) {
+    conflicts.add(uid)
+  }
+  for (const uid of getOverlayCellConflicts({
+    boardPieces: workingPieces,
+    boardHexes: workingHexes,
+    objectiveMarkers,
+    followLand: glyphsFollowLand,
+  })) {
     conflicts.add(uid)
   }
 

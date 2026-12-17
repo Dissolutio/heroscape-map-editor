@@ -13,6 +13,7 @@ import {
   isLaurAddonSupported,
 } from '../data/laurAddonSupport'
 import { getPillarPorts } from '../data/laurPillarPorts'
+import { getPortPieceRotations } from '../data/portPieces'
 import { piecesSoFar } from '../data/pieces'
 import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
 import {
@@ -560,36 +561,38 @@ describe('evaluateLaurAddonConflicts', () => {
     ).toEqual(['addon', 'obstacle'])
   })
 
-  it('keeps Laur add-on conflicts with glyphs only while follow-land is on', () => {
-    const inventoryID = Pieces.laurWallRuin1
-    const rotation = 0
-    const { board, footprint } = boardWithGroundAndPillarsForAddon(
-      inventoryID,
-      rotation,
-    )
-    const glyph = piece(
-      'glyph',
-      Pieces.glyphPower,
-      footprint.blockedHexes[0]!,
-      0,
-      1,
-    )
-    const addon = piece('addon', inventoryID, center, rotation, 1)
+  it.each([
+    Pieces.laurWallShort,
+    Pieces.laurWallShortStackable,
+    Pieces.laurWallLong,
+    Pieces.laurWallLongStackable,
+    Pieces.laurWallArch,
+    Pieces.laurWallRuin1,
+    Pieces.laurWallRuin2,
+    Pieces.laurWallRuin3,
+  ])(
+    'does not conflict with glyphs in Laur add-on edge spaces (%s)',
+    (inventoryID) => {
+      const rotation = getPortPieceRotations(inventoryID)?.[0]
+      if (rotation === undefined) throw new Error('Expected Laur rotations')
+      const { board, footprint } = boardWithGroundAndPillarsForAddon(
+        inventoryID,
+        rotation,
+      )
+      const glyphCoords =
+        footprint.blockedHexes[0] ?? hexUtilsAdd(center, HEX_DIRECTIONS[1]!)
+      const glyph = piece('glyph', Pieces.glyphPower, glyphCoords, 0, 1)
+      const addon = piece('addon', inventoryID, center, rotation, 1)
 
-    expect(
-      evaluateLaurAddonConflicts(
-        [...board.boardPieces, glyph, addon],
-        board.boardHexes,
-      ),
-    ).toEqual(['addon'])
-    expect(
-      evaluateLaurAddonConflicts(
-        [...board.boardPieces, glyph, addon],
-        board.boardHexes,
-        false,
-      ),
-    ).toEqual([])
-  })
+      const conflictsFor = (pieces: BoardPieces) =>
+        computeConflictedPieceUIDs(pieces).filter(
+          (uid) => uid === 'glyph' || uid === 'addon',
+        )
+
+      expect(conflictsFor([...board.boardPieces, glyph, addon])).toEqual([])
+      expect(conflictsFor([...board.boardPieces, addon, glyph])).toEqual([])
+    },
+  )
 
   it('still conflicts with ground higher than the pillar base in its blocked hex', () => {
     const inventoryID = Pieces.laurWallRuin2

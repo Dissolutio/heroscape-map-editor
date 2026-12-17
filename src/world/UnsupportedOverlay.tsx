@@ -62,7 +62,7 @@ export function UnsupportedOverlay() {
         isSolidTerrainHex(definition.terrain) ||
         isFluidTerrainHex(definition.terrain)
       const showAmber = unsupported.has(piece.uid) && land
-      const showRed = conflicts.has(piece.uid) && unsupported.has(piece.uid)
+      const showRed = conflicts.has(piece.uid)
       if (!showAmber && !showRed) continue
       for (const hex of getUnsupportedMarkerHexes(piece, surfaces)) {
         if (hex.altitude > viewingLevel) continue

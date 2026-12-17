@@ -438,9 +438,10 @@ describe('Virtualscape binary import', () => {
           loaded.boardPieces.find((piece) => piece.uid === uid)?.inventoryID,
       )
       .sort()
-    // The Laur ruin remains conflicted with the glyph in its blocked hex, but
-    // the overlay glyph itself is not marked conflicted. Other glyph
-    // interactions are omitted. With the ship and wall anchors from #446, the
+    // The Laur ruin and glyph are clear because the ruin occupies blocked
+    // hexes, not the glyph's center cell; the y0 glyph only shares land
+    // support. Ship and obstacle center-cell conflicts remain. With the ship
+    // and wall anchors from #446, the
     // Concrete-6, outcrop, road and Ship Bow no longer collide. A road wall
     // blocks the Concrete-6 beside it, and a rope ladder on the ground blocks
     // a Wood-2 and hangs into the table.
@@ -454,7 +455,6 @@ describe('Virtualscape binary import', () => {
       'cws',
       'fw',
       'fw',
-      'lwr',
       'rl',
       'rw',
       'wd2',

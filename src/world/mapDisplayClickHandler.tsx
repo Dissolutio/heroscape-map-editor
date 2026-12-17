@@ -255,13 +255,12 @@ export function createMapClickHandler({
         boardHexes: state.boardHexes,
         mapHexIDs: objectiveMarkerMapHexIDs,
         markers: state.hexMap.objectiveMarkers ?? [],
+        boardPieces: state.boardPieces,
+        followLand: state.isOverlayPiecesFollowLand,
       })
-      if (placement.status !== 'ok') {
+      if (placement.status === 'blocked') {
         enqueueSnackbar({
-          message:
-            placement.reason === 'overlap'
-              ? 'Objective markers cannot overlap.'
-              : 'Markers must fit on supported map caps.',
+          message: 'Markers must fit on a supported space.',
           variant: 'warning',
           autoHideDuration: 2500,
         })

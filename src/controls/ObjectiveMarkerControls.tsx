@@ -34,6 +34,8 @@ export default function ObjectiveMarkerControls({
   const isEditing = marker !== undefined
   const hexMap = useBoundStore((state) => state.hexMap)
   const boardHexes = useBoundStore((state) => state.boardHexes)
+  const boardPieces = useBoundStore((state) => state.boardPieces)
+  const followLand = useBoundStore((state) => state.isOverlayPiecesFollowLand)
   const markers = useBoundStore(
     (state) => state.hexMap.objectiveMarkers ?? EMPTY_MARKERS,
   )
@@ -130,14 +132,13 @@ export default function ObjectiveMarkerControls({
       boardHexes,
       mapHexIDs: tableHexIDs,
       markers,
+      boardPieces,
+      followLand,
     })
-    if (placement.status !== 'ok') {
+    if (placement.status === 'blocked') {
       setPlacementErrorState({
         source: nameSource,
-        value:
-          placement.reason === 'overlap'
-            ? 'This marker would overlap another marker.'
-            : 'Every marker hex must remain on a supported map cap.',
+        value: 'Every marker hex must remain on a supported space.',
       })
       return
     }

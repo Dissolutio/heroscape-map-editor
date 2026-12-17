@@ -15,6 +15,8 @@ import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import { type MovePieceArgs, applyPieceMoves } from '../data/movePieces'
 import { filterVisibleObjectiveMarkerUIDs } from '../data/objectiveMarkerVisibility'
 import { floatOverlaysWithChangedLand } from '../data/floatingOverlays'
+import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement'
+import { mapTableHexes } from '../data/fitMapToPieces'
 import { findVoidMatLayoutForMarkers, getVoidMatHexes } from '../data/voidMat'
 import {
   type NewObjectiveMarker,
@@ -22,7 +24,6 @@ import {
   type ObjectiveMarkerAnchor,
   generateObjectiveMarkerUID,
   normalizeObjectiveMarkers,
-  objectiveMarkersOverlap,
 } from '../data/objectiveMarkers'
 import { piecesSoFar } from '../data/pieces'
 import {
@@ -204,7 +205,7 @@ export function getViewingLevelAfterPlacing(
   viewingLevel: number,
   surfaceAltitude: number,
 ) {
-  return surfaceAltitude > viewingLevel ? surfaceAltitude : viewingLevel
+  return Math.max(surfaceAltitude, viewingLevel)
 }
 
 const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
@@ -234,6 +235,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
           draft.boardPieces,
           draft.isOverlayPiecesFollowLand,
+          draft.hexMap.objectiveMarkers,
         )
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: draft.boardPieces,
@@ -271,6 +273,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
             uid: automaticBaseUIDs[index],
             permissive: true,
             allowDuplicate: false,
+            glyphsFollowLand: draft.isOverlayPiecesFollowLand,
           })
           error = baseResult.error
           if (error) return
@@ -293,6 +296,8 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           uid,
           permissive: true,
           allowDuplicate: false,
+          glyphsFollowLand: draft.isOverlayPiecesFollowLand,
+          allowUnsupportedGlyph: false,
         })
         error = addPieceError
         if (error?.message === IDENTICAL_PIECE_MESSAGE) return
@@ -319,6 +324,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
           nextBoardPieces,
           draft.isOverlayPiecesFollowLand,
+          draft.hexMap.objectiveMarkers,
         )
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: nextBoardPieces,
@@ -367,6 +373,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           remainingPieces,
           draft.boardHexes,
           draft.isOverlayPiecesFollowLand,
+          draft.hexMap.objectiveMarkers,
         )
         draft.boardHexes = rebuilt.boardHexes
         let nextBoardPieces = rebuilt.boardPieces
@@ -387,7 +394,11 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           (selections, deletedUID) => pruneDeletedPiece(selections, deletedUID),
           draft.savedSelections,
         )
-        draft.conflictedPieceUIDs = rebuilt.conflictedPieceUIDs
+        draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
+          nextBoardPieces,
+          draft.isOverlayPiecesFollowLand,
+          draft.hexMap.objectiveMarkers,
+        )
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: nextBoardPieces,
           boardHexes: rebuilt.boardHexes,
@@ -484,10 +495,15 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           workingPieces,
           workingHexes,
           draft.isOverlayPiecesFollowLand,
+          draft.hexMap.objectiveMarkers,
         )
         draft.boardHexes = rebuilt.boardHexes
         draft.boardPieces = rebuilt.boardPieces
-        draft.conflictedPieceUIDs = rebuilt.conflictedPieceUIDs
+        draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
+          rebuilt.boardPieces,
+          draft.isOverlayPiecesFollowLand,
+          draft.hexMap.objectiveMarkers,
+        )
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: rebuilt.boardPieces,
           boardHexes: rebuilt.boardHexes,
@@ -564,6 +580,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           added.newBoardPieces,
           added.newBoardHexes,
           draft.isOverlayPiecesFollowLand,
+          draft.hexMap.objectiveMarkers,
         )
         draft.boardHexes = rebuilt.boardHexes
         draft.boardPieces = rebuilt.boardPieces
@@ -725,6 +742,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
             workingPieces,
             draft.boardHexes,
             draft.isOverlayPiecesFollowLand,
+            draft.hexMap.objectiveMarkers,
           )
           workingPieces = rebuilt.boardPieces
           draft.boardHexes = rebuilt.boardHexes
@@ -741,7 +759,11 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
             }
           }
           draft.boardPieces = workingPieces
-          draft.conflictedPieceUIDs = rebuilt.conflictedPieceUIDs
+          draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
+            workingPieces,
+            draft.isOverlayPiecesFollowLand,
+            draft.hexMap.objectiveMarkers,
+          )
           draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
             boardPieces: workingPieces,
             boardHexes: rebuilt.boardHexes,
@@ -906,7 +928,11 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         }
         draft.boardHexes = moved.boardHexes
         draft.boardPieces = nextBoardPieces
-        draft.conflictedPieceUIDs = moved.conflictedPieceUIDs
+        draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
+          nextBoardPieces,
+          draft.isOverlayPiecesFollowLand,
+          draft.hexMap.objectiveMarkers,
+        )
         draft.unsupportedPieceUIDs = moved.unsupportedPieceUIDs
         // same as painting: keep a piece moved up into view
         draft.viewingLevel = getViewingLevelAfterPlacing(
@@ -982,6 +1008,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
   },
   addObjectiveMarker: (marker) => {
     const existing = get().hexMap.objectiveMarkers ?? []
+    const state = get()
     let uid = marker.uid
     if (!uid || existing.some((item) => item.uid === uid)) {
       do {
@@ -989,12 +1016,16 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
       } while (existing.some((item) => item.uid === uid))
     }
     const [normalized] = normalizeObjectiveMarkers([{ ...marker, uid }])
-    if (
-      !normalized ||
-      existing.some((item) => objectiveMarkersOverlap(item, normalized))
-    ) {
-      return undefined
-    }
+    if (!normalized) return undefined
+    const placement = getObjectiveMarkerPlacementStatus({
+      marker: normalized,
+      boardHexes: state.boardHexes,
+      mapHexIDs: new Set(mapTableHexes(state.hexMap)),
+      markers: existing,
+      boardPieces: state.boardPieces,
+      followLand: state.isOverlayPiecesFollowLand,
+    })
+    if (placement.status === 'blocked') return undefined
     get().pushPendingUndoSelectionRestore({
       pieceUIDs: [],
       objectiveMarkerUID: uid,
@@ -1003,6 +1034,11 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
     set((state) =>
       produce(state, (draft) => {
         draft.hexMap.objectiveMarkers = [...existing, normalized]
+        draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
+          draft.boardPieces,
+          draft.isOverlayPiecesFollowLand,
+          draft.hexMap.objectiveMarkers,
+        )
       }),
     )
     get().clearPendingUndoSelectionRestore()
@@ -1016,20 +1052,22 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
   },
   updateObjectiveMarker: (uid, updates) => {
     const existing = get().hexMap.objectiveMarkers ?? []
+    const state = get()
     const current = existing.find((marker) => marker.uid === uid)
     if (!current) return
     const [normalized] = normalizeObjectiveMarkers([
       { ...current, ...updates, uid },
     ])
-    if (
-      !normalized ||
-      existing.some(
-        (marker) =>
-          marker.uid !== uid && objectiveMarkersOverlap(marker, normalized),
-      )
-    ) {
-      return
-    }
+    if (!normalized) return
+    const placement = getObjectiveMarkerPlacementStatus({
+      marker: normalized,
+      boardHexes: state.boardHexes,
+      mapHexIDs: new Set(mapTableHexes(state.hexMap)),
+      markers: existing,
+      boardPieces: state.boardPieces,
+      followLand: state.isOverlayPiecesFollowLand,
+    })
+    if (placement.status === 'blocked') return
     if (isEqual(current, normalized)) return
     get().pushPendingUndoSelectionRestore({
       pieceUIDs: [],
@@ -1039,6 +1077,11 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
       produce(state, (draft) => {
         draft.hexMap.objectiveMarkers = existing.map((marker) =>
           marker.uid === uid ? normalized : marker,
+        )
+        draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
+          draft.boardPieces,
+          draft.isOverlayPiecesFollowLand,
+          draft.hexMap.objectiveMarkers,
         )
       }),
     )
@@ -1052,20 +1095,22 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
   },
   moveObjectiveMarker: (uid, anchor) => {
     const existing = get().hexMap.objectiveMarkers ?? []
+    const state = get()
     const current = existing.find((marker) => marker.uid === uid)
     if (!current) return
     const [normalized] = normalizeObjectiveMarkers([
       { ...current, anchor, uid },
     ])
-    if (
-      !normalized ||
-      existing.some(
-        (marker) =>
-          marker.uid !== uid && objectiveMarkersOverlap(marker, normalized),
-      )
-    ) {
-      return
-    }
+    if (!normalized) return
+    const placement = getObjectiveMarkerPlacementStatus({
+      marker: normalized,
+      boardHexes: state.boardHexes,
+      mapHexIDs: new Set(mapTableHexes(state.hexMap)),
+      markers: existing,
+      boardPieces: state.boardPieces,
+      followLand: state.isOverlayPiecesFollowLand,
+    })
+    if (placement.status === 'blocked') return
     if (isEqual(current, normalized)) return
     get().pushPendingUndoSelectionRestore({
       pieceUIDs: [],
@@ -1075,6 +1120,11 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
       produce(state, (draft) => {
         draft.hexMap.objectiveMarkers = existing.map((marker) =>
           marker.uid === uid ? normalized : marker,
+        )
+        draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
+          draft.boardPieces,
+          draft.isOverlayPiecesFollowLand,
+          draft.hexMap.objectiveMarkers,
         )
       }),
     )
@@ -1097,6 +1147,11 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
       produce(state, (draft) => {
         draft.hexMap.objectiveMarkers = existing.filter(
           (marker) => marker.uid !== uid,
+        )
+        draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
+          draft.boardPieces,
+          draft.isOverlayPiecesFollowLand,
+          draft.hexMap.objectiveMarkers,
         )
         if (draft.selectedObjectiveMarkerUID === uid) {
           draft.selectedObjectiveMarkerUID = null
@@ -1257,6 +1312,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
           mapState.boardPieces,
           draft.isOverlayPiecesFollowLand,
+          mapState.hexMap.objectiveMarkers,
         )
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: mapState.boardPieces,
