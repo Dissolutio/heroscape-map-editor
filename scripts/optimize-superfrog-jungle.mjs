@@ -1,5 +1,5 @@
 // Turns superfrog's one-file-per-piece jungle models into two Hexoscape
-// jungle sets (public/superfrog-laur-jungle_v2.glb and
+// jungle sets (public/superfrog-laur-jungle_v3.glb and
 // public/superfrog-ticalla-jungle.glb), one named node per piece.
 //
 // The originals are NOT in the repo (large, differently scaled; never commit
@@ -53,15 +53,32 @@ const LEVEL_HEIGHT = 0.35 // src/utils/constants.ts HEXGRID_HEX_HEIGHT
 // Piece IDs are the Pieces enum values in src/types.ts; node names are the
 // same IDs so the app can find a piece's node by its ID.
 const SETS = {
-  'superfrog-laur-jungle_v2.glb': [
+  'superfrog-laur-jungle_v3.glb': [
     // Owner checked the sheets: new rotation 2 matches old rotation 0 for the
     // Laur palms, so the model is turned by -2 steps. The Laur and swamp
-    // underbrush stay at 0 (the swamp facing is not yet confirmed).
-    { node: 'laurPalm13', file: 'aoa_palm_13.glb', rotateSteps: -2, levels: 15 },
-    { node: 'laurPalm14', file: 'aoa_palm_14.glb', rotateSteps: -2, levels: 16 },
-    { node: 'laurPalm15', file: 'aoa_palm_15.glb', rotateSteps: -2, levels: 16 },
-    { node: 'laurBrush10', file: 'aoa_bush_assembly.glb', levels: 7 },
-    { node: 'swampBrush10', file: 'Aoa_swamp_bush.glb', levels: 7 },
+    // underbrush stay at 0 (the swamp facing is not yet confirmed). The brushes
+    // are scaled by footprint, not to their 7-level template: their plants are
+    // flimsy and bend out of the way, so they may draw taller than 7 levels.
+    {
+      node: 'laurPalm13',
+      file: 'aoa_palm_13.glb',
+      rotateSteps: -2,
+      levels: 15,
+    },
+    {
+      node: 'laurPalm14',
+      file: 'aoa_palm_14.glb',
+      rotateSteps: -2,
+      levels: 16,
+    },
+    {
+      node: 'laurPalm15',
+      file: 'aoa_palm_15.glb',
+      rotateSteps: -2,
+      levels: 16,
+    },
+    { node: 'laurBrush10', file: 'aoa_bush_assembly.glb' },
+    { node: 'swampBrush10', file: 'Aoa_swamp_bush.glb' },
   ],
   'superfrog-ticalla-jungle.glb': [
     { node: 'palm14', file: 'jungle_palm_14.glb' },

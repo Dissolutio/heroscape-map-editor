@@ -11,7 +11,7 @@ import { useDisposableGLTF } from './useDisposableGLTF'
 // node per piece; the node name is the piece ID. Scale, base height and
 // rotation are baked into each piece node by
 // scripts/optimize-superfrog-jungle.mjs.
-const LAUR_SET = '/superfrog-laur-jungle_v2.glb'
+const LAUR_SET = '/superfrog-laur-jungle_v3.glb'
 const TICALLA_SET = '/superfrog-ticalla-jungle.glb'
 
 export const SUPERFROG_JUNGLE: Record<string, { set: string; node: string }> = {

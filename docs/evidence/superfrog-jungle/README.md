@@ -11,7 +11,9 @@ underbrush pieces show a three-quarter view and a view from above.
   the same at every tier, so brushes are shown at Low (plus one High check:
   `laur-underbrush-10_high.webp`).
 - Laur palms are shown with the owner's facing (`rotateSteps: -2`) and at
-  their physical heights; Ticalla pieces are unchanged. Swamp Underbrush is at
+  their physical heights. The Laur and Swamp underbrush are scaled by
+  footprint, not to their 7-level template: their plants are flimsy and may
+  draw above 7 levels on purpose. Ticalla pieces are unchanged. Swamp Underbrush is at
   rotation 0, facing not yet confirmed.
 - Made with `/hs?e2e=1&perHexLand=1&graphicsTier=...`, six copies of one piece
   at rotations 0 to 5 on grass, and `&jungleModels=old` for the OLD rows.
