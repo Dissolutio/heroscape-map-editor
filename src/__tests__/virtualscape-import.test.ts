@@ -394,7 +394,7 @@ describe('Virtualscape binary import', () => {
     )
     expect(enqueueSnackbar).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: "3 pieces aren't held up. They're marked in amber.",
+        message: "2 pieces aren't held up. They're marked in amber.",
         variant: 'warning',
       }),
     )
@@ -459,9 +459,8 @@ describe('Virtualscape binary import', () => {
       'wd2',
       'y0',
     ])
-    // Laur add-ons lack their required support features. The Ship Wall,
-    // turned the right way by #446, is supported now.
-    expect(unsupported).toEqual(['lwa', 'lwl', 'lws'])
+    // The arch and short wall lack their required support features.
+    expect(unsupported).toEqual(['lwa', 'lws'])
   })
 
   it('keeps forward and reverse Virtualscape piece mappings together', () => {
@@ -477,7 +476,7 @@ describe('Virtualscape binary import', () => {
     )
     expect(getHexoscapeLaurRotation(Pieces.laurWallRuin3, 0)).toBe(4)
     expect(getHexoscapeLaurRotation(Pieces.laurWallShort, 11)).toBe(3.5)
-    expect(getHexoscapeLaurRotation(Pieces.laurWallLong, 1)).toBe(0)
+    expect(getHexoscapeLaurRotation(Pieces.laurWallLong, 1)).toBe(0.5)
     expect(getHexoscapeLaurRotation(Pieces.laurWallArch, 2)).toBe(0.5)
   })
 
