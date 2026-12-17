@@ -121,15 +121,29 @@ describe('Virtualscape binary export', () => {
     expect(bytes.slice(-grass1Record.length)).toEqual(grass1Record)
   })
 
-  it('matches the VirtualScape long wall endpoints at all six rotations', () => {
+  const laurSpans = [
+    {
+      inventoryID: Pieces.laurWallLong,
+      name: 'custom.aoa_long_wall',
+      alias: 'core.aoa_long_wall',
+      code: 28007,
+    },
+    {
+      inventoryID: Pieces.laurWallArch,
+      name: 'custom.aoa_wall_arch',
+      code: 28016,
+    },
+  ]
+
+  it.each(laurSpans)('matches $name at all six rotations', (span) => {
+    const { inventoryID, name, alias, code } = span
     const fixture = processVirtualScapeArrayBuffer(
       fixtureBytes('vs-laur-addons-default.hsc'),
     )
     const wall = fixture.tiles.find(
-      ({ virtualscapeName }) => virtualscapeName === 'custom.aoa_long_wall',
+      ({ virtualscapeName }) => virtualscapeName === name,
     )
-    if (!wall)
-      throw new Error('Long wall missing from the VirtualScape fixture')
+    if (!wall) throw new Error(`${name} missing from the VirtualScape fixture`)
     // VirtualScape 1.2.1 draws these six directions from the marked origin.
     // The far endpoints are the corresponding SpanTo offsets on an odd row.
     const ends = [
@@ -150,14 +164,13 @@ describe('Virtualscape binary export', () => {
         posZ: 2,
         // Import identifies the piece by string even if its numeric slot changes.
         type: 28099,
-        virtualscapeName:
-          rotation % 2 === 0 ? 'custom.aoa_long_wall' : 'core.aoa_long_wall',
+        virtualscapeName: rotation % 2 === 0 ? name : (alias ?? name),
       }
       const loaded = buildupVSFileMap([tile], map.name, map.author, '')
       expect(loaded.droppedPieces).toEqual([])
       expect(loaded.boardPieces).toHaveLength(1)
       const [piece] = loaded.boardPieces
-      expect(piece.inventoryID).toBe(Pieces.laurWallLong)
+      expect(piece.inventoryID).toBe(inventoryID)
       expect(piece.altitude).toBe(tile.posZ)
       expect(
         getPortAddonEnds(piece)?.map(({ coords }) =>
@@ -169,8 +182,8 @@ describe('Virtualscape binary export', () => {
       expect(skipped).toEqual([])
       expect(processVirtualScapeArrayBuffer(buffer).tiles).toMatchObject([
         {
-          type: 28007,
-          virtualscapeName: 'custom.aoa_long_wall',
+          type: code,
+          virtualscapeName: name,
           rotation,
           posX: tile.posX,
           posY: tile.posY,
@@ -180,9 +193,9 @@ describe('Virtualscape binary export', () => {
     }
   })
 
-  it('exports odd VirtualScape rotations from older long wall imports', () => {
+  it.each(laurSpans)('exports legacy $name imports', ({ inventoryID }) => {
     for (const rotation of [0, 1, 2]) {
-      const piece = makePiece(Pieces.laurWallLong, undefined, 0, rotation)
+      const piece = makePiece(inventoryID, undefined, 0, rotation)
       const { buffer } = writeVirtualscapeMap(map, [piece])
       expect(processVirtualScapeArrayBuffer(buffer).tiles[0].rotation).toBe(
         rotation * 2 + 1,
@@ -224,7 +237,6 @@ describe('Virtualscape binary export', () => {
       const rotation = index / 2
       for (const inventoryID of [
         Pieces.laurWallTrianglePillar,
-        Pieces.laurWallArch,
         Pieces.laurWallRuin1,
         Pieces.laurWallRuin2,
         Pieces.laurWallRuin3,
@@ -553,7 +565,8 @@ describe('Virtualscape binary export', () => {
       const altitude = isMarvelRuin ? 1 : 0
       const rotation =
         inventoryID === Pieces.deflectorShield ||
-        inventoryID === Pieces.laurWallLong
+        inventoryID === Pieces.laurWallLong ||
+        inventoryID === Pieces.laurWallArch
           ? 0.5
           : 0
       const piece = makePiece(

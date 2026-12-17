@@ -394,7 +394,7 @@ describe('Virtualscape binary import', () => {
     )
     expect(enqueueSnackbar).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: "2 pieces aren't held up. They're marked in amber.",
+        message: "1 piece isn't held up. It's marked in amber.",
         variant: 'warning',
       }),
     )
@@ -459,8 +459,8 @@ describe('Virtualscape binary import', () => {
       'rw',
       'wd2',
     ])
-    // The arch and short wall lack their required support features.
-    expect(unsupported).toEqual(['lwa', 'lws'])
+    // The short wall lacks its required support features.
+    expect(unsupported).toEqual(['lws'])
   })
 
   it('keeps forward and reverse Virtualscape piece mappings together', () => {
@@ -477,7 +477,7 @@ describe('Virtualscape binary import', () => {
     expect(getHexoscapeLaurRotation(Pieces.laurWallRuin3, 0)).toBe(4)
     expect(getHexoscapeLaurRotation(Pieces.laurWallShort, 11)).toBe(3.5)
     expect(getHexoscapeLaurRotation(Pieces.laurWallLong, 1)).toBe(0.5)
-    expect(getHexoscapeLaurRotation(Pieces.laurWallArch, 2)).toBe(0.5)
+    expect(getHexoscapeLaurRotation(Pieces.laurWallArch, 2)).toBe(1.5)
   })
 
   it('imports Laur and Ticalla jungle to their distinct pieces', async () => {
