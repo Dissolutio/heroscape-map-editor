@@ -71,7 +71,6 @@ export function getLaurAddonFootprint({
   const normalizedHalfSteps = ((halfSteps % 12) + 12) % 12
   const normalizedRotation = normalizedHalfSteps / 2
   const isHalfStep = normalizedHalfSteps % 2 === 1
-  if (shortWalls.has(inventoryID) && isHalfStep) return null
   if (longWalls.has(inventoryID) && !isHalfStep) return null
 
   const heightInLevels = piecesSoFar[inventoryID]?.height
@@ -83,7 +82,7 @@ export function getLaurAddonFootprint({
     : edgeIdFromHex(anchor, direction)
   const firstNeighbor = hexUtilsAdd(anchor, HEX_DIRECTIONS[direction])
 
-  if (shortWalls.has(inventoryID)) {
+  if (shortWalls.has(inventoryID) && !isHalfStep) {
     return {
       featureId,
       endHexes: [anchor, firstNeighbor],
@@ -110,6 +109,8 @@ export function getLaurAddonFootprint({
     }
   }
 
+  // A short wall aimed at a corner reaches into both bordering hexes.
+  // Its far end stops before the next pillar, like a one-ended ruin.
   const blockedHexes = isHalfStep
     ? [firstNeighbor, hexUtilsAdd(anchor, HEX_DIRECTIONS[(direction + 1) % 6])]
     : [firstNeighbor]

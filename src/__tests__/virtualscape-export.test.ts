@@ -649,6 +649,32 @@ describe('Virtualscape binary export', () => {
     }
   })
 
+  it('only offsets Laur add-ons at the same altitude as their pillar', () => {
+    const pillar = makePiece(Pieces.laurWallSquarePillar, undefined, 3)
+    const addons = [1, 3, 5].map((altitude) =>
+      makePiece(
+        Pieces.laurWallRuin1,
+        pillar.pieceCoords,
+        altitude,
+        3,
+        `addon-${altitude}`,
+      ),
+    )
+    const pieces = [pillar, ...addons]
+    const { parsed, loaded, skipped } = importWrittenMap(map, pieces)
+
+    expect(skipped).toEqual([])
+    expect(
+      parsed.tiles
+        .filter(
+          ({ virtualscapeName }) =>
+            virtualscapeName === 'custom.aoa_ruined_wall',
+        )
+        .map(({ posZ }) => posZ),
+    ).toEqual([1, 4, 5])
+    expect(pieceValues(loaded.boardPieces)).toEqual(pieceValues(pieces))
+  })
+
   it('round-trips edge coordinates and all land rotations', () => {
     for (const [x, y] of [
       [-20, -20],

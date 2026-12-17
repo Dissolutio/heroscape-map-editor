@@ -1,4 +1,4 @@
-import type { ChangeEvent } from 'react'
+import { type ChangeEvent, useRef } from 'react'
 import { type SnackbarAction, type SnackbarKey, useSnackbar } from 'notistack'
 import { useLocation } from 'wouter'
 import { ROUTES } from '../ROUTES'
@@ -12,11 +12,13 @@ import { Button } from '@/components/ui/button'
 export const uploadElementID = 'upload'
 export const jsonUploadElementID = 'jsonupload'
 export const virtualScapeUploadElementID = 'vsupload'
+export const pdfUploadElementID = 'pdfupload'
 
 export const LoadFileHiddenInputs = () => {
   const loadMap = useBoundStore((state) => state.loadMap)
   const [, navigate] = useLocation()
   const { enqueueSnackbar, closeSnackbar } = useSnackbar()
+  const pdfImport = useRef(0)
   const closeSnackbarIDAction: SnackbarAction = (snackbarId: SnackbarKey) => (
     <>
       <Button
@@ -34,6 +36,7 @@ export const LoadFileHiddenInputs = () => {
     if (!file) {
       return
     }
+    ++pdfImport.current
     try {
       const data = await readGzipMapFile(file)
       const normalizedPieces = normalizeBoardPiecesWithDropped(data.boardPieces)
@@ -74,6 +77,7 @@ export const LoadFileHiddenInputs = () => {
     if (!file) {
       return
     }
+    ++pdfImport.current
     try {
       const data = await new Response(file).json()
       const normalizedPieces = normalizeBoardPiecesWithDropped(data.boardPieces)
@@ -114,6 +118,7 @@ export const LoadFileHiddenInputs = () => {
       return
     }
 
+    ++pdfImport.current
     try {
       const importResult = await loadVirtualscapeFile(file)
       if (!importResult.ok) {
@@ -163,6 +168,52 @@ export const LoadFileHiddenInputs = () => {
     event.target.value = '' // Reset the input value, otherwise choosing same file again will do nothing
   }
 
+  const readPdfFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (!file) return
+    const attempt = ++pdfImport.current
+    try {
+      const { loadVirtualscapePdf } = await import(
+        '../pdf-import/loadVirtualscapePdf'
+      )
+      const { loadedMap, ambiguous, unexplained } =
+        await loadVirtualscapePdf(file)
+      if (attempt !== pdfImport.current) return
+      loadMap(loadedMap)
+      enqueueSnackbar({
+        message: `Loaded map: ${loadedMap.hexMap.name}`,
+        variant: 'success',
+      })
+      warnAboutLoadedMap(enqueueSnackbar, loadedMap)
+      if (ambiguous || unexplained) {
+        const details = [
+          ambiguous
+            ? `${ambiguous} piece placements were inferred from the print.`
+            : '',
+          unexplained
+            ? `${unexplained} drawing shapes could not be identified.`
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
+        enqueueSnackbar({
+          message: `Review the recovered PDF map. ${details}`,
+          variant: 'warning',
+          action: closeSnackbarIDAction,
+        })
+      }
+      navigate(ROUTES.heroscapeHome)
+    } catch (error) {
+      if (attempt !== pdfImport.current) return
+      enqueueSnackbar({
+        message: `Could not load PDF map. ${error instanceof Error ? error.message : String(error)}`,
+        variant: 'error',
+        action: closeSnackbarIDAction,
+      })
+    }
+  }
+
   return (
     <>
       <input
@@ -185,6 +236,13 @@ export const LoadFileHiddenInputs = () => {
         style={hiddenStyle}
         accept=".hsc"
         onChange={readVSFile}
+      />
+      <input
+        id={pdfUploadElementID}
+        type="file"
+        style={hiddenStyle}
+        accept=".pdf,application/pdf"
+        onChange={readPdfFile}
       />
     </>
   )

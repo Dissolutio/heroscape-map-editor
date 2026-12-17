@@ -203,6 +203,13 @@ export type PieceCellDeclaration =
       stackRise?: number
       /** Reaching below the table is a conflict for this piece. */
       stopsAtTable?: true
+      /**
+       * The piece also owns its hex like an undeclared obstacle (a palm or
+       * brush): the blocked cells only add to the land it blocks. Its other
+       * conflicts (obstacles, glyphs, start zones, walls) follow the default
+       * rules, which an attached piece skips.
+       */
+      ownsHex?: true
     }
 
 /**
@@ -327,6 +334,30 @@ const roadWallBlocks: BlockedHexFootprint = {
   ),
 }
 
+/**
+ * The Laur jungle's physical size (owner's templates, 2026-12-17): `levels`
+ * is how many levels tall the piece is, `fronds` the levels (counted from the
+ * piece's own first level, 1) at which the fronds reach over all six
+ * neighboring hexes. These are separate from the piece's name, which is its
+ * in-game height; the hexes it writes into boardHexes are unchanged.
+ */
+function jungleBlocks(levels: number, fronds?: number): BlockedHexFootprint {
+  return {
+    'hex:0,0,0': { from: 1, to: levels },
+    ...(fronds === undefined
+      ? {}
+      : Object.fromEntries(
+          Object.values(HEX_DIRECTIONS).map((direction) => [
+            hexCellId(direction),
+            { from: fronds, to: levels },
+          ]),
+        )),
+  }
+}
+const laurPalm13Blocks = jungleBlocks(15, 12)
+const laurPalm14Blocks = jungleBlocks(16, 13)
+const laurBrushBlocks = jungleBlocks(7)
+
 export const pieceCellDeclarations: Readonly<
   Record<string, PieceCellDeclaration>
 > = {
@@ -395,6 +426,31 @@ export const pieceCellDeclarations: Readonly<
     stopsAtTable: true,
   },
   [Pieces.battlement]: { fills: 'blocked-hexes', footprint: battlementBlocks },
+  [Pieces.laurPalm13]: {
+    fills: 'blocked-hexes',
+    footprint: laurPalm13Blocks,
+    ownsHex: true,
+  },
+  [Pieces.laurPalm14]: {
+    fills: 'blocked-hexes',
+    footprint: laurPalm14Blocks,
+    ownsHex: true,
+  },
+  [Pieces.laurPalm15]: {
+    fills: 'blocked-hexes',
+    footprint: laurPalm14Blocks,
+    ownsHex: true,
+  },
+  [Pieces.laurBrush10]: {
+    fills: 'blocked-hexes',
+    footprint: laurBrushBlocks,
+    ownsHex: true,
+  },
+  [Pieces.swampBrush10]: {
+    fills: 'blocked-hexes',
+    footprint: laurBrushBlocks,
+    ownsHex: true,
+  },
   [Pieces.roadWall]: {
     fills: 'blocked-hexes',
     footprint: roadWallBlocks,

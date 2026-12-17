@@ -1,0 +1,368 @@
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import type { VirtualScapeTile } from '../types'
+import { pieceCodes } from '../data/pieceCodes'
+import { virtualscapeTileMetadata } from '../data/virtualscapeTileMetadata'
+import { HEXGRID_MAX_ALTITUDE } from '../utils/constants'
+import contours from './virtualscapeTerrainContours.json'
+import {
+  areaOf,
+  centerOf,
+  type Panel,
+  type Point,
+  readPanels,
+  readPdfPage,
+} from './virtualscapePdfVectors'
+
+const terrain = [
+  [1000, [0, 160, 0]],
+  [2000, [170, 170, 170]],
+  [3000, [204, 171, 41]],
+  [3000, [206, 172, 40]],
+  [4000, [32, 32, 255]],
+  [5000, [180, 180, 255]],
+  [5000, [253, 235, 253]],
+  [20000, [111, 105, 21]],
+  [19000, [222, 210, 42]],
+  [6000, [255, 64, 64]],
+  [7000, [160, 32, 32]],
+  [8000, [160, 160, 160]],
+  [21000, [220, 220, 220]],
+  [22000, [120, 120, 120]],
+] as const
+// PDF contours are grouped by the equivalent terrain family and size. These
+// expanded shapes have named HSC records in the native interchange contract.
+const namedTerrain: Record<number, string> = {
+  7024: 'core.lava_field_24',
+  9024: 'core.snow_24',
+  21003: 'custom.concrete_3',
+  21024: 'core.concrete_24',
+  22003: 'core.asphalt_3',
+  22024: 'custom.asphalt_24',
+}
+const objects = [
+  [24014, [120, 255, 120]],
+  [24002, [255, 255, 0]],
+] as const
+const glyph = [64, 0, 0]
+const startColors = [
+  [255, 0, 0],
+  [0, 255, 0],
+  [0, 0, 255],
+  [255, 255, 0],
+  [255, 0, 255],
+  [0, 255, 255],
+  [255, 128, 0],
+  [128, 0, 255],
+]
+const fadedColors = [
+  ...[
+    ...terrain.map(([, c]) => c),
+    ...objects.map(([, c]) => c),
+    glyph,
+    [0, 0, 0],
+    [255, 0, 0],
+  ].flatMap((color) =>
+    [0.4, 0.6, 0.8].map((white) =>
+      color.map((channel) => Math.round(white * 255 + (1 - white) * channel)),
+    ),
+  ),
+  [214, 204, 204],
+  [253, 250, 253],
+]
+const terrainContours: Record<number, [number, Point[]][]> =
+  contours as unknown as Record<number, [number, Point[]][]>
+const near = (a: readonly number[], b: readonly number[]) =>
+  a.every((value, i) => Math.abs(value - b[i]) <= 2)
+
+class Lattice {
+  constructor(
+    private q0: number,
+    private row0: number,
+    readonly width: number,
+    readonly rise: number,
+  ) {}
+
+  pixel(q: number, row: number): Point {
+    return [this.q0 + (q + row / 2) * this.width, this.row0 + row * this.rise]
+  }
+
+  axial(x: number, y: number): Point {
+    const row = Math.round((y - this.row0) / this.rise)
+    return [Math.round((x - this.q0) / this.width - row / 2), row]
+  }
+
+  cellsIn({ points, bounds }: Panel['shapes'][number]): Point[] {
+    const [x0, y0, x1, y1] = bounds
+    if (x1 - x0 > 9 * this.width || y1 - y0 > 9 * this.rise) return []
+    const cells: Point[] = []
+    for (let row = this.axial(x0, y0)[1]; row <= this.axial(x1, y1)[1]; row++) {
+      const left = Math.round((x0 - this.q0) / this.width - row / 2)
+      const right = Math.round((x1 - this.q0) / this.width - row / 2)
+      for (let q = left; q <= right; q++) {
+        const [x, y] = this.pixel(q, row)
+        if (x <= x0 || x >= x1 || y <= y0 || y >= y1) continue
+        let inside = false
+        points.forEach(([px, py], i) => {
+          const [nx, ny] = points[(i + 1) % points.length]
+          if (py > y !== ny > y && x < ((nx - px) * (y - py)) / (ny - py) + px)
+            inside = !inside
+        })
+        if (inside) cells.push([q, row])
+      }
+    }
+    return cells
+  }
+}
+
+function fitGrid(panel: Panel) {
+  const connections = new Map<
+    string,
+    { x: number; y: number; directions: number }
+  >()
+  for (const line of panel.grid) {
+    const [[x0, y0], [x1, y1]] =
+      line[0][1] <= line[1][1] ? line : [line[1], line[0]]
+    if (Math.abs(x1 - x0) <= 0.2 || y1 - y0 <= 0.2) continue
+    const x = Math.round(x0 * 100) / 100
+    const y = Math.round(y0 * 100) / 100
+    const key = [x, y].join(',')
+    const entry = connections.get(key) ?? { x, y, directions: 0 }
+    entry.directions |= x1 > x0 ? 1 : 2
+    connections.set(key, entry)
+  }
+  const rows = new Map<number, number[]>()
+  for (const { x, y, directions } of connections.values()) {
+    if (directions !== 3) continue
+    const xs = rows.get(y) ?? []
+    xs.push(x)
+    rows.set(y, xs)
+  }
+  const levels = [...rows]
+    .filter(([, xs]) => xs.length > 2)
+    .sort(([a], [b]) => a - b)
+  if (!levels.length)
+    throw new Error(
+      `Could not read the hex grid on VirtualScape level ${panel.level}.`,
+    )
+  const widths = levels
+    .map(([, xs]) => (Math.max(...xs) - Math.min(...xs)) / (xs.length - 1))
+    .sort((a, b) => a - b)
+  const width =
+    (widths[Math.floor((widths.length - 1) / 2)] +
+      widths[Math.floor(widths.length / 2)]) /
+    2
+  const [top, firstRow] = levels[0]
+  const rise =
+    levels.length > 1
+      ? (levels[levels.length - 1][0] - top) / (levels.length - 1)
+      : (width * Math.sqrt(3)) / 2
+  if (width <= 1 || rise <= 1)
+    throw new Error('The PDF has an invalid hex grid.')
+  return new Lattice(Math.min(...firstRow), top + (rise * 2) / 3, width, rise)
+}
+
+function tile(
+  type: number,
+  [q, row]: Point,
+  z: number,
+  rotation: number,
+  color: readonly number[],
+  glyphLetter = '\0',
+): VirtualScapeTile {
+  return {
+    type,
+    version: 0.0003,
+    rotation,
+    posX: q + Math.floor(row / 2),
+    posY: row,
+    posZ: z,
+    colorf: `rgba(${color.join(',')},0)`,
+    glyphLetter,
+    glyphName: '',
+    startName: '',
+    virtualscapeName: '',
+    figure: { name: '', name2: '' },
+    personal: {
+      pieceSize: 0,
+      textureTop: '',
+      textureSide: '',
+      letter: '',
+      name: '',
+    },
+  }
+}
+
+function recover(panels: Map<number, Panel>) {
+  const tiles: VirtualScapeTile[] = []
+  const heights = new Map<string, number>()
+  let unexplained = 0
+  let ambiguous = 0
+  for (const [level, panel] of [...panels].sort(([a], [b]) => a - b)) {
+    if (!level) continue
+    const grid = fitGrid(panel)
+    for (const shape of panel.shapes) {
+      const color = shape.color
+      const area = areaOf(shape.points)
+      const areaOfHex = grid.width * grid.rise
+      const isPieceSize = area >= areaOfHex * 0.16
+      const land = terrain.find(([, rgb]) => near(color, rgb))
+      const object = objects.find(([, rgb]) => near(color, rgb))
+      const position = grid.axial(...centerOf(shape.bounds))
+      if (land && isPieceSize && shape.points.length >= 6) {
+        const cells = grid.cellsIn(shape)
+        const anchor = cells[0]
+        const code = land[0] + cells.length
+        if (!anchor || area < areaOfHex * cells.length * 0.28) continue
+        const offsets = new Set(
+          cells.map(([q, row]) => [q - anchor[0], row - anchor[1]].join(',')),
+        )
+        const rotations = (
+          terrainContours[code] ??
+          terrainContours[1000 + cells.length] ??
+          []
+        ).filter(
+          ([, footprint]) =>
+            footprint.length === offsets.size &&
+            footprint.every((cell) => offsets.has(cell.join(','))),
+        )
+        if (!rotations.length || (!pieceCodes[code] && !namedTerrain[code])) {
+          unexplained++
+          continue
+        }
+        const named = virtualscapeTileMetadata.find(
+          ({ name }) => name === namedTerrain[code],
+        )
+        tiles.push({
+          ...tile(
+            named?.type ?? code,
+            anchor,
+            level - 1,
+            Math.min(...rotations.map(([r]) => r)),
+            code === 5001 ? [180, 180, 255] : land[1],
+          ),
+          virtualscapeName: named?.name ?? '',
+        })
+        for (const cell of cells) heights.set(cell.join(','), level)
+        if ((rotations.length > 1 && cells.length > 1) || code === 5001)
+          ambiguous++
+      } else if (object) {
+        tiles.push(tile(object[0], position, level - 1, 0, object[1]))
+        ambiguous++
+      } else if (near(color, glyph)) {
+        const [x, y] = centerOf(shape.bounds)
+        const labels = panel.words
+          .filter(({ text }) => /^[?A-Z]$/.test(text))
+          .map((word) => ({
+            text: word.text,
+            distance: Math.hypot(
+              (word.center[0] - x) / grid.width,
+              (word.center[1] - y) / grid.rise,
+            ),
+          }))
+          .sort((a, b) => a.distance - b.distance)
+        const label = labels[0]?.distance < 0.65 ? labels[0].text : '?'
+        tiles.push(
+          tile(
+            14000 + label.charCodeAt(0),
+            position,
+            level - 1,
+            0,
+            glyph,
+            label,
+          ),
+        )
+      } else if (
+        ![[0, 0, 0], [255, 0, 0], ...fadedColors].some((rgb) =>
+          near(color, rgb),
+        )
+      ) {
+        unexplained++
+      }
+    }
+  }
+  if (!heights.size || unexplained > Math.max(12, tiles.length)) {
+    throw new Error(
+      'This PDF does not contain a supported VirtualScape vector map.',
+    )
+  }
+  const start = panels.get(0)
+  if (start) {
+    const grid = fitGrid(start)
+    for (const shape of start.shapes) {
+      const color = startColors.find((rgb) => near(shape.color, rgb))
+      if (
+        !color ||
+        !shape.curved ||
+        areaOf(shape.points) >= (grid.width * grid.rise) / 2
+      )
+        continue
+      const cell = grid.axial(...centerOf(shape.bounds))
+      tiles.push(tile(15001, cell, heights.get(cell.join(',')) ?? 0, 0, color))
+    }
+  }
+  return { tiles, unexplained, ambiguous }
+}
+
+export async function readVirtualscapePdf(data: Uint8Array, filename: string) {
+  const task = getDocument({
+    data,
+    isEvalSupported: false,
+    useSystemFonts: true,
+  })
+  try {
+    const pdf = await task.promise
+    const panels = new Map<number, Panel>()
+    let name = filename.replace(/\.pdf$/i, '')
+    let author = ''
+    const notes: string[] = []
+    for (let number = 1; number <= pdf.numPages; number++) {
+      const source = await pdf.getPage(number)
+      const page = await readPdfPage(source)
+      const found = readPanels(page)
+      if (number === 1 && !found.length) {
+        name = page.words[0]?.text || name
+        const authorLine = page.words.find(({ text }) =>
+          /^author\s*:/i.test(text),
+        )
+        author = authorLine?.text.replace(/^author\s*:\s*/i, '') ?? ''
+        notes.push(
+          ...page.words
+            .slice(1)
+            .filter((word) => word !== authorLine)
+            .map(({ text }) => text),
+        )
+      }
+      if (number === pdf.numPages && !found.length) {
+        const firstNote = page.words.findIndex(({ text }) =>
+          /^(?:Required Sets|Requires|Scenario|Description)\s*:/i.test(text),
+        )
+        if (firstNote >= 0)
+          notes.push(...page.words.slice(firstNote).map(({ text }) => text))
+      }
+      for (const panel of found) {
+        if (
+          !Number.isSafeInteger(panel.level) ||
+          panel.level > HEXGRID_MAX_ALTITUDE + 1
+        ) {
+          throw new Error(
+            'The PDF contains a level outside the supported map range.',
+          )
+        }
+        if (panels.has(panel.level))
+          throw new Error(
+            `This PDF contains duplicate map level ${panel.level}.`,
+          )
+        panels.set(panel.level, panel)
+      }
+      source.cleanup()
+    }
+    if (![...panels.keys()].some((level) => level > 0)) {
+      throw new Error(
+        'No VirtualScape vector build instructions found. Scans and Hexoscape PDFs are unsupported.',
+      )
+    }
+    return { ...recover(panels), name, author, notes: notes.join('\n') }
+  } finally {
+    await task.destroy()
+  }
+}

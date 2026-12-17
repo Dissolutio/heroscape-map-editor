@@ -207,6 +207,14 @@ The source is the owner's template maps in
 - **`stackRise`** (ladder: 2). Two of the piece conflict unless they share hex
   and rotation and are exactly that far apart. Without it, two attached pieces
   never conflict by this rule.
+- **`ownsHex`** (the Laur palms and underbrush). The piece is an ordinary
+  obstacle that also blocks land over its physical size, from the owner's
+  templates of 2026-12-17 (`laur-jungle-cells.test.ts`): its own hex, plus all
+  six neighbors under the palms' fronds. The cells only add to the land it
+  blocks. Its other conflicts (glyphs, walls, other obstacles) keep the
+  default rules, which an attached piece skips. The brushes' game height (10)
+  is still taller than their physical size (7), so above 7 they block land
+  through the hexes they write into `boardHexes` (a pinned `KNOWN GAP`).
 - **`stopsAtTable`** (rope ladder). Reaching below the table is a conflict.
   The table is not a piece, so only the rope ladder is flagged
   (`getIsBelowTable`, read by `rebuildBoardStateFromPieces`).

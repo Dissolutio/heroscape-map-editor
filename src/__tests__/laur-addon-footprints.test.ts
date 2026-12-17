@@ -34,6 +34,8 @@ describe('getLaurAddonFootprint', () => {
   it.each([
     [Pieces.laurWallShort, 0, [anchor, east], []],
     [Pieces.laurWallShortStackable, 5, [anchor, northeast], []],
+    [Pieces.laurWallShort, 0.5, [anchor], [east, southeast]],
+    [Pieces.laurWallShortStackable, 5.5, [anchor], [northeast, east]],
     [Pieces.laurWallLong, 0.5, [anchor, farEastSoutheast], [east, southeast]],
     [
       Pieces.laurWallLongStackable,
@@ -109,14 +111,17 @@ describe('getLaurAddonFootprint', () => {
     }
   })
 
-  it.each(shortWalls)('%s accepts integers only', (inventoryID) => {
-    for (const rotation of integerRotations) {
-      expect(footprint(inventoryID, rotation)).not.toBeNull()
-    }
-    for (const rotation of halfStepRotations) {
-      expect(footprint(inventoryID, rotation)).toBeNull()
-    }
-  })
+  it.each(shortWalls)(
+    '%s keeps a collision footprint at every corner',
+    (inventoryID) => {
+      for (const rotation of halfStepRotations) {
+        const result = footprint(inventoryID, rotation)
+        expect(result?.featureId).toBe(getLaurAddonFeatureId(anchor, rotation))
+        expect(result?.endHexes).toEqual([anchor])
+        expect(result?.blockedHexes).toHaveLength(2)
+      }
+    },
+  )
 
   it.each(longWalls)('%s accepts half-steps only', (inventoryID) => {
     for (const rotation of integerRotations) {
@@ -161,7 +166,7 @@ describe('getLaurAddonFootprint', () => {
         expect(footprint(inventoryID, rotation)).toBeNull()
       }
     }
-    expect(footprint(Pieces.laurWallShort, 0.5)).toBeNull()
+    expect(footprint(Pieces.laurWallShort, 0.25)).toBeNull()
     expect(footprint(Pieces.laurWallLong, 0)).toBeNull()
     expect(footprint(Pieces.laurWallRuin2, 0.25)).toBeNull()
     expect(footprint('g1', 0)).toBeNull()

@@ -14,11 +14,12 @@ import {
 import {
   getCodeForVSPersonalTile,
   getHexoscapeLaurRotation,
-  getHexoscapeRopeLadderAltitude,
+  processVirtualScapeArrayBuffer,
   readVirtualscapeMapFile,
 } from '../data/readVirtualscapeMapFile'
 import { mapTableHexes } from '../data/fitMapToPieces'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
+import { writeVirtualscapeMap } from '../data/writeVirtualscapeMapFile'
 import { getVoidMatHexes } from '../data/voidMat'
 import { isLaurAddonSupported } from '../data/laurAddonSupport'
 import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
@@ -156,6 +157,35 @@ afterEach(() => {
 })
 
 describe('Virtualscape binary import', () => {
+  it('retains short walls at distinct VirtualScape corner poses', async () => {
+    const corners = [1, 3, 5, 7, 9, 11].map((rotation, index) => ({
+      type: 28013,
+      virtualscapeName: 'custom.aoa_short_wall',
+      rotation,
+      posX: 2 + index * 3,
+      posY: 2,
+      posZ: 1,
+    }))
+    const otherCornerAtSameOrigin = { ...corners[0], rotation: 3 }
+    const distinct = [...corners, otherCornerAtSameOrigin]
+    const loaded = await importVirtualscapeTiles([...distinct, corners[0]])
+
+    expect(loaded.droppedPieces).toEqual([
+      { inventoryID: Pieces.laurWallShort, reason: 'duplicate' },
+    ])
+    expect(
+      loaded.boardPieces.map(({ pieceCoords, rotation }) => ({
+        pieceCoords,
+        rotation,
+      })),
+    ).toEqual(
+      distinct.map(({ posX, posY, rotation }) => ({
+        pieceCoords: hexUtilsOddRToCube(posX, posY),
+        rotation: (4 + rotation / 2) % 6,
+      })),
+    )
+  })
+
   it('drops duplicate tiles and reports one counted warning', async () => {
     const loaded = await importVirtualscapeTiles([
       { type: 1001, rotation: 0, posX: 2, posY: 2, posZ: 0 },
@@ -443,8 +473,9 @@ describe('Virtualscape binary import', () => {
     // support. Ship and obstacle center-cell conflicts remain. With the ship
     // and wall anchors from #446, the
     // Concrete-6, outcrop, road and Ship Bow no longer collide. A road wall
-    // blocks the Concrete-6 beside it, and a rope ladder on the ground blocks
-    // a Wood-2 and hangs into the table.
+    // blocks the Concrete-6 beside it. The rope ladder clears the table
+    // and the Wood-2 when mounted from the intended side of the edge.
+    // The long wall and corner-angle short wall project into the same hex.
     expect(conflicts).toEqual([
       'c6',
       'cbc',
@@ -455,9 +486,9 @@ describe('Virtualscape binary import', () => {
       'cws',
       'fw',
       'fw',
-      'rl',
+      'lwl',
+      'lws',
       'rw',
-      'wd2',
     ])
     // The short wall lacks its required support features.
     expect(unsupported).toEqual(['lws'])
@@ -467,6 +498,76 @@ describe('Virtualscape binary import', () => {
     expect(virtualscapeNamedPieceCodes['core.sand_24']).toBe(Pieces.sand24)
     expect(virtualscapeNamedPieceNames[Pieces.sand24]).toBe('core.sand_24')
     expect(virtualscapePieceCodesByID[Pieces.water1]).toBe('4001')
+  })
+
+  it('keeps Laur walls mounted on both fitted pillar variants from VirtualScape', async () => {
+    const loaded = await importVirtualscapeFixture(
+      'virtualscape-fitted-laur-pillars.hsc',
+    )
+    expect(loaded.droppedPieces).toEqual([])
+    for (const [inventoryID, x, rotation] of [
+      [Pieces.laurWallSquarePillar, 8, 4],
+      [Pieces.laurWallTrianglePillar, 16, 1.5],
+    ] as const) {
+      const attachment = {
+        pieceCoords: hexUtilsOddRToCube(x, 6),
+        altitude: 1,
+        rotation,
+      }
+      expect(loaded.boardPieces).toContainEqual(
+        expect.objectContaining({
+          ...attachment,
+          inventoryID,
+        }),
+      )
+      expect(loaded.boardPieces).toContainEqual(
+        expect.objectContaining({
+          ...attachment,
+          inventoryID: Pieces.laurWallRuin1,
+        }),
+      )
+    }
+    expect(getUnsupportedPieceUIDs(loaded)).toEqual([])
+
+    // Hexoscape already writes the equivalent separate pillar and base records.
+    const { buffer, skipped } = writeVirtualscapeMap(
+      loaded.hexMap,
+      loaded.boardPieces,
+    )
+    expect(skipped).toEqual([])
+    const map = processVirtualScapeArrayBuffer(buffer)
+    const reloaded = buildupVSFileMap(map.tiles, map.name)
+    expect(reloaded.droppedPieces).toEqual([])
+    expect(getUnsupportedPieceUIDs(reloaded)).toEqual([])
+    const poses = (pieces: typeof loaded.boardPieces) =>
+      pieces
+        .map(({ inventoryID, pieceCoords, altitude, rotation }) =>
+          JSON.stringify([inventoryID, pieceCoords, altitude, rotation]),
+        )
+        .sort()
+    expect(poses(reloaded.boardPieces)).toEqual(poses(loaded.boardPieces))
+  })
+
+  it('detects rock intersecting a VirtualScape short wall aimed at a corner', async () => {
+    const loaded = await importVirtualscapeFixture(
+      'virtualscape-short-wall-corner-clearance.hsc',
+    )
+    expect(loaded.droppedPieces).toEqual([])
+    const wall = loaded.boardPieces.find(
+      ({ inventoryID }) => inventoryID === Pieces.laurWallShort,
+    )
+    expect(wall?.rotation).toBe(4.5)
+    const conflicted = rebuildBoardStateFromPieces(
+      loaded.boardPieces,
+    ).conflictedPieceUIDs
+    expect(conflicted).toContain(wall?.uid)
+    const terrainAtTheCorner = loaded.boardPieces.filter(
+      ({ inventoryID, altitude }) =>
+        inventoryID === Pieces.rock1 && altitude > 0,
+    )
+    expect(terrainAtTheCorner.some(({ uid }) => conflicted.includes(uid))).toBe(
+      true,
+    )
   })
 
   it('converts Laur tile rotations to Hexoscape port orientations', () => {
@@ -753,26 +854,60 @@ describe('Virtualscape binary import', () => {
     ])
   })
 
-  it('converts rope ladder altitude from Virtualscape bottom to Hexoscape top', async () => {
-    expect(getHexoscapeRopeLadderAltitude(2)).toBe(1)
-    const loaded = await importVirtualscapeTiles([
-      { type: 1001, rotation: 0, posX: 2, posY: 2, posZ: 0 },
-      {
+  it.each([
+    [0, 9, 8],
+    [1, 8, 9],
+    [2, 7, 9],
+    [3, 7, 8],
+    [4, 7, 7],
+    [5, 8, 7],
+  ])(
+    'mounts native rope ladder rotation %i on top of its cliff and exports the hanging-side anchor',
+    async (rotation, cliffX, cliffY) => {
+      const tile = {
         type: 28063,
-        rotation: 0,
-        posX: 2,
-        posY: 2,
-        posZ: 2,
         virtualscapeName: 'core.shov_rope_ladder',
-      },
-    ])
+        posX: 8,
+        posY: 8,
+        posZ: 2,
+        rotation,
+      }
+      const cliff = Array.from({ length: 8 }, (_, posZ) => ({
+        type: 2001,
+        posX: cliffX,
+        posY: cliffY,
+        posZ,
+        rotation: 0,
+      }))
+      const loaded = await importVirtualscapeTiles([...cliff, tile])
 
-    expect(
-      loaded.boardPieces.find(
-        (piece) => piece.inventoryID === Pieces.ropeLadder,
-      )?.altitude,
-    ).toBe(1)
-  })
+      expect(
+        loaded.boardPieces.find(
+          (piece) => piece.inventoryID === Pieces.ropeLadder,
+        ),
+      ).toMatchObject({
+        pieceCoords: hexUtilsOddRToCube(cliffX, cliffY),
+        altitude: 7,
+        rotation: (rotation + 3) % 6,
+      })
+      expect(getUnsupportedPieceUIDs(loaded)).toEqual([])
+      expect(
+        rebuildBoardStateFromPieces(loaded.boardPieces).conflictedPieceUIDs,
+      ).toEqual([])
+
+      const { buffer, skipped } = writeVirtualscapeMap(
+        loaded.hexMap,
+        loaded.boardPieces,
+      )
+      expect(skipped).toEqual([])
+      const exported = processVirtualScapeArrayBuffer(buffer)
+      expect(
+        exported.tiles.find(
+          (piece) => piece.virtualscapeName === tile.virtualscapeName,
+        ),
+      ).toMatchObject(tile)
+    },
+  )
 
   it('imports castle walls at the same height with or without a base', async () => {
     const shared = { rotation: 0, posX: 2, posY: 2 }
