@@ -64,7 +64,6 @@ import {
   getAvailableLandPrefixesForSets,
   getEffectiveTerrainConstraintInventory,
 } from '../utils/terrain-constraints'
-import { clearPalmCanopyCache } from '../world/models/PalmFrondCanopy'
 import { clearGlobalMaterialCache } from '../world/models/materials'
 import type { AppState } from './store'
 
@@ -1259,7 +1258,6 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
     }),
   loadMap: (mapState, options = {}) => {
     clearGlobalMaterialCache()
-    clearPalmCanopyCache()
     get().pushPendingUndoSelectionRestore([])
     const current = get()
     const boardPieces = isEqual(current.boardPieces, mapState.boardPieces)

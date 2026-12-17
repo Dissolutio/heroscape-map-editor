@@ -82,12 +82,10 @@ import {
   VoidPylon,
 } from './models/VoidAndPylons'
 import JungleBrush from './models/TicallaBrush'
-import { hasSuperfrogJungleModel } from './models/SuperfrogJungle'
 import TicallaPalm from './models/TicallaPalm'
 import {
   getLadderBattlementOptions,
   getObstaclRotation,
-  getOptionsForPalmHeight,
   getOptionsForTreeHeight,
   getRoadWallOptions,
   getRuinsOptions,
@@ -694,18 +692,8 @@ const MapBoardPiece3DModel = ({
     inventoryID === Pieces.laurPalm14 ||
     inventoryID === Pieces.laurPalm15
   ) {
-    const palmOptions = getOptionsForPalmHeight(inventoryID)
     return (
-      <group
-        // superfrog's palms are modelled per piece height, not stretched
-        scale={[
-          1,
-          hasSuperfrogJungleModel(inventoryID) ? 1 : palmOptions.scaleY,
-          1,
-        ]}
-        position={[x, yBaseCap, z]}
-        rotation={[0, pieceRotation, 0]}
-      >
+      <group position={[x, yBaseCap, z]} rotation={[0, pieceRotation, 0]}>
         <Suspense fallback={<ModelLoader />}>
           <TicallaPalm pid={uid} inventoryID={inventoryID} />
         </Suspense>

@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { type Locator, type Page, test as base, expect } from '@playwright/test'
 import JSONCrush from 'jsoncrush'
 import { FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS } from './fixture-map'
@@ -469,6 +469,7 @@ export async function saveEvidence(
   options?: Omit<NonNullable<Parameters<Page['screenshot']>[0]>, 'path'>,
 ) {
   if (process.env.E2E_EVIDENCE !== '1') return
+  await mkdir('docs/evidence', { recursive: true })
   await page.screenshot({
     ...options,
     path: `docs/evidence/${name}.png`,
@@ -477,6 +478,7 @@ export async function saveEvidence(
 
 export async function saveLocatorEvidence(locator: Locator, name: string) {
   if (process.env.E2E_EVIDENCE !== '1') return
+  await mkdir('docs/evidence', { recursive: true })
   await locator.screenshot({ path: `docs/evidence/${name}.png` })
 }
 
@@ -486,6 +488,7 @@ export async function saveSvgEvidence(
   scale = 2,
 ) {
   if (process.env.E2E_EVIDENCE !== '1') return
+  await mkdir('docs/evidence', { recursive: true })
   const png = await locator.evaluate(
     async (element: SVGGraphicsElement, scale: number) => {
       const bounds = element.getBBox()
