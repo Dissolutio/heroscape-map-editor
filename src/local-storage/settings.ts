@@ -35,6 +35,7 @@ export type SettingsValues = {
   isDisplayCapHeights: boolean
   isHideTableTop: boolean
   useLegacyStartZones: boolean
+  isOverlayPiecesFollowLand: boolean
   isShowActionLog: boolean
   pdfRenderFormat: PdfRenderFormat
   isShowPDFInventory: boolean
@@ -79,6 +80,7 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   isDisplayCapHeights: false,
   isHideTableTop: false,
   useLegacyStartZones: false,
+  isOverlayPiecesFollowLand: true,
   isShowActionLog: true,
   pdfRenderFormat: 'coversheet',
   isShowPDFInventory: true,
@@ -186,6 +188,7 @@ const validSettingValue = (
       'isDisplayCapHeights',
       'isHideTableTop',
       'useLegacyStartZones',
+      'isOverlayPiecesFollowLand',
       'isShowActionLog',
       'isShowPDFInventory',
       'isPdfColorBorders',

@@ -22,6 +22,9 @@ catalog dialog, its set recommendations, and the Map Inventory separation.
 `road-wall-on-fluid.spec.ts` places fluid and grass-seated road walls through
 the UI, checks their saved levels in the snapshot, and selects the fluid-seated
 wall through its rendered-model click target.
+`floating-overlays.spec.ts` places a glyph, paints land under it, and checks its
+altitude before and after undo in the snapshot.
+
 `duplicate-pieces.spec.ts` clicks the same spot beside a ladder four times and
 checks the resulting piece count and ladder count through the test bridge.
 
@@ -110,6 +113,7 @@ The canvas is invisible to accessibility snapshots, so read state in text:
 - `window.__TEST__.snapshot()`: the same, structured (`mapId`, `mapWidth`,
   `mapLength`, `pieceCount`, `hexCount`, `viewingLevel`, `penMode`, `selectedPieceIDs`,
   `penPieceID`, `unsupportedPieceUIDs` (the derived amber set, read-only),
+  `glyphs` (UID, inventory ID, saved altitude, rotation, and coordinates),
   `roadWalls` (UID, saved altitude, rotation, and coordinates),
   `marroHiveMaterials` (rendered hive UIDs, material types, and whether each
   material has a base-color map), `evergreenTreeMaterials` (rendered tree UIDs,
@@ -265,6 +269,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Right-click selection actions, keyboard dismissal, camera drag safety, and graphics-tier coverage                                                                                                                                    | `e2e/selection-context-menu.spec.ts`                                                |
 | Hiding placed start zones in the 3D view                                                                                                                                                                                             | `e2e/start-zone-visibility.spec.ts`                                                 |
 | Hiding glyphs in 3D while preserving SVG downloads                                                                                                                                                                                   | `e2e/glyph-visibility.spec.ts`                                                      |
+| Glyph altitude follows land placement and undo restores both pieces                                                                                                                                                                  | `e2e/floating-overlays.spec.ts`                                                     |
 | Objective-marker 3D rendering, flat/optional camera-facing text, preview text, visibility, selection, and shadow invalidation                                                                                                        | `e2e/objective-markers.spec.ts`                                                     |
 | Objective-marker placement, editing, rotation, drag, deletion, undo, unit-name suggestions, and saved-file name round trips                                                                                                          | `e2e/objective-marker-editing.spec.ts`                                              |
 | Selection clearing on placement-pen hotkeys, preview rotation, and action-log recall                                                                                                                                                 | `e2e/action-log.spec.ts`                                                            |

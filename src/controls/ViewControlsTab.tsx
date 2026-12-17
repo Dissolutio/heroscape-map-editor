@@ -620,6 +620,12 @@ const ViewPreferencesSwitchForm = () => {
   const toggleIsShowObjectiveMarkers = useBoundStore(
     (s) => s.toggleIsShowObjectiveMarkers,
   )
+  const isOverlayPiecesFollowLand = useBoundStore(
+    (s) => s.isOverlayPiecesFollowLand,
+  )
+  const toggleIsOverlayPiecesFollowLand = useBoundStore(
+    (s) => s.toggleIsOverlayPiecesFollowLand,
+  )
   const isObjectiveMarkerNumbersFaceCamera = useBoundStore(
     (s) => s.isObjectiveMarkerNumbersFaceCamera,
   )
@@ -847,6 +853,19 @@ const ViewPreferencesSwitchForm = () => {
           }
           label="Show Objective Markers"
           title={showObjectiveMarkersTooltip}
+        />
+        <ControlLabel
+          control={
+            <Switch
+              size="sm"
+              checked={isOverlayPiecesFollowLand}
+              onChange={(event) =>
+                toggleIsOverlayPiecesFollowLand(event.target.checked)
+              }
+            />
+          }
+          label="Glyphs, markers and start zones follow land"
+          title="Move glyphs, objective markers and start zones with the land below them after land changes."
         />
         <ControlLabel
           control={

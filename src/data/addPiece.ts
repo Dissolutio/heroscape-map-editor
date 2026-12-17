@@ -43,6 +43,7 @@ import {
   isEdgeNodePieceID,
   shareEdgeNodeIndex,
 } from './hexGrid/pieceCells'
+import { GLYPH_SURFACE_MESSAGE, isOverlaySurface } from './overlayCellConflicts'
 import { findIdenticalPiece, IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 
 export function addPiece({
@@ -59,6 +60,8 @@ export function addPiece({
   permissive = false,
   conflictBoardHexes,
   conflictBoardPieces,
+  glyphsFollowLand = true,
+  allowUnsupportedGlyph = permissive,
   allowDuplicate = permissive,
 }: {
   piece: Piece
@@ -74,6 +77,8 @@ export function addPiece({
   conflictBoardHexes?: BoardHexes
   /** Full piece context when boardPieces is filtered for a placement probe. */
   conflictBoardPieces?: BoardPieces
+  glyphsFollowLand?: boolean
+  allowUnsupportedGlyph?: boolean
   /** Replays keep existing duplicates so conflict detection can report them. */
   allowDuplicate?: boolean
 }): AddPieceReturn {
@@ -224,6 +229,9 @@ export function addPiece({
   const isCastleArchPiece =
     piece.id === Pieces.castleArch || piece.id === Pieces.castleArchNoDoor
   const isStartZonePiece = piece.terrain === HexTerrain.startZone
+  const isGlyphPiece =
+    piece.terrain === HexTerrain.glyphPower ||
+    piece.terrain === HexTerrain.glyphTreasure
   // Validate
   // A hex whose template range starts above level 1 (the Ship Bow figurehead,
   // the ships' notch hexes) leaves its own level to whatever is there.
@@ -304,6 +312,26 @@ export function addPiece({
 
     if (!isDuplicateStartZone) {
       addBoardPiece(rotation)
+    }
+  }
+  // Glyphs are overlays: they render from boardPieces and never own a cell.
+  else if (isGlyphPiece) {
+    if (
+      allowUnsupportedGlyph ||
+      piecePlaneCoords.every((coords, index) =>
+        isOverlaySurface(
+          underHexes[index],
+          coords,
+          placementAltitude,
+          boardPieces,
+        ),
+      )
+    ) {
+      addBoardPiece(rotation)
+    } else {
+      addPieceError = {
+        message: GLYPH_SURFACE_MESSAGE,
+      }
     }
   }
 
@@ -955,7 +983,7 @@ export function addPiece({
       }
     }
     for (const conflictUID of [
-      ...findCellConflicts(cellInput),
+      ...findCellConflicts(cellInput, glyphsFollowLand),
       ...blockedUIDs,
     ]) {
       displacedUIDs.add(conflictUID)

@@ -20,6 +20,7 @@ import {
 } from '../utils/map-utils'
 import { addPiece } from './addPiece'
 import { IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
+import { GLYPH_SURFACE_MESSAGE } from './overlayCellConflicts'
 import { type IgnoredPieceUIDs, toIgnoredPieceUIDSet } from './ignoredPieceUIDs'
 import {
   getLaurAddonAllowedRotations,
@@ -588,7 +589,12 @@ export function evaluatePlacement(
   {
     ignoreUID,
     checkHeightBounds = false,
-  }: { ignoreUID?: IgnoredPieceUIDs; checkHeightBounds?: boolean } = {},
+    glyphsFollowLand = true,
+  }: {
+    ignoreUID?: IgnoredPieceUIDs
+    checkHeightBounds?: boolean
+    glyphsFollowLand?: boolean
+  } = {},
 ): PlacementEvaluation {
   if (isPlacementBlocked(resolution)) {
     return {
@@ -702,6 +708,7 @@ export function evaluatePlacement(
     uid: PROBE_UID,
     conflictBoardHexes: board.boardHexes,
     conflictBoardPieces: board.boardPieces,
+    glyphsFollowLand,
   }
   const strict = addPiece({ ...args, boardHexes: localHexes })
   if (strict.error?.message === IDENTICAL_PIECE_MESSAGE) {
@@ -710,6 +717,14 @@ export function evaluatePlacement(
       displacedUIDs: [],
       footprintHexes,
       reason: 'duplicatePiece',
+    }
+  }
+  if (strict.error?.message === GLYPH_SURFACE_MESSAGE) {
+    return {
+      status: 'blocked',
+      displacedUIDs: [],
+      footprintHexes,
+      reason: strict.error.message,
     }
   }
   const painted = addPiece({
@@ -774,9 +789,10 @@ export function evaluatePlacement(
 export function evaluatePlacementPlan(
   board: PlacementBoard,
   plan: PlacementPlan,
+  { glyphsFollowLand = true }: { glyphsFollowLand?: boolean } = {},
 ): PlacementEvaluation {
   if (!plan.automaticBases?.length) {
-    return evaluatePlacement(board, plan.resolution)
+    return evaluatePlacement(board, plan.resolution, { glyphsFollowLand })
   }
 
   let workingBoard = board
@@ -785,14 +801,18 @@ export function evaluatePlacementPlan(
   const footprintHexes: PlacementEvaluation['footprintHexes'] = []
   let reason: string | undefined
   for (const [index, automaticBase] of plan.automaticBases.entries()) {
-    const baseEvaluation = evaluatePlacement(workingBoard, automaticBase)
+    const baseEvaluation = evaluatePlacement(workingBoard, automaticBase, {
+      glyphsFollowLand,
+    })
     footprintHexes.push(...baseEvaluation.footprintHexes)
     if (baseEvaluation.status === 'blocked') {
       return {
         ...baseEvaluation,
         footprintHexes: [
           ...footprintHexes,
-          ...evaluatePlacement(board, plan.resolution).footprintHexes,
+          ...evaluatePlacement(board, plan.resolution, {
+            glyphsFollowLand,
+          }).footprintHexes,
         ],
       }
     }
@@ -808,6 +828,7 @@ export function evaluatePlacementPlan(
       isVsTile: false,
       uid: `${PROBE_UID}-base-${index}`,
       permissive: true,
+      glyphsFollowLand,
     })
     if (baseResult.error) {
       hasConflict = true
@@ -819,7 +840,9 @@ export function evaluatePlacementPlan(
       boardPieces: baseResult.newBoardPieces,
     }
   }
-  const placementEvaluation = evaluatePlacement(workingBoard, plan.resolution)
+  const placementEvaluation = evaluatePlacement(workingBoard, plan.resolution, {
+    glyphsFollowLand,
+  })
   footprintHexes.push(...placementEvaluation.footprintHexes)
   for (const uid of placementEvaluation.displacedUIDs) displacedUIDs.add(uid)
   if (placementEvaluation.status === 'blocked') {

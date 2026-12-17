@@ -149,7 +149,7 @@ export interface UISlice {
   updateObjectiveMarkerDraft: (updates: Partial<ObjectiveMarkerDraft>) => void
   objectiveMarkerDragPreview: {
     marker: ObjectiveMarker
-    status: 'ok' | 'blocked'
+    status: 'ok' | 'conflict' | 'blocked'
     reason?: 'outOfBounds' | 'unsupported' | 'overlap'
   } | null
   setObjectiveMarkerDragPreview: (
@@ -284,6 +284,8 @@ export interface UISlice {
   toggleIsShow2DExportBuriedMarks: (b: boolean) => void
   useLegacyStartZones: boolean
   toggleUseLegacyStartZones: (b: boolean) => void
+  isOverlayPiecesFollowLand: boolean
+  toggleIsOverlayPiecesFollowLand: (follow: boolean) => void
 }
 
 const initialPenMode = SELECT_PEN_MODE
@@ -952,15 +954,6 @@ const createUISlice: StateCreator<
             )
           ) {
             s.hoveredPieceID = ''
-          }
-          if (
-            isGlyphBoardPiece(
-              s.boardPieces.find(
-                (piece: BoardPiece) =>
-                  piece.uid === s.hoveredHex?.boardPieceUID,
-              ),
-            )
-          ) {
             s.hoveredHex = undefined
             s.hoveredWorldPoint = undefined
           }
@@ -1102,6 +1095,10 @@ const createUISlice: StateCreator<
         s.useLegacyStartZones = b
       }),
     ),
+  toggleIsOverlayPiecesFollowLand: (follow) => {
+    set({ isOverlayPiecesFollowLand: follow })
+    get().recomputeConflicts()
+  },
   currentDialog: '',
   cropDialogReturnToEditMap: false,
   toggleIsNewMapDialogOpen: (b: boolean) =>

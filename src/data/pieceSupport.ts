@@ -262,7 +262,13 @@ export function getPieceSupport(
 
   if (candidate.inventoryID === Pieces.shipBow) return { supported: true }
 
-  if (piece.terrain === HexTerrain.startZone) return { supported: true }
+  if (
+    piece.terrain === HexTerrain.startZone ||
+    piece.terrain === HexTerrain.glyphPower ||
+    piece.terrain === HexTerrain.glyphTreasure
+  ) {
+    return { supported: true }
+  }
 
   if (
     piece.terrain === HexTerrain.battlement ||
@@ -429,19 +435,15 @@ export function getPieceSupport(
   }
 
   if (piece.isObstaclePiece) {
-    const isGlyph =
-      piece.terrain === HexTerrain.glyphPower ||
-      piece.terrain === HexTerrain.glyphTreasure
     const isObstacleSupported =
       isSolidUnderAll() ||
       isShipPieceID(candidate.inventoryID) ||
       ((isPortPillarID(candidate.inventoryID) ||
-        candidate.inventoryID === Pieces.cannon ||
-        isGlyph) &&
+        candidate.inventoryID === Pieces.cannon) &&
         isLandUnderAll()) ||
       (isBridgingObstaclePieceID(candidate.inventoryID) &&
         isSolidUnderAtLeastOne()) ||
-      (isPlacingOnTable() && !isGlyph)
+      isPlacingOnTable()
     const isLaurPillarStack =
       isLaurPillarID(candidate.inventoryID) &&
       Boolean(
@@ -464,14 +466,13 @@ export function getPieceSupport(
             (hex) =>
               isSolidTerrainHex(hex?.terrain ?? '') ||
               ((isPortPillarID(candidate.inventoryID) ||
-                candidate.inventoryID === Pieces.cannon ||
-                isGlyph) &&
+                candidate.inventoryID === Pieces.cannon) &&
                 (isSolidTerrainHex(hex?.terrain ?? '') ||
                   isFluidTerrainHex(hex?.terrain ?? ''))) ||
               (isBridgingObstaclePieceID(candidate.inventoryID) &&
                 (isSolidTerrainHex(hex?.terrain ?? '') ||
                   isCastlePiece(hex?.pieceID, PiecePrefixes.castleBase))) ||
-              (isPlacingOnTable() && !isGlyph),
+              isPlacingOnTable(),
           ),
         )
   }

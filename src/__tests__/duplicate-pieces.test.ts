@@ -80,6 +80,14 @@ const extraCopies = (boardPieces: BoardPiece[]) =>
 const table = makeTable(9)
 const C = table.center
 const tableHex = hexAt(table, C, 0) as BoardHex
+const glyphBoard = withGrassFloor(table)
+const glyphHex = hexAt(glyphBoard, C, 1)
+if (!glyphHex) throw new Error('test setup: glyph support is missing')
+
+const clickArgsFor = (pieceID: string) =>
+  pieceID === Pieces.glyphPower
+    ? { board: glyphBoard, hex: glyphHex }
+    : { board: table, hex: tableHex }
 
 /** Clicks the same hex again and again, like a still pointer does. */
 function clickTimes(
@@ -113,14 +121,16 @@ describe('clicking again beside a piece, on the hex it stands on', () => {
   ]
 
   it.each(PIECES)('%s: the first click places one', (id, rotation) => {
-    const placed = clickTimes(1, id, { rotation })
+    const placed = clickTimes(1, id, { ...clickArgsFor(id), rotation })
     expect(placed.map(({ inventoryID }) => inventoryID)).toEqual([id])
   })
 
   it.each(PIECES)(
     '%s: the second click does not add an identical piece',
     (id, rotation) => {
-      expect(extraCopies(clickTimes(2, id, { rotation }))).toBe(0)
+      expect(
+        extraCopies(clickTimes(2, id, { ...clickArgsFor(id), rotation })),
+      ).toBe(0)
     },
   )
 

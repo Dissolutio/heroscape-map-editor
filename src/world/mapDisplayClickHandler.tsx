@@ -12,7 +12,7 @@ import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacem
 import {
   OBJECTIVE_MARKER_PEN_MODE,
   type ObjectiveMarker,
-  getEffectiveObjectiveMarkerNumber,
+  getObjectiveMarkerDraftContent,
 } from '../data/objectiveMarkers.ts'
 import { piecesSoFar } from '../data/pieces.ts'
 import { findVoidMatAtTableHex } from '../data/voidMat.ts'
@@ -223,19 +223,10 @@ export function createMapClickHandler({
         return
       }
       const draft = state.objectiveMarkerDraft
-      const content =
-        draft.content.kind === 'number' &&
-        !draft.pinNumber &&
-        !draft.pickedNumberOnce
-          ? {
-              kind: 'number' as const,
-              value: getEffectiveObjectiveMarkerNumber(
-                state.hexMap.objectiveMarkers ?? [],
-                draft.style,
-                draft.content.value,
-              ),
-            }
-          : draft.content
+      const content = getObjectiveMarkerDraftContent(
+        state.hexMap.objectiveMarkers ?? [],
+        draft,
+      )
       const marker: ObjectiveMarker = {
         uid: '',
         anchor: {
@@ -255,13 +246,12 @@ export function createMapClickHandler({
         boardHexes: state.boardHexes,
         mapHexIDs: objectiveMarkerMapHexIDs,
         markers: state.hexMap.objectiveMarkers ?? [],
+        boardPieces: state.boardPieces,
+        followLand: state.isOverlayPiecesFollowLand,
       })
-      if (placement.status !== 'ok') {
+      if (placement.status === 'blocked') {
         enqueueSnackbar({
-          message:
-            placement.reason === 'overlap'
-              ? 'Objective markers cannot overlap.'
-              : 'Markers must fit on supported map caps.',
+          message: 'Markers must fit on a supported space.',
           variant: 'warning',
           autoHideDuration: 2500,
         })

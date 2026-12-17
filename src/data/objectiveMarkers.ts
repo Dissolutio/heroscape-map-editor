@@ -181,6 +181,27 @@ export function getEffectiveObjectiveMarkerNumber(
   return getNextObjectiveMarkerNumber(markers, style, baseNumber) ?? baseNumber
 }
 
+export function getObjectiveMarkerDraftContent(
+  markers: readonly ObjectiveMarker[],
+  draft: ObjectiveMarkerDraft,
+): ObjectiveMarkerContent {
+  if (
+    draft.content.kind !== 'number' ||
+    draft.pinNumber ||
+    draft.pickedNumberOnce
+  ) {
+    return draft.content
+  }
+  return {
+    kind: 'number',
+    value: getEffectiveObjectiveMarkerNumber(
+      markers,
+      draft.style,
+      draft.content.value,
+    ),
+  }
+}
+
 function normalizeObjectiveMarker(value: unknown): ObjectiveMarker | null {
   if (!isRecord(value) || !isRecord(value.anchor) || !isRecord(value.content)) {
     return null

@@ -103,6 +103,9 @@ export default function PiecePreview() {
   const penModeSize = useBoundStore((s) => s.pieceSize)
   const penModeRotation = useBoundStore((s) => s.penModeRotation)
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
+  const isOverlayPiecesFollowLand = useBoundStore(
+    (s) => s.isOverlayPiecesFollowLand,
+  )
   const dragPreview = useBoundStore((s) => s.dragPreview)
   const pieceKey = getPieceIDForPenMode(penMode, penModeSize)
   const piece = piecesSoFar[pieceKey]
@@ -132,6 +135,7 @@ export default function PiecePreview() {
       penModeRotation,
       { boardHexes, boardPieces, setsUsed },
       hoveredAddon ? undefined : hoveredWorldPoint,
+      isOverlayPiecesFollowLand,
     )
   }, [
     boardHexes,
@@ -141,6 +145,7 @@ export default function PiecePreview() {
     placementPointerHex,
     hoveredWorldPoint,
     isTakingPicture,
+    isOverlayPiecesFollowLand,
     dragPreview,
     penMode,
     penModeRotation,

@@ -16,6 +16,7 @@ import { isPieceSeatedOnFluid } from '../data/hexGrid/pieceCells'
 import { getLaurAddonFeaturePoint } from '../data/laurAddonPlacement'
 import { piecesSoFar } from '../data/pieces'
 import { resolveRotationPivot } from '../data/rotationPivot'
+import { isGlyphBoardPiece } from '../data/startZoneVisibility'
 import { isVoidMatPieceID } from '../data/voidMat'
 import useBoundStore from '../store/store'
 import { type BoardHex, type BoardPiece, Pieces } from '../types'
@@ -407,6 +408,15 @@ function TestBridgeInner() {
           conflictedPieceCount: s.conflictedPieceUIDs.length,
           unsupportedPieceUIDs: [...s.unsupportedPieceUIDs],
           pieceCount: s.boardPieces.length,
+          glyphs: s.boardPieces
+            .filter(isGlyphBoardPiece)
+            .map(({ uid, inventoryID, altitude, rotation, pieceCoords }) => ({
+              uid,
+              inventoryID,
+              altitude,
+              rotation,
+              pieceCoords: { ...pieceCoords },
+            })),
           roadWalls: s.boardPieces
             .filter(({ inventoryID }) => inventoryID === Pieces.roadWall)
             .map(({ uid, inventoryID, altitude, rotation, pieceCoords }) => ({

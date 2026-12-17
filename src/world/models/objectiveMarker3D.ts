@@ -2,8 +2,9 @@ import {
   type ObjectiveMarker,
   getObjectiveMarkerFootprint,
 } from '../../data/objectiveMarkers'
-import type { BoardHexes } from '../../types'
+import { HexTerrain, type BoardHexes, type BoardPieces } from '../../types'
 import { isFluidTerrainHex } from '../../utils/board-utils'
+import { isOverlaySurface } from '../../data/overlayCellConflicts'
 import {
   HEXGRID_HEXCAP_FLUID_SCALE,
   HEXGRID_HEXCAP_HEIGHT,
@@ -255,10 +256,30 @@ export function getObjectiveMarkerOutlinePoints(
 export function getObjectiveMarker3DPosition(
   marker: ObjectiveMarker,
   boardHexes: BoardHexes,
+  boardPieces: BoardPieces = [],
 ): ObjectiveMarker3DPosition | null {
   const footprint = getObjectiveMarkerFootprint(marker)
   const supportHexes = footprint.map((hex) => boardHexes[genBoardHexID(hex)])
-  if (supportHexes.some((hex) => !hex || hex.isCap !== true)) return null
+  if (
+    supportHexes.some((hex, index) => {
+      const coords = footprint[index]
+      if (!coords) return true
+      return !(
+        isOverlaySurface(
+          hex,
+          coords,
+          marker.anchor.altitude,
+          boardPieces,
+          true,
+        ) ||
+        (marker.anchor.altitude === 0 &&
+          hex?.isCap === true &&
+          hex.terrain === HexTerrain.empty)
+      )
+    })
+  ) {
+    return null
+  }
 
   const positions = footprint.map(getBoardHex3DCoords)
   const centerX =

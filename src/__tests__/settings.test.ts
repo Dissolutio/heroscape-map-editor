@@ -307,6 +307,26 @@ describe('settings persistence', () => {
     expect(loadSettings().isObjectiveMarkerNumbersFaceCamera).toBe(false)
   })
 
+  it('defaults overlay following on and persists it as a difference', () => {
+    expect(SETTINGS_DEFAULTS.isOverlayPiecesFollowLand).toBe(true)
+    expect(serializeSettings(SETTINGS_DEFAULTS)).toBeNull()
+
+    const changed = {
+      ...SETTINGS_DEFAULTS,
+      isOverlayPiecesFollowLand: false,
+    }
+    const serialized = serializeSettings(changed)
+    expect(serialized).toEqual({
+      v: 1,
+      values: { isOverlayPiecesFollowLand: false },
+    })
+
+    storage.setItem(LS_KEYS.settings, JSON.stringify(serialized))
+    expect(loadSettings().isOverlayPiecesFollowLand).toBe(false)
+    expect(resetSettings()).toBe(true)
+    expect(loadSettings().isOverlayPiecesFollowLand).toBe(true)
+  })
+
   it('defaults Include VC Content off and persists it across reload', () => {
     expect(SETTINGS_DEFAULTS.includeVCContent).toBe(false)
     expect(serializeSettings(SETTINGS_DEFAULTS)).toBeNull()

@@ -17,7 +17,7 @@ import {
   type ObjectiveMarker,
   type ObjectiveMarkerContent,
   type ObjectiveMarkerDraft,
-  getEffectiveObjectiveMarkerNumber,
+  getObjectiveMarkerDraftContent,
   getObjectiveMarkerContentError,
   normalizeObjectiveMarkerName,
 } from '../data/objectiveMarkers'
@@ -34,6 +34,8 @@ export default function ObjectiveMarkerControls({
   const isEditing = marker !== undefined
   const hexMap = useBoundStore((state) => state.hexMap)
   const boardHexes = useBoundStore((state) => state.boardHexes)
+  const boardPieces = useBoundStore((state) => state.boardPieces)
+  const followLand = useBoundStore((state) => state.isOverlayPiecesFollowLand)
   const markers = useBoundStore(
     (state) => state.hexMap.objectiveMarkers ?? EMPTY_MARKERS,
   )
@@ -73,17 +75,9 @@ export default function ObjectiveMarkerControls({
   )
   const current: ObjectiveMarkerDraft | ObjectiveMarker = marker ?? draft
   const nameIdentity = marker?.uid ?? 'draft'
-  const content =
-    !marker && draft.content.kind === 'number' && !draft.pinNumber
-      ? {
-          kind: 'number' as const,
-          value: getEffectiveObjectiveMarkerNumber(
-            markers,
-            draft.style,
-            draft.content.value,
-          ),
-        }
-      : current.content
+  const content = marker
+    ? current.content
+    : getObjectiveMarkerDraftContent(markers, draft)
   const nameSource = `${nameIdentity}:${current.name ?? ''}`
   const contentSource = `${nameSource}:${content.kind}:${content.value}`
   const contentValue =
@@ -130,14 +124,13 @@ export default function ObjectiveMarkerControls({
       boardHexes,
       mapHexIDs: tableHexIDs,
       markers,
+      boardPieces,
+      followLand,
     })
-    if (placement.status !== 'ok') {
+    if (placement.status === 'blocked') {
       setPlacementErrorState({
         source: nameSource,
-        value:
-          placement.reason === 'overlap'
-            ? 'This marker would overlap another marker.'
-            : 'Every marker hex must remain on a supported map cap.',
+        value: 'Every marker hex must remain on a supported space.',
       })
       return
     }

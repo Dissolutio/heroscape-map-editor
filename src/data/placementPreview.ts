@@ -29,13 +29,14 @@ export function getPlacementPreviewState(
   rotation: number,
   board: PlacementBoard,
   worldPoint?: { x: number; z: number },
+  glyphsFollowLand = true,
 ): PlacementPreviewState {
   const plan = resolvePlacementPlan(piece, pointerHex, rotation, board, {
     deferOffMapCheck: true,
     worldPoint,
   })
   const { resolution } = plan
-  const evaluation = evaluatePlacementPlan(board, plan)
+  const evaluation = evaluatePlacementPlan(board, plan, { glyphsFollowLand })
   let unsupported = false
   if (isPortAddonPieceID(piece.id) && !('blocked' in resolution)) {
     const previewPiece = {
