@@ -13,6 +13,7 @@ import {
   hexUtilsRotateAroundOrigin_000,
 } from '../utils/hex-utils'
 import { genBoardHexID } from '../utils/map-utils'
+import { isPieceSeatedOnFluid } from './hexGrid/pieceCells'
 import { getPieceEdgeAnchor } from './hexGrid/pieceFeatures'
 import {
   getPieceSupport,
@@ -33,6 +34,8 @@ import {
    castle bases are not land.
  - A land tile saved at altitude `a` fills hex level `a + 1`, so a piece saved
    at `a` looks for land at its own first level, `a + 1`.
+ - A road wall seated on fluid is saved at the fluid's own level, and holds
+   onto land level with that fluid: level `a`, not `a + 1`.
 
  These rules feed only the derived amber set. Strict placement still accepts
  these pieces anywhere (see getPieceSupport), so keep them out of addPiece.
@@ -181,13 +184,19 @@ export function getAttachedPieceSupport(
   }
 
   if (inventoryID === Pieces.roadWall) {
+    const isSeatedOnFluid = isPieceSeatedOnFluid(
+      candidate,
+      board.boardHexes,
+      board.boardPieces,
+    )
+    const interlockLevel = isSeatedOnFluid ? altitude : altitude + 1
     const hexes = ROAD_WALL_INTERLOCK_OFFSETS.map((offset) =>
       at(
         hexUtilsAdd(
           pieceCoords,
           hexUtilsRotateAroundOrigin_000(offset, candidate.rotation % 6),
         ),
-        altitude + 1,
+        interlockLevel,
       ),
     ).filter((hex) => !isHeldAt(hex))
     return hexes.length === 0

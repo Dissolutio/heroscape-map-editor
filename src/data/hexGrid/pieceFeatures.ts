@@ -190,7 +190,10 @@ export type PieceCellDeclaration =
   | {
       fills: 'blocked-hexes'
       footprint: BlockedHexFootprint
-      /** Hexes that seat the piece half a level lower when they are fluid. */
+      /**
+       * Hexes that seat the piece half a level lower when they are fluid. It
+       * then interlocks with land level with that fluid (see overHeldLand).
+       */
       seatsHalfLevelOnFluid?: readonly HexCellId[]
       /**
        * Two of this piece conflict when they block the same cell, except when
@@ -212,7 +215,12 @@ export type BlockedLevels = {
   from: number
   to: number
   fluidFits?: true
-  supportContact?: true
+  /**
+   * The hex holds the land the piece interlocks with, just below `from`. When
+   * the piece is seated on fluid (`seatsHalfLevelOnFluid`) that land is level
+   * with the fluid, so the range starts a whole level lower, not half.
+   */
+  overHeldLand?: true
 }
 
 /** Blocked hexes at rotation 0, relative to the piece's saved coordinates. */
@@ -275,7 +283,7 @@ function longAddonFootprint(pieceID: string): CellFootprint {
 }
 
 /**
- * The attached pieces' blocked hexes (owner's template maps, 2026-12-13; see
+ * The attached pieces' blocked hexes (owner's template maps, 2026-12-16; see
  * src/__tests__/fixtures/physical-templates). O is the saved hex, at
  * rotation 0, where the piece faces east.
  */
@@ -290,13 +298,16 @@ const ropeLadderBlocks: BlockedHexFootprint = {
   'hex:1,0,-1': { from: -4, to: 2, fluidFits: true },
 }
 const battlementBlocks: BlockedHexFootprint = {
-  'hex:0,0,0': { from: 1, to: 5, fluidFits: true },
+  // No fluid fits under it.
+  'hex:0,0,0': { from: 1, to: 6 },
   // Over the land it holds (level 1).
-  'hex:1,0,-1': { from: 2, to: 5 },
+  'hex:1,0,-1': { from: 2, to: 6 },
 }
 /**
  * Road wall: 4 footprint hexes and one past each end (f), and the 5 land
- * hexes it interlocks with (i), which it blocks from one level up.
+ * hexes it interlocks with (i), which it blocks from one level up. Seated on
+ * fluid at its saved altitude `a`, it blocks f at levels a to a + 4, except
+ * fluid at a, and i at levels a + 1 to a + 4, above land at level a.
  *
  *    f   O   f   f   f   f
  *      i   i   i   i   i
@@ -311,7 +322,7 @@ const roadWallBlocks: BlockedHexFootprint = {
   ...Object.fromEntries(
     [-1, 0, 1, 2, 3].map((q) => [
       hexCellId({ q, r: 1, s: -q - 1 }),
-      { from: 2, to: 4, supportContact: true } as const,
+      { from: 2, to: 4, overHeldLand: true } as const,
     ]),
   ),
 }
