@@ -15,10 +15,12 @@ import {
   getCodeForVSPersonalTile,
   getHexoscapeLaurRotation,
   getHexoscapeRopeLadderAltitude,
+  processVirtualScapeArrayBuffer,
   readVirtualscapeMapFile,
 } from '../data/readVirtualscapeMapFile'
 import { mapTableHexes } from '../data/fitMapToPieces'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
+import { writeVirtualscapeMap } from '../data/writeVirtualscapeMapFile'
 import { getVoidMatHexes } from '../data/voidMat'
 import { isLaurAddonSupported } from '../data/laurAddonSupport'
 import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
@@ -467,6 +469,54 @@ describe('Virtualscape binary import', () => {
     expect(virtualscapeNamedPieceCodes['core.sand_24']).toBe(Pieces.sand24)
     expect(virtualscapeNamedPieceNames[Pieces.sand24]).toBe('core.sand_24')
     expect(virtualscapePieceCodesByID[Pieces.water1]).toBe('4001')
+  })
+
+  it('keeps Laur walls mounted on both fitted pillar variants from VirtualScape', async () => {
+    const loaded = await importVirtualscapeFixture(
+      'virtualscape-fitted-laur-pillars.hsc',
+    )
+    expect(loaded.droppedPieces).toEqual([])
+    for (const [inventoryID, x, rotation] of [
+      [Pieces.laurWallSquarePillar, 8, 4],
+      [Pieces.laurWallTrianglePillar, 16, 1.5],
+    ] as const) {
+      const attachment = {
+        pieceCoords: hexUtilsOddRToCube(x, 6),
+        altitude: 1,
+        rotation,
+      }
+      expect(loaded.boardPieces).toContainEqual(
+        expect.objectContaining({
+          ...attachment,
+          inventoryID,
+        }),
+      )
+      expect(loaded.boardPieces).toContainEqual(
+        expect.objectContaining({
+          ...attachment,
+          inventoryID: Pieces.laurWallRuin1,
+        }),
+      )
+    }
+    expect(getUnsupportedPieceUIDs(loaded)).toEqual([])
+
+    // Hexoscape already writes the equivalent separate pillar and base records.
+    const { buffer, skipped } = writeVirtualscapeMap(
+      loaded.hexMap,
+      loaded.boardPieces,
+    )
+    expect(skipped).toEqual([])
+    const map = processVirtualScapeArrayBuffer(buffer)
+    const reloaded = buildupVSFileMap(map.tiles, map.name)
+    expect(reloaded.droppedPieces).toEqual([])
+    expect(getUnsupportedPieceUIDs(reloaded)).toEqual([])
+    const poses = (pieces: typeof loaded.boardPieces) =>
+      pieces
+        .map(({ inventoryID, pieceCoords, altitude, rotation }) =>
+          JSON.stringify([inventoryID, pieceCoords, altitude, rotation]),
+        )
+        .sort()
+    expect(poses(reloaded.boardPieces)).toEqual(poses(loaded.boardPieces))
   })
 
   it('converts Laur tile rotations to Hexoscape port orientations', () => {
