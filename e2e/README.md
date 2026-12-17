@@ -18,6 +18,7 @@ itself (or reuses one already on port 5173).
 
 `sets-to-build-map.spec.ts` loads the standard fixture map and verifies the
 catalog dialog, its set recommendations, and the Map Inventory separation.
+`void-mat-level-0.spec.ts` covers a Void Mat with tiles at viewing level 0, selects it by its origin hex and by a half-hex, and checks that rotating it leaves the level on 0.
 `road-wall-on-fluid.spec.ts` places fluid and grass-seated road walls through
 the UI, checks their saved levels in the snapshot, and selects the fluid-seated
 wall through its rendered-model click target.

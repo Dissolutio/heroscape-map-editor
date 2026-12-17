@@ -1,3 +1,4 @@
+import { voidMatPoint } from '../world/models/voidMatGeometry'
 import type { CameraControls } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
@@ -625,6 +626,22 @@ function TestBridgeInner() {
         const center = bounds.getCenter(new Vector3())
         // the deck's top surface, where a click lands on it from above
         return project(center.x, bounds.max.y, center.z)
+      },
+      screenPosOfVoidMatHalfHex: (uid) => {
+        const bp = useBoundStore
+          .getState()
+          .boardPieces.find((piece) => piece.uid === uid)
+        if (!bp || bp.inventoryID !== Pieces.voidMat) return null
+        // Template (1, -1) is the middle of an outline edge: a half hex, and
+        // nudged toward the mat so the point sits well inside the outline.
+        const [dx, dz] = voidMatPoint(1, -0.7)
+        const angle = (bp.rotation * -Math.PI) / 3
+        const origin = getBoardHex3DCoords({ ...bp.pieceCoords, altitude: 0 })
+        return project(
+          origin.x + dx * Math.cos(angle) + dz * Math.sin(angle),
+          0,
+          origin.z - dx * Math.sin(angle) + dz * Math.cos(angle),
+        )
       },
       screenPosOfPiece: (uid) => {
         const { boardPieces, boardHexes } = useBoundStore.getState()
