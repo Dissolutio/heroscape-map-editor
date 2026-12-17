@@ -22,6 +22,7 @@ import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacem
 import {
   type ObjectiveMarker,
   getEffectiveObjectiveMarkerNumber,
+  getObjectiveMarkerDraftContent,
   getNextObjectiveMarkerNumber,
   getObjectiveMarkerContentError,
   getObjectiveMarkerFootprint,
@@ -214,6 +215,28 @@ describe('objective marker data', () => {
         42,
       ),
     ).toBe(42)
+  })
+
+  it('previews the picked number even when that number is already on the map', () => {
+    const draft = {
+      size: 1 as const,
+      style: 'black' as const,
+      content: { kind: 'number' as const, value: 1 },
+      name: undefined,
+      pinNumber: false,
+      pickedNumberOnce: true,
+    }
+    const markers = [
+      marker('picked-one', 0),
+      marker('existing-two', 1, 0, {
+        content: { kind: 'number', value: 2 },
+      }),
+    ]
+
+    expect(getObjectiveMarkerDraftContent(markers, draft)).toEqual({
+      kind: 'number',
+      value: 1,
+    })
   })
 
   it('trims and caps optional marker names', () => {

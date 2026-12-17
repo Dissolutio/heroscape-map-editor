@@ -103,6 +103,53 @@ describe('glyphs, markers and start zones follow land', () => {
     expect(findPiece(Pieces.startZone2, beside).altitude).toBe(0)
   })
 
+  it('does not float overlays toward land placed above a gap', () => {
+    paint(Pieces.grass1, at, 0)
+    paint(Pieces.grass1, beside, 0)
+    paint(Pieces.grass1, { q: 4, r: 2, s: -6 }, 0)
+    paint(Pieces.glyphPower, at, 1)
+    paint(Pieces.startZone1, { q: 4, r: 2, s: -6 }, 0)
+    const markerUID = store.getState().addObjectiveMarker({
+      anchor: { ...beside, altitude: 1 },
+      size: 1,
+      rotation: 0,
+      style: 'black',
+      content: { kind: 'number', value: 1 },
+    })
+    if (!markerUID) throw new Error('Expected the marker to be added')
+
+    paint(Pieces.grass1, at, 3)
+    paint(Pieces.grass1, beside, 3)
+    paint(Pieces.grass1, { q: 4, r: 2, s: -6 }, 2)
+
+    expect(findPiece(Pieces.glyphPower, at).altitude).toBe(1)
+    expect(findPiece(Pieces.startZone1, { q: 4, r: 2, s: -6 }).altitude).toBe(0)
+    expect(
+      store
+        .getState()
+        .hexMap.objectiveMarkers?.find((marker) => marker.uid === markerUID)
+        ?.anchor.altitude,
+    ).toBe(1)
+  })
+
+  it('floats when a multi-hex tile or a dragged tile fills the overlay spot', () => {
+    paint(Pieces.grass1, at, 0)
+    paint(Pieces.glyphPower, at, 1)
+    paint(Pieces.grass2, at, 1)
+    expect(findPiece(Pieces.glyphPower, at).altitude).toBe(2)
+
+    const dragAt = { q: 0, r: 4, s: -4 }
+    paint(Pieces.grass1, dragAt, 0)
+    paint(Pieces.startZone1, dragAt, 1)
+    const movedLand = paint(Pieces.grass1, { q: 4, r: 2, s: -6 }, 0)
+    store.getState().movePiece({
+      uid: movedLand.uid,
+      newPieceCoords: dragAt,
+      newAltitude: 1,
+    })
+    expect(findPiece(Pieces.startZone1, dragAt).altitude).toBe(2)
+  })
+
   it('sinks when land moves away and follows a converted fluid surface', () => {
     const land = paint(Pieces.grass1, at, 0)
     paint(Pieces.glyphPower, at, 1)

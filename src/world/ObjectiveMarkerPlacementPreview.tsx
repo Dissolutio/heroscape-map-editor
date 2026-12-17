@@ -4,7 +4,7 @@ import { mapTableHexes } from '../data/fitMapToPieces'
 import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement'
 import {
   OBJECTIVE_MARKER_PEN_MODE,
-  getEffectiveObjectiveMarkerNumber,
+  getObjectiveMarkerDraftContent,
   getObjectiveMarkerFootprint,
 } from '../data/objectiveMarkers'
 import type { ObjectiveMarker } from '../data/objectiveMarkers'
@@ -39,17 +39,7 @@ export default function ObjectiveMarkerPlacementPreview() {
     (state) => state.isObjectiveMarkerNumbersFaceCamera,
   )
   const mapHexIDs = useMemo(() => mapTableHexes(hexMap), [hexMap])
-  const content =
-    draft.content.kind === 'number' && !draft.pinNumber
-      ? {
-          kind: 'number' as const,
-          value: getEffectiveObjectiveMarkerNumber(
-            markers,
-            draft.style,
-            draft.content.value,
-          ),
-        }
-      : draft.content
+  const content = getObjectiveMarkerDraftContent(markers, draft)
 
   const marker =
     dragPreview?.marker ??

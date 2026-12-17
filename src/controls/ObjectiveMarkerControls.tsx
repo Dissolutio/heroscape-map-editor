@@ -17,7 +17,7 @@ import {
   type ObjectiveMarker,
   type ObjectiveMarkerContent,
   type ObjectiveMarkerDraft,
-  getEffectiveObjectiveMarkerNumber,
+  getObjectiveMarkerDraftContent,
   getObjectiveMarkerContentError,
   normalizeObjectiveMarkerName,
 } from '../data/objectiveMarkers'
@@ -75,17 +75,9 @@ export default function ObjectiveMarkerControls({
   )
   const current: ObjectiveMarkerDraft | ObjectiveMarker = marker ?? draft
   const nameIdentity = marker?.uid ?? 'draft'
-  const content =
-    !marker && draft.content.kind === 'number' && !draft.pinNumber
-      ? {
-          kind: 'number' as const,
-          value: getEffectiveObjectiveMarkerNumber(
-            markers,
-            draft.style,
-            draft.content.value,
-          ),
-        }
-      : current.content
+  const content = marker
+    ? current.content
+    : getObjectiveMarkerDraftContent(markers, draft)
   const nameSource = `${nameIdentity}:${current.name ?? ''}`
   const contentSource = `${nameSource}:${content.kind}:${content.value}`
   const contentValue =

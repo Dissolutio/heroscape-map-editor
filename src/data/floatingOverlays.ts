@@ -3,6 +3,7 @@ import type { ObjectiveMarker } from './objectiveMarkers'
 import { getObjectiveMarkerFootprint } from './objectiveMarkers'
 import { isGlyphBoardPiece, isStartZoneBoardPiece } from './startZoneVisibility'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
+import { genBoardHexID } from '../utils/map-utils'
 
 type FloatingOverlays = {
   boardPieces: BoardPieces
@@ -23,6 +24,18 @@ function landSurfaceAltitudes(boardHexes: BoardHexes) {
     }
   }
   return surfaces
+}
+
+function spotWasFilled(
+  previousBoardHexes: BoardHexes,
+  boardHexes: BoardHexes,
+  coords: { q: number; r: number; s: number },
+  altitude: number,
+) {
+  const hexID = genBoardHexID({ ...coords, altitude })
+  const previous = previousBoardHexes[hexID]
+  const current = boardHexes[hexID]
+  return current?.isCap === false && previous?.isCap !== false
 }
 
 export function floatOverlaysWithChangedLand({
@@ -54,7 +67,16 @@ export function floatOverlaysWithChangedLand({
     ) {
       continue
     }
-    const altitude = surfaces.get(columnKey(piece.pieceCoords)) ?? 0
+    const currentColumn = columnKey(piece.pieceCoords)
+    const surfaceAltitude = surfaces.get(currentColumn) ?? 0
+    const wasDisplaced = spotWasFilled(
+      previousBoardHexes,
+      boardHexes,
+      piece.pieceCoords,
+      piece.altitude,
+    )
+    if (surfaceAltitude > piece.altitude && !wasDisplaced) continue
+    const altitude = surfaceAltitude
     if (altitude === piece.altitude) continue
     if (nextBoardPieces === boardPieces) nextBoardPieces = [...boardPieces]
     nextBoardPieces[index] = { ...piece, altitude }
@@ -67,9 +89,18 @@ export function floatOverlaysWithChangedLand({
       if (!footprint.some((hex) => changedColumns.has(columnKey(hex)))) {
         continue
       }
+      const wasDisplaced = footprint.some((hex) =>
+        spotWasFilled(
+          previousBoardHexes,
+          boardHexes,
+          hex,
+          marker.anchor.altitude,
+        ),
+      )
       const altitude = Math.max(
         ...footprint.map((hex) => surfaces.get(columnKey(hex)) ?? 0),
       )
+      if (altitude > marker.anchor.altitude && !wasDisplaced) continue
       if (altitude === marker.anchor.altitude) continue
       if (!nextObjectiveMarkers) {
         nextObjectiveMarkers = [...objectiveMarkers]
