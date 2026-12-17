@@ -154,6 +154,17 @@ export function isBlockedHexesPieceID(inventoryID: string | undefined) {
   )
 }
 
+/**
+ * Blocked-hexes pieces that also own their hex like an obstacle (the Laur
+ * palms and underbrush). Unlike an attached piece they keep every default
+ * conflict: with glyphs, walls and other obstacles.
+ */
+function ownsItsHex(inventoryID: string | undefined) {
+  const declaration =
+    inventoryID === undefined ? undefined : pieceCellDeclarations[inventoryID]
+  return declaration?.fills === 'blocked-hexes' && declaration.ownsHex === true
+}
+
 /** Shown for a piece that getIsBelowTable reports. */
 export const HANGS_INTO_TABLE_MESSAGE = 'Hangs into the table'
 
@@ -516,7 +527,7 @@ export function findCenterCellConflicts({
         pieceByUID.get(hex.boardPieceUID)?.inventoryID ?? hex.inventoryID
       if (
         hasCellFootprint(inventoryID) ||
-        isBlockedHexesPieceID(inventoryID) ||
+        (isBlockedHexesPieceID(inventoryID) && !ownsItsHex(inventoryID)) ||
         isHexCenterPieceID(inventoryID)
       ) {
         continue
@@ -1123,6 +1134,7 @@ export function findCellConflicts(
         ship.uid !== uid &&
         !(
           isBlockedHexesPieceID(piece.inventoryID) &&
+          !ownsItsHex(piece.inventoryID) &&
           isHexCenterPieceID(ship.piece.inventoryID)
         ) &&
         (glyphsFollowLand || !isGlyphPieceID(ship.piece.inventoryID)) &&
