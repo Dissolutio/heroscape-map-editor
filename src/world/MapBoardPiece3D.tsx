@@ -82,6 +82,7 @@ import {
   VoidPylon,
 } from './models/VoidAndPylons'
 import JungleBrush from './models/TicallaBrush'
+import { hasSuperfrogJungleModel } from './models/SuperfrogJungle'
 import TicallaPalm from './models/TicallaPalm'
 import {
   getLadderBattlementOptions,
@@ -696,7 +697,12 @@ const MapBoardPiece3DModel = ({
     const palmOptions = getOptionsForPalmHeight(inventoryID)
     return (
       <group
-        scale={[1, palmOptions.scaleY, 1]}
+        // superfrog's palms are modelled per piece height, not stretched
+        scale={[
+          1,
+          hasSuperfrogJungleModel(inventoryID) ? 1 : palmOptions.scaleY,
+          1,
+        ]}
         position={[x, yBaseCap, z]}
         rotation={[0, pieceRotation, 0]}
       >
