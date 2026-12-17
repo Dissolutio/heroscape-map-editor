@@ -386,10 +386,11 @@ export function getHexoscapeLaurRotation(
   ) {
     return (4 + virtualscapeRotation / 2) % 6
   }
-  if (
-    inventoryID === Pieces.laurWallLong ||
-    inventoryID === Pieces.laurWallArch
-  ) {
+  if (inventoryID === Pieces.laurWallLong) {
+    // The named long wall turns in 60° steps and connects two vertex ports.
+    return (rotation + 5.5) % 6
+  }
+  if (inventoryID === Pieces.laurWallArch) {
     return (5.5 + virtualscapeRotation / 2) % 6
   }
   if (inventoryID === Pieces.fortifiedWall) {
@@ -425,10 +426,12 @@ export function getVirtualscapeLaurRotation(
   ) {
     return ((((rotation - 4) * 2) % 12) + 12) % 12
   }
-  if (
-    inventoryID === Pieces.laurWallLong ||
-    inventoryID === Pieces.laurWallArch
-  ) {
+  if (inventoryID === Pieces.laurWallLong) {
+    // Older imports stored odd VirtualScape rotations as whole Hexoscape steps.
+    if (Number.isInteger(rotation)) return (2 * rotation + 1) % 6
+    return (rotation + 0.5) % 6
+  }
+  if (inventoryID === Pieces.laurWallArch) {
     return ((((rotation - 5.5) * 2) % 12) + 12) % 12
   }
   if (inventoryID === Pieces.fortifiedWall) {
