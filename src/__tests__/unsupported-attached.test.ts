@@ -100,6 +100,22 @@ function reasonOf(pieces: BoardPiece[], uid: string) {
   return support.supported ? undefined : support.reason
 }
 
+/** RoadWall_Template_Map.json: each land tile, and the road wall it holds. */
+const ROAD_WALL_HELD_BY: Record<string, string> = {
+  // The wall on the table
+  'ucSUOET-5Z': 'dyH8bL0juZ',
+  SmNcCBlDLz: 'dyH8bL0juZ',
+  '7CDtLl1e5R': 'dyH8bL0juZ',
+  jmKfKXQcUw: 'dyH8bL0juZ',
+  'n_I5CC-pLW': 'dyH8bL0juZ',
+  // The wall on fluid
+  m9woW0Uvp4: '0GjO3g16Y7',
+  a69zprwGSO: '0GjO3g16Y7',
+  YHd_KOFML4: '0GjO3g16Y7',
+  TUHifExiv2: '0GjO3g16Y7',
+  Gud6k7nEz9: '0GjO3g16Y7',
+}
+
 describe('owner template maps', () => {
   const template = (file: string) => {
     const map = JSON.parse(
@@ -124,14 +140,15 @@ describe('owner template maps', () => {
 
   it.each([
     // file, attached pieces, the land that holds them
-    ['Rope_Ladder_Template.json', 2, ['sY6HYOSRZD']],
+    ['Rope_Ladder_Template.json', 3, ['sY6HYOSRZD', '3pqopWatrD']],
     ['Battlement_Template_Map.json', 2, ['m4X3n40oAF']],
-    ['Ladder_Template_Map.json', 2, ['Re1M4kZdYE']],
     [
-      'RoadWall_Template_Map.json',
-      1,
-      ['ucSUOET-5Z', 'SmNcCBlDLz', '7CDtLl1e5R', 'jmKfKXQcUw', 'n_I5CC-pLW'],
+      'Ladder_Template_Map.json',
+      3,
+      // The last two rest on the first, so they would go amber without it.
+      ['Re1M4kZdYE', 'Oni8fTWY_9', '0P8OJHwPgN', 'nnIjxqNDBz'],
     ],
+    ['RoadWall_Template_Map.json', 2, Object.keys(ROAD_WALL_HELD_BY)],
   ])('%s: held as built, amber without its land', (file, count, landUIDs) => {
     const { hexMap: map, pieces, attached } = template(file)
     expect(attached).toHaveLength(count)
@@ -142,16 +159,14 @@ describe('owner template maps', () => {
     expect(amberOf(removed, map)).toEqual(attached)
   })
 
-  it('RoadWall_Template_Map.json: each of the 5 land tiles is needed', () => {
-    const {
-      hexMap: map,
-      pieces,
-      attached,
-    } = template('RoadWall_Template_Map.json')
+  it('RoadWall_Template_Map.json: each of the 5 land tiles of each wall is needed', () => {
+    const { hexMap: map, pieces } = template('RoadWall_Template_Map.json')
     const land = pieces.filter(({ inventoryID }) => inventoryID === 'g1')
-    expect(land).toHaveLength(5)
+    expect(land).toHaveLength(10)
     for (const { uid } of land) {
-      expect(amberOf(without(pieces, uid), map)).toEqual(attached)
+      expect(amberOf(without(pieces, uid), map)).toEqual([
+        ROAD_WALL_HELD_BY[uid],
+      ])
     }
   })
 

@@ -8,7 +8,8 @@ import {
 import { piecesSoFar } from '../data/pieces'
 import { getPlacementPreviewState } from '../data/placementPreview'
 import { resolvePlacement } from '../data/placement'
-import type { BoardPieces, CubeCoordinate } from '../types'
+import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
+import type { BoardPiece, BoardPieces, CubeCoordinate } from '../types'
 import { Pieces } from '../types'
 import { hexUtilsAdd, hexUtilsRotateAroundOrigin_000 } from '../utils/hex-utils'
 import { getRoadWallClickedHexCoords } from '../utils/map-utils'
@@ -74,26 +75,20 @@ function blockedConflicts(board: Board, wall: BoardPieces[number]) {
 }
 
 describe('road wall seating on fluid', () => {
-  it('places a fluid-seated wall at level 2, supported by level-2 land', () => {
+  it('places a fluid-seated wall at level 2, supported by level-1 land beside it', () => {
     const table = makeTable()
     const clickedCoords = table.center
     const clickedHex = hexAt(table, clickedCoords, 0)
     if (!clickedHex) throw new Error('Expected the table hex under the pointer')
     const wallCoords = getRoadWallClickedHexCoords(clickedHex, 0)
     const fluidCoords = wallFootprint(wallCoords)
-    const waterCoords = new Map(
-      [...fluidCoords, clickedCoords].map((coords) => [
-        `${coords.q},${coords.r},${coords.s}`,
-        coords,
-      ]),
-    ).values()
-    let board = addWaterFootprint(table, [...waterCoords])
+    let board = addWaterFootprint(table, fluidCoords)
     for (const coords of wallInterlocks(wallCoords)) {
-      board = add(board, Pieces.grass1, coords, 1, true)
+      board = add(board, Pieces.grass1, coords, 0)
     }
 
     const pointerHex = hexAt(board, clickedCoords, 1)
-    if (!pointerHex) throw new Error('Expected the water cap under the pointer')
+    if (!pointerHex) throw new Error('Expected the land cap under the pointer')
     const preview = getPlacementPreviewState(
       piecesSoFar[Pieces.roadWall],
       pointerHex,
@@ -142,6 +137,103 @@ describe('road wall seating on fluid', () => {
     expect(
       footprintCells.every(({ bottom, top }) => bottom === 0.5 && top === 4.5),
     ).toBe(true)
+  })
+
+  describe.each([0, 1, 2, 3, 4, 5])('rotation %i', (rotation) => {
+    // Seated at two heights: on fluid at level 1, and on fluid at level 4.
+    it.each([1, 4])('on fluid at level %i: support and exact cells', (a) => {
+      const { center } = makeTable()
+      const tile = (
+        uid: string,
+        inventoryID: string,
+        level: number,
+        pieceCoords: CubeCoordinate,
+      ): BoardPiece => ({
+        uid,
+        inventoryID,
+        altitude: level - 1,
+        rotation: 0,
+        pieceCoords,
+      })
+      const wall = { ...wallCandidate(center, a), rotation }
+      const footprint = wallFootprint(center, rotation)
+      const interlocks = wallInterlocks(center, rotation)
+      const ends = [-1, 4].map((q) =>
+        hexUtilsAdd(
+          center,
+          hexUtilsRotateAroundOrigin_000({ q, r: 0, s: -q }, rotation),
+        ),
+      )
+      const water = footprint.map((at, i) => tile(`w${i}`, 'w1', a, at))
+      const grassAt = (level: number) =>
+        interlocks.map((at, i) => tile(`g${i}`, 'g1', level, at))
+      const supportWith = (land: BoardPiece[]) =>
+        getAttachedPieceSupport(
+          rebuildBoardStateFromPieces([...water, ...land, wall]),
+          wall,
+        )
+
+      expect(supportWith(grassAt(a))).toEqual({ supported: true })
+      const expectMissing = (land: BoardPiece[], hexes: CubeCoordinate[]) =>
+        expect(supportWith(land)).toEqual({
+          supported: false,
+          reason: {
+            code: 'missingRoadWallInterlocks',
+            inventoryID: Pieces.roadWall,
+            hexes: hexes.map(({ q, r, s }) => ({
+              q: q + 0,
+              r: r + 0,
+              s: s + 0,
+              altitude: a,
+            })),
+          },
+        })
+      expectMissing(grassAt(a + 1), interlocks)
+      for (const [i, at] of interlocks.entries()) {
+        expectMissing(
+          grassAt(a).filter(({ uid }) => uid !== `g${i}`),
+          [at],
+        )
+      }
+
+      /** The levels at which the tile and the seated wall conflict. */
+      const blocked = (
+        inventoryID: string,
+        at: CubeCoordinate,
+        seat = water,
+        from = 1,
+      ) =>
+        Array.from({ length: a + 7 - from }, (_, i) => from + i).filter(
+          (level) => {
+            const other = tile('tile', inventoryID, level, at)
+            const red = [
+              rebuildBoardStateFromPieces([...seat, wall, other]),
+              rebuildBoardStateFromPieces([...seat, other, wall]),
+            ].map(({ conflictedPieceUIDs }) =>
+              conflictedPieceUIDs.includes('wall'),
+            )
+            expect(red[0]).toBe(red[1])
+            return red[0]
+          },
+        )
+      const levels = (from: number) =>
+        Array.from({ length: a + 5 - from }, (_, i) => from + i)
+      for (const at of ends) {
+        expect(blocked('lf1', at)).toEqual(levels(a))
+        expect(blocked('w1', at)).toEqual(levels(a + 1))
+      }
+      for (const [i, at] of footprint.entries()) {
+        // The tile takes this seat hex; fluid in the others still seats it.
+        const seat = water.filter(({ uid }) => uid !== `w${i}`)
+        expect(blocked('w1', at, seat)).toEqual(levels(a + 1))
+        // A solid at level `a` here would mean it is not seated on fluid.
+        expect(blocked('lf1', at, seat, a + 1)).toEqual(levels(a + 1))
+      }
+      for (const at of interlocks) {
+        expect(blocked('lf1', at)).toEqual(levels(a + 1))
+        expect(blocked('w1', at)).toEqual(levels(a + 1))
+      }
+    })
   })
 
   it('keeps a road wall over grass at its normal whole-level height', () => {
@@ -195,6 +287,30 @@ describe('road wall seating on fluid', () => {
     expect(
       isPieceSeatedOnFluid(wall, mixed.boardHexes, mixed.boardPieces),
     ).toBe(false)
+  })
+
+  it('on double-stacked fluid, the land level with its bottom is not red', () => {
+    const { center } = makeTable()
+    const tiles = (id: string, hexes: CubeCoordinate[]) =>
+      hexes.flatMap((pieceCoords, i) =>
+        [0, 1].map((altitude) => ({
+          uid: `${id}-${i}-${altitude}`,
+          inventoryID: id,
+          altitude,
+          rotation: 0,
+          pieceCoords,
+        })),
+      )
+    const wall = wallCandidate(center, 1.5)
+    const board = rebuildBoardStateFromPieces([
+      ...tiles('w1', wallFootprint(center)),
+      ...tiles('g1', wallInterlocks(center)),
+      wall,
+    ])
+    expect(
+      isPieceSeatedOnFluid(wall, board.boardHexes, board.boardPieces),
+    ).toBe(true)
+    expect(board.conflictedPieceUIDs).toEqual([])
   })
 
   it('flags a wall saved one level too low over water as a conflict', () => {

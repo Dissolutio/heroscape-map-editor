@@ -194,12 +194,14 @@ The source is the owner's template maps in
   saved hex at rotation 0, to `{ from, to }`. Level 1 is the piece's first
   level; 0 and below are under it (the rope ladder starts at -4).
 - **Half-level bottom.** `fluidFits: true` raises the bottom of that range half
-  a level. Battlements and rope ladders use it so one fluid tile fits at the
-  bottom while a solid or a second fluid does not. Road walls instead declare
+  a level. Rope ladders use it so one fluid tile fits at the bottom while a
+  solid or a second fluid does not. No fluid fits under a battlement. Road walls
+  instead declare
   `seatsHalfLevelOnFluid`: when their four seat hexes contain fluid and
   otherwise only fluid or empty space, their saved level stays rounded up and
-  every blocked cell shifts down half a level. Their interlock cells separately
-  allow the intended support land contact. This declaration is reusable by
+  every blocked cell shifts down half a level. Their interlock cells declare
+  `overHeldLand`, so those start a whole level lower, right above the land level
+  with the fluid that the wall then holds. This declaration is reusable by
   future pieces with the same seating rule. All other pairs still compare
   whole levels.
 - **`stackRise`** (ladder: 2). Two of the piece conflict unless they share hex

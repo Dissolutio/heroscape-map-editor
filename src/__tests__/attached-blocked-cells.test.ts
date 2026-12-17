@@ -2,9 +2,10 @@
  * ATTACHED PIECES: BLOCKED CELLS (`blocked-hexes` in data/hexGrid/pieceFeatures.ts)
  *
  * Which hexes and levels a ladder, rope ladder, battlement and road wall
- * block, from the owner's physical rules of 2026-12-13. The oracle is
+ * block, from the owner's physical rules of 2026-12-16. The oracle is
  * fixtures/physical-templates: grass is the land the piece holds onto, water
- * is fluid that fits, and every lava field is a cell the piece blocks.
+ * is fluid that fits, and every lava field is a cell the piece blocks. The
+ * second road wall stands on fluid (see road-wall-fluid-seating.test.ts).
  *
  * Levels here are hex levels: level N is a tile saved at altitude N - 1.
  * Support (the amber flag) is unsupported-attached.test.ts.
@@ -22,6 +23,7 @@ import {
 import { evaluatePlacement } from '../data/placement'
 import { piecesSoFar } from '../data/pieces'
 import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
+import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import type { BoardPiece, CubeCoordinate, HexMap } from '../types'
 import { Pieces } from '../types'
 import { HEX_DIRECTIONS, hexUtilsAdd } from '../utils/hex-utils'
@@ -92,27 +94,39 @@ describe('owner template maps', () => {
     const of = (...ids: string[]) =>
       board.boardPieces.filter(({ inventoryID }) => ids.includes(inventoryID))
     return {
+      hexMap,
       pieces: board.boardPieces,
       attached: board.boardPieces.filter(({ inventoryID }) =>
         isAttachedPieceID(inventoryID),
       ),
       lava: of('lf1'),
       fits: of('g1', 'g2', 'w1'),
+      water: of('w1'),
     }
   }
   const name = ({ uid, inventoryID, altitude, pieceCoords }: BoardPiece) =>
     `${inventoryID} ${uid} at ${pieceCoords.q},${pieceCoords.r} level ${altitude + 1}`
 
   describe.each([
-    // file, attached pieces, lava fields, grass and water tiles
-    ['Ladder_Template_Map.json', 2, 5, 7],
-    ['Rope_Ladder_Template.json', 2, 15, 8],
-    ['Battlement_Template_Map.json', 2, 14, 3],
-    ['RoadWall_Template_Map.json', 1, 39, 5],
-  ])('%s', (file, attachedCount, lavaCount, fitCount) => {
-    const { pieces, attached, lava, fits } = load(file)
+    // file, attached pieces, lava fields, grass and water tiles, the attached
+    // pieces red against the table by design, and the ones no lava field is in
+    // the way of
+    ['Ladder_Template_Map.json', 3, 5, 9, [], ['Ovam9150jC']],
+    // One is hooked at level 1, so it hangs into the table.
+    ['Rope_Ladder_Template.json', 3, 8, 23, ['hmOHA6eisl'], []],
+    ['Battlement_Template_Map.json', 2, 17, 1, [], []],
+    ['RoadWall_Template_Map.json', 2, 85, 14, [], []],
+  ])('%s', (file, attachedCount, lavaCount, fitCount, intoTable, clear) => {
+    const { hexMap, pieces, attached, lava, fits, water } = load(file)
+    /** Whether an attached piece, on the fluid that seats it, blocks `tile`. */
     const isBlocked = (tile: BoardPiece) =>
-      attached.some((piece) => isPair(piece, tile))
+      attached.some((piece) => {
+        const seat = water.filter(({ uid }) => uid !== tile.uid)
+        const red = redOf(...seat, piece, tile)
+        // The saved order does not matter.
+        expect(redOf(...seat, tile, piece)).toEqual(red)
+        return red.includes(tile.uid)
+      })
 
     it('is fully covered by this test', () => {
       expect([attached.length, lava.length, fits.length]).toEqual([
@@ -131,17 +145,26 @@ describe('owner template maps', () => {
       expect(fits.filter(isBlocked).map(name)).toEqual([])
     })
 
-    it('the attached pieces conflict with nothing without the lava', () => {
-      expect(redOf(...fits, ...attached)).toEqual([])
+    it('without the lava, only a rope ladder hanging into the table is red', () => {
+      expect(redOf(...fits, ...attached)).toEqual(intoTable)
+      expect(attached.filter(getIsBelowTable).map(({ uid }) => uid)).toEqual(
+        intoTable,
+      )
     })
 
-    it('the whole map: every attached piece and lava field is red', () => {
+    it('without the lava, no piece is amber', () => {
+      const board = buildupJsonFileMap([...fits, ...attached], hexMap)
+      expect(board.boardPieces).toHaveLength(fits.length + attached.length)
+      expect(getUnsupportedPieceUIDs(board)).toEqual([])
+    })
+
+    it('the whole map: every lava field and attached piece in its way is red', () => {
       const red = redOf(...pieces)
       expect(
         [...attached, ...lava]
           .filter(({ uid }) => !red.includes(uid))
-          .map(name),
-      ).toEqual([])
+          .map(({ uid }) => uid),
+      ).toEqual(clear)
     })
   })
 })
@@ -185,8 +208,8 @@ const CASES: {
     level: 1,
     higher: 4,
     blocks: [
-      [[], 0, 4, true],
-      [[E], 1, 4, false],
+      [[], 0, 5, false],
+      [[E], 1, 5, false],
     ],
     free: [[SE], [W], [E, E]],
   },
@@ -234,12 +257,23 @@ describe.each(CASES)('$id', ({ id, level, higher, blocks, free }) => {
 it('a second fluid on the one that fits reaches the bottom of the piece', () => {
   const low = saved('low', 'w1', 0)
   const second = saved('second', 'w1', 1) // a half level up: hex 1.5
-  const battlement = saved('battlement', Pieces.battlement, 0)
-  expect(redOf(low, battlement)).toEqual([])
-  expect(redOf(low, second, battlement)).toEqual(['battlement', 'second'])
+  // Hooked at level 6, hanging in C down to level 1.
+  const rope = saved('rope', Pieces.ropeLadder, 5, walk(0, W))
+  expect(redOf(low, rope)).toEqual([])
+  expect(redOf(low, second, rope)).toEqual(['rope', 'second'])
   // Held by fluid: two fluids fill one level, so both fit under the top.
   const held = saved('held', Pieces.battlement, 0, walk(0, W), 0)
   expect(redOf(low, second, held)).toEqual([])
+})
+
+it.each(ROTATIONS)('rotation %i: no fluid fits under a battlement', (r) => {
+  for (const level of [1, 4]) {
+    const battlement = saved('battlement', Pieces.battlement, level - 1, C, r)
+    const water = (at: CubeCoordinate) => saved('water', 'w1', level - 1, at)
+    expect(redOf(battlement, water(C))).toEqual(['battlement', 'water'])
+    // Fluid is land: beside it, at the level it holds onto, it is not blocked.
+    expect(redOf(battlement, water(walk(r, E)))).toEqual([])
+  }
 })
 
 describe('rope ladder and the table', () => {
