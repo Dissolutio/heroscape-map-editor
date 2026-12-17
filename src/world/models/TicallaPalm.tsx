@@ -5,6 +5,7 @@ import { HexTerrain, PiecePrefixes, Pieces } from '../../types'
 import { hexTerrainColor } from '../maphex/hexColors'
 import PalmFrondCanopy, { PalmTrunkMaterial } from './PalmFrondCanopy'
 import { basicModelMaterial } from './materials'
+import SuperfrogJungle, { hasSuperfrogJungleModel } from './SuperfrogJungle'
 import { useDisposableGLTF } from './useDisposableGLTF'
 
 export default function TicallaPalm({
@@ -32,6 +33,21 @@ export default function TicallaPalm({
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const isSelected = selectedPieceIDs.includes(pid)
   const isHighlighted = hoveredPieceID === pid || isSelected
+  if (hasSuperfrogJungleModel(inventoryID)) {
+    return (
+      <group
+        onPointerUp={(e) => onPointerUp(e)}
+        onPointerEnter={(e) => onPointerEnterPID(e, pid)}
+        onPointerOut={(e) => onPointerOut(e)}
+      >
+        <SuperfrogJungle
+          pieceID={inventoryID}
+          uid={pid}
+          isHighlighted={isHighlighted}
+        />
+      </group>
+    )
+  }
   if (inventoryID.startsWith(PiecePrefixes.laurPalm)) {
     return (
       <>

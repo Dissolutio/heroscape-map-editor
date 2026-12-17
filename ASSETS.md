@@ -79,6 +79,29 @@ textures from VirtualScape (terms above), some upgraded by superfrog
 use his textures in Hexoscape (2026-12-06). Not CC0; ask superfrog before
 reusing his textures elsewhere.
 
+## Jungle models: superfrog
+
+By superfrog (HeroScape community member). The models are made to resemble
+Renegade's jungle pieces; HeroScape and its designs belong to their owners (see
+the trademark note at the top). VirtualScape and Project Hexagon already use
+them, and superfrog shared them for Hexoscape.
+
+**Used in Hexoscape with superfrog's permission. No license, so there is no
+license file. Not CC0. Anyone else who wants to use these models, including
+Hexoscape's optimized versions, must ask superfrog.**
+
+Hexoscape merged each jungle set into one file, scaled it to the hex, and
+deduplicated and compressed it (meshopt) with
+`scripts/optimize-superfrog-jungle.mjs`. The originals are not in this
+repository.
+
+- `superfrog-laur-jungle_v3.glb`: Laur Palm 13, 14 and 15, Laur Underbrush, and
+  Swamp Underbrush (superfrog's `aoa_palm_13`, `aoa_palm_14`, `aoa_palm_15`,
+  `aoa_bush_assembly` and `Aoa_swamp_bush`).
+- `superfrog-ticalla-jungle.glb`: Ticalla Palm 14, 15 and 16, and Ticalla
+  Underbrush (superfrog's `jungle_palm_14`, `jungle_palm_15`,
+  `jungle_palm_16` and `jungle_bush`).
+
 ## Void and Pylons: provided by LeafIt for Hexoscape
 
 A community custom terrain set. LeafIt provided the model files and asked for

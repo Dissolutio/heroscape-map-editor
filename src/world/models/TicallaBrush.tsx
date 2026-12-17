@@ -5,6 +5,7 @@ import { HexTerrain, Pieces } from '../../types'
 import { PIECE_PREVIEW_OPACITY } from '../../utils/constants'
 import { hexTerrainColor } from '../maphex/hexColors'
 import { basicModelMaterial } from './materials'
+import SuperfrogJungle, { hasSuperfrogJungleModel } from './SuperfrogJungle'
 import { useDisposableGLTF } from './useDisposableGLTF'
 
 export default function JungleBrush({
@@ -32,6 +33,21 @@ export default function JungleBrush({
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const isSelected = selectedPieceIDs.includes(pid)
   const isHighlighted = hoveredPieceID === pid || isSelected
+  if (hasSuperfrogJungleModel(inventoryID)) {
+    return (
+      <group
+        onPointerUp={(e) => onPointerUp(e)}
+        onPointerEnter={(e) => onPointerEnterPID(e, pid)}
+        onPointerOut={(e) => onPointerOut(e)}
+      >
+        <SuperfrogJungle
+          pieceID={inventoryID}
+          uid={pid}
+          isHighlighted={isHighlighted}
+        />
+      </group>
+    )
+  }
   if (inventoryID === Pieces.laurBrush10) {
     return (
       <group
