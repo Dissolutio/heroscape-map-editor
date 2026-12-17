@@ -640,6 +640,24 @@ describe('click placement through the real handler', () => {
     )
   })
 
+  it('a placement onto another piece flags the conflict', () => {
+    const table = withGrassFloor(makeTable(9))
+    const { board } = place({
+      board: cloneBoard(table),
+      pieceID: 'tr10',
+      at: table.center,
+      altitude: 1,
+      uid: 'T1',
+      permissive: true,
+    })
+    const hex = hexAt(board, table.center, 1) as BoardHex
+    const result = clickWithPen({ board, pieceID: 'rs2', hex })
+    expect(result.added).toHaveLength(1)
+    expect(result.conflictedPieceUIDs).toEqual(
+      expect.arrayContaining(['T1', result.added[0].uid]),
+    )
+  })
+
   it('a placement onto an identical piece is a no-op', () => {
     const table = withGrassFloor(makeTable(9))
     const { board } = place({

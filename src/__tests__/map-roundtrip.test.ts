@@ -35,7 +35,7 @@ const boardPieces: BoardPiece[] = [
   },
   {
     uid: 'grass-overlap',
-    inventoryID: 'g1',
+    inventoryID: 'r1',
     altitude: 0,
     rotation: 3,
     pieceCoords: { q: 2, r: 2, s: -4 },
@@ -99,9 +99,10 @@ function pieceDetails(pieces: BoardPiece[]) {
 }
 
 function expectMapDetails(loaded: JsonMapLoadResult) {
-  expect(loaded.droppedPieces).toMatchObject([
-    { inventoryID: 'g1', reason: 'duplicate' },
-  ])
+  const overlappingUIDs = loaded.boardPieces
+    .filter((piece) => ['g1', 'r1'].includes(piece.inventoryID))
+    .map((piece) => piece.uid)
+  expect(loaded.droppedPieces).toEqual([])
   expect(loaded.hexMap).toMatchObject({
     id: hexMap.id,
     name: hexMap.name,
@@ -110,10 +111,10 @@ function expectMapDetails(loaded: JsonMapLoadResult) {
     width: hexMap.width,
     length: hexMap.length,
   })
-  expect(pieceDetails(loaded.boardPieces)).toEqual(
-    pieceDetails(boardPieces.filter(({ uid }) => uid !== 'grass-overlap')),
+  expect(pieceDetails(loaded.boardPieces)).toEqual(pieceDetails(boardPieces))
+  expect(computeConflictedPieceUIDs(loaded.boardPieces)).toEqual(
+    expect.arrayContaining(overlappingUIDs),
   )
-  expect(computeConflictedPieceUIDs(loaded.boardPieces)).toEqual([])
 }
 
 afterEach(() => {
@@ -199,11 +200,11 @@ describe('map persistence round trips', () => {
     ])
   })
 
-  it('drops an identical Laur add-on after JSON, autosave, and share-link loads', () => {
+  it('rebuilds Laur add-on conflicts after JSON, autosave, and share-link round trips', () => {
     const laurPieces: BoardPiece[] = [
       {
         uid: 'edge-a',
-        inventoryID: 'lws',
+        inventoryID: 'lws2',
         altitude: 0,
         rotation: 0,
         pieceCoords: { q: 3, r: 3, s: -6 },
@@ -216,22 +217,15 @@ describe('map persistence round trips', () => {
         pieceCoords: { q: 4, r: 3, s: -7 },
       },
     ]
-    const duplicateDropped = (
-      loaded: JsonMapLoadResult,
-      droppedUID?: string,
-    ) => {
-      expect(loaded.boardPieces).toHaveLength(1)
-      expect(loaded.droppedPieces).toMatchObject([
-        { inventoryID: 'lws', reason: 'duplicate' },
-      ])
-      if (droppedUID) expect(loaded.droppedPieces[0]?.uid).toBe(droppedUID)
-      expect(computeConflictedPieceUIDs(loaded.boardPieces)).toEqual([])
-      expect(loaded.boardPieces.every((piece) => !('conflict' in piece))).toBe(
-        true,
+    const piecesConflict = (pieces: BoardPiece[]) => {
+      const addonUIDs = pieces
+        .filter((piece) => ['lws', 'lws2'].includes(piece.inventoryID))
+        .map((piece) => piece.uid)
+      expect(computeConflictedPieceUIDs(pieces)).toEqual(
+        expect.arrayContaining(addonUIDs),
       )
-      expect(
-        loaded.boardPieces.every((piece) => !('unsupported' in piece)),
-      ).toBe(true)
+      expect(pieces.every((piece) => !('conflict' in piece))).toBe(true)
+      expect(pieces.every((piece) => !('unsupported' in piece))).toBe(true)
     }
     expect(computeConflictedPieceUIDs(laurPieces)).toEqual(
       expect.arrayContaining(['edge-a', 'edge-b']),
@@ -239,7 +233,7 @@ describe('map persistence round trips', () => {
     const savedFile = JSON.stringify({ hexMap, boardPieces: laurPieces })
     expect(JSON.parse(savedFile)).not.toHaveProperty('unsupportedPieceUIDs')
     const fromFile = openJsonMapFile(savedFile)
-    duplicateDropped(fromFile, 'edge-b')
+    piecesConflict(fromFile.boardPieces)
 
     storageValues.clear()
     vi.clearAllMocks()
@@ -257,7 +251,7 @@ describe('map persistence round trips', () => {
       saved.hexMap,
       normalized.droppedPieces,
     )
-    duplicateDropped(fromAutosave, 'edge-b')
+    piecesConflict(fromAutosave.boardPieces)
 
     const crushed = getUrlMapString({ hexMap, boardPieces: laurPieces })
     const { m } = parseMapShareUrlParams(`https://hexoscape.com/?m=${crushed}`)
@@ -267,7 +261,66 @@ describe('map persistence round trips', () => {
       inflateBoardPiecesFromIds(decoded.boardPiecesEncodedArr),
       decoded.hexMap,
     )
-    duplicateDropped(fromShare)
+    piecesConflict(fromShare.boardPieces)
+  })
+
+  it('drops an identical Laur add-on after JSON, autosave, and share-link loads', () => {
+    const laurPieces: BoardPiece[] = [
+      {
+        uid: 'edge-a',
+        inventoryID: 'lws',
+        altitude: 0,
+        rotation: 0,
+        pieceCoords: { q: 3, r: 3, s: -6 },
+      },
+      {
+        uid: 'edge-b',
+        inventoryID: 'lws',
+        altitude: 0,
+        rotation: 3,
+        pieceCoords: { q: 4, r: 3, s: -7 },
+      },
+    ]
+    const duplicateDropped = (loaded: JsonMapLoadResult) => {
+      expect(loaded.boardPieces).toHaveLength(1)
+      expect(loaded.droppedPieces).toMatchObject([
+        { inventoryID: 'lws', reason: 'duplicate' },
+      ])
+      expect(computeConflictedPieceUIDs(loaded.boardPieces)).toEqual([])
+    }
+
+    duplicateDropped(
+      openJsonMapFile(JSON.stringify({ hexMap, boardPieces: laurPieces })),
+    )
+
+    storageValues.clear()
+    vi.clearAllMocks()
+    vi.stubGlobal('localStorage', localStorageMock)
+    const autosave = createLocalMapAutosaveStorage()
+    expect(autosave.save({ hexMap, boardPieces: laurPieces })).toEqual({
+      ok: true,
+    })
+    const saved = loadMapFromLocalStorage(LS_KEYS.lastMap)
+    if (!saved) throw new Error('Expected the Laur autosave to load')
+    const normalized = normalizeBoardPiecesWithDropped(saved.boardPieces)
+    duplicateDropped(
+      buildupJsonFileMap(
+        normalized.boardPieces,
+        saved.hexMap,
+        normalized.droppedPieces,
+      ),
+    )
+
+    const crushed = getUrlMapString({ hexMap, boardPieces: laurPieces })
+    const { m } = parseMapShareUrlParams(`https://hexoscape.com/?m=${crushed}`)
+    if (m === null) throw new Error('Expected the Laur share payload')
+    const decoded = parseMapDataArrayFromCrushed(m)
+    duplicateDropped(
+      buildupJsonFileMap(
+        inflateBoardPiecesFromIds(decoded.boardPiecesEncodedArr),
+        decoded.hexMap,
+      ),
+    )
   })
 
   it('grows a map for an overhanging piece and preserves the fit on reload', () => {
@@ -305,9 +358,7 @@ describe('map persistence round trips', () => {
 
     expectMapDetails(loaded)
     expect(loaded.boardPieces.map((piece) => piece.uid)).toEqual(
-      boardPieces
-        .filter(({ uid }) => uid !== 'grass-overlap')
-        .map((piece) => piece.uid),
+      boardPieces.map((piece) => piece.uid),
     )
   })
 
@@ -342,9 +393,7 @@ describe('map persistence round trips', () => {
     expectMapDetails(loaded)
     expect(loaded.savedSelections).toEqual(savedSelections)
     expect(loaded.boardPieces.map((piece) => piece.uid)).toEqual(
-      boardPieces
-        .filter(({ uid }) => uid !== 'grass-overlap')
-        .map((piece) => piece.uid),
+      boardPieces.map((piece) => piece.uid),
     )
   })
 

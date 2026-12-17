@@ -144,7 +144,10 @@ describe('real store undo and redo', () => {
     unsubscribe()
   })
 
-  it('refuses to paint an identical Laur edge add-on without recording history', () => {
+  it('recomputes Laur edge conflicts after paint, undo, redo, and remove', async () => {
+    const { redoWithSelectionRestore, undoWithSelectionRestore } = await import(
+      '../utils/undoWithSelectionRestore'
+    )
     const anchor = { q: 4, r: 4, s: -8 }
     const neighbor = { q: 5, r: 4, s: -9 }
     loadWithoutHistory(
@@ -160,6 +163,67 @@ describe('real store undo and redo', () => {
     )
     expect(store.getState().conflictedPieceUIDs).toEqual([])
     expect(store.getState().unsupportedPieceUIDs).toEqual(['first-addon'])
+    const error = store.getState().paintTile({
+      piece: piecesSoFar.lws2,
+      clickedHexCoords: neighbor,
+      altitude: 0,
+      rotation: 3,
+    })
+    expect(error).toBeUndefined()
+    const added = store
+      .getState()
+      .boardPieces.find((piece) => piece.pieceCoords.q === neighbor.q)
+    if (!added) throw new Error('Expected the second Laur add-on')
+    expect(store.getState().conflictedPieceUIDs).toEqual(
+      expect.arrayContaining(['first-addon', added.uid]),
+    )
+    expect(store.getState().unsupportedPieceUIDs).toEqual(
+      expect.arrayContaining(['first-addon', added.uid]),
+    )
+    expect(
+      store.getState().boardPieces.every((piece) => !('conflict' in piece)),
+    ).toBe(true)
+
+    undoWithSelectionRestore()
+    expect(store.getState().conflictedPieceUIDs).toEqual([])
+    expect(store.getState().unsupportedPieceUIDs).toEqual(['first-addon'])
+    redoWithSelectionRestore()
+    expect(store.getState().conflictedPieceUIDs).toEqual(
+      expect.arrayContaining(['first-addon', added.uid]),
+    )
+    expect(store.getState().unsupportedPieceUIDs).toEqual(
+      expect.arrayContaining(['first-addon', added.uid]),
+    )
+
+    store.getState().unpaintTile(added.uid)
+    expect(store.getState().conflictedPieceUIDs).toEqual([])
+    expect(store.getState().unsupportedPieceUIDs).toEqual(['first-addon'])
+    undoWithSelectionRestore()
+    expect(store.getState().conflictedPieceUIDs).toEqual(
+      expect.arrayContaining(['first-addon', added.uid]),
+    )
+    expect(store.getState().unsupportedPieceUIDs).toEqual(
+      expect.arrayContaining(['first-addon', added.uid]),
+    )
+    redoWithSelectionRestore()
+    expect(store.getState().conflictedPieceUIDs).toEqual([])
+    expect(store.getState().unsupportedPieceUIDs).toEqual(['first-addon'])
+  })
+
+  it('refuses to paint an identical Laur edge add-on without recording history', () => {
+    const anchor = { q: 4, r: 4, s: -8 }
+    const neighbor = { q: 5, r: 4, s: -9 }
+    loadWithoutHistory(
+      loadedMap([
+        {
+          uid: 'first-addon',
+          inventoryID: 'lws',
+          altitude: 0,
+          rotation: 0,
+          pieceCoords: anchor,
+        },
+      ]),
+    )
     const before = structuredClone({
       boardPieces: store.getState().boardPieces,
       conflictedPieceUIDs: store.getState().conflictedPieceUIDs,
@@ -902,7 +966,7 @@ describe('real store undo and redo', () => {
       },
       {
         uid: 'overlap-two',
-        inventoryID: 'g1',
+        inventoryID: 'r1',
         altitude: 0,
         rotation: 1,
         pieceCoords: { q: 3, r: 3, s: -6 },
@@ -915,10 +979,9 @@ describe('real store undo and redo', () => {
     expect(store.getState().conflictedPieceUIDs).toEqual(
       computeConflictedPieceUIDs(conflicting.boardPieces),
     )
-    expect(store.getState().conflictedPieceUIDs).toEqual([])
-    expect(store.getState().boardPieces.map((piece) => piece.uid)).toEqual([
-      'overlap-one',
-    ])
+    expect(store.getState().conflictedPieceUIDs).toEqual(
+      expect.arrayContaining(['overlap-one', 'overlap-two']),
+    )
 
     store.temporal.getState().undo()
     expect(snapshot()).toEqual(before)

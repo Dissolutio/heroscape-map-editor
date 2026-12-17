@@ -232,6 +232,22 @@ describe('placement preview state', () => {
     })
   })
 
+  it('shows a same-edge Laur add-on preview as a conflict', () => {
+    const existing = place({
+      board: cloneBoard(table),
+      pieceID: 'lws',
+      at: center,
+      altitude: 1,
+      rotation: 0,
+      uid: 'existing-addon',
+      permissive: true,
+    }).board
+    expect(preview(existing, 'lws2')).toMatchObject({
+      evaluation: { status: 'conflict' },
+      unsupported: true,
+    })
+  })
+
   it('blocks a duplicate same-edge Laur add-on preview', () => {
     const existing = place({
       board: cloneBoard(table),

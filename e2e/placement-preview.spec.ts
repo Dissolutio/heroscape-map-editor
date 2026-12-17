@@ -335,6 +335,21 @@ test('a Laur add-on previews and places on empty and land hexes', async ({
   )
   await page.waitForFunction(
     () =>
+      window.__TEST__?.snapshot().placementPreview?.status === 'blocked' &&
+      window.__TEST__
+        ?.snapshot()
+        .placementPreview?.reason?.includes('duplicatePiece'),
+  )
+  const duplicatePreview = await page.evaluate(
+    () => window.__TEST__?.snapshot().placementPreview,
+  )
+  expect(duplicatePreview).toMatchObject({
+    status: 'blocked',
+    reason: expect.stringContaining('duplicatePiece'),
+  })
+  await setPen(page, 'lws2', 0)
+  await page.waitForFunction(
+    () =>
       window.__TEST__?.snapshot().placementPreview?.status === 'conflict' &&
       window.__TEST__?.snapshot().placementPreview?.unsupported === true,
   )
@@ -346,6 +361,7 @@ test('a Laur add-on previews and places on empty and land hexes', async ({
     unsupported: true,
   })
 
+  await setPen(page, 'lws', 0)
   await hoverHex(page, { q: 0, r: 2, altitude: 1 })
   await page.waitForFunction(
     () =>
