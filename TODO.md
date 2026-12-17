@@ -17,7 +17,8 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ### Bugs
 
-- ❓ 5 identical ladders could be placed in one spot (Ladder template map)
+- Identical pieces can be stacked in one spot (ladders seen); block them
+- Void mats at level 0: edits jump to level 1; covered mats unselectable
 - Tiles inside a ladder's hex don't render (one owner per hex; KNOWN GAP)
 
 ### Pieces and rules
@@ -69,6 +70,7 @@ Bigger ideas, with detail in [docs/ideas.md](docs/ideas.md).
 - Always-visible pen, level and errors
 - Inventory hints in the pen selector
 - Conflict lens (heat map of problem pieces)
+- Level 0: faint, inert map to place void mats by (past try was slow)
 - Command palette, help, tutorial, About
 - Copy/paste pieces, groups of pieces and templates
 - Combine pieces into a larger one and split it back ([ideas](docs/ideas.md))
