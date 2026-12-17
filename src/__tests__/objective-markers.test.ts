@@ -402,7 +402,7 @@ describe('objective marker data', () => {
     )
   })
 
-  it('requires in-bounds cap support and rejects overlaps for the full footprint', () => {
+  it('allows the table and requires surface support across the footprint', () => {
     const board = makeTable(5)
     const anchor = { ...board.center, altitude: 1 }
     const target = marker('', anchor.q, anchor.r, { anchor })
@@ -441,7 +441,7 @@ describe('objective marker data', () => {
         marker: { ...target, anchor: { ...anchor, altitude: 0 } },
         boardHexes: board.boardHexes,
       }),
-    ).toMatchObject({ status: 'blocked', reason: 'unsupported' })
+    ).toMatchObject({ status: 'ok' })
 
     const twoHex = { ...target, size: 2 as const }
     const secondHex = getObjectiveMarkerFootprint(twoHex)[1]

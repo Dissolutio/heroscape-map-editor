@@ -1,4 +1,5 @@
 import type { BoardHexes, BoardPieces } from '../types'
+import { HexTerrain } from '../types'
 import { genBoardHexID } from '../utils/map-utils'
 import {
   getObjectiveMarkerFootprint,
@@ -48,12 +49,19 @@ export function getObjectiveMarkerPlacementStatus({
   if (
     footprint.some((hex) => {
       const surface = boardHexes[genBoardHexID(hex)]
-      return !isOverlaySurface(
-        surface,
-        hex,
-        marker.anchor.altitude,
-        boardPieces,
-        true,
+      const isTableSurface =
+        marker.anchor.altitude === 0 &&
+        surface?.isCap === true &&
+        surface.terrain === HexTerrain.empty
+      return !(
+        isTableSurface ||
+        isOverlaySurface(
+          surface,
+          hex,
+          marker.anchor.altitude,
+          boardPieces,
+          true,
+        )
       )
     })
   ) {
