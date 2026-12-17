@@ -443,7 +443,7 @@ type NormalizableBoardPiece = Omit<BoardPiece, 'uid'> & { uid?: unknown }
 export type DroppedBoardPiece = {
   uid?: string
   inventoryID?: string
-  reason: 'unknown' | 'malformed' | 'too-far'
+  reason: 'unknown' | 'malformed' | 'too-far' | 'duplicate'
 }
 
 export type NormalizedBoardPieces = {
@@ -634,6 +634,9 @@ export function getDroppedPiecesWarning(
   const tooFarCount = droppedPieces.filter(
     (piece) => piece.reason === 'too-far',
   ).length
+  const duplicateCount = droppedPieces.filter(
+    (piece) => piece.reason === 'duplicate',
+  ).length
   const details: string[] = []
 
   if (unknownPieces.length) {
@@ -661,5 +664,11 @@ export function getDroppedPiecesWarning(
   const droppedMessage = details.length
     ? `Skipped ${details.join(' and ')}.${updateMessage}`
     : ''
-  return `${droppedMessage}${tooFarMessage}`.trim()
+  const duplicateMessage = duplicateCount
+    ? `Removed ${duplicateCount} duplicate piece${duplicateCount === 1 ? '' : 's'} stacked on top of others.`
+    : ''
+  return [droppedMessage, duplicateMessage, tooFarMessage]
+    .filter(Boolean)
+    .join(' ')
+    .trim()
 }

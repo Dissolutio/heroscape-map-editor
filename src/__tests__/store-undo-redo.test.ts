@@ -163,9 +163,8 @@ describe('real store undo and redo', () => {
     )
     expect(store.getState().conflictedPieceUIDs).toEqual([])
     expect(store.getState().unsupportedPieceUIDs).toEqual(['first-addon'])
-
     const error = store.getState().paintTile({
-      piece: piecesSoFar.lws,
+      piece: piecesSoFar.lws2,
       clickedHexCoords: neighbor,
       altitude: 0,
       rotation: 3,
@@ -209,6 +208,44 @@ describe('real store undo and redo', () => {
     redoWithSelectionRestore()
     expect(store.getState().conflictedPieceUIDs).toEqual([])
     expect(store.getState().unsupportedPieceUIDs).toEqual(['first-addon'])
+  })
+
+  it('refuses to paint an identical Laur edge add-on without recording history', () => {
+    const anchor = { q: 4, r: 4, s: -8 }
+    const neighbor = { q: 5, r: 4, s: -9 }
+    loadWithoutHistory(
+      loadedMap([
+        {
+          uid: 'first-addon',
+          inventoryID: 'lws',
+          altitude: 0,
+          rotation: 0,
+          pieceCoords: anchor,
+        },
+      ]),
+    )
+    const before = structuredClone({
+      boardPieces: store.getState().boardPieces,
+      conflictedPieceUIDs: store.getState().conflictedPieceUIDs,
+      unsupportedPieceUIDs: store.getState().unsupportedPieceUIDs,
+      selectedPieceIDs: store.getState().selectedPieceIDs,
+    })
+    const historyBefore = historyLength()
+
+    const error = store.getState().paintTile({
+      piece: piecesSoFar.lws,
+      clickedHexCoords: neighbor,
+      altitude: 0,
+      rotation: 3,
+    })
+    expect(error?.message).toBe('An identical piece is already there')
+    expect({
+      boardPieces: store.getState().boardPieces,
+      conflictedPieceUIDs: store.getState().conflictedPieceUIDs,
+      unsupportedPieceUIDs: store.getState().unsupportedPieceUIDs,
+      selectedPieceIDs: store.getState().selectedPieceIDs,
+    }).toEqual(before)
+    expect(historyLength()).toBe(historyBefore)
   })
 
   it('recomputes unsupported status when a Laur add-on moves to matching pillars', async () => {
@@ -929,7 +966,7 @@ describe('real store undo and redo', () => {
       },
       {
         uid: 'overlap-two',
-        inventoryID: 'g1',
+        inventoryID: 'r1',
         altitude: 0,
         rotation: 1,
         pieceCoords: { q: 3, r: 3, s: -6 },

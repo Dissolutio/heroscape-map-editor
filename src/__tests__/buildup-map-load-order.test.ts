@@ -237,8 +237,11 @@ describe('buildupJsonFileMap support-dependent load order', () => {
       ).toBeLessThan(savedOrder.findIndex((piece) => piece.uid === 'overlap'))
       expect(savedLoad.boardHexes).toEqual(supportsFirstLoad.boardHexes)
       expect(savedLoad.boardPieces).toEqual(supportsFirstLoad.boardPieces)
+      expect(savedLoad.droppedPieces).toEqual([
+        { uid: 'overlap', inventoryID, reason: 'duplicate' },
+      ])
       expect(measuredDerived).toEqual({
-        conflicts: supportKind === 'surface' ? [] : ['overlap', 'target'],
+        conflicts: [],
         unsupported: [],
       })
       expect(measuredDerived).toEqual(

@@ -179,6 +179,13 @@ describe('resolvePlacement', () => {
       const resolution = resolve(board, pieceID, hex, rotation)
       expect(board).toEqual(before)
       if ('refused' in expected) {
+        if (expected.refused === 'duplicatePiece') {
+          expect(isPlacementBlocked(resolution)).toBe(false)
+          expect(evaluatePlacement(board, resolution).reason).toBe(
+            'duplicatePiece',
+          )
+          return
+        }
         expect(resolution).toEqual({ blocked: expected.refused })
         return
       }
@@ -661,7 +668,7 @@ describe('evaluatePlacement', () => {
     const board = add(table, 'tr10', c, 1, 0, 'T1')
     const evaluation = evaluatePlacement(
       board,
-      resolve(board, 'tr10', topHex(board)),
+      resolve(board, 'rs2', topHex(board)),
     )
     expect(evaluation.status).toBe('conflict')
     expect(evaluation.displacedUIDs).toEqual(['T1'])

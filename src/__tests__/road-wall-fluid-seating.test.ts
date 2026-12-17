@@ -289,6 +289,39 @@ describe('road wall seating on fluid', () => {
     ).toBe(false)
   })
 
+  it('keeps mixed solid and fluid seating independent of piece order', () => {
+    const { center } = makeTable()
+    const footprint = wallFootprint(center)
+    const water = footprint.map((pieceCoords, index) => ({
+      uid: `water-${index}`,
+      inventoryID: Pieces.water1,
+      altitude: 0,
+      rotation: 0,
+      pieceCoords,
+    }))
+    const solid = {
+      uid: 'solid',
+      inventoryID: Pieces.grass1,
+      altitude: 0,
+      rotation: 0,
+      pieceCoords: footprint[0],
+    }
+    const wall = wallCandidate(center, 1)
+    const orders = [
+      [...water, solid, wall],
+      [solid, ...water, wall],
+      [water[0], ...water.slice(1).reverse(), solid, wall],
+    ]
+
+    for (const pieces of orders) {
+      const board = rebuildBoardStateFromPieces(pieces)
+      expect(
+        isPieceSeatedOnFluid(wall, board.boardHexes, board.boardPieces),
+      ).toBe(false)
+      expect(board.conflictedPieceUIDs).not.toContain(wall.uid)
+    }
+  })
+
   it('on double-stacked fluid, the land level with its bottom is not red', () => {
     const { center } = makeTable()
     const tiles = (id: string, hexes: CubeCoordinate[]) =>

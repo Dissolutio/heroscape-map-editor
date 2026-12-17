@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button'
 import type { ThreeEvent } from '@react-three/fiber'
 import { closeSnackbar, enqueueSnackbar } from 'notistack'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes.ts'
+import { IDENTICAL_PIECE_MESSAGE } from '../data/duplicatePieces.ts'
 import { LAUR_ADDON_STACK_INCREMENT } from '../data/laurAddonStacking.ts'
 import {
   decideLaurVariantPlacement,
@@ -147,6 +148,7 @@ function placeStackableLaurVariant(
     altitude: placement.altitude,
     rotation: placement.rotation,
   })
+  if (error?.message === IDENTICAL_PIECE_MESSAGE) return
   if (error) {
     enqueueSnackbar({
       message: `Add piece error: ${error.message}.`,
@@ -420,6 +422,7 @@ export function createMapClickHandler({
       }
     }
     // Error from add/remove piece, report error and select piece
+    if (error?.message === IDENTICAL_PIECE_MESSAGE) return
     if (error) {
       console.log('🚀 ~ error:', error)
       enqueueSnackbar({

@@ -59,6 +59,7 @@ import {
 } from '../portPieces'
 import { getLaurAddonFootprint } from '../laurAddonFootprints'
 import { piecesSoFar } from '../pieces'
+import getPieceTemplateCoords from '../rotationTransforms'
 import { getShipDeckHexIDs } from '../shipDeck'
 import {
   getObstructedLevelOffsets,
@@ -537,9 +538,45 @@ export function isPieceSeatedOnFluid(
   ) {
     return false
   }
-  return isSettledOnFluid(
-    footprint.map((coords) => boardHexes[hexKey(coords, piece.altitude)]),
-  )
+  const landPieces = boardPieces.flatMap((boardPiece) => {
+    const definition = piecesSoFar[boardPiece.inventoryID]
+    if (
+      !definition ||
+      (!isSolidTerrainHex(definition.terrain) &&
+        !isFluidTerrainHex(definition.terrain)) ||
+      boardPiece.altitude +
+        (Number.isInteger(boardPiece.altitude) ? 1 : 0.5) !==
+        piece.altitude
+    ) {
+      return []
+    }
+    return getPieceTemplateCoords({
+      clickedHex: boardPiece.pieceCoords,
+      rotation: boardPiece.rotation,
+      template: definition.template,
+      isVsTile: false,
+    }).map((coords) => ({
+      coords,
+      uid: boardPiece.uid,
+      terrain: definition.terrain,
+    }))
+  })
+  const underHexes = footprint.flatMap((coords) => {
+    const id = hexKey(coords, piece.altitude)
+    const supportingLand = landPieces.filter(
+      (land) => hexKey(land.coords, piece.altitude) === id,
+    )
+    const owner = boardHexes[id]
+    if (!supportingLand.length) return [owner]
+    const landUIDs = new Set(supportingLand.map(({ uid }) => uid))
+    return [
+      ...supportingLand.map(({ terrain }) => ({ terrain }) as BoardHex),
+      ...(owner?.boardPieceUID && !landUIDs.has(owner.boardPieceUID)
+        ? [owner]
+        : []),
+    ]
+  })
+  return isSettledOnFluid(underHexes)
 }
 
 // A piece's cells tagged with its uid, and the columns they touch.

@@ -19,6 +19,7 @@ import {
   getRoadWallClickedHexCoords,
 } from '../utils/map-utils'
 import { addPiece } from './addPiece'
+import { IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 import { type IgnoredPieceUIDs, toIgnoredPieceUIDSet } from './ignoredPieceUIDs'
 import {
   getLaurAddonAllowedRotations,
@@ -82,6 +83,7 @@ export type PlacementBlockedReason =
   | 'landTileNotOnHex' // canPlaceLandTileOnHex said no
   | 'notAHex' // the pointer handed over something that is not a hex
   | 'duplicateStartZone' // one start zone per support hex and altitude
+  | 'duplicatePiece'
 
 /** What a refusal tells the user; a reason missing here is silent. */
 export const LAUR_STACKABLE_VARIANT_UNAVAILABLE_MESSAGE =
@@ -702,6 +704,14 @@ export function evaluatePlacement(
     conflictBoardPieces: board.boardPieces,
   }
   const strict = addPiece({ ...args, boardHexes: localHexes })
+  if (strict.error?.message === IDENTICAL_PIECE_MESSAGE) {
+    return {
+      status: 'blocked',
+      displacedUIDs: [],
+      footprintHexes,
+      reason: 'duplicatePiece',
+    }
+  }
   const painted = addPiece({
     ...args,
     boardHexes: localHexes,

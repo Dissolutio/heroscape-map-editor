@@ -259,7 +259,7 @@ describe('movePieces', () => {
   })
 
   it('landing on a piece that stays follows replay order', () => {
-    const pieces = [bp('A', 'g1', at(2, 2)), bp('C', 'g1', at(2, 4))]
+    const pieces = [bp('A', 'g1', at(2, 2)), bp('C', 'r1', at(2, 4))]
     const move = { uid: 'A', newPieceCoords: at(2, 4) }
     load(pieces)
     const start = boardState()
@@ -277,20 +277,33 @@ describe('movePieces', () => {
   })
 
   it('a later piece keeps ownership after an earlier mover leaves', () => {
-    load([bp('A', 'g1', at(2, 2)), bp('C', 'g1', at(2, 4))])
+    load([bp('A', 'g1', at(2, 2)), bp('C', 'r1', at(2, 4))])
+    const before = boardState()
     store.getState().movePiece({ uid: 'A', newPieceCoords: at(2, 4) })
     expect(store.getState().conflictedPieceUIDs).toContain('C')
     expect(ownerAt(at(2, 4), 1)).toBe('C')
 
-    const start = boardState()
     const away = { uid: 'A', newPieceCoords: at(5, 5) }
     store.getState().movePieces({ moves: [away] })
     expect(ownerAt(at(2, 4), 1)).toBe('C')
     expect(store.getState().conflictedPieceUIDs).toEqual([])
     expect(boardState().boardPieces.map((piece) => piece.uid)).toEqual(
-      start.boardPieces.map((piece) => piece.uid),
+      before.boardPieces.map((piece) => piece.uid),
     )
     expectReplayMatches(boardState())
+  })
+
+  it('refuses to land on an identical piece that stays', () => {
+    const pieces = [bp('A', 'g1', at(2, 2)), bp('C', 'g1', at(2, 4))]
+    const move = { uid: 'A', newPieceCoords: at(2, 4) }
+    load(pieces)
+    const start = boardState()
+    store.getState().movePieces({ moves: [move] })
+    expect(boardState()).toEqual(start)
+    expect(store.getState().conflictedPieceUIDs).toEqual([])
+    load(pieces)
+    store.getState().movePiece(move)
+    expect(boardState()).toEqual(start)
   })
 
   it('raises the viewing level to the highest placed top, never lowers it', () => {

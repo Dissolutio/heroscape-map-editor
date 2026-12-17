@@ -156,6 +156,27 @@ afterEach(() => {
 })
 
 describe('Virtualscape binary import', () => {
+  it('drops duplicate tiles and reports one counted warning', async () => {
+    const loaded = await importVirtualscapeTiles([
+      { type: 1001, rotation: 0, posX: 2, posY: 2, posZ: 0 },
+      { type: 1001, rotation: 0, posX: 2, posY: 2, posZ: 0 },
+    ])
+    const enqueueSnackbar = vi.fn()
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    expect(loaded.boardPieces).toHaveLength(1)
+    expect(loaded.droppedPieces).toEqual([
+      { inventoryID: Pieces.grass1, reason: 'duplicate' },
+    ])
+    warnAboutLoadedMap(enqueueSnackbar, loaded)
+    expect(enqueueSnackbar).toHaveBeenCalledTimes(1)
+    expect(enqueueSnackbar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Removed 1 duplicate piece stacked on top of others.',
+      }),
+    )
+  })
+
   it('imports the named custom Void Marker', async () => {
     vi.stubGlobal('FileReader', MemoryFileReader)
     const virtualscapeMap = await readVirtualscapeMapFile(
@@ -615,9 +636,13 @@ describe('Virtualscape binary import', () => {
       const mats = result.loadedMap.boardPieces.filter(
         (piece) => piece.inventoryID === Pieces.voidMat,
       )
+      const droppedMats = result.loadedMap.droppedPieces.filter(
+        (piece) =>
+          piece.reason === 'duplicate' && piece.inventoryID === Pieces.voidMat,
+      )
 
       expect(expectedCount).toBeGreaterThan(0)
-      expect(mats).toHaveLength(expectedCount)
+      expect(mats.length + droppedMats.length).toBe(expectedCount)
       const tableHexes = mapTableHexes(result.loadedMap.hexMap)
       for (const mat of mats) {
         expect(
