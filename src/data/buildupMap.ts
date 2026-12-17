@@ -20,6 +20,7 @@ import {
   dropUnknownBoardPieces,
 } from '../utils/map-utils'
 import { addPiece } from './addPiece'
+import { dropDuplicatePieces, IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 import {
   normalizeLegacyMapOrigin,
   trimAndNormalizeMap,
@@ -203,7 +204,12 @@ export default function buildupVSFileMap(
             ? (tile.rotation + 4.5) % 6 // Virtualscape zero faces Hexoscape 4.5.
             : getHexoscapeLaurRotation(inventoryID, tile.rotation),
         isVsTile: true,
+        allowDuplicate: false,
       })
+      if (result.error?.message === IDENTICAL_PIECE_MESSAGE) {
+        droppedPieces.push({ inventoryID, reason: 'duplicate' })
+        return boardHexes
+      }
       if (result.error) {
         result = addPiece({
           piece,
@@ -217,7 +223,12 @@ export default function buildupVSFileMap(
               : getHexoscapeLaurRotation(inventoryID, tile.rotation),
           isVsTile: true,
           permissive: true,
+          allowDuplicate: false,
         })
+      }
+      if (result.error?.message === IDENTICAL_PIECE_MESSAGE) {
+        droppedPieces.push({ inventoryID, reason: 'duplicate' })
+        return boardHexes
       }
       boardPieces = result.newBoardPieces
       return result.newBoardHexes
@@ -302,6 +313,7 @@ function replayBoardPieces(
         isVsTile: false,
         uid: curr.uid,
         permissive: true,
+        allowDuplicate: true,
       })
       finalBoardPieces = result.newBoardPieces
       return result.newBoardHexes
@@ -363,12 +375,26 @@ export function buildupJsonFileMap(
   let initialBoardHexes: BoardHexes = {}
   const { boardPieces: knownBoardPieces, droppedPieces: unknownPieces } =
     dropUnknownBoardPieces(originNormalized.boardPieces)
-  const droppedPieces = [...droppedMalformedPieces, ...unknownPieces]
-  const fitted = fitMapToPieces(originNormalized.hexMap, knownBoardPieces)
+  const deduplicated = dropDuplicatePieces(knownBoardPieces)
+  const droppedPieces = [
+    ...droppedMalformedPieces,
+    ...unknownPieces,
+    ...deduplicated.droppedPieces.map(({ uid, inventoryID }) => ({
+      uid,
+      inventoryID,
+      reason: 'duplicate' as const,
+    })),
+  ]
+  const fitted = fitMapToPieces(
+    originNormalized.hexMap,
+    deduplicated.boardPieces,
+  )
   const fittedHexMap = fitted.hexMap
   const droppedForFit = new Set(fitted.droppedPieces ?? [])
   const initialBoardPieces = clone(
-    knownBoardPieces.filter((boardPiece) => !droppedForFit.has(boardPiece)),
+    deduplicated.boardPieces.filter(
+      (boardPiece) => !droppedForFit.has(boardPiece),
+    ),
   )
   droppedPieces.push(
     ...(fitted.droppedPieces ?? []).map(({ uid, inventoryID }) => ({

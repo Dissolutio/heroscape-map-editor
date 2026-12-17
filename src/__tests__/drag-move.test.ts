@@ -832,7 +832,7 @@ describe('multi-selection drag', () => {
         { uid: 'A', inventoryID: 'g1', q: 1, r: 3 },
         { uid: 'B', inventoryID: 'g1', q: 2, r: 3 },
         { uid: 'C', inventoryID: 'g1', q: 4, r: 3 },
-        { uid: 'STATIONARY', inventoryID: 'g1', q: 3, r: 3 },
+        { uid: 'STATIONARY', inventoryID: 'r1', q: 3, r: 3 },
       ],
       6,
     )
@@ -866,7 +866,7 @@ describe('multi-selection drag', () => {
     const board = groupBoard([
       { uid: 'A', inventoryID: 'g1', q: 1, r: 3 },
       { uid: 'B', inventoryID: 'g1', q: 2, r: 3 },
-      { uid: 'STATIONARY', inventoryID: 'g1', q: 3, r: 3 },
+      { uid: 'STATIONARY', inventoryID: 'r1', q: 3, r: 3 },
     ])
     const grabbed = board.boardPieces.find((bp) => bp.uid === 'A')
     const pointer = hexAt(board, { q: 2, r: 3, s: -5 }, 0)
@@ -913,6 +913,55 @@ describe('multi-selection drag', () => {
       boardHexes: undone.boardHexes,
       boardPieces: undone.boardPieces,
       viewingLevel: undone.viewingLevel,
+    }).toEqual(before)
+    movePieces.mockRestore()
+  })
+
+  it('a group drop onto an identical piece is cancelled without an undo step', () => {
+    const board = groupBoard([
+      { uid: 'A', inventoryID: 'g1', q: 1, r: 3 },
+      { uid: 'B', inventoryID: 'g1', q: 2, r: 3 },
+      { uid: 'STATIONARY', inventoryID: 'g1', q: 3, r: 3 },
+    ])
+    const grabbed = board.boardPieces.find((bp) => bp.uid === 'A')
+    const pointer = hexAt(board, { q: 2, r: 3, s: -5 }, 0)
+    if (!grabbed || !pointer) throw new Error('group fixture is incomplete')
+    const group = getDraggableSelectionGroup(['A', 'B'], 'A', board.boardPieces)
+    if (!group) throw new Error('expected draggable group')
+    const target = evaluateDragTarget(
+      board,
+      piecesSoFar.g1,
+      grabbed,
+      pointer,
+      noOffset,
+      group,
+    )
+    const decision = decideDrop('A', target)
+    if (decision.type !== 'cancel')
+      throw new Error('expected the group drop to cancel')
+
+    useBoundStore.setState({
+      boardHexes: board.boardHexes,
+      boardPieces: board.boardPieces,
+      conflictedPieceUIDs: [],
+      viewingLevel: 0,
+    })
+    useBoundStore.temporal.getState().clear()
+    const before = structuredClone({
+      boardHexes: useBoundStore.getState().boardHexes,
+      boardPieces: useBoundStore.getState().boardPieces,
+      viewingLevel: useBoundStore.getState().viewingLevel,
+    })
+    const movePieces = vi.spyOn(useBoundStore.getState(), 'movePieces')
+    expect(target.evaluation.status).toBe('blocked')
+    expect(target.evaluation.reason).toBe('duplicatePiece')
+    expect(movePieces).not.toHaveBeenCalled()
+    expect(useBoundStore.temporal.getState().pastStates).toHaveLength(0)
+    const after = useBoundStore.getState()
+    expect({
+      boardHexes: after.boardHexes,
+      boardPieces: after.boardPieces,
+      viewingLevel: after.viewingLevel,
     }).toEqual(before)
     movePieces.mockRestore()
   })

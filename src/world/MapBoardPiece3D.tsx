@@ -78,6 +78,7 @@ import {
   getVoidMatLayerOffset,
   VoidMat3D,
   VoidMatFallback,
+  VoidMatHitTarget,
   VoidPylon,
 } from './models/VoidAndPylons'
 import JungleBrush from './models/TicallaBrush'
@@ -140,6 +141,10 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
   )
   const isVisible =
     altitude + (isVoidMatPieceID(props.bp.inventoryID) ? 0 : 1) <= viewingLevel
+  const { x: matX, z: matZ } = getBoardHex3DCoords({
+    ...pieceCoords,
+    altitude: altitude + 1,
+  })
   const isRoadWallSeatedOnFluid =
     props.bp.inventoryID === Pieces.roadWall &&
     isPieceSeatedOnFluid(props.bp, boardHexes, boardPieces)
@@ -212,6 +217,21 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
           </mesh>
         )}
       </group>
+      {isVisible && isVoidMatPieceID(props.bp.inventoryID) && (
+        <group
+          position={[
+            matX,
+            VOID_MAT_Y_OFFSET + getVoidMatLayerOffset(uid),
+            matZ,
+          ]}
+          rotation={[0, (props.bp.rotation * -Math.PI) / 3, 0]}
+        >
+          <VoidMatHitTarget
+            uid={uid}
+            isMarker={props.bp.inventoryID === Pieces.voidMarker}
+          />
+        </group>
+      )}
       {/* Outside the piece's group: anything that measures the group (the e2e
           screenPosOfPiece hook) must get the model's bounds, not the marker's. */}
       {isUnsupported &&

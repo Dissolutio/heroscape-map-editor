@@ -5,6 +5,7 @@ import { getUnsupportedPieceUIDs } from './unsupportedPieces'
 import { piecesSoFar } from './pieces'
 import { rebuildBoardStateFromPieces } from './rebuildBoardState'
 import { removePiece } from './removePiece'
+import { IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 
 export type MovePieceArgs = {
   uid: string
@@ -107,6 +108,7 @@ export function applyPieceMoves(
       isVsTile: false,
       uid: conflictedUID,
       permissive: true,
+      allowDuplicate: true,
     })
     workingHexes = added.newBoardHexes
     workingPieces = added.newBoardPieces
@@ -128,7 +130,9 @@ export function applyPieceMoves(
       isVsTile: false,
       uid: move.uid,
       permissive: true,
+      allowDuplicate: false,
     })
+    if (placed.error?.message === IDENTICAL_PIECE_MESSAGE) return null
     workingHexes = placed.newBoardHexes
     workingPieces = placed.newBoardPieces
     highestSurfaceAltitude = Math.max(

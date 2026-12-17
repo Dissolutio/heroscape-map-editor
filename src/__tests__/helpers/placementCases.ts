@@ -248,14 +248,24 @@ export const placementCases: PlacementCase[] = [
     expected: { placed: { coords: c, altitude: 1, rotation: 1 } },
   },
   {
-    name: 'obstacle: tree onto a tree still goes through (permissive)',
-    pieceID: 'tr10',
+    name: 'obstacle: ruins onto a tree still goes through (permissive)',
+    pieceID: 'rs2',
     rotation: 0,
     setup: () => {
       const board = add(table, 'tr10', c, 1, 0, 'T1')
       return { board, hex: mustHex(board, c, 1) }
     },
     expected: { placed: { coords: c, altitude: 1, rotation: 0 } },
+  },
+  {
+    name: 'obstacle refusal: a tree cannot be placed on an identical tree',
+    pieceID: 'tr10',
+    rotation: 0,
+    setup: () => {
+      const board = add(table, 'tr10', c, 1, 0, 'T1')
+      return { board, hex: mustHex(board, c, 1) }
+    },
+    expected: { refused: 'duplicatePiece' },
   },
   // GLYPHS AND START ZONES
   {

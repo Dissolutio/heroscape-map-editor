@@ -120,6 +120,11 @@ export type E2ESnapshot = {
     altitude: number | null
     rotation: number | null
   } | null
+  placementGhosts: Array<{
+    pieceID: string
+    coords: { q: number; r: number; s: number }
+    altitude: number
+  }>
   ghostingOtherLevels: boolean
   /** A piece press or drag in progress (drag-to-move), or null. */
   drag: E2EDragSnapshot | null
@@ -160,6 +165,8 @@ export type E2EPieceSummary = {
  */
 export type E2ETestBridge = {
   snapshot: () => E2ESnapshot
+  /** Whether the requested tier's texture load and renderer switch are done. */
+  isGraphicsTierReady: (tier: 'low' | 'medium' | 'high') => boolean
   listPieces: () => E2EPieceSummary[]
   listPieceHexes: (
     uid: string,
@@ -192,6 +199,11 @@ export type E2ETestBridge = {
   cameraQuaternion: () => [number, number, number, number]
   /** Where to click the canvas to hit a placed piece, or null. */
   screenPosOfPiece: (uid: string) => ScreenPoint | null
+  /**
+   * A point on a Void Mat's printed half hexes (outside its full hexes, inside
+   * its outline), or null. Follows the mat's rotation.
+   */
+  screenPosOfVoidMatHalfHex: (uid: string) => ScreenPoint | null
   /**
    * Where to point at a placed ship's deck section (its own mesh, the top of
    * the notch hex), or null.

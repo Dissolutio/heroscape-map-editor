@@ -1,3 +1,4 @@
+import { voidMatPoint } from '../world/models/voidMatGeometry'
 import type { CameraControls } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
@@ -105,6 +106,14 @@ function TestBridgeInner() {
   const get = useThree((s) => s.get)
 
   useEffect(() => {
+    const hasPerHexLandRenderer = () => {
+      let found = false
+      get().scene.traverse((object) => {
+        if (object.userData.landHexRenderer === true) found = true
+      })
+      return found
+    }
+
     const project = (x: number, y: number, z: number): ScreenPoint | null => {
       const { camera, size } = get()
       camera.updateMatrixWorld()
@@ -209,12 +218,6 @@ function TestBridgeInner() {
                 s.boardHexes,
                 s.viewingLevel,
               )
-        let hasPerHexLandRenderer = false
-        get().scene.traverse((object) => {
-          if (object.userData.landHexRenderer === true) {
-            hasPerHexLandRenderer = true
-          }
-        })
         const marroHiveMaterials: Array<{
           uid: string
           hasMap: boolean
@@ -241,7 +244,12 @@ function TestBridgeInner() {
           materialTypes: string[]
         }> = []
         const marvelRuinMaterials: E2ESnapshot['marvelRuinMaterials'] = []
+        const placementGhosts: E2ESnapshot['placementGhosts'] = []
         get().scene.traverse((object) => {
+          const placementGhost = object.userData.placementGhost
+          if (typeof placementGhost?.pieceID === 'string') {
+            placementGhosts.push(placementGhost)
+          }
           if (!(object instanceof Mesh)) return
           const materials = (
             Array.isArray(object.material) ? object.material : [object.material]
@@ -451,7 +459,7 @@ function TestBridgeInner() {
             },
             { solid: 0, fluid: 0 },
           ),
-          landRenderer: hasPerHexLandRenderer ? 'per-hex' : 'legacy',
+          landRenderer: hasPerHexLandRenderer() ? 'per-hex' : 'legacy',
           marroHiveMaterials,
           junglePalmMaterials,
           evergreenTreeMaterials,
@@ -474,9 +482,32 @@ function TestBridgeInner() {
           isOrthoCam: s.isOrthoCam,
           cameraFov: camera instanceof PerspectiveCamera ? camera.fov : null,
           placementPreview: getPlacementPreview(),
+          placementGhosts,
           drag: getDragSnapshot(),
           ghostingOtherLevels: isVoidMatDragging(),
         }
+      },
+      isGraphicsTierReady: (tier) => {
+        const state = useBoundStore.getState()
+        if (
+          state.graphicsTier !== tier ||
+          state.textureLoadStatus === 'loading'
+        ) {
+          return false
+        }
+        const expectsPerHexRenderer =
+          getLandRendererMode(
+            state.effectiveGraphicsTier,
+            isPerHexLandOverride,
+          ) === 'per-hex'
+        const { gl, size } = get()
+        const bounds = gl.domElement.getBoundingClientRect()
+        const canvasSizeMatches =
+          Math.abs(bounds.width - size.width) < 0.5 &&
+          Math.abs(bounds.height - size.height) < 0.5
+        return (
+          canvasSizeMatches && hasPerHexLandRenderer() === expectsPerHexRenderer
+        )
       },
       listPieces: () =>
         useBoundStore.getState().boardPieces.map((bp) => ({
@@ -605,6 +636,22 @@ function TestBridgeInner() {
         const center = bounds.getCenter(new Vector3())
         // the deck's top surface, where a click lands on it from above
         return project(center.x, bounds.max.y, center.z)
+      },
+      screenPosOfVoidMatHalfHex: (uid) => {
+        const bp = useBoundStore
+          .getState()
+          .boardPieces.find((piece) => piece.uid === uid)
+        if (!bp || bp.inventoryID !== Pieces.voidMat) return null
+        // Template (1, -1) is the middle of an outline edge: a half hex, and
+        // nudged toward the mat so the point sits well inside the outline.
+        const [dx, dz] = voidMatPoint(1, -0.7)
+        const angle = (bp.rotation * -Math.PI) / 3
+        const origin = getBoardHex3DCoords({ ...bp.pieceCoords, altitude: 0 })
+        return project(
+          origin.x + dx * Math.cos(angle) + dz * Math.sin(angle),
+          0,
+          origin.z - dx * Math.sin(angle) + dz * Math.cos(angle),
+        )
       },
       screenPosOfPiece: (uid) => {
         const { boardPieces, boardHexes } = useBoundStore.getState()

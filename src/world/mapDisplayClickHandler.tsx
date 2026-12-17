@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button'
 import type { ThreeEvent } from '@react-three/fiber'
 import { closeSnackbar, enqueueSnackbar } from 'notistack'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes.ts'
+import { IDENTICAL_PIECE_MESSAGE } from '../data/duplicatePieces.ts'
 import { LAUR_ADDON_STACK_INCREMENT } from '../data/laurAddonStacking.ts'
 import {
   decideLaurVariantPlacement,
@@ -44,7 +45,10 @@ import {
   SELECT_PEN_MODE,
 } from '../types.ts'
 import { isFluidTerrainHex } from '../utils/board-utils.ts'
-import { getFluidRunLengthAt } from '../utils/fluidStacks.ts'
+import {
+  didFluidStackCrossWarningLimit,
+  getFluidRunLengthAt,
+} from '../utils/fluidStacks.ts'
 import {
   getEffectiveTerrainConstraintInventory,
   hasActiveTerrainConstraints,
@@ -144,6 +148,7 @@ function placeStackableLaurVariant(
     altitude: placement.altitude,
     rotation: placement.rotation,
   })
+  if (error?.message === IDENTICAL_PIECE_MESSAGE) return
   if (error) {
     enqueueSnackbar({
       message: `Add piece error: ${error.message}.`,
@@ -401,14 +406,23 @@ export function createMapClickHandler({
         template: piece.template,
         isVsTile: false,
       })
-      const runLength = Math.max(
-        ...footprint.map((coord) =>
-          getFluidRunLengthAt(hexesAfterPaint, coord, altitude + 0.5),
-        ),
-      )
-      warnIfTallFluidStack(enqueueSnackbar, runLength)
+      const runLengths = footprint.map((coord) => ({
+        previous: getFluidRunLengthAt(boardHexes, coord, altitude),
+        current: getFluidRunLengthAt(hexesAfterPaint, coord, altitude + 0.5),
+      }))
+      if (
+        runLengths.some(({ previous, current }) =>
+          didFluidStackCrossWarningLimit(previous, current),
+        )
+      ) {
+        warnIfTallFluidStack(
+          enqueueSnackbar,
+          Math.max(...runLengths.map(({ current }) => current)),
+        )
+      }
     }
     // Error from add/remove piece, report error and select piece
+    if (error?.message === IDENTICAL_PIECE_MESSAGE) return
     if (error) {
       console.log('🚀 ~ error:', error)
       enqueueSnackbar({

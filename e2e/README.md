@@ -18,11 +18,15 @@ itself (or reuses one already on port 5173).
 
 `sets-to-build-map.spec.ts` loads the standard fixture map and verifies the
 catalog dialog, its set recommendations, and the Map Inventory separation.
+`void-mat-level-0.spec.ts` covers a Void Mat with tiles at viewing level 0, selects it by its origin hex and by a half-hex, and checks that rotating it leaves the level on 0.
 `road-wall-on-fluid.spec.ts` places fluid and grass-seated road walls through
 the UI, checks their saved levels in the snapshot, and selects the fluid-seated
 wall through its rendered-model click target.
 `floating-overlays.spec.ts` places a glyph, paints land under it, and checks its
 altitude before and after undo in the snapshot.
+
+`duplicate-pieces.spec.ts` clicks the same spot beside a ladder four times and
+checks the resulting piece count and ladder count through the test bridge.
 
 ## Running
 
@@ -77,8 +81,8 @@ The What's New spec reads the current release IDs from `release-notes.md`.
 ## Waiting: use the ready signal, never a fixed sleep
 
 The map is "ready" when its bounding box has stopped changing, no model is
-still loading, and the camera has stopped moving. Any edit, map change, level
-change or camera-type change clears it until things settle again.
+still loading, and the camera has stopped moving. In e2e mode, graphics-tier
+and texture-loading changes also clear readiness until the renderer settles.
 
 - `window.__APP_READY__ === true`
 - `canvas[data-ready="true"]` (also `data-map-id`)
@@ -103,6 +107,9 @@ The canvas is invisible to accessibility snapshots, so read state in text:
 
 - `[data-testid="app-status"]` (visually hidden, still in the accessibility
   tree): map name, piece count, level, pen mode, how many pieces are selected.
+- `window.__TEST__.isGraphicsTierReady(tier)`: the requested tier's textures
+  have finished loading, its effective renderer is mounted, and canvas sizing
+  matches the current layout.
 - `window.__TEST__.snapshot()`: the same, structured (`mapId`, `mapWidth`,
   `mapLength`, `pieceCount`, `hexCount`, `viewingLevel`, `penMode`, `selectedPieceIDs`,
   `penPieceID`, `unsupportedPieceUIDs` (the derived amber set, read-only),
@@ -120,8 +127,9 @@ The canvas is invisible to accessibility snapshots, so read state in text:
   `selectedObjectiveMarkerUID`, and `voidPieces` (Void Mat/Marker positions),
   `hoveredPieceID`, `isOrthoCam`, `ready`, `placementPreview`
   (`status`, `reason`, `footprintCount`, `unsupported`, `altitude`, and
-  `rotation`, or `null`), `ghostingOtherLevels` (true during a Void Mat or
-  Marker drag), and
+  `rotation`, or `null`), `placementGhosts` (mounted land-piece ghosts, with
+  piece IDs and support hexes), and
+  `ghostingOtherLevels` (true during a Void Mat or Marker drag), and
   `drag`: a piece
   press or drag in progress, or `null` (`state` is `'pressed'` or
   `'dragging'`; `targetStatus` is the drop's `'ok'`, `'conflict'` or

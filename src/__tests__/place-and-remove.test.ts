@@ -551,18 +551,7 @@ describe('KNOWN GAPS in the engine', () => {
   })
 
   for (const pieceID of ['bt', 'rw', 'lws']) {
-    it.fails(`a second identical ${pieceID} on the same hex and rotation is rejected`, () => {
-      // Edge add-ons that render from boardPieces (battlements, road walls,
-      // Laur wall addons, rope ladders) write no hexes, so nothing can collide
-      // with them, and their support check is a hard-coded `true`
-      // ("isBattlementPieceSupported_true ... TODO: validate pieces"). Start
-      // zones got explicit duplicate protection; these did not. Ladders are
-      // fine because they do write hexes.
-      //
-      // ASSUMPTION to confirm: an exact duplicate (same hex, altitude, rotation)
-      // is never intended. This is also the thin end of the edge/node problem:
-      // the same physical edge can be named from either neighboring hex (see
-      // edges-and-nodes.test.ts), which this check would not catch either.
+    it(`a second identical ${pieceID} on the same hex and rotation is rejected`, () => {
       const floor = withGrassFloor(makeTable())
       const first = place({
         board: floor,

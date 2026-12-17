@@ -191,7 +191,9 @@ export function CastleArch({ boardHex, onPointerUp }: Props) {
 
   return (
     <group
-      onPointerEnter={(e) => onPointerEnter(e, boardHex)}
+      onPointerEnter={deferToOwnCap(boardHex.boardPieceUID ?? '', (e) =>
+        onPointerEnter(e, boardHex),
+      )}
       onPointerOut={(e) => onPointerOut(e)}
     >
       <VsArch

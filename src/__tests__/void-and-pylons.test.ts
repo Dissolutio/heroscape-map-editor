@@ -765,7 +765,12 @@ describe('Void Mat', () => {
 
     it('is board-piece only and overlaps mats and other markers without conflict', () => {
       const mat = bp('mat', Pieces.voidMat, A)
-      const marker2 = bp('marker-2', Pieces.voidMarker, A, 3)
+      const marker2 = bp(
+        'marker-2',
+        Pieces.voidMarker,
+        hexUtilsAdd(A, HEX_DIRECTIONS[0]),
+        3,
+      )
       const board = placeAll(withTable(), [mat, marker, marker2])
 
       expect(board.boardPieces).toEqual([mat, marker, marker2])
@@ -777,6 +782,14 @@ describe('Void Mat', () => {
       expect(pieceCellDeclarations[Pieces.voidMarker]).toBeUndefined()
       expect(conflictsOnTable([mat, marker, marker2])).toEqual([])
       expect(getVoidMatHexes(marker)).toEqual([A])
+    })
+
+    it('flags identical overlapping markers as conflicted', () => {
+      const duplicate = bp('marker-2', Pieces.voidMarker, A, 3)
+      expect(conflictsOnTable([marker, duplicate])).toEqual([
+        'marker',
+        'marker-2',
+      ])
     })
 
     it('allows land on top without conflict and selects only on an empty hex', () => {
@@ -857,7 +870,14 @@ describe('Void Mat', () => {
       hexUtilsAdd(origin, HEX_DIRECTIONS[0]),
       3,
     )
-    expect(conflictsOnTable([mat, other, { ...mat, uid: 'mat-3' }])).toEqual([])
+    expect(conflictsOnTable([mat, other])).toEqual([])
+  })
+
+  it('flags identical overlapping mats as conflicted', () => {
+    expect(conflictsOnTable([mat, { ...mat, uid: 'mat-2' }])).toEqual([
+      'mat',
+      'mat-2',
+    ])
   })
 
   it('takes land at altitude 0 with no conflict, before or after it', () => {

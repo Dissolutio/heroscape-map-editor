@@ -12,6 +12,7 @@ import { getPieceEdgeAnchor, getPieceEdgeId } from './hexGrid/pieceFeatures'
 import type { MovePieceArgs } from './movePieces'
 import { applyPieceMoves } from './movePieces'
 import { piecesSoFar } from './pieces'
+import { IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 import { getNearestHexEdgeIndex } from './dragRotation'
 import {
   type PlacementBlockedReason,
@@ -521,6 +522,12 @@ export function decideDrop(
 ): DropDecision {
   if (!target) return { type: 'cancel', reason: 'noTarget' }
   const { resolution, evaluation } = target
+  if (
+    evaluation.reason === IDENTICAL_PIECE_MESSAGE ||
+    evaluation.reason === 'duplicatePiece'
+  ) {
+    return { type: 'cancel', reason: 'duplicatePiece' }
+  }
   if (isPlacementBlocked(resolution) || evaluation.status === 'blocked') {
     const reason = isPlacementBlocked(resolution)
       ? resolution.blocked

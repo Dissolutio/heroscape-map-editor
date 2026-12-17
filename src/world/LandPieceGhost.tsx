@@ -157,6 +157,17 @@ export function LandPieceGhost({
       position={[x, yBaseCap + landAltitudeIncrement * HEXGRID_HEX_HEIGHT, z]}
       rotation={[0, (rotation * -Math.PI) / 3, 0]}
       scale={[1, isFluidPiece ? HEXGRID_HEXCAP_FLUID_SCALE : 1, 1]}
+      userData={{
+        placementGhost: {
+          pieceID: piece.id,
+          coords: {
+            q: supportHex.q,
+            r: supportHex.r,
+            s: supportHex.s,
+          },
+          altitude: supportHex.altitude,
+        },
+      }}
     >
       <Suspense fallback={<ModelLoader />}>{getLandMesh()}</Suspense>
     </group>

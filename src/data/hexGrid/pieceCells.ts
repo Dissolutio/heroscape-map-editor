@@ -59,6 +59,7 @@ import {
 } from '../portPieces'
 import { getLaurAddonFootprint } from '../laurAddonFootprints'
 import { piecesSoFar } from '../pieces'
+import getPieceTemplateCoords from '../rotationTransforms'
 import { getShipDeckHexIDs } from '../shipDeck'
 import {
   getObstructedLevelOffsets,
@@ -88,8 +89,6 @@ export type FilledCell = {
   bottom: number
   /** Level the cell is filled up to (exclusive). */
   top: number
-  /** Road-wall land interlocks may intentionally occupy this support level. */
-  supportContact?: true
   /** The hex of a hex cell, or the 2 (edge) or 3 (node) hexes it borders. */
   hexes: readonly CubeCoordinate[]
 }
@@ -280,7 +279,6 @@ export function getPieceFootprintCells(
   const base = isShipPieceID(piece.inventoryID)
     ? getShipPlacementAltitude(piece.altitude)
     : piece.altitude
-  const baseOffset = seatedOnFluid ? -0.5 : 0
   const cells = footprints[rotation].map(({ kind, coords, entry }) => {
     const scale = SCALE[kind]
     const offsets = getObstructedLevelOffsets(entry)
@@ -288,19 +286,23 @@ export function getPieceFootprintCells(
       `${kind}:${normalizeZero(scale * q + coords.q)},${normalizeZero(
         scale * r + coords.r,
       )},${normalizeZero(scale * s + coords.s)}` as PieceCellId
+    // Seated on fluid, the piece sits half a level lower. The land it holds is
+    // a whole level lower, so the space above that land starts there. A seat
+    // on double-stacked fluid (a half-level altitude) is not covered by this.
+    const isOverHeldLand =
+      typeof entry !== 'number' &&
+      'overHeldLand' in entry &&
+      Number.isInteger(piece.altitude)
+    const topOffset = seatedOnFluid ? -0.5 : 0
+    const bottomOffset = seatedOnFluid && isOverHeldLand ? -1 : topOffset
     return {
       cell,
       bottom:
         base +
-        baseOffset +
+        bottomOffset +
         Math.min(...offsets) +
         (typeof entry !== 'number' && 'fluidFits' in entry ? 0.5 : 0),
-      top: base + baseOffset + Math.max(...offsets) + 1,
-      ...(typeof entry !== 'number' &&
-      'supportContact' in entry &&
-      entry.supportContact
-        ? { supportContact: true as const }
-        : {}),
+      top: base + topOffset + Math.max(...offsets) + 1,
       hexes: hexesTouchingCell(cell),
     }
   })
@@ -444,11 +446,6 @@ function isSupportedLaurAddonEndGround(
 const overlaps = (bottom: number, top: number, other: FilledCell) =>
   bottom < other.top && other.bottom < top
 
-const isSupportContact = (cell: FilledCell, hex: BoardHex, piece: CellPiece) =>
-  cell.supportContact === true &&
-  isSolidTerrainHex(hex.terrain) &&
-  hex.altitude === piece.altitude + 1
-
 type IndexedCell = FilledCell & {
   uid: string
   /** An edges-and-nodes piece, not a footprint piece. */
@@ -541,9 +538,45 @@ export function isPieceSeatedOnFluid(
   ) {
     return false
   }
-  return isSettledOnFluid(
-    footprint.map((coords) => boardHexes[hexKey(coords, piece.altitude)]),
-  )
+  const landPieces = boardPieces.flatMap((boardPiece) => {
+    const definition = piecesSoFar[boardPiece.inventoryID]
+    if (
+      !definition ||
+      (!isSolidTerrainHex(definition.terrain) &&
+        !isFluidTerrainHex(definition.terrain)) ||
+      boardPiece.altitude +
+        (Number.isInteger(boardPiece.altitude) ? 1 : 0.5) !==
+        piece.altitude
+    ) {
+      return []
+    }
+    return getPieceTemplateCoords({
+      clickedHex: boardPiece.pieceCoords,
+      rotation: boardPiece.rotation,
+      template: definition.template,
+      isVsTile: false,
+    }).map((coords) => ({
+      coords,
+      uid: boardPiece.uid,
+      terrain: definition.terrain,
+    }))
+  })
+  const underHexes = footprint.flatMap((coords) => {
+    const id = hexKey(coords, piece.altitude)
+    const supportingLand = landPieces.filter(
+      (land) => hexKey(land.coords, piece.altitude) === id,
+    )
+    const owner = boardHexes[id]
+    if (!supportingLand.length) return [owner]
+    const landUIDs = new Set(supportingLand.map(({ uid }) => uid))
+    return [
+      ...supportingLand.map(({ terrain }) => ({ terrain }) as BoardHex),
+      ...(owner?.boardPieceUID && !landUIDs.has(owner.boardPieceUID)
+        ? [owner]
+        : []),
+    ]
+  })
+  return isSettledOnFluid(underHexes)
 }
 
 // A piece's cells tagged with its uid, and the columns they touch.
@@ -779,10 +812,7 @@ export function findBlockedHexConflicts({
       }
       const { bottom, top } = getHexLevels(hex)
       const isBlocked = cells.some(
-        (cell) =>
-          cell.cell === hexCellOf(hex) &&
-          !isSupportContact(cell, hex, piece) &&
-          overlaps(bottom, top, cell),
+        (cell) => cell.cell === hexCellOf(hex) && overlaps(bottom, top, cell),
       )
       if (isBlocked) conflicts.add(hex.boardPieceUID)
     }
@@ -794,11 +824,7 @@ export function findBlockedHexConflicts({
     if (!isLandHex(hex)) continue
     const { bottom, top } = getHexLevels(hex)
     for (const attached of blocked.get(hexCellOf(hex)) ?? []) {
-      if (
-        attached.uid !== uid &&
-        !isSupportContact(attached, hex, attached.piece) &&
-        overlaps(bottom, top, attached)
-      ) {
+      if (attached.uid !== uid && overlaps(bottom, top, attached)) {
         conflicts.add(attached.uid)
       }
     }

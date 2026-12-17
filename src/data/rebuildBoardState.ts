@@ -4,6 +4,7 @@ import { addPiece } from './addPiece'
 import { piecesSoFar } from './pieces'
 import { getIsBelowTable } from './hexGrid/pieceCells'
 import { evaluateLaurAddonConflicts } from './laurAddonConflicts'
+import { getPieceIdentityKey } from './duplicatePieces'
 
 /** Just the list of conflicted piece uids from a full replay. */
 export function computeConflictedPieceUIDs(
@@ -51,10 +52,19 @@ export function rebuildBoardStateFromPieces(
       ]),
   )
   let workingPieces: MapState['boardPieces'] = []
+  const firstPieceByIdentity = new Map<string, string>()
 
   for (const boardPiece of normalizeBoardPieces(boardPieces)) {
     const piece = piecesSoFar[boardPiece.inventoryID]
     if (!piece) continue
+    const identity = getPieceIdentityKey(boardPiece)
+    const earlierUID = firstPieceByIdentity.get(identity)
+    if (earlierUID) {
+      conflicts.add(earlierUID)
+      conflicts.add(boardPiece.uid)
+    } else {
+      firstPieceByIdentity.set(identity, boardPiece.uid)
+    }
 
     const result = addPiece({
       piece,
@@ -66,6 +76,7 @@ export function rebuildBoardStateFromPieces(
       isVsTile: false,
       uid: boardPiece.uid,
       permissive: true,
+      allowDuplicate: true,
     })
 
     workingHexes = result.newBoardHexes

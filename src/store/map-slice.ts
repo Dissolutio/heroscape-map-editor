@@ -5,6 +5,10 @@ import { nanoid } from 'nanoid'
 import { enqueueSnackbar } from 'notistack'
 import type { StateCreator } from 'zustand'
 import { addPiece } from '../data/addPiece'
+import {
+  findIdenticalPiece,
+  IDENTICAL_PIECE_MESSAGE,
+} from '../data/duplicatePieces'
 import { getNewPieceSizeForPenMode } from '../data/flatPieceSizes'
 import { getPieceEdgeId } from '../data/hexGrid/pieceFeatures'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
@@ -266,6 +270,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
             isVsTile: false,
             uid: automaticBaseUIDs[index],
             permissive: true,
+            allowDuplicate: false,
           })
           error = baseResult.error
           if (error) return
@@ -287,8 +292,10 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           isVsTile: false,
           uid,
           permissive: true,
+          allowDuplicate: false,
         })
         error = addPieceError
+        if (error?.message === IDENTICAL_PIECE_MESSAGE) return
         draft.viewingLevel = getViewingLevelAfterPlacing(
           state.viewingLevel,
           surfaceAltitude,
@@ -405,6 +412,31 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
     if (!mats.length) return []
 
     const sourceUIDs = mats.map((piece) => piece.uid)
+    const sourceUIDSet = new Set(sourceUIDs)
+    const remainingPieces = get().boardPieces.filter(
+      (piece) => !sourceUIDSet.has(piece.uid),
+    )
+    const markerCandidates: BoardPiece[] = []
+    for (const mat of mats) {
+      for (const pieceCoords of getVoidMatHexes(mat)) {
+        const candidate = {
+          uid: `marker-candidate-${markerCandidates.length}`,
+          inventoryID: Pieces.voidMarker,
+          pieceCoords,
+          altitude: mat.altitude,
+          rotation: mat.rotation,
+        }
+        if (
+          findIdenticalPiece(
+            [...remainingPieces, ...markerCandidates],
+            candidate,
+          )
+        ) {
+          return []
+        }
+        markerCandidates.push(candidate)
+      }
+    }
     const markerUIDs: string[] = []
     get().pushPendingUndoSelectionRestore({
       pieceUIDs: sourceUIDs,
@@ -440,6 +472,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
               isVsTile: false,
               uid,
               permissive: true,
+              allowDuplicate: false,
             })
             workingHexes = added.newBoardHexes
             workingPieces = added.newBoardPieces
@@ -482,6 +515,21 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
     const layout = findVoidMatLayoutForMarkers(markers)
     if (!layout) return undefined
 
+    const markerUIDSet = new Set(markers.map(({ uid }) => uid))
+    if (
+      findIdenticalPiece(
+        get().boardPieces.filter((piece) => !markerUIDSet.has(piece.uid)),
+        {
+          inventoryID: Pieces.voidMat,
+          pieceCoords: layout.pieceCoords,
+          altitude: 0,
+          rotation: layout.rotation,
+        },
+      )
+    ) {
+      return undefined
+    }
+
     const matUID = nanoid()
     get().pushPendingUndoSelectionRestore({
       pieceUIDs: markers.map((piece) => piece.uid),
@@ -510,6 +558,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           isVsTile: false,
           uid: matUID,
           permissive: true,
+          allowDuplicate: false,
         })
         const rebuilt = rebuildBoardStateFromPieces(
           added.newBoardPieces,
@@ -570,6 +619,29 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         }),
       ),
     ]
+    const affectedUIDSet = new Set(affectedUIDs)
+    const remainingPieces = get().boardPieces.filter(
+      (piece) => !affectedUIDSet.has(piece.uid),
+    )
+    const conversionCandidates: BoardPiece[] = []
+    for (const uid of affectedUIDs) {
+      const source = get().boardPieces.find((piece) => piece.uid === uid)
+      if (!source) continue
+      const targetInventoryID =
+        targetInventoryByUID?.[uid] ??
+        targetInventoryBySourceInventory[source.inventoryID]
+      if (!targetInventoryID) continue
+      const candidate = { ...source, inventoryID: targetInventoryID }
+      if (
+        findIdenticalPiece(
+          [...remainingPieces, ...conversionCandidates],
+          candidate,
+        )
+      ) {
+        return 0
+      }
+      conversionCandidates.push(candidate)
+    }
     if (affectedUIDs.length) {
       get().pushPendingUndoSelectionRestore({
         pieceUIDs: affectedUIDs,
@@ -626,6 +698,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
             isVsTile: false,
             uid,
             permissive: true,
+            allowDuplicate: false,
           })
 
           workingHexes = addResult.newBoardHexes

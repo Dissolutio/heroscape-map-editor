@@ -43,6 +43,7 @@ import {
   isEdgeNodePieceID,
   shareEdgeNodeIndex,
 } from './hexGrid/pieceCells'
+import { findIdenticalPiece, IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 
 export function addPiece({
   // state to mutate and return
@@ -58,6 +59,7 @@ export function addPiece({
   permissive = false,
   conflictBoardHexes,
   conflictBoardPieces,
+  allowDuplicate = permissive,
 }: {
   piece: Piece
   boardHexes: BoardHexes
@@ -72,6 +74,8 @@ export function addPiece({
   conflictBoardHexes?: BoardHexes
   /** Full piece context when boardPieces is filtered for a placement probe. */
   conflictBoardPieces?: BoardPieces
+  /** Replays keep existing duplicates so conflict detection can report them. */
+  allowDuplicate?: boolean
 }): AddPieceReturn {
   let addPieceError: AddRemovePieceError
   const uid = incomingUid ?? nanoid(10)
@@ -168,6 +172,11 @@ export function addPiece({
     piece.id,
     ladderBattlementPieceRotation,
   )
+  const storedRotation =
+    piece.terrain === HexTerrain.ladder ||
+    piece.terrain === HexTerrain.battlement
+      ? ladderBattlementPieceRotation
+      : rotation
   const underHexIds = piecePlaneCoords.map((cubeCoord) =>
     genBoardHexID({ ...cubeCoord, altitude: placementAltitude }),
   )
@@ -190,6 +199,10 @@ export function addPiece({
         isSettledOnFluidForIncrement,
         placementAltitude,
       )
+  // A Void Mat or Marker is flat paper on the table: its surface is the level
+  // it lies on, not one above it, so editing it never raises the viewing level.
+  const reportedSurfaceAltitude =
+    piece.terrain === HexTerrain.voidMat ? placementAltitude : newPieceAltitude
   const newHexIds = piecePlaneCoords.map((cubeCoord) =>
     genBoardHexID({ ...cubeCoord, altitude: newPieceAltitude }),
   )
@@ -261,6 +274,23 @@ export function addPiece({
   const isPlacingBattlement =
     isBattlementPieceID && isBattlementPieceSupported_true
   const isPlacingRoadWall = isRoadWallPieceID && isRoadWallPieceSupported_true
+  if (
+    !allowDuplicate &&
+    findIdenticalPiece(boardPieces, {
+      inventoryID: piece.id,
+      pieceCoords: originOfTile,
+      altitude: placementAltitude,
+      rotation: storedRotation,
+    })
+  ) {
+    return {
+      newBoardHexes: boardHexes,
+      newBoardPieces: boardPieces,
+      error: { message: IDENTICAL_PIECE_MESSAGE },
+      displacedUIDs: [],
+      surfaceAltitude: newPieceAltitude,
+    }
+  }
 
   // START ZONES: abstract overlays rendered from boardPieces, not physical boardHexes.
   if (isStartZonePiece) {
@@ -928,7 +958,7 @@ export function addPiece({
             : 'A ladder, battlement or road wall blocks that space',
         },
         displacedUIDs: [],
-        surfaceAltitude: newPieceAltitude,
+        surfaceAltitude: reportedSurfaceAltitude,
       }
     }
     for (const conflictUID of [
@@ -950,6 +980,6 @@ export function addPiece({
     newBoardPieces,
     error: addPieceError,
     displacedUIDs: [...displacedUIDs],
-    surfaceAltitude: newPieceAltitude,
+    surfaceAltitude: reportedSurfaceAltitude,
   }
 }

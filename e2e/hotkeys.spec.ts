@@ -100,6 +100,40 @@ test('hotkeys work right after choosing a pen mode with the mouse', async ({
   await page.waitForFunction(() => window.__TEST__?.snapshot().penMode === 's')
 })
 
+test('hotkeys work right after converting terrain with the mouse', async ({
+  page,
+}) => {
+  await page.goto(FIXTURE_URL)
+  await waitForAppReady(page)
+
+  const grass = await findPieceUid(page, {
+    inventoryID: 'g1',
+    q: 0,
+    r: 2,
+  })
+  await clickPiece(page, grass)
+
+  const convertTerrain = page.getByRole('combobox', {
+    name: 'Convert terrain',
+  })
+  const listbox = page.getByRole('listbox')
+
+  await convertTerrain.focus()
+  await page.keyboard.press('Enter')
+  await expect(listbox).toBeVisible()
+  await page.keyboard.press('Escape')
+  await waitForPopupsClosed(page)
+  await expect(convertTerrain).toBeFocused()
+
+  await convertTerrain.click()
+  await page.getByRole('option', { name: 'Sand' }).click()
+  await waitForPopupsClosed(page)
+  await expect(convertTerrain).not.toBeFocused()
+
+  await page.keyboard.press('g')
+  await page.waitForFunction(() => window.__TEST__?.snapshot().penMode === 'g')
+})
+
 test('the pen mode selector works from the keyboard', async ({ page }) => {
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
