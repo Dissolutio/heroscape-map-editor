@@ -775,7 +775,10 @@ describe('Void Mat', () => {
         ),
       ).toBe(false)
       expect(pieceCellDeclarations[Pieces.voidMarker]).toBeUndefined()
-      expect(conflictsOnTable([mat, marker, marker2])).toEqual([])
+      expect(conflictsOnTable([mat, marker, marker2])).toEqual([
+        'marker',
+        'marker-2',
+      ])
       expect(getVoidMatHexes(marker)).toEqual([A])
     })
 
@@ -850,14 +853,17 @@ describe('Void Mat', () => {
     expect(pieceCellDeclarations[Pieces.voidMat]).toBeUndefined()
   })
 
-  it('overlaps another mat with no conflict', () => {
+  it('flags identical overlapping mats as conflicted', () => {
     const other = bp(
       'mat-2',
       Pieces.voidMat,
       hexUtilsAdd(origin, HEX_DIRECTIONS[0]),
       3,
     )
-    expect(conflictsOnTable([mat, other, { ...mat, uid: 'mat-3' }])).toEqual([])
+    expect(conflictsOnTable([mat, other, { ...mat, uid: 'mat-3' }])).toEqual([
+      'mat',
+      'mat-3',
+    ])
   })
 
   it('takes land at altitude 0 with no conflict, before or after it', () => {

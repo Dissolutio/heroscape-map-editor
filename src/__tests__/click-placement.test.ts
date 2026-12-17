@@ -640,7 +640,7 @@ describe('click placement through the real handler', () => {
     )
   })
 
-  it('a placement onto another piece flags the conflict', () => {
+  it('a placement onto an identical piece is a no-op', () => {
     const table = withGrassFloor(makeTable(9))
     const { board } = place({
       board: cloneBoard(table),
@@ -652,10 +652,9 @@ describe('click placement through the real handler', () => {
     })
     const hex = hexAt(board, table.center, 1) as BoardHex
     const result = clickWithPen({ board, pieceID: 'tr10', hex })
-    expect(result.added).toHaveLength(1)
-    expect(result.conflictedPieceUIDs).toEqual(
-      expect.arrayContaining(['T1', result.added[0].uid]),
-    )
+    expect(result.added).toEqual([])
+    expect(result.boardPieces).toEqual(board.boardPieces)
+    expect(result.conflictedPieceUIDs).toEqual([])
   })
 
   it('a second start zone on the same hex is a silent no-op', () => {
@@ -671,7 +670,7 @@ describe('click placement through the real handler', () => {
     const result = clickWithPen({ board, pieceID: 'z1', hex })
     expect(result.added).toEqual([])
     expect(snackbarMessages()).toEqual([])
-    expect(result.selectedPieceIDs).toEqual([])
+    expect(result.selectedPieceIDs).toEqual(['selected-before-click'])
   })
 
   it('switches a non-stackable square pillar pen to the stackable version on a stack', () => {

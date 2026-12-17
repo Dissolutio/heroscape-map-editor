@@ -856,13 +856,13 @@ describe('multi-selection drag', () => {
 
     expect(target.members.map((member) => member.evaluation.status)).toEqual([
       'ok',
-      'conflict',
+      'blocked',
       'blocked',
     ])
     expect(target.evaluation.status).toBe('blocked')
   })
 
-  it('a stationary-piece conflict moves the group and is flagged in one undo step', () => {
+  it('a group drop onto an identical piece is cancelled without an undo step', () => {
     const board = groupBoard([
       { uid: 'A', inventoryID: 'g1', q: 1, r: 3 },
       { uid: 'B', inventoryID: 'g1', q: 2, r: 3 },
@@ -882,7 +882,8 @@ describe('multi-selection drag', () => {
       group,
     )
     const decision = decideDrop('A', target)
-    if (decision.type !== 'move') throw new Error('expected a group move')
+    if (decision.type !== 'cancel')
+      throw new Error('expected the group drop to cancel')
 
     useBoundStore.setState({
       boardHexes: board.boardHexes,
@@ -897,22 +898,15 @@ describe('multi-selection drag', () => {
       viewingLevel: useBoundStore.getState().viewingLevel,
     })
     const movePieces = vi.spyOn(useBoundStore.getState(), 'movePieces')
-    commitMoveDecision(decision)
-
-    expect(target.evaluation.status).toBe('conflict')
-    expect(target.members[1].evaluation.displacedUIDs).toContain('STATIONARY')
-    expect(movePieces).toHaveBeenCalledTimes(1)
-    expect(movePieces).toHaveBeenCalledWith({ moves: decision.moves })
-    expect(useBoundStore.temporal.getState().pastStates).toHaveLength(1)
-    expect(useBoundStore.getState().conflictedPieceUIDs).toContain('STATIONARY')
-    expect(useBoundStore.getState().viewingLevel).toBe(1)
-
-    useBoundStore.temporal.getState().undo()
-    const undone = useBoundStore.getState()
+    expect(target.evaluation.status).toBe('blocked')
+    expect(target.evaluation.reason).toBe('duplicatePiece')
+    expect(movePieces).not.toHaveBeenCalled()
+    expect(useBoundStore.temporal.getState().pastStates).toHaveLength(0)
+    const after = useBoundStore.getState()
     expect({
-      boardHexes: undone.boardHexes,
-      boardPieces: undone.boardPieces,
-      viewingLevel: undone.viewingLevel,
+      boardHexes: after.boardHexes,
+      boardPieces: after.boardPieces,
+      viewingLevel: after.viewingLevel,
     }).toEqual(before)
     movePieces.mockRestore()
   })

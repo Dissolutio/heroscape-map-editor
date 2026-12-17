@@ -21,6 +21,8 @@ catalog dialog, its set recommendations, and the Map Inventory separation.
 `road-wall-on-fluid.spec.ts` places fluid and grass-seated road walls through
 the UI, checks their saved levels in the snapshot, and selects the fluid-seated
 wall through its rendered-model click target.
+`duplicate-pieces.spec.ts` clicks the same spot beside a ladder four times and
+checks the resulting piece count and ladder count through the test bridge.
 
 ## Running
 

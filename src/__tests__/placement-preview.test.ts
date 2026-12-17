@@ -200,7 +200,7 @@ describe('placement preview state', () => {
       uid: 'tree',
       permissive: true,
     }).board
-    expect(preview(tree, 'tr10').evaluation.status).toBe('conflict')
+    expect(preview(tree, 'rs2').evaluation.status).toBe('conflict')
   })
 
   it('reports a Laur add-on on grass as unsupported without a conflict', () => {
@@ -232,7 +232,7 @@ describe('placement preview state', () => {
     })
   })
 
-  it('shows a same-edge Laur add-on preview as a conflict', () => {
+  it('blocks a duplicate same-edge Laur add-on preview', () => {
     const existing = place({
       board: cloneBoard(table),
       pieceID: 'lws',
@@ -242,10 +242,10 @@ describe('placement preview state', () => {
       uid: 'existing-addon',
       permissive: true,
     }).board
-    expect(preview(existing, 'lws')).toMatchObject({
-      evaluation: { status: 'conflict' },
-      unsupported: true,
-    })
+    const result = preview(existing, 'lws')
+    expect(result.evaluation.status).toBe('blocked')
+    expect(result.evaluation.reason).toContain('duplicatePiece')
+    expect(result.unsupported).toBe(true)
   })
 
   it('reports an arch on a castle wall top as blocked', () => {
