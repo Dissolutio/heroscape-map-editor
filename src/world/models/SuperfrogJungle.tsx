@@ -26,14 +26,8 @@ export const SUPERFROG_JUNGLE: Record<string, { set: string; node: string }> = {
   [Pieces.brush9]: { set: TICALLA_SET, node: 'brush9' },
 }
 
-// Preview-branch switch for old-vs-new comparison: add `&jungleModels=old` to
-// the URL to draw the previous jungle models. Read once at load.
-const OLD_JUNGLE_MODELS =
-  typeof window !== 'undefined' &&
-  new URLSearchParams(window.location.search).get('jungleModels') === 'old'
-
 export function hasSuperfrogJungleModel(pieceID: string) {
-  return !OLD_JUNGLE_MODELS && pieceID in SUPERFROG_JUNGLE
+  return pieceID in SUPERFROG_JUNGLE
 }
 
 type Part = {
