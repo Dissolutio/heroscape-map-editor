@@ -1,8 +1,14 @@
-import { MdFolderZip, MdLink, MdOutlineHexagon } from 'react-icons/md'
+import {
+  MdFolderZip,
+  MdLink,
+  MdOutlineHexagon,
+  MdPictureAsPdf,
+} from 'react-icons/md'
 import { ControlTabsListItemButton } from '../controls/ControlTabsListItemButton'
 import useBoundStore from '../store/store'
 import {
   jsonUploadElementID,
+  pdfUploadElementID,
   uploadElementID,
   virtualScapeUploadElementID,
 } from './LoadFileHiddenInputs'
@@ -78,6 +84,11 @@ export const LoadMapButtons = () => {
         primary="Load Virtualscape file (.hsc)"
         onClick={handleClickVSFileSelect}
         icon={<MdOutlineHexagon />}
+      />
+      <ControlTabsListItemButton
+        primary="Load map from PDF"
+        onClick={() => document.getElementById(pdfUploadElementID)?.click()}
+        icon={<MdPictureAsPdf />}
       />
       <ControlTabsListItemButton
         primary="Load from URL"
