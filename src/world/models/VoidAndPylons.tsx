@@ -359,6 +359,7 @@ export function VoidMatHitTarget({
     event.intersections[0]?.eventObject === event.eventObject
   const isSelectPen = () => useBoundStore.getState().penMode === SELECT_PEN_MODE
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a three.js mesh, not a DOM element
     <mesh
       geometry={getVoidMatGeometry(isMarker)}
       renderOrder={-1}
