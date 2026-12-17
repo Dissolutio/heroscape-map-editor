@@ -12,6 +12,7 @@ import { generateHexagon, generateRectangle } from '../utils/hex-gen'
 import {
   HEX_DIRECTIONS,
   hexUtilsAdd,
+  hexUtilsCubeToOddR,
   hexUtilsOddRToCube,
 } from '../utils/hex-utils'
 import { makeRectangleScenario } from '../utils/map-gen'
@@ -45,6 +46,7 @@ import {
   getCodeForVSPersonalTile,
   getHexoscapeLaurRotation,
   getHexoscapeRopeLadderAltitude,
+  getRopeLadderOppositeAnchor,
   readVirtualscapeMapFile,
 } from './readVirtualscapeMapFile'
 import { isLaurPillarID } from './laurPillarStacking'
@@ -167,8 +169,25 @@ export default function buildupVSFileMap(
       ]
     }
     if (inventoryID === Pieces.ropeLadder) {
-      altitude = getHexoscapeRopeLadderAltitude(altitude)
-    } else if (isLaurPillarID(inventoryID) && pairedPillars.has(tile)) {
+      const anchor = getRopeLadderOppositeAnchor(
+        hexUtilsOddRToCube(tile.posX, tile.posY),
+        tile.rotation,
+      )
+      const { x, y } = hexUtilsCubeToOddR(anchor.coords)
+      return [
+        {
+          tile: {
+            ...tile,
+            posX: x,
+            posY: y,
+            posZ: getHexoscapeRopeLadderAltitude(altitude),
+            rotation: anchor.rotation,
+          },
+          inventoryID,
+        },
+      ]
+    }
+    if (isLaurPillarID(inventoryID) && pairedPillars.has(tile)) {
       altitude -= 1
     } else if (
       isPortAddonPieceID(inventoryID) &&

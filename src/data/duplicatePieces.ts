@@ -37,6 +37,17 @@ export function getPieceIdentityKey(piece: PieceIdentity) {
           }).map(coordinateKey)
         : [coordinateKey(piece.pieceCoords)]
 
+  // Imported attachments can have a saved pose with no supported feature.
+  // An empty footprint provides no evidence that two poses overlap.
+  if (!cells.length) {
+    return JSON.stringify([
+      piece.inventoryID,
+      piece.altitude,
+      coordinateKey(piece.pieceCoords),
+      ((piece.rotation % 6) + 6) % 6,
+    ])
+  }
+
   return JSON.stringify([
     piece.inventoryID,
     piece.altitude,
