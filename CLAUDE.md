@@ -36,19 +36,6 @@ if more is needed.
 
 ### Goals
 
-- A 2D editor, and an app that is usable on phones.
-- Accounts and saved maps in a database (Supabase).
-- Collections of maps: for tournaments, or pools of maps that fit given
-  terrain constraints (`hexMap.setsUsed`).
-- Better lighting and theming in the 3D view.
-- A homepage worth landing on.
-- Finish the hex grid's edges and nodes (some pieces fit, and compute
-  conflicts, better that way). Design and remaining steps:
-  [docs/edges-and-nodes-design.md](docs/edges-and-nodes-design.md).
-- Make it easy for future developers to add new terrain, with good tests.
-- Pieces model real physical product: conflict and support checks should
-  eventually match reality exactly.
-
 The full list is `TODO.md` (one bullet per item).
 
 ### Workflow
