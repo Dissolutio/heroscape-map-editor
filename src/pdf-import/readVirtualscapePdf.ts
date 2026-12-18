@@ -53,6 +53,40 @@ const objectColors = [
   [255, 255, 0],
 ]
 const ruinColor = [161, 0, 0]
+// Measured glacier-three heights distinguish rotations sharing a footprint.
+// Each tuple is [q, row, height] relative to the printed top-left cell.
+const glacierThreeHeights = [
+  [
+    [0, 0, 5],
+    [1, 0, 9],
+    [0, 1, 7],
+  ],
+  [
+    [0, 0, 5],
+    [0, 1, 9],
+    [-1, 1, 7],
+  ],
+  [
+    [1, 0, 5],
+    [0, 1, 9],
+    [0, 0, 7],
+  ],
+  [
+    [0, 1, 5],
+    [-1, 1, 9],
+    [0, 0, 7],
+  ],
+  [
+    [0, 1, 5],
+    [0, 0, 9],
+    [1, 0, 7],
+  ],
+  [
+    [-1, 1, 5],
+    [0, 0, 9],
+    [0, 1, 7],
+  ],
+]
 const glyph = [64, 0, 0]
 const startColors = [
   [255, 0, 0],
@@ -82,6 +116,8 @@ const fadedColors = [
   ),
   [214, 204, 204],
   [253, 250, 253],
+  // Measured faded-lava fill from native VirtualScape prints.
+  [255, 214, 214],
 ]
 const terrainContours: Record<number, [number, Point[]][]> =
   contours as unknown as Record<number, [number, Point[]][]>
@@ -519,18 +555,43 @@ function recover(panels: Map<number, Panel>) {
               ),
             ),
         )
-        if (anchor && rotations.length && pieceCodes[objectCode]) {
+        let choices = rotations
+        if (objectCode === 13003 && anchor) {
+          const printedHeights = new Map<string, number>()
+          for (const word of panel.words) {
+            const height = Number(word.text.replace(/\s/g, ''))
+            if (
+              ![5, 7, 9].includes(height) ||
+              !containsPoint(shape.points, word.center)
+            )
+              continue
+            const [q, row] = grid.axial(...word.center)
+            printedHeights.set(
+              [q - anchor[0], row - anchor[1]].join(','),
+              height,
+            )
+          }
+          const labelled = rotations.filter(([rotation]) =>
+            glacierThreeHeights[rotation].every(
+              ([q, row, height]) =>
+                printedHeights.get([q, row].join(',')) === height,
+            ),
+          )
+          // Incomplete or contradictory labels retain the footprint inference.
+          if (labelled.length) choices = labelled
+        }
+        if (anchor && choices.length && pieceCodes[objectCode]) {
           recoveredContours.push(shape)
           tiles.push(
             tile(
               objectCode,
               anchor,
               level - 1,
-              Math.min(...rotations.map(([r]) => r)),
+              Math.min(...choices.map(([r]) => r)),
               color,
             ),
           )
-          if (!labels.length || rotations.length > 1) ambiguous++
+          if (!labels.length || choices.length > 1) ambiguous++
           continue
         }
         // Trunk circles inside the four-hex tree have this same green fill.
