@@ -28,6 +28,7 @@ const terrain = [
   [6000, [255, 64, 64]],
   [7000, [160, 32, 32]],
   [8000, [160, 160, 160]],
+  [16000, [180, 180, 180]],
   [21000, [220, 220, 220]],
   [22000, [120, 120, 120]],
 ] as const
@@ -41,10 +42,15 @@ const namedTerrain: Record<number, string> = {
   22003: 'core.asphalt_3',
   22024: 'custom.asphalt_24',
 }
-const objects = [
-  [24014, [120, 255, 120]],
-  [24002, [255, 255, 0]],
-] as const
+const objectColors = [
+  [0, 84, 0],
+  [84, 0, 0],
+  [178, 178, 255],
+  [191, 120, 64],
+  [178, 178, 178],
+  [120, 255, 120],
+  [255, 255, 0],
+]
 const glyph = [64, 0, 0]
 const startColors = [
   [255, 0, 0],
@@ -59,7 +65,7 @@ const startColors = [
 const fadedColors = [
   ...[
     ...terrain.map(([, c]) => c),
-    ...objects.map(([, c]) => c),
+    ...objectColors,
     glyph,
     [0, 0, 0],
     [255, 0, 0],
@@ -274,7 +280,76 @@ function recover(panels: Map<number, Panel>) {
       ) {
         land = [25000, [0, 0, 0]]
       }
-      const object = objects.find(([, rgb]) => near(color, rgb))
+      const objectColor = objectColors.find((rgb) => near(color, rgb))
+      // Height labels distinguish lookalike ice/glacier and walk/outcrop fills.
+      // PDF text extraction may separate the digits in a printed height.
+      const labels = objectColor
+        ? panel.words.flatMap((word) => {
+            const text = word.text.replace(/\s/g, '')
+            return /^\d+$/.test(text) &&
+              containsPoint(shape.points, word.center)
+              ? [Number(text)]
+              : []
+          })
+        : []
+      let objectCode: number | undefined
+      if (objectColor) {
+        const size = grid.cellsIn(shape).length
+        if (near(color, [0, 84, 0])) {
+          objectCode = labels.includes(10)
+            ? 10011
+            : labels.includes(11)
+              ? 10012
+              : labels.includes(12)
+                ? 10013
+                : 10011
+        } else if (near(color, [84, 0, 0])) objectCode = 10004
+        else if (near(color, [191, 120, 64])) objectCode = 23006
+        else if (near(color, [178, 178, 178]) && labels.length)
+          objectCode = 27000 + size
+        else if (near(color, [178, 178, 255]) && labels.length)
+          objectCode = 13000 + size
+        else if (near(color, [120, 255, 120])) {
+          objectCode = labels.includes(15)
+            ? 24015
+            : labels.includes(16)
+              ? 24016
+              : 24014
+        } else if (near(color, [255, 255, 0])) objectCode = 24002
+      }
+      if (objectCode) {
+        const cells = grid.cellsIn(shape)
+        const anchor = cells[0]
+        const rotations = (
+          terrainContours[objectCode] ?? terrainContours[1001]
+        ).filter(
+          ([, footprint]) =>
+            footprint.length === cells.length &&
+            footprint.every(([q, r]) =>
+              cells.some(
+                ([x, y]) => x - anchor?.[0] === q && y - anchor?.[1] === r,
+              ),
+            ),
+        )
+        if (anchor && rotations.length && pieceCodes[objectCode]) {
+          recoveredContours.push(shape)
+          tiles.push(
+            tile(
+              objectCode,
+              anchor,
+              level - 1,
+              Math.min(...rotations.map(([r]) => r)),
+              color,
+            ),
+          )
+          if (!labels.length || rotations.length > 1) ambiguous++
+          continue
+        }
+        // Trunk circles inside the four-hex tree have this same green fill.
+        // Defer them until the enclosing footprint has been recovered.
+        unknownContours.push(shape)
+        continue
+      }
       const position = grid.axial(...centerOf(shape.bounds))
       if (land && isPieceSize && shape.points.length >= 6) {
         const cells = grid.cellsIn(shape)
@@ -314,9 +389,6 @@ function recover(panels: Map<number, Panel>) {
         for (const cell of cells) heights.set(cell.join(','), level)
         if ((rotations.length > 1 && cells.length > 1) || code === 5001)
           ambiguous++
-      } else if (object) {
-        tiles.push(tile(object[0], position, level - 1, 0, object[1]))
-        ambiguous++
       } else if (near(color, glyph)) {
         const [x, y] = centerOf(shape.bounds)
         const labels = panel.words
@@ -362,7 +434,7 @@ function recover(panels: Map<number, Panel>) {
         ),
     ).length
   }
-  if (!heights.size || unexplained > Math.max(12, tiles.length)) {
+  if (!tiles.length || unexplained > Math.max(12, tiles.length)) {
     throw new Error(
       'This PDF does not contain a supported VirtualScape vector map.',
     )

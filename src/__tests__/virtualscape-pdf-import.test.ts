@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import buildupVSFileMap, { trimVirtualscapeMap } from '../data/buildupMap'
 import { readVirtualscapePdf } from '../pdf-import/readVirtualscapePdf'
 import { Pieces } from '../types'
+import templateCoords from '../data/rotationTransforms'
+import { piecesSoFar } from '../data/pieces'
 
 // A small authored PDF with the same vector grid, level label and fill ops as
 // a native print. This keeps third-party community PDFs out of the test suite.
@@ -52,6 +54,74 @@ function nativePanel() {
     )
     .join(' ')
   return `${label}\n.75 .75 .75 RG\n${grid}\n0 .62745 0 rg\n${hex} h f`
+}
+
+// Join the outside edges of adjacent authored hexes into one piece contour.
+function piecePanel(
+  input: number[][],
+  rotation: number,
+  color: string,
+  label = '',
+) {
+  const rise = 10 * Math.sqrt(3)
+  const cells = input.map((cell) => [...cell])
+  for (let turn = 0; turn < rotation; turn++) {
+    for (const cell of cells) [cell[0], cell[1]] = [-cell[1], cell[0] + cell[1]]
+  }
+  const first = [...cells].sort((a, b) => a[1] - b[1] || a[0] - b[0])[0]
+  const origin = [...first]
+  for (const cell of cells) {
+    cell[0] -= origin[0]
+    cell[1] -= origin[1]
+  }
+  const edges = new Map<string, [number[], number[]]>()
+  const key = (p: number[]) => p.join(',')
+  for (const [q, r] of cells) {
+    const x = q * 2 + r
+    const y = r * 3
+    const points = [
+      [x, y - 2],
+      [x + 1, y - 1],
+      [x + 1, y + 1],
+      [x, y + 2],
+      [x - 1, y + 1],
+      [x - 1, y - 1],
+    ]
+    points.forEach((a, i) => {
+      const b = points[(i + 1) % 6]
+      const reverse = [key(b), key(a)].join('|')
+      if (edges.has(reverse)) edges.delete(reverse)
+      else edges.set([key(a), key(b)].join('|'), [a, b])
+    })
+  }
+  const boundary = []
+  let point = [...edges.values()][0][0]
+  while (edges.size) {
+    const next = [...edges.entries()].find(([, [a]]) => key(a) === key(point))
+    if (!next) throw new Error('Disconnected test contour')
+    boundary.push(point)
+    point = next[1][1]
+    edges.delete(next[0])
+  }
+  const polygon = boundary
+    .map(
+      ([x, y], i) =>
+        `${60 + x * 10} ${250 - (66 + (2 * rise) / 3 + (y * rise) / 3)} ${i ? 'l' : 'm'}`,
+    )
+    .join(' ')
+  return (
+    nativePanel().split('0 .62745 0 rg')[0] +
+    `${color} rg ${polygon} h f BT /F1 8 Tf 55 170 Td (${label}) Tj ET`
+  )
+}
+
+// Staggered 3+4 and 4+5 rows differ from grass seven-hex clusters.
+function castleWalkPanel(size: number, rotation: number) {
+  return piecePanel(
+    Array.from({ length: size }, (_, i) => [Math.floor(i / 2), i % 2]),
+    rotation,
+    '.70588 .70588 .70588',
+  )
 }
 
 describe('VirtualScape vector PDF import', () => {
@@ -139,6 +209,211 @@ describe('VirtualScape vector PDF import', () => {
       pdf(nativePanel() + decorations),
       'Faded texture.pdf',
     )
+    expect(result.tiles).toHaveLength(1)
+    expect(result.unexplained).toBe(0)
+  })
+
+  it('recognizes the single castle walk without confusing it with rock', async () => {
+    const result = await readVirtualscapePdf(
+      pdf(nativePanel().replace('0 .62745 0 rg', '.70588 .70588 .70588 rg')),
+      'Castle walk.pdf',
+    )
+    expect(result.tiles).toMatchObject([{ type: 16001 }])
+    expect(result.unexplained).toBe(0)
+  })
+
+  it.each([7, 9])(
+    'preserves the single %i-hex castle walk piece at every rotation',
+    async (size) => {
+      for (let rotation = 0; rotation < 6; rotation++) {
+        const result = await readVirtualscapePdf(
+          pdf(castleWalkPanel(size, rotation)),
+          'Castle walk.pdf',
+        )
+        expect(result.tiles).toMatchObject([{ type: 16000 + size, rotation }])
+        expect(result.unexplained).toBe(0)
+        const loaded = buildupVSFileMap(result.tiles, result.name)
+        expect(loaded.droppedPieces).toEqual([])
+        expect(loaded.boardPieces).toHaveLength(1)
+      }
+    },
+  )
+
+  it.each([
+    ['1 0', 10011],
+    ['1 1', 10012],
+    ['1 2', 10013],
+  ] as const)('reads split evergreen height %s', async (label, type) => {
+    const result = await readVirtualscapePdf(
+      pdf(piecePanel([[0, 0]], 0, '0 .32941 0', label)),
+      'Tree.pdf',
+    )
+    expect(result.tiles).toMatchObject([{ type, posZ: 0 }])
+    expect(result.unexplained).toBe(0)
+  })
+
+  it.each([
+    ['14', 24014],
+    ['15', 24015],
+    ['16', 24016],
+  ] as const)('distinguishes palm height %s', async (label, type) => {
+    const result = await readVirtualscapePdf(
+      pdf(piecePanel([[0, 0]], 0, '.47059 1 .47059', label)),
+      'Palm.pdf',
+    )
+    expect(result.tiles).toMatchObject([{ type }])
+    expect(result.unexplained).toBe(0)
+  })
+
+  it.each([
+    [13001, [[0, 0]], '.69804 .69804 1', '7'],
+    [
+      13003,
+      [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ],
+      '.69804 .69804 1',
+      '5',
+    ],
+    [
+      13004,
+      [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+      ],
+      '.69804 .69804 1',
+      '7',
+    ],
+    [
+      13006,
+      [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+        [-1, 1],
+        [0, 1],
+        [1, 1],
+      ],
+      '.69804 .69804 1',
+      '9',
+    ],
+    [
+      10004,
+      [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+      ],
+      '.32941 0 0',
+      '15',
+    ],
+    [
+      23006,
+      [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+        [-1, 1],
+        [0, 1],
+        [1, 1],
+      ],
+      '.74902 .47059 .25098',
+      '17',
+    ],
+    [27001, [[0, 0]], '.69804 .69804 .69804', '3'],
+    [24002, [[0, 0]], '1 1 0', '9'],
+  ] as const)(
+    'recovers object %i footprints in all six rotations',
+    async (type, footprint, color, label) => {
+      for (let rotation = 0; rotation < 6; rotation++) {
+        const result = await readVirtualscapePdf(
+          pdf(
+            piecePanel(
+              footprint.map((c) => [...c]),
+              rotation,
+              color,
+              label,
+            ),
+          ),
+          'Objects.pdf',
+        )
+        expect(result.tiles).toHaveLength(1)
+        expect(result.tiles[0]).toMatchObject({ type, posZ: 0 })
+        expect(result.unexplained).toBe(0)
+        const loaded = buildupVSFileMap(result.tiles, result.name)
+        expect(loaded.droppedPieces).toEqual([])
+        const piece = loaded.boardPieces[0]
+        const actual = templateCoords({
+          clickedHex: piece.pieceCoords,
+          rotation: piece.rotation,
+          template: piecesSoFar[piece.inventoryID].template,
+          isVsTile: false,
+        }).map(({ q, r }) => [q, r])
+        const expected: number[][] = footprint.map((c) => [...c])
+        for (let turn = 0; turn < rotation; turn++)
+          for (const cell of expected)
+            [cell[0], cell[1]] = [-cell[1], cell[0] + cell[1]]
+        const normalize = (cells: number[][]) => {
+          const q = Math.min(...cells.map((c) => c[0]))
+          const r = Math.min(...cells.map((c) => c[1]))
+          return cells.map((c) => [c[0] - q, c[1] - r].join(',')).sort()
+        }
+        expect(normalize(actual)).toEqual(normalize(expected))
+      }
+    },
+  )
+
+  it('keeps unnumbered ice and castle walk distinct from glaciers and outcrops', async () => {
+    for (const [color, type] of [
+      ['.69804 .69804 1', 5001],
+      ['.69804 .69804 .69804', 16001],
+    ] as const) {
+      const result = await readVirtualscapePdf(
+        pdf(piecePanel([[0, 0]], 0, color)),
+        'Terrain.pdf',
+      )
+      expect(result.tiles).toMatchObject([{ type }])
+    }
+  })
+
+  it('ignores a green trunk circle inside a four-hex tree', async () => {
+    const result = await readVirtualscapePdf(
+      pdf(
+        piecePanel(
+          [
+            [0, 0],
+            [1, 0],
+            [0, 1],
+            [1, 1],
+          ],
+          0,
+          '.32941 0 0',
+          '15',
+        ) +
+          ' 0 .32941 0 rg 66 169 m 66 170.1 65.1 171 64 171 c 62.9 171 62 170.1 62 169 c 62 167.9 62.9 167 64 167 c 65.1 167 66 167.9 66 169 c h f',
+      ),
+      'Tree.pdf',
+    )
+    expect(result.tiles).toMatchObject([{ type: 10004 }])
+    expect(result.unexplained).toBe(0)
+  })
+
+  it('uses the build level for elevated objects and ignores faded footprints', async () => {
+    const result = await readVirtualscapePdf(
+      pdf(
+        piecePanel([[0, 0]], 0, '0 .32941 0', '10').replace(
+          'Level : 1',
+          'Level : 2',
+        ) + ' .4 .59765 .4 rg 110 170 m 120 180 l 130 170 l 120 160 l h f',
+      ),
+      'Elevated tree.pdf',
+    )
+    expect(result.tiles).toMatchObject([{ type: 10011, posZ: 1 }])
     expect(result.tiles).toHaveLength(1)
     expect(result.unexplained).toBe(0)
   })
