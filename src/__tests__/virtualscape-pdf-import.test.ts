@@ -54,6 +54,64 @@ function nativePanel() {
   return `${label}\n.75 .75 .75 RG\n${grid}\n0 .62745 0 rg\n${hex} h f`
 }
 
+// Join the outside edges of adjacent authored hexes into one piece contour.
+// The staggered 3+4 and 4+5 rows are distinct from grass seven-hex clusters.
+function castleWalkPanel(size: number, rotation: number) {
+  const rise = 10 * Math.sqrt(3)
+  const cells = Array.from({ length: size }, (_, i) => [
+    Math.floor(i / 2),
+    i % 2,
+  ])
+  for (let turn = 0; turn < rotation; turn++) {
+    for (const cell of cells) [cell[0], cell[1]] = [-cell[1], cell[0] + cell[1]]
+  }
+  const first = [...cells].sort((a, b) => a[1] - b[1] || a[0] - b[0])[0]
+  const origin = [...first]
+  for (const cell of cells) {
+    cell[0] -= origin[0]
+    cell[1] -= origin[1]
+  }
+  const edges = new Map<string, [number[], number[]]>()
+  const key = (p: number[]) => p.join(',')
+  for (const [q, r] of cells) {
+    const x = q * 2 + r
+    const y = r * 3
+    const points = [
+      [x, y - 2],
+      [x + 1, y - 1],
+      [x + 1, y + 1],
+      [x, y + 2],
+      [x - 1, y + 1],
+      [x - 1, y - 1],
+    ]
+    points.forEach((a, i) => {
+      const b = points[(i + 1) % 6]
+      const reverse = [key(b), key(a)].join('|')
+      if (edges.has(reverse)) edges.delete(reverse)
+      else edges.set([key(a), key(b)].join('|'), [a, b])
+    })
+  }
+  const boundary = []
+  let point = [...edges.values()][0][0]
+  while (edges.size) {
+    const next = [...edges.entries()].find(([, [a]]) => key(a) === key(point))
+    if (!next) throw new Error('Disconnected test contour')
+    boundary.push(point)
+    point = next[1][1]
+    edges.delete(next[0])
+  }
+  const polygon = boundary
+    .map(
+      ([x, y], i) =>
+        `${60 + x * 10} ${250 - (66 + (2 * rise) / 3 + (y * rise) / 3)} ${i ? 'l' : 'm'}`,
+    )
+    .join(' ')
+  return (
+    nativePanel().split('0 .62745 0 rg')[0] +
+    ` .70588 .70588 .70588 rg ${polygon} h f`
+  )
+}
+
 describe('VirtualScape vector PDF import', () => {
   it('recovers a centered terrain piece through the regular VirtualScape loader', async () => {
     const result = await readVirtualscapePdf(
@@ -142,6 +200,32 @@ describe('VirtualScape vector PDF import', () => {
     expect(result.tiles).toHaveLength(1)
     expect(result.unexplained).toBe(0)
   })
+
+  it('recognizes the single castle walk without confusing it with rock', async () => {
+    const result = await readVirtualscapePdf(
+      pdf(nativePanel().replace('0 .62745 0 rg', '.70588 .70588 .70588 rg')),
+      'Castle walk.pdf',
+    )
+    expect(result.tiles).toMatchObject([{ type: 16001 }])
+    expect(result.unexplained).toBe(0)
+  })
+
+  it.each([7, 9])(
+    'preserves the single %i-hex castle walk piece at every rotation',
+    async (size) => {
+      for (let rotation = 0; rotation < 6; rotation++) {
+        const result = await readVirtualscapePdf(
+          pdf(castleWalkPanel(size, rotation)),
+          'Castle walk.pdf',
+        )
+        expect(result.tiles).toMatchObject([{ type: 16000 + size, rotation }])
+        expect(result.unexplained).toBe(0)
+        const loaded = buildupVSFileMap(result.tiles, result.name)
+        expect(loaded.droppedPieces).toEqual([])
+        expect(loaded.boardPieces).toHaveLength(1)
+      }
+    },
+  )
 
   it('rejects a PDF without VirtualScape panels', async () => {
     await expect(
