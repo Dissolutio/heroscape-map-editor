@@ -4,6 +4,7 @@ import { pieceCodes } from '../data/pieceCodes'
 import { virtualscapeTileMetadata } from '../data/virtualscapeTileMetadata'
 import { HEXGRID_MAX_ALTITUDE } from '../utils/constants'
 import contours from './virtualscapeTerrainContours.json'
+import { recoverCastlePieces } from './virtualscapeCastle'
 import {
   areaOf,
   centerOf,
@@ -52,6 +53,40 @@ const objectColors = [
   [255, 255, 0],
 ]
 const ruinColor = [161, 0, 0]
+// Measured glacier-three heights distinguish rotations sharing a footprint.
+// Each tuple is [q, row, height] relative to the printed top-left cell.
+const glacierThreeHeights = [
+  [
+    [0, 0, 5],
+    [1, 0, 9],
+    [0, 1, 7],
+  ],
+  [
+    [0, 0, 5],
+    [0, 1, 9],
+    [-1, 1, 7],
+  ],
+  [
+    [1, 0, 5],
+    [0, 1, 9],
+    [0, 0, 7],
+  ],
+  [
+    [0, 1, 5],
+    [-1, 1, 9],
+    [0, 0, 7],
+  ],
+  [
+    [0, 1, 5],
+    [0, 0, 9],
+    [1, 0, 7],
+  ],
+  [
+    [-1, 1, 5],
+    [0, 0, 9],
+    [0, 1, 7],
+  ],
+]
 const glyph = [64, 0, 0]
 const startColors = [
   [255, 0, 0],
@@ -68,6 +103,9 @@ const fadedColors = [
     ...terrain.map(([, c]) => c),
     ...objectColors,
     ruinColor,
+    [51, 51, 51],
+    [110, 110, 110],
+    [176, 20, 0],
     glyph,
     [0, 0, 0],
     [255, 0, 0],
@@ -78,6 +116,8 @@ const fadedColors = [
   ),
   [214, 204, 204],
   [253, 250, 253],
+  // Measured faded-lava fill from native VirtualScape prints.
+  [255, 214, 214],
 ]
 const terrainContours: Record<number, [number, Point[]][]> =
   contours as unknown as Record<number, [number, Point[]][]>
@@ -372,7 +412,27 @@ function recover(panels: Map<number, Panel>) {
       outer.bounds[1] <= inner.bounds[1] &&
       outer.bounds[2] >= inner.bounds[2] &&
       outer.bounds[3] >= inner.bounds[3]
-    for (const shape of panel.shapes) {
+    const castle = recoverCastlePieces(panel, grid)
+    const castleShapes = new Set(castle.flatMap((piece) => [...piece.shapes]))
+    for (const piece of castle) {
+      tiles.push(
+        tile(
+          piece.type,
+          piece.anchor,
+          level - 1,
+          piece.rotation,
+          virtualscapeTileMetadata
+            .find(({ type }) => type === piece.type)
+            ?.color.slice(0, 3) ?? [220, 220, 220],
+        ),
+      )
+      if (piece.ambiguous) ambiguous++
+      recoveredContours.push(
+        ...[...piece.shapes].map((index) => panel.shapes[index]),
+      )
+    }
+    for (const [index, shape] of panel.shapes.entries()) {
+      if (castleShapes.has(index)) continue
       const color = shape.color
       const area = areaOf(shape.points)
       const areaOfHex = grid.width * grid.rise
@@ -464,7 +524,12 @@ function recover(panels: Map<number, Panel>) {
                 : 10011
         } else if (near(color, [84, 0, 0])) objectCode = 10004
         else if (near(color, [191, 120, 64])) objectCode = 23006
-        else if (near(color, [178, 178, 178]) && labels.length)
+        else if (
+          near(color, [178, 178, 178]) &&
+          [1, 3].includes(size) &&
+          labels.length &&
+          (size !== 1 || labels.includes(7))
+        )
           objectCode = 27000 + size
         else if (near(color, [178, 178, 255]) && labels.length)
           objectCode = 13000 + size
@@ -490,18 +555,43 @@ function recover(panels: Map<number, Panel>) {
               ),
             ),
         )
-        if (anchor && rotations.length && pieceCodes[objectCode]) {
+        let choices = rotations
+        if (objectCode === 13003 && anchor) {
+          const printedHeights = new Map<string, number>()
+          for (const word of panel.words) {
+            const height = Number(word.text.replace(/\s/g, ''))
+            if (
+              ![5, 7, 9].includes(height) ||
+              !containsPoint(shape.points, word.center)
+            )
+              continue
+            const [q, row] = grid.axial(...word.center)
+            printedHeights.set(
+              [q - anchor[0], row - anchor[1]].join(','),
+              height,
+            )
+          }
+          const labelled = rotations.filter(([rotation]) =>
+            glacierThreeHeights[rotation].every(
+              ([q, row, height]) =>
+                printedHeights.get([q, row].join(',')) === height,
+            ),
+          )
+          // Incomplete or contradictory labels retain the footprint inference.
+          if (labelled.length) choices = labelled
+        }
+        if (anchor && choices.length && pieceCodes[objectCode]) {
           recoveredContours.push(shape)
           tiles.push(
             tile(
               objectCode,
               anchor,
               level - 1,
-              Math.min(...rotations.map(([r]) => r)),
+              Math.min(...choices.map(([r]) => r)),
               color,
             ),
           )
-          if (!labels.length || rotations.length > 1) ambiguous++
+          if (!labels.length || choices.length > 1) ambiguous++
           continue
         }
         // Trunk circles inside the four-hex tree have this same green fill.
@@ -701,6 +791,10 @@ export async function readVirtualscapePdf(data: Uint8Array, filename: string) {
         'Warehouse ruins printed by VirtualScape 1.2 or later were imported as intact ruins with concrete bases. Check the ruin variant and whether a bare concrete base was intended; the PDF does not distinguish them.',
       )
     }
+    if (recovered.tiles.some((tile) => tile.type === 16401))
+      notes.push(
+        'Castle arches were imported with doors. The printed arch does not establish whether its door is present. Check these pieces against the original map.',
+      )
     return { ...recovered, name, author, notes: notes.join('\n') }
   } finally {
     await task.destroy()

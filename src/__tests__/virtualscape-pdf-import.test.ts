@@ -426,7 +426,7 @@ describe('VirtualScape vector PDF import', () => {
       '.74902 .47059 .25098',
       '17',
     ],
-    [27001, [[0, 0]], '.69804 .69804 .69804', '3'],
+    [27001, [[0, 0]], '.69804 .69804 .69804', '7'],
     [24002, [[0, 0]], '1 1 0', '9'],
   ] as const)(
     'recovers object %i footprints in all six rotations',
@@ -952,6 +952,96 @@ describe('VirtualScape vector PDF import', () => {
       { type: 12004, rotation: 3, posX: 8, posY: 2 },
     ])
     expect(result.tiles).toHaveLength(2)
+    expect(result.unexplained).toBe(0)
+  })
+
+  it.each([7, 9])(
+    'keeps castle roof %i distinct from outcrops despite underlying numbers',
+    async (size) => {
+      const result = await readVirtualscapePdf(
+        pdf(`${castleWalkPanel(size, 0)} BT /F1 8 Tf 57 170 Td (9) Tj ET`),
+        'Castle roof.pdf',
+      )
+      expect(result.tiles).toMatchObject([{ type: 16000 + size }])
+      expect(result.tiles).toHaveLength(1)
+      expect(result.unexplained).toBe(0)
+    },
+  )
+
+  it.each([
+    { name: 'measured faded lava', shade: 214, types: [1001], unexplained: 0 },
+    { name: 'computed faded lava', shade: 217, types: [1001], unexplained: 0 },
+    { name: 'current lava', shade: 64, types: [1001, 6001], unexplained: 0 },
+    { name: 'an unknown red fill', shade: 200, types: [1001], unexplained: 1 },
+  ])(
+    'handles $name without losing current terrain',
+    async ({ shade, types, unexplained }) => {
+      const hex = nativePanel().split('0 .62745 0 rg')[1]
+      const commands = `${nativePanel().replace('Level : 1', 'Level : 3')} q 1 0 0 1 40 0 cm 1 ${shade / 255} ${shade / 255} rg ${hex} Q`
+      const result = await readVirtualscapePdf(pdf(commands), 'Upper level.pdf')
+      expect(result.tiles.map((tile) => tile.type)).toEqual(types)
+      expect(result.tiles.every((tile) => tile.posZ === 2)).toBe(true)
+      expect(result.unexplained).toBe(unexplained)
+    },
+  )
+
+  it.each([0, 1, 2, 3, 4, 5])(
+    'recovers glacier-three facing %i from its 5/9/7 heights',
+    async (rotation) => {
+      const heights = [
+        [0, 0, 5],
+        [1, 0, 9],
+        [0, 1, 7],
+      ]
+      for (let turn = 0; turn < rotation; turn++)
+        for (const p of heights) [p[0], p[1]] = [-p[1], p[0] + p[1]]
+      const first = [...heights].sort((a, b) => a[1] - b[1] || a[0] - b[0])[0]
+      const q0 = first[0],
+        r0 = first[1]
+      const labels = heights
+        .map(([q, r, height]) => {
+          const x = 60 + 20 * (q - q0 + (r - r0) / 2)
+          const y =
+            66 + (2 * 10 * Math.sqrt(3)) / 3 + 10 * Math.sqrt(3) * (r - r0)
+          return `BT /F1 8 Tf ${x - 2} ${250 - y - 2} Td (${height}) Tj ET`
+        })
+        .join(' ')
+      const result = await readVirtualscapePdf(
+        pdf(
+          piecePanel(
+            [
+              [0, 0],
+              [1, 0],
+              [0, 1],
+            ],
+            rotation,
+            '.69804 .69804 1',
+          ) + labels,
+        ),
+        'Glacier heights.pdf',
+      )
+      expect(result.tiles).toMatchObject([{ type: 13003, rotation }])
+      expect(result.tiles).toHaveLength(1)
+      expect(result.ambiguous).toBe(0)
+      expect(result.unexplained).toBe(0)
+    },
+  )
+
+  it('retains a flagged footprint inference when glacier heights are incomplete', async () => {
+    const panel = piecePanel(
+      [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ],
+      3,
+      '.69804 .69804 1',
+      '5',
+    )
+    const result = await readVirtualscapePdf(pdf(panel), 'Partial glacier.pdf')
+    expect(result.tiles).toMatchObject([{ type: 13003 }])
+    expect(result.tiles).toHaveLength(1)
+    expect(result.ambiguous).toBe(1)
     expect(result.unexplained).toBe(0)
   })
 
