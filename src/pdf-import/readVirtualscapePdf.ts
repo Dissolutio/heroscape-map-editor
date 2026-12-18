@@ -471,7 +471,10 @@ function recover(panels: Map<number, Panel>) {
         recoveredContours.push(shape)
         tiles.push({
           ...tile(
-            named?.type ?? code,
+            // The print establishes the six-hex base, but not the upper ruin
+            // variant (or whether this was a bare base). Choose intact and
+            // flag it for review; the HSC loader supplies its concrete base.
+            code === 21006 ? 11006 : (named?.type ?? code),
             anchor,
             level - 1,
             Math.min(...rotations.map(([r]) => r)),
@@ -480,7 +483,11 @@ function recover(panels: Map<number, Panel>) {
           virtualscapeName: named?.name ?? '',
         })
         for (const cell of cells) heights.set(cell.join(','), level)
-        if ((rotations.length > 1 && cells.length > 1) || code === 5001)
+        if (
+          (rotations.length > 1 && cells.length > 1) ||
+          code === 5001 ||
+          code === 21006
+        )
           ambiguous++
       } else if (near(color, glyph)) {
         const [x, y] = centerOf(shape.bounds)
@@ -608,7 +615,13 @@ export async function readVirtualscapePdf(data: Uint8Array, filename: string) {
         'No VirtualScape vector build instructions found. Scans and Hexoscape PDFs are unsupported.',
       )
     }
-    return { ...recover(panels), name, author, notes: notes.join('\n') }
+    const recovered = recover(panels)
+    if (recovered.tiles.some(({ type }) => type === 11006)) {
+      notes.push(
+        'Warehouse footprints were imported as intact ruins with concrete bases. Check the ruin variant and whether a bare concrete base was intended; the PDF does not distinguish them.',
+      )
+    }
+    return { ...recovered, name, author, notes: notes.join('\n') }
   } finally {
     await task.destroy()
   }
