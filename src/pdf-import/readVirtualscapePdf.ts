@@ -487,6 +487,23 @@ function recover(panels: Map<number, Panel>) {
                 ),
             )
           : []
+      // Faded cannon gray overlaps concrete's tolerance. Its faded black
+      // perimeter establishes that this is an underlying symbol, not a new tile.
+      if (land?.[0] === 21000 && near(color, [222, 222, 223])) {
+        const perimeter = (rgb: number[]) =>
+          panel.shapes.some(
+            (border) =>
+              border !== shape &&
+              near(border.color, rgb) &&
+              boundsContain(border, shape) &&
+              areaOf(border.points) > area &&
+              areaOf(border.points) < 3 * area &&
+              shape.points.every((point) =>
+                containsPoint(border.points, point),
+              ),
+          )
+        if (perimeter([204, 204, 204]) && !perimeter([0, 0, 0])) continue
+      }
       if (
         land?.[0] === 9000 &&
         !panel.shapes.some(
