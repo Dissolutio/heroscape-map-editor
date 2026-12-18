@@ -29,6 +29,8 @@ type ReactPdfSvgMapDisplayProps = {
   useLegacyStartZones: boolean
   is2DOverlayLevelEnabled: boolean
   objectiveMarkers: ObjectiveMarker[]
+  overlaySubLevelUIDs?: ReadonlySet<string>
+  overlayStackedUIDs?: ReadonlySet<string>
   chunk?: PdfMapAltitudeChunk
 }
 
@@ -48,6 +50,8 @@ export const ReactPdfSvgMapDisplay = ({
   useLegacyStartZones,
   is2DOverlayLevelEnabled,
   objectiveMarkers,
+  overlaySubLevelUIDs,
+  overlayStackedUIDs,
   chunk,
 }: ReactPdfSvgMapDisplayProps) => {
   const emptyHexesArr = boardHexesArr.filter((hex) => hex.terrain === 'empty')
@@ -72,6 +76,8 @@ export const ReactPdfSvgMapDisplay = ({
   const adjustXForNew00Centers = 1.5 * SVG_HEX_APOTHEM
   const adjustYForNew00Centers = 1.2 * SVG_HEX_RADIUS
   const isOverlayViewing = Boolean(chunk?.isOverlay)
+  const overlayDepthUIDs = isOverlayViewing ? overlaySubLevelUIDs : undefined
+  const stackedOverlayUIDs = isOverlayViewing ? overlayStackedUIDs : undefined
   const subLevelHexes = renderHexes.filter((h) => h.altitude < viewingLevel)
   const ladderStacks = chunk?.ladderStacks
   const visibleBoardPieces = boardPiecesArr.filter((bp) => {
@@ -113,6 +119,8 @@ export const ReactPdfSvgMapDisplay = ({
         isShowPdfBuriedMarks={isShowPdfBuriedMarks}
         buriedMarksByUID={buriedMarksByUID}
         useLegacyStartZones={useLegacyStartZones}
+        overlaySubLevelUIDs={overlayDepthUIDs}
+        overlayStackedUIDs={stackedOverlayUIDs}
       />
     ))
   const subLevelPiecesEls = subLevelPieces
@@ -125,6 +133,9 @@ export const ReactPdfSvgMapDisplay = ({
         overlayLevel={overlayLevel}
         useLegacyStartZones={useLegacyStartZones}
         is2DOverlayLevelEnabled={is2DOverlayLevelEnabled}
+        isOverlayViewing={isOverlayViewing}
+        overlaySubLevelUIDs={overlayDepthUIDs}
+        overlayStackedUIDs={stackedOverlayUIDs}
       />
     ))
   const emptyHexesEls = emptyHexesArr.map((hex) => (
@@ -139,6 +150,8 @@ export const ReactPdfSvgMapDisplay = ({
       isShowPdfBuriedMarks={isShowPdfBuriedMarks}
       buriedMarksByUID={buriedMarksByUID}
       useLegacyStartZones={useLegacyStartZones}
+      overlaySubLevelUIDs={overlayDepthUIDs}
+      overlayStackedUIDs={stackedOverlayUIDs}
     />
   ))
   const visibleVoidMatPieces = boardPiecesArr.filter(
@@ -195,6 +208,8 @@ export const ReactPdfSvgMapDisplay = ({
             isShowPdfBuriedMarks={isShowPdfBuriedMarks}
             buriedMarksByUID={buriedMarksByUID}
             useLegacyStartZones={useLegacyStartZones}
+            overlaySubLevelUIDs={overlayDepthUIDs}
+            overlayStackedUIDs={stackedOverlayUIDs}
           />
         ))}
       {currentLevelPieces
@@ -206,6 +221,10 @@ export const ReactPdfSvgMapDisplay = ({
             viewingLevel={viewingLevel}
             overlayLevel={overlayLevel}
             useLegacyStartZones={useLegacyStartZones}
+            is2DOverlayLevelEnabled={is2DOverlayLevelEnabled}
+            isOverlayViewing={isOverlayViewing}
+            overlaySubLevelUIDs={overlayDepthUIDs}
+            overlayStackedUIDs={stackedOverlayUIDs}
           />
         ))}
       {ladderStacks?.map((stack) => (
@@ -215,7 +234,11 @@ export const ReactPdfSvgMapDisplay = ({
         />
       ))}
       {visibleObjectiveMarkers.length > 0 && (
-        <PdfObjectiveMarkerOverlay markers={visibleObjectiveMarkers} />
+        <PdfObjectiveMarkerOverlay
+          markers={visibleObjectiveMarkers}
+          subLevelUIDs={overlayDepthUIDs}
+          stackedUIDs={stackedOverlayUIDs}
+        />
       )}
     </Svg>
   )

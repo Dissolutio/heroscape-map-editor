@@ -20,6 +20,7 @@ import {
 } from '../data/rotationHotkey'
 import { DIALOGS } from '../layout/dialogNames'
 import useBoundStore from '../store/store'
+import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
 import { PICK_PEN_MODE, Pieces, SELECT_PEN_MODE } from '../types'
 import { zoomToMap } from '../utils/camera-utils'
 import {
@@ -177,6 +178,7 @@ export const useApplyHotkeys = ({
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const boardHexes = useBoundStore((s) => s.boardHexes)
+  const objectiveMarkers = useBoundStore((s) => s.hexMap.objectiveMarkers)
   const is2DOpen = useBoundStore((s) => s.is2DOpen)
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
   const isShowPieceKey = useBoundStore((s) => s.isShowPdfPieceLegend)
@@ -187,17 +189,22 @@ export const useApplyHotkeys = ({
   const { width, length } = getBoardHexesRectangularMapDimensions(boardHexes)
   const maxLevel = getBoardPiecesMaxLevel(boardPieces, boardHexes)
   const overlayLevel = getOverlayLevel(boardPieces, boardHexes)
+  const overlayPageCount = getOverlayPageLayers(
+    boardPieces,
+    objectiveMarkers,
+  ).length
   const canViewLegend =
     is2DOpen && !isPdfOpen && isShowPieceKey && boardPieces.length > 0
   const allowedMaxLevel = canViewLegend
-    ? overlayLevel + 1
+    ? overlayLevel + overlayPageCount
     : is2DOverlayLevelEnabled && is2DOpen && !isPdfOpen
-      ? overlayLevel
+      ? overlayLevel + overlayPageCount - 1
       : maxLevel
   const cycleableLevels = getCycleableLevels(
     boardPieces,
     boardHexes,
     canViewLegend,
+    overlayPageCount,
   ).filter((level) => level <= allowedMaxLevel)
   const isSizes = flatPieceSizes?.length > 0
   const rotationHotkey = (action: string) =>

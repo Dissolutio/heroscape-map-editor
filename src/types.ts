@@ -448,6 +448,7 @@ export type PdfMapAltitudeChunk = {
   altitude: number
   label?: string
   isOverlay?: boolean
+  overlayPageIndex?: number
   // set on PDF ladder overlay levels: the ladder stacks drawn on that level
   ladderStacks?: LadderStack[]
   hexes: BoardHex[]

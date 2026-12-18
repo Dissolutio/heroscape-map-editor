@@ -24,6 +24,7 @@ import {
   SVG_HEX_APOTHEM,
   SVG_HEX_RADIUS,
   SVG_TREE_JUNGLE_OUTCROP_BORDER_WIDTH,
+  OPACITY_STACKED_OVERLAY,
 } from '../utils/constants'
 import { decodePieceID, hexUtilsHexToPixel } from '../utils/map-utils'
 import {
@@ -170,6 +171,8 @@ type SvgMapHexProps = {
   isSubLevel?: boolean
   isOverlayViewing?: boolean
   is2DOverlayLevelEnabled?: boolean
+  overlaySubLevelUIDs?: ReadonlySet<string>
+  overlayStackedUIDs?: ReadonlySet<string>
   isShow2DExportTileLetters?: boolean
   isShow2DExportBuriedMarks?: boolean
   isPieceKeyPreview?: boolean
@@ -185,6 +188,8 @@ const SvgMapHexComponent = ({
   isSubLevel: subLevelOverride,
   isOverlayViewing: overlayViewingOverride,
   is2DOverlayLevelEnabled = false,
+  overlaySubLevelUIDs,
+  overlayStackedUIDs,
   isShow2DExportTileLetters = false,
   isShow2DExportBuriedMarks = false,
   isPieceKeyPreview = false,
@@ -493,10 +498,24 @@ const SvgMapHexComponent = ({
     if (is2DOverlayLevelEnabled && !isOverlayViewing && !isPieceKeyPreview) {
       return null
     }
-    const specialIsSubLevel = isOverlayViewing ? false : isSubLevel
+    const specialIsSubLevel = isOverlayViewing
+      ? Boolean(
+          hex.boardPieceUID && overlaySubLevelUIDs?.has(hex.boardPieceUID),
+        )
+      : isSubLevel
     const glyphLetter = piecesSoFar[inventoryID]?.glyphLetter ?? '?'
+    const overlayOpacity = isOverlayViewing
+      ? specialIsSubLevel
+        ? OPACITY_SUBLEVEL
+        : hex.boardPieceUID && overlayStackedUIDs?.has(hex.boardPieceUID)
+          ? OPACITY_STACKED_OVERLAY
+          : 1
+      : 1
     return (
-      <g transform={`translate(${pixel.x}, ${pixel.y})`}>
+      <g
+        transform={`translate(${pixel.x}, ${pixel.y})`}
+        opacity={overlayOpacity === 1 ? undefined : overlayOpacity}
+      >
         <SvgMultiHex1
           hex={hex}
           isSubLevel={specialIsSubLevel}
