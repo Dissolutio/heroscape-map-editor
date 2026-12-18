@@ -7,6 +7,7 @@ import {
   setPen,
   test,
   waitForAppReady,
+  waitForPopupsClosed,
 } from './fixtures'
 
 /**
@@ -86,6 +87,9 @@ test('loading a floating tile explains it and selects it from the menu', async (
   await clickPiece(page, floating)
   await expect(page.getByText('Unsupported: Nothing under it')).toBeVisible()
 
+  // Selecting opens the selected-piece card, which can resize the canvas.
+  // Read the piece's position only once the app has settled.
+  await waitForAppReady(page)
   const point = await page.evaluate(
     (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
     floating,
@@ -95,9 +99,16 @@ test('loading a floating tile explains it and selects it from the menu', async (
   await page.mouse.click(canvas.x + point.x, canvas.y + point.y, {
     button: 'right',
   })
+  await expect(
+    page.getByRole('menu', { name: 'Piece selection actions' }),
+  ).toBeVisible()
+  // Keep the pointer off the menu item until the click, as the
+  // selection-context-menu spec does.
+  await page.mouse.move(0, 0)
   await page
     .getByRole('menuitem', { name: 'Select unsupported', exact: true })
     .click()
+  await waitForPopupsClosed(page)
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([floating])
