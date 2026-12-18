@@ -1,4 +1,6 @@
 import contours from './virtualscapeTerrainContours.json'
+import { matchPrintedOutline } from './virtualscapePrintedOutline'
+import shipContours from './virtualscapeShipContours.json'
 import wallContours from './virtualscapeFortifiedWallContours.json'
 import { containsPoint, type Panel, type Point } from './virtualscapePdfVectors'
 import { threeHexHeightPatterns } from './virtualscapeHeightPatterns'
@@ -24,6 +26,9 @@ export const namedObstacleColors = [
   [130, 150, 90],
   [110, 120, 90],
   [225, 190, 60],
+  [115, 85, 60],
+  [190, 160, 110],
+  [90, 90, 95],
 ]
 const near = (a: number[], b: number[]) =>
   a.every((v, i) => Math.abs(v - b[i]) <= 2)
@@ -76,55 +81,6 @@ function markedRotations(
     })
   })
 }
-function segmentDistance(p: Point, a: Point, b: Point) {
-  const dx = b[0] - a[0],
-    dy = b[1] - a[1]
-  const length = dx * dx + dy * dy
-  const t = length
-    ? Math.max(
-        0,
-        Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length),
-      )
-    : 0
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
-}
-// Matching both directions tolerates vertices merged by printer rounding,
-// while requiring the full traced outline, not just its bounding rectangle.
-function wallMatch(shape: Panel['shapes'][number], grid: Grid) {
-  if (shape.curved || shape.points.length < 16 || shape.points.length > 30)
-    return
-  let best: { anchor: Point; rotation: number; score: number } | undefined
-  for (const [rotation, profile] of wallContours as [number, Point[]][]) {
-    const tried = new Set<string>()
-    for (const p of shape.points) {
-      const anchor = grid.axial(
-        p[0] - profile[0][0] * grid.width,
-        p[1] - profile[0][1] * grid.rise,
-      )
-      const key = anchor.join(',')
-      if (tried.has(key)) continue
-      tried.add(key)
-      const [x, y] = grid.pixel(...anchor)
-      const points = shape.points.map(
-        ([u, v]): Point => [(u - x) / grid.width, (v - y) / grid.rise],
-      )
-      const distances = (a: Point[], b: Point[]) =>
-        a.map((p) =>
-          Math.min(
-            ...b.map((v, i) => segmentDistance(p, v, b[(i + 1) % b.length])),
-          ),
-        )
-      const errors = [
-        ...distances(points, profile),
-        ...distances(profile, points),
-      ]
-      if (errors.some((error) => error > 0.12)) continue
-      const score = errors.reduce((sum, e) => sum + e * e, 0) / errors.length
-      if (!best || score < best.score) best = { anchor, rotation, score }
-    }
-  }
-  return best
-}
 
 export function recoverNamedObstacles(panel: Panel, grid: Grid): Recovered[] {
   const results: Recovered[] = []
@@ -140,7 +96,11 @@ export function recoverNamedObstacles(panel: Panel, grid: Grid): Recovered[] {
     )
       continue
     if (near(color, [110, 120, 90])) {
-      const wall = wallMatch(shape, grid)
+      const wall = matchPrintedOutline(
+        shape,
+        grid,
+        wallContours as [number, Point[]][],
+      )
       if (wall)
         results.push({
           name: 'custom.gi_joe_wall',
@@ -149,6 +109,28 @@ export function recoverNamedObstacles(panel: Panel, grid: Grid): Recovered[] {
           index,
           ambiguous: false,
         })
+      continue
+    }
+    // Native INI outline coordinates projected to the print lattice, with
+    // HSC anchor offsets checked against measured VirtualScape rotations.
+    // These are data definitions, not VirtualScape program source.
+    if (near(color, [115, 85, 60]) || near(color, [190, 160, 110])) {
+      for (const profile of shipContours) {
+        if (!near(color, profile.color)) continue
+        const matched = matchPrintedOutline(
+          shape,
+          grid,
+          profile.rotations as [number, Point[]][],
+        )
+        if (matched)
+          results.push({
+            name: profile.name,
+            anchor: matched.anchor,
+            rotation: matched.rotation,
+            index,
+            ambiguous: false,
+          })
+      }
       continue
     }
     const cells = grid.cellsIn(shape),
@@ -163,7 +145,16 @@ export function recoverNamedObstacles(panel: Panel, grid: Grid): Recovered[] {
     let name: string | undefined,
       identityInferred = false
     let marker: { color: number[]; points: Point[] } | undefined
-    if (near(color, [210, 230, 220]) && cells.length === 1) {
+    if (near(color, [90, 90, 95]) && cells.length === 1) {
+      name = 'core.shov_cannon'
+      marker = {
+        color: [31, 31, 33],
+        points: [
+          [0.17, 0],
+          [0.49, 0],
+        ],
+      }
+    } else if (near(color, [210, 230, 220]) && cells.length === 1) {
       if (labels.includes(12)) name = 'core.snow_tree_12'
       else if (labels.includes(10) || !labels.length) {
         name = 'core.snow_tree_10'

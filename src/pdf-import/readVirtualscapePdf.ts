@@ -38,6 +38,7 @@ const terrain = [
   [16000, [180, 180, 180]],
   [21000, [220, 220, 220]],
   [22000, [120, 120, 120]],
+  [29000, [160, 120, 80]],
 ] as const
 // PDF contours are grouped by the equivalent terrain family and size. These
 // expanded shapes have named HSC records in the native interchange contract.
@@ -48,6 +49,7 @@ const namedTerrain: Record<number, string> = {
   21024: 'core.concrete_24',
   22003: 'core.asphalt_3',
   22024: 'custom.asphalt_24',
+  29002: 'core.wood_2',
 }
 const objectColors = [
   [0, 84, 0],
@@ -454,6 +456,23 @@ function recover(panels: Map<number, Panel>) {
                 ),
             )
           : []
+      // Faded cannon gray overlaps concrete's tolerance. Its faded black
+      // perimeter establishes that this is an underlying symbol, not a new tile.
+      if (land?.[0] === 21000 && near(color, [222, 222, 223])) {
+        const perimeter = (rgb: number[]) =>
+          panel.shapes.some(
+            (border) =>
+              border !== shape &&
+              near(border.color, rgb) &&
+              boundsContain(border, shape) &&
+              areaOf(border.points) > area &&
+              areaOf(border.points) < 3 * area &&
+              shape.points.every((point) =>
+                containsPoint(border.points, point),
+              ),
+          )
+        if (perimeter([204, 204, 204]) && !perimeter([0, 0, 0])) continue
+      }
       if (
         land?.[0] === 9000 &&
         !panel.shapes.some(
