@@ -38,18 +38,45 @@ const terrain = [
   [16000, [180, 180, 180]],
   [21000, [220, 220, 220]],
   [22000, [120, 120, 120]],
-  [29000, [160, 120, 80]],
+  // Private classifier families; only their stable named records are emitted.
+  // Measured toxic gray stays distinct from faded black borders (102).
+  [30000, [99, 99, 99]],
+  [31000, [150, 100, 70]],
+  [32000, [160, 120, 80]],
+  [33000, [250, 222, 230]],
+  [34000, [90, 230, 20]],
 ] as const
 // PDF contours are grouped by the equivalent terrain family and size. These
 // expanded shapes have named HSC records in the native interchange contract.
 const namedTerrain: Record<number, string> = {
+  3024: 'core.sand_24',
+  4003: 'core.water_3',
+  5003: 'core.ice_3',
+  5004: 'core.ice_4',
+  5006: 'core.ice_6',
+  6003: 'core.lava_3',
+  7003: 'core.lava_field_3',
+  9003: 'core.snow_3',
+  9007: 'core.snow_7',
+  19003: 'core.swamp_water_3',
+  19006: 'core.swamp_water_6',
+  25003: 'core.shadow_3',
+  30001: 'custom.toxic_land_1',
+  30003: 'core.toxic_land_3',
+  31001: 'custom.ancient_land_1',
+  31002: 'custom.ancient_land_2',
+  31003: 'custom.ancient_land_3',
+  31007: 'custom.ancient_land_7',
+  31024: 'custom.ancient_land_24',
+  32002: 'core.wood_2',
+  33001: 'custom.wellspring_water_1',
+  34001: 'custom.toxic_water_1',
   7024: 'core.lava_field_24',
   9024: 'core.snow_24',
   21003: 'custom.concrete_3',
   21024: 'core.concrete_24',
   22003: 'core.asphalt_3',
   22024: 'custom.asphalt_24',
-  29002: 'core.wood_2',
 }
 const objectColors = [
   [0, 84, 0],
@@ -97,6 +124,10 @@ const fadedColors = [
 const terrainContours: Record<number, [number, Point[]][]> =
   contours as unknown as Record<number, [number, Point[]][]>
 terrainContours[25001] = terrainContours[1001]
+terrainContours[25003] = terrainContours[1003]
+terrainContours[5004] = terrainContours[13004]
+terrainContours[5006] = terrainContours[13006]
+terrainContours[19006] = terrainContours[13006]
 for (const size of [1, 2, 3, 7, 24])
   terrainContours[26000 + size] = terrainContours[1000 + size]
 
@@ -493,10 +524,10 @@ function recover(panels: Map<number, Panel>) {
       }
       if (
         near(color, [0, 0, 0]) &&
-        shape.points.length === 6 &&
+        [6, 7, 12, 13].includes(shape.points.length) &&
         innerShapes.length === 0 &&
         !shape.curved &&
-        grid.cellsIn(shape).length === 1
+        [1, 3].includes(grid.cellsIn(shape).length)
       ) {
         land = [25000, [0, 0, 0]]
       }

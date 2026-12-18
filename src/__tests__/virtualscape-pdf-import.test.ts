@@ -1045,6 +1045,348 @@ describe('VirtualScape vector PDF import', () => {
     expect(result.unexplained).toBe(0)
   })
 
+  it('loads a named water-three print through its stable HSC name', async () => {
+    const result = await readVirtualscapePdf(
+      pdf(
+        piecePanel(
+          [
+            [0, 0],
+            [1, 0],
+            [0, 1],
+          ],
+          0,
+          '.12941 .12941 1',
+        ),
+      ),
+      'Water three.pdf',
+    )
+    expect(result.tiles).toMatchObject([{ virtualscapeName: 'core.water_3' }])
+    const loaded = buildupVSFileMap(result.tiles, result.name)
+    expect(loaded.droppedPieces).toEqual([])
+    expect(loaded.boardPieces).toHaveLength(1)
+    expect(loaded.boardPieces[0].inventoryID).toBe(Pieces.water3)
+    expect(result.unexplained).toBe(0)
+  })
+
+  it.each([
+    {
+      name: 'core.snow_3',
+      id: Pieces.snow3,
+      color: '1 1 1',
+      cells: [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ],
+    },
+    {
+      name: 'core.lava_field_3',
+      id: Pieces.lavaField3,
+      color: '.63137 .12941 .12941',
+      cells: [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ],
+    },
+    {
+      name: 'core.asphalt_3',
+      id: Pieces.asphalt3,
+      color: '.47059 .47059 .47059',
+      cells: [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ],
+    },
+    {
+      name: 'custom.concrete_3',
+      id: Pieces.concrete3,
+      color: '.85882 .85882 .85882',
+      cells: [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ],
+    },
+    {
+      name: 'core.toxic_land_3',
+      id: Pieces.toxic3,
+      color: '.38824 .38824 .38824',
+      cells: [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ],
+    },
+    {
+      name: 'custom.ancient_land_2',
+      id: Pieces.ancientTerrain2,
+      color: '.58824 .38824 .27059',
+      cells: [
+        [0, 0],
+        [1, 0],
+      ],
+    },
+    {
+      name: 'custom.ancient_land_3',
+      id: Pieces.ancientTerrain3,
+      color: '.58824 .38824 .27059',
+      cells: [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ],
+    },
+    {
+      name: 'core.wood_2',
+      id: Pieces.wood2,
+      color: '.63137 .47059 .3098',
+      cells: [
+        [0, 0],
+        [1, 0],
+      ],
+    },
+    {
+      name: 'core.lava_3',
+      id: Pieces.lava3,
+      color: '1 .25098 .25098',
+      cells: [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ],
+    },
+    {
+      name: 'core.swamp_water_3',
+      id: Pieces.swampWater3,
+      color: '.87059 .81961 .16078',
+      cells: [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ],
+    },
+    {
+      name: 'core.swamp_water_6',
+      id: Pieces.swampWater6,
+      color: '.87059 .81961 .16078',
+      cells: [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+        [-1, 1],
+        [0, 1],
+        [1, 1],
+      ],
+    },
+    {
+      name: 'core.ice_3',
+      id: Pieces.ice3,
+      color: '.69804 .69804 1',
+      cells: [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ],
+    },
+    {
+      name: 'core.ice_4',
+      id: Pieces.ice4,
+      color: '.69804 .69804 1',
+      cells: [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+      ],
+    },
+    {
+      name: 'core.ice_6',
+      id: Pieces.ice6,
+      color: '.69804 .69804 1',
+      cells: [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+        [-1, 1],
+        [0, 1],
+        [1, 1],
+      ],
+    },
+    {
+      name: 'core.shadow_3',
+      id: Pieces.shadow3,
+      color: '0 0 0',
+      cells: [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ],
+    },
+  ])(
+    'loads named $name in six footprint rotations',
+    async ({ name, id, color, cells }) => {
+      for (let rotation = 0; rotation < 6; rotation++) {
+        const backing =
+          name === 'core.snow_3' ? '0 0 0 rg 0 0 245 245 re f ' : ''
+        const result = await readVirtualscapePdf(
+          pdf(backing + piecePanel(cells, rotation, color)),
+          'Named terrain.pdf',
+        )
+        expect(result.tiles).toHaveLength(1)
+        expect(result.tiles[0].virtualscapeName).toBe(name)
+        expect(result.unexplained).toBe(0)
+        const loaded = buildupVSFileMap(result.tiles, result.name)
+        expect(loaded.droppedPieces).toEqual([])
+        expect(loaded.boardPieces).toHaveLength(1)
+        const piece = loaded.boardPieces[0]
+        expect(piece.inventoryID).toBe(id)
+        const actual = templateCoords({
+          clickedHex: piece.pieceCoords,
+          rotation: piece.rotation,
+          template: piecesSoFar[id].template,
+          isVsTile: false,
+        }).map(({ q, r }) => [q, r])
+        const expected = cells.map((c) => [...c])
+        for (let turn = 0; turn < rotation; turn++)
+          for (const cell of expected)
+            [cell[0], cell[1]] = [-cell[1], cell[0] + cell[1]]
+        const normalize = (points: number[][]) => {
+          const q = Math.min(...points.map((p) => p[0]))
+          const r = Math.min(...points.map((p) => p[1]))
+          return points.map((p) => [p[0] - q, p[1] - r].join(',')).sort()
+        }
+        expect(normalize(actual)).toEqual(normalize(expected))
+      }
+    },
+  )
+
+  it.each([
+    {
+      name: 'custom.toxic_land_1',
+      id: Pieces.toxic1,
+      color: '.38824 .38824 .38824',
+    },
+    {
+      name: 'custom.ancient_land_1',
+      id: Pieces.ancientTerrain1,
+      color: '.58824 .38824 .27059',
+    },
+    {
+      name: 'custom.wellspring_water_1',
+      id: Pieces.wellspringWater1,
+      color: '.98039 .87059 .90196',
+    },
+    {
+      name: 'custom.toxic_water_1',
+      id: Pieces.toxicWater1,
+      color: '.34902 .90196 .07843',
+    },
+  ])(
+    'keeps stable identity for $name when a numeric catalog index changes',
+    async ({ name, id, color }) => {
+      const result = await readVirtualscapePdf(
+        pdf(piecePanel([[0, 0]], 0, color)),
+        'Single terrain.pdf',
+      )
+      expect(result.tiles).toHaveLength(1)
+      expect(result.tiles[0].virtualscapeName).toBe(name)
+      const loaded = buildupVSFileMap(
+        result.tiles.map((tile) => ({ ...tile, type: 28999 })),
+        result.name,
+      )
+      expect(loaded.droppedPieces).toEqual([])
+      expect(loaded.boardPieces.map((p) => p.inventoryID)).toEqual([id])
+    },
+  )
+
+  it('recovers a closed shadow-three fill without duplicating black terrain borders', async () => {
+    const panel = piecePanel(
+      [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ],
+      0,
+      '0 0 0',
+    )
+    const first = panel.match(/rg ([\d.]+) ([\d.]+) m/)
+    const closed = panel.replace(' h f', ` ${first?.[1]} ${first?.[2]} l h f`)
+    const result = await readVirtualscapePdf(pdf(closed), 'Shadow three.pdf')
+    expect(result.tiles).toHaveLength(1)
+    expect(result.tiles[0].virtualscapeName).toBe('core.shadow_3')
+    expect(result.unexplained).toBe(0)
+    const fill = panel.split('0 0 0 rg')[1]
+    const yShift = (250 - 66 - 10 * Math.sqrt(3)) * 0.2
+    const bordered = await readVirtualscapePdf(
+      pdf(`${panel} q .8 0 0 .8 14 ${yShift} cm 1 1 1 rg ${fill} Q`),
+      'Snow three.pdf',
+    )
+    expect(bordered.tiles).toHaveLength(1)
+    expect(bordered.tiles[0].virtualscapeName).toBe('core.snow_3')
+  })
+
+  it('rejects unsupported toxic-land sizes rather than emitting a private classifier code', async () => {
+    await expect(
+      readVirtualscapePdf(
+        pdf(
+          piecePanel(
+            [
+              [0, 0],
+              [1, 0],
+            ],
+            0,
+            '.38824 .38824 .38824',
+          ),
+        ),
+        'Unsupported size.pdf',
+      ),
+    ).rejects.toThrow(
+      'This PDF does not contain a supported VirtualScape vector map',
+    )
+  })
+
+  it('keeps faded black borders distinct from current toxic land', async () => {
+    const faded = piecePanel([[0, 0]], 0, '.4 .4 .4').split('.4 .4 .4 rg')[1]
+    const result = await readVirtualscapePdf(
+      pdf(`${nativePanel()} q 1 0 0 1 40 0 cm .4 .4 .4 rg ${faded} Q`),
+      'Faded border.pdf',
+    )
+    expect(result.tiles.map((tile) => tile.type)).toEqual([1001])
+    expect(result.unexplained).toBe(0)
+  })
+
+  it('accepts the unrounded toxic-land color from its native definition', async () => {
+    const result = await readVirtualscapePdf(
+      pdf(piecePanel([[0, 0]], 0, `${100 / 255} ${100 / 255} ${100 / 255}`)),
+      'Toxic land.pdf',
+    )
+    expect(result.tiles).toMatchObject([
+      { virtualscapeName: 'custom.toxic_land_1' },
+    ])
+    expect(result.tiles).toHaveLength(1)
+  })
+
+  it('keeps the named sand-24 identity for a legacy-shaped footprint', async () => {
+    const cells = templateCoords({
+      clickedHex: { q: 0, r: 0, s: 0 },
+      rotation: 0,
+      template: '24',
+      isVsTile: false,
+    }).map(({ q, r }) => [q, r])
+    const result = await readVirtualscapePdf(
+      pdf(piecePanel(cells, 0, '.8 .67059 .16078')),
+      'Sand twenty-four.pdf',
+    )
+    expect(result.tiles).toMatchObject([{ virtualscapeName: 'core.sand_24' }])
+    const loaded = buildupVSFileMap(result.tiles, result.name)
+    expect(loaded.droppedPieces).toEqual([])
+    expect(loaded.boardPieces.map((p) => p.inventoryID)).toEqual([
+      Pieces.sand24,
+    ])
+  })
+
   it('rejects a PDF without VirtualScape panels', async () => {
     await expect(
       readVirtualscapePdf(
