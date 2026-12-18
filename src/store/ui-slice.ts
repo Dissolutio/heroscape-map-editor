@@ -55,6 +55,7 @@ import {
   getLastPointerWorldPoint,
   shouldTrackHoveredWorldPoint,
 } from '../world/hoverWorldPoint'
+import { isPointerReleaseMoved } from '../utils/pointerGesture'
 import {
   type TextureLoadStatus,
   loadTerrainTextureArrays,
@@ -400,6 +401,7 @@ const createUISlice: StateCreator<
   selectedPieceIDs: [],
   selectedObjectiveMarkerUID: null,
   setSelectedObjectiveMarkerUID: (uid) => {
+    if (isPointerReleaseMoved()) return
     const state = get()
     if (
       uid &&
@@ -478,6 +480,7 @@ const createUISlice: StateCreator<
     pointerPoint?: { x: number; z: number },
     clickedHex?: BoardHex,
   ) => {
+    if (isPointerReleaseMoved()) return
     set(
       produce((state) => {
         state.selectedObjectiveMarkerUID = null

@@ -39,6 +39,7 @@ import { getLandHexInstanceIDs } from './models/landHexInstances.ts'
 import { ghostMapDuringVoidMatDrag } from './voidMatDragGhosting.ts'
 import { lazyWithRetry } from '../utils/lazyWithRetry.ts'
 import { UnsupportedOverlay } from './UnsupportedOverlay.tsx'
+import { isPointerReleaseMoved } from '../utils/pointerGesture'
 
 // `?cells=1` only: the module is never loaded otherwise.
 const WallCellsOverlay = isCellsOverlay
@@ -62,7 +63,7 @@ function RightClickPieceCapture({
     const raycaster = new Raycaster()
     const pointer = new Vector2()
     const captureRightClickPiece = (event: PointerEvent) => {
-      if (event.button !== 2) return
+      if (event.button !== 2 || isPointerReleaseMoved()) return
       const bounds = gl.domElement.getBoundingClientRect()
       pointer.set(
         ((event.clientX - bounds.left) / bounds.width) * 2 - 1,

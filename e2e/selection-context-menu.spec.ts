@@ -214,3 +214,41 @@ test('right-click selection actions work in every graphics tier', async ({
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([rock])
 })
+
+test('a right-button camera drag does not select the piece under release', async ({
+  page,
+}) => {
+  await page.goto(FIXTURE_URL)
+  await waitForAppReady(page)
+
+  const grass = await findPieceUid(page, {
+    inventoryID: 'g1',
+    q: 0,
+    r: 2,
+  })
+  const sand = await findPieceUid(page, { inventoryID: 's1' })
+  await clickPiece(page, sand)
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual([sand])
+
+  const point = await page.evaluate(
+    (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+    grass,
+  )
+  const canvas = await page.locator('canvas').first().boundingBox()
+  if (!point || !canvas) throw new Error('Grass is not on screen')
+
+  await page.mouse.move(canvas.x + point.x, canvas.y + point.y)
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.move(canvas.x + point.x + 8, canvas.y + point.y)
+  await page.mouse.up({ button: 'right' })
+  await waitForAppReady(page)
+
+  await expect(
+    page.getByRole('menu', { name: 'Piece selection actions' }),
+  ).toBeHidden()
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual([sand])
+})

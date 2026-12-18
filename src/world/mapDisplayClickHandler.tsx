@@ -55,6 +55,10 @@ import {
 } from '../utils/terrain-constraints.ts'
 import { undoWithSelectionRestore } from '../utils/undoWithSelectionRestore.ts'
 import { warnIfTallFluidStack } from '../utils/warnAboutLoadedMap.ts'
+import {
+  didLastPointerGestureMove,
+  isPointerReleaseMoved,
+} from '../utils/pointerGesture.ts'
 
 type ClickHandlerDependencies = Pick<
   ReturnType<typeof useBoundStore.getState>,
@@ -89,6 +93,7 @@ export function createEmptyHexClickHandler({
     event.stopPropagation()
     if (event.intersections[0]?.eventObject !== event.eventObject) return
     if (event.button !== 0 || penMode !== SELECT_PEN_MODE) return
+    if (didLastPointerGestureMove(event.button)) return
     const isMultiSelect = event.shiftKey || event.ctrlKey || event.metaKey
     const { boardPieces, boardHexes } = useBoundStore.getState()
     const mat = boardHex
@@ -189,6 +194,7 @@ export function createMapClickHandler({
 }: ClickHandlerDependencies) {
   return (event: ThreeEvent<PointerEvent>, hex: BoardHex) => {
     event.stopPropagation() // prevent pass through
+    if (isPointerReleaseMoved()) return
     // Early out right clicks(event.button=2), middle mouse clicks(1)
     if (event.button !== 0) {
       // TODO: MultiSelect Copy/Paste: Can paste in copied templates! BUT, user must agree to reading text/images from the clipboard

@@ -65,6 +65,10 @@ import {
   WebGLContextCreationError,
 } from './webglContext'
 import { getDragState } from './drag/dragController'
+import {
+  didLastPointerGestureMove,
+  startPointerGestureTracking,
+} from '../utils/pointerGesture'
 
 const NARROW_WORLD_WIDTH_PX = 680
 
@@ -346,6 +350,7 @@ const World = ({
     (s) => s.setSelectedObjectiveMarkerUID,
   )
   const closeSelectionMenu = () => setSelectionMenuAnchor(null)
+  useEffect(() => startPointerGestureTracking(), [])
   const handleRightClickPiece = (uid: string) => {
     rightClickPieceID.current = uid
   }
@@ -371,7 +376,7 @@ const World = ({
     const up = rightPointerUp.current
     rightPointerDown.current = null
     rightPointerUp.current = null
-    if (!down || !up || Math.hypot(up.x - down.x, up.y - down.y) > 5) {
+    if (!down || !up || didLastPointerGestureMove(2)) {
       return
     }
 
@@ -513,6 +518,7 @@ const World = ({
           if (event.button !== 0) {
             return
           }
+          if (didLastPointerGestureMove(event.button)) return
           toggleHoveredPieceID('')
           toggleSelectedPieceID('')
           setSelectedObjectiveMarkerUID(null)
