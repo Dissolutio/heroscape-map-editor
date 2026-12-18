@@ -20,12 +20,15 @@ const terrain = [
   [3000, [206, 172, 40]],
   [4000, [32, 32, 255]],
   [5000, [180, 180, 255]],
+  [9000, [255, 255, 255]],
+
   [5000, [253, 235, 253]],
   [20000, [111, 105, 21]],
   [19000, [222, 210, 42]],
   [6000, [255, 64, 64]],
   [7000, [160, 32, 32]],
   [8000, [160, 160, 160]],
+  [16000, [180, 180, 180]],
   [21000, [220, 220, 220]],
   [22000, [120, 120, 120]],
 ] as const
@@ -71,6 +74,21 @@ const fadedColors = [
 ]
 const terrainContours: Record<number, [number, Point[]][]> =
   contours as unknown as Record<number, [number, Point[]][]>
+terrainContours[25001] = terrainContours[1001]
+for (const size of [1, 2, 3, 7, 24])
+  terrainContours[26000 + size] = terrainContours[1000 + size]
+
+function containsPoint(points: Point[], [x, y]: Point) {
+  let inside = false
+  for (let i = 0; i < points.length; i++) {
+    const [px, py] = points[i]
+    const [nx, ny] = points[(i + 1) % points.length]
+    if (py > y !== ny > y && x < ((nx - px) * (y - py)) / (ny - py) + px)
+      inside = !inside
+  }
+  return inside
+}
+
 const near = (a: readonly number[], b: readonly number[]) =>
   a.every((value, i) => Math.abs(value - b[i]) <= 2)
 
@@ -200,12 +218,63 @@ function recover(panels: Map<number, Panel>) {
   for (const [level, panel] of [...panels].sort(([a], [b]) => a - b)) {
     if (!level) continue
     const grid = fitGrid(panel)
+    const recoveredContours: Panel['shapes'] = []
+    const unknownContours: Panel['shapes'] = []
+    const boundsContain = (
+      outer: Panel['shapes'][number],
+      inner: Panel['shapes'][number],
+    ) =>
+      outer.bounds[0] <= inner.bounds[0] &&
+      outer.bounds[1] <= inner.bounds[1] &&
+      outer.bounds[2] >= inner.bounds[2] &&
+      outer.bounds[3] >= inner.bounds[3]
     for (const shape of panel.shapes) {
       const color = shape.color
       const area = areaOf(shape.points)
       const areaOfHex = grid.width * grid.rise
       const isPieceSize = area >= areaOfHex * 0.16
-      const land = terrain.find(([, rgb]) => near(color, rgb))
+      let land: readonly [number, readonly number[]] | undefined = terrain.find(
+        ([, rgb]) => near(color, rgb),
+      )
+      const innerShapes =
+        land?.[0] === 21000 || near(color, [0, 0, 0])
+          ? panel.shapes.filter(
+              (other) =>
+                other !== shape &&
+                boundsContain(shape, other) &&
+                areaOf(other.points) < area &&
+                other.points.every((point) =>
+                  containsPoint(shape.points, point),
+                ),
+            )
+          : []
+      if (
+        land?.[0] === 9000 &&
+        !panel.shapes.some(
+          (border) =>
+            border !== shape &&
+            boundsContain(border, shape) &&
+            near(border.color, [0, 0, 0]) &&
+            areaOf(border.points) > area &&
+            shape.points.every((point) => containsPoint(border.points, point)),
+        )
+      )
+        continue
+      if (
+        land?.[0] === 21000 &&
+        innerShapes.some((detail) => near(detail.color, [10, 10, 10]))
+      ) {
+        land = [26000, [220, 220, 220]]
+      }
+      if (
+        near(color, [0, 0, 0]) &&
+        shape.points.length === 6 &&
+        innerShapes.length === 0 &&
+        !shape.curved &&
+        grid.cellsIn(shape).length === 1
+      ) {
+        land = [25000, [0, 0, 0]]
+      }
       const object = objects.find(([, rgb]) => near(color, rgb))
       const position = grid.axial(...centerOf(shape.bounds))
       if (land && isPieceSize && shape.points.length >= 6) {
@@ -232,6 +301,7 @@ function recover(panels: Map<number, Panel>) {
         const named = virtualscapeTileMetadata.find(
           ({ name }) => name === namedTerrain[code],
         )
+        recoveredContours.push(shape)
         tiles.push({
           ...tile(
             named?.type ?? code,
@@ -272,13 +342,26 @@ function recover(panels: Map<number, Panel>) {
           ),
         )
       } else if (
+        isPieceSize &&
         ![[0, 0, 0], [255, 0, 0], ...fadedColors].some((rgb) =>
           near(color, rgb),
         )
       ) {
-        unexplained++
+        unknownContours.push(shape)
       }
     }
+    // Printed textures are layered inside terrain contours. Their fragments
+    // carry no additional piece identity.
+    unexplained += unknownContours.filter(
+      (shape) =>
+        !recoveredContours.some(
+          (terrainShape) =>
+            boundsContain(terrainShape, shape) &&
+            shape.points.every((point) =>
+              containsPoint(terrainShape.points, point),
+            ),
+        ),
+    ).length
   }
   if (!heights.size || unexplained > Math.max(12, tiles.length)) {
     throw new Error(
