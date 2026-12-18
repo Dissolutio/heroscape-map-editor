@@ -124,6 +124,77 @@ function castleWalkPanel(size: number, rotation: number) {
   )
 }
 
+// Authored narrow ruin bands. Rotate them in physical page coordinates,
+// then move the top-left support cell back to a fixed HSC anchor (3, 2).
+function ruinDrawing(size: number, rotation: number, anchor = [2, 2]) {
+  const outer =
+    size === 2
+      ? [
+          [1.5, 1 / 3],
+          [1, 2 / 3],
+          [0.5, 1 / 3],
+          [0, 2 / 3],
+          [-0.5, 1 / 3],
+          [-0.5, -1 / 3],
+        ]
+      : [
+          [2.5, 1 / 3],
+          [2, 2 / 3],
+          [1.5, 1 / 3],
+          [1, 2 / 3],
+          [0.5, 1 / 3],
+          [0, 2 / 3],
+          [-0.5, 1 / 3],
+          [-0.5, -1 / 3],
+        ]
+  const inner =
+    size === 2
+      ? [
+          [-0.33, -1 / 3],
+          [-0.33, 0.23],
+          [0, 0.5],
+          [0.5, 0.17],
+          [1, 0.5],
+          [1.42, 0.2],
+        ]
+      : [
+          [-0.33, -1 / 3],
+          [-0.33, 0.23],
+          [0, 0.5],
+          [0.5, 0.17],
+          [1, 0.5],
+          [1.5, 0.17],
+          [2, 0.5],
+          [2.42, 0.2],
+        ]
+  const rise = 10 * Math.sqrt(3)
+  const angle = (rotation * Math.PI) / 3
+  const [q, r] = [
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [size - 1, 0],
+    [0, size - 1],
+    [1 - size, size - 1],
+  ][rotation]
+  return [...outer, ...inner].map(([u, v]) => {
+    const x = 20 * u * Math.cos(angle) - rise * v * Math.sin(angle)
+    const y = 20 * u * Math.sin(angle) + rise * v * Math.cos(angle)
+    return [
+      40 + 20 * (anchor[0] + anchor[1] / 2 + q + r / 2) + x,
+      250 - (66 + (2 * rise) / 3 + rise * (anchor[1] + r) + y),
+    ]
+  })
+}
+
+function ruinPath(points: number[][], color = '.63137 0 0') {
+  return (
+    `${color} rg ` +
+    points.map(([x, y], i) => `${x} ${y} ${i ? 'l' : 'm'}`).join(' ') +
+    ' h f'
+  )
+}
+
 describe('VirtualScape vector PDF import', () => {
   it('recovers a centered terrain piece through the regular VirtualScape loader', async () => {
     const result = await readVirtualscapePdf(
@@ -415,6 +486,134 @@ describe('VirtualScape vector PDF import', () => {
     )
     expect(result.tiles).toMatchObject([{ type: 10011, posZ: 1 }])
     expect(result.tiles).toHaveLength(1)
+    expect(result.unexplained).toBe(0)
+  })
+
+  it.each(
+    [2, 3].flatMap((size) =>
+      Array.from({ length: 6 }, (_, rotation) => [size, rotation]),
+    ),
+  )(
+    'recovers the %i-hex ruin at facing %i from its edge band',
+    async (size, rotation) => {
+      const result = await readVirtualscapePdf(
+        pdf(
+          nativePanel().split('0 .62745 0 rg')[0] +
+            ruinPath(ruinDrawing(size, rotation)),
+        ),
+        'Ruins.pdf',
+      )
+      expect(result.tiles).toMatchObject([
+        { type: 11000 + size, rotation, posX: 3, posY: 2, posZ: 0 },
+      ])
+      expect(result.tiles).toHaveLength(1)
+      expect(result.unexplained).toBe(0)
+      expect(result.ambiguous).toBe(0)
+      const loaded = buildupVSFileMap(result.tiles, result.name)
+      expect(loaded.droppedPieces).toEqual([])
+      expect(loaded.boardPieces).toHaveLength(1)
+      expect(loaded.boardPieces[0]).toMatchObject({
+        inventoryID: size === 2 ? Pieces.ruins2 : Pieces.ruins3,
+        rotation,
+      })
+    },
+  )
+
+  it.each([2, 3])(
+    'keeps %i-hex ruin facings through reversed and cyclic PDF paths',
+    async (size) => {
+      for (let rotation = 0; rotation < 6; rotation++) {
+        const original = ruinDrawing(size, rotation)
+        const points = [...original.slice(4), ...original.slice(0, 4)].reverse()
+        points.push(points[0])
+        const result = await readVirtualscapePdf(
+          pdf(nativePanel().split('0 .62745 0 rg')[0] + ruinPath(points)),
+          'Ruins.pdf',
+        )
+        expect(result.tiles).toMatchObject([
+          { type: 11000 + size, rotation, posX: 3, posY: 2 },
+        ])
+        expect(result.unexplained).toBe(0)
+      }
+    },
+  )
+
+  it.each([2, 3])(
+    'allows the beveled end cap of a %i-hex ruin beyond its outer edge',
+    async (size) => {
+      const points = ruinDrawing(size, 4)
+      const left = Math.min(...points.slice(0, size * 2 + 2).map((p) => p[0]))
+      points[points.length - 1][0] = left - 2
+      const result = await readVirtualscapePdf(
+        pdf(nativePanel().split('0 .62745 0 rg')[0] + ruinPath(points)),
+        'Beveled ruin.pdf',
+      )
+      expect(result.tiles).toMatchObject([
+        { type: 11000 + size, rotation: 4, posX: 3, posY: 2 },
+      ])
+      expect(result.unexplained).toBe(0)
+    },
+  )
+
+  it('preserves elevated ruins through rounded coordinates and distorted print scaling', async () => {
+    const points = ruinDrawing(3, 4).map((p) =>
+      p.map((v) => Math.round(v * 10) / 10),
+    )
+    const panel = nativePanel()
+      .split('0 .62745 0 rg')[0]
+      .replace('Level : 1', 'Level : 4')
+    const result = await readVirtualscapePdf(
+      pdf('q 1.1 0 0 .92 5 8 cm ' + panel + ruinPath(points) + ' Q'),
+      'Elevated ruin.pdf',
+    )
+    expect(result.tiles).toMatchObject([
+      { type: 11003, rotation: 4, posX: 3, posY: 2, posZ: 3 },
+    ])
+    expect(result.unexplained).toBe(0)
+  })
+
+  it('ignores faded ruins and reports an unrecognized current ruin-colored shape', async () => {
+    const faded = ruinPath(ruinDrawing(2, 0), '.77882 .4 .4')
+    const unknown = ruinPath([
+      [130, 140],
+      [150, 140],
+      [150, 145],
+      [130, 145],
+    ])
+    const result = await readVirtualscapePdf(
+      pdf(nativePanel() + faded + unknown),
+      'Faded ruins.pdf',
+    )
+    expect(result.tiles).toMatchObject([{ type: 1001 }])
+    expect(result.tiles).toHaveLength(1)
+    expect(result.unexplained).toBe(1)
+  })
+
+  it('reports a ruin-colored polygon with a matching outer edge but no narrow band', async () => {
+    const points = ruinDrawing(2, 0)
+    for (let i = 6; i < points.length; i++) points[i][1] += 20
+    const result = await readVirtualscapePdf(
+      pdf(nativePanel() + ruinPath(points)),
+      'Unrecognized shape.pdf',
+    )
+    expect(result.tiles).toMatchObject([{ type: 1001 }])
+    expect(result.tiles).toHaveLength(1)
+    expect(result.unexplained).toBe(1)
+  })
+
+  it('preserves separate ruin contours on the same level', async () => {
+    const result = await readVirtualscapePdf(
+      pdf(
+        nativePanel().split('0 .62745 0 rg')[0] +
+          ruinPath(ruinDrawing(2, 0)) +
+          ruinPath(ruinDrawing(2, 3, [6, 2])),
+      ),
+      'Two ruins.pdf',
+    )
+    expect(result.tiles).toMatchObject([
+      { type: 11002, rotation: 0, posX: 3, posY: 2 },
+      { type: 11002, rotation: 3, posX: 7, posY: 2 },
+    ])
     expect(result.unexplained).toBe(0)
   })
 

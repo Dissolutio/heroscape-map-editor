@@ -51,6 +51,7 @@ const objectColors = [
   [120, 255, 120],
   [255, 255, 0],
 ]
+const ruinColor = [161, 0, 0]
 const glyph = [64, 0, 0]
 const startColors = [
   [255, 0, 0],
@@ -66,6 +67,7 @@ const fadedColors = [
   ...[
     ...terrain.map(([, c]) => c),
     ...objectColors,
+    ruinColor,
     glyph,
     [0, 0, 0],
     [255, 0, 0],
@@ -134,6 +136,87 @@ class Lattice {
       }
     }
     return cells
+  }
+}
+
+// Ruins print as an inset band along one side of a straight hex row. No
+// cell center is inside that band. The measured outer edge follows hex
+// vertices and distinguishes all six facings, including opposite sides.
+const ruinOutlines = [2, 3].flatMap((size) =>
+  Array.from({ length: 6 }, (_, rotation) => {
+    const edge: Point[] = Array.from({ length: size * 2 + 1 }, (_, i) => [
+      size - 0.5 - i / 2,
+      i % 2 ? 2 / 3 : 1 / 3,
+    ])
+    edge.push([-0.5, -1 / 3])
+    const cells: Point[] = Array.from({ length: size }, (_, i) => [i, 0])
+    for (let turn = 0; turn < rotation; turn++) {
+      for (const p of edge)
+        [p[0], p[1]] = [p[0] / 2 - (3 * p[1]) / 4, p[0] + p[1] / 2]
+      for (const p of cells) [p[0], p[1]] = [-p[1], p[0] + p[1]]
+    }
+    const [q, row] = cells.sort((a, b) => a[1] - b[1] || a[0] - b[0])[0]
+    return {
+      size,
+      rotation,
+      edge: edge.map(([x, y]): Point => [x - q - row / 2, y - row]),
+    }
+  }),
+)
+
+function recoverRuin(shape: Panel['shapes'][number], grid: Lattice) {
+  if (shape.curved) return
+  const points = [...shape.points]
+  // Drivers can repeat the start vertex before closing the path.
+  if (
+    points.length > 1 &&
+    points[0].every(
+      (value, i) => Math.abs(value - points[points.length - 1][i]) < 0.01,
+    )
+  )
+    points.pop()
+  const close = (a: Point, b: Point) =>
+    Math.abs(a[0] - b[0]) / grid.width < 0.06 &&
+    Math.abs(a[1] - b[1]) / grid.rise < 0.06
+  for (const { size, rotation, edge } of ruinOutlines) {
+    // Require a narrow band rather than an arbitrary filled red polygon.
+    const ink = areaOf(points) / (grid.width * grid.rise)
+    if (points.length !== 4 * size + 4 || ink < size * 0.1 || ink > size * 0.4)
+      continue
+    for (let start = 0; start < points.length; start++) {
+      const anchor = grid.axial(
+        points[start][0] - edge[0][0] * grid.width,
+        points[start][1] - edge[0][1] * grid.rise,
+      )
+      const [x, y] = grid.pixel(...anchor)
+      const outline = edge.map(
+        ([u, v]): Point => [x + u * grid.width, y + v * grid.rise],
+      )
+      const xs = outline.map((p) => p[0]),
+        ys = outline.map((p) => p[1])
+      if (
+        !points.every(
+          ([u, v]) =>
+            u >= Math.min(...xs) - grid.width * 0.12 &&
+            u <= Math.max(...xs) + grid.width * 0.12 &&
+            v >= Math.min(...ys) - grid.rise * 0.12 &&
+            v <= Math.max(...ys) + grid.rise * 0.12,
+        )
+      )
+        continue
+      for (const direction of [1, -1]) {
+        if (
+          edge.every(([u, v], i) =>
+            close(
+              [x + u * grid.width, y + v * grid.rise],
+              points[(start + direction * i + points.length) % points.length],
+            ),
+          )
+        ) {
+          return { type: 11000 + size, rotation, anchor }
+        }
+      }
+    }
   }
 }
 
@@ -238,6 +321,16 @@ function recover(panels: Map<number, Panel>) {
       const area = areaOf(shape.points)
       const areaOfHex = grid.width * grid.rise
       const isPieceSize = area >= areaOfHex * 0.16
+      if (near(color, ruinColor)) {
+        const ruin = recoverRuin(shape, grid)
+        if (ruin) {
+          recoveredContours.push(shape)
+          tiles.push(
+            tile(ruin.type, ruin.anchor, level - 1, ruin.rotation, color),
+          )
+        } else unknownContours.push(shape)
+        continue
+      }
       let land: readonly [number, readonly number[]] | undefined = terrain.find(
         ([, rgb]) => near(color, rgb),
       )
