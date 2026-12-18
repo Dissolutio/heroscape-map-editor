@@ -167,6 +167,15 @@ function ruinDrawing(size: number, rotation: number, anchor = [2, 2]) {
           [2, 0.5],
           [2.42, 0.2],
         ]
+  return rotateDrawing([...outer, ...inner], size, rotation, anchor)
+}
+
+function rotateDrawing(
+  points: number[][],
+  size: number,
+  rotation: number,
+  anchor = [2, 2],
+) {
   const rise = 10 * Math.sqrt(3)
   const angle = (rotation * Math.PI) / 3
   const [q, r] = [
@@ -177,7 +186,7 @@ function ruinDrawing(size: number, rotation: number, anchor = [2, 2]) {
     [0, size - 1],
     [1 - size, size - 1],
   ][rotation]
-  return [...outer, ...inner].map(([u, v]) => {
+  return points.map(([u, v]) => {
     const x = 20 * u * Math.cos(angle) - rise * v * Math.sin(angle)
     const y = 20 * u * Math.sin(angle) + rise * v * Math.cos(angle)
     return [
@@ -185,6 +194,27 @@ function ruinDrawing(size: number, rotation: number, anchor = [2, 2]) {
       250 - (66 + (2 * rise) / 3 + rise * (anchor[1] + r) + y),
     ]
   })
+}
+
+function stoneWallDrawing(rotation: number, anchor = [2, 2]) {
+  return rotateDrawing(
+    [
+      [-0.5, 0],
+      [-0.5, 1 / 3],
+      [0, 2 / 3],
+      [0.5, 1 / 3],
+      [1, 2 / 3],
+      [1.5, 1 / 3],
+      [2, 2 / 3],
+      [2.5, 1 / 3],
+      [3, 2 / 3],
+      [3.5, 1 / 3],
+      [3.5, 0],
+    ],
+    4,
+    rotation,
+    anchor,
+  )
 }
 
 function ruinPath(points: number[][], color = '.63137 0 0') {
@@ -614,6 +644,138 @@ describe('VirtualScape vector PDF import', () => {
       { type: 11002, rotation: 0, posX: 3, posY: 2 },
       { type: 11002, rotation: 3, posX: 7, posY: 2 },
     ])
+    expect(result.unexplained).toBe(0)
+  })
+
+  it.each([0, 1, 2, 3, 4, 5])(
+    'recovers stone-wall facing %i instead of asphalt',
+    async (rotation) => {
+      const result = await readVirtualscapePdf(
+        pdf(
+          nativePanel().split('0 .62745 0 rg')[0] +
+            ruinPath(stoneWallDrawing(rotation), '.47059 .47059 .47059'),
+        ),
+        'Stone wall.pdf',
+      )
+      expect(result.tiles).toHaveLength(1)
+      expect(result.tiles).toMatchObject([
+        { type: 12004, rotation, posX: 3, posY: 2, posZ: 0 },
+      ])
+      expect(result.unexplained).toBe(0)
+      expect(result.ambiguous).toBe(0)
+      const loaded = buildupVSFileMap(result.tiles, result.name)
+      expect(loaded.droppedPieces).toEqual([])
+      expect(loaded.boardPieces).toHaveLength(1)
+      expect(loaded.boardPieces[0]).toMatchObject({
+        inventoryID: Pieces.roadWall,
+        rotation,
+      })
+    },
+  )
+
+  it.each([0, 1, 2, 3, 4, 5])(
+    'keeps stone-wall facing %i through reordered and closed PDF paths',
+    async (rotation) => {
+      const original = stoneWallDrawing(rotation)
+      const points = [...original.slice(3), ...original.slice(0, 3)].reverse()
+      points.push(points[0])
+      const result = await readVirtualscapePdf(
+        pdf(
+          nativePanel().split('0 .62745 0 rg')[0] +
+            ruinPath(points, '.47059 .47059 .47059'),
+        ),
+        'Stone wall.pdf',
+      )
+      expect(result.tiles).toMatchObject([
+        { type: 12004, rotation, posX: 3, posY: 2 },
+      ])
+      expect(result.tiles).toHaveLength(1)
+      expect(result.unexplained).toBe(0)
+    },
+  )
+
+  it('preserves elevated stone walls through rounding and stretched printing', async () => {
+    const points = stoneWallDrawing(5).map((p) =>
+      p.map((v) => Math.round(v * 10) / 10),
+    )
+    const panel = nativePanel()
+      .split('0 .62745 0 rg')[0]
+      .replace('Level : 1', 'Level : 3')
+    const result = await readVirtualscapePdf(
+      pdf(
+        'q 1.1 0 0 .92 5 8 cm ' +
+          panel +
+          ruinPath(points, '.47059 .47059 .47059') +
+          ' Q',
+      ),
+      'Elevated wall.pdf',
+    )
+    expect(result.tiles).toMatchObject([
+      { type: 12004, rotation: 5, posX: 3, posY: 2, posZ: 2 },
+    ])
+    expect(result.unexplained).toBe(0)
+  })
+
+  it('ignores faded stone walls under current grass', async () => {
+    const result = await readVirtualscapePdf(
+      pdf(
+        nativePanel() + ruinPath(stoneWallDrawing(0), '.68235 .68235 .68235'),
+      ),
+      'Faded wall.pdf',
+    )
+    expect(result.tiles).toMatchObject([{ type: 1001 }])
+    expect(result.tiles).toHaveLength(1)
+    expect(result.unexplained).toBe(0)
+  })
+
+  it.each([1, 2])(
+    'keeps %i-hex asphalt distinct from stone walls',
+    async (size) => {
+      const cells = Array.from({ length: size }, (_, i) => [i, 0])
+      const commands = piecePanel(cells, 0, '.47059 .47059 .47059')
+      // Repeating the first vertex gives a two-hex asphalt 11 points too.
+      const first = commands.match(/rg ([\d.]+) ([\d.]+) m/)
+      expect(first).not.toBeNull()
+      const closed = commands.replace(
+        ' h f',
+        ` ${first?.[1]} ${first?.[2]} l h f`,
+      )
+      const result = await readVirtualscapePdf(pdf(closed), 'Asphalt.pdf')
+      expect(result.tiles).toMatchObject([{ type: 22000 + cells.length }])
+      expect(result.tiles).toHaveLength(1)
+      expect(result.unexplained).toBe(0)
+    },
+  )
+
+  it('rejects an incomplete stone-wall silhouette instead of guessing a wall', async () => {
+    const points = stoneWallDrawing(0).slice(0, -1)
+    await expect(
+      readVirtualscapePdf(
+        pdf(
+          nativePanel().split('0 .62745 0 rg')[0] +
+            ruinPath(points, '.47059 .47059 .47059'),
+        ),
+        'Incomplete wall.pdf',
+      ),
+    ).rejects.toThrow(
+      'This PDF does not contain a supported VirtualScape vector map',
+    )
+  })
+
+  it('keeps separate stone-wall contours on the same level', async () => {
+    const result = await readVirtualscapePdf(
+      pdf(
+        nativePanel().split('0 .62745 0 rg')[0] +
+          ruinPath(stoneWallDrawing(0), '.47059 .47059 .47059') +
+          ruinPath(stoneWallDrawing(3, [7, 2]), '.47059 .47059 .47059'),
+      ),
+      'Two walls.pdf',
+    )
+    expect(result.tiles).toMatchObject([
+      { type: 12004, rotation: 0, posX: 3, posY: 2 },
+      { type: 12004, rotation: 3, posX: 8, posY: 2 },
+    ])
+    expect(result.tiles).toHaveLength(2)
     expect(result.unexplained).toBe(0)
   })
 
