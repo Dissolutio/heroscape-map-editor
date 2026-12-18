@@ -524,7 +524,7 @@ describe('VirtualScape vector PDF import', () => {
       [false, true].map((textured) => ({ rotation, textured })),
     ),
   )(
-    'recovers warehouse footprint at facing $rotation with texture=$textured and flags the inferred variant',
+    'recovers warehouse footprint at facing $rotation with texture=$textured; only a marked (1.2+) print flags the variant',
     async ({ rotation, textured }) => {
       const footprint = [
         [0, 0],
@@ -543,11 +543,15 @@ describe('VirtualScape vector PDF import', () => {
         { type: 11006, rotation, posX: 1, posY: 0, posZ: 0 },
       ])
       expect(result.tiles).toHaveLength(1)
-      expect(result.ambiguous).toBe(1)
+      // Old VirtualScape prints its only Marvel ruin (intact) plain; 1.2+
+      // marks the print and has four variants with this footprint.
+      expect(result.ambiguous).toBe(textured ? 1 : 0)
       expect(result.unexplained).toBe(0)
-      expect(result.notes).toContain(
-        'Check the ruin variant and whether a bare concrete base was intended',
-      )
+      if (textured)
+        expect(result.notes).toContain(
+          'Check the ruin variant and whether a bare concrete base was intended',
+        )
+      else expect(result.notes).not.toContain('Warehouse ruins')
       const loaded = buildupVSFileMap(result.tiles, result.name)
       expect(loaded.droppedPieces).toEqual([])
       expect(loaded.boardPieces).toHaveLength(2)
@@ -635,7 +639,7 @@ describe('VirtualScape vector PDF import', () => {
     expect(result.tiles).toHaveLength(1)
     expect(result.ambiguous).toBe(0)
     expect(result.unexplained).toBe(0)
-    expect(result.notes).not.toContain('Warehouse footprints')
+    expect(result.notes).not.toContain('Warehouse ruins')
   })
 
   it.each([
@@ -668,7 +672,7 @@ describe('VirtualScape vector PDF import', () => {
       )
       expect(result.tiles).toMatchObject([{ type }])
       expect(result.tiles).toHaveLength(1)
-      expect(result.notes).not.toContain('Warehouse footprints')
+      expect(result.notes).not.toContain('Warehouse ruins')
     },
   )
 

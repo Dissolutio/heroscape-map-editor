@@ -358,6 +358,7 @@ function recover(panels: Map<number, Panel>) {
   const heights = new Map<string, number>()
   let unexplained = 0
   let ambiguous = 0
+  let markedWarehouses = 0
   for (const [level, panel] of [...panels].sort(([a], [b]) => a - b)) {
     if (!level) continue
     const grid = fitGrid(panel)
@@ -533,12 +534,26 @@ function recover(panels: Map<number, Panel>) {
         const named = virtualscapeTileMetadata.find(
           ({ name }) => name === namedTerrain[code],
         )
+        // Old VirtualScape (1.0.7) has one Marvel ruin, the intact one, and
+        // prints it plain. VirtualScape 1.2+ split it into four variants that
+        // share this footprint and prints small marks inside it. So a plain
+        // warehouse print is an intact ruin for certain; a marked one needs a
+        // review of its variant.
+        const isMarkedWarehouse =
+          code === 21006 &&
+          panel.shapes.some(
+            (other) =>
+              other !== shape &&
+              !fadedColors.some((rgb) => near(other.color, rgb)) &&
+              boundsContain(shape, other) &&
+              other.points.every((point) => containsPoint(shape.points, point)),
+          )
+        if (isMarkedWarehouse) markedWarehouses++
         recoveredContours.push(shape)
         tiles.push({
           ...tile(
-            // The print establishes the six-hex base, but not the upper ruin
-            // variant (or whether this was a bare base). Choose intact and
-            // flag it for review; the HSC loader supplies its concrete base.
+            // The print establishes the six-hex base. The HSC loader supplies
+            // its concrete base under the intact ruin.
             code === 21006 ? 11006 : (named?.type ?? code),
             anchor,
             level - 1,
@@ -551,7 +566,7 @@ function recover(panels: Map<number, Panel>) {
         if (
           (rotations.length > 1 && cells.length > 1) ||
           code === 5001 ||
-          code === 21006
+          isMarkedWarehouse
         )
           ambiguous++
       } else if (near(color, glyph)) {
@@ -619,7 +634,7 @@ function recover(panels: Map<number, Panel>) {
       tiles.push(tile(15001, cell, heights.get(cell.join(',')) ?? 0, 0, color))
     }
   }
-  return { tiles, unexplained, ambiguous }
+  return { tiles, unexplained, ambiguous, markedWarehouses }
 }
 
 export async function readVirtualscapePdf(data: Uint8Array, filename: string) {
@@ -680,10 +695,10 @@ export async function readVirtualscapePdf(data: Uint8Array, filename: string) {
         'No VirtualScape vector build instructions found. Scans and Hexoscape PDFs are unsupported.',
       )
     }
-    const recovered = recover(panels)
-    if (recovered.tiles.some(({ type }) => type === 11006)) {
+    const { markedWarehouses, ...recovered } = recover(panels)
+    if (markedWarehouses) {
       notes.push(
-        'Warehouse footprints were imported as intact ruins with concrete bases. Check the ruin variant and whether a bare concrete base was intended; the PDF does not distinguish them.',
+        'Warehouse ruins printed by VirtualScape 1.2 or later were imported as intact ruins with concrete bases. Check the ruin variant and whether a bare concrete base was intended; the PDF does not distinguish them.',
       )
     }
     return { ...recovered, name, author, notes: notes.join('\n') }
