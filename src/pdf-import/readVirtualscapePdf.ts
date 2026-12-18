@@ -5,9 +5,15 @@ import { virtualscapeTileMetadata } from '../data/virtualscapeTileMetadata'
 import { HEXGRID_MAX_ALTITUDE } from '../utils/constants'
 import contours from './virtualscapeTerrainContours.json'
 import { recoverCastlePieces } from './virtualscapeCastle'
+import { threeHexHeightPatterns } from './virtualscapeHeightPatterns'
+import {
+  recoverNamedObstacles,
+  namedObstacleColors,
+} from './virtualscapeNamedObstacles'
 import {
   areaOf,
   centerOf,
+  containsPoint,
   type Panel,
   type Point,
   readPanels,
@@ -53,40 +59,6 @@ const objectColors = [
   [255, 255, 0],
 ]
 const ruinColor = [161, 0, 0]
-// Measured glacier-three heights distinguish rotations sharing a footprint.
-// Each tuple is [q, row, height] relative to the printed top-left cell.
-const glacierThreeHeights = [
-  [
-    [0, 0, 5],
-    [1, 0, 9],
-    [0, 1, 7],
-  ],
-  [
-    [0, 0, 5],
-    [0, 1, 9],
-    [-1, 1, 7],
-  ],
-  [
-    [1, 0, 5],
-    [0, 1, 9],
-    [0, 0, 7],
-  ],
-  [
-    [0, 1, 5],
-    [-1, 1, 9],
-    [0, 0, 7],
-  ],
-  [
-    [0, 1, 5],
-    [0, 0, 9],
-    [1, 0, 7],
-  ],
-  [
-    [-1, 1, 5],
-    [0, 0, 9],
-    [0, 1, 7],
-  ],
-]
 const glyph = [64, 0, 0]
 const startColors = [
   [255, 0, 0],
@@ -102,6 +74,7 @@ const fadedColors = [
   ...[
     ...terrain.map(([, c]) => c),
     ...objectColors,
+    ...namedObstacleColors,
     ruinColor,
     [51, 51, 51],
     [110, 110, 110],
@@ -124,17 +97,6 @@ const terrainContours: Record<number, [number, Point[]][]> =
 terrainContours[25001] = terrainContours[1001]
 for (const size of [1, 2, 3, 7, 24])
   terrainContours[26000 + size] = terrainContours[1000 + size]
-
-function containsPoint(points: Point[], [x, y]: Point) {
-  let inside = false
-  for (let i = 0; i < points.length; i++) {
-    const [px, py] = points[i]
-    const [nx, ny] = points[(i + 1) % points.length]
-    if (py > y !== ny > y && x < ((nx - px) * (y - py)) / (ny - py) + px)
-      inside = !inside
-  }
-  return inside
-}
 
 const near = (a: readonly number[], b: readonly number[]) =>
   a.every((value, i) => Math.abs(value - b[i]) <= 2)
@@ -414,6 +376,26 @@ function recover(panels: Map<number, Panel>) {
       outer.bounds[3] >= inner.bounds[3]
     const castle = recoverCastlePieces(panel, grid)
     const castleShapes = new Set(castle.flatMap((piece) => [...piece.shapes]))
+    const namedObstacles = recoverNamedObstacles(panel, grid)
+    for (const obstacle of namedObstacles) {
+      const metadata = virtualscapeTileMetadata.find(
+        (tile) => tile.name === obstacle.name,
+      )
+      if (!metadata) continue
+      castleShapes.add(obstacle.index)
+      recoveredContours.push(panel.shapes[obstacle.index])
+      tiles.push({
+        ...tile(
+          metadata.type,
+          obstacle.anchor,
+          level - 1,
+          obstacle.rotation,
+          metadata.color.slice(0, 3),
+        ),
+        virtualscapeName: obstacle.name,
+      })
+      if (obstacle.ambiguous) ambiguous++
+    }
     for (const piece of castle) {
       tiles.push(
         tile(
@@ -572,7 +554,7 @@ function recover(panels: Map<number, Panel>) {
             )
           }
           const labelled = rotations.filter(([rotation]) =>
-            glacierThreeHeights[rotation].every(
+            threeHexHeightPatterns[rotation].every(
               ([q, row, height]) =>
                 printedHeights.get([q, row].join(',')) === height,
             ),

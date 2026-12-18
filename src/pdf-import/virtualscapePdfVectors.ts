@@ -16,8 +16,11 @@ type Page = {
   words: Word[]
   shapes: Shape[]
   grid: [Point, Point][]
+  strokes?: { points: [Point, Point]; color: number[] }[]
 }
-export type Panel = Pick<Page, 'words' | 'shapes' | 'grid'> & { level: number }
+export type Panel = Pick<Page, 'words' | 'shapes' | 'grid' | 'strokes'> & {
+  level: number
+}
 
 const multiply = (a: Matrix, b: Matrix): Matrix => [
   a[0] * b[0] + a[2] * b[1],
@@ -35,6 +38,17 @@ export const centerOf = ([x0, y0, x1, y1]: Bounds): Point => [
   (x0 + x1) / 2,
   (y0 + y1) / 2,
 ]
+
+export function containsPoint(points: Point[], [x, y]: Point) {
+  let inside = false
+  for (let i = 0; i < points.length; i++) {
+    const [px, py] = points[i]
+    const [nx, ny] = points[(i + 1) % points.length]
+    if (py > y !== ny > y && x < ((nx - px) * (y - py)) / (ny - py) + px)
+      inside = !inside
+  }
+  return inside
+}
 
 export function areaOf(points: Point[]) {
   return (
@@ -70,12 +84,14 @@ export async function readPdfPage(page: PDFPageProxy): Promise<Page> {
   })
   const shapes: Shape[] = []
   const grid: [Point, Point][] = []
+  const strokes: NonNullable<Page['strokes']> = []
   const black = [0, 0, 0]
   let state = {
     matrix: viewport.transform as Matrix,
     fill: black,
     stroke: black,
     fillOpacity: 1,
+    strokeOpacity: 1,
   }
   const stack: (typeof state)[] = []
   let paths: { points: Point[]; curved: boolean }[] = []
@@ -131,6 +147,15 @@ export async function readPdfPage(page: PDFPageProxy): Promise<Page> {
     for (const { points, curved } of paths) {
       if (
         !filled &&
+        !curved &&
+        points.length === 2 &&
+        state.strokeOpacity >= 0.98 &&
+        !includesColor(state.stroke, [192, 192, 192], 8)
+      ) {
+        strokes.push({ points: [points[0], points[1]], color: state.stroke })
+      }
+      if (
+        !filled &&
         points.length === 2 &&
         includesColor(state.stroke, [192, 192, 192], 8)
       ) {
@@ -176,6 +201,10 @@ export async function readPdfPage(page: PDFPageProxy): Promise<Page> {
           ([key]) => key === 'ca',
         )
         if (opacity) state = { ...state, fillOpacity: opacity[1] }
+        const strokeOpacity = (args[0] as [string, number][]).find(
+          ([key]) => key === 'CA',
+        )
+        if (strokeOpacity) state = { ...state, strokeOpacity: strokeOpacity[1] }
         break
       }
       case OPS.setFillRGBColor:
@@ -204,13 +233,21 @@ export async function readPdfPage(page: PDFPageProxy): Promise<Page> {
         break
     }
   }
-  return { width: viewport.width, height: viewport.height, words, shapes, grid }
+  return {
+    width: viewport.width,
+    height: viewport.height,
+    words,
+    shapes,
+    grid,
+    strokes,
+  }
 }
 
 export function readPanels({
   words,
   shapes,
   grid,
+  strokes = [],
   width,
   height,
 }: Page): Panel[] {
@@ -248,6 +285,16 @@ export function readPanels({
       words: words.filter((w) => contains(w.center)),
       shapes: shapes.filter((s) => contains(centerOf(s.bounds))),
       grid: grid.filter(([a]) => contains(a)),
+      strokes: strokes.filter((s) =>
+        contains(
+          centerOf([
+            Math.min(...s.points.map((p) => p[0])),
+            Math.min(...s.points.map((p) => p[1])),
+            Math.max(...s.points.map((p) => p[0])),
+            Math.max(...s.points.map((p) => p[1])),
+          ]),
+        ),
+      ),
     }
   })
 }
