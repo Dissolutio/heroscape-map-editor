@@ -24,6 +24,8 @@ Three.js through a CommonJS entry point, not from an application `require`.
 
 ## What is here
 
+`virtualscape-pdf-import.test.ts` also covers named terrain and fluid palettes in six footprint rotations, stable named identities independent of numeric catalog indices, shadow-three fills and borders, unsupported named sizes, and toxic-gray/faded-border separation.
+
 `virtualscape-pdf-import.test.ts` also covers the native faded-lava color in stacked maps, preserving current lava and warnings for unknown red fills. Glacier-three regressions cover all six 5/9/7 height-label arrangements and flagged recovery when labels are incomplete.
 
 `virtualscape-castle-pdf-import.test.ts` covers castle bases/walls and edge attachments in six facings, B/height labels, old/new arch outlines, unobservable door presence, repeated ink, reversed paths, faded symbols and print scaling. `virtualscape-pdf-import.test.ts` also protects castle roofs from underlying height labels being mistaken for outcrops.
