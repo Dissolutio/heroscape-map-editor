@@ -220,6 +220,61 @@ function recoverRuin(shape: Panel['shapes'][number], grid: Lattice) {
   }
 }
 
+// The stone wall shares asphalt's gray fill, but its eleven-vertex half-row
+// silhouette follows four hexes along one side. Match the complete outline
+// before attempting the ordinary filled-cell terrain recovery.
+const stoneWallOutlines = Array.from({ length: 6 }, (_, rotation) => {
+  const edge: Point[] = [[-0.5, 0]]
+  for (let i = 0; i <= 8; i++) edge.push([i / 2 - 0.5, i % 2 ? 2 / 3 : 1 / 3])
+  edge.push([3.5, 0])
+  const cells: Point[] = [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [3, 0],
+  ]
+  for (let turn = 0; turn < rotation; turn++) {
+    for (const p of edge)
+      [p[0], p[1]] = [p[0] / 2 - (3 * p[1]) / 4, p[0] + p[1] / 2]
+    for (const p of cells) [p[0], p[1]] = [-p[1], p[0] + p[1]]
+  }
+  const [q, r] = cells.sort((a, b) => a[1] - b[1] || a[0] - b[0])[0]
+  return { rotation, edge: edge.map(([x, y]): Point => [x - q - r / 2, y - r]) }
+})
+
+function recoverStoneWall(shape: Panel['shapes'][number], grid: Lattice) {
+  if (shape.curved) return
+  const points = [...shape.points]
+  if (
+    points.length > 1 &&
+    points[0].every((v, i) => Math.abs(v - points[points.length - 1][i]) < 0.01)
+  )
+    points.pop()
+  if (points.length !== 11) return
+  for (const { rotation, edge } of stoneWallOutlines) {
+    for (let start = 0; start < points.length; start++) {
+      const anchor = grid.axial(
+        points[start][0] - edge[0][0] * grid.width,
+        points[start][1] - edge[0][1] * grid.rise,
+      )
+      const [x, y] = grid.pixel(...anchor)
+      for (const direction of [1, -1]) {
+        if (
+          edge.every(([u, v], i) => {
+            const p =
+              points[(start + direction * i + points.length) % points.length]
+            return (
+              Math.abs(x + u * grid.width - p[0]) / grid.width < 0.06 &&
+              Math.abs(y + v * grid.rise - p[1]) / grid.rise < 0.06
+            )
+          })
+        )
+          return { rotation, anchor }
+      }
+    }
+  }
+}
+
 function fitGrid(panel: Panel) {
   const connections = new Map<
     string,
@@ -329,6 +384,16 @@ function recover(panels: Map<number, Panel>) {
             tile(ruin.type, ruin.anchor, level - 1, ruin.rotation, color),
           )
         } else unknownContours.push(shape)
+        continue
+      }
+      const stoneWall = near(color, [120, 120, 120])
+        ? recoverStoneWall(shape, grid)
+        : undefined
+      if (stoneWall) {
+        recoveredContours.push(shape)
+        tiles.push(
+          tile(12004, stoneWall.anchor, level - 1, stoneWall.rotation, color),
+        )
         continue
       }
       let land: readonly [number, readonly number[]] | undefined = terrain.find(
