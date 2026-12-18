@@ -12,8 +12,7 @@ export type ObjectiveMarkerAnchor = CubeCoordinate & {
 }
 
 export type ObjectiveMarkerContent =
-  | { kind: 'number'; value: number }
-  | { kind: 'text'; value: string }
+  { kind: 'number'; value: number } | { kind: 'text'; value: string }
 
 export type ObjectiveMarker = {
   uid: string

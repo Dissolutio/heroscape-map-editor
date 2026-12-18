@@ -2,10 +2,7 @@ import { WHEEL_ROTATION_COOLDOWN_MS } from './dragRotation'
 import { isPlacementPenMode } from './penMode'
 
 export type RotationHotkeyTarget =
-  | 'drag'
-  | 'selection'
-  | 'objective-marker'
-  | 'pen-mode'
+  'drag' | 'selection' | 'objective-marker' | 'pen-mode'
 
 export function getRotationHotkeyTarget({
   isDragging,

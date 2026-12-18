@@ -589,10 +589,7 @@ export type DragState =
   | { phase: 'dragging'; uid: string; grabOffset: CubeCoordinate }
 
 export type DragCancelReason =
-  | 'escape'
-  | 'rightclick'
-  | 'blur'
-  | 'pointercancel'
+  'escape' | 'rightclick' | 'blur' | 'pointercancel'
 
 export type DragEvent =
   | {

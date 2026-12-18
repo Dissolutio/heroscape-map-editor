@@ -19,9 +19,7 @@ import {
 export type LightPosition = [number, number, number]
 export type GraphicsTier = 'low' | 'medium' | 'high'
 export type PdfRenderFormat =
-  | 'coversheet'
-  | 'shortHeader'
-  | 'condensedCoversheet'
+  'coversheet' | 'shortHeader' | 'condensedCoversheet'
 
 export type SettingsValues = {
   graphicsTier: GraphicsTier

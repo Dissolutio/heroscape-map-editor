@@ -18,11 +18,7 @@ import {
 
 export type { GraphicsTier } from '../../local-storage/settings'
 export type TextureLoadStatus =
-  | 'idle'
-  | 'loading'
-  | 'ready'
-  | 'fallback'
-  | 'error'
+  'idle' | 'loading' | 'ready' | 'fallback' | 'error'
 
 export type DecodedTerrainTexture = {
   data: Uint8Array | Uint8ClampedArray

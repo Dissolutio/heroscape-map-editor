@@ -39,17 +39,7 @@ import {
 import { useDisposableGLTF } from './useDisposableGLTF'
 
 type SubterrainSize =
-  | '1'
-  | '2'
-  | '3'
-  | '4'
-  | '5'
-  | '6'
-  | '6B'
-  | '7'
-  | '7B'
-  | '9'
-  | '24'
+  '1' | '2' | '3' | '4' | '5' | '6' | '6B' | '7' | '7B' | '9' | '24'
 
 const GEOMETRY_FILE_BY_SIZE: Record<SubterrainSize, string> = {
   '1': '/subterrain_1.glb',

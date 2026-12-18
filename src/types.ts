@@ -137,10 +137,7 @@ export enum HexTerrain {
 }
 export type PieceInventory = { [key: string]: number }
 export type TerrainConstraintSource =
-  | 'none'
-  | 'setsUsed'
-  | 'personalInventory'
-  | 'inventoryFile'
+  'none' | 'setsUsed' | 'personalInventory' | 'inventoryFile'
 
 export type Piece = {
   id: string
@@ -402,8 +399,7 @@ export const isGenericPieceID = (pieceID: string) =>
   genericPieceIDs.has(pieceID)
 
 export type AddRemovePieceError =
-  | undefined
-  | { message?: string; error?: unknown }
+  undefined | { message?: string; error?: unknown }
 export type VirtualScapeMap = {
   version: number
   name: string

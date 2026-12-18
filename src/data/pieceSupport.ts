@@ -95,8 +95,7 @@ export type SupportRequirement =
   | 'allSolidOrSpecialLandOrBridgeOrTableOrPillarStack'
 
 export type PieceSupport =
-  | { supported: true }
-  | { supported: false; reason: SupportReason }
+  { supported: true } | { supported: false; reason: SupportReason }
 
 export type PieceSupportBoard = {
   boardHexes: BoardHexes
