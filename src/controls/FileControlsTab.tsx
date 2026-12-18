@@ -14,7 +14,6 @@ import { getObjectiveMarkerExportWarning } from '../data/objectiveMarkerExportWa
 import { piecesSoFar } from '../data/pieces'
 import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
 import DownloadMapFileButtons from '../layout/DownloadMapFileButtons'
-import { LoadFileHiddenInputs } from '../layout/LoadFileHiddenInputs'
 import { LoadMapButtons } from '../layout/LoadMapButtons'
 import { DIALOGS } from '../layout/dialogNames'
 import { isDesktop } from '../platform'
@@ -598,8 +597,6 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
           </div>
         </Collapse>
       </div>
-      {/* HIDDEN FILE INPUTS */}
-      <LoadFileHiddenInputs />
     </div>
   )
 }

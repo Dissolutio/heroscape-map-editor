@@ -1,4 +1,4 @@
-import { type ChangeEvent, useRef } from 'react'
+import { type ChangeEvent, useRef, useEffect } from 'react'
 import { type SnackbarAction, type SnackbarKey, useSnackbar } from 'notistack'
 import { useLocation } from 'wouter'
 import { ROUTES } from '../ROUTES'
@@ -168,10 +168,7 @@ export const LoadFileHiddenInputs = () => {
     event.target.value = '' // Reset the input value, otherwise choosing same file again will do nothing
   }
 
-  const readPdfFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.currentTarget.files?.[0]
-    event.currentTarget.value = ''
-    if (!file) return
+  const importPdfFile = async (file: File) => {
     const attempt = ++pdfImport.current
     try {
       const { loadVirtualscapePdf } = await import(
@@ -213,6 +210,49 @@ export const LoadFileHiddenInputs = () => {
       })
     }
   }
+
+  const readPdfFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (file) void importPdfFile(file)
+  }
+
+  useEffect(() => {
+    const isPdf = (file: File) =>
+      /\.pdf$/i.test(file.name) || file.type === 'application/pdf'
+    const dragOver = (event: DragEvent) => {
+      if (
+        !event.dataTransfer ||
+        !Array.from(event.dataTransfer.items).some(
+          (item) =>
+            item.kind === 'file' &&
+            (item.type === 'application/pdf' || !item.type),
+        )
+      )
+        return
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'copy'
+    }
+    const drop = (event: DragEvent) => {
+      const files = Array.from(event.dataTransfer?.files ?? [])
+      if (!files.some(isPdf)) return
+      event.preventDefault()
+      if (files.length !== 1) {
+        enqueueSnackbar({
+          message: 'Drop one PDF map at a time.',
+          variant: 'warning',
+        })
+        return
+      }
+      void importPdfFile(files[0])
+    }
+    window.addEventListener('dragover', dragOver)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.removeEventListener('dragover', dragOver)
+      window.removeEventListener('drop', drop)
+    }
+  })
 
   return (
     <>
