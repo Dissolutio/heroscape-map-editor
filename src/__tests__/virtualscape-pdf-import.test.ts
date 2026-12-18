@@ -74,6 +74,75 @@ describe('VirtualScape vector PDF import', () => {
     ])
   })
 
+  it('recovers white snow contours instead of discarding them as background', async () => {
+    const result = await readVirtualscapePdf(
+      pdf(
+        nativePanel().replace(
+          '0 .62745 0 rg',
+          '0 0 0 rg 48 157 24 29 re f 1 1 1 rg',
+        ),
+      ),
+      'Snow.pdf',
+    )
+    expect(result.tiles).toMatchObject([
+      { type: 9001, posX: 1, posY: 0, posZ: 0 },
+    ])
+    expect(result.unexplained).toBe(0)
+  })
+
+  it('ignores texture fragments painted inside a recovered terrain contour', async () => {
+    const result = await readVirtualscapePdf(
+      pdf(`${nativePanel()}\n.1 .3 .7 rg 56 169 3 3 re f`),
+      'Texture.pdf',
+    )
+    expect(result.tiles).toHaveLength(1)
+    expect(result.unexplained).toBe(0)
+  })
+
+  it('recovers a standalone black shadow hex without duplicating terrain borders', async () => {
+    const result = await readVirtualscapePdf(
+      pdf(nativePanel().replace('0 .62745 0 rg', '0 0 0 rg')),
+      'Shadow.pdf',
+    )
+    expect(result.tiles).toMatchObject([{ type: 25001 }])
+    expect(result.unexplained).toBe(0)
+  })
+
+  it('distinguishes dungeon texture from concrete on the same grey base', async () => {
+    const result = await readVirtualscapePdf(
+      pdf(
+        nativePanel().replace('0 .62745 0 rg', '.8627 .8627 .8627 rg') +
+          '\n.0392 .0392 .0392 rg 56 169 3 3 re f',
+      ),
+      'Dungeon.pdf',
+    )
+    expect(result.tiles).toMatchObject([{ type: 26001 }])
+    expect(result.unexplained).toBe(0)
+  })
+
+  it('ignores white holes in faded terrain without a current black outline', async () => {
+    const result = await readVirtualscapePdf(
+      pdf(`${nativePanel()}\n1 1 1 rg 90 157 20 25 re f`),
+      'Faded.pdf',
+    )
+    expect(result.tiles).toHaveLength(1)
+    expect(result.tiles[0].type).toBe(1001)
+  })
+
+  it('ignores small faded texture marks outside current terrain pieces', async () => {
+    const decorations = Array.from(
+      { length: 30 },
+      (_, i) =>
+        ` .89 .94 .99 rg ${100 + (i % 10) * 4} ${170 + Math.floor(i / 10) * 4} 1 1 re f`,
+    ).join(' ')
+    const result = await readVirtualscapePdf(
+      pdf(nativePanel() + decorations),
+      'Faded texture.pdf',
+    )
+    expect(result.tiles).toHaveLength(1)
+    expect(result.unexplained).toBe(0)
+  })
+
   it('rejects a PDF without VirtualScape panels', async () => {
     await expect(
       readVirtualscapePdf(

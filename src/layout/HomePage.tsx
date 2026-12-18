@@ -27,6 +27,7 @@ import CropMapPortraitDialog from './CropMapPortraitDialog'
 import EditMapFormDialog from './EditMapFormDialog'
 import { HeaderNav } from './HeaderNav'
 import LoadMapFromUrlDialog from './LoadMapFromUrlDialog'
+import { LoadFileHiddenInputs } from './LoadFileHiddenInputs'
 import { DIALOGS } from './dialogNames'
 import WhatsNewDialog, { releaseNoteEntries } from './WhatsNewDialog'
 import { useMuiMediaQuery } from './useMuiMediaQuery'
@@ -172,6 +173,7 @@ export default function HomePage() {
         </Suspense>
       )}
       <LoadMapFromUrlDialog />
+      <LoadFileHiddenInputs />
       <div
         style={{
           display: 'flex',
