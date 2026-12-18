@@ -224,6 +224,61 @@ function recoverRuin(shape: Panel['shapes'][number], grid: Lattice) {
   }
 }
 
+// The stone wall shares asphalt's gray fill, but its eleven-vertex half-row
+// silhouette follows four hexes along one side. Match the complete outline
+// before attempting the ordinary filled-cell terrain recovery.
+const stoneWallOutlines = Array.from({ length: 6 }, (_, rotation) => {
+  const edge: Point[] = [[-0.5, 0]]
+  for (let i = 0; i <= 8; i++) edge.push([i / 2 - 0.5, i % 2 ? 2 / 3 : 1 / 3])
+  edge.push([3.5, 0])
+  const cells: Point[] = [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [3, 0],
+  ]
+  for (let turn = 0; turn < rotation; turn++) {
+    for (const p of edge)
+      [p[0], p[1]] = [p[0] / 2 - (3 * p[1]) / 4, p[0] + p[1] / 2]
+    for (const p of cells) [p[0], p[1]] = [-p[1], p[0] + p[1]]
+  }
+  const [q, r] = cells.sort((a, b) => a[1] - b[1] || a[0] - b[0])[0]
+  return { rotation, edge: edge.map(([x, y]): Point => [x - q - r / 2, y - r]) }
+})
+
+function recoverStoneWall(shape: Panel['shapes'][number], grid: Lattice) {
+  if (shape.curved) return
+  const points = [...shape.points]
+  if (
+    points.length > 1 &&
+    points[0].every((v, i) => Math.abs(v - points[points.length - 1][i]) < 0.01)
+  )
+    points.pop()
+  if (points.length !== 11) return
+  for (const { rotation, edge } of stoneWallOutlines) {
+    for (let start = 0; start < points.length; start++) {
+      const anchor = grid.axial(
+        points[start][0] - edge[0][0] * grid.width,
+        points[start][1] - edge[0][1] * grid.rise,
+      )
+      const [x, y] = grid.pixel(...anchor)
+      for (const direction of [1, -1]) {
+        if (
+          edge.every(([u, v], i) => {
+            const p =
+              points[(start + direction * i + points.length) % points.length]
+            return (
+              Math.abs(x + u * grid.width - p[0]) / grid.width < 0.06 &&
+              Math.abs(y + v * grid.rise - p[1]) / grid.rise < 0.06
+            )
+          })
+        )
+          return { rotation, anchor }
+      }
+    }
+  }
+}
+
 function fitGrid(panel: Panel) {
   const connections = new Map<
     string,
@@ -307,6 +362,7 @@ function recover(panels: Map<number, Panel>) {
   const heights = new Map<string, number>()
   let unexplained = 0
   let ambiguous = 0
+  let markedWarehouses = 0
   for (const [level, panel] of [...panels].sort(([a], [b]) => a - b)) {
     if (!level) continue
     const grid = fitGrid(panel)
@@ -353,6 +409,16 @@ function recover(panels: Map<number, Panel>) {
             tile(ruin.type, ruin.anchor, level - 1, ruin.rotation, color),
           )
         } else unknownContours.push(shape)
+        continue
+      }
+      const stoneWall = near(color, [120, 120, 120])
+        ? recoverStoneWall(shape, grid)
+        : undefined
+      if (stoneWall) {
+        recoveredContours.push(shape)
+        tiles.push(
+          tile(12004, stoneWall.anchor, level - 1, stoneWall.rotation, color),
+        )
         continue
       }
       let land: readonly [number, readonly number[]] | undefined = terrain.find(
@@ -497,10 +563,27 @@ function recover(panels: Map<number, Panel>) {
         const named = virtualscapeTileMetadata.find(
           ({ name }) => name === namedTerrain[code],
         )
+        // Old VirtualScape (1.0.7) has one Marvel ruin, the intact one, and
+        // prints it plain. VirtualScape 1.2+ split it into four variants that
+        // share this footprint and prints small marks inside it. So a plain
+        // warehouse print is an intact ruin for certain; a marked one needs a
+        // review of its variant.
+        const isMarkedWarehouse =
+          code === 21006 &&
+          panel.shapes.some(
+            (other) =>
+              other !== shape &&
+              !fadedColors.some((rgb) => near(other.color, rgb)) &&
+              boundsContain(shape, other) &&
+              other.points.every((point) => containsPoint(shape.points, point)),
+          )
+        if (isMarkedWarehouse) markedWarehouses++
         recoveredContours.push(shape)
         tiles.push({
           ...tile(
-            named?.type ?? code,
+            // The print establishes the six-hex base. The HSC loader supplies
+            // its concrete base under the intact ruin.
+            code === 21006 ? 11006 : (named?.type ?? code),
             anchor,
             level - 1,
             Math.min(...rotations.map(([r]) => r)),
@@ -509,7 +592,11 @@ function recover(panels: Map<number, Panel>) {
           virtualscapeName: named?.name ?? '',
         })
         for (const cell of cells) heights.set(cell.join(','), level)
-        if ((rotations.length > 1 && cells.length > 1) || code === 5001)
+        if (
+          (rotations.length > 1 && cells.length > 1) ||
+          code === 5001 ||
+          isMarkedWarehouse
+        )
           ambiguous++
       } else if (near(color, glyph)) {
         const [x, y] = centerOf(shape.bounds)
@@ -576,7 +663,7 @@ function recover(panels: Map<number, Panel>) {
       tiles.push(tile(15001, cell, heights.get(cell.join(',')) ?? 0, 0, color))
     }
   }
-  return { tiles, unexplained, ambiguous }
+  return { tiles, unexplained, ambiguous, markedWarehouses }
 }
 
 export async function readVirtualscapePdf(data: Uint8Array, filename: string) {
@@ -637,7 +724,12 @@ export async function readVirtualscapePdf(data: Uint8Array, filename: string) {
         'No VirtualScape vector build instructions found. Scans and Hexoscape PDFs are unsupported.',
       )
     }
-    const recovered = recover(panels)
+    const { markedWarehouses, ...recovered } = recover(panels)
+    if (markedWarehouses) {
+      notes.push(
+        'Warehouse ruins printed by VirtualScape 1.2 or later were imported as intact ruins with concrete bases. Check the ruin variant and whether a bare concrete base was intended; the PDF does not distinguish them.',
+      )
+    }
     if (recovered.tiles.some((tile) => tile.type === 16401))
       notes.push(
         'Castle arches were imported with doors. The printed arch does not establish whether its door is present. Check these pieces against the original map.',
