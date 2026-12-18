@@ -7,6 +7,7 @@ import {
   getObjectiveMarkerLegendLayout,
 } from '../pdf-svg-shared/objectiveMarkerExport'
 import { type OpenTypeFont, getInterFont } from '../svg-map/exportSvg'
+import { OPACITY_STACKED_OVERLAY, OPACITY_SUBLEVEL } from '../utils/constants'
 
 const getMarkerText = (marker: ObjectiveMarker) =>
   marker.content.kind === 'number'
@@ -35,21 +36,36 @@ function useInterFont(enabled: boolean) {
 
 export function PdfObjectiveMarkerOverlay({
   markers,
+  subLevelUIDs,
+  stackedUIDs,
 }: {
   markers: ObjectiveMarker[]
+  subLevelUIDs?: ReadonlySet<string>
+  stackedUIDs?: ReadonlySet<string>
 }) {
   const font = useInterFont(markers.length > 0)
   if (!markers.length) return null
 
-  return <PdfObjectiveMarkerPaths markers={markers} font={font} />
+  return (
+    <PdfObjectiveMarkerPaths
+      markers={markers}
+      font={font}
+      subLevelUIDs={subLevelUIDs}
+      stackedUIDs={stackedUIDs}
+    />
+  )
 }
 
 export function PdfObjectiveMarkerPaths({
   markers,
   font,
+  subLevelUIDs,
+  stackedUIDs,
 }: {
   markers: ObjectiveMarker[]
   font: OpenTypeFont | null
+  subLevelUIDs?: ReadonlySet<string>
+  stackedUIDs?: ReadonlySet<string>
 }) {
   if (!markers.length) return null
 
@@ -57,7 +73,15 @@ export function PdfObjectiveMarkerPaths({
     <>
       {markers.map((marker) => {
         const geometry = getObjectiveMarkerExportGeometry(marker)
-        const colors = getObjectiveMarkerExportColors(marker)
+        const colors = getObjectiveMarkerExportColors(
+          marker,
+          subLevelUIDs?.has(marker.uid),
+        )
+        const opacity = subLevelUIDs?.has(marker.uid)
+          ? OPACITY_SUBLEVEL
+          : stackedUIDs?.has(marker.uid)
+            ? OPACITY_STACKED_OVERLAY
+            : 1
         const text = getMarkerText(marker)
         const textPath = font
           ? font
@@ -78,6 +102,7 @@ export function PdfObjectiveMarkerPaths({
         return (
           <G
             key={marker.uid}
+            opacity={opacity === 1 ? undefined : opacity}
             transform={`translate(${geometry.center.x} ${geometry.center.y}) rotate(${geometry.rotationDegrees})`}
           >
             <Polygon
@@ -98,20 +123,30 @@ export function PdfObjectiveMarkerPaths({
 
 export function PdfObjectiveMarkerLegend({
   markers,
+  subLevelUIDs,
 }: {
   markers: ObjectiveMarker[]
+  subLevelUIDs?: ReadonlySet<string>
 }) {
   const namedMarkers = markers.filter((marker) => marker.name?.trim())
   const font = useInterFont(namedMarkers.length > 0)
-  return <PdfObjectiveMarkerLegendPaths markers={namedMarkers} font={font} />
+  return (
+    <PdfObjectiveMarkerLegendPaths
+      markers={namedMarkers}
+      font={font}
+      subLevelUIDs={subLevelUIDs}
+    />
+  )
 }
 
 export function PdfObjectiveMarkerLegendPaths({
   markers,
   font,
+  subLevelUIDs,
 }: {
   markers: ObjectiveMarker[]
   font: OpenTypeFont | null
+  subLevelUIDs?: ReadonlySet<string>
 }) {
   if (!markers.length) return null
 
@@ -130,7 +165,10 @@ export function PdfObjectiveMarkerLegendPaths({
     <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
       {markers.map((marker, index) => {
         const geometry = layout.geometries[index]
-        const colors = getObjectiveMarkerExportColors(marker)
+        const colors = getObjectiveMarkerExportColors(
+          marker,
+          subLevelUIDs?.has(marker.uid),
+        )
         const rowY = index * rowHeight
         const markerText = getMarkerText(marker)
         const markerTextPath = font

@@ -25,6 +25,7 @@ import {
 } from '../utils/board-utils'
 import {
   OPACITY_SUBLEVEL,
+  OPACITY_STACKED_OVERLAY,
   PDF_BORDER_WIDTH,
   SVG_HEX_RADIUS,
 } from '../utils/constants'
@@ -189,6 +190,8 @@ export const PdfMapHex = ({
   buriedMarksByUID,
   useLegacyStartZones,
   isPieceKeyPreview = false,
+  overlaySubLevelUIDs,
+  overlayStackedUIDs,
 }: {
   hex: BoardHex
   viewingLevel: number
@@ -200,6 +203,8 @@ export const PdfMapHex = ({
   buriedMarksByUID: BuriedMarksByUID
   useLegacyStartZones: boolean
   isPieceKeyPreview?: boolean
+  overlaySubLevelUIDs?: ReadonlySet<string>
+  overlayStackedUIDs?: ReadonlySet<string>
 }) => {
   const pixel = hexUtilsHexToPixel(hex)
   const useLegendBorderColor = isPieceKeyPreview
@@ -538,12 +543,26 @@ export const PdfMapHex = ({
     ) {
       return null
     }
-    const specialIsSubLevel = isOverlayViewing ? false : isSubLevel
+    const specialIsSubLevel = isOverlayViewing
+      ? Boolean(
+          hex.boardPieceUID && overlaySubLevelUIDs?.has(hex.boardPieceUID),
+        )
+      : isSubLevel
     const glyphLetter = piecesSoFar[hex.inventoryID]?.glyphLetter ?? '?'
     const GlyphShape =
       hex.terrain === HexTerrain.glyphPower ? PdfGlyphPower : PdfGlyphTreasure
+    const overlayOpacity = isOverlayViewing
+      ? specialIsSubLevel
+        ? OPACITY_SUBLEVEL
+        : hex.boardPieceUID && overlayStackedUIDs?.has(hex.boardPieceUID)
+          ? OPACITY_STACKED_OVERLAY
+          : 1
+      : 1
     return (
-      <G transform={`translate(${pixel.x}, ${pixel.y})`}>
+      <G
+        transform={`translate(${pixel.x}, ${pixel.y})`}
+        opacity={overlayOpacity === 1 ? undefined : overlayOpacity}
+      >
         <GlyphShape isSubLevel={specialIsSubLevel} />
         <Text
           fill={
@@ -570,9 +589,21 @@ export const PdfMapHex = ({
     ) {
       return null
     }
-    const specialIsSubLevel = false
+    const specialIsSubLevel =
+      isOverlayViewing &&
+      Boolean(hex.boardPieceUID && overlaySubLevelUIDs?.has(hex.boardPieceUID))
+    const overlayOpacity = isOverlayViewing
+      ? specialIsSubLevel
+        ? OPACITY_SUBLEVEL
+        : hex.boardPieceUID && overlayStackedUIDs?.has(hex.boardPieceUID)
+          ? OPACITY_STACKED_OVERLAY
+          : 1
+      : 1
     return (
-      <G transform={`translate(${pixel.x}, ${pixel.y})`}>
+      <G
+        transform={`translate(${pixel.x}, ${pixel.y})`}
+        opacity={overlayOpacity === 1 ? undefined : overlayOpacity}
+      >
         <PdfStartZone
           hex={hex}
           isSubLevel={specialIsSubLevel}

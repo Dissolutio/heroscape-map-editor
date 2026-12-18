@@ -4,6 +4,7 @@ import {
   getObjectiveMarkerExportGeometry,
   getObjectiveMarkerLegendLayout,
 } from '../pdf-svg-shared/objectiveMarkerExport'
+import { OPACITY_STACKED_OVERLAY, OPACITY_SUBLEVEL } from '../utils/constants'
 
 const getMarkerText = (marker: ObjectiveMarker) =>
   marker.content.kind === 'number'
@@ -15,8 +16,12 @@ const pointsToString = (points: { x: number; y: number }[]) =>
 
 export function SvgObjectiveMarkerOverlay({
   markers,
+  subLevelUIDs,
+  stackedUIDs,
 }: {
   markers: ObjectiveMarker[]
+  subLevelUIDs?: ReadonlySet<string>
+  stackedUIDs?: ReadonlySet<string>
 }) {
   if (!markers.length) return null
 
@@ -24,11 +29,20 @@ export function SvgObjectiveMarkerOverlay({
     <g data-testid="objective-marker-overlay">
       {markers.map((marker) => {
         const geometry = getObjectiveMarkerExportGeometry(marker)
-        const colors = getObjectiveMarkerExportColors(marker)
+        const colors = getObjectiveMarkerExportColors(
+          marker,
+          subLevelUIDs?.has(marker.uid),
+        )
+        const opacity = subLevelUIDs?.has(marker.uid)
+          ? OPACITY_SUBLEVEL
+          : stackedUIDs?.has(marker.uid)
+            ? OPACITY_STACKED_OVERLAY
+            : 1
         return (
           <g
             key={marker.uid}
             data-objective-marker-uid={marker.uid}
+            opacity={opacity === 1 ? undefined : opacity}
             transform={`translate(${geometry.center.x} ${geometry.center.y}) rotate(${geometry.rotationDegrees})`}
           >
             <polygon
@@ -59,12 +73,14 @@ export function SvgObjectiveMarkerOverlay({
 
 export function SvgObjectiveMarkerLegend({
   markers,
+  subLevelUIDs,
   x,
   y,
   fontSize,
   rowHeight,
 }: {
   markers: ObjectiveMarker[]
+  subLevelUIDs?: ReadonlySet<string>
   x: number
   y: number
   fontSize: number
@@ -79,7 +95,10 @@ export function SvgObjectiveMarkerLegend({
     <g data-testid="objective-marker-legend">
       {markers.map((marker, index) => {
         const geometry = layout.geometries[index]
-        const colors = getObjectiveMarkerExportColors(marker)
+        const colors = getObjectiveMarkerExportColors(
+          marker,
+          subLevelUIDs?.has(marker.uid),
+        )
         const rowY = y + index * rowHeight
         return (
           <g key={marker.uid}>

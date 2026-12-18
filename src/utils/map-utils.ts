@@ -328,6 +328,7 @@ export const getCycleableLevels = (
   boardPieces: BoardPiece[],
   boardHexes: BoardHexes,
   includeLegend = false,
+  overlayPageCount = 1,
 ): number[] => {
   const maxLevel = getBoardPiecesMaxLevel(boardPieces, boardHexes)
   const wholeLevels = Array.from(
@@ -341,11 +342,15 @@ export const getCycleableLevels = (
     }
   }
   const overlayLevel = getOverlayLevel(boardPieces, boardHexes)
+  const overlayLevels = Array.from(
+    { length: Math.max(1, overlayPageCount) },
+    (_, index) => overlayLevel + index,
+  )
   return [
     ...wholeLevels,
     ...halfLevels,
-    overlayLevel,
-    ...(includeLegend ? [overlayLevel + 1] : []),
+    ...overlayLevels,
+    ...(includeLegend ? [overlayLevel + overlayLevels.length] : []),
   ].sort((a, b) => a - b)
 }
 export function countTerrainSets(setsUsed: string[]): Record<string, number> {

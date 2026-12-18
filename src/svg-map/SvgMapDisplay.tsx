@@ -1,6 +1,7 @@
 import { withoutUndrawnExportPieces } from '../pdf-svg-shared/undrawnExportPieces'
 import { useEffect, useMemo, useState } from 'react'
 import { piecesSoFar } from '../data/pieces'
+import type { ObjectiveMarker } from '../data/objectiveMarkers'
 import {
   getObjectiveMarkerLegendLayout,
   getSvgObjectiveMarkerFooterHeight,
@@ -8,6 +9,7 @@ import {
   getSvgVisibleObjectiveMarkers,
 } from '../pdf-svg-shared/objectiveMarkerExport'
 import { getBoardPieceOriginHexes } from '../pdf-svg-shared/boardPieceOriginHexes'
+import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
 import { isVoidMatPieceID } from '../data/voidMat'
 import {
   type PieceKeyModel,
@@ -44,6 +46,7 @@ import {
 
 const adjustXForNew00Centers = -1 * SVG_HEX_APOTHEM
 const adjustYForNew00Centers = -1 * SVG_HEX_RADIUS
+const NO_OBJECTIVE_MARKERS: ObjectiveMarker[] = []
 
 const SvgMapDisplay = ({
   legendOnly = false,
@@ -70,14 +73,36 @@ const SvgMapDisplay = ({
     () => makeBuriedMarksByUID(boardHexes, boardPieces),
     [boardHexes, boardPieces],
   )
+  const hexMap = useBoundStore((state) => state.hexMap)
+  const objectiveMarkers = hexMap.objectiveMarkers ?? NO_OBJECTIVE_MARKERS
   const overlayLevel = useMemo(
     () => getOverlayLevel(boardPieces, boardHexes),
     [boardPieces, boardHexes],
+  )
+  const overlayPages = useMemo(
+    () => getOverlayPageLayers(boardPieces, objectiveMarkers),
+    [boardPieces, objectiveMarkers],
   )
   const storeViewingLevel = useBoundStore((s) => s.viewingLevel)
   const viewingLevel = viewingLevelOverride ?? storeViewingLevel
   const storeOverlayEnabled = useBoundStore((s) => s.is2DOverlayLevelEnabled)
   const is2DOverlayLevelEnabled = overlayEnabledOverride ?? storeOverlayEnabled
+  const overlayPageIndex =
+    is2DOverlayLevelEnabled &&
+    Number.isInteger(viewingLevel - overlayLevel) &&
+    viewingLevel >= overlayLevel &&
+    viewingLevel < overlayLevel + overlayPages.length
+      ? viewingLevel - overlayLevel
+      : undefined
+  const isOverlayViewing = overlayPageIndex !== undefined
+  const overlaySubLevelUIDs =
+    overlayPageIndex === undefined
+      ? undefined
+      : overlayPages[overlayPageIndex]?.subLevelUIDs
+  const overlayStackedUIDs =
+    overlayPageIndex === undefined
+      ? undefined
+      : overlayPages[overlayPageIndex]?.stackedUIDs
   const isShowPieceKey = useBoundStore((s) => s.isShowPdfPieceLegend)
   const useTerrainBorderColor = true
   const genericSolidCapColor = useBoundStore((s) => s.genericSolidCapColor)
@@ -111,7 +136,6 @@ const SvgMapDisplay = ({
       ),
     [pieceOriginHexes],
   )
-  const hexMap = useBoundStore((state) => state.hexMap)
   const mapDimensions = useMemo(
     () => getBoardHexesSvgMapDimensions(boardHexes),
     [boardHexes],
@@ -152,10 +176,10 @@ const SvgMapDisplay = ({
         overlayLevel={overlayLevel}
         isVisible={originHex.altitude <= viewingLevel}
         isSubLevel={originHex.altitude < viewingLevel}
-        isOverlayViewing={
-          is2DOverlayLevelEnabled && viewingLevel === overlayLevel
-        }
+        isOverlayViewing={isOverlayViewing}
         is2DOverlayLevelEnabled={is2DOverlayLevelEnabled}
+        overlaySubLevelUIDs={overlaySubLevelUIDs}
+        overlayStackedUIDs={overlayStackedUIDs}
         isShow2DExportTileLetters={isShow2DExportTileLetters}
         isShow2DExportBuriedMarks={isShow2DExportBuriedMarks}
       />
@@ -179,17 +203,12 @@ const SvgMapDisplay = ({
   const visibleObjectiveMarkers = useMemo(
     () =>
       getSvgVisibleObjectiveMarkers(
-        hexMap.objectiveMarkers ?? [],
+        objectiveMarkers,
         viewingLevel,
-        overlayLevel,
-        is2DOverlayLevelEnabled,
+        isOverlayViewing ? viewingLevel : overlayLevel,
+        isOverlayViewing,
       ),
-    [
-      hexMap.objectiveMarkers,
-      viewingLevel,
-      overlayLevel,
-      is2DOverlayLevelEnabled,
-    ],
+    [objectiveMarkers, viewingLevel, overlayLevel, isOverlayViewing],
   )
   const namedObjectiveMarkers = useMemo(
     () => visibleObjectiveMarkers.filter((marker) => marker.name?.trim()),
@@ -216,7 +235,8 @@ const SvgMapDisplay = ({
     objectiveLegendRowHeight,
   )
   const isLegendOnly =
-    legendOnly || (isShowPieceKey && viewingLevel === overlayLevel + 1)
+    legendOnly ||
+    (isShowPieceKey && viewingLevel === overlayLevel + overlayPages.length)
   const shouldRenderPieceKey = isShowPieceKey || legendOnly
   const pieceKeyModel = useMemo<PieceKeyModel | null>(
     () =>
@@ -281,8 +301,7 @@ const SvgMapDisplay = ({
                     ? viewingLevel
                     : 0,
                 overlayLevel,
-                isOverlayViewing:
-                  is2DOverlayLevelEnabled && viewingLevel === overlayLevel,
+                isOverlayViewing,
                 is2DOverlayLevelEnabled,
                 isShow2DExportTileLetters,
                 isShow2DExportBuriedMarks,
@@ -323,10 +342,10 @@ const SvgMapDisplay = ({
                     overlayLevel={overlayLevel}
                     isVisible
                     isSubLevel={hex.altitude < viewingLevel}
-                    isOverlayViewing={
-                      is2DOverlayLevelEnabled && viewingLevel === overlayLevel
-                    }
+                    isOverlayViewing={isOverlayViewing}
                     is2DOverlayLevelEnabled={is2DOverlayLevelEnabled}
+                    overlaySubLevelUIDs={overlaySubLevelUIDs}
+                    overlayStackedUIDs={overlayStackedUIDs}
                     isShow2DExportTileLetters={isShow2DExportTileLetters}
                     isShow2DExportBuriedMarks={isShow2DExportBuriedMarks}
                   />
@@ -337,7 +356,7 @@ const SvgMapDisplay = ({
                 // when overlay mode is enabled, hide glyph/startzone/objective-like pieces
                 if (is2DOverlayLevelEnabled) {
                   if (piecesSoFar[bp.inventoryID]?.isOverlayPiece) {
-                    return viewingLevel === overlayLevel
+                    return isOverlayViewing
                   }
                   return bp.altitude <= viewingLevel
                 }
@@ -351,11 +370,19 @@ const SvgMapDisplay = ({
                   viewingLevel={viewingLevel}
                   overlayLevel={overlayLevel}
                   is2DOverlayLevelEnabled={is2DOverlayLevelEnabled}
+                  isOverlayViewing={isOverlayViewing}
+                  overlaySubLevelUIDs={overlaySubLevelUIDs}
+                  overlayStackedUIDs={overlayStackedUIDs}
                 />
               ))}
-            <SvgObjectiveMarkerOverlay markers={visibleObjectiveMarkers} />
+            <SvgObjectiveMarkerOverlay
+              markers={visibleObjectiveMarkers}
+              subLevelUIDs={overlaySubLevelUIDs}
+              stackedUIDs={overlayStackedUIDs}
+            />
             <SvgObjectiveMarkerLegend
               markers={namedObjectiveMarkers}
+              subLevelUIDs={overlaySubLevelUIDs}
               x={viewBox.x + 0.1}
               y={objectiveLegendY}
               fontSize={keyFontSize}

@@ -12,6 +12,7 @@ import {
 } from '../data/shareUrl'
 import { getObjectiveMarkerExportWarning } from '../data/objectiveMarkerExportWarning'
 import { piecesSoFar } from '../data/pieces'
+import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
 import DownloadMapFileButtons from '../layout/DownloadMapFileButtons'
 import { LoadFileHiddenInputs } from '../layout/LoadFileHiddenInputs'
 import { LoadMapButtons } from '../layout/LoadMapButtons'
@@ -82,11 +83,14 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
   const handleDownloadCurrent2DSvg = async () => {
     const svgElement = document.getElementById('2d-svg-view')
     // we place the overlay level as one whole level above the last piece
-    const overlayLevel = getOverlayLevel(boardPieces, boardHexes)
-    const isOverlayLevel = viewingLevel === overlayLevel
+    const overlayPageIndex = viewingLevel - overlayLevel
+    const isOverlayLevel =
+      Number.isInteger(overlayPageIndex) &&
+      overlayPageIndex >= 0 &&
+      overlayPageIndex < overlayPages.length
     const isLegendLevel =
       useBoundStore.getState().isShowPdfPieceLegend &&
-      viewingLevel === overlayLevel + 1
+      viewingLevel === overlayLevel + overlayPages.length
     if (svgElement instanceof SVGSVGElement) {
       const svgContent = await serializeSvgWithEmbeddedFont(
         svgElement,
@@ -98,7 +102,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       downloadSvgString(
         isLegendLevel
           ? `${hexMap.name}-legend.svg`
-          : `${hexMap.name}-level-${isOverlayLevel ? 'overlay' : viewingLevel}.svg`,
+          : `${hexMap.name}-level-${isOverlayLevel ? `overlay${overlayPageIndex ? `-${overlayPageIndex + 1}` : ''}` : viewingLevel}.svg`,
         svgContent,
       )
       if (!isLegendLevel) warnAboutMarkerOverlaps('SVG')
@@ -106,6 +110,10 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
   }
   const [isExportingSvg, setIsExportingSvg] = React.useState(false)
   const overlayLevel = getOverlayLevel(boardPieces, boardHexes)
+  const overlayPages = getOverlayPageLayers(
+    boardPieces,
+    hexMap.objectiveMarkers ?? [],
+  )
   const hasOverlayContent =
     boardPieces.some(
       (piece) => piecesSoFar[piece.inventoryID]?.isOverlayPiece,
@@ -137,11 +145,17 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       })
     }
     if (hasOverlayContent) {
-      pages.push({
-        id: 'overlay',
-        filename: '99-overlay.svg',
-        content: await renderSvgExportPage({ viewingLevel: overlayLevel }),
-      })
+      for (const [index] of overlayPages.entries()) {
+        const pageNumber = index + 1
+        pages.push({
+          id: index === 0 ? 'overlay' : `overlay-${pageNumber}`,
+          filename:
+            index === 0 ? '99-overlay.svg' : `99-overlay-${pageNumber}.svg`,
+          content: await renderSvgExportPage({
+            viewingLevel: overlayLevel + index,
+          }),
+        })
+      }
     }
     if (boardPieces.length) {
       pages.push({
