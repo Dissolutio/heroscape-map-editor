@@ -520,6 +520,178 @@ describe('VirtualScape vector PDF import', () => {
   })
 
   it.each(
+    [0, 1, 2, 3, 4, 5].flatMap((rotation) =>
+      [false, true].map((textured) => ({ rotation, textured })),
+    ),
+  )(
+    'recovers warehouse footprint at facing $rotation with texture=$textured and flags the inferred variant',
+    async ({ rotation, textured }) => {
+      const footprint = [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+        [2, 1],
+        [3, 1],
+      ]
+      const texture = textured ? ' .3098 .3098 .3098 rg 56 169 8 8 re f' : ''
+      const result = await readVirtualscapePdf(
+        pdf(piecePanel(footprint, rotation, '.85882 .85882 .85882') + texture),
+        'Unlabelled map.pdf',
+      )
+      expect(result.tiles).toMatchObject([
+        { type: 11006, rotation, posX: 1, posY: 0, posZ: 0 },
+      ])
+      expect(result.tiles).toHaveLength(1)
+      expect(result.ambiguous).toBe(1)
+      expect(result.unexplained).toBe(0)
+      expect(result.notes).toContain(
+        'Check the ruin variant and whether a bare concrete base was intended',
+      )
+      const loaded = buildupVSFileMap(result.tiles, result.name)
+      expect(loaded.droppedPieces).toEqual([])
+      expect(loaded.boardPieces).toHaveLength(2)
+      expect(loaded.boardPieces).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            inventoryID: Pieces.concrete6,
+            rotation,
+            altitude: 0,
+          }),
+          expect.objectContaining({
+            inventoryID: Pieces.marvel,
+            rotation,
+            altitude: 1,
+          }),
+        ]),
+      )
+      const expected = footprint.map((c) => [...c])
+      for (let turn = 0; turn < rotation; turn++)
+        for (const cell of expected)
+          [cell[0], cell[1]] = [-cell[1], cell[0] + cell[1]]
+      const normalize = (cells: number[][]) => {
+        const q = Math.min(...cells.map((c) => c[0]))
+        const r = Math.min(...cells.map((c) => c[1]))
+        return cells.map((c) => [c[0] - q, c[1] - r].join(',')).sort()
+      }
+      for (const piece of loaded.boardPieces) {
+        const cells = templateCoords({
+          clickedHex: piece.pieceCoords,
+          rotation: piece.rotation,
+          template: piecesSoFar[piece.inventoryID].template,
+          isVsTile: false,
+        }).map(({ q, r }) => [q, r])
+        expect(normalize(cells)).toEqual(normalize(expected))
+      }
+    },
+  )
+
+  it('keeps elevated warehouse bases and upper ruins one level apart', async () => {
+    const panel = piecePanel(
+      [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+        [2, 1],
+        [3, 1],
+      ],
+      0,
+      '.85882 .85882 .85882',
+    ).replace('Level : 1', 'Level : 3')
+    const result = await readVirtualscapePdf(
+      pdf(panel),
+      'Elevated warehouse.pdf',
+    )
+    expect(result.tiles).toMatchObject([{ type: 11006, posZ: 2 }])
+    const loaded = buildupVSFileMap(result.tiles, result.name)
+    expect(loaded.boardPieces).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ inventoryID: Pieces.concrete6, altitude: 2 }),
+        expect.objectContaining({ inventoryID: Pieces.marvel, altitude: 3 }),
+      ]),
+    )
+    expect(loaded.boardPieces).toHaveLength(2)
+  })
+
+  it('ignores faded warehouse footprints without adding a variant warning', async () => {
+    const faded = piecePanel(
+      [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+        [2, 1],
+        [3, 1],
+      ],
+      0,
+      '.91765 .91765 .91765',
+    ).split(' rg ')[1]
+    const result = await readVirtualscapePdf(
+      pdf(nativePanel() + ' .91765 .91765 .91765 rg ' + faded),
+      'Faded warehouse.pdf',
+    )
+    expect(result.tiles).toMatchObject([{ type: 1001 }])
+    expect(result.tiles).toHaveLength(1)
+    expect(result.ambiguous).toBe(0)
+    expect(result.unexplained).toBe(0)
+    expect(result.notes).not.toContain('Warehouse footprints')
+  })
+
+  it.each([
+    { cells: [[0, 0]], type: 21001 },
+    {
+      cells: [
+        [0, 0],
+        [1, 0],
+      ],
+      type: 21002,
+    },
+    {
+      cells: [
+        [0, 0],
+        [1, 0],
+        [-1, 1],
+        [0, 1],
+        [1, 1],
+        [-1, 2],
+        [0, 2],
+      ],
+      type: 21007,
+    },
+  ])(
+    'keeps ordinary concrete $type distinct from warehouse footprints',
+    async ({ cells, type }) => {
+      const result = await readVirtualscapePdf(
+        pdf(piecePanel(cells, 0, '.85882 .85882 .85882')),
+        'Concrete.pdf',
+      )
+      expect(result.tiles).toMatchObject([{ type }])
+      expect(result.tiles).toHaveLength(1)
+      expect(result.notes).not.toContain('Warehouse footprints')
+    },
+  )
+
+  it('rejects an unsupported six-hex concrete shape instead of adding a warehouse ruin', async () => {
+    const cells = [
+      [0, 0],
+      [1, 0],
+      [2, 0],
+      [0, 1],
+      [1, 1],
+      [2, 1],
+    ]
+    await expect(
+      readVirtualscapePdf(
+        pdf(piecePanel(cells, 0, '.85882 .85882 .85882')),
+        'Other six.pdf',
+      ),
+    ).rejects.toThrow(
+      'This PDF does not contain a supported VirtualScape vector map',
+    )
+  })
+
+  it.each(
     [2, 3].flatMap((size) =>
       Array.from({ length: 6 }, (_, rotation) => [size, rotation]),
     ),
