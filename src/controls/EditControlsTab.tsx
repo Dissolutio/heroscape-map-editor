@@ -5,18 +5,19 @@ import { FcVlc } from 'react-icons/fc'
 import { FcRules } from 'react-icons/fc'
 import { useMemo, useState } from 'react'
 import { AdaptToCollectionDialog } from './AdaptToCollectionDialog'
+import { enqueueSnackbar } from 'notistack'
 import { buildupJsonFileMap } from '../data/buildupMap'
+import { shiftAllPieces } from '../data/shiftAllPieces'
 import { canShrinkMapWithoutDroppingPieces, resizeMap } from '../data/resizeMap'
 import { trimAndNormalizeMap } from '../data/convertMapShape'
 import { DIALOGS } from '../layout/dialogNames'
 import useBoundStore from '../store/store'
-import type { BoardPiece, MapFileState } from '../types'
+import type { MapFileState } from '../types'
 import {
   MAX_HEXAGON_MAP_DIMENSION,
   MAX_RECTANGLE_MAP_DIMENSION,
 } from '../utils/constants'
 import { getCollectionLandSupply } from '../utils/adaptToCollection'
-import { HEX_DIRECTIONS, hexUtilsAdd } from '../utils/hex-utils'
 import {
   formatMapPhysicalDimension,
   formatMapPhysicalInches,
@@ -24,21 +25,6 @@ import {
 } from '../utils/mapPhysicalSize'
 import { ControlTabsListItemButton } from './ControlTabsListItemButton'
 import { HexDirectionPad } from './HexDirectionPad'
-
-const shiftInDirectionBoardPieces = (
-  direction: number,
-  boardPieces: BoardPiece[],
-) => {
-  const newBoardPieces = boardPieces.map((boardPiece) => {
-    const { pieceCoords } = boardPiece
-    const newPieceCoords = hexUtilsAdd(pieceCoords, HEX_DIRECTIONS[direction])
-    return {
-      ...boardPiece,
-      pieceCoords: newPieceCoords,
-    }
-  })
-  return newBoardPieces
-}
 
 function MapSizeStepper({
   label,
@@ -125,12 +111,14 @@ export const EditControlsTab = () => {
   const clearPreview = () => setPiecePreviews(null)
 
   const previewAllPiecesMove = (direction: number) => {
-    setPiecePreviews(
-      boardPieces.map((bp) => ({
-        ...bp,
-        pieceCoords: hexUtilsAdd(bp.pieceCoords, HEX_DIRECTIONS[direction]),
-      })),
+    const shifted = shiftAllPieces(
+      direction,
+      boardPieces,
+      boardHexes,
+      hexMap.objectiveMarkers,
     )
+    // No preview for a move that would be refused.
+    setPiecePreviews(shifted.ok ? shifted.boardPieces : null)
   }
 
   const toggleIsEditMapDialogOpen = useBoundStore(
@@ -185,17 +173,34 @@ export const EditControlsTab = () => {
   //   return keyBy(boardHexArr, 'id')
   // }
   const movePieces = (direction: number) => {
-    const newBoardPieces = shiftInDirectionBoardPieces(direction, boardPieces)
-    const newMap = buildupJsonFileMap(newBoardPieces, hexMap)
-    loadMap(newMap)
-    // Refresh the preview from the new positions so hovering while clicking
-    // always shows the correct next-step arrow (not a zero-length one).
-    setPiecePreviews(
-      newBoardPieces.map((bp) => ({
-        ...bp,
-        pieceCoords: hexUtilsAdd(bp.pieceCoords, HEX_DIRECTIONS[direction]),
-      })),
+    const shifted = shiftAllPieces(
+      direction,
+      boardPieces,
+      boardHexes,
+      hexMap.objectiveMarkers,
     )
+    if (!shifted.ok) {
+      enqueueSnackbar({
+        message:
+          "Can't move everything that way: it would go off the map. Make the map bigger on that side first.",
+        variant: 'warning',
+      })
+      setPiecePreviews(null)
+      return
+    }
+    const newHexMap = shifted.objectiveMarkers.length
+      ? { ...hexMap, objectiveMarkers: shifted.objectiveMarkers }
+      : hexMap
+    loadMap(buildupJsonFileMap(shifted.boardPieces, newHexMap))
+    // Refresh the preview from the new positions so hovering while clicking
+    // always shows the next step (or none, if the next step is refused).
+    const next = shiftAllPieces(
+      direction,
+      shifted.boardPieces,
+      boardHexes,
+      shifted.objectiveMarkers,
+    )
+    setPiecePreviews(next.ok ? next.boardPieces : null)
   }
   const resizeAndLoad = (dimension: 'length' | 'width', delta: 1 | -1) => {
     const resized = resizeMap(hexMap, boardPieces, dimension, delta)
