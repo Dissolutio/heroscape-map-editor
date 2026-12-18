@@ -1,0 +1,120 @@
+{
+  "hexMap": {
+    "id": "VCjVLHv19ckw-",
+    "name": "08 Glyphs and Start Zones",
+    "author": "Hexoscape test maps",
+    "version": 1,
+    "shape": "rectangle",
+    "width": 11,
+    "length": 6,
+    "mapNotes": "Start zones for players 1-8 and the power glyph. Hexoscape writes only the plain power glyph to VirtualScape so far.\nGenerated from Hexoscape code. Check it in VirtualScape before exporting.\nEach row reads left to right:\nRow 1 (start zones 1-8 on grass 24): start zones, power glyph on grass 1, rock 1, sand 1",
+    "mapPortraitBase64": ""
+  },
+  "boardPieces": [
+    {
+      "uid": "DXdgWFvo4a",
+      "inventoryID": "g24",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": 1, "r": 0, "s": -1 }
+    },
+    {
+      "uid": "mTTi_Rlva6",
+      "inventoryID": "g1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": 6, "r": 0, "s": -6 }
+    },
+    {
+      "uid": "euskXiNHx5",
+      "inventoryID": "r1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": 8, "r": 0, "s": -8 }
+    },
+    {
+      "uid": "QR_SUYISLl",
+      "inventoryID": "s1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": 10, "r": 0, "s": -10 }
+    },
+    {
+      "uid": "E0jA0xBhgz",
+      "inventoryID": "z1",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": 1, "r": 0, "s": -1 }
+    },
+    {
+      "uid": "y4GvgLRxGC",
+      "inventoryID": "z2",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": 2, "r": 0, "s": -2 }
+    },
+    {
+      "uid": "8ki8Yv6L6i",
+      "inventoryID": "z3",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": 3, "r": 0, "s": -3 }
+    },
+    {
+      "uid": "AEWtXwXxdk",
+      "inventoryID": "z4",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": 1, "r": 1, "s": -2 }
+    },
+    {
+      "uid": "gdW3VoNOXb",
+      "inventoryID": "z5",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": 2, "r": 1, "s": -3 }
+    },
+    {
+      "uid": "joyXMGdBL1",
+      "inventoryID": "z6",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": 3, "r": 1, "s": -4 }
+    },
+    {
+      "uid": "7pkfm_qH5N",
+      "inventoryID": "z7",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": 1, "r": 2, "s": -3 }
+    },
+    {
+      "uid": "bNBNyadwej",
+      "inventoryID": "z8",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": 2, "r": 2, "s": -4 }
+    },
+    {
+      "uid": "mX5xfXR16M",
+      "inventoryID": "y0",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": 6, "r": 0, "s": -6 }
+    },
+    {
+      "uid": "UundgHf2dg",
+      "inventoryID": "y0",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": 8, "r": 0, "s": -8 }
+    },
+    {
+      "uid": "yrtjiRJOgZ",
+      "inventoryID": "y0",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": 10, "r": 0, "s": -10 }
+    }
+  ]
+}
