@@ -223,7 +223,6 @@ function TestBridgeInner() {
           hasMap: boolean
           materialTypes: string[]
         }> = []
-        const junglePalmMaterials: E2ESnapshot['junglePalmMaterials'] = []
         const superfrogJungleMaterials: E2ESnapshot['superfrogJungleMaterials'] =
           []
         const evergreenTreeMaterials: Array<{
@@ -275,32 +274,6 @@ function TestBridgeInner() {
             hasMap: materials.some((material) => Boolean(material?.map)),
             transparent: materials.some((material) => material?.transparent),
             opacity: firstMaterial?.opacity ?? 1,
-          }
-          const junglePalmUID = object.userData.junglePalmUID
-          const junglePalmPart = object.userData.junglePalmPart
-          if (
-            (typeof junglePalmUID === 'string' || junglePalmUID === null) &&
-            (junglePalmPart === 'trunk' ||
-              junglePalmPart === 'canopy' ||
-              junglePalmPart === 'fronds' ||
-              junglePalmPart === 'undergrowth')
-          ) {
-            if (typeof junglePalmUID === 'string') {
-              junglePalmMaterials.push({
-                uid: junglePalmUID,
-                part: junglePalmPart,
-                hasMap: materials.some((material) => Boolean(material?.map)),
-                alphaTest: firstMaterial?.alphaTest ?? 0,
-                transparent: firstMaterial?.transparent ?? false,
-                opacity: firstMaterial?.opacity ?? 1,
-              })
-            } else {
-              previewMeshes.push({
-                family: 'junglePalm',
-                part: junglePalmPart,
-                ...previewMaterial,
-              })
-            }
           }
           const superfrogUID = object.userData.superfrogJungleUID
           const superfrogModel = object.userData.superfrogJungleModel
@@ -481,7 +454,6 @@ function TestBridgeInner() {
           ),
           landRenderer: hasPerHexLandRenderer() ? 'per-hex' : 'legacy',
           marroHiveMaterials,
-          junglePalmMaterials,
           superfrogJungleMaterials,
           evergreenTreeMaterials,
           previewMeshes,

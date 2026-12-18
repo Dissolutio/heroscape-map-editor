@@ -51,14 +51,6 @@ export type E2ESnapshot = {
     hasMap: boolean
     materialTypes: string[]
   }>
-  junglePalmMaterials: Array<{
-    uid: string
-    part: 'trunk' | 'canopy' | 'fronds' | 'undergrowth'
-    hasMap: boolean
-    alphaTest: number
-    transparent: boolean
-    opacity: number
-  }>
   superfrogJungleMaterials: Array<{
     uid: string
     model: string
@@ -74,7 +66,6 @@ export type E2ESnapshot = {
   previewMeshes: Array<{
     family:
       | 'marroHive'
-      | 'junglePalm'
       | 'superfrogJungle'
       | 'evergreenTree'
       | 'snowEvergreenTree'

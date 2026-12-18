@@ -835,8 +835,7 @@ test('superfrog jungle palms render in every graphics tier, stay selectable and 
       await waitForAppReady(page)
     }
 
-    // Each palm draws its own node of the superfrog model, opaque, and the
-    // old procedural fronds are gone.
+    // Each palm draws its own node of the superfrog model, opaque.
     await expect
       .poll(async () =>
         page.evaluate(
@@ -855,11 +854,6 @@ test('superfrog jungle palms render in every graphics tier, stay selectable and 
           ),
         ),
       )
-    expect(
-      await page.evaluate(
-        () => window.__TEST__?.snapshot().junglePalmMaterials,
-      ),
-    ).toEqual([])
     for (const uid of palmUIDs) {
       await page.mouse.move(0, 0)
       const alreadySelected = await page.evaluate(
@@ -902,12 +896,5 @@ test('superfrog jungle palms render in every graphics tier, stay selectable and 
     )
     expect(previews?.length).toBeGreaterThan(0)
     expect(previews?.every((mesh) => mesh.opacity < 1)).toBe(true)
-    expect(
-      await page.evaluate(() =>
-        window.__TEST__
-          ?.snapshot()
-          .previewMeshes.filter((mesh) => mesh.family === 'junglePalm'),
-      ),
-    ).toEqual([])
   }
 })

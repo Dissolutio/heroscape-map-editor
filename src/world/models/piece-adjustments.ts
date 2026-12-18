@@ -127,28 +127,6 @@ export function getOptionsForBigTree(rotation: number) {
       return { rotationY: 0, xAdd: 0, zAdd: 0 }
   }
 }
-export function getOptionsForPalmHeight(pieceID: string) {
-  const treeHeight = pieceID.includes(Pieces.palm16)
-    ? 16
-    : pieceID.includes(Pieces.palm15) || pieceID.includes(Pieces.laurPalm15)
-      ? 15
-      : pieceID.includes(Pieces.palm14) || pieceID.includes(Pieces.laurPalm14)
-        ? 14
-        : 13 // laurPalm13
-  // We use the same model and just stretch it a little for the taller trees
-  switch (treeHeight) {
-    case 13:
-      return { scaleY: 0.97 }
-    case 14:
-      return { scaleY: 1 }
-    case 15:
-      return { scaleY: 1.04 }
-    case 16:
-      return { scaleY: 1.08 }
-    default:
-      return { scaleY: 1.08 }
-  }
-}
 export function getOptionsForTreeHeight(pieceID: string) {
   const treeHeight = pieceID.includes(Pieces.tree10)
     ? 10

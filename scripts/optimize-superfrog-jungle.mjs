@@ -14,7 +14,7 @@
 //      identical parts stay byte-identical and dedup can share them):
 //        - uniform scale so the superfrog hex mound spans exactly one hex
 //          (corner to corner = 2 * HEXGRID_HEX_RADIUS = 2, the same footprint
-//          as JungleBase in laur-jungle.glb);
+//          as a standard hex (corner to corner = 2 world units);
 //        - mound bottom moved to y = 0 (base sits on the hex surface);
 //        - pivot at the mound centre (the mound is centred on the origin);
 //        - rotation about Y in 60 degree steps (ROTATE_STEPS) so that, at piece
@@ -139,20 +139,6 @@ function parseArgs(argv) {
   return args
 }
 
-// The footprint to match: JungleBase in the current laur-jungle.glb.
-function currentBaseDepth(io, root) {
-  return io.read(join(root, 'public', 'laur-jungle.glb')).then((doc) => {
-    const mesh = doc
-      .getRoot()
-      .listMeshes()
-      .find((m) => m.getName() === 'Interlock6.001')
-    const pos = mesh.listPrimitives()[0].getAttribute('POSITION')
-    const [, , zmin] = pos.getMin([0, 0, 0])
-    const [, , zmax] = pos.getMax([0, 0, 0])
-    return zmax - zmin
-  })
-}
-
 // Sharing report. Geometry is shared when two parts use the same POSITION
 // accessor; same-named parts with the same triangle count but different
 // accessors are near-duplicates (same shape, different baked vertices).
@@ -210,14 +196,13 @@ const io = new NodeIO()
   })
 
 const hexDepth = 2 * HEX_RADIUS
-const currentDepth = await currentBaseDepth(io, repoRoot)
 const lines = []
 const log = (s = '') => {
   console.log(s)
   lines.push(s)
 }
 log(
-  `Target footprint: hex corner to corner ${hexDepth} (current JungleBase depth ${currentDepth.toFixed(4)})`,
+  `Target footprint: hex corner to corner ${hexDepth}`,
 )
 
 for (const [outName, pieces] of Object.entries(SETS)) {

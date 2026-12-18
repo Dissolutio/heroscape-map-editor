@@ -77,19 +77,10 @@ import {
   VoidMatFallback,
   VoidPylonPreview,
 } from './models/VoidAndPylons'
-import {
-  LaurBrushPreview,
-  SwampBrushPreview,
-  TicallaBrushPreview,
-} from './models/TicallaBrush'
-import SuperfrogJungle, {
-  hasSuperfrogJungleModel,
-} from './models/SuperfrogJungle'
-import { LaurPalmPreview, TicallaPalmPreview } from './models/TicallaPalm'
+import SuperfrogJungle from './models/SuperfrogJungle'
 import {
   getLadderBattlementOptions,
   getObstaclRotation,
-  getOptionsForPalmHeight,
   getOptionsForTreeHeight,
   getRoadWallOptions,
   getRuinsOptions,
@@ -918,25 +909,11 @@ function PiecePreviewModel({
   if (isTicallaPalmHex && isSolidOrEmptyBeneath) {
     return (
       <group
-        scale={[
-          1,
-          hasSuperfrogJungleModel(pieceID)
-            ? 1
-            : getOptionsForPalmHeight(pieceID).scaleY,
-          1,
-        ]}
         position={[x, yBaseCap + HEXGRID_HEX_HEIGHT, z]}
         rotation={[0, pieceRotation, 0]}
       >
         <Suspense fallback={<ModelLoader />}>
-          {hasSuperfrogJungleModel(pieceID) ? (
-            <SuperfrogJungle
-              pieceID={pieceID}
-              opacity={PIECE_PREVIEW_OPACITY}
-            />
-          ) : (
-            <TicallaPalmPreview opacity={PIECE_PREVIEW_OPACITY} />
-          )}
+          <SuperfrogJungle pieceID={pieceID} opacity={PIECE_PREVIEW_OPACITY} />
         </Suspense>
       </group>
     )
@@ -944,25 +921,11 @@ function PiecePreviewModel({
   if (isLaurPalmHex && isSolidOrEmptyBeneath) {
     return (
       <group
-        scale={[
-          1,
-          hasSuperfrogJungleModel(pieceID)
-            ? 1
-            : getOptionsForPalmHeight(pieceID).scaleY,
-          1,
-        ]}
         position={[x, yBaseCap + HEXGRID_HEX_HEIGHT, z]}
         rotation={[0, pieceRotation, 0]}
       >
         <Suspense fallback={<ModelLoader />}>
-          {hasSuperfrogJungleModel(pieceID) ? (
-            <SuperfrogJungle
-              pieceID={pieceID}
-              opacity={PIECE_PREVIEW_OPACITY}
-            />
-          ) : (
-            <LaurPalmPreview opacity={PIECE_PREVIEW_OPACITY} />
-          )}
+          <SuperfrogJungle pieceID={pieceID} opacity={PIECE_PREVIEW_OPACITY} />
         </Suspense>
       </group>
     )
@@ -974,14 +937,7 @@ function PiecePreviewModel({
         rotation={[0, pieceRotation, 0]}
       >
         <Suspense fallback={<ModelLoader />}>
-          {hasSuperfrogJungleModel(pieceID) ? (
-            <SuperfrogJungle
-              pieceID={pieceID}
-              opacity={PIECE_PREVIEW_OPACITY}
-            />
-          ) : (
-            <LaurBrushPreview opacity={PIECE_PREVIEW_OPACITY} />
-          )}
+          <SuperfrogJungle pieceID={pieceID} opacity={PIECE_PREVIEW_OPACITY} />
         </Suspense>
       </group>
     )
@@ -993,14 +949,7 @@ function PiecePreviewModel({
         rotation={[0, pieceRotation, 0]}
       >
         <Suspense fallback={<ModelLoader />}>
-          {hasSuperfrogJungleModel(pieceID) ? (
-            <SuperfrogJungle
-              pieceID={pieceID}
-              opacity={PIECE_PREVIEW_OPACITY}
-            />
-          ) : (
-            <TicallaBrushPreview opacity={PIECE_PREVIEW_OPACITY} />
-          )}
+          <SuperfrogJungle pieceID={pieceID} opacity={PIECE_PREVIEW_OPACITY} />
         </Suspense>
       </group>
     )
@@ -1012,14 +961,7 @@ function PiecePreviewModel({
         rotation={[0, pieceRotation, 0]}
       >
         <Suspense fallback={<ModelLoader />}>
-          {hasSuperfrogJungleModel(pieceID) ? (
-            <SuperfrogJungle
-              pieceID={pieceID}
-              opacity={PIECE_PREVIEW_OPACITY}
-            />
-          ) : (
-            <SwampBrushPreview opacity={PIECE_PREVIEW_OPACITY} />
-          )}
+          <SuperfrogJungle pieceID={pieceID} opacity={PIECE_PREVIEW_OPACITY} />
         </Suspense>
       </group>
     )

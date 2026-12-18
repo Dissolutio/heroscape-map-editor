@@ -144,10 +144,6 @@ Made by John (Dissolutio) for Hexoscape, dedicated to the public domain under
 [CC0 1.0](./LICENSE):
 
 - Land tile bodies: `subterrain_1.glb` … `subterrain_24.glb` (11 files)
-- `laur-jungle.glb` (Laur and Ticalla jungle plants, palm trunks, low-poly
-  fronds). The medium/high tier palm fronds are drawn by code; their look was
-  inspired by a palm picture from the Online HeroScape app, which isn't
-  included.
 - `laurwall-short-from-hs-models-blendfile.glb`,
   `laurwall-ruin-from-hs-models-blendfile.glb`
 - `adjustable-castle-walls.glb`, `castle-arch-handmade.glb` (old castle

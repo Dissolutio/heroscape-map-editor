@@ -26,10 +26,6 @@ export const SUPERFROG_JUNGLE: Record<string, { set: string; node: string }> = {
   [Pieces.brush9]: { set: TICALLA_SET, node: 'brush9' },
 }
 
-export function hasSuperfrogJungleModel(pieceID: string) {
-  return pieceID in SUPERFROG_JUNGLE
-}
-
 type Part = {
   key: string
   geometry: THREE.BufferGeometry

@@ -32,14 +32,14 @@ checks the resulting piece count and ladder count through the test bridge.
 
 Evidence screenshots are temporary review aids and are off by default. The
 `saveEvidence` and `saveLocatorEvidence` helpers in `e2e/fixtures.ts` only save
-screenshots when `E2E_EVIDENCE=1`. Generate them with:
+screenshots locally under the ignored `docs/evidence/` directory when
+`E2E_EVIDENCE=1`. Generate them with:
 
 ```sh
 E2E_EVIDENCE=1 npx playwright test <spec>
 ```
 
-Commit these images on a PR branch only for a visual change when the PM asks for
-evidence. Delete them or do not carry them when the PR merges.
+These generated files are not committed.
 
 ## Opening the app for automation
 
