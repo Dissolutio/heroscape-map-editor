@@ -34,8 +34,7 @@ type PieceAttachmentDeclaration = {
 }
 
 type PieceTopologyDeclaration =
-  | PortProviderDeclaration
-  | PieceAttachmentDeclaration
+  PortProviderDeclaration | PieceAttachmentDeclaration
 
 export const pieceTopologyDeclarations = {
   [Pieces.laurWallSquarePillar]: {

@@ -35,8 +35,7 @@ type PendingConflict = {
 }
 
 type RecordedFeedback =
-  | { action: HotkeyAction; key: string }
-  | { message: string }
+  { action: HotkeyAction; key: string } | { message: string }
 
 const isMacPlatform = () =>
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)

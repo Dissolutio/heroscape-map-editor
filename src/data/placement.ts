@@ -123,8 +123,7 @@ export type ResolvedPlacement = {
 }
 
 export type PlacementResolution =
-  | ResolvedPlacement
-  | { blocked: PlacementBlockedReason }
+  ResolvedPlacement | { blocked: PlacementBlockedReason }
 
 export type PlacementPlan = {
   resolution: PlacementResolution
