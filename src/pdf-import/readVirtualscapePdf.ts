@@ -4,6 +4,7 @@ import { pieceCodes } from '../data/pieceCodes'
 import { virtualscapeTileMetadata } from '../data/virtualscapeTileMetadata'
 import { HEXGRID_MAX_ALTITUDE } from '../utils/constants'
 import contours from './virtualscapeTerrainContours.json'
+import { recoverCastlePieces } from './virtualscapeCastle'
 import {
   areaOf,
   centerOf,
@@ -68,6 +69,9 @@ const fadedColors = [
     ...terrain.map(([, c]) => c),
     ...objectColors,
     ruinColor,
+    [51, 51, 51],
+    [110, 110, 110],
+    [176, 20, 0],
     glyph,
     [0, 0, 0],
     [255, 0, 0],
@@ -316,7 +320,27 @@ function recover(panels: Map<number, Panel>) {
       outer.bounds[1] <= inner.bounds[1] &&
       outer.bounds[2] >= inner.bounds[2] &&
       outer.bounds[3] >= inner.bounds[3]
-    for (const shape of panel.shapes) {
+    const castle = recoverCastlePieces(panel, grid)
+    const castleShapes = new Set(castle.flatMap((piece) => [...piece.shapes]))
+    for (const piece of castle) {
+      tiles.push(
+        tile(
+          piece.type,
+          piece.anchor,
+          level - 1,
+          piece.rotation,
+          virtualscapeTileMetadata
+            .find(({ type }) => type === piece.type)
+            ?.color.slice(0, 3) ?? [220, 220, 220],
+        ),
+      )
+      if (piece.ambiguous) ambiguous++
+      recoveredContours.push(
+        ...[...piece.shapes].map((index) => panel.shapes[index]),
+      )
+    }
+    for (const [index, shape] of panel.shapes.entries()) {
+      if (castleShapes.has(index)) continue
       const color = shape.color
       const area = areaOf(shape.points)
       const areaOfHex = grid.width * grid.rise
@@ -398,7 +422,12 @@ function recover(panels: Map<number, Panel>) {
                 : 10011
         } else if (near(color, [84, 0, 0])) objectCode = 10004
         else if (near(color, [191, 120, 64])) objectCode = 23006
-        else if (near(color, [178, 178, 178]) && labels.length)
+        else if (
+          near(color, [178, 178, 178]) &&
+          [1, 3].includes(size) &&
+          labels.length &&
+          (size !== 1 || labels.includes(7))
+        )
           objectCode = 27000 + size
         else if (near(color, [178, 178, 255]) && labels.length)
           objectCode = 13000 + size
@@ -608,7 +637,12 @@ export async function readVirtualscapePdf(data: Uint8Array, filename: string) {
         'No VirtualScape vector build instructions found. Scans and Hexoscape PDFs are unsupported.',
       )
     }
-    return { ...recover(panels), name, author, notes: notes.join('\n') }
+    const recovered = recover(panels)
+    if (recovered.tiles.some((tile) => tile.type === 16401))
+      notes.push(
+        'Castle arches were imported with doors. The printed arch does not establish whether its door is present. Check these pieces against the original map.',
+      )
+    return { ...recovered, name, author, notes: notes.join('\n') }
   } finally {
     await task.destroy()
   }

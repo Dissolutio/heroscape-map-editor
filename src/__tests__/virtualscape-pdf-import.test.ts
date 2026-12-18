@@ -396,7 +396,7 @@ describe('VirtualScape vector PDF import', () => {
       '.74902 .47059 .25098',
       '17',
     ],
-    [27001, [[0, 0]], '.69804 .69804 .69804', '3'],
+    [27001, [[0, 0]], '.69804 .69804 .69804', '7'],
     [24002, [[0, 0]], '1 1 0', '9'],
   ] as const)(
     'recovers object %i footprints in all six rotations',
@@ -616,6 +616,19 @@ describe('VirtualScape vector PDF import', () => {
     ])
     expect(result.unexplained).toBe(0)
   })
+
+  it.each([7, 9])(
+    'keeps castle roof %i distinct from outcrops despite underlying numbers',
+    async (size) => {
+      const result = await readVirtualscapePdf(
+        pdf(`${castleWalkPanel(size, 0)} BT /F1 8 Tf 57 170 Td (9) Tj ET`),
+        'Castle roof.pdf',
+      )
+      expect(result.tiles).toMatchObject([{ type: 16000 + size }])
+      expect(result.tiles).toHaveLength(1)
+      expect(result.unexplained).toBe(0)
+    },
+  )
 
   it('rejects a PDF without VirtualScape panels', async () => {
     await expect(
