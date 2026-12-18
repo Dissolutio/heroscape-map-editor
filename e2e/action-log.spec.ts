@@ -68,6 +68,7 @@ test('logs placement, drag, and undo without blocking the editor', async ({
   await actionLogSwitch.check()
   await expect(page.getByRole('log')).toBeVisible()
 
+  const selectedBeforeOrbit = (await snapshot(page))?.selectedPieceIDs
   const beforeOrbit = await page.evaluate(() => window.__TEST__?.cameraPose())
   const canvas = page.locator('canvas').first()
   const bounds = await canvas.boundingBox()
@@ -85,6 +86,14 @@ test('logs placement, drag, and undo without blocking the editor', async ({
   await expect
     .poll(async () => page.evaluate(() => window.__TEST__?.cameraPose()))
     .not.toEqual(beforeOrbit)
+  // Releasing a camera drag is not a click: the selection stays as it was.
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual(selectedBeforeOrbit)
+  if (selectedBeforeOrbit?.includes(uid)) await clickPiece(page, uid)
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual([])
   await clickPiece(page, uid)
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
