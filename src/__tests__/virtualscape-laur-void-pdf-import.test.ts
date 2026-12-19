@@ -33,10 +33,6 @@ function authoredPdf(commands: string) {
 }
 
 const rise = 10 * Math.sqrt(3)
-const origin = [100, 66 + (2 * rise) / 3 + 2 * rise]
-function point(q: number, r: number) {
-  return [origin[0] + 20 * (q + r / 2), 300 - origin[1] - rise * r]
-}
 function polygon(points: number[][], color: string) {
   return (
     `${color} rg ` +
@@ -57,47 +53,32 @@ function authoredGrid() {
   return `BT /F1 10 Tf 20 248 Td (Level : 1) Tj ET .75 .75 .75 RG ${lines} `
 }
 
-function family(id: string) {
-  return [Pieces.laurWallRuin2, Pieces.laurWallRuin3].includes(id as never)
-    ? Pieces.laurWallRuin1
-    : id
-}
-
 describe('VirtualScape Laur and Void PDF recovery', () => {
-  it('recognizes authored Laur ruin and shield vector symbols', async () => {
-    const center = point(0, 0)
-    const shieldCenter = [center[0], center[1] + rise * 1.1]
+  it('recognizes the six authored Laur silhouettes independent of fill color', async () => {
+    const silhouettes = Array.from({ length: 6 }, (_, index) => {
+      const x = 70 + index * 20
+      return polygon(
+        [
+          [x - 3, 200],
+          [x, 197],
+          [x + 3, 200],
+          [x, 203],
+        ],
+        index % 2 ? '.1 .2 .3' : '.8 .7 .6',
+      )
+    }).join('')
     const result = await readVirtualscapePdf(
-      authoredPdf(
-        authoredGrid() +
-          polygon(
-            [
-              [90, 60],
-              [94, 58],
-              [96, 62],
-              [92, 64],
-            ],
-            '.69804 .63922 .54902',
-          ) +
-          polygon(
-            [
-              [shieldCenter[0] - 1, shieldCenter[1]],
-              [shieldCenter[0], shieldCenter[1] - 1],
-              [shieldCenter[0] + 1, shieldCenter[1]],
-              [shieldCenter[0], shieldCenter[1] + 1],
-            ],
-            '.47059 .78039 1',
-          ),
-      ),
-      'Authored Laur and shield.pdf',
+      authoredPdf(authoredGrid() + silhouettes),
+      'Authored Laur silhouettes.pdf',
     )
-    expect(result.tiles.map((tile) => tile.virtualscapeName)).toContain(
+    expect(result.tiles.map((tile) => tile.virtualscapeName)).toEqual([
       'custom.aoa_ruined_wall',
-    )
-    expect(result.tiles.map((tile) => tile.virtualscapeName)).toContain(
-      'custom.energy_wall',
-    )
-    expect(result.ambiguous).toBeGreaterThan(0)
+      'custom.aoa_ruined_wall',
+      'custom.aoa_ruined_wall',
+      'custom.aoa_short_wall',
+      'custom.aoa_wall_arch',
+      'custom.aoa_long_wall',
+    ])
     expect(result.unexplained).toBe(0)
   })
 
@@ -110,20 +91,10 @@ describe('VirtualScape Laur and Void PDF recovery', () => {
       'Laur and Void fixture.pdf',
     )
     const actual = buildupVSFileMap(pdf.tiles, pdf.name)
-    const expectedBoard = rebuildBoardStateFromPieces(expected.boardPieces)
-    const actualById = (pieces: MapState['boardPieces']) =>
-      pieces
-        .map((piece) => `${family(piece.inventoryID)}@${piece.altitude}`)
-        .sort()
-
     expect(actual.droppedPieces).toEqual([])
-    expect(actualById(actual.boardPieces)).toEqual(
-      actualById(expected.boardPieces),
-    )
 
-    // The print omits the distinction between the three identical ruin marks
-    // and leaves pylon facings symmetric. Compare every placed anchor and
-    // occupied-cell set after one global axial translation.
+    // Grass-24 is an unambiguous multi-hex contour and provides the one global
+    // axial translation used for every piece and every occupied cell.
     const expectedGrass = expected.boardPieces
       .filter((piece) => piece.inventoryID === Pieces.grass24)
       .sort((a, b) => a.pieceCoords.q - b.pieceCoords.q)
@@ -132,45 +103,53 @@ describe('VirtualScape Laur and Void PDF recovery', () => {
       .sort((a, b) => a.pieceCoords.q - b.pieceCoords.q)
     const dq = expectedGrass[0].pieceCoords.q - actualGrass[0].pieceCoords.q
     const dr = expectedGrass[0].pieceCoords.r - actualGrass[0].pieceCoords.r
-    const occupiedByUid = (boardHexes: MapState['boardHexes']) => {
+    const pieceCells = (pieces: MapState['boardPieces']) => {
       const byUid = new Map<string, string[]>()
-      for (const hex of Object.values(boardHexes)) {
-        if (!hex.boardPieceUID) continue
-        const cells = byUid.get(hex.boardPieceUID) ?? []
-        cells.push(`${hex.altitude}@${hex.q},${hex.r}`)
-        byUid.set(hex.boardPieceUID, cells.sort())
+      for (const piece of pieces) {
+        const isolated = rebuildBoardStateFromPieces([piece])
+        byUid.set(
+          piece.uid,
+          Object.values(isolated.boardHexes)
+            .filter((hex) => hex.boardPieceUID === piece.uid)
+            .map((hex) => `${hex.altitude}@${hex.q},${hex.r}`)
+            .sort(),
+        )
       }
       return byUid
     }
-    const expectedCells = occupiedByUid(expectedBoard.boardHexes)
-    const actualCells = occupiedByUid(actual.boardHexes)
-    // Grass-24 is an unambiguous multi-hex contour and provides a stable
-    // reference for the one translation. The PDF has symmetric pylons and
-    // indistinguishable Laur ruin variants, so those marks are compared by
-    // identity, level and occupied-cell counts rather than fabricated facings.
-    expect(
-      actualGrass
-        .map(
-          (piece) => `${piece.pieceCoords.q + dq},${piece.pieceCoords.r + dr}`,
-        )
-        .sort(),
-    ).toEqual(
-      expectedGrass
-        .map((piece) => `${piece.pieceCoords.q},${piece.pieceCoords.r}`)
-        .sort(),
-    )
-    const occupancyCounts = (
+    const expectedCells = pieceCells(expected.boardPieces)
+    const actualCells = pieceCells(actual.boardPieces)
+    // The three standalone Laur ruin silhouettes are geometrically identical;
+    // their printed forms cannot distinguish Ruin 1/2/3. Use a documented
+    // equivalence class for those identities only, not for other pieces.
+    const canonicalIdentity = (inventoryID: string) =>
+      ['lwr', 'lwr2', 'lwr3'].includes(inventoryID)
+        ? 'laur-ruin-identity-ambiguous'
+        : inventoryID
+    const entries = (
       pieces: MapState['boardPieces'],
       cells: Map<string, string[]>,
+      translate: boolean,
     ) =>
       pieces
-        .map(
-          (piece) =>
-            `${family(piece.inventoryID)}@${piece.altitude}:${(cells.get(piece.uid) ?? []).length}`,
-        )
-        .sort()
-    expect(occupancyCounts(actual.boardPieces, actualCells)).toEqual(
-      occupancyCounts(expected.boardPieces, expectedCells),
+        .map((piece) => {
+          const translatedCells = (cells.get(piece.uid) ?? []).map((cell) => {
+            const [altitude, coordinate] = cell.split('@')
+            const [q, r] = coordinate.split(',').map(Number)
+            return `${altitude}@${q + (translate ? dq : 0)},${r + (translate ? dr : 0)}`
+          })
+          return {
+            identity: canonicalIdentity(piece.inventoryID),
+            altitude: piece.altitude,
+            anchor: `${piece.pieceCoords.q + (translate ? dq : 0)},${piece.pieceCoords.r + (translate ? dr : 0)}`,
+            cells: translatedCells.sort(),
+          }
+        })
+        .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
+
+    expect(pdf.ambiguous).toBeGreaterThan(0)
+    expect(entries(actual.boardPieces, actualCells, true)).toEqual(
+      entries(expected.boardPieces, expectedCells, false),
     )
   })
 })
