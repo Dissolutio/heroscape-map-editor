@@ -129,9 +129,6 @@ The unit data snapshot (`scripts/sync-units.mjs`) comes from
 
 - `public/fonts/Inter*`: [Inter](https://github.com/rsms/inter), © The Inter
   Project Authors, SIL Open Font License 1.1 (`public/fonts/Inter-OFL.txt`).
-- `public/fonts/Caudex-*`: [Caudex](https://fonts.google.com/specimen/Caudex),
-  © 2011 Hjort Nidudsson, Reserved Font Name Caudex, SIL Open Font License 1.1
-  (`public/fonts/Caudex-OFL.txt`).
 - `public/fonts/SofiaSansCondensed-Black.ttf`: [Sofia Sans Condensed](https://github.com/lettersoup/Sofia-Sans/blob/master/fonts/ttf/Condensed/SofiaSansCondensed-Black.ttf),
   © The Sofia Sans Project Authors (Lettersoup, Botio Nikoltchev and Ani
   Petrova), SIL Open Font License 1.1 (`public/fonts/SofiaSans-OFL.txt`).
