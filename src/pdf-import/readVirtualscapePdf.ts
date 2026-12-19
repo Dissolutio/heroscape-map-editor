@@ -394,6 +394,7 @@ function recover(panels: Map<number, Panel>) {
   let unexplained = 0
   let ambiguous = 0
   let markedWarehouses = 0
+  let droppedStartOverlays = 0
   for (const [level, panel] of [...panels].sort(([a], [b]) => a - b)) {
     if (!level) continue
     const grid = fitGrid(panel)
@@ -744,6 +745,20 @@ function recover(panels: Map<number, Panel>) {
   const start = panels.get(0)
   if (start) {
     const grid = fitGrid(start)
+    const occupiedStartCells = new Set<string>()
+    const addStartOverlay = (
+      type: number,
+      cell: Point,
+      color: readonly number[],
+    ) => {
+      const key = cell.join(',')
+      if (occupiedStartCells.has(key)) {
+        droppedStartOverlays++
+        return
+      }
+      occupiedStartCells.add(key)
+      tiles.push(tile(type, cell, heights.get(key) ?? 0, 0, color))
+    }
     for (const shape of start.shapes) {
       const color = startColors.find((rgb) => near(shape.color, rgb))
       if (
@@ -752,11 +767,37 @@ function recover(panels: Map<number, Panel>) {
         areaOf(shape.points) >= (grid.width * grid.rise) / 2
       )
         continue
-      const cell = grid.axial(...centerOf(shape.bounds))
-      tiles.push(tile(15001, cell, heights.get(cell.join(',')) ?? 0, 0, color))
+      addStartOverlay(15001, grid.axial(...centerOf(shape.bounds)), color)
+    }
+    for (const word of start.words) {
+      if (!/^[1-6]$/.test(word.text)) continue
+      const marker = start.shapes
+        .filter(
+          (shape) =>
+            shape.curved &&
+            areaOf(shape.points) < (grid.width * grid.rise) / 2 &&
+            !startColors.some((rgb) => near(shape.color, rgb)),
+        )
+        .map((shape) => ({
+          shape,
+          distance: Math.hypot(
+            (word.center[0] - centerOf(shape.bounds)[0]) / grid.width,
+            (word.center[1] - centerOf(shape.bounds)[1]) / grid.rise,
+          ),
+        }))
+        .sort((a, b) => a.distance - b.distance)[0]
+      if (!marker || marker.distance >= 0.35) continue
+      const cell = grid.axial(...centerOf(marker.shape.bounds))
+      addStartOverlay(15100 + Number(word.text), cell, marker.shape.color)
     }
   }
-  return { tiles, unexplained, ambiguous, markedWarehouses }
+  return {
+    tiles,
+    unexplained,
+    ambiguous,
+    droppedStartOverlays,
+    markedWarehouses,
+  }
 }
 
 export async function readVirtualscapePdf(data: Uint8Array, filename: string) {
