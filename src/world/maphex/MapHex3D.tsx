@@ -38,11 +38,15 @@ export const MapHex3D = ({
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const { x, y, z, yBase, yBaseCap } = getBoardHex3DCoords(boardHex)
-
+  const isLowGraphicsTier = useBoundStore((s) => s.graphicsTier === 'low')
   const isShowEmptyHexes =
     !isTakingPicture && boardHex.terrain === HexTerrain.empty
   const isHeightRingedHex =
-    (isSolidTerrainHex(boardHex.terrain) && !boardHex.isCap) || isShowEmptyHexes
+    boardHex.altitude < viewingLevel &&
+    ((isSolidTerrainHex(boardHex.terrain) &&
+      !boardHex.isCap &&
+      isLowGraphicsTier) ||
+      isShowEmptyHexes)
   const isTopOutlinedInterlockHex =
     isTopOutlinedInterlockHexes && !isTakingPicture
 
