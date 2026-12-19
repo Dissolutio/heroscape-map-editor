@@ -29,6 +29,8 @@ export const namedObstacleColors = [
   [115, 85, 60],
   [190, 160, 110],
   [90, 90, 95],
+  [70, 45, 100],
+  [120, 200, 255],
 ]
 const near = (a: number[], b: number[]) =>
   a.every((v, i) => Math.abs(v - b[i]) <= 2)

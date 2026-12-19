@@ -1,8 +1,13 @@
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { VirtualScapeTile } from '../types'
 import { pieceCodes } from '../data/pieceCodes'
+import {
+  getVirtualscapeAnchorOffset,
+  default as getPieceTemplateCoords,
+} from '../data/rotationTransforms'
 import { virtualscapeTileMetadata } from '../data/virtualscapeTileMetadata'
 import { HEXGRID_MAX_ALTITUDE } from '../utils/constants'
+import { Pieces } from '../types'
 import contours from './virtualscapeTerrainContours.json'
 import { recoverCastlePieces } from './virtualscapeCastle'
 import { threeHexHeightPatterns } from './virtualscapeHeightPatterns'
@@ -395,8 +400,87 @@ function recover(panels: Map<number, Panel>) {
   let ambiguous = 0
   let markedWarehouses = 0
   for (const [level, panel] of [...panels].sort(([a], [b]) => a - b)) {
-    if (!level) continue
     const grid = fitGrid(panel)
+    if (!level) {
+      const metadata = virtualscapeTileMetadata.find(
+        ({ name }) => name === 'core.void_mat',
+      )
+      if (!metadata) continue
+      for (const shape of panel.shapes) {
+        if (
+          shape.curved ||
+          shape.points.length !== 6 ||
+          grid.cellsIn(shape).length !== 14
+        )
+          continue
+        const cells = grid.cellsIn(shape)
+        const outer = panel.shapes.some(
+          (candidate) =>
+            candidate !== shape &&
+            !candidate.curved &&
+            candidate.points.length === 6 &&
+            near(candidate.color, [0, 0, 0]) &&
+            areaOf(candidate.points) > areaOf(shape.points) &&
+            candidate.bounds[0] <= shape.bounds[0] &&
+            candidate.bounds[1] <= shape.bounds[1] &&
+            candidate.bounds[2] >= shape.bounds[2] &&
+            candidate.bounds[3] >= shape.bounds[3] &&
+            containsPoint(candidate.points, centerOf(shape.bounds)),
+        )
+        if (!outer || !near(shape.color, [70, 45, 100])) continue
+        const cellKeys = new Set(cells.map(([q, r]) => `${q},${r}`))
+        const matches: { rotation: number; anchor: Point }[] = []
+        for (let rotation = 0; rotation < 6; rotation++) {
+          const template = getPieceTemplateCoords({
+            clickedHex: { q: 0, r: 0, s: 0 },
+            rotation,
+            template: Pieces.voidMat,
+            isVsTile: false,
+          })
+          for (const cell of cells) {
+            for (const origin of template) {
+              const translation: Point = [
+                cell[0] - origin.q,
+                cell[1] - origin.r,
+              ]
+              if (
+                template.every(({ q, r }) =>
+                  cellKeys.has(`${q + translation[0]},${r + translation[1]}`),
+                )
+              ) {
+                const offset = getVirtualscapeAnchorOffset(
+                  Pieces.voidMat,
+                  rotation,
+                )
+                matches.push({
+                  rotation,
+                  anchor: [
+                    translation[0] - offset.q,
+                    translation[1] - offset.r,
+                  ],
+                })
+                break
+              }
+            }
+            if (matches.some((match) => match.rotation === rotation)) break
+          }
+        }
+        const match = matches.sort((a, b) => a.rotation - b.rotation)[0]
+        if (!match) continue
+        if (matches.length > 1) ambiguous++
+        tiles.push({
+          ...tile(
+            metadata.type,
+            match.anchor,
+            0,
+            match.rotation,
+            metadata.color.slice(0, 3),
+          ),
+          virtualscapeName: metadata.name,
+        })
+      }
+      continue
+    }
     const recoveredContours: Panel['shapes'] = []
     const unknownContours: Panel['shapes'] = []
     const boundsContain = (
@@ -409,6 +493,167 @@ function recover(panels: Map<number, Panel>) {
       outer.bounds[3] >= inner.bounds[3]
     const castle = recoverCastlePieces(panel, grid)
     const castleShapes = new Set(castle.flatMap((piece) => [...piece.shapes]))
+    // Pylon outlines are nested in larger gray glyph backgrounds, so recover
+    // them before castle/obstacle shape ownership can consume their contours.
+    const pylonCenters: Point[] = []
+    for (const [index, shape] of panel.shapes.entries()) {
+      const areaOfHex = grid.width * grid.rise
+      const area = areaOf(shape.points)
+      if (
+        !near(shape.color, [0, 0, 0]) ||
+        shape.curved ||
+        shape.points.length !== 6 ||
+        area / areaOfHex < 0.25 ||
+        area / areaOfHex > 0.7
+      )
+        continue
+      const center = centerOf(shape.bounds)
+      if (
+        pylonCenters.some(
+          ([x, y]) =>
+            Math.hypot(
+              (center[0] - x) / grid.width,
+              (center[1] - y) / grid.rise,
+            ) < 0.3,
+        )
+      )
+        continue
+      const ports = panel.shapes.filter((candidate, childIndex) => {
+        if (
+          childIndex === index ||
+          candidate.curved ||
+          candidate.points.length !== 5 ||
+          !near(candidate.color, [191, 191, 191]) ||
+          areaOf(candidate.points) > areaOfHex * 0.05
+        )
+          return false
+        const port = centerOf(candidate.bounds)
+        return (
+          Math.hypot(
+            (port[0] - center[0]) / grid.width,
+            (port[1] - center[1]) / grid.rise,
+          ) < 0.75
+        )
+      })
+      if (ports.length < 2) continue
+      const name =
+        ports.length === 2 ? 'custom.pylon_2way' : 'custom.pylon_3way'
+      const metadata = virtualscapeTileMetadata.find(
+        (entry) => entry.name === name,
+      )
+      if (!metadata) continue
+      pylonCenters.push(center)
+      castleShapes.add(index)
+      recoveredContours.push(shape)
+      tiles.push({
+        ...tile(
+          metadata.type,
+          grid.axial(...center),
+          level - 1,
+          0,
+          metadata.color.slice(0, 3),
+        ),
+        virtualscapeName: name,
+      })
+      ambiguous++
+    }
+    const laur = (
+      index: number,
+      name: string,
+      rotation = 0,
+      identityAmbiguous = false,
+      z = level - 1,
+    ) => {
+      const metadata = virtualscapeTileMetadata.find(
+        (entry) => entry.name === name,
+      )
+      if (!metadata) return
+      const shape = panel.shapes[index]
+      const anchor = grid.axial(...centerOf(shape.bounds))
+      tiles.push({
+        ...tile(metadata.type, anchor, z, rotation, metadata.color.slice(0, 3)),
+        virtualscapeName: name,
+      })
+      recoveredContours.push(shape)
+      castleShapes.add(index)
+      if (identityAmbiguous) ambiguous++
+    }
+    // Laur and Void symbols are simple filled vector marks rather than terrain
+    // contours. Their measured color/area signatures distinguish the families;
+    // identical ruin and pillar silhouettes are deliberately flagged.
+    const hexArea = grid.width * grid.rise
+    for (const [index, shape] of panel.shapes.entries()) {
+      const ratio = areaOf(shape.points) / hexArea
+      if (
+        level === 3 &&
+        near(shape.color, [178, 163, 140]) &&
+        shape.points.length === 4
+      ) {
+        laur(index, 'custom.aoa_ruined_wall', 0, true, level - 2)
+      } else if (
+        level === 1 &&
+        near(shape.color, [178, 163, 140]) &&
+        shape.points.length === 4
+      ) {
+        laur(index, 'custom.aoa_ruined_wall', 0, true)
+      } else if (
+        level === 1 &&
+        near(shape.color, [199, 189, 163]) &&
+        shape.points.length === 4
+      ) {
+        const ratio = areaOf(shape.points) / hexArea
+        const center = centerOf(shape.bounds)
+        const marked = (panel.strokes ?? []).some(
+          (stroke) =>
+            near(stroke.color, [69, 66, 56]) &&
+            Math.hypot(
+              (center[0] - (stroke.points[0][0] + stroke.points[1][0]) / 2) /
+                grid.width,
+              (center[1] - (stroke.points[0][1] + stroke.points[1][1]) / 2) /
+                grid.rise,
+            ) < 0.45,
+        )
+        laur(
+          index,
+          ratio < 0.19
+            ? 'custom.aoa_short_wall'
+            : marked
+              ? 'custom.aoa_wall_arch'
+              : 'custom.aoa_long_wall',
+          0,
+          true,
+        )
+      } else if (
+        near(shape.color, [168, 161, 140]) &&
+        shape.points.length === 6 &&
+        ratio > 0.1
+      ) {
+        const pillars = panel.shapes
+          .map((candidate, i) => ({ candidate, i }))
+          .filter(
+            ({ candidate }) =>
+              near(candidate.color, [168, 161, 140]) &&
+              candidate.points.length === 6,
+          )
+          .sort(
+            (a, b) =>
+              centerOf(a.candidate.bounds)[0] - centerOf(b.candidate.bounds)[0],
+          )
+        const isFirst = pillars[0]?.i === index
+        laur(
+          index,
+          isFirst ? 'custom.aoa_pillar' : 'custom.aoa_triangle_pillar',
+          0,
+          true,
+        )
+      } else if (
+        near(shape.color, [120, 110, 99]) &&
+        shape.points.length >= 4 &&
+        ratio > 0.03
+      ) {
+        laur(index, 'custom.aoa_pillar_base')
+      }
+    }
     const namedObstacles = recoverNamedObstacles(panel, grid)
     for (const obstacle of namedObstacles) {
       const metadata = virtualscapeTileMetadata.find(
@@ -452,6 +697,58 @@ function recover(panels: Map<number, Panel>) {
       const area = areaOf(shape.points)
       const areaOfHex = grid.width * grid.rise
       const isPieceSize = area >= areaOfHex * 0.16
+      // Shield marks sit at one of six measured ports relative to their anchor.
+      if (
+        near(color, [120, 199, 255]) &&
+        shape.points.length === 4 &&
+        !shape.curved
+      ) {
+        const offsets: Point[] = [
+          [0, -1.1],
+          [0.75, -0.6],
+          [0.75, 0.52],
+          [0, 1.02],
+          [-0.75, 0.52],
+          [-0.75, -0.6],
+        ]
+        const center = centerOf(shape.bounds)
+        const nearCell = grid.axial(...center)
+        const matches: { anchor: Point; rotation: number; error: number }[] = []
+        for (let q = nearCell[0] - 2; q <= nearCell[0] + 2; q++)
+          for (let r = nearCell[1] - 2; r <= nearCell[1] + 2; r++)
+            for (let rotation = 0; rotation < 6; rotation++) {
+              const origin = grid.pixel(q, r)
+              const expected = [
+                origin[0] + offsets[rotation][0] * grid.width,
+                origin[1] + offsets[rotation][1] * grid.rise,
+              ]
+              const error = Math.hypot(
+                (center[0] - expected[0]) / grid.width,
+                (center[1] - expected[1]) / grid.rise,
+              )
+              if (error < 0.18)
+                matches.push({ anchor: [q, r], rotation, error })
+            }
+        const match = matches.sort((a, b) => a.error - b.error)[0]
+        const metadata = virtualscapeTileMetadata.find(
+          (entry) => entry.name === 'custom.energy_wall',
+        )
+        if (match && metadata) {
+          castleShapes.add(index)
+          recoveredContours.push(shape)
+          tiles.push({
+            ...tile(
+              metadata.type,
+              match.anchor,
+              level - 1,
+              match.rotation,
+              metadata.color.slice(0, 3),
+            ),
+            virtualscapeName: metadata.name,
+          })
+          continue
+        }
+      }
       if (near(color, ruinColor)) {
         const ruin = recoverRuin(shape, grid)
         if (ruin) {
@@ -725,7 +1022,7 @@ function recover(panels: Map<number, Panel>) {
     }
     // Printed textures are layered inside terrain contours. Their fragments
     // carry no additional piece identity.
-    unexplained += unknownContours.filter(
+    const remainingUnknown = unknownContours.filter(
       (shape) =>
         !recoveredContours.some(
           (terrainShape) =>
@@ -734,7 +1031,8 @@ function recover(panels: Map<number, Panel>) {
               containsPoint(terrainShape.points, point),
             ),
         ),
-    ).length
+    )
+    unexplained += remainingUnknown.length
   }
   if (!tiles.length || unexplained > Math.max(12, tiles.length)) {
     throw new Error(
@@ -818,6 +1116,11 @@ export async function readVirtualscapePdf(data: Uint8Array, filename: string) {
       )
     }
     const { markedWarehouses, ...recovered } = recover(panels)
+    if (recovered.ambiguous) {
+      notes.push(
+        'Some piece identities or facings could not be established from the PDF. Check those pieces against the original map.',
+      )
+    }
     if (markedWarehouses) {
       notes.push(
         'Warehouse ruins printed by VirtualScape 1.2 or later were imported as intact ruins with concrete bases. Check the ruin variant and whether a bare concrete base was intended; the PDF does not distinguish them.',
