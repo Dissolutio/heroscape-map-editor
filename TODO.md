@@ -17,8 +17,11 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ### Bugs
 
-- ❓ 5 identical ladders could be placed in one spot (Ladder template map)
 - Tiles inside a ladder's hex don't render (one owner per hex; KNOWN GAP)
+- PDF import: Laur pillars appear on maps that have none
+- PDF import: castle bases are read as concrete
+- Snackbars the user must see (PDF import summary, errors like it) stay
+  until dismissed
 
 ### Pieces and rules
 
@@ -37,6 +40,8 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ### Code and tests
 
+- Revert the Caudex heading font (#503): less readable; drop its files and
+  `ASSETS.md` entry
 - 👤 `hexColors.ts`: split into presets (Renegade, Virtualscape, custom)
 - `dockyard-svg-walls.test.ts`: replace the full user map with a small one
 - Link previews: edge function shows the map name from share links
@@ -48,7 +53,6 @@ Same text as the Project doc `claude/roadmap.md`.
 - TypeScript 7 (native compiler)
 - Vitest 5
 - three and @types/three, together
-- opentype.js 2 (can't read our Inter font yet)
 
 ## Later
 
