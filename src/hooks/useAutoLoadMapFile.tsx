@@ -1,5 +1,6 @@
 import { Button, IconButton } from '@/components/ui/button'
-import { type SnackbarKey, closeSnackbar, useSnackbar } from 'notistack'
+import { type SnackbarKey, closeSnackbar } from 'notistack'
+import { useSnackbar } from '@/utils/snackbar'
 import { useEffect, useRef } from 'react'
 import { MdClose } from 'react-icons/md'
 import { useLocation, useSearch } from 'wouter'

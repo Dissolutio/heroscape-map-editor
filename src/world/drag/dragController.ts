@@ -1,6 +1,6 @@
 import type { CameraControls } from '@react-three/drei'
 import type { RootState, ThreeEvent } from '@react-three/fiber'
-import { enqueueSnackbar } from 'notistack'
+import { enqueueSnackbar } from '@/utils/snackbar'
 import type React from 'react'
 import {
   type DragCancelReason,

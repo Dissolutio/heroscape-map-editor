@@ -19,7 +19,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { SimpleTooltip } from '@/components/ui/tooltip'
-import { useSnackbar } from 'notistack'
+import { useSnackbar } from '@/utils/snackbar'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MdInfoOutline } from 'react-icons/md'
 import { piecesSoFar } from '../data/pieces'

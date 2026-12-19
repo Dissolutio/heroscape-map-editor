@@ -10,7 +10,7 @@ import {
 import { TextField } from '@/components/ui/input'
 import { Alert, Separator } from '@/components/ui/misc'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useSnackbar } from 'notistack'
+import { useSnackbar } from '@/utils/snackbar'
 import {
   assignActionHotkey,
   exportHotkeyFile,

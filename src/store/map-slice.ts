@@ -2,7 +2,7 @@ import { VC_MAP_LOADED_MESSAGE, boardPiecesUseVC } from '../data/vcContent'
 import { produce } from 'immer'
 import { isEqual } from 'lodash'
 import { nanoid } from 'nanoid'
-import { enqueueSnackbar } from 'notistack'
+import { enqueueSnackbar } from '@/utils/snackbar'
 import type { StateCreator } from 'zustand'
 import { addPiece } from '../data/addPiece'
 import {

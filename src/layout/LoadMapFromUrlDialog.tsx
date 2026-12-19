@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/dialog'
 import { TextField } from '@/components/ui/input'
 import { useMediaQuery } from '../hooks/useMediaQuery'
-import { useSnackbar } from 'notistack'
+import { useSnackbar } from '@/utils/snackbar'
 import * as React from 'react'
 import { useLocation } from 'wouter'
 import { ROUTES } from '../ROUTES'

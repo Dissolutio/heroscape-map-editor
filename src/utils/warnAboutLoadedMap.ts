@@ -1,10 +1,4 @@
-import { Button } from '@/components/ui/button'
-import {
-  type ProviderContext,
-  type SnackbarKey,
-  closeSnackbar,
-} from 'notistack'
-import { createElement } from 'react'
+import type { ProviderContext } from 'notistack'
 import type { JsonMapLoadResult } from '../data/buildupMap'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import { getFluidStackWarning, getTallestFluidStack } from './fluidStacks'
@@ -60,15 +54,5 @@ export function warnIfTallFluidStack(
 ) {
   const message = getFluidStackWarning(runLength)
   if (!message) return
-  enqueueSnackbar({
-    message,
-    variant: 'warning',
-    action: (snackbarId: SnackbarKey) =>
-      createElement(
-        Button,
-        { onClick: () => closeSnackbar(snackbarId) },
-        'Dismiss',
-      ),
-    autoHideDuration: null,
-  })
+  enqueueSnackbar({ message, variant: 'warning' })
 }

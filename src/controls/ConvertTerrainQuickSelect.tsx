@@ -8,7 +8,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
-import { useSnackbar } from 'notistack'
+import { useSnackbar } from '@/utils/snackbar'
 import { useId, useMemo, useRef } from 'react'
 import { piecesSoFar } from '../data/pieces'
 import useBoundStore from '../store/store'

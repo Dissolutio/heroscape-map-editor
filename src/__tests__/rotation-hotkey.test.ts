@@ -196,6 +196,7 @@ describe('selected-piece rotation hotkeys', () => {
       expect.objectContaining({
         message: placementBlockedMessages.offMap,
         variant: 'warning',
+        persist: true,
       }),
     )
     expect(useBoundStore.temporal.getState().pastStates).toHaveLength(0)

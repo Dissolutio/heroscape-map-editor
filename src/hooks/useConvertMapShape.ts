@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { useSnackbar } from 'notistack'
+import { useSnackbar } from '@/utils/snackbar'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import { convertMapShape } from '../data/convertMapShape'
 import useBoundStore from '../store/store'

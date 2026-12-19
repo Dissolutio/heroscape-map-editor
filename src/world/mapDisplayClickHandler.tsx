@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button'
 import type { ThreeEvent } from '@react-three/fiber'
-import { closeSnackbar, enqueueSnackbar } from 'notistack'
+import { closeSnackbar } from 'notistack'
+import { enqueueSnackbar } from '@/utils/snackbar'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes.ts'
 import { IDENTICAL_PIECE_MESSAGE } from '../data/duplicatePieces.ts'
 import { LAUR_ADDON_STACK_INCREMENT } from '../data/laurAddonStacking.ts'

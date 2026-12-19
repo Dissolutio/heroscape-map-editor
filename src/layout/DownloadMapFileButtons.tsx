@@ -1,5 +1,5 @@
 import { MdFolderZip } from 'react-icons/md'
-import { useSnackbar } from 'notistack'
+import { useSnackbar } from '@/utils/snackbar'
 import useBoundStore from '../store/store'
 import type { MapFileState } from '../types'
 import { genRandomMapName } from '../utils/genRandomMapName'

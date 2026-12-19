@@ -1,7 +1,7 @@
 import { Document, PDFDownloadLink } from '@react-pdf/renderer'
 import { useMemo } from 'react'
 import type { PropsWithChildren } from 'react'
-import { useSnackbar } from 'notistack'
+import { useSnackbar } from '@/utils/snackbar'
 import { getObjectiveMarkerExportWarning } from '../data/objectiveMarkerExportWarning'
 import useBoundStore from '../store/store'
 import { withoutUndrawnExportPieces } from '../pdf-svg-shared/undrawnExportPieces'

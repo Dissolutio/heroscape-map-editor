@@ -225,6 +225,7 @@ describe('map autosave state gating', () => {
           'Storage is full. Your map could not be saved locally. Download the map to keep a copy.',
         key: 'map-storage-error',
         variant: 'warning',
+        persist: true,
       }),
     )
 

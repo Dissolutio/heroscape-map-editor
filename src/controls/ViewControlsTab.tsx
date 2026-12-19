@@ -4,7 +4,7 @@ import { Collapse, Spinner } from '@/components/ui/misc'
 import { SelectField } from '@/components/ui/select'
 import { SimpleTooltip } from '@/components/ui/tooltip'
 import type { CameraControls } from '@react-three/drei'
-import { useSnackbar } from 'notistack'
+import { useSnackbar } from '@/utils/snackbar'
 import React from 'react'
 import {
   FcCollect,
