@@ -2,13 +2,19 @@ import { IconButton } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import React from 'react'
 import { FcPrint } from 'react-icons/fc'
-import { MdFullscreen, MdFullscreenExit, MdNewReleases } from 'react-icons/md'
+import {
+  MdFeedback,
+  MdFullscreen,
+  MdFullscreenExit,
+  MdNewReleases,
+} from 'react-icons/md'
 import { Hexes2DIcon, World3DIcon } from '../assets/EditedGameIcons'
 import { getViewMode, type ViewMode } from '../controls/viewMode'
 import useBoundStore from '../store/store'
 import { useFullscreen } from '../hooks/useFullscreen'
 import { lazyWithRetry } from '../utils/lazyWithRetry'
 import { useMuiMediaQuery } from './useMuiMediaQuery'
+import { FeedbackDialog } from './FeedbackDialog'
 
 const ReactPdfDownloadLink = lazyWithRetry(() =>
   import('../pdf-map/ReactPdfDownloadLink').then((module) => ({
@@ -27,6 +33,7 @@ export function HeaderNav({ onOpenWhatsNew }: { onOpenWhatsNew: () => void }) {
   const viewMode = getViewMode(is2DOpen, isPdfOpen)
   const { isSmallScreenWidth, isMediumScreenWidth } = useMuiMediaQuery()
   const { isFullscreen, toggleFullscreen } = useFullscreen()
+  const [isFeedbackOpen, setIsFeedbackOpen] = React.useState(false)
   const handleViewModeChange = (nextView: ViewMode) => {
     if (nextView === 'pdf') {
       toggleIsPdfOpen(true)
@@ -95,6 +102,14 @@ export function HeaderNav({ onOpenWhatsNew }: { onOpenWhatsNew: () => void }) {
         })}
 
         <IconButton
+          aria-label="Feedback"
+          title="Feedback"
+          className={iconButtonClass}
+          onClick={() => setIsFeedbackOpen(true)}
+        >
+          <MdFeedback />
+        </IconButton>
+        <IconButton
           aria-label="What's new"
           title="What's new"
           className={iconButtonClass}
@@ -126,6 +141,10 @@ export function HeaderNav({ onOpenWhatsNew }: { onOpenWhatsNew: () => void }) {
           </React.Suspense>
         )}
       </div>
+      <FeedbackDialog
+        open={isFeedbackOpen}
+        onClose={() => setIsFeedbackOpen(false)}
+      />
     </header>
   )
 }
