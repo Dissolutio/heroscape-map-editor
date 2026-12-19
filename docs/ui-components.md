@@ -19,8 +19,7 @@ All colors, the radius and the font come from CSS variables in
 to Tailwind as `bg-background`, `text-primary`, `border-border` and so on. Use
 those names instead of raw colors so a new look is a change to one file. The
 current values reproduce the MUI dark theme the app had.
-Headings use Caudex through `--font-heading`, and body text uses Inter through
-`--font-sans`.
+Headings and body text use Inter through `--font-sans`.
 
 Tailwind's preflight reset is on. `globals.css` adds the page defaults MUI's
 CssBaseline used to set, and keeps `img` and `svg` inline (preflight makes them

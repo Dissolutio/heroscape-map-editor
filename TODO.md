@@ -40,8 +40,6 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ### Code and tests
 
-- Revert the Caudex heading font (#503): less readable; drop its files and
-  `ASSETS.md` entry
 - 👤 `hexColors.ts`: split into presets (Renegade, Virtualscape, custom)
 - `dockyard-svg-walls.test.ts`: replace the full user map with a small one
 - Link previews: edge function shows the map name from share links
