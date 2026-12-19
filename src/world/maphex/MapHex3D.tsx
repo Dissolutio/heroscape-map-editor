@@ -42,11 +42,11 @@ export const MapHex3D = ({
   const isShowEmptyHexes =
     !isTakingPicture && boardHex.terrain === HexTerrain.empty
   const isHeightRingedHex =
-    boardHex.altitude < viewingLevel &&
-    ((isSolidTerrainHex(boardHex.terrain) &&
+    (boardHex.altitude < viewingLevel &&
+      isSolidTerrainHex(boardHex.terrain) &&
       !boardHex.isCap &&
       isLowGraphicsTier) ||
-      isShowEmptyHexes)
+    isShowEmptyHexes
   const isTopOutlinedInterlockHex =
     isTopOutlinedInterlockHexes && !isTakingPicture
 
