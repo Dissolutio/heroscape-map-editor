@@ -24,7 +24,7 @@ Three.js through a CommonJS entry point, not from an application `require`.
 
 ## What is here
 
-`virtualscape-pdf-import.test.ts` also covers named terrain and fluid palettes in six footprint rotations, stable named identities independent of numeric catalog indices, Start-page glyph separation, numbered objective markers, overlapping Start-page overlays, shadow-three fills and borders, unsupported named sizes, and toxic-gray/faded-border separation.
+`virtualscape-pdf-import.test.ts` also covers named terrain and fluid palettes in six footprint rotations, stable named identities independent of numeric catalog indices, Start-page glyph separation, numbered objective markers, overlapping Start-page overlays, table/24-hex/stacked Start-zone altitude, shadow-three fills and borders, unsupported named sizes, and toxic-gray/faded-border separation.
 
 `virtualscape-map-08-pdf-import.test.ts` compares both real map-08 PDFs with the fixture map, including piece identity, level, and occupied cells with one global translation allowed.
 

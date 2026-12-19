@@ -7,11 +7,11 @@ import { piecesSoFar } from '../data/pieces'
 
 // A small authored PDF with the same vector grid, level label and fill ops as
 // a native print. This keeps third-party community PDFs out of the test suite.
-function pdf(commands: string) {
+function pdf(commands: string, width = 250) {
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 250 250] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} 250] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     `<< /Length ${commands.length} >>\nstream\n${commands}\nendstream`,
   ]
@@ -56,9 +56,9 @@ function nativePanel() {
   return `${label}\n.75 .75 .75 RG\n${grid}\n0 .62745 0 rg\n${hex} h f`
 }
 
-function startCircle(q: number, r: number, color: string) {
+function startCircle(q: number, r: number, color: string, xOffset = 140) {
   const rise = 10 * Math.sqrt(3)
-  const x = 140 + 20 * (q + r / 2)
+  const x = xOffset + 20 * (q + r / 2)
   const y = 66 + (2 * rise) / 3 + rise * r
   const radius = 4
   const control = radius * 1.1
@@ -66,10 +66,10 @@ function startCircle(q: number, r: number, color: string) {
   return `${color} rg ${x - radius} ${pdfY(y)} m ${x - radius} ${pdfY(y - control)} ${x - control} ${pdfY(y - radius)} ${x} ${pdfY(y - radius)} c ${x + control} ${pdfY(y - radius)} ${x + radius} ${pdfY(y - control)} ${x + radius} ${pdfY(y)} c ${x + radius} ${pdfY(y + control)} ${x + control} ${pdfY(y + radius)} ${x} ${pdfY(y + radius)} c ${x - control} ${pdfY(y + radius)} ${x - radius} ${pdfY(y + control)} ${x - radius} ${pdfY(y)} c h f`
 }
 
-function startPanel(overlays: string) {
+function startPanel(overlays: string, xOffset = 140) {
   const rise = 10 * Math.sqrt(3)
   const grid = Array.from({ length: 3 }, (_, r) =>
-    [140, 160, 180]
+    [xOffset, xOffset + 20, xOffset + 40]
       .map((x) => {
         const cx = x + (r % 2) * 10
         const y = 66 + r * rise
@@ -78,7 +78,7 @@ function startPanel(overlays: string) {
       .join(' '),
   ).join(' ')
   const y = 66 + (2 * rise) / 3
-  return `BT /F1 10 Tf 125 198 Td (Start) Tj ET .75 .75 .75 RG ${grid} ${overlays} BT /F1 8 Tf 177 ${250 - y} Td (?) Tj ET`
+  return `BT /F1 10 Tf ${xOffset - 15} 198 Td (Start) Tj ET .75 .75 .75 RG ${grid} ${overlays} BT /F1 8 Tf ${xOffset + 37} ${250 - y} Td (?) Tj ET`
 }
 
 // Join the outside edges of adjacent authored hexes into one piece contour.
@@ -251,6 +251,78 @@ function ruinPath(points: number[][], color = '.63137 0 0') {
 }
 
 describe('VirtualScape vector PDF import', () => {
+  it('places a Start zone on an empty table hex at altitude zero', async () => {
+    const result = await readVirtualscapePdf(
+      pdf(
+        `${nativePanel()} ${startPanel(startCircle(3, 1, '1 0 0', 280), 280)}`,
+        400,
+      ),
+      'Table start zone.pdf',
+    )
+    const zones = buildupVSFileMap(
+      result.tiles,
+      result.name,
+    ).boardPieces.filter(({ inventoryID }) => inventoryID === Pieces.startZone1)
+    expect(zones).toMatchObject([{ pieceCoords: { q: 3, r: 1 }, altitude: 0 }])
+  })
+
+  it('places Start zones across the full 24-hex footprint at its level', async () => {
+    const cells = templateCoords({
+      clickedHex: { q: 0, r: 0, s: 0 },
+      rotation: 0,
+      template: '24',
+      isVsTile: false,
+    }).map(({ q, r }) => [q + 1, r] as [number, number])
+    const startCells = [cells[0], cells[12], cells[cells.length - 1]]
+    const colors = ['1 0 0', '0 1 0', '0 0 1']
+    const overlays = startCells
+      .map(([q, r], index) => startCircle(q, r, colors[index], 280))
+      .join(' ')
+    const result = await readVirtualscapePdf(
+      pdf(
+        `${piecePanel(cells, 0, '0 .62745 0')} ${startPanel(overlays, 280)}`,
+        400,
+      ),
+      '24-hex start zones.pdf',
+    )
+    const zones = buildupVSFileMap(
+      result.tiles,
+      result.name,
+    ).boardPieces.filter(({ inventoryID }) => inventoryID.startsWith('z'))
+    expect(zones).toHaveLength(startCells.length)
+    expect(
+      zones.map(({ pieceCoords, altitude }) => ({
+        q: pieceCoords.q,
+        r: pieceCoords.r,
+        altitude,
+      })),
+    ).toEqual(
+      startCells
+        .map(([q, r]) => ({ q, r, altitude: 1 }))
+        .sort((a, b) => a.r - b.r || a.q - b.q),
+    )
+  })
+
+  it('places a Start zone on a two-level land stack at the top surface', async () => {
+    const base = piecePanel([[0, 0]], 0, '0 .62745 0')
+    const upper = base.replace('Level : 1', 'Level : 2')
+    const result = await readVirtualscapePdf(
+      pdf(
+        `${base} q 1 0 0 1 250 0 cm ${upper} Q ${startPanel(
+          startCircle(1, 0, '1 0 0', 540),
+          540,
+        )}`,
+        700,
+      ),
+      'Stacked land start zone.pdf',
+    )
+    const zones = buildupVSFileMap(
+      result.tiles,
+      result.name,
+    ).boardPieces.filter(({ inventoryID }) => inventoryID === Pieces.startZone1)
+    expect(zones).toMatchObject([{ pieceCoords: { q: 1, r: 0 }, altitude: 2 }])
+  })
+
   it('keeps Start-page glyph marks out and warns when overlays share a hex', async () => {
     const result = await readVirtualscapePdf(
       pdf(
@@ -275,7 +347,7 @@ describe('VirtualScape vector PDF import', () => {
     ).toContainEqual({ inventoryID: Pieces.startZone1, altitude: 1 })
     expect(loaded.hexMap.objectiveMarkers).toMatchObject([
       {
-        anchor: { q: 2, r: 0, altitude: 1 },
+        anchor: { q: 2, r: 0, altitude: 0 },
         content: { kind: 'number', value: 1 },
       },
     ])

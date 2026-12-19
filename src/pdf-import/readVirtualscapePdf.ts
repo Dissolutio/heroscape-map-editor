@@ -757,7 +757,7 @@ function recover(panels: Map<number, Panel>) {
         return
       }
       occupiedStartCells.add(key)
-      tiles.push(tile(type, cell, heights.get(key) ?? 1, 0, color))
+      tiles.push(tile(type, cell, heights.get(key) ?? 0, 0, color))
     }
     for (const shape of start.shapes) {
       const color = startColors.find((rgb) => near(shape.color, rgb))

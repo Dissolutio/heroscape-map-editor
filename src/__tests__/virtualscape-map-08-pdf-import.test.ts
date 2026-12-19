@@ -26,6 +26,14 @@ const pdfs = [
   '08-glyphs-and-start-zones.vs-1.2.1.pdf',
 ]
 
+// z3 and z6 float at altitude 1 over uncovered table cells in the source map.
+// The Start page does not show that, so the correct imported level is 0.
+const expectedPieces = fixture.boardPieces.map((piece) =>
+  piece.inventoryID === 'z3' || piece.inventoryID === 'z6'
+    ? { ...piece, altitude: 0 }
+    : piece,
+)
+
 function records(boardPieces: BoardPiece[], offset = { q: 0, r: 0, s: 0 }) {
   return boardPieces
     .map((boardPiece) => {
@@ -62,7 +70,7 @@ describe('VirtualScape map 08 PDF fixtures', () => {
       )
       const recovered = await readVirtualscapePdf(bytes, filename)
       const loaded = buildupVSFileMap(recovered.tiles, recovered.name)
-      const reference = fixture.boardPieces[0]
+      const reference = expectedPieces[0]
       const match = loaded.boardPieces.find(
         ({ inventoryID }) => inventoryID === reference.inventoryID,
       )
@@ -73,13 +81,13 @@ describe('VirtualScape map 08 PDF fixtures', () => {
         s: match.pieceCoords.s - reference.pieceCoords.s,
       }
 
-      expect(loaded.boardPieces).toHaveLength(fixture.boardPieces.length)
+      expect(loaded.boardPieces).toHaveLength(expectedPieces.length)
       expect(loaded.droppedPieces).toEqual([])
       expect(recovered.droppedStartOverlays).toBe(0)
       expect(recovered.unexplained).toBe(0)
       expect(recovered.ambiguous).toBe(0)
       expect(records(loaded.boardPieces)).toEqual(
-        records(fixture.boardPieces, offset),
+        records(expectedPieces, offset),
       )
     },
   )
