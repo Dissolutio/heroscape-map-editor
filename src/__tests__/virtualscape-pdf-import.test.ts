@@ -56,6 +56,31 @@ function nativePanel() {
   return `${label}\n.75 .75 .75 RG\n${grid}\n0 .62745 0 rg\n${hex} h f`
 }
 
+function startCircle(q: number, r: number, color: string) {
+  const rise = 10 * Math.sqrt(3)
+  const x = 140 + 20 * (q + r / 2)
+  const y = 66 + (2 * rise) / 3 + rise * r
+  const radius = 4
+  const control = radius * 1.1
+  const pdfY = (value: number) => 250 - value
+  return `${color} rg ${x - radius} ${pdfY(y)} m ${x - radius} ${pdfY(y - control)} ${x - control} ${pdfY(y - radius)} ${x} ${pdfY(y - radius)} c ${x + control} ${pdfY(y - radius)} ${x + radius} ${pdfY(y - control)} ${x + radius} ${pdfY(y)} c ${x + radius} ${pdfY(y + control)} ${x + control} ${pdfY(y + radius)} ${x} ${pdfY(y + radius)} c ${x - control} ${pdfY(y + radius)} ${x - radius} ${pdfY(y + control)} ${x - radius} ${pdfY(y)} c h f`
+}
+
+function startPanel(overlays: string) {
+  const rise = 10 * Math.sqrt(3)
+  const grid = Array.from({ length: 3 }, (_, r) =>
+    [140, 160, 180]
+      .map((x) => {
+        const cx = x + (r % 2) * 10
+        const y = 66 + r * rise
+        return `${cx} ${250 - y} m ${cx - 10} ${250 - y - rise / 3} l S ${cx} ${250 - y} m ${cx + 10} ${250 - y - rise / 3} l S`
+      })
+      .join(' '),
+  ).join(' ')
+  const y = 66 + (2 * rise) / 3
+  return `BT /F1 10 Tf 125 198 Td (Start) Tj ET .75 .75 .75 RG ${grid} ${overlays} BT /F1 8 Tf 177 ${250 - y} Td (?) Tj ET`
+}
+
 // Join the outside edges of adjacent authored hexes into one piece contour.
 function piecePanel(
   input: number[][],
@@ -226,6 +251,36 @@ function ruinPath(points: number[][], color = '.63137 0 0') {
 }
 
 describe('VirtualScape vector PDF import', () => {
+  it('keeps Start-page glyph marks out and warns when overlays share a hex', async () => {
+    const result = await readVirtualscapePdf(
+      pdf(
+        `${nativePanel()} ${startPanel(
+          `${startCircle(1, 0, '1 0 0')} ${startCircle(1, 0, '0 1 0')} ${startCircle(2, 0, '.25098 0 0')} ${startCircle(2, 0, '0 0 0')} BT /F1 8 Tf 177 ${250 - (66 + (2 * 10 * Math.sqrt(3)) / 3)} Td (1) Tj ET`,
+        )}`,
+      ),
+      'Start overlays.pdf',
+    )
+    expect(result.tiles.filter(({ type }) => type === 15001)).toHaveLength(1)
+    expect(
+      result.tiles.filter(({ type }) => type >= 14000 && type < 15000),
+    ).toHaveLength(0)
+    expect(result.tiles.filter(({ type }) => type === 15101)).toHaveLength(1)
+    expect(result.droppedStartOverlays).toBe(1)
+    const loaded = buildupVSFileMap(result.tiles, result.name)
+    expect(
+      loaded.boardPieces.map(({ inventoryID, altitude }) => ({
+        inventoryID,
+        altitude,
+      })),
+    ).toContainEqual({ inventoryID: Pieces.startZone1, altitude: 1 })
+    expect(loaded.hexMap.objectiveMarkers).toMatchObject([
+      {
+        anchor: { q: 2, r: 0, altitude: 1 },
+        content: { kind: 'number', value: 1 },
+      },
+    ])
+  })
+
   it('recovers a centered terrain piece through the regular VirtualScape loader', async () => {
     const result = await readVirtualscapePdf(
       pdf(nativePanel()),

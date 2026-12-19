@@ -174,7 +174,7 @@ export const LoadFileHiddenInputs = () => {
       const { loadVirtualscapePdf } = await import(
         '../pdf-import/loadVirtualscapePdf'
       )
-      const { loadedMap, ambiguous, unexplained } =
+      const { loadedMap, ambiguous, unexplained, droppedStartOverlays } =
         await loadVirtualscapePdf(file)
       if (attempt !== pdfImport.current) return
       loadMap(loadedMap)
@@ -183,13 +183,16 @@ export const LoadFileHiddenInputs = () => {
         variant: 'success',
       })
       warnAboutLoadedMap(enqueueSnackbar, loadedMap)
-      if (ambiguous || unexplained) {
+      if (ambiguous || unexplained || droppedStartOverlays) {
         const details = [
           ambiguous
             ? `${ambiguous} piece placements were inferred from the print.`
             : '',
           unexplained
             ? `${unexplained} drawing shapes could not be identified.`
+            : '',
+          droppedStartOverlays
+            ? `${droppedStartOverlays} overlapping Start-page overlays were dropped.`
             : '',
         ]
           .filter(Boolean)

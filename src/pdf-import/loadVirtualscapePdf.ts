@@ -9,11 +9,18 @@ export const PDF_CONVERSION_NOTE =
 
 export async function loadVirtualscapePdf(file: File) {
   GlobalWorkerOptions.workerSrc = workerUrl
-  const { tiles, name, author, notes, ambiguous, unexplained } =
-    await readVirtualscapePdf(
-      new Uint8Array(await file.arrayBuffer()),
-      file.name,
-    )
+  const {
+    tiles,
+    name,
+    author,
+    notes,
+    ambiguous,
+    unexplained,
+    droppedStartOverlays,
+  } = await readVirtualscapePdf(
+    new Uint8Array(await file.arrayBuffer()),
+    file.name,
+  )
   const loadedMap = trimVirtualscapeMap(
     buildupVSFileMap(
       tiles,
@@ -25,5 +32,5 @@ export async function loadVirtualscapePdf(file: File) {
   if (!loadedMap.boardPieces.length) {
     throw new Error('This PDF did not produce a supported map.')
   }
-  return { loadedMap, ambiguous, unexplained }
+  return { loadedMap, ambiguous, unexplained, droppedStartOverlays }
 }
