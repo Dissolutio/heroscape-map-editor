@@ -1,6 +1,6 @@
 import { Box } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
-import { useSnackbar } from '@/utils/snackbar'
+import { useImportantSnackbar } from '@/utils/snackbar'
 import { useEffect } from 'react'
 import { Color } from 'three'
 import useEvent from '../../hooks/useEvent'
@@ -12,7 +12,7 @@ import { canvasToMapPortrait } from '../../utils/mapPortrait'
 const TakeAPictureBox = () => {
   const { gl, scene, camera } = useThree()
   const { subscribe, unsubscribe } = useEvent()
-  const { enqueueSnackbar } = useSnackbar()
+  const { enqueueSnackbar, enqueueImportantSnackbar } = useImportantSnackbar()
   const toggleIsTakingPicture = useBoundStore((s) => s.toggleIsTakingPicture)
   const openCropMapPortraitDialog = useBoundStore(
     (s) => s.openCropMapPortraitDialog,
@@ -68,7 +68,7 @@ const TakeAPictureBox = () => {
           variant: 'success',
         })
       } catch (error) {
-        enqueueSnackbar({
+        enqueueImportantSnackbar({
           message:
             'Sorry, map portrait failed! Maybe you can upload one in File tab',
           variant: 'error',
@@ -98,6 +98,7 @@ const TakeAPictureBox = () => {
     unsubscribe,
     openCropMapPortraitDialog,
     enqueueSnackbar,
+    enqueueImportantSnackbar,
   ])
 
   return <Box args={[0, 0, 0]} />

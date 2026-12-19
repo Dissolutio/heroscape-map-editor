@@ -1,4 +1,4 @@
-import { enqueueSnackbar } from '@/utils/snackbar'
+import { enqueueImportantSnackbar } from '@/utils/snackbar'
 import type { StoreApi } from 'zustand/vanilla'
 import type { AppState } from '../store/store'
 import type { BoardPiece, HexMap, MapFileState } from '../types'
@@ -158,8 +158,8 @@ export function createMapAutosaveWriter(
 }
 
 function notifyMapStorageError({ quota }: MapAutosaveFailure) {
-  if (typeof enqueueSnackbar !== 'function') return
-  enqueueSnackbar({
+  if (typeof enqueueImportantSnackbar !== 'function') return
+  enqueueImportantSnackbar({
     message: quota
       ? 'Storage is full. Your map could not be saved locally. Download the map to keep a copy.'
       : 'Your map could not be saved locally. Download the map to keep a copy.',

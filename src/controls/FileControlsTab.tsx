@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { Collapse } from '@/components/ui/misc'
 import { useClickAway } from '../hooks/useClickAway'
-import { useSnackbar } from '@/utils/snackbar'
+import { useImportantSnackbar } from '@/utils/snackbar'
 import React from 'react'
 import { FaDiscord, FaSlack } from 'react-icons/fa'
 import { FcAddImage, FcDownload, FcLink, FcUpload } from 'react-icons/fc'
@@ -49,7 +49,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
   const openCropMapPortraitDialog = useBoundStore(
     (state) => state.openCropMapPortraitDialog,
   )
-  const { enqueueSnackbar } = useSnackbar()
+  const { enqueueSnackbar, enqueueImportantSnackbar } = useImportantSnackbar()
   const warnAboutMarkerOverlaps = (format: 'PDF' | 'SVG') => {
     const warning = getObjectiveMarkerExportWarning(
       hexMap.objectiveMarkers ?? [],
@@ -180,7 +180,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       downloadSvgString(`${mapFolderName}-legend.svg`, svgContent)
     } catch (err) {
       console.error('Failed to download SVG legend', err)
-      enqueueSnackbar({
+      enqueueImportantSnackbar({
         message: 'Failed to download SVG legend',
         variant: 'error',
       })
@@ -206,7 +206,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       warnAboutMarkerOverlaps('SVG')
     } catch (err) {
       console.error('Failed to download whole map SVG ZIP', err)
-      enqueueSnackbar({
+      enqueueImportantSnackbar({
         message: 'Failed to download whole map SVG ZIP',
         variant: 'error',
       })
@@ -224,7 +224,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       warnAboutMarkerOverlaps('SVG')
     } catch (err) {
       console.error('Failed to download whole map SVG', err)
-      enqueueSnackbar({
+      enqueueImportantSnackbar({
         message: 'Failed to download whole map SVG',
         variant: 'error',
       })
@@ -249,7 +249,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       link.click()
     } catch (error) {
       console.error('Failed to download map portrait as PNG', error)
-      enqueueSnackbar({
+      enqueueImportantSnackbar({
         message: 'Could not download the map portrait as PNG.',
         variant: 'error',
       })
@@ -274,7 +274,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       link.click()
     } catch (error) {
       console.error('Failed to download map portrait as JPG', error)
-      enqueueSnackbar({
+      enqueueImportantSnackbar({
         message: 'Could not download the map portrait as JPG.',
         variant: 'error',
       })
@@ -295,7 +295,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       view: viewMode,
     })
     if ('error' in result) {
-      enqueueSnackbar({
+      enqueueImportantSnackbar({
         message:
           'Map is too large to be stored in a URL. You can try downloading your map as a file and sharing the file.',
         variant: 'error',
@@ -331,7 +331,6 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
         'Download the map file to share everything.',
       ].join(' '),
       variant: 'warning',
-      persist: true,
     })
   }
   const handleShareError = (err: unknown) => {

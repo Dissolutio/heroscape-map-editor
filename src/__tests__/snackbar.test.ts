@@ -1,27 +1,29 @@
 import { isValidElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ProviderContext } from 'notistack'
-import { createPersistentSnackbarEnqueuer } from '../utils/snackbar'
+import { createImportantSnackbarEnqueuer } from '../utils/snackbar'
 
-describe('persistent snackbar policy', () => {
-  it('keeps warning messages visible and provides a working Dismiss action', () => {
+describe('important snackbar helper', () => {
+  it('persists explicitly important messages and provides Dismiss', () => {
     const enqueueSnackbar = vi.fn((_options: unknown) => 'warning-id')
     const closeSnackbar = vi.fn()
-    const enqueue = createPersistentSnackbarEnqueuer(
+    const enqueueImportantSnackbar = createImportantSnackbarEnqueuer(
       enqueueSnackbar as unknown as ProviderContext['enqueueSnackbar'],
       closeSnackbar,
     )
 
-    enqueue({ message: 'Dropped pieces', variant: 'warning' })
+    enqueueImportantSnackbar({ message: 'Dropped pieces', variant: 'warning' })
 
     const options = enqueueSnackbar.mock.calls[0][0] as {
       action: (key: string) => unknown
       persist: true
+      className: string
     } & { message: string }
     expect(options).toMatchObject({
       message: 'Dropped pieces',
       persist: true,
-      anchorOrigin: { horizontal: 'left', vertical: 'bottom' },
+      className: 'important-snackbar',
+      anchorOrigin: { horizontal: 'right', vertical: 'top' },
     })
 
     const dismissAction = options.action('warning-id')
@@ -49,28 +51,25 @@ describe('persistent snackbar policy', () => {
     expect(closeSnackbar).toHaveBeenCalledWith('warning-id')
   })
 
-  it('leaves routine confirmations on the provider auto-hide duration', () => {
+  it('leaves ordinary messages unmodified and auto-hiding', () => {
     const enqueueSnackbar = vi.fn((_options: unknown) => 'success-id')
-    const enqueue = createPersistentSnackbarEnqueuer(
-      enqueueSnackbar as unknown as ProviderContext['enqueueSnackbar'],
-      vi.fn(),
-    )
-    const options = { message: 'Map saved', variant: 'success' as const }
-
+    const options = { message: 'Routine warning', variant: 'warning' as const }
+    const enqueue =
+      enqueueSnackbar as unknown as ProviderContext['enqueueSnackbar']
     enqueue(options)
-
     expect(enqueueSnackbar).toHaveBeenCalledWith(options)
+    expect(enqueueSnackbar.mock.calls[0][0]).not.toHaveProperty('persist')
   })
 
   it('keeps existing actions alongside the Dismiss button', () => {
     const enqueueSnackbar = vi.fn((_options: unknown) => 'warning-id')
     const existingAction = vi.fn(() => 'Try again')
-    const enqueue = createPersistentSnackbarEnqueuer(
+    const enqueueImportantSnackbar = createImportantSnackbarEnqueuer(
       enqueueSnackbar as unknown as ProviderContext['enqueueSnackbar'],
       vi.fn(),
     )
 
-    enqueue({
+    enqueueImportantSnackbar({
       message: 'Import warning',
       variant: 'warning',
       action: existingAction,

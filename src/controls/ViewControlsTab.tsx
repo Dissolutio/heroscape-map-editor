@@ -4,7 +4,7 @@ import { Collapse, Spinner } from '@/components/ui/misc'
 import { SelectField } from '@/components/ui/select'
 import { SimpleTooltip } from '@/components/ui/tooltip'
 import type { CameraControls } from '@react-three/drei'
-import { useSnackbar } from '@/utils/snackbar'
+import { useImportantSnackbar } from '@/utils/snackbar'
 import React from 'react'
 import {
   FcCollect,
@@ -68,7 +68,7 @@ export default function ViewControlsTab({
   mapGroupRef: React.RefObject<Group<Object3DEventMap>>
 }) {
   // const { enqueueSnackbar, closeSnackbar } = useSnackbar()
-  const { enqueueSnackbar } = useSnackbar()
+  const { enqueueSnackbar, enqueueImportantSnackbar } = useImportantSnackbar()
   const { publish } = useEvent()
   const resetSettings = useBoundStore((s) => s.resetSettings)
   const isCamerDisabled = useBoundStore((s) => s.isCameraDisabled)
@@ -218,7 +218,7 @@ export default function ViewControlsTab({
           if (!published) toggleIsTakingPicture(false)
         })
         .catch((error: unknown) => {
-          enqueueSnackbar('Could not capture the map picture', {
+          enqueueImportantSnackbar('Could not capture the map picture', {
             variant: 'error',
           })
           console.error(error)

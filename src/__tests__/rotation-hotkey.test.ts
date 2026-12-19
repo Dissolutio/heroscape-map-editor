@@ -196,8 +196,10 @@ describe('selected-piece rotation hotkeys', () => {
       expect.objectContaining({
         message: placementBlockedMessages.offMap,
         variant: 'warning',
-        persist: true,
       }),
+    )
+    expect(enqueueSnackbar).not.toHaveBeenCalledWith(
+      expect.objectContaining({ persist: true }),
     )
     expect(useBoundStore.temporal.getState().pastStates).toHaveLength(0)
     expect(useBoundStore.getState().boardPieces).toEqual(

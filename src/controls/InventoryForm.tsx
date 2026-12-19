@@ -4,7 +4,7 @@ import { TextField } from '@/components/ui/input'
 import { Separator } from '@/components/ui/misc'
 import { SimpleTooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { useSnackbar } from '@/utils/snackbar'
+import { useImportantSnackbar } from '@/utils/snackbar'
 import { unparse } from 'papaparse'
 import { piecesSoFar } from '../data/pieces'
 import { isPieceOfferedForVC } from '../data/vcContent'
@@ -27,7 +27,7 @@ const sumInventory = (inventory: PieceInventory) =>
   Object.values(inventory).reduce((sum, count) => sum + (count ?? 0), 0)
 
 const InventoryForm = () => {
-  const { enqueueSnackbar } = useSnackbar()
+  const { enqueueSnackbar, enqueueImportantSnackbar } = useImportantSnackbar()
   const { clearPieceInventory, pieceInventory, setPieceInventory } =
     useLocalPieceInventory()
 
@@ -250,7 +250,7 @@ const InventoryForm = () => {
       const { inventory, importedRows } = await parsePieceInventoryFile(file)
 
       if (importedRows === 0) {
-        enqueueSnackbar({
+        enqueueImportantSnackbar({
           message: 'No valid inventory rows found in file',
           variant: 'warning',
         })
@@ -264,7 +264,7 @@ const InventoryForm = () => {
         variant: 'success',
       })
     } catch (error) {
-      enqueueSnackbar({
+      enqueueImportantSnackbar({
         message: `Failed to load inventory file: ${(error as Error).message}`,
         variant: 'error',
       })

@@ -1,5 +1,5 @@
 import { type ChangeEvent, useCallback, useRef, useEffect } from 'react'
-import { useSnackbar } from '@/utils/snackbar'
+import { useImportantSnackbar } from '@/utils/snackbar'
 import { useLocation } from 'wouter'
 import { ROUTES } from '../ROUTES'
 import { buildupJsonFileMap, loadVirtualscapeFile } from '../data/buildupMap'
@@ -17,7 +17,7 @@ export const pdfUploadElementID = 'pdfupload'
 export const LoadFileHiddenInputs = () => {
   const loadMap = useBoundStore((state) => state.loadMap)
   const [, navigate] = useLocation()
-  const { enqueueSnackbar } = useSnackbar()
+  const { enqueueSnackbar, enqueueImportantSnackbar } = useImportantSnackbar()
   const pdfImport = useRef(0)
   const loadFile = useCallback(
     async (file: File) => {
@@ -44,7 +44,11 @@ export const LoadFileHiddenInputs = () => {
             message: `Loaded map: ${loadedMap.hexMap.name}`,
             variant: 'success',
           })
-          warnAboutLoadedMap(enqueueSnackbar, loadedMap)
+          warnAboutLoadedMap(
+            enqueueSnackbar,
+            loadedMap,
+            enqueueImportantSnackbar,
+          )
           if (ambiguous || unexplained || droppedStartOverlays) {
             const details = [
               ambiguous
@@ -59,7 +63,7 @@ export const LoadFileHiddenInputs = () => {
             ]
               .filter(Boolean)
               .join(' ')
-            enqueueSnackbar({
+            enqueueImportantSnackbar({
               message: `Review the recovered PDF map. ${details}`,
               variant: 'warning',
             })
@@ -67,7 +71,7 @@ export const LoadFileHiddenInputs = () => {
           navigate(ROUTES.heroscapeHome)
         } catch (error) {
           if (attempt !== pdfImport.current) return
-          enqueueSnackbar({
+          enqueueImportantSnackbar({
             message: `Could not load PDF map. ${error instanceof Error ? error.message : String(error)}`,
             variant: 'error',
           })
@@ -98,7 +102,7 @@ export const LoadFileHiddenInputs = () => {
             message: `Loaded map: ${jsonMap.hexMap.name}`,
             variant: 'success',
           })
-          warnAboutLoadedMap(enqueueSnackbar, jsonMap)
+          warnAboutLoadedMap(enqueueSnackbar, jsonMap, enqueueImportantSnackbar)
           navigate(ROUTES.heroscapeHome)
           // clear() // clear undo history, initial load should not be undoable
           return
@@ -108,7 +112,7 @@ export const LoadFileHiddenInputs = () => {
         if (!importResult.ok) {
           const { virtualscapeMap: vsMap } = importResult
 
-          enqueueSnackbar({
+          enqueueImportantSnackbar({
             message: `Sorry, this virtualscape map file is versioned ${vsMap.version}, and cannot be loaded into Hexoscape. You can try loading the map into the latest version of Virtualscape, and re-exporting it (which will update the file format)`,
             variant: 'error',
             autoHideDuration: null,
@@ -122,21 +126,21 @@ export const LoadFileHiddenInputs = () => {
           message: `Loaded map: ${loadedMap.hexMap.name}`,
           variant: 'success',
         })
-        warnAboutLoadedMap(enqueueSnackbar, loadedMap)
+        warnAboutLoadedMap(enqueueSnackbar, loadedMap, enqueueImportantSnackbar)
         navigate(ROUTES.heroscapeHome)
       } catch (error: unknown) {
         const errorMessage =
           typeof error === 'object' && error !== null && 'message' in error
             ? (error as { message?: string }).message
             : String(error)
-        enqueueSnackbar({
+        enqueueImportantSnackbar({
           message: `Error loading ${loader === 'virtualscape' ? 'virtualscape' : 'json'} map: ${errorMessage}`,
           variant: 'error',
         })
         console.error(error)
       }
     },
-    [enqueueSnackbar, loadMap, navigate],
+    [enqueueImportantSnackbar, enqueueSnackbar, loadMap, navigate],
   )
 
   const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {

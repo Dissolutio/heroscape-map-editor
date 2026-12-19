@@ -10,7 +10,7 @@ import {
 import { TextField } from '@/components/ui/input'
 import { Alert, Separator } from '@/components/ui/misc'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useSnackbar } from '@/utils/snackbar'
+import { useImportantSnackbar } from '@/utils/snackbar'
 import {
   assignActionHotkey,
   exportHotkeyFile,
@@ -84,7 +84,7 @@ export default function HotkeysDialog({
 }) {
   const overrides = useBoundStore((state) => state.hotkeyOverrides)
   const setHotkeyOverrides = useBoundStore((state) => state.setHotkeyOverrides)
-  const { enqueueSnackbar } = useSnackbar()
+  const { enqueueSnackbar, enqueueImportantSnackbar } = useImportantSnackbar()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const pendingRecordingKeyRef = useRef<{ key: string; code: string } | null>(
     null,
@@ -199,7 +199,9 @@ export default function HotkeysDialog({
       enqueueSnackbar('Hotkeys exported', { variant: 'success' })
       return true
     } catch {
-      enqueueSnackbar('Could not export hotkeys', { variant: 'error' })
+      enqueueImportantSnackbar('Could not export hotkeys', {
+        variant: 'error',
+      })
       return false
     }
   }
@@ -217,24 +219,32 @@ export default function HotkeysDialog({
   const importOverrides = async (file?: File) => {
     if (!file) return
     if (file.size > 65536) {
-      enqueueSnackbar('Hotkey file is too large', { variant: 'error' })
+      enqueueImportantSnackbar('Hotkey file is too large', {
+        variant: 'error',
+      })
       return
     }
     try {
       const result = parseHotkeyFile(await file.text())
       if (!result.overrides) {
-        enqueueSnackbar(result.issues.join('; '), { variant: 'error' })
+        enqueueImportantSnackbar(result.issues.join('; '), {
+          variant: 'error',
+        })
         return
       }
       setHotkeyOverrides(result.overrides)
-      enqueueSnackbar(
-        result.issues.length
-          ? `Hotkeys imported. Skipped: ${result.issues.join('; ')}`
-          : 'Hotkeys imported',
-        { variant: result.issues.length ? 'warning' : 'success' },
-      )
+      if (result.issues.length) {
+        enqueueImportantSnackbar(
+          `Hotkeys imported. Skipped: ${result.issues.join('; ')}`,
+          { variant: 'warning' },
+        )
+      } else {
+        enqueueSnackbar('Hotkeys imported', { variant: 'success' })
+      }
     } catch {
-      enqueueSnackbar('Could not read hotkey file', { variant: 'error' })
+      enqueueImportantSnackbar('Could not read hotkey file', {
+        variant: 'error',
+      })
     }
   }
 

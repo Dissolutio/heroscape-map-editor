@@ -12,25 +12,21 @@ type EnqueueSnackbar = ProviderContext['enqueueSnackbar']
 
 type OptionsWithMessage = OptionsObject & { message?: SnackbarMessage }
 
-const isOptionsWithVariant = (
-  value: unknown,
-): value is OptionsWithMessage & { variant: 'warning' | 'error' } =>
+const isOptionsWithMessage = (value: unknown): value is OptionsWithMessage =>
   typeof value === 'object' &&
   value !== null &&
-  'variant' in value &&
-  (value.variant === 'warning' || value.variant === 'error')
+  ('message' in value || 'variant' in value)
 
 const withPersistenceAndDismissal = (
   options: OptionsObject,
   closeSnackbar: ProviderContext['closeSnackbar'],
 ): OptionsObject => {
-  if (options.variant !== 'warning' && options.variant !== 'error') {
-    return options
-  }
-
   return {
     ...options,
-    anchorOrigin: { horizontal: 'left', vertical: 'bottom' },
+    anchorOrigin: { horizontal: 'right', vertical: 'top' },
+    className: ['important-snackbar', options.className]
+      .filter(Boolean)
+      .join(' '),
     persist: true,
     action: (snackbarId: SnackbarKey) => (
       <>
@@ -49,7 +45,7 @@ const withPersistenceAndDismissal = (
   }
 }
 
-export function createPersistentSnackbarEnqueuer(
+export function createImportantSnackbarEnqueuer(
   enqueueSnackbar: EnqueueSnackbar,
   closeSnackbar: ProviderContext['closeSnackbar'],
 ): EnqueueSnackbar {
@@ -62,50 +58,53 @@ export function createPersistentSnackbarEnqueuer(
     messageOrOptions: SnackbarMessage | OptionsWithMessage,
     options?: OptionsObject,
   ) => {
-    if (options) {
-      const persistentOptions = withPersistenceAndDismissal(
-        options,
-        closeSnackbar,
-      )
-      if (persistentOptions === options) {
-        return enqueue(messageOrOptions, options)
-      }
-      return enqueue(messageOrOptions, persistentOptions)
-    }
-
-    if (!isOptionsWithVariant(messageOrOptions)) {
-      return enqueue(messageOrOptions)
-    }
-
-    return enqueue(withPersistenceAndDismissal(messageOrOptions, closeSnackbar))
+    const importantOptions = withPersistenceAndDismissal(
+      options ??
+        (isOptionsWithMessage(messageOrOptions)
+          ? messageOrOptions
+          : { message: messageOrOptions }),
+      closeSnackbar,
+    )
+    if (options) return enqueue(messageOrOptions, importantOptions)
+    return enqueue(importantOptions)
   }
 
   return wrappedEnqueue as EnqueueSnackbar
 }
 
-export const enqueueSnackbar = createPersistentSnackbarEnqueuer(
-  ((messageOrOptions, options) => {
-    const enqueue = notistack.enqueueSnackbar
-    if (typeof enqueue !== 'function') return ''
-    if (options === undefined) return enqueue(messageOrOptions)
-    return enqueue(messageOrOptions, options)
-  }) as EnqueueSnackbar,
-  (snackbarId) => {
-    const close = notistack.closeSnackbar
-    if (typeof close === 'function') close(snackbarId)
-  },
+const globalEnqueueSnackbar = ((messageOrOptions, options) => {
+  const enqueue = notistack.enqueueSnackbar
+  if (typeof enqueue !== 'function') return ''
+  if (options === undefined) return enqueue(messageOrOptions)
+  return enqueue(messageOrOptions, options)
+}) as EnqueueSnackbar
+
+const globalCloseSnackbar: ProviderContext['closeSnackbar'] = (snackbarId) => {
+  const close = notistack.closeSnackbar
+  if (typeof close === 'function') close(snackbarId)
+}
+
+export const enqueueSnackbar = globalEnqueueSnackbar
+
+export const enqueueImportantSnackbar = createImportantSnackbarEnqueuer(
+  globalEnqueueSnackbar,
+  globalCloseSnackbar,
 )
 
 export function useSnackbar() {
+  return notistack.useSnackbar()
+}
+
+export function useImportantSnackbar() {
   const context = notistack.useSnackbar()
-  const wrappedEnqueue = useMemo(
+  const enqueueImportant = useMemo(
     () =>
-      createPersistentSnackbarEnqueuer(
+      createImportantSnackbarEnqueuer(
         context.enqueueSnackbar,
         context.closeSnackbar,
       ),
     [context.closeSnackbar, context.enqueueSnackbar],
   )
 
-  return { ...context, enqueueSnackbar: wrappedEnqueue }
+  return { ...context, enqueueImportantSnackbar: enqueueImportant }
 }

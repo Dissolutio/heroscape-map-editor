@@ -24,8 +24,8 @@ Three.js through a CommonJS entry point, not from an application `require`.
 
 ## What is here
 
-`snackbar.test.ts` verifies persistent warnings/errors have an accessible
-Dismiss action and routine confirmations retain auto-hide behavior.
+`snackbar.test.ts` verifies explicitly important messages have an accessible
+Dismiss action and ordinary warnings remain unmodified and auto-hiding.
 
 `virtualscape-pdf-import.test.ts` also covers named terrain and fluid palettes in six footprint rotations, stable named identities independent of numeric catalog indices, Start-page glyph separation, numbered objective markers, overlapping Start-page overlays, table/24-hex/stacked Start-zone altitude, shadow-three fills and borders, unsupported named sizes, and toxic-gray/faded-border separation.
 

@@ -31,6 +31,10 @@ checks the resulting piece count and ladder count through the test bridge.
 the development-build note, and closes the dialog.
 `file-drop.spec.ts` drops JSON and VirtualScape fixtures, checks unsupported
 file warnings, and verifies that the feedback dialog handles its own drops.
+`snackbar-persistence.spec.ts` checks important load warnings, verifies their
+position avoids the header, control tabs, control panel, action log and selected
+piece card at desktop, tablet and phone viewport sizes, and confirms
+unsupported-file warnings auto-hide.
 
 ## Running
 

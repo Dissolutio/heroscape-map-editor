@@ -59,7 +59,9 @@ export default function LookSettingsDialog() {
       await navigator.clipboard.writeText(JSON.stringify(lookSettings, null, 2))
       enqueueSnackbar('3D look settings copied', { variant: 'success' })
     } catch {
-      enqueueSnackbar('Could not copy 3D look settings', { variant: 'error' })
+      enqueueSnackbar('Could not copy 3D look settings', {
+        variant: 'error',
+      })
     }
   }
 

@@ -1,6 +1,6 @@
 import { isVCPieceID } from '../data/vcContent'
 import { produce } from 'immer'
-import { enqueueSnackbar } from '@/utils/snackbar'
+import { enqueueImportantSnackbar } from '@/utils/snackbar'
 import type { StateCreator } from 'zustand'
 import type { DragPreview } from '../data/dragMove'
 import {
@@ -366,7 +366,7 @@ const createUISlice: StateCreator<
       effectiveGraphicsTier: 'low',
       textureLoadStatus: 'error',
     })
-    enqueueSnackbar({
+    enqueueImportantSnackbar({
       message: `Could not load terrain textures: ${result.error.message}`,
       variant: 'error',
       preventDuplicate: true,

@@ -4,7 +4,7 @@ import { ChoiceGroup, ControlLabel, Radio } from '@/components/ui/checkbox'
 import { TextField } from '@/components/ui/input'
 import { Alert, Card, Collapse } from '@/components/ui/misc'
 import { cn } from '@/lib/utils'
-import { useSnackbar } from '@/utils/snackbar'
+import { useImportantSnackbar } from '@/utils/snackbar'
 import useBoundStore from '../store/store'
 import { FcExpand } from 'react-icons/fc'
 import { countStringInArrayLoop, getSetsUsedText } from '../utils/map-utils'
@@ -39,7 +39,7 @@ export function InputSetsUsedCard({ isCreateNewMap }: Props) {
     (state) => state.syncTerrainConstraintPenMode,
   )
   const [isSetUsedOpen, setIsSetUsedOpen] = React.useState(false)
-  const { enqueueSnackbar } = useSnackbar()
+  const { enqueueSnackbar, enqueueImportantSnackbar } = useImportantSnackbar()
   // Reuse the shared terrain set ordering so this dialog stays in sync with
   // the inventory screen.
   const includeVCContent = useBoundStore((state) => state.includeVCContent)
@@ -77,7 +77,7 @@ export function InputSetsUsedCard({ isCreateNewMap }: Props) {
     try {
       const { inventory, importedRows } = await parsePieceInventoryFile(file)
       if (importedRows === 0) {
-        enqueueSnackbar({
+        enqueueImportantSnackbar({
           message: 'No valid inventory rows found in file',
           variant: 'warning',
         })
@@ -95,7 +95,7 @@ export function InputSetsUsedCard({ isCreateNewMap }: Props) {
         variant: 'success',
       })
     } catch (error) {
-      enqueueSnackbar({
+      enqueueImportantSnackbar({
         message: `Failed to load terrain constraint file: ${(error as Error).message}`,
         variant: 'error',
       })

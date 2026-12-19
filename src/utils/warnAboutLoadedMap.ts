@@ -13,6 +13,7 @@ type EnqueueSnackbar = ProviderContext['enqueueSnackbar']
 export function warnAboutLoadedMap(
   enqueueSnackbar: EnqueueSnackbar,
   map: JsonMapLoadResult,
+  enqueueImportantSnackbar: EnqueueSnackbar = enqueueSnackbar,
 ) {
   if (map.mergedSeatedBaseCount > 0) {
     enqueueSnackbar({
@@ -23,25 +24,22 @@ export function warnAboutLoadedMap(
   const droppedMessage = getDroppedPiecesWarning(map.droppedPieces)
   if (droppedMessage) {
     console.warn('Dropped pieces on load', map.droppedPieces)
-    enqueueSnackbar({
+    enqueueImportantSnackbar({
       message: droppedMessage,
       variant: 'warning',
-      autoHideDuration: 10000,
     })
   }
   if (map.droppedObjectiveMarkers?.length) {
-    enqueueSnackbar({
+    enqueueImportantSnackbar({
       message: `Skipped ${map.droppedObjectiveMarkers.length} objective marker${map.droppedObjectiveMarkers.length === 1 ? '' : 's'} too far from the map.`,
       variant: 'warning',
-      autoHideDuration: 10000,
     })
   }
   const unsupportedCount = getUnsupportedPieceUIDs(map).length
   if (unsupportedCount > 0) {
-    enqueueSnackbar({
+    enqueueImportantSnackbar({
       message: `${unsupportedCount} piece${unsupportedCount === 1 ? '' : 's'} ${unsupportedCount === 1 ? "isn't" : "aren't"} held up. ${unsupportedCount === 1 ? "It's" : "They're"} marked in amber.`,
       variant: 'warning',
-      autoHideDuration: 10000,
     })
   }
   warnIfTallFluidStack(enqueueSnackbar, getTallestFluidStack(map.boardHexes))

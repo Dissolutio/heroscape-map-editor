@@ -12,7 +12,7 @@ import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import ReactCrop, { type Crop, type PixelCrop } from 'react-image-crop'
 import { MdCloudUpload } from 'react-icons/md'
-import { useSnackbar } from '@/utils/snackbar'
+import { useImportantSnackbar } from '@/utils/snackbar'
 import 'react-image-crop/dist/ReactCrop.css'
 import { canvasToMapPortrait } from '../utils/mapPortrait'
 import useBoundStore, { saveMapPortraitWithoutUndo } from '../store/store'
@@ -65,7 +65,7 @@ export default function CropMapPortraitDialog() {
     (state) => state.closeCropMapPortraitDialog,
   )
   const { isLargeScreenWidth, isSmallScreenWidth } = useMuiMediaQuery()
-  const { enqueueSnackbar } = useSnackbar()
+  const { enqueueImportantSnackbar } = useImportantSnackbar()
   const imageRef = useRef<HTMLImageElement>(null)
   const [imageSrc, setImageSrc] = useState(portrait)
   const [crop, setCrop] = useState<Crop>(fullImageCrop())
@@ -171,7 +171,7 @@ export default function CropMapPortraitDialog() {
       closeCropDialog()
     } catch (error) {
       console.error('Failed to save map picture crop', error)
-      enqueueSnackbar({
+      enqueueImportantSnackbar({
         message: 'Could not save the map picture. Please try again.',
         variant: 'error',
       })
