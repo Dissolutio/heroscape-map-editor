@@ -658,8 +658,8 @@ function recover(panels: Map<number, Panel>) {
       wallRow.forEach(({ index }, position) => {
         const names = [
           'custom.aoa_ruined_wall',
-          'custom.aoa_ruined_wall',
-          'custom.aoa_ruined_wall',
+          'custom.aoa_ruined_wall_b',
+          'custom.aoa_ruined_wall_c',
           'custom.aoa_short_wall',
           'custom.aoa_wall_arch',
           'custom.aoa_long_wall',
@@ -733,7 +733,7 @@ function recover(panels: Map<number, Panel>) {
         if (
           shape.curved ||
           shape.points.length !== 4 ||
-          areaOf(shape.points) / hexArea > 0.12
+          areaOf(shape.points) / hexArea > 0.16
         )
           continue
         const pillar = sorted
@@ -745,7 +745,7 @@ function recover(panels: Map<number, Panel>) {
             ),
           }))
           .sort((a, b) => a.distance - b.distance)[0]
-        if (pillar && pillar.distance < 0.6)
+        if (pillar && pillar.distance < 0.66)
           laur(
             index,
             'custom.aoa_ruined_wall',
@@ -1214,7 +1214,7 @@ function recover(panels: Map<number, Panel>) {
         uniqueTiles.push(piece)
         continue
       }
-      const key = `${piece.virtualscapeName}:${piece.posX}:${piece.posY}`
+      const key = `${piece.virtualscapeName}:${piece.posX}:${piece.posY}:${piece.rotation}`
       const previous = seenVoidPieces.get(key)
       if (previous === undefined) {
         seenVoidPieces.set(key, uniqueTiles.length)

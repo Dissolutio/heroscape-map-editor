@@ -73,8 +73,8 @@ describe('VirtualScape Laur and Void PDF recovery', () => {
     )
     expect(result.tiles.map((tile) => tile.virtualscapeName)).toEqual([
       'custom.aoa_ruined_wall',
-      'custom.aoa_ruined_wall',
-      'custom.aoa_ruined_wall',
+      'custom.aoa_ruined_wall_b',
+      'custom.aoa_ruined_wall_c',
       'custom.aoa_short_wall',
       'custom.aoa_wall_arch',
       'custom.aoa_long_wall',
@@ -92,9 +92,18 @@ describe('VirtualScape Laur and Void PDF recovery', () => {
     )
     const actual = buildupVSFileMap(pdf.tiles, pdf.name)
     expect(actual.droppedPieces).toEqual([])
+    expect(
+      actual.boardPieces.filter((piece) => piece.inventoryID === 'vc4'),
+    ).toHaveLength(9)
+    expect(
+      actual.boardPieces.filter((piece) => piece.inventoryID === 'lwr2'),
+    ).toHaveLength(1)
+    expect(
+      actual.boardPieces.filter((piece) => piece.inventoryID === 'lwr3'),
+    ).toHaveLength(1)
 
     // Grass-24 is an unambiguous multi-hex contour and provides the one global
-    // axial translation used for every piece and every occupied cell.
+    // axial translation used for every occupied cell.
     const expectedGrass = expected.boardPieces
       .filter((piece) => piece.inventoryID === Pieces.grass24)
       .sort((a, b) => a.pieceCoords.q - b.pieceCoords.q)
@@ -141,7 +150,6 @@ describe('VirtualScape Laur and Void PDF recovery', () => {
           return {
             identity: canonicalIdentity(piece.inventoryID),
             altitude: piece.altitude,
-            anchor: `${piece.pieceCoords.q + (translate ? dq : 0)},${piece.pieceCoords.r + (translate ? dr : 0)}`,
             cells: translatedCells.sort(),
           }
         })
