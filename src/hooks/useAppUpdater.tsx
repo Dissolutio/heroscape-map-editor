@@ -1,7 +1,8 @@
 import { Button } from '@/components/ui/button'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check } from '@tauri-apps/plugin-updater'
-import { closeSnackbar, useSnackbar } from 'notistack'
+import { closeSnackbar } from 'notistack'
+import { useSnackbar } from '@/utils/snackbar'
 import { useEffect, useState } from 'react'
 import { isDesktop } from '../platform'
 

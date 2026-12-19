@@ -1,6 +1,6 @@
 import { isVCPieceID } from '../data/vcContent'
 import { produce } from 'immer'
-import { enqueueSnackbar } from 'notistack'
+import { enqueueSnackbar } from '@/utils/snackbar'
 import type { StateCreator } from 'zustand'
 import type { DragPreview } from '../data/dragMove'
 import {

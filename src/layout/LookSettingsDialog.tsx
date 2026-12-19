@@ -4,7 +4,7 @@ import { SelectField } from '@/components/ui/select'
 import { Slider } from '@/components/ui/slider'
 import { SimpleTooltip } from '@/components/ui/tooltip'
 import { useEffect } from 'react'
-import { useSnackbar } from 'notistack'
+import { useSnackbar } from '@/utils/snackbar'
 import {
   DEFAULT_LOOK_SETTINGS,
   LOOK_SETTING_RANGES,

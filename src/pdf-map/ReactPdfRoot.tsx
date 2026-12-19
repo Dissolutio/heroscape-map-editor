@@ -16,7 +16,7 @@ import {
   getCombinedInventory,
   reconcileLaurLegacyToStackableUsage,
 } from '../inventory/laurInventoryReconcile'
-import { useSnackbar } from 'notistack'
+import { useSnackbar } from '@/utils/snackbar'
 import useBoundStore from '../store/store'
 import { getObjectiveMarkerExportWarning } from '../data/objectiveMarkerExportWarning'
 import {

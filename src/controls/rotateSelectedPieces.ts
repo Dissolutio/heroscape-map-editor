@@ -1,4 +1,4 @@
-import { enqueueSnackbar } from 'notistack'
+import { enqueueSnackbar } from '@/utils/snackbar'
 import { getGroupRotationBlockedReason } from '../data/evaluateGroupRotation'
 import { piecesSoFar } from '../data/pieces'
 import {

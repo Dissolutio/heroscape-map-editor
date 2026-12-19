@@ -8,7 +8,8 @@
  * helpers/clickHandler.ts). The cases live in helpers/placementCases.ts.
  */
 import { closeSnackbar, enqueueSnackbar } from 'notistack'
-import type { ReactElement } from 'react'
+import { isValidElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { piecesSoFar } from '../data/pieces'
 import getPieceTemplateCoords from '../data/rotationTransforms'
@@ -111,11 +112,26 @@ function clickSnackbarAction(index: number, label: string) {
   if (!options || typeof options.action !== 'function') {
     throw new Error(`Expected ${label} snackbar action`)
   }
-  const action = options.action('test-snackbar') as ReactElement<{
+  const action = options.action('test-snackbar')
+  const isButton = (
+    element: unknown,
+  ): element is ReactElement<{
+    children?: string
     onClick?: (event: never) => void
-  }>
-  if (!action.props.onClick) throw new Error(`Expected ${label} button`)
-  action.props.onClick(undefined as never)
+  }> =>
+    isValidElement<{
+      children?: string
+      onClick?: (event: never) => void
+    }>(element) && element.props.children === label
+  let button = isButton(action) ? action : undefined
+  if (!button && isValidElement<{ children: ReactNode }>(action)) {
+    const children = Array.isArray(action.props.children)
+      ? action.props.children
+      : [action.props.children]
+    button = children.find(isButton)
+  }
+  if (!button?.props.onClick) throw new Error(`Expected ${label} button`)
+  button.props.onClick(undefined as never)
 }
 
 describe('click placement through the real handler', () => {

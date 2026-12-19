@@ -1,4 +1,4 @@
-import { enqueueSnackbar } from 'notistack'
+import { enqueueSnackbar } from '@/utils/snackbar'
 import { temporal } from 'zundo'
 import { create } from 'zustand'
 import { LS_KEYS } from '../local-storage/keys'

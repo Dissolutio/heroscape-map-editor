@@ -1,5 +1,5 @@
 import { type ChangeEvent, useCallback, useRef, useEffect } from 'react'
-import { type SnackbarAction, type SnackbarKey, useSnackbar } from 'notistack'
+import { useSnackbar } from '@/utils/snackbar'
 import { useLocation } from 'wouter'
 import { ROUTES } from '../ROUTES'
 import { buildupJsonFileMap, loadVirtualscapeFile } from '../data/buildupMap'
@@ -8,7 +8,6 @@ import type { MapFileState } from '../types'
 import { normalizeBoardPiecesWithDropped } from '../utils/map-utils'
 import { getMapFileLoader } from '../utils/mapFileLoader'
 import { warnAboutLoadedMap } from '../utils/warnAboutLoadedMap'
-import { Button } from '@/components/ui/button'
 
 export const uploadElementID = 'upload'
 export const jsonUploadElementID = 'jsonupload'
@@ -18,23 +17,8 @@ export const pdfUploadElementID = 'pdfupload'
 export const LoadFileHiddenInputs = () => {
   const loadMap = useBoundStore((state) => state.loadMap)
   const [, navigate] = useLocation()
-  const { enqueueSnackbar, closeSnackbar } = useSnackbar()
+  const { enqueueSnackbar } = useSnackbar()
   const pdfImport = useRef(0)
-  const closeSnackbarIDAction: SnackbarAction = useCallback(
-    (snackbarId: SnackbarKey) => (
-      <>
-        <Button
-          variant="plain"
-          onClick={() => {
-            closeSnackbar(snackbarId)
-          }}
-        >
-          Dismiss
-        </Button>
-      </>
-    ),
-    [closeSnackbar],
-  )
   const loadFile = useCallback(
     async (file: File) => {
       const loader = getMapFileLoader([file])
@@ -78,7 +62,6 @@ export const LoadFileHiddenInputs = () => {
             enqueueSnackbar({
               message: `Review the recovered PDF map. ${details}`,
               variant: 'warning',
-              action: closeSnackbarIDAction,
             })
           }
           navigate(ROUTES.heroscapeHome)
@@ -87,7 +70,6 @@ export const LoadFileHiddenInputs = () => {
           enqueueSnackbar({
             message: `Could not load PDF map. ${error instanceof Error ? error.message : String(error)}`,
             variant: 'error',
-            action: closeSnackbarIDAction,
           })
         }
         return
@@ -125,25 +107,12 @@ export const LoadFileHiddenInputs = () => {
         const importResult = await loadVirtualscapeFile(file)
         if (!importResult.ok) {
           const { virtualscapeMap: vsMap } = importResult
-          const action: SnackbarAction = (snackbarId) => (
-            <>
-              <Button
-                type="button"
-                onClick={() => {
-                  closeSnackbar(snackbarId)
-                }}
-              >
-                Dismiss
-              </Button>
-            </>
-          )
 
           enqueueSnackbar({
             message: `Sorry, this virtualscape map file is versioned ${vsMap.version}, and cannot be loaded into Hexoscape. You can try loading the map into the latest version of Virtualscape, and re-exporting it (which will update the file format)`,
             variant: 'error',
             autoHideDuration: null,
             hideIconVariant: true,
-            action,
           })
           return
         }
@@ -163,12 +132,11 @@ export const LoadFileHiddenInputs = () => {
         enqueueSnackbar({
           message: `Error loading ${loader === 'virtualscape' ? 'virtualscape' : 'json'} map: ${errorMessage}`,
           variant: 'error',
-          action: closeSnackbarIDAction,
         })
         console.error(error)
       }
     },
-    [closeSnackbar, closeSnackbarIDAction, enqueueSnackbar, loadMap, navigate],
+    [enqueueSnackbar, loadMap, navigate],
   )
 
   const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {

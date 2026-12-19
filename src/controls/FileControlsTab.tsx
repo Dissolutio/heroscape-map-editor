@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { Collapse } from '@/components/ui/misc'
 import { useClickAway } from '../hooks/useClickAway'
-import { type SnackbarAction, type SnackbarKey, useSnackbar } from 'notistack'
+import { useSnackbar } from '@/utils/snackbar'
 import React from 'react'
 import { FaDiscord, FaSlack } from 'react-icons/fa'
 import { FcAddImage, FcDownload, FcLink, FcUpload } from 'react-icons/fc'
@@ -49,7 +49,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
   const openCropMapPortraitDialog = useBoundStore(
     (state) => state.openCropMapPortraitDialog,
   )
-  const { enqueueSnackbar, closeSnackbar } = useSnackbar()
+  const { enqueueSnackbar } = useSnackbar()
   const warnAboutMarkerOverlaps = (format: 'PDF' | 'SVG') => {
     const warning = getObjectiveMarkerExportWarning(
       hexMap.objectiveMarkers ?? [],
@@ -325,11 +325,6 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
         : labels.length === 2
           ? `${labels[0]} and ${labels[1]}`
           : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`
-    const action: SnackbarAction = (snackbarId: SnackbarKey) => (
-      <Button variant="plain" onClick={() => closeSnackbar(snackbarId)}>
-        Dismiss
-      </Button>
-    )
     enqueueSnackbar({
       message: [
         `Your map was too big for a link, so this link leaves out ${omitted}.`,
@@ -337,27 +332,13 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       ].join(' '),
       variant: 'warning',
       persist: true,
-      action,
     })
   }
   const handleShareError = (err: unknown) => {
     console.log('Attempted clipboard write, failed:', err)
-    const action: SnackbarAction = (snackbarId: SnackbarKey) => (
-      <>
-        <Button
-          variant="plain"
-          onClick={() => {
-            closeSnackbar(snackbarId)
-          }}
-        >
-          Dismiss
-        </Button>
-      </>
-    )
     enqueueSnackbar({
       message: 'Failed to copy to clipboard',
       variant: 'error',
-      action: action,
     })
   }
   const onClickCopy = async () => {

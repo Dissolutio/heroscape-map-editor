@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button'
-import { enqueueSnackbar } from 'notistack'
+import { enqueueSnackbar } from '@/utils/snackbar'
 import useBoundStore from '../store/store'
 import { HotkeyText } from './HotKeyText'
 import { useHotkeyConfig } from './useHotkeyConfig'

@@ -1,4 +1,4 @@
-import { enqueueSnackbar } from 'notistack'
+import { enqueueSnackbar } from '@/utils/snackbar'
 import type { StoreApi } from 'zustand/vanilla'
 import type { AppState } from '../store/store'
 import type { BoardPiece, HexMap, MapFileState } from '../types'

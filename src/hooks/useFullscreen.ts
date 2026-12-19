@@ -1,5 +1,5 @@
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { useSnackbar } from 'notistack'
+import { useSnackbar } from '@/utils/snackbar'
 import { useCallback, useEffect, useState } from 'react'
 import { isDesktop } from '../platform'
 

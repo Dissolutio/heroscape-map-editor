@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useSnackbar } from 'notistack'
+import { useSnackbar } from '@/utils/snackbar'
 import { useEffect, useRef, useState } from 'react'
 import { Vector3 } from 'three'
 import { buildupJsonFileMap } from '../data/buildupMap'

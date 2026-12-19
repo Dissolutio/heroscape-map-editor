@@ -60,6 +60,7 @@ describe('graphics tier store state', () => {
       expect.objectContaining({
         message: 'Could not load terrain textures: offline',
         variant: 'error',
+        persist: true,
       }),
     )
   })

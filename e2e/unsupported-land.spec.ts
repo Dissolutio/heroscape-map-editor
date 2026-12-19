@@ -82,6 +82,11 @@ test('loading a floating tile explains it and selects it from the menu', async (
   )
   await expect(message).toHaveCount(1)
   await expect(message).toBeVisible()
+  const warning = page.getByRole('alert').filter({
+    hasText: "1 piece isn't held up. It's marked in amber.",
+  })
+  await warning.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(warning).toBeHidden()
 
   const floating = await findPieceUid(page, { inventoryID: 'g1', q: 2, r: 2 })
   await clickPiece(page, floating)
@@ -112,5 +117,5 @@ test('loading a floating tile explains it and selects it from the menu', async (
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([floating])
-  await expect(message).toHaveCount(1)
+  await expect(message).toBeHidden()
 })
