@@ -21,6 +21,7 @@ describe('persistent snackbar policy', () => {
     expect(options).toMatchObject({
       message: 'Dropped pieces',
       persist: true,
+      anchorOrigin: { horizontal: 'left', vertical: 'bottom' },
     })
 
     const dismissAction = options.action('warning-id')

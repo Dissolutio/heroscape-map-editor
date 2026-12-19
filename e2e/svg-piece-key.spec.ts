@@ -533,6 +533,16 @@ test('renders issue 353 key evidence for fluids, glyphs, and the hive', async ({
   await page.setViewportSize({ width: 1400, height: 1100 })
   await page.goto(issue353PieceKeyURL)
   await waitForAppReady(page)
+  const loadWarnings = [
+    '1 piece was too far from the map and was left out.',
+    "10 pieces aren't held up. They're marked in amber.",
+  ]
+  for (const warningText of loadWarnings) {
+    const warning = page.getByRole('alert').filter({ hasText: warningText })
+    await expect(warning).toBeVisible()
+    await warning.getByRole('button', { name: 'Dismiss' }).click()
+    await expect(warning).toBeHidden()
+  }
   await page.locator('#simple-tab-3').click()
   await page
     .getByRole('button', { name: 'View pdf build instructions' })

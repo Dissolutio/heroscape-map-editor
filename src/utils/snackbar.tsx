@@ -30,6 +30,7 @@ const withPersistenceAndDismissal = (
 
   return {
     ...options,
+    anchorOrigin: { horizontal: 'left', vertical: 'bottom' },
     persist: true,
     action: (snackbarId: SnackbarKey) => (
       <>
