@@ -9,6 +9,7 @@ import {
   getShadowMapSize,
   MIDDAY_LIGHTING,
 } from '../data/lightingPresets'
+import { getAmbientIntensity } from '../data/lookSettings'
 import { invalidateShadowMap } from './shadowInvalidation'
 
 export default function Lights() {
@@ -18,9 +19,25 @@ export default function Lights() {
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
 
-  return isLightsAndShadowsRender ? (
-    <DirectionalSunLight boardHexes={boardHexes} boardPieces={boardPieces} />
-  ) : null
+  const lookSettings = useBoundStore((s) => s.lookSettings)
+
+  if (isLightsAndShadowsRender) {
+    return (
+      <DirectionalSunLight boardHexes={boardHexes} boardPieces={boardPieces} />
+    )
+  }
+  // Lights off: most pieces switch to matcap and ignore lights, but some
+  // standard materials don't, so keep the flat fill they had before step 1.
+  return (
+    <>
+      <ambientLight intensity={getAmbientIntensity(lookSettings, false)} />
+      <hemisphereLight
+        color="#ffffbb"
+        groundColor="#080820"
+        intensity={lookSettings.hemisphereIntensity}
+      />
+    </>
+  )
 }
 
 function DirectionalSunLight({
