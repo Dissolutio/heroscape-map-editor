@@ -54,6 +54,12 @@ The full list is `TODO.md` (one bullet per item).
 - Don't send personal data (including the owner's email) to any external
   service.
 
+#### Documentation
+
+- When a PR adds, moves, or deletes a feature entry point, Context Provider,
+  Zustand store, or `#[tauri::command]`, update the corresponding section in
+  `ATLAS.md` before opening the PR.
+
 ### Decisions
 
 - Unknown pieces on load: drop and warn. They never enter the app and never

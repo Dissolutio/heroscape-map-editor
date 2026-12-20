@@ -1,0 +1,56 @@
+# Architecture Atlas
+
+Feature-oriented map of the main runtime entry points. Tests, generated output,
+and dependencies are intentionally omitted.
+
+## App Shell & Providers
+
+- **Setup / Providers:** `index.html` loads [`src/main.jsx`](./src/main.jsx), which mounts `App` in `StrictMode` with Sentry error handlers.
+- **Setup / Providers:** [`src/App.tsx`](./src/App.tsx) wraps routes in `Sentry.ErrorBoundary`, `EventProvider`, `TooltipProvider`, and `SnackbarProvider`.
+- **Core Entry Points:** [`src/layout/HomePage.tsx`](./src/layout/HomePage.tsx) composes the editor shell; [`src/ROUTES.ts`](./src/ROUTES.ts) defines the Wouter routes.
+- **Core Entry Points:** [`src/hooks/useEvent.tsx`](./src/hooks/useEvent.tsx) provides the app event context; [`src/controls/useControlWidth.tsx`](./src/controls/useControlWidth.tsx) provides responsive control sizing.
+- **Key Call Sites:** `HomePage` mounts dialogs, header, control tabs, and the active 3D / SVG / PDF view; [`src/layout/ControlTabs.tsx`](./src/layout/ControlTabs.tsx) connects Build, File, Edit, and View panels.
+
+## 3D Scene & R3F Rendering
+
+- **Setup / Providers:** [`src/world/World.tsx`](./src/world/World.tsx) owns the R3F `Canvas`, scene lighting, camera, drag context, and scene-level overlays.
+- **Core Entry Points:** [`src/world/MapDisplay3D.tsx`](./src/world/MapDisplay3D.tsx) renders board pieces, hexes, previews, and selection/placement interactions.
+- **Core Entry Points:** [`src/world/MapBoardPiece3D.tsx`](./src/world/MapBoardPiece3D.tsx), [`src/world/maphex/MapHex3D.tsx`](./src/world/maphex/MapHex3D.tsx), and [`src/world/models/`](./src/world/models/) implement placed-piece, hex, and model rendering.
+- **Core Entry Points:** [`src/world/drag/DragContext.tsx`](./src/world/drag/DragContext.tsx) and [`src/world/drag/dragController.ts`](./src/world/drag/dragController.ts) own drag state and operations.
+- **Key Call Sites:** `HomePage` lazy-loads `World`; `World` composes `MapDisplay3D` and camera controls; map clicks use `createMapClickHandler` from [`src/world/mapDisplayClickHandler.tsx`](./src/world/mapDisplayClickHandler.tsx).
+
+## Map State & Stores
+
+- **Setup / Providers:** [`src/store/store.ts`](./src/store/store.ts) creates the shared Zustand `useBoundStore`, combines slices, adds Zundo temporal history, and starts map autosave.
+- **Core Entry Points:** [`src/store/map-slice.ts`](./src/store/map-slice.ts) owns map mutations such as `paintTile`, `unpaintTile`, `movePieces`, and `loadMap`; `boardPieces` are expanded into derived `boardHexes`.
+- **Core Entry Points:** [`src/store/ui-slice.ts`](./src/store/ui-slice.ts) owns pen mode, selection, dialogs, display mode, graphics tier, and look settings.
+- **Core Entry Points:** [`src/store/action-log-slice.ts`](./src/store/action-log-slice.ts) and [`src/store/action-log.ts`](./src/store/action-log.ts) manage the action history separate from undo/redo.
+- **Key Call Sites:** [`src/world/MapDisplay3D.tsx`](./src/world/MapDisplay3D.tsx) reads map and interaction state; controls in [`src/controls/`](./src/controls/) invoke store actions.
+- **Key Call Sites:** [`src/utils/undoWithSelectionRestore.ts`](./src/utils/undoWithSelectionRestore.ts) coordinates undo/redo with selection restoration; [`src/controls/useApplyHotkeys.tsx`](./src/controls/useApplyHotkeys.tsx) wires keyboard actions.
+
+## UI Feedback, Dialogs & Settings
+
+- **Setup / Providers:** `SnackbarProvider` and `TooltipProvider` are mounted in `App`; `HomePage` mounts app dialogs and `ControlsWidthContextProvider`.
+- **Core Entry Points:** [`src/layout/dialogNames.ts`](./src/layout/dialogNames.ts) names store-controlled dialogs; dialog components live in [`src/layout/`](./src/layout/).
+- **Core Entry Points:** [`src/layout/FeedbackDialog.tsx`](./src/layout/FeedbackDialog.tsx), [`src/layout/CrashFallback.tsx`](./src/layout/CrashFallback.tsx), and [`src/world/ActionLog.tsx`](./src/world/ActionLog.tsx) implement feedback, crash recovery UI, and the in-scene action log.
+- **Key Call Sites:** [`src/layout/HeaderNav.tsx`](./src/layout/HeaderNav.tsx) opens feedback and view controls; [`src/layout/LoadFileHiddenInputs.tsx`](./src/layout/LoadFileHiddenInputs.tsx) reports import outcomes through snackbars.
+- **Key Call Sites:** [`src/controls/ViewControlsTab.tsx`](./src/controls/ViewControlsTab.tsx) opens look settings and toggles display preferences; [`src/layout/LookSettingsDialog.tsx`](./src/layout/LookSettingsDialog.tsx) edits the settings.
+
+## File Import, Export & Persistence
+
+- **Setup / Providers:** `HomePage` mounts `LoadFileHiddenInputs`; `store.ts` calls `createMapAutosave` to persist map changes.
+- **Core Entry Points:** [`src/hooks/useAutoLoadMapFile.tsx`](./src/hooks/useAutoLoadMapFile.tsx) restores the URL/local/default map; [`src/local-storage/mapAutosave.ts`](./src/local-storage/mapAutosave.ts) and [`src/local-storage/mapStorage.ts`](./src/local-storage/mapStorage.ts) persist map data and portraits.
+- **Core Entry Points:** [`src/data/buildupMap.ts`](./src/data/buildupMap.ts) rebuilds JSON and Virtualscape maps; [`src/data/readVirtualscapeMapFile.ts`](./src/data/readVirtualscapeMapFile.ts) parses `.hsc` files; [`src/pdf-import/loadVirtualscapePdf.ts`](./src/pdf-import/loadVirtualscapePdf.ts) handles PDF map import.
+- **Core Entry Points:** [`src/data/jsonCrush.ts`](./src/data/jsonCrush.ts) and [`src/data/shareUrl.ts`](./src/data/shareUrl.ts) encode share links; [`src/data/writeVirtualscapeMapFile.ts`](./src/data/writeVirtualscapeMapFile.ts) writes `.hsc` exports.
+- **Core Entry Points:** [`src/svg-map/SvgMapDisplay.tsx`](./src/svg-map/SvgMapDisplay.tsx) renders 2D maps; [`src/pdf-map/ReactPdfRoot.tsx`](./src/pdf-map/ReactPdfRoot.tsx) renders PDF instructions.
+- **Key Call Sites:** [`src/layout/LoadFileHiddenInputs.tsx`](./src/layout/LoadFileHiddenInputs.tsx) handles `.json`, `.gz`, `.hsc`, `.pdf`, and drag/drop imports; [`src/layout/LoadMapButtons.tsx`](./src/layout/LoadMapButtons.tsx) triggers file selection.
+- **Key Call Sites:** [`src/controls/FileControlsTab.tsx`](./src/controls/FileControlsTab.tsx) triggers downloads, SVG exports, and sharing; [`src/layout/DownloadMapFileButtons.tsx`](./src/layout/DownloadMapFileButtons.tsx) writes JSON/GZip/Virtualscape downloads.
+- **Key Call Sites:** [`src/layout/HeaderNav.tsx`](./src/layout/HeaderNav.tsx) toggles 2D/3D/PDF; `HomePage` selects `SvgMapDisplay`, `ReactPdfRoot`, or `World`.
+
+## Tauri Desktop & Rust IPC
+
+- **Setup / Providers:** [`src-tauri/src/main.rs`](./src-tauri/src/main.rs) enters [`src-tauri/src/lib.rs`](./src-tauri/src/lib.rs), which registers process/updater plugins and debug logging.
+- **Core Entry Points:** [`src-tauri/tauri.conf.json`](./src-tauri/tauri.conf.json) configures the native window and signed updater endpoint; [`src/platform.js`](./src/platform.js) detects desktop runtime.
+- **Core Entry Points:** No app-defined `#[tauri::command]` handlers or `generate_handler!` registration currently exist in `src-tauri/src`.
+- **Key Call Sites:** [`src/hooks/useAppUpdater.tsx`](./src/hooks/useAppUpdater.tsx) uses updater `check`, `downloadAndInstall`, and process `relaunch`; `HomePage` starts the update check.
+- **Key Call Sites:** [`src/hooks/useFullscreen.ts`](./src/hooks/useFullscreen.ts) uses `getCurrentWindow` for native fullscreen; [`src/layout/HeaderNav.tsx`](./src/layout/HeaderNav.tsx) exposes the toggle.
