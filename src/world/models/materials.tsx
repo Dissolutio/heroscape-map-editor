@@ -24,6 +24,23 @@ export function clearGlobalMaterialCache(): void {
   materialCache.clear()
 }
 
+export function getLightsAwareModelMaterial(
+  sourceMaterial: THREE.MeshStandardMaterial,
+  isLightsAndShadowsRender: boolean,
+  isHighlighted = false,
+) {
+  if (isLightsAndShadowsRender) return sourceMaterial
+  return new THREE.MeshBasicMaterial({
+    map: sourceMaterial.map,
+    alphaMap: sourceMaterial.alphaMap,
+    color: isHighlighted ? 'yellow' : sourceMaterial.color,
+    side: sourceMaterial.side,
+    transparent: sourceMaterial.transparent,
+    opacity: sourceMaterial.opacity,
+    alphaTest: sourceMaterial.alphaTest,
+  })
+}
+
 function getCallbackId(callback?: BeforeCompileHandler): number {
   if (!callback) {
     return 0

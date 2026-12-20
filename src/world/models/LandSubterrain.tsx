@@ -95,7 +95,7 @@ export default function LandSubterrain({
     // not high quality render below
     if (isFluidOverride || isFluidTerrainHex(terrain)) {
       return (
-        <meshLambertMaterial
+        <meshBasicMaterial
           color={color}
           transparent
           // opacity={FLUID_CAP_OPACITY}
