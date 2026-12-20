@@ -9,6 +9,7 @@ import {
   HANGS_INTO_TABLE_MESSAGE,
 } from '../data/hexGrid/pieceCells'
 import { piecesSoFar } from '../data/pieces'
+import { canShiftPieces } from '../data/shiftAllPieces'
 import { getUnsupportedReasonText } from '../data/supportReasonText'
 import { rotateGroupAroundPivot } from '../data/rotateGroup'
 import {
@@ -165,6 +166,7 @@ function PieceStatusIndicators({
 
 function PieceTransformControls({
   selectedPieceIDs,
+  disabledMoveDirections,
   canMoveDown,
   allHalfLevelFluid,
   onZoom,
@@ -177,6 +179,7 @@ function PieceTransformControls({
   onClearPreview,
 }: {
   selectedPieceIDs: string[]
+  disabledMoveDirections: number[]
   canMoveDown: boolean
   allHalfLevelFluid: boolean
   onZoom: () => void
@@ -242,6 +245,7 @@ function PieceTransformControls({
         onMove={onMove}
         onPreviewMove={onPreviewMove}
         onClearPreview={onClearPreview}
+        disabledDirections={disabledMoveDirections}
       />
       <ButtonGroup
         aria-label={
@@ -323,6 +327,12 @@ export function SelectedPieceControls({
   const selectedBoardPieces = boardPieces.filter((bp) =>
     selectedPieceIDs.includes(bp.uid),
   )
+  const disabledMoveDirections = Object.keys(HEX_DIRECTIONS)
+    .map(Number)
+    .filter(
+      (direction) =>
+        !canShiftPieces(direction, selectedBoardPieces, boardHexes),
+    )
   const groupRotationPivot = resolveRotationPivot(
     selectedPieceIDs,
     boardPieces,
@@ -458,6 +468,10 @@ export function SelectedPieceControls({
 
   // --- Preview helpers ---
   const previewMove = (direction: number) => {
+    if (!canShiftPieces(direction, selectedBoardPieces, boardHexes)) {
+      setPiecePreviews(null)
+      return
+    }
     setPiecePreviews(
       selectedBoardPieces.map((bp) => ({
         ...bp,
@@ -517,6 +531,7 @@ export function SelectedPieceControls({
 
   // --- Action handlers ---
   const moveSelectedPiece = (direction: number) => {
+    if (!canShiftPieces(direction, selectedBoardPieces, boardHexes)) return
     setPiecePreviews(null)
     // one store update: one undo step, and the pieces move as a group
     movePieces({
@@ -529,6 +544,10 @@ export function SelectedPieceControls({
       ...bp,
       pieceCoords: hexUtilsAdd(bp.pieceCoords, HEX_DIRECTIONS[direction]),
     }))
+    if (!canShiftPieces(direction, movedPieces, boardHexes)) {
+      setPiecePreviews(null)
+      return
+    }
     setPiecePreviews(
       movedPieces.map((bp) => ({
         ...bp,
@@ -620,6 +639,7 @@ export function SelectedPieceControls({
       )}
       <PieceTransformControls
         selectedPieceIDs={selectedPieceIDs}
+        disabledMoveDirections={disabledMoveDirections}
         canMoveDown={selectedBoardPieces.some((bp) => bp.altitude > 0)}
         allHalfLevelFluid={allHalfLevelFluid}
         onZoom={handleZoomToSelected}
