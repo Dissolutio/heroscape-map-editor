@@ -39,6 +39,11 @@ saved custom values after reload, and resetting to Midday.
 
 `lights-off-models.spec.ts` samples the forest tree, road wall, ruin, and
 glacier from the canvas at Low and High, with lights both off and on.
+`lighting-materials.spec.ts` samples land and water caps plus a Superfrog palm,
+castle wall, and other model surfaces at Low and High under Midday and Evening.
+It checks selected-model highlight stability, shadow-rig toggle state,
+glyph/start-zone pixels, and distinct unlit objective-marker colors. Medium is
+not included in this pixel sweep.
 
 ## Running
 

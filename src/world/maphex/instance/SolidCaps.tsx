@@ -14,6 +14,8 @@ import {
   pressPieceForDrag,
   reportDragTargetHex,
 } from '../../drag/dragController'
+import { applyUnlitInstanceHighlight } from '../../models/instanceHighlightShader'
+import { LIT_STANDARD_MATERIAL_DEFAULTS } from '../../models/materials'
 import { terrainCapColors } from '../hexColors'
 import type {
   BoardHexPieceProps,
@@ -56,7 +58,14 @@ const SolidCaps = ({ boardHexArr, onPointerUp }: DreiCapProps) => {
       receiveShadow={isLightsAndShadowsRender}
       castShadow={isLightsAndShadowsRender}
     >
-      <meshMatcapMaterial />
+      {isLightsAndShadowsRender ? (
+        <meshStandardMaterial
+          {...LIT_STANDARD_MATERIAL_DEFAULTS}
+          onBeforeCompile={applyUnlitInstanceHighlight}
+        />
+      ) : (
+        <meshMatcapMaterial onBeforeCompile={applyUnlitInstanceHighlight} />
+      )}
       {boardHexArr.map((hex, i) => (
         <SolidCapInstance
           key={hex.id}

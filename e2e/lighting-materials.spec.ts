@@ -1,0 +1,367 @@
+import type { Page } from '@playwright/test'
+import { PNG } from 'pngjs'
+import {
+  clickPiece,
+  expect,
+  findPieceUid,
+  mapUrl,
+  OBJECTIVE_MARKERS_FIXTURE_HEX_MAP,
+  OBJECTIVE_MARKERS_FIXTURE_PIECE_IDS,
+  pickFromMenu,
+  test,
+  waitForAppReady,
+} from './fixtures'
+
+const MIXED_LIGHTING_MAP_URL = mapUrl(OBJECTIVE_MARKERS_FIXTURE_HEX_MAP, [
+  ...OBJECTIVE_MARKERS_FIXTURE_PIECE_IDS,
+  '0~0~0~0~tr10',
+  '0~2~4~0~rw',
+  '0~3~0~0~rs2',
+  '0~0~4~0~og1',
+  '0~5~0~0~tp14',
+  '0~4~1~0~w1',
+  '0~0~5~0~cws',
+  '0~4~3~0~g1',
+  '0~3~3~0~g1',
+  '1~3~3~0~g0',
+  '0~3~4~0~z1',
+])
+
+const MODELS = [
+  { inventoryID: 'tr10', q: 0, r: 0, label: 'tree' },
+  { inventoryID: 'rw', q: 2, r: 4, label: 'road wall' },
+  { inventoryID: 'rs2', q: 3, r: 0, label: 'ruin' },
+  { inventoryID: 'og1', q: 0, r: 4, label: 'glacier' },
+  { inventoryID: 'tp14', q: 5, r: 0, label: 'Superfrog jungle palm' },
+  { inventoryID: 'cws', q: 0, r: 5, label: 'castle wall' },
+] as const
+const UNLIT_OVERLAYS = [
+  { inventoryID: 'g0', q: 3, r: 3, label: 'glyph' },
+  { inventoryID: 'z1', q: 3, r: 4, label: 'start zone' },
+] as const
+
+const CONFIGURATIONS = [
+  { tier: 'low', tierLabel: 'Low (classic look)', textures: false },
+  { tier: 'high', tierLabel: 'High (PBR textures)', textures: true },
+] as const
+
+function sampleLightness(image: PNG, x: number, y: number) {
+  const values: number[] = []
+  for (let dy = -2; dy <= 2; dy += 1) {
+    for (let dx = -2; dx <= 2; dx += 1) {
+      const offset =
+        (Math.round(y + dy) * image.width + Math.round(x + dx)) * 4
+      values.push(
+        image.data[offset] * 0.2126 +
+          image.data[offset + 1] * 0.7152 +
+          image.data[offset + 2] * 0.0722,
+      )
+    }
+  }
+  values.sort((left, right) => left - right)
+  return values[Math.floor(values.length / 2)]
+}
+
+function sampleColor(
+  image: PNG,
+  x: number,
+  y: number,
+): [number, number, number] {
+  const totals: [number, number, number] = [0, 0, 0]
+  for (let dy = -2; dy <= 2; dy += 1) {
+    for (let dx = -2; dx <= 2; dx += 1) {
+      const offset =
+        (Math.round(y + dy) * image.width + Math.round(x + dx)) * 4
+      totals[0] += image.data[offset]
+      totals[1] += image.data[offset + 1]
+      totals[2] += image.data[offset + 2]
+    }
+  }
+  return [totals[0] / 25, totals[1] / 25, totals[2] / 25]
+}
+
+async function sampleHex(
+  page: Page,
+  image: PNG,
+  canvas: { x: number; y: number },
+  hex: { q: number; r: number; altitude: number },
+) {
+  const point = await page.evaluate(
+    (target: typeof hex) => window.__TEST__?.screenPosOfHex(target) ?? null,
+    hex,
+  )
+  if (!point) throw new Error(`Hex ${JSON.stringify(hex)} is not on screen`)
+  return sampleLightness(image, canvas.x + point.x, canvas.y + point.y)
+}
+
+async function sampleMarker(
+  page: Page,
+  image: PNG,
+  canvas: { x: number; y: number },
+  uid: string,
+) {
+  const point = await page.evaluate(
+    (id: string) =>
+      window.__TEST__?.screenPosOfObjectiveMarker(id) ?? null,
+    uid,
+  )
+  if (!point) throw new Error(`Objective marker ${uid} is not on screen`)
+  const offsets = [
+    [9, 0],
+    [-9, 0],
+    [0, 9],
+    [0, -9],
+  ] as const
+  const values = offsets.map(([x, y]) =>
+    sampleLightness(image, canvas.x + point.x + x, canvas.y + point.y + y),
+  )
+  values.sort((left, right) => left - right)
+  return values[Math.floor(values.length / 2)]
+}
+
+test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', async ({
+  page,
+}) => {
+  test.setTimeout(300_000)
+  await page.goto(MIXED_LIGHTING_MAP_URL)
+  await waitForAppReady(page)
+  await page.locator('#simple-tab-3').click()
+
+  const graphics = page.getByTestId('graphics-tier-select')
+  const lights = page.getByRole('checkbox', {
+    name: 'Render Lights and Shadows',
+  })
+  const modelUIDs = await Promise.all(
+    MODELS.map((piece) => findPieceUid(page, piece)),
+  )
+  const landUID = await findPieceUid(page, {
+    inventoryID: 'g1',
+    q: 2,
+    r: 2,
+  })
+  const unlitOverlayUIDs = await Promise.all(
+    UNLIT_OVERLAYS.map((piece) => findPieceUid(page, piece)),
+  )
+  await clickPiece(page, modelUIDs[2])
+  const landPoint = await page.evaluate(
+    (uid: string) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+    landUID,
+  )
+  if (!landPoint) throw new Error('Selected land piece is not on screen')
+  await page.locator('canvas').first().click({
+    position: landPoint,
+    modifiers: ['Shift'],
+  })
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs ?? []),
+    )
+    .toContain(modelUIDs[2])
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs ?? []),
+    )
+    .toContain(landUID)
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__TEST__?.listRenderedObjectiveMarkerUIDs()),
+    )
+    .toEqual(['objective-ground', 'objective-stacked'])
+
+  for (const { tier, tierLabel, textures } of CONFIGURATIONS) {
+    await graphics.click()
+    await pickFromMenu(page, tierLabel)
+    if (textures) {
+      await expect(page.getByTestId('graphics-texture-status')).toHaveText(
+        'Textures ready',
+      )
+    }
+
+    for (const preset of ['Midday', 'Evening (west)'] as const) {
+      await page.getByRole('button', { name: '3D look...' }).click()
+      const dialog = page.getByRole('dialog', { name: '3D look settings' })
+      const presetPicker = dialog.getByRole('combobox', {
+        name: 'Lighting preset',
+      })
+      await presetPicker.click()
+      await page.getByRole('option', { name: preset }).click()
+      await page
+        .getByRole('button', { name: 'Close 3D look settings' })
+        .click()
+
+      const overlayColorsWithLights = new Map<
+        string,
+        [number, number, number]
+      >()
+      let highlightedModelColorWithLights: [number, number, number] | null =
+        null
+      let highlightedLandColorWithLights: [number, number, number] | null = null
+      for (const lightsOn of [true, false]) {
+        if ((await lights.isChecked()) !== lightsOn) {
+          if (lightsOn) await lights.check()
+          else await lights.uncheck()
+        }
+        await waitForAppReady(page)
+
+        const canvas = page.locator('canvas').first()
+        const bounds = await canvas.boundingBox()
+        if (!bounds) throw new Error('The WebGL canvas is not visible')
+        const shadowBounds = await canvas.getAttribute(
+          'data-shadow-camera-bounds',
+        )
+        expect(shadowBounds !== null, 'directional shadows follow the toggle')
+          .toBe(lightsOn)
+
+        const image = PNG.sync.read(await page.screenshot())
+        const capLightness = await sampleHex(page, image, bounds, {
+          q: 4,
+          r: 3,
+          altitude: 1,
+        })
+        expect(
+          capLightness,
+          `legacy/per-hex land cap should not be black at ${tier}, ${preset}, lights ${lightsOn ? 'on' : 'off'}`,
+        ).toBeGreaterThan(20)
+        const waterLightness = await sampleHex(page, image, bounds, {
+          q: 4,
+          r: 1,
+          altitude: 1,
+        })
+        expect(
+          waterLightness,
+          `water cap should remain visible at ${tier}, ${preset}, lights ${lightsOn ? 'on' : 'off'}`,
+        ).toBeGreaterThan(12)
+
+        for (const [index, piece] of MODELS.entries()) {
+          const point = await page.evaluate(
+            (uid: string) =>
+              window.__TEST__?.screenPosOfPiece(uid) ?? null,
+            modelUIDs[index],
+          )
+          if (!point) throw new Error(`${piece.label} is not on screen`)
+          expect(
+            sampleLightness(image, bounds.x + point.x, bounds.y + point.y),
+            `${piece.label} should not be black at ${tier}, ${preset}, lights ${lightsOn ? 'on' : 'off'}`,
+          ).toBeGreaterThan(12)
+          if (piece.label === 'ruin') {
+            const highlightColor = sampleColor(
+              image,
+              bounds.x + point.x,
+              bounds.y + point.y,
+            )
+            if (lightsOn) {
+              highlightedModelColorWithLights = highlightColor
+            } else {
+              if (!highlightedModelColorWithLights) {
+                throw new Error('Missing lit model-highlight pixel sample')
+              }
+              const largestChannelDelta = Math.max(
+                ...highlightColor.map((channel, channelIndex) =>
+                  Math.abs(
+                    channel -
+                      highlightedModelColorWithLights![channelIndex],
+                  ),
+                ),
+              )
+              expect(
+                largestChannelDelta,
+                'selected model highlight stays unlit when scene lights toggle',
+              ).toBeLessThan(8)
+            }
+          }
+        }
+
+        const selectedLandPoint = await page.evaluate(
+          (uid: string) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+          landUID,
+        )
+        if (!selectedLandPoint) {
+          throw new Error('Selected land piece is not on screen')
+        }
+        const selectedLandColor = sampleColor(
+          image,
+          bounds.x + selectedLandPoint.x,
+          bounds.y + selectedLandPoint.y,
+        )
+        if (lightsOn) {
+          highlightedLandColorWithLights = selectedLandColor
+        } else {
+          if (!highlightedLandColorWithLights) {
+            throw new Error('Missing lit land-highlight pixel sample')
+          }
+          const largestChannelDelta = Math.max(
+            ...selectedLandColor.map((channel, channelIndex) =>
+              Math.abs(
+                channel - highlightedLandColorWithLights![channelIndex],
+              ),
+            ),
+          )
+          expect(
+            largestChannelDelta,
+            'selected land highlight stays unlit when scene lights toggle',
+          ).toBeLessThan(8)
+        }
+
+        for (const [index, piece] of UNLIT_OVERLAYS.entries()) {
+          const point = await page.evaluate(
+            (uid: string) =>
+              window.__TEST__?.screenPosOfPiece(uid) ?? null,
+            unlitOverlayUIDs[index],
+          )
+          if (!point) throw new Error(`${piece.label} is not on screen`)
+          const color = sampleColor(
+            image,
+            bounds.x + point.x,
+            bounds.y + point.y,
+          )
+          expect(
+            sampleLightness(image, bounds.x + point.x, bounds.y + point.y),
+            `${piece.label} overlay should remain visible`,
+          ).toBeGreaterThan(12)
+          if (lightsOn) {
+            overlayColorsWithLights.set(piece.label, color)
+          } else {
+            const litColor = overlayColorsWithLights.get(piece.label)
+            if (!litColor) {
+              throw new Error(`Missing lit ${piece.label} pixel sample`)
+            }
+            const largestChannelDelta = Math.max(
+              ...color.map((channel, channelIndex) =>
+                Math.abs(channel - litColor[channelIndex]),
+              ),
+            )
+            expect(
+              largestChannelDelta,
+              `${piece.label} remains unlit when the scene lights are toggled`,
+            ).toBeLessThan(8)
+          }
+        }
+
+        const blackMarker = await sampleMarker(
+          page,
+          image,
+          bounds,
+          'objective-ground',
+        )
+        const whiteMarker = await sampleMarker(
+          page,
+          image,
+          bounds,
+          'objective-stacked',
+        )
+        expect(
+          blackMarker,
+          'the Basic-material black marker overlay stays dark',
+        ).toBeLessThan(80)
+        expect(
+          whiteMarker,
+          'the Basic-material white marker overlay stays bright',
+        ).toBeGreaterThan(150)
+        expect(
+          whiteMarker - blackMarker,
+          'overlay colors remain distinct independently of the light rig',
+        ).toBeGreaterThan(100)
+      }
+    }
+  }
+})

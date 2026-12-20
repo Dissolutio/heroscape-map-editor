@@ -2,9 +2,9 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { piecesSoFar } from '../../data/pieces'
 import usePieceHoverState from '../../hooks/usePieceHoverState'
 import useBoundStore from '../../store/store'
-import { HexTerrain, Pieces } from '../../types'
+import { HexTerrain } from '../../types'
 import { hexTerrainColor } from '../maphex/hexColors'
-import { basicModelMaterial } from './materials'
+import { unlitModelMaterial } from './materials'
 import { useDisposableGLTF } from './useDisposableGLTF'
 
 export function GlyphModel({
@@ -53,15 +53,14 @@ export function GlyphModel({
         receiveShadow={isLightsAndShadowsRender}
         castShadow={isLightsAndShadowsRender}
         geometry={nodes.Glyph.geometry}
-        material={basicModelMaterial(color, isLightsAndShadowsRender)}
+        material={unlitModelMaterial(color)}
       />
       <mesh
         receiveShadow={isLightsAndShadowsRender}
         castShadow={isLightsAndShadowsRender}
         geometry={nodes.GlyphValkyrieLogo.geometry}
-        material={basicModelMaterial(
+        material={unlitModelMaterial(
           isNamedGlyph ? color : 'white',
-          isLightsAndShadowsRender,
         )}
       />
     </group>
@@ -87,13 +86,13 @@ export function GlyphModelPreview({ inventoryID }: { inventoryID: string }) {
         receiveShadow={isLightsAndShadowsRender}
         castShadow={isLightsAndShadowsRender}
         geometry={nodes.Glyph.geometry}
-        material={basicModelMaterial(color, isLightsAndShadowsRender)}
+        material={unlitModelMaterial(color)}
       />
       <mesh
         receiveShadow={isLightsAndShadowsRender}
         castShadow={isLightsAndShadowsRender}
         geometry={nodes.GlyphValkyrieLogo.geometry}
-        material={basicModelMaterial('white', isLightsAndShadowsRender)}
+        material={unlitModelMaterial('white')}
       />
     </group>
   )

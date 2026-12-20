@@ -12,7 +12,6 @@ import { isFluidTerrainHex } from '../utils/board-utils'
 import {
   HEXGRID_HEX_HEIGHT,
   HEXGRID_HEXCAP_FLUID_SCALE,
-  PIECE_PREVIEW_OPACITY,
 } from '../utils/constants'
 import { getBoardHex3DCoords } from '../utils/map-utils'
 import { hexTerrainColor } from './maphex/hexColors'
@@ -30,6 +29,7 @@ import {
   Subterrain24,
 } from './models/LandSubterrain'
 import { getLandPieceGhostAltitudeIncrement } from './landPieceGhostSupport'
+import { getLandPieceGhostMaterialConfig } from './landPieceGhostMaterial'
 import { getSubterrainSize } from './models/LandSubterrainInstanced'
 import ModelLoader from './models/ModelLoader'
 
@@ -58,9 +58,6 @@ export function LandPieceGhost({
   isRaycastable?: boolean
 }) {
   const groupRef = useRef<Group>(null)
-  const isLightsAndShadowsRender = useBoundStore(
-    (s) => s.isLightsAndShadowsRender,
-  )
   const genericSideColor = useBoundStore((s) =>
     piece.terrain === HexTerrain.generic
       ? s.genericSolidSideColor
@@ -87,30 +84,12 @@ export function LandPieceGhost({
       : hexTerrainColor?.[piece.terrain as keyof typeof hexTerrainColor])
 
   const landSubterrainMaterial = () => {
-    if (isLightsAndShadowsRender) {
-      return (
-        <meshStandardMaterial
-          color={subterrainColor}
-          transparent
-          opacity={PIECE_PREVIEW_OPACITY}
-        />
-      )
-    }
-    // not high quality render below
-    if (isFluidPiece) {
-      return (
-        <meshLambertMaterial
-          color={subterrainColor}
-          transparent
-          opacity={PIECE_PREVIEW_OPACITY}
-        />
-      )
-    }
+    const config = getLandPieceGhostMaterialConfig(subterrainColor)
     return (
-      <meshMatcapMaterial
-        color={subterrainColor}
-        transparent
-        opacity={PIECE_PREVIEW_OPACITY}
+      <meshBasicMaterial
+        color={config.color}
+        transparent={config.transparent}
+        opacity={config.opacity}
       />
     )
   }
