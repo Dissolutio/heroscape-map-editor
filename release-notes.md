@@ -1,11 +1,11 @@
 Dec-XX-2026
 TLDR: Import VirtualScape PDFs. Pieces with nothing holding them up are flagged. Glyphs, markers and start zones follow the land. superfrog's jungle models. A new look for the menus and dialogs. A Feedback button.
 
-- **Import VirtualScape PDFs**: File tab: Load map from PDF, or drag and drop a PDF onto Hexoscape. Turns VirtualScape build instructions (old and new versions -- not with capped pieces markings, though) back into a map: land, fluids, trees, glaciers, ruins, castles, ships, Laur, void, glyphs and start zones. Anything the PDF can't show is noted in the map notes for you to check.
-- **Unsupported pieces**: Land, fluid, ladders, rope ladders, battlements and road walls with nothing holding them up show amber, with the reason on the selected piece. Right-click: Select unsupported. The Pieces Grid has a column for it, and loading a map says how many there are.
+- **Import VirtualScape PDFs**: File tab: Load map from PDF, or drag and drop a PDF onto Hexoscape (just like .json and .hsc files). Turns VirtualScape build instructions (old and new versions -- not with capped pieces markings, though) back into a map: land, fluids, trees, glaciers, ruins, castles, ships, Laur, void, glyphs and start zones. Anything the PDF can't show is noted in the map notes for you to check. There are definitely mistakes, but if you share problem pdf's we can improve it!
+- **Unsupported pieces**: Land, fluid, ladders, rope ladders, battlements and road walls with nothing holding them up show the amber "x", with the reason on the selected piece. Right-click: Select unsupported. The Pieces Grid has a column for it, and loading a map says how many there are.
 - **Glyphs, markers and start zones follow the land**: Build over one and it moves up on top; delete the land under it and it drops down. A setting turns this off.
 - **Jungle**: superfrog's jungle models for every Laur and Ticalla palm and underbrush. Laur jungle pieces block land the way the real pieces do.
-- **Height Rings**: Some lines were showing on pieces from pieces above, even on lower viewing levels
+- **Height Rings**: These lines marked the line between levels, and were confusing when not filtered out by the current viewing level. They are removed on med/high tier graphics, and now they filter out correctly. (Thanks LeafIt)
 - **New look**: Menus, dialogs and controls are rebuilt on a new UI kit. (stripping an old one out mostly)
 - **Physical fit**: Ladders, rope ladders, battlements and road walls block exactly the space the real pieces do. Road walls can sit on water (half clinging to hexes). Identical pieces can't be stacked in one spot, and duplicates are dropped when loading.
 - **VirtualScape import/export**: Laur long walls, wall arches, short walls, fitted pillars and rope ladders face and sit the right way.
