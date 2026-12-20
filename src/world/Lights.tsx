@@ -7,7 +7,6 @@ import { isE2EDeterministic } from '../e2e/isE2E'
 import {
   getShadowCameraBounds,
   getShadowMapSize,
-  MIDDAY_LIGHTING,
 } from '../data/lightingPresets'
 import { getAmbientIntensity } from '../data/lookSettings'
 import { invalidateShadowMap } from './shadowInvalidation'
@@ -23,7 +22,16 @@ export default function Lights() {
 
   if (isLightsAndShadowsRender) {
     return (
-      <DirectionalSunLight boardHexes={boardHexes} boardPieces={boardPieces} />
+      <DirectionalSunLight
+        boardHexes={boardHexes}
+        boardPieces={boardPieces}
+        keyDirection={lookSettings.keyDirection}
+        keyColor={lookSettings.keyColor}
+        keyIntensity={lookSettings.keyIntensity}
+        skyColor={lookSettings.skyColor}
+        groundColor={lookSettings.groundColor}
+        fillIntensity={lookSettings.fillIntensity}
+      />
     )
   }
   // Lights off: most pieces switch to matcap and ignore lights, but some
@@ -43,17 +51,29 @@ export default function Lights() {
 function DirectionalSunLight({
   boardHexes,
   boardPieces,
+  keyDirection,
+  keyColor,
+  keyIntensity,
+  skyColor,
+  groundColor,
+  fillIntensity,
 }: {
   boardHexes: BoardHexes
   boardPieces: BoardPieces
+  keyDirection: readonly [number, number, number]
+  keyColor: string
+  keyIntensity: number
+  skyColor: string
+  groundColor: string
+  fillIntensity: number
 }) {
   const light = useRef<DirectionalLight>(null)
   const target = useMemo(() => new Object3D(), [])
   const shadowMap = useThree((state) => state.gl.shadowMap)
   const canvas = useThree((state) => state.gl.domElement)
   const bounds = useMemo(
-    () => getShadowCameraBounds(boardHexes, boardPieces),
-    [boardHexes, boardPieces],
+    () => getShadowCameraBounds(boardHexes, boardPieces, keyDirection),
+    [boardHexes, boardPieces, keyDirection],
   )
   const shadowMapSize = getShadowMapSize(
     typeof window !== 'undefined' &&
@@ -92,8 +112,8 @@ function DirectionalSunLight({
       <directionalLight
         ref={light}
         target={target}
-        color={MIDDAY_LIGHTING.keyColor}
-        intensity={MIDDAY_LIGHTING.keyIntensity}
+        color={keyColor}
+        intensity={keyIntensity}
         castShadow
         shadow-mapSize-width={shadowMapSize}
         shadow-mapSize-height={shadowMapSize}
@@ -102,9 +122,9 @@ function DirectionalSunLight({
       />
       <primitive object={target} />
       <hemisphereLight
-        color={MIDDAY_LIGHTING.skyColor}
-        groundColor={MIDDAY_LIGHTING.groundColor}
-        intensity={MIDDAY_LIGHTING.fillIntensity}
+        color={skyColor}
+        groundColor={groundColor}
+        intensity={fillIntensity}
       />
     </>
   )

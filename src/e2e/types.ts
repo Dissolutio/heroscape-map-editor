@@ -110,6 +110,11 @@ export type E2ESnapshot = {
   hoveredPieceID: string
   isOrthoCam: boolean
   cameraFov: number | null
+  lighting: {
+    keyDirection: [number, number, number]
+    keyColor: string
+    keyIntensity: number
+  } | null
   placementPreview: {
     status: 'ok' | 'conflict' | 'blocked'
     reason: string | null

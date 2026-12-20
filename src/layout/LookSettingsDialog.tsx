@@ -11,6 +11,11 @@ import {
   type ToneMapping,
 } from '../data/lookSettings'
 import {
+  LIGHTING_PRESET_OPTIONS,
+  LIGHTING_PRESETS,
+  type LightingPresetSelection,
+} from '../data/lightingPresets'
+import {
   LOOK_SETTINGS_TOOLTIP_COPY,
   type LookSettingsTooltipId,
 } from './lookSettingsTooltipCopy'
@@ -28,6 +33,18 @@ const colorSettings = [
   ['tableColor', 'Table color'],
 ] as const satisfies readonly (readonly [LookSettingsTooltipId, string])[]
 
+const directionSettings = [
+  { axis: 0, label: 'Key light east-west (X)', range: 'keyDirectionX' },
+  { axis: 1, label: 'Key light height (Y)', range: 'keyDirectionY' },
+  { axis: 2, label: 'Key light north-south (Z)', range: 'keyDirectionZ' },
+] as const
+
+const lightingColorSettings = [
+  ['keyColor', 'Key light color'],
+  ['skyColor', 'Sky color'],
+  ['groundColor', 'Ground color'],
+] as const
+
 export default function LookSettingsDialog() {
   const isOpen = useBoundStore((state) => state.isLookSettingsDialogOpen)
   const setIsOpen = useBoundStore((state) => state.setIsLookSettingsDialogOpen)
@@ -43,6 +60,14 @@ export default function LookSettingsDialog() {
   const isOrthoCam = useBoundStore((state) => state.isOrthoCam)
   const setLookSettings = useBoundStore((state) => state.setLookSettings)
   const { enqueueSnackbar } = useSnackbar()
+
+  const selectLightingPreset = (preset: LightingPresetSelection) => {
+    if (preset === 'custom') return
+    setLookSettings({
+      lightingPreset: preset,
+      ...LIGHTING_PRESETS[preset],
+    })
+  }
 
   useEffect(() => {
     if (isOpen && !isAvailable) setIsOpen(false)
@@ -77,6 +102,80 @@ export default function LookSettingsDialog() {
               Close
             </Button>
           </SimpleTooltip>
+        </div>
+        <SelectField
+          label="Lighting preset"
+          value={lookSettings.lightingPreset}
+          onValueChange={selectLightingPreset}
+          options={LIGHTING_PRESET_OPTIONS}
+          size="sm"
+        />
+        <div>
+          <p className="m-0 text-sm">
+            Key light intensity: {Number(lookSettings.keyIntensity.toFixed(2))}
+          </p>
+          <Slider
+            aria-label="Key light intensity"
+            value={lookSettings.keyIntensity}
+            min={LOOK_SETTING_RANGES.keyIntensity.min}
+            max={LOOK_SETTING_RANGES.keyIntensity.max}
+            step={LOOK_SETTING_RANGES.keyIntensity.step}
+            onValueChange={(keyIntensity) => setLookSettings({ keyIntensity })}
+          />
+        </div>
+        {directionSettings.map(({ axis, label, range }) => {
+          const value = lookSettings.keyDirection[axis]
+          const limits = LOOK_SETTING_RANGES[range]
+          return (
+            <div key={label}>
+              <p className="m-0 text-sm">
+                {label}: {Number(value.toFixed(2))}
+              </p>
+              <Slider
+                aria-label={label}
+                value={value}
+                min={limits.min}
+                max={limits.max}
+                step={limits.step}
+                onValueChange={(nextValue) => {
+                  const keyDirection: [number, number, number] = [
+                    ...lookSettings.keyDirection,
+                  ]
+                  keyDirection[axis] = nextValue
+                  setLookSettings({ keyDirection })
+                }}
+              />
+            </div>
+          )
+        })}
+        {lightingColorSettings.map(([key, label]) => (
+          <div key={key}>
+            <TextField
+              label={label}
+              type="color"
+              size="sm"
+              value={lookSettings[key]}
+              onChange={(event) =>
+                setLookSettings({ [key]: event.target.value })
+              }
+              aria-label={label}
+            />
+          </div>
+        ))}
+        <div>
+          <p className="m-0 text-sm">
+            Fill intensity: {Number(lookSettings.fillIntensity.toFixed(2))}
+          </p>
+          <Slider
+            aria-label="Fill intensity"
+            value={lookSettings.fillIntensity}
+            min={LOOK_SETTING_RANGES.fillIntensity.min}
+            max={LOOK_SETTING_RANGES.fillIntensity.max}
+            step={LOOK_SETTING_RANGES.fillIntensity.step}
+            onValueChange={(fillIntensity) =>
+              setLookSettings({ fillIntensity })
+            }
+          />
         </div>
         <SimpleTooltip
           title={LOOK_SETTINGS_TOOLTIP_COPY.toneMapping}

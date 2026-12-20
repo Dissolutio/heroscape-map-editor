@@ -15,6 +15,7 @@ import {
   DESKTOP_SHADOW_MAP_SIZE,
   getShadowCameraBounds,
   getShadowMapSize,
+  LIGHTING_PRESETS,
   MIDDAY_LIGHTING,
   MOBILE_SHADOW_MAP_SIZE,
 } from './lightingPresets'
@@ -65,16 +66,29 @@ const rectangle = (width: number, length: number) =>
 const dot = (a: number[], b: number[]) =>
   a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
-describe('Midday lighting preset', () => {
-  it('uses the standard sun direction, color, intensity, and sky fill', () => {
-    expect(MIDDAY_LIGHTING).toEqual({
-      keyDirection: [0.4, 1, 0.3],
-      keyColor: '#fff4df',
-      keyIntensity: 3,
-      skyColor: '#dcecff',
-      groundColor: '#4a3b2b',
-      fillIntensity: 0.8,
-    })
+describe('lighting presets', () => {
+  it.each([
+    ['midday', [0.4, 1, 0.3], '#fff4df', 3, '#dcecff', '#4a3b2b', 0.8],
+    ['morningEast', [1, 0.65, 0], '#ffd2a1', 2.4, '#dce8ff', '#514436', 0.9],
+    ['eveningWest', [-1, 0.55, 0], '#ffb078', 2.4, '#d7e3f5', '#493b34', 0.8],
+    ['overcast', [-0.2, 1, 0.2], '#e6efff', 1.2, '#eaf1f8', '#77736c', 1.2],
+    ['studio', [-0.6, 1, 0.4], '#fff8ed', 2, '#dce8ff', '#383b43', 0.7],
+  ] as const)(
+    '%s uses its documented direction, key light, and fill',
+    (preset, keyDirection, keyColor, keyIntensity, skyColor, groundColor, fillIntensity) => {
+      expect(LIGHTING_PRESETS[preset]).toEqual({
+        keyDirection,
+        keyColor,
+        keyIntensity,
+        skyColor,
+        groundColor,
+        fillIntensity,
+      })
+    },
+  )
+
+  it('keeps Midday as the default preset', () => {
+    expect(MIDDAY_LIGHTING).toEqual(LIGHTING_PRESETS.midday)
   })
 })
 
