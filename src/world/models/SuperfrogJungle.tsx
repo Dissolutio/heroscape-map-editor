@@ -1,10 +1,10 @@
 import type { ObjectMap } from '@react-three/fiber'
 import { useMemo } from 'react'
-import type * as THREE from 'three'
+import * as THREE from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import useBoundStore from '../../store/store'
 import { Pieces } from '../../types'
-import { basicModelMaterial } from './materials'
+import { basicDoubleSideModelMaterial } from './materials'
 import { useDisposableGLTF } from './useDisposableGLTF'
 
 // superfrog's jungle models (see ASSETS.md). One .glb per jungle set, one named
@@ -66,7 +66,8 @@ export default function SuperfrogJungle({
         key: mesh.uuid,
         geometry: mesh.geometry,
         matrix: mesh.matrixWorld.clone(),
-        color: `#${material.color.getHexString()}`,
+        // The GLB stores these factors as sRGB despite glTF requiring linear.
+        color: `#${material.color.getHexString(THREE.LinearSRGBColorSpace)}`,
       })
     })
     return found
@@ -85,7 +86,7 @@ export default function SuperfrogJungle({
           }}
           matrixAutoUpdate={false}
           matrix={part.matrix}
-          material={basicModelMaterial(
+          material={basicDoubleSideModelMaterial(
             isHighlighted ? 'yellow' : part.color,
             isLightsAndShadowsRender,
             opacity,
