@@ -13,6 +13,23 @@ export type ShiftAllPiecesResult =
     }
   | { ok: false }
 
+export function canShiftPieces(
+  direction: number,
+  boardPieces: BoardPiece[],
+  boardHexes: BoardHexes,
+) {
+  const step = HEX_DIRECTIONS[direction]
+  return boardPieces.every((boardPiece) => {
+    const piece = piecesSoFar[boardPiece.inventoryID]
+    if (!piece) return true
+    return !hangsOffMap(boardHexes, {
+      piece,
+      coords: hexUtilsAdd(boardPiece.pieceCoords, step),
+      rotation: boardPiece.rotation,
+    })
+  })
+}
+
 /**
  * Moves every piece and objective marker one hex in a direction, staying on
  * the map. If anything would leave the map's current hexes, nothing moves:
@@ -30,15 +47,7 @@ export function shiftAllPieces(
     ...boardPiece,
     pieceCoords: hexUtilsAdd(boardPiece.pieceCoords, step),
   }))
-  const piecesLeaveMap = shiftedPieces.some((boardPiece) => {
-    const piece = piecesSoFar[boardPiece.inventoryID]
-    if (!piece) return false
-    return hangsOffMap(boardHexes, {
-      piece,
-      coords: boardPiece.pieceCoords,
-      rotation: boardPiece.rotation,
-    })
-  })
+  const piecesLeaveMap = !canShiftPieces(direction, boardPieces, boardHexes)
   const shiftedMarkers = objectiveMarkers.map((marker) => ({
     ...marker,
     anchor: { ...marker.anchor, ...hexUtilsAdd(marker.anchor, step) },

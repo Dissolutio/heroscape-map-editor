@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import type { ObjectiveMarker } from '../data/objectiveMarkers'
-import { shiftAllPieces } from '../data/shiftAllPieces'
+import { canShiftPieces, shiftAllPieces } from '../data/shiftAllPieces'
 import type { BoardPiece, HexMap } from '../types'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import { hexUtilsCubeToOddR, hexUtilsOddRToCube } from '../utils/hex-utils'
@@ -44,6 +44,15 @@ function board(boardPieces: BoardPiece[]) {
 }
 
 describe('shiftAllPieces', () => {
+  it('checks selected piece shifts against the current map', () => {
+    const edge = piece('edge', 0, 3)
+    const inside = piece('inside', 4, 3)
+    const hexes = board([edge, inside])
+
+    expect(canShiftPieces(WEST, [edge], hexes)).toBe(false)
+    expect(canShiftPieces(WEST, [inside], hexes)).toBe(true)
+  })
+
   it('moves every piece and objective marker one hex', () => {
     const pieces = [piece('a', 2, 2), piece('b', 3, 4)]
     const result = shiftAllPieces(EAST, pieces, board(pieces), [marker(2, 2)])

@@ -170,12 +170,12 @@ export function FeedbackDialog({
           <DialogBody dividers className="flex flex-col gap-4">
             {!isProduction && (
               <p role="status" className="m-0 text-muted-foreground text-sm">
-                Feedback is only sent from the released app.
+                Feedback is only sent from production environment
               </p>
             )}
             <div className="flex flex-col gap-1">
               <Label htmlFor="feedback-message">
-                What happened, or what you’d like
+                Your bug report or feature request
               </Label>
               <Textarea
                 id="feedback-message"

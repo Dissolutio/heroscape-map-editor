@@ -15,10 +15,11 @@ describe('HexDirectionPad', () => {
       if (
         !isValidElement<{
           'aria-label': string
+          disabled?: boolean
           onClick: (event: MouseEvent<HTMLButtonElement>) => void
         }>(child)
       ) {
-        throw new Error('test setup: expected a direction button')
+        throw new Error('test setup: expected a direction-pad button')
       }
       return child
     })
@@ -37,5 +38,25 @@ describe('HexDirectionPad', () => {
     }
 
     expect(onMove.mock.calls).toEqual([[4], [5], [3], [0], [2], [1]])
+  })
+
+  it('disables directions that cannot be moved', () => {
+    const pad = HexDirectionPad({
+      label: 'Move selected piece',
+      onMove: vi.fn(),
+      onPreviewMove: vi.fn(),
+      onClearPreview: vi.fn(),
+      disabledDirections: [4, 2],
+    })
+    const buttons = Children.toArray(pad.props.children)
+
+    expect(
+      buttons.map((button) => {
+        if (!isValidElement<{ disabled?: boolean }>(button)) {
+          throw new Error('test setup: expected a direction button')
+        }
+        return button.props.disabled ?? false
+      }),
+    ).toEqual([true, false, false, false, true, false])
   })
 })

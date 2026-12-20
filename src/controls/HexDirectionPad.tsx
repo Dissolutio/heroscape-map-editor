@@ -14,11 +14,13 @@ export function HexDirectionPad({
   onMove,
   onPreviewMove,
   onClearPreview,
+  disabledDirections,
 }: {
   label: string
   onMove: (direction: number) => void
   onPreviewMove: (direction: number) => void
   onClearPreview: () => void
+  disabledDirections?: readonly number[]
 }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
@@ -35,6 +37,7 @@ export function HexDirectionPad({
               key={direction}
               aria-label={buttonLabel}
               title={buttonLabel}
+              disabled={disabledDirections?.includes(direction)}
               onClick={() => onMove(direction)}
               onMouseEnter={() => onPreviewMove(direction)}
               onMouseLeave={onClearPreview}
