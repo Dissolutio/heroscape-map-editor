@@ -10,7 +10,7 @@ test('opens the anonymous feedback dialog and accepts an attachment', async ({
   const dialog = page.getByRole('dialog', { name: 'Send feedback' })
   await expect(dialog).toBeVisible()
   await dialog
-    .getByRole('textbox', { name: 'What happened, or what you’d like' })
+    .getByRole('textbox', { name: 'Your bug report or feature request' })
     .fill('The map export looks wrong.')
   await dialog.getByLabel('Attach files').setInputFiles({
     name: 'details.txt',
@@ -22,7 +22,7 @@ test('opens the anonymous feedback dialog and accepts an attachment', async ({
     dialog.getByRole('button', { name: 'Remove details.txt' }),
   ).toBeVisible()
   await expect(
-    dialog.getByText('Feedback is only sent from the released app.'),
+    dialog.getByText('Feedback is only sent from production environment'),
   ).toBeVisible()
   await dialog.getByRole('button', { name: 'Close' }).click()
   await expect(dialog).toBeHidden()
