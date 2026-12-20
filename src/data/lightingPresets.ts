@@ -7,14 +7,66 @@ import {
 } from '../utils/constants'
 import { cubeToPixel } from '../utils/hex-utils'
 
-export const MIDDAY_LIGHTING = {
-  keyDirection: [0.4, 1, 0.3] as const,
-  keyColor: '#fff4df',
-  keyIntensity: 3,
-  skyColor: '#dcecff',
-  groundColor: '#4a3b2b',
-  fillIntensity: 0.8,
+export const LIGHTING_PRESETS = {
+  midday: {
+    keyDirection: [0.4, 1, 0.3],
+    keyColor: '#fff4df',
+    keyIntensity: 3,
+    skyColor: '#dcecff',
+    groundColor: '#4a3b2b',
+    fillIntensity: 0.8,
+  },
+  morningEast: {
+    keyDirection: [1, 0.65, 0],
+    keyColor: '#ffd2a1',
+    keyIntensity: 2.4,
+    skyColor: '#dce8ff',
+    groundColor: '#514436',
+    fillIntensity: 0.9,
+  },
+  eveningWest: {
+    keyDirection: [-1, 0.55, 0],
+    keyColor: '#ffb078',
+    keyIntensity: 2.4,
+    skyColor: '#d7e3f5',
+    groundColor: '#493b34',
+    fillIntensity: 0.8,
+  },
+  overcast: {
+    keyDirection: [-0.2, 1, 0.2],
+    keyColor: '#e6efff',
+    keyIntensity: 1.2,
+    skyColor: '#eaf1f8',
+    groundColor: '#77736c',
+    fillIntensity: 1.2,
+  },
+  studio: {
+    keyDirection: [-0.6, 1, 0.4],
+    keyColor: '#fff8ed',
+    keyIntensity: 2,
+    skyColor: '#dce8ff',
+    groundColor: '#383b43',
+    fillIntensity: 0.7,
+  },
 } as const
+
+export type LightingPresetId = keyof typeof LIGHTING_PRESETS
+export type LightingPresetSelection = LightingPresetId | 'custom'
+
+export const LIGHTING_PRESET_OPTIONS: ReadonlyArray<{
+  value: LightingPresetSelection
+  label: string
+  disabled?: boolean
+}> = [
+  { value: 'midday', label: 'Midday' },
+  { value: 'morningEast', label: 'Morning (east)' },
+  { value: 'eveningWest', label: 'Evening (west)' },
+  { value: 'overcast', label: 'Overcast' },
+  { value: 'studio', label: 'Studio' },
+  { value: 'custom', label: 'Custom', disabled: true },
+]
+
+export const MIDDAY_LIGHTING = LIGHTING_PRESETS.midday
 
 export const DESKTOP_SHADOW_MAP_SIZE = 2048
 export const MOBILE_SHADOW_MAP_SIZE = 1024

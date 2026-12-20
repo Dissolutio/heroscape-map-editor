@@ -4,6 +4,7 @@ import { useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
 import {
   Box3,
+  DirectionalLight,
   Mesh,
   PerspectiveCamera,
   Quaternion,
@@ -113,6 +114,23 @@ function TestBridgeInner() {
         if (object.userData.landHexRenderer === true) found = true
       })
       return found
+    }
+
+    const getLightingSnapshot = () => {
+      const directionalLights: DirectionalLight[] = []
+      get().scene.traverse((object) => {
+        if (object instanceof DirectionalLight) directionalLights.push(object)
+      })
+      const keyLight = directionalLights[0]
+      if (!keyLight) return null
+      const source = keyLight.getWorldPosition(new Vector3())
+      const target = keyLight.target.getWorldPosition(new Vector3())
+      const keyDirection = source.sub(target).normalize()
+      return {
+        keyDirection: round4Vector(keyDirection),
+        keyColor: `#${keyLight.color.getHexString()}`,
+        keyIntensity: keyLight.intensity,
+      }
     }
 
     const project = (x: number, y: number, z: number): ScreenPoint | null => {
@@ -525,6 +543,7 @@ function TestBridgeInner() {
           hoveredPieceID: s.hoveredPieceID,
           isOrthoCam: s.isOrthoCam,
           cameraFov: camera instanceof PerspectiveCamera ? camera.fov : null,
+          lighting: getLightingSnapshot(),
           placementPreview: getPlacementPreview(),
           placementGhosts,
           drag: getDragSnapshot(),

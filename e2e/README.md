@@ -34,6 +34,9 @@ file warnings, and verifies that the feedback dialog handles its own drops.
 
 `graphics-tier.spec.ts` verifies the lights default at every tier, persistent
 opt-out, and the fixture map's directional shadow-camera fit.
+`look-settings.spec.ts` verifies the five live lighting presets, Custom state,
+saved custom values after reload, and resetting to Midday.
+
 `lights-off-models.spec.ts` samples the forest tree, road wall, ruin, and
 glacier from the canvas at Low and High, with lights both off and on.
 
