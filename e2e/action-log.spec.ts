@@ -13,6 +13,24 @@ import {
 const snapshot = (page: import('@playwright/test').Page) =>
   page.evaluate(() => window.__TEST__?.snapshot())
 
+// These tests drive the page clock through many seconds of frames. With
+// lights and shadows on (the default since lighting step 1), each frame
+// renders a shadow map in software WebGL and the fast-forwards take minutes.
+// The action log doesn't depend on lighting, so run these with lights off.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('lightingStep1Migration', '1')
+    localStorage.setItem(
+      'settings',
+      JSON.stringify({ v: 1, values: { isLightsAndShadowsRender: false } }),
+    )
+  })
+  // The shared fixture has already opened the page; reload so the settings
+  // above apply.
+  await page.reload()
+  await waitForAppReady(page)
+})
+
 test('logs placement, drag, and undo without blocking the editor', async ({
   page,
 }) => {

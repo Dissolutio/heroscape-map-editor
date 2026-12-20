@@ -57,6 +57,7 @@ describe('settings persistence', () => {
 
   it('uses defaults when no settings are stored', () => {
     expect(loadSettings()).toEqual(SETTINGS_DEFAULTS)
+    expect(SETTINGS_DEFAULTS.isLightsAndShadowsRender).toBe(true)
     expect(SETTINGS_DEFAULTS).toMatchObject({
       isShow2DExportLevelLogoLiveText: false,
       genericSolidCapColor: '#e63cc8',
@@ -80,6 +81,48 @@ describe('settings persistence', () => {
     })
     expect(getAmbientIntensity(DEFAULT_LOOK_SETTINGS, true)).toBe(0.5)
     expect(getAmbientIntensity(DEFAULT_LOOK_SETTINGS, false)).toBe(2)
+  })
+
+  it('migrates legacy lights-off settings once and preserves later opt-outs', () => {
+    const saved = {
+      v: 1,
+      values: {
+        isLightsAndShadowsRender: false,
+        lightPositions: { 'front-left': [1, 2, 3] },
+        lookSettings: {
+          ...DEFAULT_LOOK_SETTINGS,
+          pointLightIntensity: 240,
+          lightColor: '#123456',
+        },
+      },
+    }
+    storage.setItem(LS_KEYS.settings, JSON.stringify(saved))
+
+    const firstLoad = loadSettings()
+
+    expect(firstLoad).toMatchObject({
+      isLightsAndShadowsRender: true,
+      lightPositions: { 'front-left': [1, 2, 3] },
+      lookSettings: {
+        pointLightIntensity: 240,
+        lightColor: '#123456',
+      },
+    })
+    expect(values.get(LS_KEYS.lightingStep1Migration)).toBe('1')
+    expect(safeGetJSON(LS_KEYS.settings)).not.toMatchObject({
+      values: { isLightsAndShadowsRender: false },
+    })
+
+    const optedOut = {
+      ...firstLoad,
+      isLightsAndShadowsRender: false,
+    }
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify(serializeSettings(optedOut)),
+    )
+
+    expect(loadSettings().isLightsAndShadowsRender).toBe(false)
   })
 
   it('round-trips changed values and writes only differences', () => {
@@ -169,7 +212,7 @@ describe('settings persistence', () => {
 
     expect(loadSettings()).toMatchObject({
       graphicsTier: 'low',
-      isLightsAndShadowsRender: false,
+      isLightsAndShadowsRender: true,
       useHighQualityForPicture: true,
     })
     expect(values.get(LS_KEYS.settings)).toBe(staleSettings)

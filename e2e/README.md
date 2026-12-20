@@ -32,6 +32,9 @@ the development-build note, and closes the dialog.
 `file-drop.spec.ts` drops JSON and VirtualScape fixtures, checks unsupported
 file warnings, and verifies that the feedback dialog handles its own drops.
 
+`graphics-tier.spec.ts` verifies the lights default at every tier, persistent
+opt-out, and the fixture map's directional shadow-camera fit.
+
 ## Running
 
 Evidence screenshots are temporary review aids and are off by default. The

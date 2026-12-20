@@ -27,6 +27,24 @@ afterEach(() => {
 })
 
 describe('graphics tier store state', () => {
+  it.each(['low', 'medium'] as const)(
+    'keeps lights and shadows enabled by default on %s',
+    async (tier) => {
+      if (tier === 'medium') {
+        loadTerrainTextureArrays.mockResolvedValue({
+          manifest: {},
+          status: 'ready',
+          textures: {},
+        })
+      }
+      const store = await createUISliceStore()
+
+      await store.getState().setGraphicsTier(tier)
+
+      expect(store.getState().isLightsAndShadowsRender).toBe(true)
+    },
+  )
+
   it('does not load textures when Lowest is selected', async () => {
     const store = await createUISliceStore()
     await store.getState().setGraphicsTier('low')

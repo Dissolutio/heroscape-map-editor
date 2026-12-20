@@ -3,14 +3,6 @@ export const LOOK_SETTINGS_TOOLTIP_COPY = {
   toneMapping:
     'Changes how bright and dark colors appear on screen. Try the options; Neutral is a good place to start.',
   exposure: 'Makes the whole scene lighter or darker.',
-  ambientIntensity:
-    'Sets the soft light across the scene. Higher values brighten areas that direct lights do not reach.',
-  hemisphereIntensity:
-    'Adds sky-colored light from above and ground-colored light from below.',
-  pointLightIntensity:
-    'Sets the strength of the four movable lights. It only has an effect when lights and shadows are on.',
-  lightColor:
-    'Changes the color of the four movable lights. It only shows when lights and shadows are on.',
   shine:
     'Changes how glossy standard 3D surfaces look. Lower is more matte; higher is smoother and glossier.',
   backgroundColor:
@@ -25,10 +17,6 @@ export const LOOK_SETTINGS_CONTROL_IDS = [
   'close',
   'toneMapping',
   'exposure',
-  'ambientIntensity',
-  'hemisphereIntensity',
-  'pointLightIntensity',
-  'lightColor',
   'shine',
   'backgroundColor',
   'tableColor',

@@ -602,7 +602,7 @@ const World = ({
         <PerformanceProbeGate />
         <ShadowMapInvalidator />
         <BillboardWarmup />
-        <Lights width={width} length={length} />
+        <Lights />
         {/* {!isTakingPicture && <GridHelper />} */}
         <MyCameraControls
           cameraControlsRef={cameraControlsRef}
