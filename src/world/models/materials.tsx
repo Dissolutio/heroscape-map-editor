@@ -128,7 +128,7 @@ export const basicModelMaterial = (
   getSharedMaterial({
     color,
     isLightsAndShadowsRender,
-    preview: opacity !== undefined,
+    preview: opacity !== undefined && opacity !== 1,
     unlit: color === MODEL_HIGHLIGHT_COLOR,
     opacity,
     side: THREE.FrontSide,
@@ -144,7 +144,7 @@ export const basicDoubleSideModelMaterial = (
   getSharedMaterial({
     color,
     isLightsAndShadowsRender,
-    preview: opacity !== undefined,
+    preview: opacity !== undefined && opacity !== 1,
     unlit: color === MODEL_HIGHLIGHT_COLOR,
     opacity,
     side: THREE.DoubleSide,

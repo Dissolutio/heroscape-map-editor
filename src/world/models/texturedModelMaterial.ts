@@ -95,8 +95,9 @@ export function useTexturedModelMaterial({
   )
   const isPreview = pid === undefined
   const useUnlitTexture = !isLightsAndShadowsRender && Boolean(map)
-  const useModelMaterial =
-    useTexture || useUnlitTexture || (isPreview && Boolean(map))
+  const useModelMaterial = isPreview
+    ? useTexture
+    : useTexture || useUnlitTexture
 
   const material = useMemo(() => {
     if (!useModelMaterial || !map) return null

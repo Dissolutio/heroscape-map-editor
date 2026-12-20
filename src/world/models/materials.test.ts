@@ -43,6 +43,15 @@ describe('shared model material defaults', () => {
 
     expect(material).toBeInstanceOf(MeshBasicMaterial)
     expect(material.opacity).toBe(0.4)
+    expect(material.transparent).toBe(true)
+  })
+
+  it('keeps fully opaque model materials lit instead of treating them as previews', () => {
+    const material = basicModelMaterial('#356789', true, 1)
+
+    expect(material).toBeInstanceOf(MeshStandardMaterial)
+    expect(material.opacity).toBe(1)
+    expect(material.transparent).toBe(false)
   })
 
   it('uses an explicitly unlit Basic material for model highlight colors', () => {
