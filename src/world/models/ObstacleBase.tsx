@@ -1,6 +1,9 @@
+import { useEffect, useMemo } from 'react'
+import { MeshStandardMaterial } from 'three'
 import useBoundStore from '../../store/store'
 import { HEXGRID_OBSTACLE_BASE_HEIGHT } from '../../utils/constants'
 import type { CylinderGeometryArgs } from '../maphex/instance-hex'
+import { getLightsAwareModelMaterial } from './materials'
 
 type ObstacleBaseProps = {
   x: number
@@ -50,6 +53,20 @@ export default function ObstacleBase({
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
+  const material = useMemo(() => {
+    const standardMaterial = new MeshStandardMaterial({
+      color,
+      transparent: isFluidBase,
+      opacity: isFluidBase ? 0.85 : 1,
+    })
+    const lightsAwareMaterial = getLightsAwareModelMaterial(
+      standardMaterial,
+      isLightsAndShadowsRender,
+    )
+    if (lightsAwareMaterial !== standardMaterial) standardMaterial.dispose()
+    return lightsAwareMaterial
+  }, [color, isFluidBase, isLightsAndShadowsRender])
+  useEffect(() => () => material.dispose(), [material])
   if (isFluidBase) {
     return (
       <mesh
@@ -58,11 +75,7 @@ export default function ObstacleBase({
         position={[x, y, z]}
       >
         <cylinderGeometry args={baseFluidCapCylinderArgs} />
-        {isLightsAndShadowsRender ? (
-          <meshStandardMaterial color={color} transparent opacity={0.85} />
-        ) : (
-          <meshLambertMaterial color={color} transparent opacity={0.85} />
-        )}
+        <primitive object={material} attach="material" />
       </mesh>
     )
   }
@@ -73,11 +86,7 @@ export default function ObstacleBase({
       position={[x, y, z]}
     >
       <cylinderGeometry args={treeBaseCylinderArgs} />
-      {isLightsAndShadowsRender ? (
-        <meshStandardMaterial color={color} />
-      ) : (
-        <meshMatcapMaterial color={color} />
-      )}
+      <primitive object={material} attach="material" />
     </mesh>
   )
 }

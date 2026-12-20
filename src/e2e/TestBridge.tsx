@@ -11,6 +11,7 @@ import {
   Raycaster,
   Vector2,
   Vector3,
+  type Object3D,
 } from 'three'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
 import { isPieceSeatedOnFluid } from '../data/hexGrid/pieceCells'
@@ -149,6 +150,56 @@ function TestBridgeInner() {
         point.y >= 0 &&
         point.y <= size.height
       return isOnCanvas ? point : null
+    }
+
+    const screenPosOfModel = (
+      matches: (object: Object3D) => boolean,
+    ): ScreenPoint | null => {
+      const { camera, scene, size } = get()
+      camera.updateMatrixWorld()
+      scene.updateMatrixWorld(true)
+      const raycaster = new Raycaster()
+      let point: ScreenPoint | null = null
+
+      scene.traverse((object) => {
+        if (point || !(object instanceof Mesh) || !matches(object)) return
+        const bounds = new Box3().setFromObject(object)
+        const modelSize = bounds.getSize(new Vector3())
+        for (const xRatio of [0.25, 0.5, 0.75]) {
+          for (const yRatio of [0.35, 0.55, 0.75]) {
+            for (const zRatio of [0.25, 0.5, 0.75]) {
+              const candidate = new Vector3(
+                bounds.min.x + modelSize.x * xRatio,
+                bounds.min.y + modelSize.y * yRatio,
+                bounds.min.z + modelSize.z * zRatio,
+              )
+              const ndc = candidate.project(camera)
+              if (
+                !Number.isFinite(ndc.x) ||
+                !Number.isFinite(ndc.y) ||
+                ndc.x < -1 ||
+                ndc.x > 1 ||
+                ndc.y < -1 ||
+                ndc.y > 1 ||
+                ndc.z < -1 ||
+                ndc.z > 1
+              ) {
+                continue
+              }
+              raycaster.setFromCamera(new Vector2(ndc.x, ndc.y), camera)
+              const hit = raycaster.intersectObjects(scene.children, true)[0]
+              if (hit && matches(hit.object)) {
+                point = {
+                  x: round1((ndc.x * 0.5 + 0.5) * size.width),
+                  y: round1((-ndc.y * 0.5 + 0.5) * size.height),
+                }
+                return
+              }
+            }
+          }
+        }
+      })
+      return point
     }
 
     // Ruin origin hexes can be offset from the wall meshes, so target a
@@ -707,6 +758,24 @@ function TestBridgeInner() {
             })
             return project(feature.x, yWithBase, feature.z)
           }
+        }
+        if (
+          bp.inventoryID === Pieces.tree10 ||
+          bp.inventoryID === Pieces.tree11 ||
+          bp.inventoryID === Pieces.tree12
+        ) {
+          const point = screenPosOfModel(
+            (object) =>
+              object.userData.evergreenTreeUID === uid &&
+              object.userData.evergreenTreePart === 'tree',
+          )
+          if (point) return point
+        }
+        if (bp.inventoryID === Pieces.glacier1) {
+          const point = screenPosOfModel(
+            (object) => object.userData.obstacleModelUID === uid,
+          )
+          if (point) return point
         }
         const anchor = getBoardHex3DCoords({
           ...bp.pieceCoords,

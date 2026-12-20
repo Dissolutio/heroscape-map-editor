@@ -7,9 +7,11 @@ import {
   RepeatWrapping,
   SRGBColorSpace,
 } from 'three'
+import useBoundStore from '../../store/store'
 import type { GraphicsTier } from '../../local-storage/settings'
 import { PIECE_PREVIEW_OPACITY } from '../../utils/constants'
 import type { TextureLoadStatus } from '../textures/terrainTextureArrays'
+import { getLightsAwareModelMaterial } from './materials'
 
 export const MODEL_HIGHLIGHT_EMISSIVE = 'yellow'
 export const MODEL_HIGHLIGHT_EMISSIVE_INTENSITY = 0.3
@@ -46,17 +48,22 @@ export function useTexturedModelMaterial({
   doubleSided = false,
 }: TexturedModelMaterialOptions) {
   const renderer = useThree((state) => state.gl)
+  const isLightsAndShadowsRender = useBoundStore(
+    (state) => state.isLightsAndShadowsRender,
+  )
   const map = sourceMaterial.map
   const useTexture = shouldUseTieredModelTexture(
     tier,
     textureLoadStatus,
     Boolean(map),
   )
+  const useUnlitTexture = !isLightsAndShadowsRender && Boolean(map)
+  const useModelMaterial = useTexture || useUnlitTexture
 
   const material = useMemo(() => {
-    if (!useTexture || !map) return null
+    if (!useModelMaterial || !map) return null
     const isHigh = tier === 'high'
-    return new MeshStandardMaterial({
+    const standardMaterial = new MeshStandardMaterial({
       map,
       aoMap: isHigh ? sourceMaterial.aoMap : null,
       metalnessMap: isHigh ? sourceMaterial.metalnessMap : null,
@@ -71,20 +78,29 @@ export function useTexturedModelMaterial({
       transparent: pid === undefined,
       opacity: pid === undefined ? (opacity ?? PIECE_PREVIEW_OPACITY) : 1,
     })
+    if (isLightsAndShadowsRender) return standardMaterial
+    const unlitMaterial = getLightsAwareModelMaterial(
+      standardMaterial,
+      false,
+      isHighlighted,
+    )
+    standardMaterial.dispose()
+    return unlitMaterial
   }, [
     doubleSided,
     highRoughness,
     isHighlighted,
+    isLightsAndShadowsRender,
     map,
     opacity,
     pid,
     sourceMaterial,
     tier,
-    useTexture,
+    useModelMaterial,
   ])
 
   useEffect(() => {
-    if (!map || !useTexture) return
+    if (!map || !useModelMaterial) return
     map.colorSpace = SRGBColorSpace
     map.anisotropy = renderer.capabilities.getMaxAnisotropy()
     if (repeatTexture) {
@@ -92,7 +108,7 @@ export function useTexturedModelMaterial({
       map.wrapT = RepeatWrapping
     }
     map.needsUpdate = true
-  }, [map, renderer, repeatTexture, useTexture])
+  }, [map, renderer, repeatTexture, useModelMaterial])
 
   useEffect(
     () => () => {
