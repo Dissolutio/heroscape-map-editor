@@ -752,6 +752,7 @@ test('tree placement previews render transparently in every graphics tier', asyn
           if (lightsOn) await lights.check()
           else await lights.uncheck()
           await waitForAppReady(page)
+          await hoverHex(page, { q: 0, r: 0, altitude: 0 })
         }
 
         // Wait for the whole preview at once: after the size-1 pass, the size-1
