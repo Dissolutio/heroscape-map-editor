@@ -712,23 +712,23 @@ function makeLandMaterial(
           );
         }`,
       )
-        .replace(
-          '#include <opaque_fragment>',
-          `if (landHoverHighlight > 0.5) {
-            outgoingLight = vec3(1.0, 1.0, 0.0);
+      .replace(
+        '#include <colorspace_fragment>',
+        `#include <colorspace_fragment>
+          if (landHoverHighlight > 0.5) {
+            gl_FragColor.rgb = vec3(1.0, 1.0, 0.0);
           } else if (landSelectedHighlight > 0.5) {
-            outgoingLight = mix(
-              landTextureColor,
+            gl_FragColor.rgb = mix(
+              gl_FragColor.rgb,
               vec3(1.0, 1.0, 0.0),
               landSelectionTint
             );
-          }
-          #include <opaque_fragment>`,
-        )
+          }`,
+      )
   }
   material.customProgramCacheKey = () =>
     [
-        'land-hex-instance-colors-v8',
+      'land-hex-instance-colors-v8',
       Number(Boolean(capTexture)),
       Number(Boolean(sideTexture)),
       Number(Boolean(pbrTextures)),

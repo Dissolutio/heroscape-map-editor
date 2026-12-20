@@ -59,9 +59,7 @@ export function GlyphModel({
         receiveShadow={isLightsAndShadowsRender}
         castShadow={isLightsAndShadowsRender}
         geometry={nodes.GlyphValkyrieLogo.geometry}
-        material={unlitModelMaterial(
-          isNamedGlyph ? color : 'white',
-        )}
+        material={unlitModelMaterial(isNamedGlyph ? color : 'white')}
       />
     </group>
   )

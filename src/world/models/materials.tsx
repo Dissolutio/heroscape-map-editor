@@ -70,11 +70,9 @@ function getCallbackId(callback?: BeforeCompileHandler): number {
 export function getSharedMaterial(config: MaterialConfig): THREE.Material {
   const side = config.side ?? THREE.FrontSide
   const opacity = config.opacity ?? 1
-  const transparent = opacity !== 1
+  const transparent = config.preview || opacity !== 1
   const materialType =
-    config.unlit ||
-    config.preview ||
-    config.color === MODEL_HIGHLIGHT_COLOR
+    config.unlit || config.preview || config.color === MODEL_HIGHLIGHT_COLOR
       ? 'basic'
       : config.isLightsAndShadowsRender
         ? 'standard'
@@ -130,7 +128,7 @@ export const basicModelMaterial = (
   getSharedMaterial({
     color,
     isLightsAndShadowsRender,
-    preview: opacity !== undefined && opacity < 1,
+    preview: opacity !== undefined,
     unlit: color === MODEL_HIGHLIGHT_COLOR,
     opacity,
     side: THREE.FrontSide,
@@ -146,7 +144,7 @@ export const basicDoubleSideModelMaterial = (
   getSharedMaterial({
     color,
     isLightsAndShadowsRender,
-    preview: opacity !== undefined && opacity < 1,
+    preview: opacity !== undefined,
     unlit: color === MODEL_HIGHLIGHT_COLOR,
     opacity,
     side: THREE.DoubleSide,

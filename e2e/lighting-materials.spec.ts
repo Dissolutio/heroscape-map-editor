@@ -8,6 +8,7 @@ import {
   OBJECTIVE_MARKERS_FIXTURE_HEX_MAP,
   OBJECTIVE_MARKERS_FIXTURE_PIECE_IDS,
   pickFromMenu,
+  saveEvidence,
   test,
   waitForAppReady,
 } from './fixtures'
@@ -21,9 +22,9 @@ const MIXED_LIGHTING_MAP_URL = mapUrl(OBJECTIVE_MARKERS_FIXTURE_HEX_MAP, [
   '0~5~0~0~tp14',
   '0~4~1~0~w1',
   '0~0~5~0~cws',
-  '0~4~3~0~g1',
-  '0~3~3~0~g1',
-  '1~3~3~0~g0',
+  '0~4~3~0~y1',
+  '0~3~3~0~y1',
+  '1~3~3~0~y0',
   '0~3~4~0~z1',
 ])
 
@@ -36,12 +37,13 @@ const MODELS = [
   { inventoryID: 'cws', q: 0, r: 5, label: 'castle wall' },
 ] as const
 const UNLIT_OVERLAYS = [
-  { inventoryID: 'g0', q: 3, r: 3, label: 'glyph' },
+  { inventoryID: 'y0', q: 3, r: 3, label: 'glyph' },
   { inventoryID: 'z1', q: 3, r: 4, label: 'start zone' },
 ] as const
 
 const CONFIGURATIONS = [
   { tier: 'low', tierLabel: 'Low (classic look)', textures: false },
+  { tier: 'medium', tierLabel: 'Medium (diffuse textures)', textures: true },
   { tier: 'high', tierLabel: 'High (PBR textures)', textures: true },
 ] as const
 
@@ -49,8 +51,7 @@ function sampleLightness(image: PNG, x: number, y: number) {
   const values: number[] = []
   for (let dy = -2; dy <= 2; dy += 1) {
     for (let dx = -2; dx <= 2; dx += 1) {
-      const offset =
-        (Math.round(y + dy) * image.width + Math.round(x + dx)) * 4
+      const offset = (Math.round(y + dy) * image.width + Math.round(x + dx)) * 4
       values.push(
         image.data[offset] * 0.2126 +
           image.data[offset + 1] * 0.7152 +
@@ -70,8 +71,7 @@ function sampleColor(
   const totals: [number, number, number] = [0, 0, 0]
   for (let dy = -2; dy <= 2; dy += 1) {
     for (let dx = -2; dx <= 2; dx += 1) {
-      const offset =
-        (Math.round(y + dy) * image.width + Math.round(x + dx)) * 4
+      const offset = (Math.round(y + dy) * image.width + Math.round(x + dx)) * 4
       totals[0] += image.data[offset]
       totals[1] += image.data[offset + 1]
       totals[2] += image.data[offset + 2]
@@ -101,8 +101,7 @@ async function sampleMarker(
   uid: string,
 ) {
   const point = await page.evaluate(
-    (id: string) =>
-      window.__TEST__?.screenPosOfObjectiveMarker(id) ?? null,
+    (id: string) => window.__TEST__?.screenPosOfObjectiveMarker(id) ?? null,
     uid,
   )
   if (!point) throw new Error(`Objective marker ${uid} is not on screen`)
@@ -148,10 +147,13 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
     landUID,
   )
   if (!landPoint) throw new Error('Selected land piece is not on screen')
-  await page.locator('canvas').first().click({
-    position: landPoint,
-    modifiers: ['Shift'],
-  })
+  await page
+    .locator('canvas')
+    .first()
+    .click({
+      position: landPoint,
+      modifiers: ['Shift'],
+    })
   await expect
     .poll(() =>
       page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs ?? []),
@@ -185,9 +187,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
       })
       await presetPicker.click()
       await page.getByRole('option', { name: preset }).click()
-      await page
-        .getByRole('button', { name: 'Close 3D look settings' })
-        .click()
+      await page.getByRole('button', { name: 'Close 3D look settings' }).click()
 
       const overlayColorsWithLights = new Map<
         string,
@@ -209,10 +209,18 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
         const shadowBounds = await canvas.getAttribute(
           'data-shadow-camera-bounds',
         )
-        expect(shadowBounds !== null, 'directional shadows follow the toggle')
-          .toBe(lightsOn)
+        expect(
+          shadowBounds !== null,
+          'directional shadows follow the toggle',
+        ).toBe(lightsOn)
 
         const image = PNG.sync.read(await page.screenshot())
+        if (lightsOn && process.env.E2E_EVIDENCE === '1') {
+          await saveEvidence(
+            page,
+            `lighting-materials-${tier}-${preset === 'Midday' ? 'midday' : 'evening'}`,
+          )
+        }
         const capLightness = await sampleHex(page, image, bounds, {
           q: 4,
           r: 3,
@@ -234,8 +242,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
 
         for (const [index, piece] of MODELS.entries()) {
           const point = await page.evaluate(
-            (uid: string) =>
-              window.__TEST__?.screenPosOfPiece(uid) ?? null,
+            (uid: string) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
             modelUIDs[index],
           )
           if (!point) throw new Error(`${piece.label} is not on screen`)
@@ -258,8 +265,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
               const largestChannelDelta = Math.max(
                 ...highlightColor.map((channel, channelIndex) =>
                   Math.abs(
-                    channel -
-                      highlightedModelColorWithLights![channelIndex],
+                    channel - highlightedModelColorWithLights![channelIndex],
                   ),
                 ),
               )
@@ -291,9 +297,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
           }
           const largestChannelDelta = Math.max(
             ...selectedLandColor.map((channel, channelIndex) =>
-              Math.abs(
-                channel - highlightedLandColorWithLights![channelIndex],
-              ),
+              Math.abs(channel - highlightedLandColorWithLights![channelIndex]),
             ),
           )
           expect(
@@ -304,8 +308,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
 
         for (const [index, piece] of UNLIT_OVERLAYS.entries()) {
           const point = await page.evaluate(
-            (uid: string) =>
-              window.__TEST__?.screenPosOfPiece(uid) ?? null,
+            (uid: string) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
             unlitOverlayUIDs[index],
           )
           if (!point) throw new Error(`${piece.label} is not on screen`)

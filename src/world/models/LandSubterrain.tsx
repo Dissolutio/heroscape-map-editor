@@ -83,12 +83,7 @@ export default function LandSubterrain({
   const material = () => {
     const isFluid = isFluidOverride || isFluidTerrainHex(terrain)
     if (isHighlighted) {
-      return (
-        <meshBasicMaterial
-          color={color}
-          transparent={isFluid}
-        />
-      )
+      return <meshBasicMaterial color={color} transparent={isFluid} />
     }
     if (isLightsAndShadowsRender) {
       if (isFluid) {

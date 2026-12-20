@@ -30,10 +30,7 @@ export function shouldUseTieredModelTexture(
 
 export function getTexturedModelPbrProperties(
   tier: GraphicsTier,
-  sourceMaterial: Pick<
-    MeshStandardMaterial,
-    'roughness' | 'roughnessMap'
-  >,
+  sourceMaterial: Pick<MeshStandardMaterial, 'roughness' | 'roughnessMap'>,
   highRoughness?: number,
 ) {
   const isHigh = tier === 'high'
@@ -42,9 +39,7 @@ export function getTexturedModelPbrProperties(
     // materials. Do not inherit GLTF's implicit metallicFactor=1 default.
     metalness: 0,
     metalnessMap: null,
-    roughness: isHigh
-      ? (highRoughness ?? sourceMaterial.roughness)
-      : 1,
+    roughness: isHigh ? (highRoughness ?? sourceMaterial.roughness) : 1,
     roughnessMap: isHigh ? sourceMaterial.roughnessMap : null,
   }
 }

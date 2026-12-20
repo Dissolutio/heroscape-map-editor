@@ -720,6 +720,9 @@ test('tree placement previews render transparently in every graphics tier', asyn
   await page.locator('#simple-tab-3').click()
 
   const graphics = page.getByTestId('graphics-tier-select')
+  const lights = page.getByRole('checkbox', {
+    name: 'Render Lights and Shadows',
+  })
   const tiers = [
     { label: 'Low (classic look)', hasMap: false },
     { label: 'Medium (diffuse textures)', hasMap: true },
@@ -744,34 +747,42 @@ test('tree placement previews render transparently in every graphics tier', asyn
       await setPen(page, 'tr10', size)
       await hoverHex(page, { q: 0, r: 0, altitude: 0 })
 
-      // Wait for the whole preview at once: after the size-1 pass, the size-1
-      // tree is still there until the size-4 preview replaces it.
-      await expect
-        .poll(async () => {
-          const previews = await page.evaluate(
-            () =>
-              window.__TEST__
-                ?.snapshot()
-                .previewMeshes.filter(
-                  (mesh) => mesh.family === 'evergreenTree',
-                ) ?? [],
-          )
-          return {
-            count: previews.length,
-            hasTransparentTree: previews.some(
-              (mesh) =>
-                mesh.part === 'tree' &&
-                mesh.hasMap === tier.hasMap &&
-                mesh.transparent,
-            ),
-            allSeeThrough: previews.every((mesh) => mesh.opacity < 1),
-          }
-        })
-        .toEqual({
-          count: size === 1 ? 1 : 3,
-          hasTransparentTree: true,
-          allSeeThrough: true,
-        })
+      for (const lightsOn of [true, false]) {
+        if ((await lights.isChecked()) !== lightsOn) {
+          if (lightsOn) await lights.check()
+          else await lights.uncheck()
+          await waitForAppReady(page)
+        }
+
+        // Wait for the whole preview at once: after the size-1 pass, the size-1
+        // tree is still there until the size-4 preview replaces it.
+        await expect
+          .poll(async () => {
+            const previews = await page.evaluate(
+              () =>
+                window.__TEST__
+                  ?.snapshot()
+                  .previewMeshes.filter(
+                    (mesh) => mesh.family === 'evergreenTree',
+                  ) ?? [],
+            )
+            return {
+              count: previews.length,
+              hasTransparentTree: previews.some(
+                (mesh) =>
+                  mesh.part === 'tree' &&
+                  mesh.hasMap === tier.hasMap &&
+                  mesh.transparent,
+              ),
+              allSeeThrough: previews.every((mesh) => mesh.opacity < 1),
+            }
+          })
+          .toEqual({
+            count: size === 1 ? 1 : 3,
+            hasTransparentTree: true,
+            allSeeThrough: true,
+          })
+      }
     }
 
     await hoverHex(page, { q: 1, r: 0, altitude: 0 })

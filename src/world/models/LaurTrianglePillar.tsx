@@ -10,10 +10,7 @@ import {
 } from '../../utils/constants'
 import { hexTerrainColor } from '../maphex/hexColors'
 import { laurBaseCylinderArgs } from './ObstacleBase'
-import {
-  basicModelMaterial,
-  LIT_STANDARD_MATERIAL_DEFAULTS,
-} from './materials'
+import { basicModelMaterial, LIT_STANDARD_MATERIAL_DEFAULTS } from './materials'
 import { useDisposableGLTF } from './useDisposableGLTF'
 
 export default function LaurWallTrianglePillar({

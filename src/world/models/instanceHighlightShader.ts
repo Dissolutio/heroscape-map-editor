@@ -3,9 +3,9 @@
  * Preserve the shared lit material for the physical piece, but write the
  * designated yellow highlight after lighting so it stays legible in shadows.
  */
-export function applyUnlitInstanceHighlight(
-  shader: { fragmentShader: string },
-) {
+export function applyUnlitInstanceHighlight(shader: {
+  fragmentShader: string
+}) {
   shader.fragmentShader = shader.fragmentShader.replace(
     '#include <opaque_fragment>',
     `float unlitYellowInstance = step(0.999, vColor.r) *
