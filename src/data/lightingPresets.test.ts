@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest'
+import {
+  Pieces,
+  type BoardHex,
+  type BoardHexes,
+  type BoardPiece,
+} from '../types'
+import {
+  HEXGRID_HEX_APOTHEM,
+  HEXGRID_HEX_HEIGHT,
+  HEXGRID_HEX_RADIUS,
+} from '../utils/constants'
+import { cubeToPixel } from '../utils/hex-utils'
+import {
+  DESKTOP_SHADOW_MAP_SIZE,
+  getShadowCameraBounds,
+  getShadowMapSize,
+  MIDDAY_LIGHTING,
+  MOBILE_SHADOW_MAP_SIZE,
+} from './lightingPresets'
+
+const hex = (q: number, r: number, altitude = 0): BoardHex => ({
+  q,
+  r,
+  s: -q - r,
+  id: `${q},${r}`,
+  altitude,
+  pieceID: '',
+  inventoryID: '',
+  terrain: 'grass',
+  pieceRotation: 0,
+})
+
+const makeBoard = (coordinates: Array<[number, number]>): BoardHexes =>
+  Object.fromEntries(
+    coordinates.map(([q, r]) => {
+      const boardHex = hex(q, r)
+      return [boardHex.id, boardHex]
+    }),
+  )
+
+const boardPiece = (q: number, r: number): BoardPiece => ({
+  uid: 'tall-piece',
+  inventoryID: Pieces.tree415,
+  altitude: 2,
+  rotation: 0,
+  pieceCoords: { q, r, s: -q - r },
+})
+
+const hexagon = (radius: number) => {
+  const coordinates: Array<[number, number]> = []
+  for (let q = -radius; q <= radius; q += 1) {
+    for (let r = -radius; r <= radius; r += 1) {
+      if (Math.abs(-q - r) <= radius) coordinates.push([q, r])
+    }
+  }
+  return coordinates
+}
+
+const rectangle = (width: number, length: number) =>
+  Array.from({ length }, (_, r) =>
+    Array.from({ length: width }, (_, q): [number, number] => [q, r]),
+  ).flat()
+
+const dot = (a: number[], b: number[]) =>
+  a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+describe('Midday lighting preset', () => {
+  it('uses the standard sun direction, color, intensity, and sky fill', () => {
+    expect(MIDDAY_LIGHTING).toEqual({
+      keyDirection: [0.4, 1, 0.3],
+      keyColor: '#fff4df',
+      keyIntensity: 3,
+      skyColor: '#dcecff',
+      groundColor: '#4a3b2b',
+      fillIntensity: 0.8,
+    })
+  })
+})
+
+describe('directional shadow camera bounds', () => {
+  it.each([
+    ['small rectangle', rectangle(3, 4), 1, 1],
+    ['large rectangle', rectangle(40, 40), 30, 30],
+    ['hexagon', hexagon(8), -8, 8],
+  ])(
+    'contains every table hex and the tallest piece on a %s map',
+    (_name, coordinates, pieceQ, pieceR) => {
+      const boardHexes = makeBoard(coordinates)
+      const piece = boardPiece(pieceQ, pieceR)
+      const bounds = getShadowCameraBounds(boardHexes, [piece])
+      const pieceTop = (piece.altitude + 1 + 15) * HEXGRID_HEX_HEIGHT
+      const points = Object.values(boardHexes).flatMap((boardHex) => {
+        const { x, y: z } = cubeToPixel(boardHex)
+        return [-HEXGRID_HEX_APOTHEM, HEXGRID_HEX_APOTHEM].flatMap((xOffset) =>
+          [-HEXGRID_HEX_RADIUS, HEXGRID_HEX_RADIUS].map((zOffset) => [
+            x + xOffset,
+            0,
+            z + zOffset,
+          ]),
+        )
+      })
+      const { x, y: z } = cubeToPixel(piece.pieceCoords)
+      points.push(
+        ...[-HEXGRID_HEX_APOTHEM, HEXGRID_HEX_APOTHEM].flatMap((xOffset) =>
+          [-HEXGRID_HEX_RADIUS, HEXGRID_HEX_RADIUS].map((zOffset) => [
+            x + xOffset,
+            pieceTop,
+            z + zOffset,
+          ]),
+        ),
+      )
+      const lightDistance = dot(
+        [
+          bounds.lightPosition[0] - bounds.center[0],
+          bounds.lightPosition[1] - bounds.center[1],
+          bounds.lightPosition[2] - bounds.center[2],
+        ],
+        bounds.towardLight,
+      )
+
+      for (const point of points) {
+        const relative = [
+          point[0] - bounds.center[0],
+          point[1] - bounds.center[1],
+          point[2] - bounds.center[2],
+        ]
+        const horizontal = dot(relative, bounds.cameraRight)
+        const vertical = dot(relative, bounds.cameraUp)
+        const depth = lightDistance - dot(relative, bounds.towardLight)
+
+        expect(horizontal).toBeGreaterThanOrEqual(bounds.left)
+        expect(horizontal).toBeLessThanOrEqual(bounds.right)
+        expect(vertical).toBeGreaterThanOrEqual(bounds.bottom)
+        expect(vertical).toBeLessThanOrEqual(bounds.top)
+        expect(depth).toBeGreaterThanOrEqual(bounds.near)
+        expect(depth).toBeLessThanOrEqual(bounds.far)
+      }
+    },
+  )
+
+  it('uses a lower shadow resolution on small or low-end devices', () => {
+    expect(getShadowMapSize(false)).toBe(DESKTOP_SHADOW_MAP_SIZE)
+    expect(getShadowMapSize(true)).toBe(MOBILE_SHADOW_MAP_SIZE)
+    expect(getShadowMapSize(false, 4)).toBe(MOBILE_SHADOW_MAP_SIZE)
+    expect(getShadowMapSize(false, undefined, 4)).toBe(MOBILE_SHADOW_MAP_SIZE)
+  })
+})

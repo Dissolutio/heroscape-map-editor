@@ -26,7 +26,7 @@ test('3D look settings preview, persist, invalidate shadows, and reset', async (
 
   const dialog = page.getByRole('dialog', { name: '3D look settings' })
   const fovSlider = dialog.getByRole('slider', { name: 'Field of view' })
-  const slider = dialog.getByRole('slider', { name: 'Point light intensity' })
+  const slider = dialog.getByRole('slider', { name: 'Exposure' })
   const cameraDistance = () =>
     page.evaluate(() => {
       const pose = window.__TEST__?.cameraPose()
@@ -96,15 +96,15 @@ test('3D look settings preview, persist, invalidate shadows, and reset', async (
 
   await slider.focus()
   await page.keyboard.press('End')
-  await expect(slider).toHaveAttribute('aria-valuenow', '400')
+  await expect(slider).toHaveAttribute('aria-valuenow', '3')
   await expect
     .poll(() =>
       page.evaluate(() => {
         const settings = JSON.parse(localStorage.getItem('settings') ?? '{}')
-        return settings.values?.lookSettings?.pointLightIntensity
+        return settings.values?.lookSettings?.exposure
       }),
     )
-    .toBe(400)
+    .toBe(3)
   await page.evaluate(
     () =>
       new Promise<void>((resolve) =>
@@ -125,7 +125,7 @@ test('3D look settings preview, persist, invalidate shadows, and reset', async (
       }),
     )
     .toBeUndefined()
-  await expect(slider).toHaveAttribute('aria-valuenow', '200')
+  await expect(slider).toHaveAttribute('aria-valuenow', '1')
   await expect(fovSlider).toHaveAttribute('aria-valuenow', '65')
   await expect(transparentBackground).not.toBeChecked()
   await expect

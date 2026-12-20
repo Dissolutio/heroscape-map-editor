@@ -571,11 +571,6 @@ const ViewPreferencesSwitchForm = () => {
   const toggleIsLightsAndShadowsRender = useBoundStore(
     (s) => s.toggleIsLightsAndShadowsRender,
   )
-  const isShowLightControls = useBoundStore((s) => s.isShowLightControls)
-  const toggleIsShowLightControls = useBoundStore(
-    (s) => s.toggleIsShowLightControls,
-  )
-  const resetLightPositions = useBoundStore((s) => s.resetLightPositions)
   const handleChangeLightsAndRender = (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
@@ -751,31 +746,6 @@ const ViewPreferencesSwitchForm = () => {
           title="Enable/disable lights and shadows in the 3D view"
           label="Render Lights and Shadows"
         />
-
-        {isLightsAndShadowsRender && (
-          <div className="flex items-center">
-            <ControlLabel
-              control={
-                <Switch
-                  size="sm"
-                  checked={isShowLightControls}
-                  onChange={(event) =>
-                    toggleIsShowLightControls(event.target.checked)
-                  }
-                />
-              }
-              title="Show/hide the handles used to reposition lights"
-              label="Show Light Controls"
-            />
-            <Button
-              size="sm"
-              className="uppercase"
-              onClick={resetLightPositions}
-            >
-              Reset lights
-            </Button>
-          </div>
-        )}
 
         {isLightsAndShadowsRender && (
           <ControlLabel

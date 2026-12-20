@@ -652,8 +652,64 @@ test('picture-only High restores the previous graphics and lighting settings', a
     .toBe('legacy')
   await expect(
     page.getByRole('checkbox', { name: 'Render Lights and Shadows' }),
-  ).not.toBeChecked()
+  ).toBeChecked()
   await expect(pictureHigh).toBeChecked()
+})
+
+test('lights default on at every tier and a later opt-out persists', async ({
+  page,
+}) => {
+  await page.goto(FIXTURE_URL)
+  await waitForAppReady(page)
+  await page.locator('#simple-tab-3').click()
+
+  const lights = page.getByRole('checkbox', {
+    name: 'Render Lights and Shadows',
+  })
+  await expect(lights).toBeChecked()
+  const bounds = await page
+    .locator('canvas[data-engine]')
+    .getAttribute('data-shadow-camera-bounds')
+  expect(bounds).not.toBeNull()
+  expect(JSON.parse(bounds ?? '{}')).toMatchObject({
+    left: expect.any(Number),
+    right: expect.any(Number),
+    top: expect.any(Number),
+    bottom: expect.any(Number),
+    near: expect.any(Number),
+    far: expect.any(Number),
+  })
+
+  const graphics = page.getByTestId('graphics-tier-select')
+  for (const tier of [
+    'Medium (diffuse textures)',
+    'High (PBR textures)',
+    'Low (classic look)',
+  ]) {
+    await graphics.click()
+    await pickFromMenu(page, tier)
+    if (tier !== 'Low (classic look)') {
+      await expect(page.getByTestId('graphics-texture-status')).toHaveText(
+        'Textures ready',
+      )
+    }
+    await expect(lights).toBeChecked()
+  }
+
+  await lights.uncheck()
+  await expect(lights).not.toBeChecked()
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const settings = JSON.parse(localStorage.getItem('settings') ?? '{}')
+        return settings.values?.isLightsAndShadowsRender
+      }),
+    )
+    .toBe(false)
+  await page.reload()
+  await waitForAppReady(page)
+  await page.locator('#simple-tab-3').click()
+  await expect(lights).not.toBeChecked()
 })
 
 test('tree placement previews render transparently in every graphics tier', async ({

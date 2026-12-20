@@ -19,15 +19,11 @@ import { isLookSettingsAvailable } from './lookSettingsVisibility'
 
 const numericSettings = [
   ['exposure', 'Exposure'],
-  ['ambientIntensity', 'Ambient intensity'],
-  ['hemisphereIntensity', 'Hemisphere intensity'],
-  ['pointLightIntensity', 'Point light intensity'],
   ['shine', 'Shine'],
   ['fov', 'Field of view'],
 ] as const satisfies readonly (readonly [LookSettingsTooltipId, string])[]
 
 const colorSettings = [
-  ['lightColor', 'Light color'],
   ['backgroundColor', 'Background color'],
   ['tableColor', 'Table color'],
 ] as const satisfies readonly (readonly [LookSettingsTooltipId, string])[]
