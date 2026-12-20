@@ -49,6 +49,8 @@ export const HexCapHeightTextDisplay = ({
   const hexHeightTextColor =
     boardHex?.terrain === HexTerrain.ice ||
     boardHex?.terrain === HexTerrain.snow ||
+    // Light grey in every tier (and pale stone in the PBR textures).
+    boardHex?.terrain === HexTerrain.dungeon ||
     boardHex?.terrain === HexTerrain.toxicWater
       ? 'black'
       : 'white'
