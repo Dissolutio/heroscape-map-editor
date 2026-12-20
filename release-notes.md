@@ -1,4 +1,4 @@
-Dec-XX-2026
+Dec-19-2026
 TLDR: Import VirtualScape PDFs. Pieces with nothing holding them up are flagged. Glyphs, markers and start zones follow the land. superfrog's jungle models. A new look for the menus and dialogs. A Feedback button.
 
 - **Import VirtualScape PDFs**: File tab: Load map from PDF, or drag and drop a PDF onto Hexoscape (just like .json and .hsc files). Turns VirtualScape build instructions (old and new versions -- not with capped pieces markings, though) back into a map: land, fluids, trees, glaciers, ruins, castles, ships, Laur, void, glyphs and start zones. Anything the PDF can't show is noted in the map notes for you to check. There are definitely mistakes, but if you share problem pdf's we can improve it!

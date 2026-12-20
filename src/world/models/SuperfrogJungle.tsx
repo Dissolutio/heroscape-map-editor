@@ -33,6 +33,9 @@ type Part = {
   color: string
 }
 
+export const getSuperfrogJunglePartColor = (color: THREE.Color): string =>
+  `#${color.getHexString(THREE.LinearSRGBColorSpace)}`
+
 export default function SuperfrogJungle({
   pieceID,
   uid,
@@ -67,7 +70,7 @@ export default function SuperfrogJungle({
         geometry: mesh.geometry,
         matrix: mesh.matrixWorld.clone(),
         // The GLB stores these factors as sRGB despite glTF requiring linear.
-        color: `#${material.color.getHexString(THREE.LinearSRGBColorSpace)}`,
+        color: getSuperfrogJunglePartColor(material.color),
       })
     })
     return found

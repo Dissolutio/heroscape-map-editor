@@ -1,8 +1,12 @@
 import { readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
+import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { Pieces } from '../types'
-import { SUPERFROG_JUNGLE } from '../world/models/SuperfrogJungle'
+import {
+  getSuperfrogJunglePartColor,
+  SUPERFROG_JUNGLE,
+} from '../world/models/SuperfrogJungle'
 
 type GlbJson = {
   extensionsUsed?: string[]
@@ -25,6 +29,12 @@ const pieceNodeNames = (json: GlbJson) =>
 
 describe("superfrog's jungle models", () => {
   const entries = Object.entries(SUPERFROG_JUNGLE)
+
+  it('preserves the GLB base-color factor bytes as sRGB', () => {
+    const color = new THREE.Color(0.5, 0.25, 0.75)
+
+    expect(getSuperfrogJunglePartColor(color)).toBe('#8040bf')
+  })
 
   it('covers the nine jungle palms and underbrush pieces', () => {
     expect(entries.map(([pieceID]) => pieceID).sort()).toEqual(
