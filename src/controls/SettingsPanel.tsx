@@ -27,6 +27,7 @@ import {
 } from '../world/camera/pictureCaptureOptions'
 import { captureWithOptionalHighQuality } from '../world/camera/pictureQuality'
 import { ControlTabsListItemButton } from './ControlTabsListItemButton'
+import { VCContentSetting } from '../layout/VCContentSetting'
 
 const GENERIC_PIECE_COLORS_TOOLTIP =
   'Cap colors also drive SVG/PDF; 2D sub-level shades are derived automatically. Side colors affect only 3D.'
@@ -133,6 +134,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                   />
                 }
               />
+              <VCContentSetting />
               <GenericTerrainColorsForm />
               <Button variant="outline" onClick={() => setHotkeys(true)}>
                 Hotkeys

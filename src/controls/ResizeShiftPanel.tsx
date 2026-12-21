@@ -8,7 +8,6 @@ import { shiftAllPieces } from '../data/shiftAllPieces'
 import { canShrinkMapWithoutDroppingPieces, resizeMap } from '../data/resizeMap'
 import { trimAndNormalizeMap } from '../data/convertMapShape'
 import useBoundStore from '../store/store'
-import type { MapFileState } from '../types'
 import {
   MAX_HEXAGON_MAP_DIMENSION,
   MAX_RECTANGLE_MAP_DIMENSION,
@@ -117,13 +116,6 @@ export const ResizeShiftPanel = () => {
   }
 
   const physicalSize = getMapPhysicalSize(hexMap)
-  const handleClickLogState = () => {
-    console.log('🚀 ~ Controls ~ boardHexes:', boardHexes)
-    console.log({ boardPieces, hexMap } as MapFileState)
-    // console.log('🚀 ~ Controls ~ boardPieces:', boardPieces)
-    // console.log('🚀 ~ Controls ~ hexMap:', hexMap)
-    // console.log('🚀 ~ Controls ~ conflictedPieceUIDs:', conflictedPieceUIDs)
-  }
   const movePieces = (direction: number) => {
     const shifted = shiftAllPieces(
       direction,
@@ -335,10 +327,6 @@ export const ResizeShiftPanel = () => {
           </SimpleTooltip>
         </CardContent>
       </Card>
-
-      {import.meta.env.DEV && (
-        <Button onClick={handleClickLogState}>Log state</Button>
-      )}
     </section>
   )
 }

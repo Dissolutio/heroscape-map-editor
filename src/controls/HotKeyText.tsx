@@ -1,4 +1,9 @@
+import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
+
 export const HotkeyText = ({ text }: { text: string }) => {
+  const showHotkeyHints = useHotkeyHintVisibility()
+  if (!showHotkeyHints || !text) return null
+
   return (
     <span
       title={`Use hotkey: ${text?.toUpperCase()} to execute this action`}

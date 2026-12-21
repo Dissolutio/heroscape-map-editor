@@ -5,10 +5,7 @@ import type { CameraControls } from '@react-three/drei'
 import React, { Suspense, useEffect, useRef, useState } from 'react'
 import type { Group, Object3DEventMap } from 'three'
 import { BuildDock } from '../controls/BuildDock'
-import { ResizeShiftPanel } from '../controls/ResizeShiftPanel'
 import UndoRedoButtonGroup from '../controls/UndoRedoButtonGroup'
-import { Button } from '@/components/ui/button'
-import { MdOpenWith } from 'react-icons/md'
 import { type ReleaseNoteEntry, decideReleaseNotes } from '../data/releaseNotes'
 import { isE2E, isWhatsNewE2EOptIn } from '../e2e/isE2E'
 import { useAppReady } from '../e2e/useAppReady'
@@ -44,8 +41,10 @@ const World = lazyWithRetry(() => import('../world/World'))
 const PiecesGridDialog = lazyWithRetry(() => import('./PiecesGridDialog'))
 import { useApplyHotkeys } from '../controls/useApplyHotkeys'
 import { useHotkeyConfig } from '../controls/useHotkeyConfig'
+import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 
 export default function HomePage() {
+  const showHotkeyHints = useHotkeyHintVisibility()
   // Keep the persisted personal inventory mirrored into zustand so terrain
   // constraints can use it even before the inventory dialog is opened.
   useLocalPieceInventory()
@@ -58,7 +57,6 @@ export default function HomePage() {
   const toggleViewingLevel = useBoundStore((s) => s.toggleViewingLevel)
   const mapGroupRef = React.useRef<Group<Object3DEventMap> | null>(null)
   const [isResizing, setIsResizing] = useState(false)
-  const resizeTrigger = useRef<HTMLButtonElement>(null)
   const maxLevel = getBoardPiecesMaxLevel(boardPieces, boardHexes)
   const isAppReady = useAppReady()
   const isPiecesGridOpen = useBoundStore(
@@ -188,6 +186,7 @@ export default function HomePage() {
       <LoadMapFromUrlDialog />
       <LoadFileHiddenInputs />
       <div
+        data-hotkey-hints={showHotkeyHints ? 'visible' : 'hidden'}
         style={{
           display: 'flex',
           flexDirection: 'column',
@@ -203,6 +202,8 @@ export default function HomePage() {
           settingsRef={settingsTrigger}
           settingsOpen={settingsOpen}
           onSettings={() => setSettingsOpen(!settingsOpen)}
+          isResizing={isResizing}
+          setIsResizing={setIsResizing}
         />
         <div className="editor-workspace" data-settings-open={settingsOpen}>
           <div className="editor-main">
@@ -242,32 +243,12 @@ export default function HomePage() {
                   role="toolbar"
                   aria-label="Map tools"
                   className="canvas-map-tools"
-                  onKeyDown={(event) => {
-                    if (isResizing && event.key === 'Escape') {
-                      event.stopPropagation()
-                      setIsResizing(false)
-                      resizeTrigger.current?.focus()
-                    }
-                  }}
                 >
                   <div className="flex items-center justify-end gap-1">
                     <div className="desktop-undo-redo">
                       <UndoRedoButtonGroup />
                     </div>
-                    <Button
-                      size="sm"
-                      ref={resizeTrigger}
-                      variant={isResizing ? 'default' : 'secondary'}
-                      aria-expanded={isResizing}
-                      aria-controls={
-                        isResizing ? 'resize-shift-panel' : undefined
-                      }
-                      onClick={() => setIsResizing(!isResizing)}
-                    >
-                      <MdOpenWith aria-hidden /> Resize / Shift
-                    </Button>
                   </div>
-                  {isResizing && <ResizeShiftPanel />}
                 </div>
               )}
             </div>

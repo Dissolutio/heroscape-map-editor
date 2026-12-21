@@ -150,8 +150,82 @@ body > .stats-panel {
 .canvas-map-tools > * {
   pointer-events: auto;
 }
+.camera-controls-desktop button {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.camera-controls-mobile {
+  display: none;
+  position: absolute;
+  z-index: 4;
+  right: 12px;
+  bottom: 12px;
+}
+.camera-dial-actions {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px) scale(0.96);
+  visibility: hidden;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease,
+    visibility 160ms;
+}
+.camera-controls-mobile[data-open="true"] .camera-dial-actions {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+  visibility: visible;
+}
+.camera-dial-actions button {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
+}
+.camera-dial-trigger {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
+}
+.camera-dial-arrow {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--card);
+}
 #resize-shift-panel {
-  width: min(290px, calc(100cqw - 16px));
+  width: min(290px, 100%);
 }
 .build-controls-container {
   display: flex;
@@ -175,6 +249,14 @@ body > .stats-panel {
 .mobile-quick-actions {
   display: none;
 }
+.selected-piece-mobile-readout,
+.selected-piece-mobile-chip,
+.selected-piece-mobile-details {
+  display: none;
+}
+.touch-viewing-level-stepper {
+  display: none;
+}
 @media (width < 1000px) {
   .editor-main {
     flex-direction: column;
@@ -187,6 +269,15 @@ body > .stats-panel {
   }
 }
 @media (width < 600px) {
+  .camera-controls-desktop {
+    display: none;
+  }
+  .camera-controls-mobile {
+    display: flex;
+  }
+  .viewing-level-control {
+    display: none;
+  }
   .desktop-undo-redo {
     display: none;
   }
@@ -231,6 +322,43 @@ body > .stats-panel {
   .build-picker-rotation {
     display: none;
   }
+  .selected-piece-readout {
+    display: none;
+  }
+  .selected-piece-mobile-readout {
+    position: absolute;
+    z-index: 5;
+    right: 12px;
+    bottom: 4px;
+    left: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: stretch;
+  }
+  .selected-piece-mobile-chip {
+    display: flex;
+    justify-content: space-between;
+    min-height: 40px;
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--card);
+    padding: 0 12px;
+    color: var(--card-foreground);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
+  }
+  .selected-piece-mobile-details {
+    display: block;
+    max-height: 42dvh;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card);
+    padding: 8px;
+    color: var(--card-foreground);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
+  }
   .editor-workspace[data-settings-open="true"] .build-controls-container {
     display: none;
   }
@@ -242,6 +370,118 @@ body > .stats-panel {
     border: 1px solid var(--border);
     border-radius: 16px 16px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+@media (width > 600px) and (height <= 500px) {
+  .camera-controls-desktop {
+    display: none;
+  }
+  .camera-controls-mobile {
+    display: flex;
+  }
+  .camera-dial-actions button,
+  .camera-dial-trigger {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .viewing-level-control {
+    display: none;
+  }
+  .editor-main {
+    flex-direction: column;
+  }
+  .build-controls-container {
+    flex: 0 0 auto;
+    max-height: 34dvh;
+    border-top: 1px solid var(--border);
+    border-right: 0;
+  }
+  .mobile-quick-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 2px;
+    padding: 2px;
+  }
+  .build-controls-container .mobile-quick-actions button {
+    min-width: 34px;
+    min-height: 34px;
+    padding: 2px 6px;
+  }
+  .build-picker-contents {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  .build-picker-contents > * {
+    min-width: 0;
+  }
+  .camera-controls-desktop button {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .selected-piece-mobile-readout {
+    position: absolute;
+    z-index: 5;
+    right: 12px;
+    bottom: 4px;
+    left: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: stretch;
+  }
+  .selected-piece-mobile-chip {
+    display: flex;
+    justify-content: space-between;
+    min-height: 40px;
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--card);
+    padding: 0 12px;
+    color: var(--card-foreground);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
+  }
+  .selected-piece-mobile-details {
+    display: block;
+    max-height: 42dvh;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card);
+    padding: 8px;
+    color: var(--card-foreground);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .camera-dial-actions {
+    transition: none;
+  }
+}
+@media (pointer: coarse) {
+  .viewing-level-desktop {
+    display: none;
+  }
+  .touch-viewing-level-stepper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+  .touch-viewing-level-stepper button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .viewing-level-input {
+    max-width: none;
   }
 }
 .settings-panel [data-slot="list-item-button"] > span:nth-child(2) {

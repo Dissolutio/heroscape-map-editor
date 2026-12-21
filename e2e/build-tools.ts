@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { openDrawer } from './drawer'
 
 export function buildDock(page: Page) {
   return page.getByRole('region', { name: 'Build dock', exact: true })
@@ -22,8 +23,9 @@ export async function openResizeShift(page: Page) {
     name: 'Resize / Shift',
     exact: true,
   })
+  const drawer = await openDrawer(page)
   if (!(await panel.isVisible()))
-    await page
+    await drawer
       .getByRole('button', { name: 'Resize / Shift', exact: true })
       .click()
   await panel.waitFor()

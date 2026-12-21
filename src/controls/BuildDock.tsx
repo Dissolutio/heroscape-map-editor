@@ -125,9 +125,6 @@ export function BuildDock({
         </span>
       </Button>
       <div id="build-picker-contents" className="build-picker-contents">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Build dock
-        </h2>
         {!is2DOpen && (
           <>
             <PenModeControls />

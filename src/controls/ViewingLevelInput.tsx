@@ -1,5 +1,8 @@
+import { IconButton } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useEffect } from 'react'
+import { MdAdd, MdRemove } from 'react-icons/md'
+import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import useBoundStore from '../store/store'
 import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
 import {
@@ -41,76 +44,106 @@ export default function ViewingLevelInput() {
     canViewLegend,
     overlayPageCount,
   ).filter((level) => level <= allowedMaxLevel)
+  const currentLevelIndex = cycleableLevels.indexOf(viewingLevel)
+  const canStepDown = currentLevelIndex > 0
+  const canStepUp =
+    currentLevelIndex >= 0 && currentLevelIndex < cycleableLevels.length - 1
   const isLegendLevel = canViewLegend && viewingLevel === legendLevel
   const { hotkeyLookup } = useHotkeyConfig()
+  const showHotkeyHints = useHotkeyHintVisibility()
   // Adjust viewing level down when it's over the allowed max (allow overlay level when toggle is enabled)
   useEffect(() => {
     if (viewingLevel > (allowedMaxLevel ?? 0)) {
       toggleViewingLevel(allowedMaxLevel ?? 0)
     }
   }, [viewingLevel, allowedMaxLevel, toggleViewingLevel])
+  const stepLevel = (direction: -1 | 1) => {
+    const nextLevel = cycleableLevels[currentLevelIndex + direction]
+    if (nextLevel !== undefined) toggleViewingLevel(nextLevel)
+  }
 
   return (
-    <div
-      className={cn(
-        'w-full max-w-[290px] rounded-md border p-[0.5em]',
-        // show user when they are viewing a lower level, highlight input yellow
-        viewingLevel < maxLevel
-          ? 'border-warning shadow-[3px_0_3px_#ffeb3b,-3px_0_3px_#ffeb3b]'
-          : 'border-[var(--transparent-border)]',
-      )}
-    >
-      <div className="flex flex-wrap items-baseline gap-x-2">
-        <label htmlFor="viewing-level">Viewing level:</label>
-        <input
-          id="viewing-level"
-          aria-label="Viewing level"
-          data-slot="input"
-          className="w-14 border-0 border-muted-foreground border-b bg-transparent py-1 text-foreground text-sm outline-none focus:border-primary focus:border-b-2"
-          value={isLegendLevel ? 'Legend' : viewingLevel}
-          onChange={(event) => {
-            const value = event.target.value.trim()
-            if (value.toLowerCase() === 'legend' && canViewLegend) {
-              toggleViewingLevel(legendLevel)
-              return
-            }
-            const entered = Number.parseFloat(value)
-            if (Number.isNaN(entered)) return
-            // snap freeform/step input to the nearest valid whole or half-fluid level
-            const direction = Math.sign(entered - viewingLevel)
-            const nearest = cycleableLevels.reduce((best, level) => {
-              const distance = Math.abs(level - entered)
-              const bestDistance = Math.abs(best - entered)
-              return distance < bestDistance ||
-                (distance === bestDistance &&
-                  (direction > 0
-                    ? level > best
-                    : direction < 0 && level < best))
-                ? level
-                : best
-            }, cycleableLevels[0] ?? 0)
-            toggleViewingLevel(nearest)
-          }}
-          {...(canViewLegend
-            ? { inputMode: 'decimal' as const, type: 'text' }
-            : {
-                step: 0.5,
-                min: 0,
-                max: allowedMaxLevel ?? 0,
-                type: 'number',
-              })}
-        />
-        {!isLegendLevel && (
-          <p
-            id="input-slider"
-            className="m-0"
-          >{`of ${maxLevel}${is2DOverlayLevelEnabled && is2DOpen ? ` (overlay ${overlayLevel})` : ''}`}</p>
+    <div className="viewing-level-control">
+      <div
+        className={cn(
+          'viewing-level-input w-full max-w-[290px] rounded-md border p-[0.5em]',
+          viewingLevel < maxLevel
+            ? 'border-warning shadow-[3px_0_3px_#ffeb3b,-3px_0_3px_#ffeb3b]'
+            : 'border-[var(--transparent-border)]',
         )}
+      >
+        <div className="viewing-level-desktop">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <label htmlFor="viewing-level">Viewing level:</label>
+            <input
+              id="viewing-level"
+              aria-label="Viewing level"
+              data-slot="input"
+              className="w-14 border-0 border-muted-foreground border-b bg-transparent py-1 text-foreground text-sm outline-none focus:border-primary focus:border-b-2"
+              value={isLegendLevel ? 'Legend' : viewingLevel}
+              onChange={(event) => {
+                const value = event.target.value.trim()
+                if (value.toLowerCase() === 'legend' && canViewLegend) {
+                  toggleViewingLevel(legendLevel)
+                  return
+                }
+                const entered = Number.parseFloat(value)
+                if (Number.isNaN(entered)) return
+                const direction = Math.sign(entered - viewingLevel)
+                const nearest = cycleableLevels.reduce((best, level) => {
+                  const distance = Math.abs(level - entered)
+                  const bestDistance = Math.abs(best - entered)
+                  return distance < bestDistance ||
+                    (distance === bestDistance &&
+                      (direction > 0
+                        ? level > best
+                        : direction < 0 && level < best))
+                    ? level
+                    : best
+                }, cycleableLevels[0] ?? 0)
+                toggleViewingLevel(nearest)
+              }}
+              {...(canViewLegend
+                ? { inputMode: 'decimal' as const, type: 'text' }
+                : {
+                    step: 0.5,
+                    min: 0,
+                    max: allowedMaxLevel ?? 0,
+                    type: 'number',
+                  })}
+            />
+            {!isLegendLevel && (
+              <p className="m-0">{`of ${maxLevel}${is2DOverlayLevelEnabled && is2DOpen ? ` (overlay ${overlayLevel})` : ''}`}</p>
+            )}
+          </div>
+          {showHotkeyHints && (
+            <span className="text-xs text-muted-foreground">
+              Hotkeys: {hotkeyLookup.incrementViewingLevel?.toUpperCase()},{' '}
+              {hotkeyLookup.decrementViewingLevel?.toUpperCase()}
+            </span>
+          )}
+        </div>
+        <fieldset className="touch-viewing-level-stepper border-0 p-0">
+          <legend className="sr-only">Viewing level</legend>
+          <IconButton
+            aria-label="Level Down"
+            disabled={!canStepDown}
+            onClick={() => stepLevel(-1)}
+          >
+            <MdRemove />
+          </IconButton>
+          <span role="status" aria-label="Viewing level">
+            {isLegendLevel ? 'Legend' : viewingLevel}
+          </span>
+          <IconButton
+            aria-label="Level Up"
+            disabled={!canStepUp}
+            onClick={() => stepLevel(1)}
+          >
+            <MdAdd />
+          </IconButton>
+        </fieldset>
       </div>
-      <span className="text-xs text-muted-foreground">
-        Hotkeys: {hotkeyLookup.incrementViewingLevel?.toUpperCase()},{' '}
-        {hotkeyLookup.decrementViewingLevel?.toUpperCase()}
-      </span>
     </div>
   )
 }

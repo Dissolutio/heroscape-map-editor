@@ -17,12 +17,16 @@ export function HeaderNav({
   onSettings,
   settingsRef,
   settingsOpen,
+  isResizing,
+  setIsResizing,
 }: {
   unread: number
   onOpenWhatsNew: () => void
   onSettings: () => void
   settingsOpen: boolean
   settingsRef: React.RefObject<HTMLButtonElement>
+  isResizing: boolean
+  setIsResizing: (value: boolean) => void
 }) {
   const name = useBoundStore((s) => s.hexMap.name)
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
@@ -37,7 +41,12 @@ export function HeaderNav({
       className="relative z-[1100] grid min-h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b bg-card px-2 text-foreground min-[600px]:min-h-16 min-[600px]:px-4"
     >
       <div className="flex min-w-0 items-center gap-2">
-        <MapMenu unread={unread} onOpenWhatsNew={onOpenWhatsNew} />
+        <MapMenu
+          unread={unread}
+          onOpenWhatsNew={onOpenWhatsNew}
+          isResizing={isResizing}
+          setIsResizing={setIsResizing}
+        />
         <h1
           title="Name of this map"
           className="m-0 truncate text-base font-medium max-[599px]:sr-only"

@@ -21,6 +21,7 @@ import {
   getObjectiveMarkerContentError,
   normalizeObjectiveMarkerName,
 } from '../data/objectiveMarkers'
+import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import useBoundStore from '../store/store'
 import { useHotkeyConfig } from './useHotkeyConfig'
 
@@ -48,6 +49,7 @@ export default function ObjectiveMarkerControls({
   )
   const includeVCContent = useBoundStore((state) => state.includeVCContent)
   const { hotkeyLookup } = useHotkeyConfig()
+  const showHotkeyHints = useHotkeyHintVisibility()
   const tableHexIDs = useMemo(() => mapTableHexes(hexMap), [hexMap])
   const [contentInput, setContentInput] = useState({
     source: '',
@@ -243,14 +245,22 @@ export default function ObjectiveMarkerControls({
             <ToggleGroupItem
               value="1"
               aria-label="1-hex marker"
-              title={`Hotkey: ${hotkeyLookup.togglePieceSize1}`}
+              title={
+                showHotkeyHints
+                  ? `Hotkey: ${hotkeyLookup.togglePieceSize1}`
+                  : undefined
+              }
             >
               1 hex
             </ToggleGroupItem>
             <ToggleGroupItem
               value="2"
               aria-label="2-hex marker"
-              title={`Hotkey: ${hotkeyLookup.togglePieceSize2}`}
+              title={
+                showHotkeyHints
+                  ? `Hotkey: ${hotkeyLookup.togglePieceSize2}`
+                  : undefined
+              }
             >
               2 hexes
             </ToggleGroupItem>
@@ -268,13 +278,21 @@ export default function ObjectiveMarkerControls({
           >
             <ToggleGroupItem
               value="black"
-              title={`Hotkey: ${hotkeyLookup.togglePenModeObjectiveMarker}`}
+              title={
+                showHotkeyHints
+                  ? `Hotkey: ${hotkeyLookup.togglePenModeObjectiveMarker}`
+                  : undefined
+              }
             >
               Black
             </ToggleGroupItem>
             <ToggleGroupItem
               value="white"
-              title={`Hotkey: ${hotkeyLookup.togglePenModeObjectiveMarkerWhite}`}
+              title={
+                showHotkeyHints
+                  ? `Hotkey: ${hotkeyLookup.togglePenModeObjectiveMarkerWhite}`
+                  : undefined
+              }
             >
               White
             </ToggleGroupItem>
