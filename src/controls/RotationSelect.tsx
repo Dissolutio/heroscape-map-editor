@@ -41,22 +41,8 @@ export default function RotationSelect() {
   }, [penMode])
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'row',
-        margin: '0px 0px',
-        border: '1px solid var(--transparent-border)',
-        padding: '0.5em',
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-        }}
-      >
+    <div className="flex flex-col items-start gap-1 rounded-md border p-2">
+      <div className="flex flex-wrap items-baseline gap-x-2">
         <span
           title={`Use ${previousRotationHotkey} and ${nextRotationHotkey} hotkeys to rotate the selection, marker, or pen mode`}
         >

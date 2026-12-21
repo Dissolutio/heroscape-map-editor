@@ -1,3 +1,5 @@
+import { openSettingsTab } from './settings'
+import { openDrawer } from './drawer'
 import { readFile } from 'node:fs/promises'
 import { Pieces } from '../src/types'
 import {
@@ -31,7 +33,7 @@ test('hides glyphs only in 3D and leaves SVG downloads unchanged', async ({
     page.evaluate(() => window.__TEST__?.listRenderedGlyphUIDs())
   await expect.poll(renderedGlyphUIDs).toContain(glyphUID)
 
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
   const showGlyphs = page.getByRole('checkbox', { name: 'Show Glyphs' })
   await expect(showGlyphs).toBeChecked()
   await showGlyphs.uncheck()
@@ -56,8 +58,9 @@ test('hides glyphs only in 3D and leaves SVG downloads unchanged', async ({
   await showGlyphs.uncheck()
   await expect.poll(renderedGlyphUIDs).not.toContain(glyphUID)
   await page.getByRole('button', { name: 'View 2D Map' }).click()
+  await openSettingsTab(page, '2D / SVG')
   await page.getByRole('checkbox', { name: 'Show Overlay Level' }).uncheck()
-  await page.locator('#simple-tab-1').click()
+  await openDrawer(page)
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download this level (SVG)' }).click()
   const download = await downloadPromise
@@ -69,7 +72,7 @@ test('hides glyphs only in 3D and leaves SVG downloads unchanged', async ({
 
   await page.reload()
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
   await expect(
     page.getByRole('checkbox', { name: 'Show Glyphs' }),
   ).toBeChecked()

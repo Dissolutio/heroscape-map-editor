@@ -16,7 +16,7 @@ const UndoRedoButtonGroup = () => {
   )
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
-    <div role="group" className="inline-flex p-2.5">
+    <div role="group" className="inline-flex">
       {/* <Button onClick={() => useBoundStore.temporal.getState().clear()}>CLEAR</Button> */}
       <Button
         variant="default"

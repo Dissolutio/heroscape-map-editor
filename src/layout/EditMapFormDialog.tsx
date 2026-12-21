@@ -28,7 +28,10 @@ import { DIALOGS } from './dialogNames'
 import { MapSizeDisplay } from './MapSizeDisplay'
 import { useConvertMapShape } from '../hooks/useConvertMapShape'
 
+import SetsToBuildMapDialog from '../inventory/SetsToBuildMapDialog'
+
 export default function EditMapFormDialog() {
+  const [showSets, setShowSets] = React.useState(false)
   const fullScreen = useMediaQuery('(max-width:900px)')
   const mapName = useBoundStore((state) => state.hexMap.name)
   const changeSetsUsed = useBoundStore((state) => state.changeSetsUsed)
@@ -139,7 +142,7 @@ export default function EditMapFormDialog() {
           <div className="px-1 pb-2">
             <MapSizeDisplay
               hexMap={hexMap}
-              hint="Change the map size in the Edit tab."
+              hint="Change the map size in Resize / Shift."
               showDiagram
             />
             <div className="mt-2 flex items-center justify-between gap-2">
@@ -161,6 +164,12 @@ export default function EditMapFormDialog() {
 
           {/* TERRAIN SETS */}
           <InputSetsUsedCard />
+          <Button type="button" onClick={() => setShowSets(true)}>
+            Sets to build this map
+          </Button>
+          {showSets && (
+            <SetsToBuildMapDialog onClose={() => setShowSets(false)} />
+          )}
 
           <MapAuthorNotesFields
             authorName={newAuthor}

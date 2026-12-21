@@ -1,3 +1,4 @@
+import { openSettingsTab } from './settings'
 import type { Page } from '@playwright/test'
 import { PNG } from 'pngjs'
 import {
@@ -16,6 +17,11 @@ import {
   test,
   waitForAppReady,
 } from './fixtures'
+
+// Settings stays open beside the map while these tests sample the canvas.
+// At 1280 px the dock and Settings leave the canvas about 645 px wide; 1600 px
+// gives it roughly the width it had before the redesign.
+test.use({ viewport: { width: 1600, height: 720 } })
 
 const MIXED_LIGHTING_MAP_URL = mapUrl(OBJECTIVE_MARKERS_FIXTURE_HEX_MAP, [
   ...OBJECTIVE_MARKERS_FIXTURE_PIECE_IDS,
@@ -145,7 +151,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
   test.setTimeout(300_000)
   await page.goto(MIXED_LIGHTING_MAP_URL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
 
   const graphics = page.getByTestId('graphics-tier-select')
   const lights = page.getByRole('checkbox', {

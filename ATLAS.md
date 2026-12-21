@@ -9,7 +9,7 @@ and dependencies are intentionally omitted.
 - **Setup / Providers:** [`src/App.tsx`](./src/App.tsx) wraps routes in `Sentry.ErrorBoundary`, `EventProvider`, `TooltipProvider`, and `SnackbarProvider`.
 - **Core Entry Points:** [`src/layout/HomePage.tsx`](./src/layout/HomePage.tsx) composes the editor shell; [`src/ROUTES.ts`](./src/ROUTES.ts) defines the Wouter routes.
 - **Core Entry Points:** [`src/hooks/useEvent.tsx`](./src/hooks/useEvent.tsx) provides the app event context; [`src/controls/useControlWidth.tsx`](./src/controls/useControlWidth.tsx) provides responsive control sizing.
-- **Key Call Sites:** `HomePage` mounts dialogs, header, control tabs, and the active 3D / SVG / PDF view; [`src/layout/ControlTabs.tsx`](./src/layout/ControlTabs.tsx) connects Build, File, Edit, and View panels.
+- **Key Call Sites:** `HomePage` mounts the header, dialogs, build dock, Resize / Shift tools, settings panel, and active 3D / SVG / PDF view.
 
 ## 3D Scene & R3F Rendering
 
@@ -34,7 +34,7 @@ and dependencies are intentionally omitted.
 - **Core Entry Points:** [`src/layout/dialogNames.ts`](./src/layout/dialogNames.ts) names store-controlled dialogs; dialog components live in [`src/layout/`](./src/layout/).
 - **Core Entry Points:** [`src/layout/FeedbackDialog.tsx`](./src/layout/FeedbackDialog.tsx), [`src/layout/CrashFallback.tsx`](./src/layout/CrashFallback.tsx), and [`src/world/ActionLog.tsx`](./src/world/ActionLog.tsx) implement feedback, crash recovery UI, and the in-scene action log.
 - **Key Call Sites:** [`src/layout/HeaderNav.tsx`](./src/layout/HeaderNav.tsx) opens feedback and view controls; [`src/layout/LoadFileHiddenInputs.tsx`](./src/layout/LoadFileHiddenInputs.tsx) reports import outcomes through snackbars.
-- **Key Call Sites:** [`src/controls/ViewControlsTab.tsx`](./src/controls/ViewControlsTab.tsx) opens look settings and toggles display preferences; [`src/layout/LookSettingsDialog.tsx`](./src/layout/LookSettingsDialog.tsx) edits the settings.
+- **Key Call Sites:** [`src/controls/SettingsPanel.tsx`](./src/controls/SettingsPanel.tsx) opens look settings and toggles display preferences; [`src/layout/LookSettingsDialog.tsx`](./src/layout/LookSettingsDialog.tsx) edits the settings.
 
 ## File Import, Export & Persistence
 

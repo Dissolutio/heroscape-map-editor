@@ -1,3 +1,4 @@
+import { openDrawer } from './drawer'
 import { expect, mapUrl, test, waitForAppReady } from './fixtures'
 
 const hexMap = {
@@ -29,9 +30,7 @@ test('requires a nonempty personal inventory', async ({ page }) => {
   })
   await page.goto(mapUrl(hexMap, fixturePieces))
   await waitForAppReady(page)
-  await page
-    .getByRole('tab', { name: /editing details of the current map/ })
-    .click()
+  await openDrawer(page)
 
   const adaptButton = page.getByRole('button', {
     name: 'Adapt to my Collection',
@@ -51,9 +50,7 @@ test('adapts a missing evergreen to an owned same-footprint snow tree and undoes
   })
   await page.goto(mapUrl(hexMap, evergreenFixturePieces))
   await waitForAppReady(page)
-  await page
-    .getByRole('tab', { name: /editing details of the current map/ })
-    .click()
+  await openDrawer(page)
   await page.getByRole('button', { name: 'Adapt to my Collection' }).click()
 
   const dialog = page.getByRole('dialog', { name: 'Adapt to my Collection' })
@@ -77,7 +74,6 @@ test('adapts a missing evergreen to an owned same-footprint snow tree and undoes
 
   await summary.getByRole('button', { name: 'Close' }).click()
   await page.mouse.move(0, 0)
-  await page.getByRole('tab', { name: /controls for building the map/ }).click()
   await page.mouse.move(0, 0)
   await page.getByRole('button', { name: /^Undo \(/ }).click()
   await expect
@@ -93,9 +89,7 @@ test('warns when a gameplay-affecting obstacle is selected as a substitute', asy
   })
   await page.goto(mapUrl(hexMap, ropeLadderFixturePieces))
   await waitForAppReady(page)
-  await page
-    .getByRole('tab', { name: /editing details of the current map/ })
-    .click()
+  await openDrawer(page)
   await page.getByRole('button', { name: 'Adapt to my Collection' }).click()
 
   const dialog = page.getByRole('dialog', { name: 'Adapt to my Collection' })
@@ -115,15 +109,14 @@ test('names a new adaptation, preserves metadata on cancel, and undoes it', asyn
   })
   await page.goto(mapUrl(hexMap, fixturePieces))
   await waitForAppReady(page)
-  await page
-    .getByRole('tab', { name: /editing details of the current map/ })
-    .click()
+  await openDrawer(page)
   await expect(
     page.getByRole('button', { name: 'Adapt to my Collection' }),
   ).toBeEnabled()
 
   const originalPieces = await listPieces(page)
   const openDialog = async () => {
+    await openDrawer(page)
     await page.mouse.move(0, 0)
     await page.getByRole('button', { name: 'Adapt to my Collection' }).click()
     return page.getByRole('dialog', { name: 'Adapt to my Collection' })
@@ -215,7 +208,6 @@ test('names a new adaptation, preserves metadata on cancel, and undoes it', asyn
 
   await summaryDialog.getByRole('button', { name: 'Close' }).click()
   await page.mouse.move(0, 0)
-  await page.getByRole('tab', { name: /controls for building the map/ }).click()
   await page.mouse.move(0, 0)
   await page.getByRole('button', { name: /^Undo \(/ }).click()
   await expect(page.getByTestId('app-status')).toContainText(
@@ -254,9 +246,7 @@ test('preserves the source share link when an adaptation changes nothing', async
   })
   await page.goto(mapUrl(alreadyAdaptedMap, ['0~1~1~0~sn2']))
   await waitForAppReady(page)
-  await page
-    .getByRole('tab', { name: /editing details of the current map/ })
-    .click()
+  await openDrawer(page)
   await page.getByRole('button', { name: 'Adapt to my Collection' }).click()
   await page
     .getByRole('dialog', { name: 'Adapt to my Collection' })
@@ -289,9 +279,7 @@ test('shows second and third substitutes only while surface pieces remain', asyn
   const pieces = ['0~1~1~0~sn1', '0~2~1~0~sn1', '0~3~1~0~sn1', '0~4~1~0~sn1']
   await page.goto(mapUrl(hexMap, pieces))
   await waitForAppReady(page)
-  await page
-    .getByRole('tab', { name: /editing details of the current map/ })
-    .click()
+  await openDrawer(page)
   await page.getByRole('button', { name: 'Adapt to my Collection' }).click()
   const dialog = page.getByRole('dialog', { name: 'Adapt to my Collection' })
 

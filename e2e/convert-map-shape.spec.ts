@@ -1,3 +1,5 @@
+import { openResizeShift } from './build-tools'
+import { openDrawer } from './drawer'
 import { expect, mapUrl, saveEvidence, test, waitForAppReady } from './fixtures'
 import { FIXTURE_HEXAGON_MAP, FIXTURE_PIECE_IDS } from './fixture-map'
 
@@ -48,7 +50,7 @@ async function expectUniformPieceTranslation(
 }
 
 async function mapInventoryText(page: import('@playwright/test').Page) {
-  await page.getByRole('tab', { name: 'Build' }).click()
+  await openDrawer(page)
   await page.getByRole('button', { name: 'View Map Inventory' }).click()
   const dialog = page.getByRole('dialog', { name: 'View Map Inventory' })
   await expect(dialog).toBeVisible()
@@ -75,15 +77,12 @@ test('normalizes piece coordinates when converting to rectangle and hexagon', as
   const originalPieces = await mapPieces(page)
   const originalInventory = await mapInventoryText(page)
   const originalUndoCount = await undoCount(page)
-  await page
-    .getByRole('tab', {
-      name: 'Show controls for editing details of the current map',
-    })
-    .click()
+  await openResizeShift(page)
 
   await expect(
     page.getByRole('button', { name: 'Convert to rectangle map' }),
   ).toHaveCount(0)
+  await openDrawer(page)
   await page.getByRole('button', { name: 'Edit Map Details' }).click()
   const detailsDialog = page.getByRole('dialog', { name: 'Edit Map' })
   await detailsDialog
@@ -102,11 +101,8 @@ test('normalizes piece coordinates when converting to rectangle and hexagon', as
   expect(await mapInventoryText(page)).toBe(originalInventory)
   expect(await undoCount(page)).toBe(originalUndoCount + 1)
 
-  await page
-    .getByRole('tab', {
-      name: 'Show controls for editing details of the current map',
-    })
-    .click()
+  await openResizeShift(page)
+  await openDrawer(page)
   await page.getByRole('button', { name: 'Edit Map Details' }).click()
   const rectangleDetailsDialog = page.getByRole('dialog', { name: 'Edit Map' })
   await rectangleDetailsDialog

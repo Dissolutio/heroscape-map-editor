@@ -1,3 +1,4 @@
+import { openSettingsTab } from './settings'
 import { FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS } from './fixture-map'
 import {
   FIXTURE_URL,
@@ -14,6 +15,11 @@ import {
   test,
   waitForAppReady,
 } from './fixtures'
+
+// Settings stays open beside the map while these tests sample the canvas.
+// At 1280 px the dock and Settings leave the canvas about 645 px wide; 1600 px
+// gives it roughly the width it had before the redesign.
+test.use({ viewport: { width: 1600, height: 720 } })
 
 const HIVE_FIXTURE_URL = mapUrl(FIXTURE_HEX_MAP, [
   ...FIXTURE_PIECE_IDS,
@@ -101,7 +107,7 @@ test('Marvel Ruins render their parts and stay selectable by graphics tier', asy
 }) => {
   await page.goto(MARVEL_RUIN_FIXTURE_URL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
 
   const graphics = page.getByTestId('graphics-tier-select')
   await graphics.click()
@@ -165,7 +171,7 @@ test('the Marro Hive stays selectable and uses texture maps by graphics tier', a
 }) => {
   await page.goto(HIVE_FIXTURE_URL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
 
   const graphics = page.getByTestId('graphics-tier-select')
   const hiveUID = await findPieceUid(page, {
@@ -222,7 +228,7 @@ test('evergreen trees stay selectable and use texture maps by graphics tier', as
 }) => {
   await page.goto(EVERGREEN_FIXTURE_URL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
 
   const graphics = page.getByTestId('graphics-tier-select')
   await graphics.click()
@@ -290,7 +296,7 @@ test('the Stone Wall stays selectable and uses texture maps by graphics tier', a
 }) => {
   await page.goto(ROAD_WALL_FIXTURE_URL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
 
   const graphics = page.getByTestId('graphics-tier-select')
   await graphics.click()
@@ -355,7 +361,7 @@ test('Ruins 2 and 3 stay selectable and use texture maps by graphics tier', asyn
 }) => {
   await page.goto(RUINS_FIXTURE_URL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
   const cameraTarget = await page.evaluate(
     () => window.__TEST__?.cameraPose()?.target ?? null,
   )
@@ -448,7 +454,7 @@ test('graphics tier loads Medium textures and returns to the classic Low rendere
       page.evaluate(() => window.__TEST__?.snapshot().landRenderer),
     )
     .toBe('legacy')
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
 
   const graphics = page.getByTestId('graphics-tier-select')
   const lookSettings = page.getByRole('button', { name: '3D look...' })
@@ -505,7 +511,7 @@ test('hover, paint, select, and drag work in every graphics tier', async ({
 
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
   const graphics = page.getByTestId('graphics-tier-select')
   const rockUID = await findPieceUid(page, { inventoryID: 'r1' })
   let rockHex = { q: 1, r: 2, altitude: 1 }
@@ -608,7 +614,7 @@ test('picture-only High restores the previous graphics and lighting settings', a
 }) => {
   await page.goto(HIVE_FIXTURE_URL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
   const hiveUID = await findPieceUid(page, {
     inventoryID: 'h',
     q: 0,
@@ -661,7 +667,7 @@ test('lights default on at every tier and a later opt-out persists', async ({
 }) => {
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
 
   const lights = page.getByRole('checkbox', {
     name: 'Render Lights and Shadows',
@@ -708,7 +714,7 @@ test('lights default on at every tier and a later opt-out persists', async ({
     .toBe(false)
   await page.reload()
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
   await expect(lights).not.toBeChecked()
 })
 
@@ -717,7 +723,7 @@ test('tree placement previews render transparently in every graphics tier', asyn
 }) => {
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
 
   const graphics = page.getByTestId('graphics-tier-select')
   const lights = page.getByRole('checkbox', {
@@ -846,7 +852,7 @@ test('superfrog jungle palms render in every graphics tier, stay selectable and 
 }) => {
   await page.goto(PALM_FIXTURE_URL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
   const graphics = page.getByTestId('graphics-tier-select')
   const tiers = [
     { label: 'Low (classic look)', evidenceName: 'low' },

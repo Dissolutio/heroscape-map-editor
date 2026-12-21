@@ -1,9 +1,11 @@
+import { openDrawer } from './drawer'
 import { expect, test } from './fixtures'
 
 test('opens the anonymous feedback dialog and accepts an attachment', async ({
   page,
 }) => {
   await page.goto('/hs?e2e=1')
+  await openDrawer(page)
   const feedbackButton = page.getByRole('button', { name: 'Feedback' })
   await expect(feedbackButton).toBeVisible()
   await feedbackButton.click()

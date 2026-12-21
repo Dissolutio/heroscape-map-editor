@@ -22,6 +22,8 @@ export type LookSettings = {
   pointLightIntensity: number
   lightColor: string
   shine: number
+  customBackgroundColor?: boolean
+  customTableColor?: boolean
   backgroundColor: string
   tableColor: string
   transparentPictureBackground: boolean
@@ -213,6 +215,10 @@ export function sanitizeLookSettings(value: unknown): LookSettings {
       LOOK_SETTING_RANGES.shine.min,
       LOOK_SETTING_RANGES.shine.max,
     ),
+    ...(settings.customBackgroundColor === true && {
+      customBackgroundColor: true,
+    }),
+    ...(settings.customTableColor === true && { customTableColor: true }),
     backgroundColor: sanitizeColor(
       settings.backgroundColor,
       DEFAULT_LOOK_SETTINGS.backgroundColor,
