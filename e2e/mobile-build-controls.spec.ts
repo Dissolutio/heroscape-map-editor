@@ -86,11 +86,15 @@ test('mobile quick actions rotate, place, undo, and redo', async ({ page }) => {
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
   const dock = await openBuildPicker(page)
+  const actions = page.getByRole('toolbar', { name: 'Mobile build actions' })
+  const rotate = actions.getByRole('button', { name: 'Rotate Piece' })
+  await expect(rotate).toBeDisabled()
   await dock.getByRole('combobox', { name: 'Pen Mode' }).click()
   await pickFromMenu(page, /^Sand \[/)
   await dock.getByRole('button', { name: 'Build picker' }).click()
-  const actions = page.getByRole('toolbar', { name: 'Mobile build actions' })
-  await actions.getByRole('button', { name: 'Rotate Piece' }).click()
+  await expect(rotate).toBeEnabled()
+  await expect(rotate).toContainText('Rotate')
+  await rotate.click()
   const level = await page.evaluate(
     () => window.__TEST__?.snapshot().viewingLevel,
   )
