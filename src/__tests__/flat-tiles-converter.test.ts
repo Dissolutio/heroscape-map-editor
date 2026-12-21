@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest'
+import { ShapePath } from 'three'
+import { piecesSoFar } from '../data/pieces'
+import { getPieceTemplateCoords } from '../data/rotationTransforms'
+import { Pieces } from '../types'
+import { cubeToPixel } from '../utils/hex-utils'
+import {
+  HEXGRID_HEX_HEIGHT,
+  HEXGRID_HEX_RADIUS,
+  HEXGRID_SPACING,
+} from '../utils/constants'
+import { svgColors } from '../world/maphex/hexColors'
+import {
+  convertFlatTile,
+  createStrokeRibbonGeometry,
+  flatTilePolygonArea,
+  getFlatTileCatalogueCoverage,
+  getFlatTileRecipe,
+  getFlatTileTransform,
+  renderFlatTileCoverageMarkdown,
+  rotateFlatTileCoordinate,
+  svgShapePathToFlatGeometries,
+} from '../flat-tiles/converter'
+
+const HEX_AREA = (3 * Math.sqrt(3) * HEXGRID_HEX_RADIUS ** 2) / 2
+const closeTo = (actual: number, expected: number, tolerance = 1e-5) =>
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance)
+
+describe('flat-tile converter', () => {
+  it.each([
+    [Pieces.grass1, 1],
+    [Pieces.grass3, 3],
+    [Pieces.grass24, 24],
+    [Pieces.marvel, 6],
+  ] as const)(
+    'builds %s with the expected footprint area',
+    (inventoryID, size) => {
+      const recipe = getFlatTileRecipe(inventoryID)
+      expect(recipe?.fillGeometry).toBeDefined()
+      closeTo(flatTilePolygonArea(recipe!.fillGeometry!), size * HEX_AREA)
+    },
+  )
+
+  it('creates a compound border ring with a real hole', () => {
+    const recipe = getFlatTileRecipe(Pieces.grass24)
+    expect(recipe?.borderGeometry).toBeDefined()
+    const fillArea = flatTilePolygonArea(recipe!.fillGeometry!)
+    const borderArea = flatTilePolygonArea(recipe!.borderGeometry!)
+    expect(borderArea).toBeGreaterThan(0)
+    expect(borderArea).toBeLessThan(fillArea)
+  })
+
+  it('keeps polygon triangles wound toward world +Y', () => {
+    const geometry = getFlatTileRecipe(Pieces.grass1)!.fillGeometry!
+    geometry.computeVertexNormals()
+    const normals = geometry.getAttribute('normal')
+    const averageY =
+      Array.from({ length: normals.count }, (_, index) =>
+        normals.getY(index),
+      ).reduce((sum, value) => sum + value, 0) / normals.count
+    expect(averageY).toBeGreaterThan(0.99)
+  })
+
+  it('converts an SVG path decoration and open stroke into mesh geometry', () => {
+    const path = new ShapePath()
+    path.moveTo(0, 0)
+    path.bezierCurveTo(20, 0, 80, 0, 100, 50)
+    path.lineTo(0, 100)
+    path.currentPath?.closePath()
+    const decorations = svgShapePathToFlatGeometries(path, {
+      scale: 0.01,
+      fillColor: '#123456',
+      strokeWidth: 10,
+    })
+    expect(decorations.length).toBeGreaterThan(1)
+    const pathGeometry = decorations[0].geometry
+    const pathNormals = pathGeometry.getAttribute('normal')
+    const pathNormalY =
+      Array.from({ length: pathNormals.count }, (_, index) =>
+        pathNormals.getY(index),
+      ).reduce((sum, value) => sum + value, 0) / pathNormals.count
+    expect(pathNormalY).toBeGreaterThan(0.99)
+    const ribbon = createStrokeRibbonGeometry(
+      [
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+        { x: 100, y: 100 },
+      ],
+      10,
+    )
+    expect(flatTilePolygonArea(ribbon)).toBeGreaterThan(0)
+  })
+
+  it('rotates every integer footprint with cube-grid handedness', () => {
+    const start = { q: 1, r: 0, s: -1 }
+    const local = cubeToPixel(start)
+    for (let rotation = 0; rotation < 6; rotation += 1) {
+      const target = cubeToPixel(rotateFlatTileCoordinate(start, rotation))
+      const angle = (-rotation * Math.PI) / 3
+      const rotatedX = local.x * Math.cos(angle) + local.y * Math.sin(angle)
+      const rotatedZ = -local.x * Math.sin(angle) + local.y * Math.cos(angle)
+      closeTo(rotatedX, target.x)
+      closeTo(rotatedZ, target.y)
+    }
+  })
+
+  it.each([Pieces.grass1, Pieces.grass3, Pieces.grass24])(
+    'keeps %s footprint centroid on its template hexes through six rotations',
+    (inventoryID) => {
+      const piece = piecesSoFar[inventoryID]
+      const recipe = getFlatTileRecipe(inventoryID)!
+      const geometry = recipe.fillGeometry!
+      const positions = geometry.getAttribute('position')
+      const index = geometry.getIndex()
+      const triangleCount = (index?.count ?? positions.count) / 3
+      let totalArea = 0
+      let centroidX = 0
+      let centroidZ = 0
+      for (let triangle = 0; triangle < triangleCount; triangle += 1) {
+        const points = [0, 1, 2].map((corner) => {
+          const positionIndex = index
+            ? index.getX(triangle * 3 + corner)
+            : triangle * 3 + corner
+          return {
+            x: positions.getX(positionIndex),
+            z: positions.getZ(positionIndex),
+          }
+        })
+        const area =
+          Math.abs(
+            (points[1].x - points[0].x) *
+              (points[2].z - points[0].z) -
+              (points[1].z - points[0].z) *
+                (points[2].x - points[0].x),
+          ) / 2
+        totalArea += area
+        centroidX +=
+          area * (points[0].x + points[1].x + points[2].x) / 3
+        centroidZ +=
+          area * (points[0].z + points[1].z + points[2].z) / 3
+      }
+      const localCentroid = {
+        x: centroidX / totalArea,
+        z: centroidZ / totalArea,
+      }
+      for (let rotation = 0; rotation < 6; rotation += 1) {
+        const cells = getPieceTemplateCoords({
+          clickedHex: { q: 0, r: 0, s: 0 },
+          rotation,
+          template: piece.template,
+          isVsTile: false,
+        })
+        const expected = cells.reduce(
+          (center, cell) => {
+            const pixel = cubeToPixel(cell)
+            return { x: center.x + pixel.x, z: center.z + pixel.y }
+          },
+          { x: 0, z: 0 },
+        )
+        expected.x /= cells.length
+        expected.z /= cells.length
+        const angle = (-rotation * Math.PI) / 3
+        closeTo(
+          localCentroid.x * Math.cos(angle) +
+            localCentroid.z * Math.sin(angle),
+          expected.x,
+        )
+        closeTo(
+          -localCentroid.x * Math.sin(angle) +
+            localCentroid.z * Math.cos(angle),
+          expected.z,
+        )
+      }
+    },
+  )
+
+  it('keeps negative coordinates and placement-to-surface altitude', () => {
+    const coordinates = { q: -2, r: 3, s: -1 }
+    const pixel = cubeToPixel(coordinates)
+    const transform = getFlatTileTransform({
+      inventoryID: Pieces.grass1,
+      rotation: 0,
+      pieceCoords: coordinates,
+      altitude: 2,
+    })
+    closeTo(transform.position[0], pixel.x * HEXGRID_SPACING)
+    closeTo(transform.position[1], 3 * HEXGRID_HEX_HEIGHT)
+    closeTo(transform.position[2], pixel.y * HEXGRID_SPACING)
+  })
+
+  it('keeps half-step rotation in the instance transform', () => {
+    const transform = getFlatTileTransform({
+      inventoryID: Pieces.deflectorShield,
+      rotation: 0.5,
+      pieceCoords: { q: 0, r: 0, s: 0 },
+      altitude: 0,
+    })
+    closeTo(transform.rotationY, -Math.PI / 6)
+  })
+
+  it('returns labels separately from the instance rotation', () => {
+    const converted = convertFlatTile({
+      inventoryID: Pieces.grass1,
+      rotation: 2,
+      pieceCoords: { q: -1, r: 0, s: 1 },
+      altitude: 0,
+    })
+    expect(converted?.label.text).toContain(Pieces.grass1)
+    expect(converted?.label.position).toEqual(converted?.transform.position)
+  })
+
+  it('reuses cached geometry for a piece type and sources SVG fill colors', () => {
+    const first = getFlatTileRecipe(Pieces.grass1)
+    const second = getFlatTileRecipe(Pieces.grass1)
+    expect(second).toBe(first)
+    expect(second?.fillGeometry).toBe(first?.fillGeometry)
+    expect(first?.fillColor).toBe(svgColors.grass)
+  })
+
+  it('reports every catalogue entry without equating undrawn pieces with coverage', () => {
+    const coverage = getFlatTileCatalogueCoverage()
+    expect(coverage).toHaveLength(Object.keys(piecesSoFar).length)
+    expect(coverage.map((piece) => piece.inventoryID)).toEqual(
+      Object.values(piecesSoFar)
+        .map((piece) => piece.id)
+        .sort((a, b) => a.localeCompare(b)),
+    )
+    expect(coverage.some((piece) => piece.coverage === 'none')).toBe(true)
+    expect(renderFlatTileCoverageMarkdown()).toContain(
+      '`undrawnExportPieces` set is not evidence of full coverage.',
+    )
+  })
+})
