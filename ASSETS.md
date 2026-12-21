@@ -79,16 +79,17 @@ textures from VirtualScape (terms above), some upgraded by superfrog
 use his textures in Hexoscape (2026-12-06). Not CC0; ask superfrog before
 reusing his textures elsewhere.
 
-## Jungle models: superfrog
+## Jungle models: superfrog and LeafIt
 
-By superfrog (HeroScape community member). The models are made to resemble
-Renegade's jungle pieces; HeroScape and its designs belong to their owners (see
-the trademark note at the top). VirtualScape and Project Hexagon already use
-them, and superfrog shared them for Hexoscape.
+By superfrog (HeroScape community member), with one of the plant models made by
+LeafIt (HeroScape community member). The models are made to resemble Renegade's
+jungle pieces; HeroScape and its designs belong to their owners (see the
+trademark note at the top). VirtualScape and Project Hexagon already use them,
+and superfrog shared them for Hexoscape.
 
 **Used in Hexoscape with superfrog's permission. No license, so there is no
 license file. Not CC0. Anyone else who wants to use these models, including
-Hexoscape's optimized versions, must ask superfrog.**
+Hexoscape's optimized versions, must ask superfrog, and LeafIt for his plant.**
 
 Hexoscape merged each jungle set into one file, scaled it to the hex, and
 deduplicated and compressed it (meshopt) with
