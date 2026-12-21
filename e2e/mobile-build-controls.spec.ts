@@ -122,6 +122,40 @@ test('touch screens use large level steppers outside the phone layout', async ({
   }
 })
 
+test('touch screens hide hotkey hints until keyboard use', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: 'http://localhost:5173',
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await context.newPage()
+  try {
+    await page.goto(FIXTURE_URL)
+    await waitForAppReady(page)
+    await expect(page.locator('[data-hotkey-hints]')).toHaveAttribute(
+      'data-hotkey-hints',
+      'hidden',
+    )
+
+    const dock = await openBuildPicker(page)
+    await dock.getByRole('combobox', { name: 'Pen Mode' }).click()
+    const hint = page.getByText(/\[[A-Z]/).first()
+    await expect(hint).toHaveCount(0)
+
+    await page.keyboard.down('Shift')
+    await expect(hint).toBeVisible()
+    await page.keyboard.up('Shift')
+    await expect(page.locator('[data-hotkey-hints]')).toHaveAttribute(
+      'data-hotkey-hints',
+      'visible',
+    )
+  } finally {
+    await context.close()
+  }
+})
+
 test('mobile quick actions rotate, place, undo, and redo', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(FIXTURE_URL)

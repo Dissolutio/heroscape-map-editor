@@ -2,6 +2,7 @@ import { IconButton } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useEffect } from 'react'
 import { MdAdd, MdRemove } from 'react-icons/md'
+import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import useBoundStore from '../store/store'
 import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
 import {
@@ -49,6 +50,7 @@ export default function ViewingLevelInput() {
     currentLevelIndex >= 0 && currentLevelIndex < cycleableLevels.length - 1
   const isLegendLevel = canViewLegend && viewingLevel === legendLevel
   const { hotkeyLookup } = useHotkeyConfig()
+  const showHotkeyHints = useHotkeyHintVisibility()
   // Adjust viewing level down when it's over the allowed max (allow overlay level when toggle is enabled)
   useEffect(() => {
     if (viewingLevel > (allowedMaxLevel ?? 0)) {
@@ -114,10 +116,12 @@ export default function ViewingLevelInput() {
               <p className="m-0">{`of ${maxLevel}${is2DOverlayLevelEnabled && is2DOpen ? ` (overlay ${overlayLevel})` : ''}`}</p>
             )}
           </div>
-          <span className="text-xs text-muted-foreground">
-            Hotkeys: {hotkeyLookup.incrementViewingLevel?.toUpperCase()},{' '}
-            {hotkeyLookup.decrementViewingLevel?.toUpperCase()}
-          </span>
+          {showHotkeyHints && (
+            <span className="text-xs text-muted-foreground">
+              Hotkeys: {hotkeyLookup.incrementViewingLevel?.toUpperCase()},{' '}
+              {hotkeyLookup.decrementViewingLevel?.toUpperCase()}
+            </span>
+          )}
         </div>
         <fieldset className="touch-viewing-level-stepper border-0 p-0">
           <legend className="sr-only">Viewing level</legend>

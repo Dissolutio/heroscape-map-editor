@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { FcRedo, FcUndo } from 'react-icons/fc'
 import { MdRedo, MdUndo } from 'react-icons/md'
+import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import useTemporalStore from '../hooks/useTemporalStore'
 import {
   redoWithSelectionRestore,
@@ -15,13 +16,18 @@ const UndoRedoButtonGroup = ({ compact = false }: { compact?: boolean }) => {
     // biome-ignore lint/suspicious/noExplicitAny: <explanation>
     (state: any) => state,
   )
+  const showHotkeyHints = useHotkeyHintVisibility()
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
     <div role="group" className="inline-flex">
       {/* <Button onClick={() => useBoundStore.temporal.getState().clear()}>CLEAR</Button> */}
       <Button
         variant={compact ? 'plain' : 'default'}
-        title={`(ctrl/cmd + Z) (${pastStates.length} undoable actions)`}
+        title={
+          showHotkeyHints
+            ? `(ctrl/cmd + Z) (${pastStates.length} undoable actions)`
+            : `${pastStates.length} undoable actions`
+        }
         aria-label={`Undo (${pastStates.length} undoable actions)`}
         onClick={() => undoWithSelectionRestore()}
         size="sm"
@@ -37,7 +43,11 @@ const UndoRedoButtonGroup = ({ compact = false }: { compact?: boolean }) => {
       </Button>
       <Button
         variant={compact ? 'plain' : 'default'}
-        title={`(ctrl/cmd + Y) (${futureStates.length} redoable actions)`}
+        title={
+          showHotkeyHints
+            ? `(ctrl/cmd + Y) (${futureStates.length} redoable actions)`
+            : `${futureStates.length} redoable actions`
+        }
         aria-label={`Redo (${compact ? futureStates.length : pastStates.length} undoable actions)`}
         onClick={() => redoWithSelectionRestore()}
         size="sm"

@@ -11,6 +11,7 @@ import {
   MdOutlineWest,
 } from 'react-icons/md'
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkers'
+import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import useBoundStore from '../store/store'
 import {
   doPenModeRotation,
@@ -23,6 +24,7 @@ export default function RotationSelect() {
   const penMode = useBoundStore((s) => s.penMode)
   const togglePenModeRotation = useBoundStore((s) => s.togglePenModeRotation)
   const { hotkeyLookup } = useHotkeyConfig()
+  const showHotkeyHints = useHotkeyHintVisibility()
   const previousRotationHotkey =
     hotkeyLookup.cyclePrevPieceRotation?.toUpperCase()
   const nextRotationHotkey = hotkeyLookup.cycleNextPieceRotation?.toUpperCase()
@@ -44,21 +46,27 @@ export default function RotationSelect() {
     <div className="flex flex-col items-start gap-1 rounded-md border p-2">
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span
-          title={`Use ${previousRotationHotkey} and ${nextRotationHotkey} hotkeys to rotate the selection, marker, or pen mode`}
+          title={
+            showHotkeyHints
+              ? `Use ${previousRotationHotkey} and ${nextRotationHotkey} hotkeys to rotate the selection, marker, or pen mode`
+              : undefined
+          }
         >
           {penMode === OBJECTIVE_MARKER_PEN_MODE
             ? 'Marker rotation:'
             : 'Piece rotation:'}
         </span>
-        <span
-          style={{
-            fontSize: '0.6em',
-            color: 'var(--sub-white)',
-          }}
-        >
-          Hotkeys: {`${(hotkeyLookup.cyclePrevPieceRotation)?.toUpperCase()}`},{' '}
-          {`${(hotkeyLookup.cycleNextPieceRotation)?.toUpperCase()}`}
-        </span>
+        {showHotkeyHints && (
+          <span
+            style={{
+              fontSize: '0.6em',
+              color: 'var(--sub-white)',
+            }}
+          >
+            Hotkeys: {`${hotkeyLookup.cyclePrevPieceRotation?.toUpperCase()}`},{' '}
+            {`${hotkeyLookup.cycleNextPieceRotation?.toUpperCase()}`}
+          </span>
+        )}
       </div>
       <ToggleGroup
         value={`${penModeRotation}`}

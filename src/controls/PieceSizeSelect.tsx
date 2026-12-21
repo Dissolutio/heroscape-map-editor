@@ -9,6 +9,7 @@ import useBoundStore from '../store/store'
 import { HotkeyText } from './HotKeyText'
 import { getPieceSizeHotkeyMap } from './useApplyHotkeys'
 import { useHotkeyConfig } from './useHotkeyConfig'
+import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 
 export default function PieceSizeSelect() {
   const pieceSize = useBoundStore((s) => s.pieceSize)
@@ -16,6 +17,7 @@ export default function PieceSizeSelect() {
   const togglePieceSize = useBoundStore((s) => s.togglePieceSize)
   const flatPieceSizes = useBoundStore((s) => s.flatPieceSizes)
   const { hotkeyLookup } = useHotkeyConfig()
+  const showHotkeyHints = useHotkeyHintVisibility()
   const isVariantFamily = isObstacleVariantFamily(penMode)
   const cyclesVariants = isVariantFamily && flatPieceSizes.length > 5
   const hotkeyMap = getPieceSizeHotkeyMap(flatPieceSizes, isVariantFamily)
@@ -62,7 +64,11 @@ export default function PieceSizeSelect() {
                   className="min-w-10 rounded-md border"
                   value={`${s}`}
                   aria-label={`${s}, ${label}`}
-                  title={`${label} [hotkey ${key || 'none'}]`}
+                  title={
+                    showHotkeyHints
+                      ? `${label} [hotkey ${key || 'none'}]`
+                      : label
+                  }
                 >
                   {variant ? `${s}. ${label}` : s}
                   <HotkeyText text={hotkeyText} />
@@ -78,7 +84,7 @@ export default function PieceSizeSelect() {
               -
             </ToggleGroupItem>
           )}
-          {cyclesVariants && (
+          {cyclesVariants && showHotkeyHints && (
             <span>
               {hotkeyLookup.togglePieceSize1} cycles forward;{' '}
               {hotkeyLookup.cyclePieceVariantBackward} cycles backward

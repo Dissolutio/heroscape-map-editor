@@ -41,8 +41,10 @@ const World = lazyWithRetry(() => import('../world/World'))
 const PiecesGridDialog = lazyWithRetry(() => import('./PiecesGridDialog'))
 import { useApplyHotkeys } from '../controls/useApplyHotkeys'
 import { useHotkeyConfig } from '../controls/useHotkeyConfig'
+import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 
 export default function HomePage() {
+  const showHotkeyHints = useHotkeyHintVisibility()
   // Keep the persisted personal inventory mirrored into zustand so terrain
   // constraints can use it even before the inventory dialog is opened.
   useLocalPieceInventory()
@@ -184,6 +186,7 @@ export default function HomePage() {
       <LoadMapFromUrlDialog />
       <LoadFileHiddenInputs />
       <div
+        data-hotkey-hints={showHotkeyHints ? 'visible' : 'hidden'}
         style={{
           display: 'flex',
           flexDirection: 'column',

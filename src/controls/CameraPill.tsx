@@ -12,6 +12,7 @@ import type { Group } from 'three'
 import useBoundStore from '../store/store'
 import { zoomToMap } from '../utils/camera-utils'
 import { getBoardHexesRectangularMapDimensions } from '../utils/map-utils'
+import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import { useHotkeyConfig } from './useHotkeyConfig'
 
 export function CameraPill({
@@ -26,12 +27,13 @@ export function CameraPill({
   const lockCamera = useBoundStore((s) => s.toggleIsCameraDisabled)
   const setOrtho = useBoundStore((s) => s.toggleIsOrthoCam)
   const { hotkeyLookup } = useHotkeyConfig()
+  const showHotkeyHints = useHotkeyHintVisibility()
   const lockLabel = locked ? 'Unlock camera' : 'Lock camera'
   const projectionLabel = ortho
     ? 'Use perspective camera'
     : 'Use orthographic camera'
   const title = (label: string, key: string) =>
-    key ? `${label} (${key.toUpperCase()})` : label
+    showHotkeyHints && key ? `${label} (${key.toUpperCase()})` : label
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
     <div
