@@ -4,6 +4,7 @@ import {
   expect,
   findPieceUid,
   FIXTURE_URL,
+  pickFromMenu,
   test,
   waitForAppReady,
 } from './fixtures'
@@ -24,7 +25,7 @@ test('mobile picker retains its selection through collapse and Settings', async 
   await expect(handle).toHaveAttribute('aria-expanded', 'true')
 
   await dock.getByRole('combobox', { name: 'Pen Mode' }).click()
-  await page.getByRole('option', { name: /^Sand \[/ }).click()
+  await pickFromMenu(page, /^Sand \[/)
   const size = dock.getByRole('button', { name: '2, 2-hex sized piece' })
   await size.click()
   await handle.focus()
@@ -45,7 +46,7 @@ test('mobile picker preserves the objective marker draft', async ({ page }) => {
   await waitForAppReady(page)
   const dock = await openBuildPicker(page)
   await dock.getByRole('combobox', { name: 'Pen Mode' }).click()
-  await page.getByRole('option', { name: 'Objective Marker' }).click()
+  await pickFromMenu(page, 'Objective Marker')
   await dock.getByRole('button', { name: '2-hex marker' }).click()
   await dock
     .getByRole('textbox', { name: 'Objective marker name' })
@@ -83,10 +84,21 @@ test('mobile quick actions rotate, place, undo, and redo', async ({ page }) => {
   await waitForAppReady(page)
   const dock = await openBuildPicker(page)
   await dock.getByRole('combobox', { name: 'Pen Mode' }).click()
-  await page.getByRole('option', { name: /^Sand \[/ }).click()
+  await pickFromMenu(page, /^Sand \[/)
   await dock.getByRole('button', { name: 'Build picker' }).click()
   const actions = page.getByRole('toolbar', { name: 'Mobile build actions' })
   await actions.getByRole('button', { name: 'Rotate Piece' }).click()
+  const level = await page.evaluate(
+    () => window.__TEST__?.snapshot().viewingLevel,
+  )
+  await actions.getByRole('button', { name: 'Level Down' }).click()
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().viewingLevel))
+    .toBeLessThan(level ?? 0)
+  await actions.getByRole('button', { name: 'Level Up' }).click()
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().viewingLevel))
+    .toBe(level)
 
   const grass = await findPieceUid(page, { inventoryID: 'g1', q: 0, r: 2 })
   const beforePieces = await page.evaluate(() => window.__TEST__?.listPieces())
