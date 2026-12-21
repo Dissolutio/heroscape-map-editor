@@ -18,8 +18,6 @@ Same text as the Project doc `claude/roadmap.md`.
 ### Bugs
 
 - Tiles inside a ladder's hex don't render (one owner per hex; KNOWN GAP)
-- PDF import: Laur pillars appear on maps that have none
-- PDF import: castle bases are read as concrete
 - Virtualscape export: negative rows land in the wrong place; shift to 0+
 - Snackbars the user must see stay until dismissed (in the v1.1 redesign)
 
