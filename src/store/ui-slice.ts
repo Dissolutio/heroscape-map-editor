@@ -32,6 +32,7 @@ import { blankPieceInventory } from '../inventory/blankInventory'
 import { DIALOGS } from '../layout/dialogNames'
 import {
   type GraphicsTier,
+  type CameraMode,
   type Theme,
   type LightPosition,
   SETTINGS_DEFAULTS,
@@ -202,6 +203,8 @@ export interface UISlice {
   setPictureCaptureOptions: (options: PictureCaptureOptions | null) => void
   isCameraDisabled: boolean
   toggleIsCameraDisabled: (b: boolean) => void
+  cameraMode: CameraMode
+  setCameraMode: (mode: CameraMode) => void
   isOrthoCam: boolean
   toggleIsOrthoCam: (b: boolean) => void
   userPieceInventory: PieceInventory
@@ -978,6 +981,7 @@ const createUISlice: StateCreator<
   setPictureCaptureOptions: (options) =>
     set({ pictureCaptureOptions: options }),
   isCameraDisabled: false,
+  setCameraMode: (cameraMode) => set({ cameraMode }),
   toggleIsCameraDisabled: (b: boolean) =>
     set(
       produce((s) => {

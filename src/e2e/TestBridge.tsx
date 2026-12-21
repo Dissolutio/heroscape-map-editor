@@ -907,6 +907,7 @@ function TestBridgeInner() {
           zoom: round4(camera.zoom),
         }
       },
+      shadowMapEnabled: () => get().gl.shadowMap.enabled,
       setPen: (penMode, size, rotation, preserveSelection) => {
         const store = useBoundStore.getState()
         store.togglePenMode(penMode, { preserveSelection })

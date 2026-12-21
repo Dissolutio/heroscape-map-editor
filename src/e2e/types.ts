@@ -241,6 +241,7 @@ export type E2ETestBridge = {
   ) => Promise<void>
   /** Where the camera is and looks (rounded), to check it did not move. */
   cameraPose: () => E2ECameraPose | null
+  shadowMapEnabled: () => boolean
   /** Set pen controls for test setup only. */
   setPen: (
     penMode: string,

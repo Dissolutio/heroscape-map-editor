@@ -22,10 +22,12 @@ export type PdfRenderFormat =
   'coversheet' | 'shortHeader' | 'condensedCoversheet'
 
 export type Theme = 'system' | 'light' | 'dark'
+export type CameraMode = 'free' | 'birdsEye'
 
 export type SettingsValues = {
   theme: Theme
   graphicsTier: GraphicsTier
+  cameraMode: CameraMode
   isOrthoCam: boolean
   isLightsAndShadowsRender: boolean
   isShowLightControls: boolean
@@ -72,6 +74,7 @@ export type SettingsValues = {
 export const SETTINGS_DEFAULTS: SettingsValues = {
   theme: 'system',
   graphicsTier: 'low',
+  cameraMode: 'free',
   isOrthoCam: true,
   isLightsAndShadowsRender: true,
   isShowLightControls: true,
@@ -221,6 +224,8 @@ const validSettingValue = (
       return value === 'low' || value === 'medium' || value === 'high'
         ? value
         : undefined
+    case 'cameraMode':
+      return value === 'free' || value === 'birdsEye' ? value : undefined
     case 'pdfRenderFormat':
       return isPdfRenderFormat(value) ? value : undefined
     case 'terrainConstraintSource':

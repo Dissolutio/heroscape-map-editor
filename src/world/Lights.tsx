@@ -15,6 +15,7 @@ export default function Lights() {
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
+  const isBirdsEye = useBoundStore((s) => s.cameraMode === 'birdsEye')
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
 
@@ -31,6 +32,7 @@ export default function Lights() {
         skyColor={lookSettings.skyColor}
         groundColor={lookSettings.groundColor}
         fillIntensity={lookSettings.fillIntensity}
+        castShadow={!isBirdsEye}
       />
     )
   }
@@ -57,6 +59,7 @@ function DirectionalSunLight({
   skyColor,
   groundColor,
   fillIntensity,
+  castShadow,
 }: {
   boardHexes: BoardHexes
   boardPieces: BoardPieces
@@ -66,6 +69,7 @@ function DirectionalSunLight({
   skyColor: string
   groundColor: string
   fillIntensity: number
+  castShadow: boolean
 }) {
   const light = useRef<DirectionalLight>(null)
   const target = useMemo(() => new Object3D(), [])
@@ -114,7 +118,7 @@ function DirectionalSunLight({
         target={target}
         color={keyColor}
         intensity={keyIntensity}
-        castShadow
+        castShadow={castShadow}
         shadow-mapSize-width={shadowMapSize}
         shadow-mapSize-height={shadowMapSize}
         shadow-bias={-0.0002}
