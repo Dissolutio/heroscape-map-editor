@@ -14,7 +14,7 @@ import { type BoardPiece, type HexMap, Pieces } from '../types'
 import { genBoardHexID } from '../utils/map-utils'
 import { getFortifiedWallSvgPolygonPoints } from '../pdf-svg-shared/hexPolygonPoints'
 import { SVG_BORDER_WIDTH, SVG_HEX_RADIUS } from '../utils/constants'
-import twinIronsDockyard from './fixtures/twin-irons-dockyard.json'
+import dockyardSvgWalls from './fixtures/dockyard-svg-walls.json'
 
 const originalState = useBoundStore.getState()
 const originalServerState = { ...useBoundStore.getInitialState() }
@@ -27,8 +27,8 @@ afterEach(() => {
 describe('dockyard SVG export', () => {
   it('draws both Fortified Walls, including one whose origin hex a Ship Wall holds', () => {
     const map = buildupJsonFileMap(
-      twinIronsDockyard.boardPieces as BoardPiece[],
-      twinIronsDockyard.hexMap as HexMap,
+      dockyardSvgWalls.boardPieces as BoardPiece[],
+      dockyardSvgWalls.hexMap as HexMap,
     )
     const walls = map.boardPieces.filter(
       (piece) => piece.inventoryID === Pieces.fortifiedWall,
