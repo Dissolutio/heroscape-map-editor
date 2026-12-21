@@ -118,3 +118,33 @@
     cursor: pointer;
   }
 }
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #f4f4ed;
+  --foreground: #20342c;
+  --card: #fffef9;
+  --card-foreground: #20342c;
+  --popover: #fffef9;
+  --popover-foreground: #20342c;
+  --primary: #285640;
+  --primary-foreground: #ffffff;
+  --secondary: #5c4771;
+  --secondary-foreground: #ffffff;
+  --muted: #e9eee7;
+  --muted-foreground: #495e50;
+  --accent: #e1eade;
+  --accent-foreground: #20342c;
+  --destructive: #aa302a;
+  --warning: #895100;
+  --warning-foreground: #ffffff;
+  --success: #32683f;
+  --success-foreground: #ffffff;
+  --info: #285f8e;
+  --info-foreground: #ffffff;
+  --border: #c7cfc4;
+  --input: #859889;
+  --ring: #357253;
+  --black: #fffef9;
+  --sub-white: #495e50;
+}

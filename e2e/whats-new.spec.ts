@@ -1,3 +1,4 @@
+import { openDrawer } from './drawer'
 import { readFile } from 'node:fs/promises'
 import { parseReleaseNotes } from '../src/data/releaseNotes'
 import { expect, test } from './fixtures'
@@ -58,6 +59,7 @@ test('shows unseen releases and the button reopens the latest entries', async ({
   })
   expect(storedId).toBe(newestId)
 
+  await openDrawer(page)
   await page.getByRole('button', { name: "What's new" }).click()
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('heading', { name: newestId })).toBeVisible()

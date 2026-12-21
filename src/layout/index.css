@@ -68,8 +68,15 @@ canvas {
 }
 
 .stats-panel {
-  margin-left: 95vw;
-  margin-top: 68px;
+  position: absolute !important;
+  margin: 6px;
+}
+
+/* Drei can mount the development FPS monitor before the canvas ref is ready. */
+body > .stats-panel {
+  top: 68px !important;
+  left: 50% !important;
+  pointer-events: none;
 }
 
 /* This gets the debug panel looking normal again, the water.css styles were messing with the button sizes, some colors */
@@ -97,4 +104,91 @@ canvas {
   align-items: center;
   justify-content: center;
   width: 100%;
+}
+
+.editor-workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.editor-main {
+  display: flex;
+  flex: 1;
+  flex-direction: row-reverse;
+  min-width: 0;
+  min-height: 0;
+}
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 clamp(270px, 34vw, 340px);
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--card);
+  color: var(--card-foreground);
+}
+.editor-canvas {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  container-type: inline-size;
+}
+.canvas-map-tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  pointer-events: none;
+}
+.canvas-map-tools > * {
+  pointer-events: auto;
+}
+#resize-shift-panel {
+  width: min(290px, calc(100cqw - 16px));
+}
+.build-controls-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 0 0 clamp(255px, 23vw, 310px);
+  overflow: auto;
+  padding: 16px 12px;
+  border-right: 1px solid var(--border);
+  background: var(--card);
+  color: var(--card-foreground);
+}
+@media (width < 1000px) {
+  .editor-main {
+    flex-direction: column;
+  }
+  .build-controls-container {
+    flex: 0 1 auto;
+    max-height: 32dvh;
+    border-right: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+@media (width < 600px) {
+  .editor-workspace[data-settings-open="true"] .build-controls-container {
+    display: none;
+  }
+  .editor-workspace {
+    flex-direction: column;
+  }
+  .settings-panel {
+    flex: 0 0 min(50dvh, 410px);
+    border: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+.settings-panel [data-slot="list-item-button"] > span:nth-child(2) {
+  font-size: 0.875rem;
 }

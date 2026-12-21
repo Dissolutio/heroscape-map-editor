@@ -1,150 +1,93 @@
-import { IconButton } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
-import React from 'react'
-import { FcPrint } from 'react-icons/fc'
-import {
-  MdFeedback,
-  MdFullscreen,
-  MdFullscreenExit,
-  MdNewReleases,
-} from 'react-icons/md'
-import { Hexes2DIcon, World3DIcon } from '../assets/EditedGameIcons'
-import { getViewMode, type ViewMode } from '../controls/viewMode'
-import useBoundStore from '../store/store'
+import { Button, IconButton } from '@/components/ui/button'
+import { MdFullscreen, MdFullscreenExit, MdSettings } from 'react-icons/md'
+import { getViewMode } from '../controls/viewMode'
 import { useFullscreen } from '../hooks/useFullscreen'
-import { lazyWithRetry } from '../utils/lazyWithRetry'
-import { useMuiMediaQuery } from './useMuiMediaQuery'
-import { FeedbackDialog } from './FeedbackDialog'
+import useBoundStore from '../store/store'
+import { MapMenu } from './MapMenu'
 
-const ReactPdfDownloadLink = lazyWithRetry(() =>
-  import('../pdf-map/ReactPdfDownloadLink').then((module) => ({
-    default: module.ReactPdfDownloadLink,
-  })),
-)
+const views = [
+  { mode: '2d', label: '2D', name: 'View 2D Map' },
+  { mode: '3d', label: '3D', name: 'View 3D Map' },
+  { mode: 'pdf', label: 'Print', name: 'View pdf build instructions' },
+] as const
 
-export function HeaderNav({ onOpenWhatsNew }: { onOpenWhatsNew: () => void }) {
-  // AppBar height is 64px when screen > 600px
-  // AppBar height is 56px when screen < 600px
-  const hexMap = useBoundStore((s) => s.hexMap)
+export function HeaderNav({
+  unread,
+  onOpenWhatsNew,
+  onSettings,
+  settingsRef,
+  settingsOpen,
+}: {
+  unread: number
+  onOpenWhatsNew: () => void
+  onSettings: () => void
+  settingsOpen: boolean
+  settingsRef: React.RefObject<HTMLButtonElement>
+}) {
+  const name = useBoundStore((s) => s.hexMap.name)
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
-  const toggleIsPdfOpen = useBoundStore((s) => s.toggleIsPdfOpen)
-  const toggleIs2DOpen = useBoundStore((s) => s.toggleIs2DOpen)
   const is2DOpen = useBoundStore((s) => s.is2DOpen)
-  const viewMode = getViewMode(is2DOpen, isPdfOpen)
-  const { isSmallScreenWidth, isMediumScreenWidth } = useMuiMediaQuery()
+  const togglePdf = useBoundStore((s) => s.toggleIsPdfOpen)
+  const toggle2D = useBoundStore((s) => s.toggleIs2DOpen)
+  const active = getViewMode(is2DOpen, isPdfOpen)
   const { isFullscreen, toggleFullscreen } = useFullscreen()
-  const [isFeedbackOpen, setIsFeedbackOpen] = React.useState(false)
-  const handleViewModeChange = (nextView: ViewMode) => {
-    if (nextView === 'pdf') {
-      toggleIsPdfOpen(true)
-    } else {
-      toggleIs2DOpen(nextView === '2d')
-    }
-  }
-  const viewButtons: ViewMode[] = (['2d', '3d', 'pdf'] as const).filter(
-    (mode) => mode !== viewMode && (!isSmallScreenWidth || mode !== 'pdf'),
-  )
-  // Icon button size and spacing by screen width.
-  const iconButtonClass = cn(
-    isSmallScreenWidth
-      ? 'mr-0 size-8 text-lg'
-      : isMediumScreenWidth
-        ? 'mr-2 size-10 text-2xl'
-        : 'mr-4 size-12 text-[1.75rem]',
-  )
-  const fontSizeHeaderMapName =
-    isSmallScreenWidth && hexMap.name.length > 32
-      ? '0.6em'
-      : isSmallScreenWidth
-        ? '0.9em'
-        : hexMap.name.length > 32
-          ? '0.8em'
-          : '1em'
-
   return (
     <header
       data-slot="app-bar"
-      className="relative z-[1100] flex shrink-0 bg-[#272727] text-foreground shadow-md"
+      className="relative z-[1100] grid min-h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b bg-card px-2 text-foreground min-[600px]:min-h-16 min-[600px]:px-4"
     >
-      <div className="flex min-h-14 w-full items-center px-4 sm:min-h-16 sm:px-6">
+      <div className="flex min-w-0 items-center gap-2">
+        <MapMenu unread={unread} onOpenWhatsNew={onOpenWhatsNew} />
         <h1
           title="Name of this map"
-          className="m-0 min-w-0 grow truncate p-0 font-medium text-xl leading-relaxed"
-          style={{ fontSize: fontSizeHeaderMapName }}
+          className="m-0 truncate text-base font-medium max-[599px]:sr-only"
         >
-          {hexMap.name || 'Hexoscape Map Editor'}
+          {name || 'Hexoscape Map Editor'}
         </h1>
-
-        {viewButtons.map((mode) => {
-          const title =
-            mode === '2d'
-              ? 'View 2D Map'
-              : mode === '3d'
-                ? 'View 3D Map'
-                : 'View pdf build instructions'
-          return (
-            <IconButton
-              key={mode}
-              aria-label={title}
-              title={title}
-              className={iconButtonClass}
-              onClick={() => handleViewModeChange(mode)}
-            >
-              {mode === '2d' ? (
-                <Hexes2DIcon title={title} />
-              ) : mode === '3d' ? (
-                <World3DIcon title={title} />
-              ) : (
-                <FcPrint />
-              )}
-            </IconButton>
-          )
-        })}
-
+      </div>
+      // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
+      <div
+        role="group"
+        aria-label="Map view"
+        className="flex rounded-lg border bg-background p-0.5"
+      >
+        {views.map(({ mode, label, name }) => (
+          <Button
+            key={mode}
+            aria-label={name}
+            title={name}
+            aria-pressed={active === mode}
+            className="min-h-10 min-w-11 rounded-md px-3 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            onClick={() => {
+              if (active === mode) return
+              if (mode === 'pdf') togglePdf(true)
+              else toggle2D(mode === '2d')
+            }}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      <div className="flex justify-end">
         <IconButton
-          aria-label="Feedback"
-          title="Feedback"
-          className={iconButtonClass}
-          onClick={() => setIsFeedbackOpen(true)}
+          ref={settingsRef}
+          aria-controls="editor-settings"
+          aria-expanded={settingsOpen}
+          aria-label="Settings"
+          title="Settings"
+          onClick={onSettings}
         >
-          <MdFeedback />
+          <MdSettings />
         </IconButton>
         <IconButton
-          aria-label="What's new"
-          title="What's new"
-          className={iconButtonClass}
-          onClick={onOpenWhatsNew}
-        >
-          <MdNewReleases />
-        </IconButton>
-        <IconButton
+          className="max-[599px]:hidden"
           aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
           title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-          className={iconButtonClass}
-          onClick={() => toggleFullscreen()}
+          onClick={toggleFullscreen}
         >
           {isFullscreen ? <MdFullscreenExit /> : <MdFullscreen />}
         </IconButton>
-        {/* MOBILE: No render pdf, does not seem to work on mobile, direct download on button click instead */}
-        {isSmallScreenWidth && (
-          <React.Suspense fallback={null}>
-            <ReactPdfDownloadLink>
-              <IconButton
-                size="sm"
-                className="text-lg"
-                title={'Download pdf build instructions'}
-                aria-label={'Download pdf build instructions'}
-              >
-                <FcPrint />
-              </IconButton>
-            </ReactPdfDownloadLink>
-          </React.Suspense>
-        )}
       </div>
-      <FeedbackDialog
-        open={isFeedbackOpen}
-        onClose={() => setIsFeedbackOpen(false)}
-      />
     </header>
   )
 }

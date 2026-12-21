@@ -1,3 +1,4 @@
+import { openSettingsTab } from './settings'
 import { PNG } from 'pngjs'
 import {
   expect,
@@ -46,7 +47,7 @@ test('textured models stay visible with lights off at Low and High', async ({
   test.setTimeout(180_000)
   await page.goto(MODEL_FIXTURE_URL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
 
   const graphics = page.getByTestId('graphics-tier-select')
   const lights = page.getByRole('checkbox', {

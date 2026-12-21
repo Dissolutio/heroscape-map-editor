@@ -1,3 +1,4 @@
+import { useSceneColors } from '../hooks/useSceneColors'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/input'
 import { SelectField } from '@/components/ui/select'
@@ -46,6 +47,7 @@ const lightingColorSettings = [
 ] as const
 
 export default function LookSettingsDialog() {
+  const colors = useSceneColors()
   const isOpen = useBoundStore((state) => state.isLookSettingsDialogOpen)
   const setIsOpen = useBoundStore((state) => state.setIsLookSettingsDialogOpen)
   const graphicsTier = useBoundStore((state) => state.graphicsTier)
@@ -88,7 +90,7 @@ export default function LookSettingsDialog() {
     <dialog
       open
       aria-label="3D look settings"
-      className="absolute top-3 right-3 z-[5] m-0 max-h-[calc(100%-24px)] w-[min(360px,calc(100%-24px))] overflow-y-auto rounded-md border-0 bg-popover p-4 text-popover-foreground shadow-xl"
+      className="static m-0 w-full rounded-md border bg-popover p-3 text-popover-foreground"
     >
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
@@ -245,9 +247,14 @@ export default function LookSettingsDialog() {
                 label={label}
                 type="color"
                 size="sm"
-                value={lookSettings[key]}
+                value={colors[key]}
                 onChange={(event) =>
-                  setLookSettings({ [key]: event.target.value })
+                  setLookSettings({
+                    [key]: event.target.value,
+                    [key === 'backgroundColor'
+                      ? 'customBackgroundColor'
+                      : 'customTableColor']: true,
+                  })
                 }
                 aria-label={label}
               />
@@ -259,7 +266,13 @@ export default function LookSettingsDialog() {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setLookSettings(DEFAULT_LOOK_SETTINGS)}
+              onClick={() =>
+                setLookSettings({
+                  ...DEFAULT_LOOK_SETTINGS,
+                  customBackgroundColor: false,
+                  customTableColor: false,
+                })
+              }
             >
               Reset to defaults
             </Button>

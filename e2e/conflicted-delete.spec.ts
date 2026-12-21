@@ -1,3 +1,4 @@
+import { openDrawer } from './drawer'
 import {
   clickPiece,
   expect,
@@ -76,7 +77,7 @@ test('deleting unrelated water survives share-link reload without changing overl
     )
   }
 
-  await page.getByRole('tab', { name: 'File' }).click()
+  await openDrawer(page)
   await page.getByRole('button', { name: /share map url/i }).click()
   await page.getByRole('button', { name: 'Copy URL' }).click()
   await expect(

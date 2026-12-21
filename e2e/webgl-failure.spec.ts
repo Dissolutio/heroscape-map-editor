@@ -31,7 +31,9 @@ test('a failed WebGL startup offers diagnostics and keeps 2D available', async (
   await page.mouse.move(0, 0)
   await page.getByRole('button', { name: 'Switch to 2D view' }).click()
   await expect(page.locator('[id="2d-svg-view"]')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'View 2D Map' })).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: 'View 2D Map' }),
+  ).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'View 3D Map' })).toHaveCount(1)
 
   await page.mouse.move(0, 0)

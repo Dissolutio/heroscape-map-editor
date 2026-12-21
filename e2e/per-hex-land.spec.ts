@@ -1,3 +1,4 @@
+import { openSettingsTab } from './settings'
 import type { Page } from '@playwright/test'
 import {
   clickPiece,
@@ -166,7 +167,7 @@ test('exposed grass sides remain visible beside water and edge start zones', asy
   for (const tier of ['medium', 'high']) {
     await page.goto(`${map}&perHexLand=1&graphicsTier=${tier}`)
     await waitForAppReady(page)
-    await page.locator('#simple-tab-3').click()
+    await openSettingsTab(page, '3D View')
     await page.mouse.move(10, 700)
     await expect(page.getByTestId('graphics-texture-status')).toHaveText(
       'Textures ready',
@@ -234,7 +235,7 @@ test('per-hex land pixels stay colored across lights and shadows toggles', async
   const map = mapUrl(FIXTURE_HEX_MAP, TEXTURED_FLUID_PIECE_IDS)
   await page.goto(`${map}&perHexLand=1`)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
 
   const solidUID = await findPieceUid(page, {
     inventoryID: 'g1',
@@ -363,7 +364,7 @@ test('diffuse textures survive tier and lighting changes', async ({ page }) => {
       page.evaluate(() => window.__TEST__?.snapshot().landRenderer),
     )
     .toBe('legacy')
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
   const graphics = page.getByTestId('graphics-tier-select')
   await graphics.click()
   await pickFromMenu(page, 'Medium (diffuse textures)')

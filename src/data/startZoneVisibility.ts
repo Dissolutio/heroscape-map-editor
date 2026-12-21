@@ -2,9 +2,9 @@ import { HexTerrain, type BoardPiece } from '../types'
 import { piecesSoFar } from './pieces'
 
 export const START_ZONES_HIDDEN_MESSAGE =
-  'Start zones are hidden in 3D. Turn them on in the View tab.'
+  'Start zones are hidden in 3D. Turn them on in Settings → 3D View.'
 export const GLYPHS_HIDDEN_MESSAGE =
-  'Glyphs are hidden in 3D. Turn them on in the View tab.'
+  'Glyphs are hidden in 3D. Turn them on in Settings → 3D View.'
 
 export function isStartZoneBoardPiece(
   piece: Pick<BoardPiece, 'inventoryID'> | null | undefined,

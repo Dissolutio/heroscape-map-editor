@@ -1,3 +1,6 @@
+import { buildDock } from './build-tools'
+import { openSettingsTab } from './settings'
+import { openDrawer } from './drawer'
 import { readFile } from 'node:fs/promises'
 import { unzipSync } from 'fflate'
 import { piecesSoFar } from '../src/data/pieces'
@@ -98,7 +101,7 @@ test('SVG levels and the standalone Legend export as Illustrator-safe paths', as
 }) => {
   await page.goto(pieceKeyURL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, 'PDF Export')
   await page
     .getByRole('button', { name: 'View pdf build instructions' })
     .click()
@@ -112,10 +115,11 @@ test('SVG levels and the standalone Legend export as Illustrator-safe paths', as
   await includeKey.check()
   await colorBorders.check()
   await page.getByRole('button', { name: 'View 2D Map' }).click()
-  await page.locator('#simple-tab-0').click()
   const key = page.locator('[data-testid="svg-piece-key"]')
   await expect(key).toHaveCount(0)
-  const levelInput = page.locator('input[type="text"]')
+  const levelInput = buildDock(page).getByRole('textbox', {
+    name: 'Viewing level',
+  })
   await expect(levelInput).toBeVisible()
   await saveEvidence(page, 'svg-map-level')
   await levelInput.fill('Legend')
@@ -239,17 +243,16 @@ test('SVG levels and the standalone Legend export as Illustrator-safe paths', as
   ).toBeLessThan(3)
   expect(keyLayout.textOverflows).toEqual([])
 
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, 'PDF Export')
   await page
     .getByRole('button', { name: 'View pdf build instructions' })
     .click()
   await colorBorders.uncheck()
   await page.getByRole('button', { name: 'View 2D Map' }).click()
-  await page.locator('#simple-tab-0').click()
   await expect(key.getByText('red borders').first()).toBeVisible()
 
   const downloadSvg = async (buttonName: string) => {
-    await page.locator('#simple-tab-1').click()
+    await openDrawer(page)
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: buttonName }).click()
     const download = await downloadPromise
@@ -279,7 +282,6 @@ test('SVG levels and the standalone Legend export as Illustrator-safe paths', as
     mapStrokeCount: 0,
   })
 
-  await page.locator('#simple-tab-0').click()
   await levelInput.fill('Legend')
   await expect(key).toBeVisible()
   const enabledSvg = await downloadSvg('Download this level (SVG)')
@@ -299,15 +301,16 @@ test('SVG levels and the standalone Legend export as Illustrator-safe paths', as
     keyStrokeCount: 0,
   })
 
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, 'PDF Export')
   await page
     .getByRole('button', { name: 'View pdf build instructions' })
     .click()
   await includeKey.uncheck()
   await page.getByRole('button', { name: 'View 2D Map' }).click()
-  await page.locator('#simple-tab-0').click()
   await expect(key).toHaveCount(0)
-  await expect(page.locator('input[type="text"]')).toHaveCount(0)
+  await expect(
+    buildDock(page).getByRole('textbox', { name: 'Viewing level' }),
+  ).toHaveCount(0)
   const disabledSvg = await downloadSvg('Download this level (SVG)')
   expect(disabledSvg).not.toContain('data-testid="svg-piece-key"')
 })
@@ -317,7 +320,7 @@ test('whole-map ZIP and combined SVG each trigger one download', async ({
 }) => {
   await page.goto(pieceKeyURL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, 'PDF Export')
   await page
     .getByRole('button', { name: 'View pdf build instructions' })
     .click()
@@ -325,10 +328,11 @@ test('whole-map ZIP and combined SVG each trigger one download', async ({
     .getByRole('checkbox', { name: 'Include piece key in SVG and PDF' })
     .check()
   await page.getByRole('button', { name: 'View 2D Map' }).click()
-  await page.locator('#simple-tab-0').click()
-  const levelInput = page.locator('input[type="text"]')
+  const levelInput = buildDock(page).getByRole('textbox', {
+    name: 'Viewing level',
+  })
   const viewingLevelBeforeExport = await levelInput.inputValue()
-  await page.locator('#simple-tab-1').click()
+  await openDrawer(page)
 
   const downloads: string[] = []
   page.on('download', (download) =>
@@ -349,6 +353,7 @@ test('whole-map ZIP and combined SVG each trigger one download', async ({
   await page.waitForTimeout(100)
   expect(downloads).toHaveLength(1)
 
+  await openDrawer(page)
   const svgPromise = page.waitForEvent('download')
   await page
     .getByRole('button', { name: 'Download whole map (one SVG)' })
@@ -374,9 +379,7 @@ test('whole-map ZIP and combined SVG each trigger one download', async ({
   expect(combinedSafety).toEqual({ textCount: 0, strokeCount: 0 })
   await page.waitForTimeout(100)
   expect(downloads).toHaveLength(2)
-  await page.locator('#simple-tab-0').click()
   await expect(levelInput).toHaveValue(viewingLevelBeforeExport)
-  await page.locator('#simple-tab-1').click()
   await page.setContent(combinedSvg)
   await expect(page.locator('svg > g#level-1')).toBeVisible()
   await saveEvidence(page, 'svg-combined-export')
@@ -388,7 +391,7 @@ test('PDF downloads include the piece key with both border modes', async ({
   await page.setViewportSize({ width: 700, height: 900 })
   await page.goto(pieceKeyURL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, 'PDF Export')
   await page
     .getByRole('button', { name: 'View pdf build instructions' })
     .click()
@@ -426,7 +429,7 @@ test('renders issue 350 key evidence with all tree and Laur variants', async ({
   await page.setViewportSize({ width: 1400, height: 1100 })
   await page.goto(issue350PieceKeyURL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, 'PDF Export')
   await page
     .getByRole('button', { name: 'View pdf build instructions' })
     .click()
@@ -434,9 +437,10 @@ test('renders issue 350 key evidence with all tree and Laur variants', async ({
     .getByRole('checkbox', { name: 'Include piece key in SVG and PDF' })
     .check()
   await page.getByRole('button', { name: 'View 2D Map' }).click()
-  await page.locator('#simple-tab-0').click()
 
-  const levelInput = page.locator('input[type="text"]')
+  const levelInput = buildDock(page).getByRole('textbox', {
+    name: 'Viewing level',
+  })
   await expect(levelInput).toBeVisible()
   await levelInput.fill('Legend')
   const key = page.locator('[data-testid="svg-piece-key"]')
@@ -511,7 +515,7 @@ test('renders issue 350 key evidence with all tree and Laur variants', async ({
   expect(specialRowAlignment).toEqual([])
 
   await page.setViewportSize({ width: 700, height: 900 })
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, 'PDF Export')
   await page
     .getByRole('button', { name: 'View pdf build instructions' })
     .click()
@@ -533,7 +537,7 @@ test('renders issue 353 key evidence for fluids, glyphs, and the hive', async ({
   await page.setViewportSize({ width: 1400, height: 1100 })
   await page.goto(issue353PieceKeyURL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, 'PDF Export')
   await page
     .getByRole('button', { name: 'View pdf build instructions' })
     .click()
@@ -544,9 +548,10 @@ test('renders issue 353 key evidence for fluids, glyphs, and the hive', async ({
     name: 'PDF Color Borders',
   })
   await page.getByRole('button', { name: 'View 2D Map' }).click()
-  await page.locator('#simple-tab-0').click()
 
-  const levelInput = page.locator('input[type="text"]')
+  const levelInput = buildDock(page).getByRole('textbox', {
+    name: 'Viewing level',
+  })
   await expect(levelInput).toBeVisible()
   await levelInput.fill('Legend')
   const key = page.locator('[data-testid="svg-piece-key"]')
@@ -577,7 +582,7 @@ test('renders issue 353 key evidence for fluids, glyphs, and the hive', async ({
   await saveSvgEvidence(key, 'issue-353-svg-live-piece-key', 1)
 
   await page.setViewportSize({ width: 700, height: 900 })
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, 'PDF Export')
   await page
     .getByRole('button', { name: 'View pdf build instructions' })
     .click()
@@ -599,8 +604,7 @@ test('renders issue 353 key evidence for fluids, glyphs, and the hive', async ({
   await downloadPdf('issue-353-pdf-piece-key-dark-borders.pdf')
 
   await page.setViewportSize({ width: 1400, height: 1100 })
-  await page.locator('#simple-tab-3').click()
-  await page.locator('#simple-tab-1').click()
+  await openDrawer(page)
   const svgDownloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download Legend (SVG)' }).click()
   const svgDownload = await svgDownloadPromise

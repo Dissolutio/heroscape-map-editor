@@ -1,3 +1,4 @@
+import { openSettingsTab } from './settings'
 import {
   clickHex,
   clickPiece,
@@ -76,7 +77,7 @@ test('logs placement, drag, and undo without blocking the editor', async ({
     )
     .toBe('action-log-reduced-fade')
 
-  await page.getByRole('tab', { name: /taking a map picture/ }).click()
+  await openSettingsTab(page, '3D View')
   const actionLogSwitch = page.getByRole('checkbox', {
     name: 'Show action log',
   })

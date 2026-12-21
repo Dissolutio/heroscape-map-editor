@@ -1,3 +1,4 @@
+import { openDrawer } from './drawer'
 import { readFileSync } from 'node:fs'
 import { expect, mapUrl, test, waitForAppReady } from './fixtures'
 import { FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS } from './fixture-map'
@@ -130,6 +131,7 @@ test('keeps the feedback dialog drop handler in control', async ({ page }) => {
   await page.goto('/hs?e2e=1')
   await waitForAppReady(page)
   const before = await page.evaluate(() => window.__TEST__?.snapshot())
+  await openDrawer(page)
   await page.getByRole('button', { name: 'Feedback' }).click()
 
   const file = readFileSync(jsonFixture)

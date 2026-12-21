@@ -1,3 +1,4 @@
+import { openSettingsTab } from './settings'
 import { piecesSoFar } from '../src/data/pieces'
 import { Pieces } from '../src/types'
 import {
@@ -20,7 +21,7 @@ test('glyphs remain opaque and heights visible in SVG exports', async ({
 }) => {
   await page.goto(glyphMapURL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '2D / SVG')
   await page.mouse.move(0, 0)
   await page.getByRole('button', { name: 'View 2D Map' }).click()
   await page.getByRole('checkbox', { name: 'Show Overlay Level' }).uncheck()

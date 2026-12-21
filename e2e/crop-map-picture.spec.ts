@@ -1,3 +1,5 @@
+import { openSettingsTab } from './settings'
+import { openDrawer } from './drawer'
 import { readFile } from 'node:fs/promises'
 import { PNG } from 'pngjs'
 import { expect, test, waitForAppReady } from './fixtures'
@@ -34,7 +36,7 @@ const waitForStoredPortraitToSettle = async (
 test('taking a map picture opens crop dialog; save and cancel behave correctly', async ({
   page,
 }) => {
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
   await page.getByRole('button', { name: 'Take map picture' }).click()
   const takePicture = page.getByRole('button', {
     name: 'Take picture',
@@ -80,7 +82,7 @@ test('one-shot transparent pictures preserve alpha without changing the default'
   })
   const cropDialog = page.getByRole('dialog', { name: 'Crop map picture' })
   const openPictureGroup = async () => {
-    await page.locator('#simple-tab-3').click()
+    await openSettingsTab(page, '3D View')
     if (!(await takePicture.isVisible())) await pictureGroup.click()
   }
 
@@ -95,7 +97,7 @@ test('one-shot transparent pictures preserve alpha without changing the default'
     await expect(cropDialog).toBeHidden()
   }
   const downloadPngAlphaAtCorner = async () => {
-    await page.locator('#simple-tab-1').click()
+    await openDrawer(page)
     const downloadPicture = page.getByRole('button', {
       name: 'Download Map Picture',
     })

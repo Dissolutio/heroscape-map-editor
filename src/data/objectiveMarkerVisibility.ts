@@ -1,7 +1,7 @@
 import type { ObjectiveMarker } from './objectiveMarkers'
 
 export const OBJECTIVE_MARKERS_HIDDEN_MESSAGE =
-  'Objective markers are hidden in 3D. Turn them on in the View tab.'
+  'Objective markers are hidden in 3D. Turn them on in Settings → 3D View.'
 
 export function shouldRenderObjectiveMarker(isShowObjectiveMarkers: boolean) {
   return isShowObjectiveMarkers

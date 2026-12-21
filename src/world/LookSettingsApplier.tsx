@@ -1,3 +1,4 @@
+import { useSceneColors } from '../hooks/useSceneColors'
 import { useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import {
@@ -21,6 +22,7 @@ const toneMappings: Record<ToneMapping, ThreeToneMapping> = {
 }
 
 export default function LookSettingsApplier() {
+  const { backgroundColor } = useSceneColors()
   const lookSettings = useBoundStore((state) => state.lookSettings)
   const isTakingTransparentPicture = useBoundStore(
     (state) =>
@@ -96,6 +98,6 @@ export default function LookSettingsApplier() {
   }, [lookSettings.shine])
 
   return isTakingTransparentPicture ? null : (
-    <color attach="background" args={[lookSettings.backgroundColor]} />
+    <color attach="background" args={[backgroundColor]} />
   )
 }

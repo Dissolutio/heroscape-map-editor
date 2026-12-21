@@ -301,3 +301,13 @@
     }
   }
 }
+
+@container (max-width: 560px) {
+  .action-log {
+    bottom: 56px;
+  }
+
+  .action-log:has(~ .selected-piece-readout) {
+    max-width: calc(100% - 220px);
+  }
+}
