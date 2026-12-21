@@ -49,7 +49,7 @@ test('mobile picker preserves the objective marker draft', async ({ page }) => {
   await pickFromMenu(page, 'Objective Marker')
   await dock.getByRole('button', { name: '2-hex marker' }).click()
   await dock
-    .getByRole('textbox', { name: 'Objective marker name' })
+    .getByRole('combobox', { name: 'Objective marker name' })
     .fill('Hill')
   const handle = dock.getByRole('button', { name: 'Build picker' })
   await handle.click()
@@ -59,7 +59,7 @@ test('mobile picker preserves the objective marker draft', async ({ page }) => {
     dock.getByRole('button', { name: '2-hex marker' }),
   ).toHaveAttribute('aria-pressed', 'true')
   await expect(
-    dock.getByRole('textbox', { name: 'Objective marker name' }),
+    dock.getByRole('combobox', { name: 'Objective marker name' }),
   ).toHaveValue('Hill')
 })
 
@@ -175,7 +175,7 @@ test('sheet gestures belong to their starting surface', async ({ page }) => {
   )
   await expect(handle).toHaveAttribute('aria-expanded', 'true')
   await page
-    .locator('canvas')
+    .locator('canvas[data-engine]')
     .dispatchEvent('pointerdown', pointer(1, 100, 200))
   await page.evaluate(
     (event) => {

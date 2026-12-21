@@ -397,6 +397,13 @@ test('derives objective marker numbers unless the number is pinned', async ({
     )
     .toBe(2)
   await expect(numberInput).toHaveValue('3')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__TEST__?.listRenderedObjectiveMarkerUIDs().length ?? 0,
+      ),
+    )
+    .toBe(2)
   let secondMarkerUID = await page.evaluate(
     () => window.__TEST__?.listRenderedObjectiveMarkerUIDs()[1] ?? null,
   )
@@ -419,6 +426,13 @@ test('derives objective marker numbers unless the number is pinned', async ({
     )
     .toBe(2)
   await expect(numberInput).toHaveValue('3')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__TEST__?.listRenderedObjectiveMarkerUIDs().length ?? 0,
+      ),
+    )
+    .toBe(2)
   secondMarkerUID = await page.evaluate(
     () => window.__TEST__?.listRenderedObjectiveMarkerUIDs()[1] ?? null,
   )
