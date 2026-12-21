@@ -640,7 +640,7 @@ export const renderFlatTileCoverageMarkdown = () => {
     '| --- | --- | --- | --- |',
     ...rows.map(
       (row) =>
-        `| \`${row.inventoryID}\` | ${row.title.replace(/\|/g, '\\|')} | ${row.coverage} | ${row.missing.join('; ') || '—'} |`,
+        `| \`${row.inventoryID}\` | ${row.title.replace(/\\/g, '\\\\').replace(/\|/g, '\\|')} | ${row.coverage} | ${row.missing.join('; ') || '—'} |`,
     ),
     '',
   ].join('\n')
