@@ -221,7 +221,8 @@ test('Resize / Shift refuses an edge move and lets the next valid shift be undon
   const original = await pieces()
   expect(original).toHaveLength(1)
   const undo = page.getByRole('button', { name: /^Undo \(/ })
-  const panel = await openResizeShift(page)
+  const beforeHistory = await undo.getAttribute('aria-label')
+  let panel = await openResizeShift(page)
   await panel
     .getByRole('button', { name: 'Move all pieces 1 hex west', exact: true })
     .click()
@@ -229,6 +230,11 @@ test('Resize / Shift refuses an edge move and lets the next valid shift be undon
     page.getByText('Shift refused. A piece or marker would go off the map.'),
   ).toBeVisible()
   expect(await pieces()).toEqual(original)
+  // A refused shift adds no undo step.
+  await page.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
+  expect(await undo.getAttribute('aria-label')).toBe(beforeHistory)
+  panel = await openResizeShift(page)
   await panel
     .getByRole('button', { name: 'Move all pieces 1 hex east', exact: true })
     .click()
