@@ -1,7 +1,7 @@
 Dec-20-2026
-TLDR: Import VirtualScape PDFs. Pieces without support are shown. Glyphs, markers, start zones all float & sink. superfrog's jungle models. Slight style change. A Feedback button. Standard lighting + presets.
+TLDR: Import VirtualScape PDFs. Pieces without support are shown. Glyphs, markers, start zones all float & sink. superfrog/LeafIt's jungle models. Slight style change. A Feedback button. Standard lighting + presets.
 
-- **Superfrog Jungle**: superfrog's improved jungle models for every Laur and Ticalla palm and underbrush. Laur jungle pieces block land the way the real pieces do.
+- **Superfrog/LeafIt Jungle**: superfrog/LeafIt's improved jungle models for every Laur and Ticalla palm and underbrush. Laur jungle pieces block land the way the real pieces do.
 - **Standard lighting**: New standard lighting with presets, left the light on for ya
 - **Feedback button**: Send anonymous feedback from the app (🙏)
 - **Import VirtualScape PDFs**: File tab: Load map from PDF (or Drag'n'Drop onto Hexoscape). Turns VirtualScape build instructions (old and new versions -- not with capped pieces markings, though) back into a map: land, fluids, trees, glaciers, ruins, castles, ships, Laur wall, void, glyphs and start zones. Anything the PDF can't show is noted in the map notes for you to check. There are definitely mistakes, but if you share problem pdf's we can improve it!
