@@ -1,3 +1,4 @@
+import { openSettingsTab } from './settings'
 import { CAMERA_FOV } from '../src/utils/constants'
 import {
   FIXTURE_URL,
@@ -21,7 +22,7 @@ test('3D look settings preview, persist, invalidate shadows, and reset', async (
   })
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
   const graphics = page.getByTestId('graphics-tier-select')
   await graphics.click()
   await page.getByRole('option', { name: 'Medium (diffuse textures)' }).click()
@@ -154,7 +155,7 @@ test('lighting presets update the scene and custom settings persist', async ({
   })
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
   await page.getByTestId('graphics-tier-select').click()
   await page.getByRole('option', { name: 'High (PBR textures)' }).click()
   await expect(page.getByTestId('graphics-texture-status')).toHaveText(
@@ -243,7 +244,7 @@ test('lighting presets update the scene and custom settings persist', async ({
 
   await page.reload()
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
   await page.getByTestId('graphics-tier-select').click()
   await page.getByRole('option', { name: 'High (PBR textures)' }).click()
   await expect(page.getByTestId('graphics-texture-status')).toHaveText(

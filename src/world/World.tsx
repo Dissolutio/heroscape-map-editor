@@ -11,7 +11,7 @@ import {
   Stats,
   Text,
 } from '@react-three/drei'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useThree } from '@react-three/fiber'
 import { Profiler } from 'react'
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
@@ -54,7 +54,6 @@ import {
   recordReactRender,
 } from '../performance/performance'
 import { clearLastPointerWorldPoint } from './hoverWorldPoint'
-import LookSettingsDialog from '../layout/LookSettingsDialog'
 import ActionLog from './ActionLog'
 import { useMuiMediaQuery } from '../layout/useMuiMediaQuery'
 import {
@@ -282,7 +281,20 @@ function BillboardWarmup() {
   )
 }
 
+// CameraControls listens directly to the canvas, so panning and orbiting stay
+// available while map edits are handled by the Resize / Shift panel.
+function PausePiecePicking() {
+  const get = useThree((s) => s.get)
+  useEffect(() => {
+    const { events, setEvents } = get()
+    setEvents({ enabled: false })
+    return () => setEvents({ enabled: events.enabled })
+  }, [get])
+  return null
+}
+
 const World = ({
+  isResizing,
   cameraControlsRef,
   mapGroupRef,
   isHidden,
@@ -290,6 +302,7 @@ const World = ({
   cameraControlsRef: React.RefObject<CameraControls>
   mapGroupRef: React.RefObject<Group<Object3DEventMap>>
   isHidden: boolean
+  isResizing: boolean
 }) => {
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
@@ -482,9 +495,11 @@ const World = ({
   return (
     <div
       ref={worldContainerRef}
-      onPointerDownCapture={handleContainerPointerDown}
-      onPointerUpCapture={handleContainerPointerUp}
-      onContextMenuCapture={handleCanvasContextMenu}
+      onPointerDownCapture={isResizing ? undefined : handleContainerPointerDown}
+      onPointerUpCapture={isResizing ? undefined : handleContainerPointerUp}
+      onContextMenuCapture={
+        isResizing ? (event) => event.preventDefault() : handleCanvasContextMenu
+      }
       style={{
         width: '100%',
         height: '100%',
@@ -515,7 +530,7 @@ const World = ({
             : undefined
         }
         onPointerMissed={(event) => {
-          if (event.button !== 0) {
+          if (isResizing || event.button !== 0) {
             return
           }
           if (didLastPointerGestureMove(event.button)) return
@@ -543,6 +558,7 @@ const World = ({
             fade
             speed={1}
           /> */}
+        {isResizing && <PausePiecePicking />}
         <LookSettingsApplier />
         <PerspectiveCamera
           ref={perspectiveCameraRef}
@@ -568,7 +584,9 @@ const World = ({
           zoom={30}
         />
         {/* Stats displays the fps */}
-        {!isHidden && import.meta.env.DEV && <Stats className="stats-panel" />}
+        {!isHidden && import.meta.env.DEV && (
+          <Stats className="stats-panel" parent={worldContainerRef} />
+        )}
         {/* TOP LEFT */}
         {!isTakingPicture && (
           <axesHelper position={[0, 0.1, 0]} scale={[width, 0, length]} />
@@ -636,7 +654,6 @@ const World = ({
         ) && <ActionLog />}
       {isPerformanceEnabled && <PerformanceOverlay />}
       <SelectedPieceReadout cameraControlsRef={cameraControlsRef} />
-      <LookSettingsDialog />
       {/* <HoveredPieceReadout /> */}
     </div>
   )

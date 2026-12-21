@@ -1,14 +1,20 @@
+import SettingsPanel from '../controls/SettingsPanel'
+import { CameraPill } from '../controls/CameraPill'
+import { useResolvedTheme } from '../hooks/useResolvedTheme'
 import type { CameraControls } from '@react-three/drei'
 import React, { Suspense, useEffect, useRef, useState } from 'react'
 import type { Group, Object3DEventMap } from 'three'
-import { ControlsWidthContextProvider } from '../controls/useControlWidth'
+import { BuildDock } from '../controls/BuildDock'
+import { ResizeShiftPanel } from '../controls/ResizeShiftPanel'
+import UndoRedoButtonGroup from '../controls/UndoRedoButtonGroup'
+import { Button } from '@/components/ui/button'
+import { MdOpenWith } from 'react-icons/md'
 import { type ReleaseNoteEntry, decideReleaseNotes } from '../data/releaseNotes'
 import { isE2E, isWhatsNewE2EOptIn } from '../e2e/isE2E'
 import { useAppReady } from '../e2e/useAppReady'
 import useAppUpdater from '../hooks/useAppUpdater'
 import useAutoLoadMapFile from '../hooks/useAutoLoadMapFile'
 import { EditPieceInventoryDialog } from '../inventory/EditPieceInventoryDialog'
-import SetsToBuildMapDialog from '../inventory/SetsToBuildMapDialog'
 import ViewMapInventoryDialog from '../inventory/ViewMapInventoryDialog'
 import { LS_KEYS } from '../local-storage/keys'
 import {
@@ -21,7 +27,6 @@ import useBoundStore from '../store/store'
 import { lazyWithRetry } from '../utils/lazyWithRetry'
 import { getBoardPiecesMaxLevel } from '../utils/map-utils'
 import ThreeDLoadingFallback from '../world/ThreeDLoadingFallback'
-import { ControlTabs } from './ControlTabs'
 import CreateMapFormDialog from './CreateMapFormDialog'
 import CropMapPortraitDialog from './CropMapPortraitDialog'
 import EditMapFormDialog from './EditMapFormDialog'
@@ -30,7 +35,6 @@ import LoadMapFromUrlDialog from './LoadMapFromUrlDialog'
 import { LoadFileHiddenInputs } from './LoadFileHiddenInputs'
 import { DIALOGS } from './dialogNames'
 import WhatsNewDialog, { releaseNoteEntries } from './WhatsNewDialog'
-import { useMuiMediaQuery } from './useMuiMediaQuery'
 // 1. Define your lazy-loaded components
 const ReactPdfRoot = lazyWithRetry(() => import('../pdf-map/ReactPdfRoot'))
 const SvgMapDisplay = lazyWithRetry(() => import('../svg-map/SvgMapDisplay'))
@@ -53,7 +57,8 @@ export default function HomePage() {
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
   const toggleViewingLevel = useBoundStore((s) => s.toggleViewingLevel)
   const mapGroupRef = React.useRef<Group<Object3DEventMap> | null>(null)
-  const controlsContainerRef = React.useRef(null)
+  const [isResizing, setIsResizing] = useState(false)
+  const resizeTrigger = useRef<HTMLButtonElement>(null)
   const maxLevel = getBoardPiecesMaxLevel(boardPieces, boardHexes)
   const isAppReady = useAppReady()
   const isPiecesGridOpen = useBoundStore(
@@ -68,15 +73,18 @@ export default function HomePage() {
   const { isCheckingUpdate, isUpdatePromptOpen } = useAppUpdater()
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false)
   const [whatsNewEntries, setWhatsNewEntries] = useState<ReleaseNoteEntry[]>([])
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const settingsTrigger = useRef<HTMLButtonElement>(null)
+  const theme = useResolvedTheme()
+  React.useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme
+  }, [theme])
+  function closeSettings() {
+    setSettingsOpen(false)
+    settingsTrigger.current?.focus()
+  }
+  const [unread, setUnread] = useState(0)
   const startupCheckHandled = useRef(false)
-
-  // MUI BREAKPOINTS
-  //   xs, extra-small: 0px
-  // sm, small: 600px
-  // md, medium: 900px
-  // lg, large: 1200px
-  // xl, extra-large: 1536px
-  const { isSideControls } = useMuiMediaQuery()
 
   // EFFECT: update doc title
   useEffect(() => {
@@ -135,6 +143,7 @@ export default function HomePage() {
       safeSetItem(LS_KEYS.whatsNewLastSeen, JSON.stringify(decision.newestId))
       return
     }
+    setUnread(decision.entriesToShow.length)
     if (decision.entriesToShow.length > 0 && (!isE2E || isWhatsNewE2EOptIn)) {
       setWhatsNewEntries(decision.entriesToShow)
       setIsWhatsNewOpen(true)
@@ -147,6 +156,7 @@ export default function HomePage() {
   }
 
   const closeWhatsNew = () => {
+    setUnread(0)
     setIsWhatsNewOpen(false)
     const newestId = releaseNoteEntries[0]?.id
     if (newestId) {
@@ -166,7 +176,6 @@ export default function HomePage() {
       <CropMapPortraitDialog />
       <EditPieceInventoryDialog />
       <ViewMapInventoryDialog />
-      <SetsToBuildMapDialog />
       {hasOpenedPiecesGrid && (
         <Suspense fallback={null}>
           <PiecesGridDialog cameraControlsRef={cameraControlsRef} />
@@ -179,74 +188,84 @@ export default function HomePage() {
           display: 'flex',
           flexDirection: 'column',
           width: '100%',
-          height: '100vh',
+          height: '100dvh',
           padding: 0,
           margin: 0,
         }}
       >
-        <HeaderNav onOpenWhatsNew={openLatestWhatsNew} />
-        <div
-          style={{
-            display: 'flex',
-            flex: 1,
-            flexDirection: isSideControls ? 'row-reverse' : 'column',
-            width: '100%',
-            padding: 0,
-            margin: 0,
-            overflow: 'auto',
-          }}
-        >
-          <div
-            style={{
-              flex: 1,
-              position: 'relative',
-              flexGrow: 1,
-              width: isSideControls ? 'calc(100% - 70vw)' : '100%',
-              height: isSideControls ? '100%' : '70vh',
-            }}
-          >
-            {isPdfOpen && (
-              <Suspense fallback={<div>Loading page...</div>}>
-                <ReactPdfRoot />
-              </Suspense>
-            )}
-            {is2DOpen && !isPdfOpen && (
-              <Suspense fallback={<div>Loading page...</div>}>
-                <SvgMapDisplay />
-              </Suspense>
-            )}
-            {!is2DOpen && !isPdfOpen && (
-              <Suspense fallback={<ThreeDLoadingFallback />}>
-                <World
-                  isHidden={is2DOpen || isPdfOpen}
+        <HeaderNav
+          unread={unread}
+          onOpenWhatsNew={openLatestWhatsNew}
+          settingsRef={settingsTrigger}
+          settingsOpen={settingsOpen}
+          onSettings={() => setSettingsOpen(!settingsOpen)}
+        />
+        <div className="editor-workspace" data-settings-open={settingsOpen}>
+          <div className="editor-main">
+            <div className="editor-canvas">
+              {isPdfOpen && (
+                <Suspense fallback={<div>Loading page...</div>}>
+                  <div className="absolute inset-0 overflow-auto">
+                    <ReactPdfRoot />
+                  </div>
+                </Suspense>
+              )}
+              {is2DOpen && !isPdfOpen && (
+                <Suspense fallback={<div>Loading page...</div>}>
+                  <div className="absolute inset-0 overflow-auto">
+                    <SvgMapDisplay />
+                  </div>
+                </Suspense>
+              )}
+              {!is2DOpen && !isPdfOpen && (
+                <Suspense fallback={<ThreeDLoadingFallback />}>
+                  <World
+                    isResizing={isResizing}
+                    isHidden={is2DOpen || isPdfOpen}
+                    cameraControlsRef={cameraControlsRef}
+                    mapGroupRef={mapGroupRef}
+                  />
+                </Suspense>
+              )}
+              {!is2DOpen && !isPdfOpen && (
+                <CameraPill
                   cameraControlsRef={cameraControlsRef}
                   mapGroupRef={mapGroupRef}
                 />
-              </Suspense>
-            )}
-          </div>
-          <ControlsWidthContextProvider containerRef={controlsContainerRef}>
-            <div
-              style={{
-                display: 'flex',
-                flexFlow: 'column nowrap',
-                width: isSideControls ? 'var(--controls-width)' : '100%',
-                flexBasis: isSideControls
-                  ? 'var(--controls-width)'
-                  : 'max(30vh, 250px)',
-                height: isSideControls ? '100%' : 'max(30vh, 250px)',
-                background: 'var(--black)',
-                overflow: 'auto',
-                transition: 'height 0.5s ease-in-out',
-              }}
-            >
-              <ControlTabs
-                cameraControlsRef={cameraControlsRef}
-                mapGroupRef={mapGroupRef}
-                controlsContainerRef={controlsContainerRef}
-              />
+              )}
+              {!isPdfOpen && (
+                <div
+                  className="canvas-map-tools"
+                  onKeyDown={(event) => {
+                    if (isResizing && event.key === 'Escape') {
+                      event.stopPropagation()
+                      setIsResizing(false)
+                      resizeTrigger.current?.focus()
+                    }
+                  }}
+                >
+                  <div className="flex items-center justify-end gap-1">
+                    <UndoRedoButtonGroup />
+                    <Button
+                      size="sm"
+                      ref={resizeTrigger}
+                      variant={isResizing ? 'default' : 'secondary'}
+                      aria-expanded={isResizing}
+                      aria-controls={
+                        isResizing ? 'resize-shift-panel' : undefined
+                      }
+                      onClick={() => setIsResizing(!isResizing)}
+                    >
+                      <MdOpenWith aria-hidden /> Resize / Shift
+                    </Button>
+                  </div>
+                  {isResizing && <ResizeShiftPanel />}
+                </div>
+              )}
             </div>
-          </ControlsWidthContextProvider>
+            {!isPdfOpen && <BuildDock />}
+          </div>
+          {settingsOpen && <SettingsPanel onClose={closeSettings} />}
         </div>
       </div>
     </>

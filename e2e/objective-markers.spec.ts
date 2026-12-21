@@ -1,3 +1,4 @@
+import { openSettingsTab } from './settings'
 import {
   OBJECTIVE_MARKERS_FIXTURE_HEX_MAP,
   OBJECTIVE_MARKERS_FIXTURE_PIECE_IDS,
@@ -163,7 +164,7 @@ test('renders, selects, and excludes objective markers from shadows', async ({
     )
     .toBeNull()
 
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
   const faceCameraSwitch = page.getByRole('checkbox', {
     name: 'Objective text follow camera',
   })

@@ -1,3 +1,4 @@
+import { openSettingsTab } from './settings'
 import {
   clickHex,
   clickPiece,
@@ -41,7 +42,7 @@ test('hides placed start zones without affecting selection on show', async ({
     )
     .toEqual([zone])
 
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
   const showStartZones = page.getByRole('checkbox', {
     name: 'Show Start Zones',
   })
@@ -70,7 +71,7 @@ test('hides placed start zones without affecting selection on show', async ({
   await clickHex(page, { q: 4, r: 4, altitude: 0 })
   await expect(
     page.getByText(
-      'Start zones are hidden in 3D. Turn them on in the View tab.',
+      'Start zones are hidden in 3D. Turn them on in Settings → 3D View.',
     ),
   ).toBeVisible()
   await expect(showStartZones).not.toBeChecked()
@@ -89,7 +90,7 @@ test('hides placed start zones without affecting selection on show', async ({
 
   await page.reload()
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
   await expect(
     page.getByRole('checkbox', { name: 'Show Start Zones' }),
   ).toBeChecked()

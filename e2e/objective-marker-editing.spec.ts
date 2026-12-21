@@ -1,3 +1,5 @@
+import { buildDock } from './build-tools'
+import { openDrawer } from './drawer'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 import {
   OBJECTIVE_MARKERS_FIXTURE_HEX_MAP,
@@ -238,11 +240,6 @@ test('suggests unit names lazily and keeps them in saved map files', async ({
   expect(unitNameRequests).toEqual([])
 
   await clickObjectiveMarker(page, 'objective-ground')
-  await page
-    .getByRole('tab', {
-      name: 'Show controls for editing details of the current map',
-    })
-    .click()
 
   const nameInput = page.getByRole('combobox', {
     name: 'Objective marker name',
@@ -258,26 +255,16 @@ test('suggests unit names lazily and keeps them in saved map files', async ({
   await expect(nameInput).toHaveValue('10th Regiment of Foot')
   await expect.poll(() => unitNameRequests.length).toBe(1)
 
-  await page.getByRole('tab', { name: 'Build' }).click()
+  await buildDock(page).focus()
   await page.keyboard.press('Control+z')
-  await page
-    .getByRole('tab', {
-      name: 'Show controls for editing details of the current map',
-    })
-    .click()
   await expect(nameInput).toHaveValue('')
   await expect
     .poll(() =>
       page.evaluate(() => window.__TEST__?.snapshot().objectiveMarkerCount),
     )
     .toBe(2)
-  await page.getByRole('tab', { name: 'Build' }).click()
+  await buildDock(page).focus()
   await page.keyboard.press('Control+y')
-  await page
-    .getByRole('tab', {
-      name: 'Show controls for editing details of the current map',
-    })
-    .click()
   await expect(nameInput).toHaveValue('10th Regiment of Foot')
 
   await page
@@ -308,7 +295,7 @@ test('suggests unit names lazily and keeps them in saved map files', async ({
   await page.evaluate(() => window.__TEST__?.deselectObjectiveMarker())
   await expect(page.getByRole('log')).toBeVisible()
 
-  await page.getByRole('tab', { name: 'File' }).click()
+  await openDrawer(page)
   await page.getByRole('button', { name: 'Download Map File' }).click()
   const downloadPromise = page.waitForEvent('download')
   await page
@@ -321,11 +308,6 @@ test('suggests unit names lazily and keeps them in saved map files', async ({
   await page.locator('#jsonupload').setInputFiles(downloadPath)
   await waitForAppReady(page)
   await clickObjectiveMarker(page, 'objective-ground')
-  await page
-    .getByRole('tab', {
-      name: 'Show controls for editing details of the current map',
-    })
-    .click()
   await expect(
     page.getByRole('combobox', { name: 'Objective marker name' }),
   ).toHaveValue('10th Regiment of Foot')
@@ -334,21 +316,13 @@ test('suggests unit names lazily and keeps them in saved map files', async ({
   await expect(
     page.getByRole('option', { name: 'Hrognak (1.0)', exact: true }),
   ).toHaveCount(0)
-  await page
-    .getByRole('tab', {
-      name: 'Show controls for taking a map picture, controlling the camera, and editing preferences',
-    })
-    .click()
+  await openDrawer(page)
   const vcToggle = page.getByRole('checkbox', {
     name: 'Include VC unit/terrain data',
   })
   await expect(vcToggle).not.toBeChecked()
   await vcToggle.check()
-  await page
-    .getByRole('tab', {
-      name: 'Show controls for editing details of the current map',
-    })
-    .click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
   await nameInput.fill('Hro')
   await nameInput.fill('Hrognak')
   await expect(
@@ -365,8 +339,7 @@ test('derives objective marker numbers unless the number is pinned', async ({
   await page.goto(mapUrl(FIXTURE_HEX_MAP, SUPPORTING_PIECE_IDS))
   await waitForAppReady(page)
 
-  await page.getByRole('tab', { name: 'Build' }).click()
-  const penMode = page.getByRole('combobox', { name: 'Pen Mode' })
+  const penMode = buildDock(page).getByRole('combobox', { name: 'Pen Mode' })
   await penMode.click()
   await pickFromMenu(page, 'Objective Marker')
 
@@ -431,7 +404,6 @@ test('derives objective marker numbers unless the number is pinned', async ({
       page.evaluate(() => window.__TEST__?.snapshot().objectiveMarkerCount),
     )
     .toBe(1)
-  await page.getByRole('tab', { name: 'Build' }).click()
   await penMode.click()
   await pickFromMenu(page, 'Objective Marker')
   await expect(numberInput).toHaveValue('2')
@@ -455,7 +427,6 @@ test('derives objective marker numbers unless the number is pinned', async ({
       ),
     )
     .toBeNull()
-  await page.getByRole('tab', { name: 'Build' }).click()
   await penMode.click()
   await pickFromMenu(page, 'Objective Marker')
   await expect(numberInput).toHaveValue('3')
@@ -495,7 +466,6 @@ test('derives objective marker numbers unless the number is pinned', async ({
       ),
     )
     .toBeNull()
-  await page.getByRole('tab', { name: 'Build' }).click()
   await penMode.click()
   await pickFromMenu(page, 'Objective Marker')
   await expect(numberInput).toHaveValue('2')
@@ -519,8 +489,7 @@ test('keeps auto-numbering correct after loading a map and creating a new one', 
   await page.goto(mapUrl(FIXTURE_HEX_MAP, SUPPORTING_PIECE_IDS))
   await waitForAppReady(page)
 
-  await page.getByRole('tab', { name: 'Build' }).click()
-  const penMode = page.getByRole('combobox', { name: 'Pen Mode' })
+  const penMode = buildDock(page).getByRole('combobox', { name: 'Pen Mode' })
   await penMode.click()
   await pickFromMenu(page, 'Objective Marker')
   const numberInput = page.getByRole('spinbutton', { name: 'Marker number' })
@@ -534,7 +503,7 @@ test('keeps auto-numbering correct after loading a map and creating a new one', 
   await canvas.click({ position: point })
   await expect(numberInput).toHaveValue('2')
 
-  await page.getByRole('tab', { name: 'File' }).click()
+  await openDrawer(page)
   await page.getByRole('button', { name: 'Download Map File' }).click()
   const downloadPromise = page.waitForEvent('download')
   await page
@@ -546,12 +515,11 @@ test('keeps auto-numbering correct after loading a map and creating a new one', 
 
   await page.locator('#jsonupload').setInputFiles(downloadPath)
   await waitForAppReady(page)
-  await page.getByRole('tab', { name: 'Build' }).click()
   await penMode.click()
   await pickFromMenu(page, 'Objective Marker')
   await expect(numberInput).toHaveValue('2')
 
-  await page.getByRole('tab', { name: 'File' }).click()
+  await openDrawer(page)
   await page.getByRole('button', { name: 'Create New Map' }).click()
   await page.getByRole('heading', { name: 'New Map' }).waitFor()
   await page.getByRole('button', { name: 'Create', exact: true }).click()
@@ -562,7 +530,6 @@ test('keeps auto-numbering correct after loading a map and creating a new one', 
     )
     .toBe(0)
 
-  await page.getByRole('tab', { name: 'Build' }).click()
   await penMode.click()
   await pickFromMenu(page, 'Objective Marker')
   await expect(numberInput).toHaveValue('1')
@@ -574,8 +541,7 @@ test('places, edits, drags, deletes, and undoes an objective marker', async ({
   await page.goto(mapUrl(FIXTURE_HEX_MAP, SUPPORTING_PIECE_IDS))
   await waitForAppReady(page)
 
-  await page.getByRole('tab', { name: 'Build' }).click()
-  const penMode = page.getByRole('combobox', { name: 'Pen Mode' })
+  const penMode = buildDock(page).getByRole('combobox', { name: 'Pen Mode' })
   await penMode.click()
   await pickFromMenu(page, 'Objective Marker')
   await page.getByRole('button', { name: '2-hex marker' }).click()

@@ -3,6 +3,8 @@ import { Collapse } from '@/components/ui/misc'
 import { useClickAway } from '../hooks/useClickAway'
 import { type SnackbarAction, type SnackbarKey, useSnackbar } from 'notistack'
 import React from 'react'
+import { useMediaQuery } from '../hooks/useMediaQuery'
+import { lazyWithRetry } from '../utils/lazyWithRetry'
 import { FaDiscord, FaSlack } from 'react-icons/fa'
 import { FcAddImage, FcDownload, FcLink, FcUpload } from 'react-icons/fc'
 import { MdExpandLess, MdExpandMore, MdFolderZip } from 'react-icons/md'
@@ -31,7 +33,20 @@ import {
 import { getCycleableLevels, getOverlayLevel } from '../utils/map-utils'
 import { ControlTabsListItemButton } from './ControlTabsListItemButton'
 
-export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
+const PdfDownload = lazyWithRetry(() =>
+  import('../pdf-map/ReactPdfDownloadLink').then((module) => ({
+    default: module.ReactPdfDownloadLink,
+  })),
+)
+
+export const FileControlsTab = ({
+  is2DOpen,
+  onAction,
+}: {
+  is2DOpen: boolean
+  onAction: () => void
+}) => {
+  const isPhone = useMediaQuery('(max-width:599px)')
   const hexMap = useBoundStore((s) => s.hexMap)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const boardHexes = useBoundStore((s) => s.boardHexes)
@@ -441,7 +456,12 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: closing open sections on any click; keyboard users use the toggles
     // biome-ignore lint/a11y/noStaticElementInteractions: same as above
-    <div role="presentation" onClick={handleClickAway}>
+    <div
+      role="presentation"
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest('button, a')) onAction()
+      }}
+    >
       <div ref={listRef} className="py-2">
         {/* OPEN EDIT MY PIECE INVENTORY DIALOG */}
         {/* <ListItemButton
@@ -551,6 +571,15 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
         <Collapse open={isDownloadOpen}>
           <div>
             <DownloadMapFileButtons />
+            {isPhone && isDownloadOpen && (
+              <React.Suspense fallback={null}>
+                <PdfDownload>
+                  <span className="flex min-h-11 items-center px-4">
+                    Download pdf build instructions
+                  </span>
+                </PdfDownload>
+              </React.Suspense>
+            )}
           </div>
         </Collapse>
 

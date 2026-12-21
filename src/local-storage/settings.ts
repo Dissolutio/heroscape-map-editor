@@ -19,9 +19,14 @@ import {
 export type LightPosition = [number, number, number]
 export type GraphicsTier = 'low' | 'medium' | 'high'
 export type PdfRenderFormat =
-  'coversheet' | 'shortHeader' | 'condensedCoversheet'
+  | 'coversheet'
+  | 'shortHeader'
+  | 'condensedCoversheet'
+
+export type Theme = 'system' | 'light' | 'dark'
 
 export type SettingsValues = {
+  theme: Theme
   graphicsTier: GraphicsTier
   isOrthoCam: boolean
   isLightsAndShadowsRender: boolean
@@ -67,6 +72,7 @@ export type SettingsValues = {
 }
 
 export const SETTINGS_DEFAULTS: SettingsValues = {
+  theme: 'system',
   graphicsTier: 'low',
   isOrthoCam: true,
   isLightsAndShadowsRender: true,
@@ -209,6 +215,10 @@ const validSettingValue = (
   }
 
   switch (key) {
+    case 'theme':
+      return value === 'light' || value === 'dark' || value === 'system'
+        ? value
+        : undefined
     case 'graphicsTier':
       return value === 'low' || value === 'medium' || value === 'high'
         ? value

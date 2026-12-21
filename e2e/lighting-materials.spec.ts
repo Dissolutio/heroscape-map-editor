@@ -1,3 +1,4 @@
+import { openSettingsTab } from './settings'
 import type { Page } from '@playwright/test'
 import { PNG } from 'pngjs'
 import {
@@ -145,7 +146,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
   test.setTimeout(300_000)
   await page.goto(MIXED_LIGHTING_MAP_URL)
   await waitForAppReady(page)
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
 
   const graphics = page.getByTestId('graphics-tier-select')
   const lights = page.getByRole('checkbox', {

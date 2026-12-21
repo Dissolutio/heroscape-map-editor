@@ -32,13 +32,7 @@ export default function PieceSizeSelect() {
   }
   const isSizes = flatPieceSizes?.length > 0
   return (
-    <div
-      style={{
-        margin: '10px 20px',
-        padding: '0.5em',
-        border: '1px solid var(--transparent-border)',
-      }}
-    >
+    <div className="rounded-md border p-2">
       <ToggleGroup
         disabled={!isSizes}
         value={`${pieceSize}`}
@@ -48,7 +42,7 @@ export default function PieceSizeSelect() {
       >
         <span>Piece size:</span>
         {familyHotkey && <HotkeyText text={familyHotkey} />}
-        <span>
+        <span className="flex w-full flex-wrap gap-1">
           {isSizes ? (
             flatPieceSizes.map((s) => {
               const key = hotkeyMap.get(String(s)) ?? ''

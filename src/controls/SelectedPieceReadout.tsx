@@ -34,13 +34,13 @@ const SelectedPieceReadout = ({
         data-testid="selected-objective-marker-readout"
         style={{
           position: 'absolute',
-          bottom: 0,
+          bottom: 52,
           right: 0,
           zIndex: 5,
           padding: isSmallScreenWidth ? 4 : 10,
           margin: isSmallScreenWidth ? 4 : 10,
-          width: 'min(320px, calc(100vw - 24px))',
-          maxHeight: '80%',
+          width: 'min(320px, calc(100% - 24px))',
+          maxHeight: 'calc(100% - 72px)',
           overflowY: 'auto',
         }}
       >
@@ -60,10 +60,13 @@ const SelectedPieceReadout = ({
 
   return (
     <div
+      className="selected-piece-readout"
       style={{
         position: 'absolute',
-        bottom: 0,
+        bottom: 52,
         right: 0,
+        maxHeight: 'calc(100% - 72px)',
+        overflowY: 'auto',
         padding: isSmallScreenWidth ? 4 : 10,
         margin: isSmallScreenWidth ? 4 : 10,
       }}

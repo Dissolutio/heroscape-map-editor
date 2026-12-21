@@ -1,3 +1,4 @@
+import { useSceneColors } from '../hooks/useSceneColors'
 import useBoundStore from '../store/store'
 import { HEXGRID_HEX_APOTHEM, HEXGRID_HEX_RADIUS } from '../utils/constants'
 import { LIT_STANDARD_MATERIAL_DEFAULTS } from './models/materials'
@@ -19,7 +20,7 @@ export function TableSurfaceMesh({
       (s.pictureCaptureOptions?.transparentBackground ??
         s.lookSettings.transparentPictureBackground),
   )
-  const tableColor = useBoundStore((s) => s.lookSettings.tableColor)
+  const { tableColor } = useSceneColors()
   if (
     !isLightsAndShadowsRender ||
     isHideTableTop ||

@@ -1,3 +1,4 @@
+import { openSettingsTab } from './settings'
 import {
   clickPiece,
   expect,
@@ -77,7 +78,7 @@ test('right-click selection actions work in every graphics tier', async ({
     () => window.__TEST__?.screenPosOfHex({ q: 0, r: 0, altitude: 0 }) ?? null,
   )
   if (!emptyPoint) throw new Error('Fixture empty ground is not on screen')
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, '3D View')
   const graphics = page.getByTestId('graphics-tier-select')
   const tiers = [
     { value: 'low', label: 'Low (classic look)' },

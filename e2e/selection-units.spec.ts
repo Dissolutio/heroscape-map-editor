@@ -1,3 +1,4 @@
+import { openDrawer } from './drawer'
 import { expect, findPieceUid, mapUrl, test, waitForAppReady } from './fixtures'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 
@@ -53,7 +54,7 @@ test('saved selections survive map-file reload and recall with replace or Shift-
     page.getByRole('button', { name: 'Recall saved selection Pinned group' }),
   ).toBeVisible()
 
-  await page.getByRole('tab', { name: 'File' }).click()
+  await openDrawer(page)
   await page.getByRole('button', { name: 'Download Map File' }).click()
   const downloadPromise = page.waitForEvent('download')
   await page

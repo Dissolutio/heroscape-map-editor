@@ -32,6 +32,7 @@ import { blankPieceInventory } from '../inventory/blankInventory'
 import { DIALOGS } from '../layout/dialogNames'
 import {
   type GraphicsTier,
+  type Theme,
   type LightPosition,
   SETTINGS_DEFAULTS,
   loadSettings,
@@ -81,6 +82,8 @@ export const EMPTY_UNDO_SELECTION_RESTORE: UndoSelectionRestoreRecord = {
 }
 
 export interface UISlice {
+  theme: Theme
+  setTheme: (theme: Theme) => void
   graphicsTier: GraphicsTier
   setGraphicsTier: (tier: GraphicsTier) => Promise<void>
   effectiveGraphicsTier: GraphicsTier
@@ -300,6 +303,7 @@ const createUISlice: StateCreator<
   UISlice
 > = (set, get) => ({
   ...loadSettings(),
+  setTheme: (theme) => set({ theme }),
   isLookSettingsDialogOpen: false,
   effectiveGraphicsTier: 'low',
   textureLoadStatus: 'idle',

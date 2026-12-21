@@ -53,7 +53,12 @@ test('downloads a PDF with a buried Generic tile and its marks', async ({
   )
   await waitForAppReady(page)
 
-  const downloadLink = page.locator('a[download]')
+  await page
+    .getByRole('button', { name: 'View pdf build instructions' })
+    .click()
+  const downloadLink = page.getByRole('link', {
+    name: /Download build instructions/,
+  })
   await expect
     .poll(() => downloadLink.getAttribute('href'), { timeout: 120_000 })
     .toMatch(/^blob:/)

@@ -1,3 +1,4 @@
+import { openDrawer } from './drawer'
 import { expect, mapUrl, test, waitForAppReady } from './fixtures'
 import { FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS } from './fixture-map'
 
@@ -25,7 +26,7 @@ test('copies a reduced link and leaves the editor map unchanged', async ({
     FIXTURE_PIECE_IDS.length + startZoneIDs.length,
   )
 
-  await page.getByRole('tab', { name: 'File' }).click()
+  await openDrawer(page)
   await page.getByRole('button', { name: /share map url/i }).click()
   await page.getByRole('button', { name: 'Copy URL' }).click()
 

@@ -1,3 +1,4 @@
+import { openSettingsTab } from './settings'
 import { readFile } from 'node:fs/promises'
 import {
   clickPiece,
@@ -214,7 +215,7 @@ test('rebinds, exports, resets, and imports hotkeys', async ({ page }) => {
   })
   await clickPiece(page, pieceUID)
 
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, 'General')
   await page.getByRole('button', { name: 'Hotkeys' }).click()
   const dialog = page.getByRole('dialog', { name: 'Hotkeys' })
   const search = dialog.getByRole('textbox', { name: 'Search hotkeys' })
@@ -264,7 +265,7 @@ test('rebinds, exports, resets, and imports hotkeys', async ({ page }) => {
     .poll(() => pieceRotation(page))
     .toBe(((initialRotation ?? 0) + 1) % 6)
 
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, 'General')
   await page.getByRole('button', { name: 'Hotkeys' }).click()
   const openDialog = page.getByRole('dialog', { name: 'Hotkeys' })
   const downloadPromise = page.waitForEvent('download')
@@ -324,7 +325,7 @@ test('rebinds, exports, resets, and imports hotkeys', async ({ page }) => {
     .poll(() => pieceRotation(page))
     .toBe(((beforeDefaultRotation ?? 0) + 1) % 6)
 
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, 'General')
   await page.getByRole('button', { name: 'Hotkeys' }).click()
   const importDialog = page.getByRole('dialog', { name: 'Hotkeys' })
   await importDialog.getByLabel('Import hotkeys file').setInputFiles({
@@ -347,7 +348,7 @@ test('rebinds, exports, resets, and imports hotkeys', async ({ page }) => {
     .poll(() => pieceRotation(page))
     .toBe(((afterImportRotation ?? 0) + 1) % 6)
 
-  await page.locator('#simple-tab-3').click()
+  await openSettingsTab(page, 'General')
   await page.getByRole('button', { name: 'Hotkeys' }).click()
   const downloadResetDialog = page.getByRole('dialog', { name: 'Hotkeys' })
   await downloadResetDialog

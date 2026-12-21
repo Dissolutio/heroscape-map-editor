@@ -9,7 +9,6 @@ import {
 } from '@/components/ui/dialog'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import React from 'react'
-import { DIALOGS } from '../layout/dialogNames'
 import useBoundStore from '../store/store'
 import { getCollectionLandSupply } from '../utils/adaptToCollection'
 import {
@@ -19,13 +18,8 @@ import {
   getSetsToBuildMapCatalog,
 } from '../utils/setsToBuildMap'
 
-const SetsToBuildMapDialog = () => {
+const SetsToBuildMapDialog = ({ onClose }: { onClose: () => void }) => {
   const fullScreen = useMediaQuery('(max-width:900px)')
-  const currentDialog = useBoundStore((state) => state.currentDialog)
-  const isDialogOpen = currentDialog === DIALOGS.setsToBuildMap
-  const toggleCurrentDialog = useBoundStore(
-    (state) => state.toggleCurrentDialog,
-  )
   const boardPieces = useBoundStore((state) => state.boardPieces)
   const setsUsed = useBoundStore((state) => state.hexMap.setsUsed)
   const userPieceInventory = useBoundStore((state) => state.userPieceInventory)
@@ -36,24 +30,16 @@ const SetsToBuildMapDialog = () => {
   const includeVCContent = useBoundStore((state) => state.includeVCContent)
   const catalog = React.useMemo(
     () =>
-      isDialogOpen
-        ? getSetsToBuildMapCatalog(boardPieces, undefined, {
-            includeVCContent,
-            setsUsed,
-          })
-        : undefined,
-    [boardPieces, includeVCContent, isDialogOpen, setsUsed],
+      getSetsToBuildMapCatalog(boardPieces, undefined, {
+        includeVCContent,
+        setsUsed,
+      }),
+    [boardPieces, includeVCContent, setsUsed],
   )
   const missingFromCollection = React.useMemo(
     () =>
-      isDialogOpen
-        ? getPiecesMissingFromCollection(
-            boardPieces,
-            userPieceInventory,
-            setsUsed,
-          )
-        : [],
-    [boardPieces, isDialogOpen, setsUsed, userPieceInventory],
+      getPiecesMissingFromCollection(boardPieces, userPieceInventory, setsUsed),
+    [boardPieces, setsUsed, userPieceInventory],
   )
   const collectionSupply = React.useMemo(
     () => getCollectionLandSupply(userPieceInventory),
@@ -62,13 +48,12 @@ const SetsToBuildMapDialog = () => {
   const [expandedCategories, setExpandedCategories] = React.useState<
     Record<string, boolean>
   >({})
-  const handleClose = () => toggleCurrentDialog('')
 
   return (
     <Dialog
-      open={isDialogOpen}
+      open
       onOpenChange={(open) => {
-        if (!open) handleClose()
+        if (!open) onClose()
       }}
     >
       <DialogContent fullScreen={fullScreen} fullWidth={!fullScreen}>
@@ -172,7 +157,7 @@ const SetsToBuildMapDialog = () => {
           )}
         </DialogBody>
         <DialogFooter>
-          <Button onClick={handleClose}>Close</Button>
+          <Button onClick={onClose}>Close</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

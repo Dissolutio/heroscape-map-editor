@@ -16,6 +16,14 @@ npx playwright install chromium
 Run the tests with `npm run test:e2e`. The config starts the dev server
 itself (or reuses one already on port 5173).
 
+Use `buildDock(page)` and `await openResizeShift(page)` from `./build-tools` to locate building controls and canvas map tools.
+
+Use `await openDrawer(page)` from `./drawer` to access File, Map,
+Notifications, and Feedback actions at any viewport width. It returns the
+open navigation region and can be called again after choosing an action.
+Use `openSettingsTab(page, name)` from `./settings` for General, 3D View,
+2D / SVG, or PDF Export. Switching settings tabs keeps the active map view.
+
 `sets-to-build-map.spec.ts` loads the standard fixture map and verifies the
 catalog dialog, its set recommendations, and the Map Inventory separation.
 `void-mat-level-0.spec.ts` covers a Void Mat with tiles at viewing level 0, selects it by its origin hex and by a half-hex, and checks that rotating it leaves the level on 0.

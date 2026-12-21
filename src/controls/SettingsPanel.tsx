@@ -1,46 +1,32 @@
-import { Button } from '@/components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ControlsWidthContextProvider } from './useControlWidth'
+import LookSettingsDialog from '../layout/LookSettingsDialog'
+import { Button, IconButton } from '@/components/ui/button'
 import { Checkbox, ControlLabel, Switch } from '@/components/ui/checkbox'
 import { Collapse, Spinner } from '@/components/ui/misc'
 import { SelectField } from '@/components/ui/select'
 import { SimpleTooltip } from '@/components/ui/tooltip'
-import type { CameraControls } from '@react-three/drei'
 import { useSnackbar } from 'notistack'
 import React from 'react'
-import {
-  FcCollect,
-  FcLock,
-  FcOldTimeCamera,
-  FcSettings,
-  FcSwitchCamera,
-  FcSynchronize,
-  FcTodoList,
-  FcUnlock,
-} from 'react-icons/fc'
-import { MdExpandLess, MdExpandMore } from 'react-icons/md'
-import type { Group, Object3DEventMap } from 'three'
+import { FcOldTimeCamera, FcSettings } from 'react-icons/fc'
+import { MdClose, MdExpandLess, MdExpandMore } from 'react-icons/md'
 import useEvent from '../hooks/useEvent'
 import HotkeysDialog from '../layout/HotkeysDialog'
-import { DIALOGS } from '../layout/dialogNames'
 import { isLookSettingsAvailable } from '../layout/lookSettingsVisibility'
 import type { GraphicsTier } from '../local-storage/settings'
 import useBoundStore from '../store/store'
-import { zoomToMap } from '../utils/camera-utils'
 import { EVENTS } from '../utils/constants'
 import {
   PDF_FORMAT_DESCRIPTIONS,
   PDF_FORMAT_LABELS,
   PDF_RENDER_FORMATS,
 } from '../utils/constants'
-import { getBoardHexesRectangularMapDimensions } from '../utils/map-utils'
 import {
   type PictureCaptureOptions,
   resolvePictureCaptureOptions,
 } from '../world/camera/pictureCaptureOptions'
 import { captureWithOptionalHighQuality } from '../world/camera/pictureQuality'
 import { ControlTabsListItemButton } from './ControlTabsListItemButton'
-import { HotkeyText } from './HotKeyText'
-import { useHotkeyConfig } from './useHotkeyConfig'
-import { getViewMode } from './viewMode'
 
 const GENERIC_PIECE_COLORS_TOOLTIP =
   'Cap colors also drive SVG/PDF; 2D sub-level shades are derived automatically. Side colors affect only 3D.'
@@ -60,21 +46,130 @@ const PICTURE_CAPTURE_TOOLTIP_COPY = {
     'High Quality textures are loading or unavailable. Try again when texture loading has finished.',
 } as const
 
-export default function ViewControlsTab({
-  cameraControlsRef,
-  mapGroupRef,
-}: {
-  cameraControlsRef: React.RefObject<CameraControls>
-  mapGroupRef: React.RefObject<Group<Object3DEventMap>>
-}) {
-  // const { enqueueSnackbar, closeSnackbar } = useSnackbar()
+const tabs = ['General', '3D View', '2D / SVG', 'PDF Export'] as const
+
+export default function SettingsPanel({ onClose }: { onClose: () => void }) {
+  const panelRef = React.useRef(null)
+  const closeRef = React.useRef<HTMLButtonElement>(null)
+  React.useEffect(() => {
+    closeRef.current?.focus({ preventScroll: true })
+  }, [])
+  const [tab, setTab] = React.useState<string>('General')
+  const theme = useBoundStore((s) => s.theme)
+  const setTheme = useBoundStore((s) => s.setTheme)
+  const legacy = useBoundStore((s) => s.useLegacyStartZones)
+  const setLegacy = useBoundStore((s) => s.toggleUseLegacyStartZones)
+  const { enqueueSnackbar } = useSnackbar()
+  const resetSettings = useBoundStore((s) => s.resetSettings)
+  const [hotkeys, setHotkeys] = React.useState(false)
+  const is3D = useBoundStore((s) => !s.is2DOpen && !s.isPdfOpen)
+  return (
+    <section
+      ref={panelRef}
+      id="editor-settings"
+      aria-label="Settings"
+      className="settings-panel"
+      onKeyDown={(event) => {
+        if (
+          event.key === 'Escape' &&
+          !event.defaultPrevented &&
+          event.currentTarget.contains(event.target as Node)
+        ) {
+          event.stopPropagation()
+          onClose()
+        }
+      }}
+    >
+      <div className="flex items-center justify-between px-4 pt-2">
+        <h2 className="text-lg font-semibold">Settings</h2>
+        <IconButton
+          ref={closeRef}
+          aria-label="Close settings"
+          onClick={onClose}
+        >
+          <MdClose />
+        </IconButton>
+      </div>
+      <ControlsWidthContextProvider containerRef={panelRef}>
+        <Tabs
+          value={tab}
+          onValueChange={setTab}
+          className="min-h-0 flex-1 gap-0"
+        >
+          <TabsList aria-label="Settings tabs" className="shrink-0 px-2">
+            {tabs.map((label) => (
+              <TabsTrigger
+                key={label}
+                value={label}
+                className="flex-1 px-1 text-xs"
+              >
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <div
+            className="min-h-0 overflow-y-auto overscroll-contain p-4"
+            key={tab}
+          >
+            <TabsContent value="General" className="space-y-4">
+              <SelectField
+                label="Theme"
+                value={theme}
+                onValueChange={setTheme}
+                options={[
+                  { value: 'system', label: 'System' },
+                  { value: 'light', label: 'Light' },
+                  { value: 'dark', label: 'Dark' },
+                ]}
+              />
+              <ControlLabel
+                label="Use Legacy Start Zones"
+                title="Enable/disable rendering start zones as circles and with classic colors"
+                control={
+                  <Switch
+                    size="sm"
+                    checked={legacy}
+                    onChange={(e) => setLegacy(e.target.checked)}
+                  />
+                }
+              />
+              <GenericTerrainColorsForm />
+              <Button variant="outline" onClick={() => setHotkeys(true)}>
+                Hotkeys
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  resetSettings()
+                  enqueueSnackbar('Settings reset to defaults', {
+                    variant: 'success',
+                  })
+                }}
+              >
+                Reset settings
+              </Button>
+            </TabsContent>
+            <TabsContent value="3D View">
+              <ViewPreferencesSwitchForm />
+              {is3D && <PictureControls />}
+            </TabsContent>
+            <TabsContent value="2D / SVG">
+              <SVGPreferencesSwitchForm />
+            </TabsContent>
+            <TabsContent value="PDF Export">
+              <PdfPreferencesSwitchForm />
+            </TabsContent>
+          </div>
+        </Tabs>
+        <HotkeysDialog open={hotkeys} onClose={() => setHotkeys(false)} />
+      </ControlsWidthContextProvider>
+    </section>
+  )
+}
+
+function PictureControls() {
   const { enqueueSnackbar } = useSnackbar()
   const { publish } = useEvent()
-  const resetSettings = useBoundStore((s) => s.resetSettings)
-  const isCamerDisabled = useBoundStore((s) => s.isCameraDisabled)
-  const toggleIsCameraDisabled = useBoundStore((s) => s.toggleIsCameraDisabled)
-  const toggleIsOrthoCam = useBoundStore((s) => s.toggleIsOrthoCam)
-  const isOrthoCam = useBoundStore((s) => s.isOrthoCam)
   const toggleIsTakingPicture = useBoundStore((s) => s.toggleIsTakingPicture)
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
   const setPictureCaptureOptions = useBoundStore(
@@ -95,24 +190,6 @@ export default function ViewControlsTab({
     textureLoadStatus === 'error'
   const [isTakingPictureOptionsOpen, setIsTakingPictureOptionsOpen] =
     React.useState(false)
-  const [isHotkeysDialogOpen, setIsHotkeysDialogOpen] = React.useState(false)
-  const currentDialog = useBoundStore((s) => s.currentDialog)
-  const toggleCurrentDialog = useBoundStore((s) => s.toggleCurrentDialog)
-  const boardHexes = useBoundStore((s) => s.boardHexes)
-  const { hotkeyLookup } = useHotkeyConfig()
-  const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
-  const is2DOpen = useBoundStore((s) => s.is2DOpen) && !isPdfOpen
-  const is3DOpen = getViewMode(is2DOpen, isPdfOpen) === '3d'
-  const { width, length } = getBoardHexesRectangularMapDimensions(boardHexes)
-  // const onClickDisableCamera = (e: any) => {
-  //   const targetId = e?.nativeEvent?.target?.id ?? ''
-  //   const classList = Array.from(e?.nativeEvent?.target?.classList ?? [])
-  //   if (targetId === id1 || targetId === id2 || classList.includes("MuiFab-primary")) {
-  //     toggleIsCameraDisabled(!isCamerDisabled)
-  //   }
-  //   setOpen(false)
-  // }
-
   // this timeout gives the World enough time to re-render without empty hexes etc.
   const takePictureTimeout = React.useRef<number>()
   const waitForSettledFrames = async () => {
@@ -128,18 +205,8 @@ export default function ViewControlsTab({
       clearTimeout(takePictureTimeout.current)
       takePictureTimeout.current = undefined
       setPictureCaptureOptions(null)
-    } else if (!is3DOpen) {
-      clearTimeout(takePictureTimeout.current)
-      takePictureTimeout.current = undefined
-      toggleIsTakingPicture(false)
-      setPictureCaptureOptions(null)
     }
-  }, [
-    is3DOpen,
-    isTakingPicture,
-    setPictureCaptureOptions,
-    toggleIsTakingPicture,
-  ])
+  }, [isTakingPicture, setPictureCaptureOptions])
 
   React.useEffect(
     () => () => {
@@ -153,18 +220,6 @@ export default function ViewControlsTab({
     [setPictureCaptureOptions, toggleIsTakingPicture],
   )
 
-  const id1 = 'camera-unlock-icon'
-  const id2 = 'camera-lock-icon'
-  const resetCamera = () => {
-    cameraControlsRef?.current?.reset(true)
-  }
-  const handleToggleOrthoCam = () => {
-    toggleIsOrthoCam(!isOrthoCam)
-  }
-  const handleResetSettings = () => {
-    resetSettings()
-    enqueueSnackbar('Settings reset to defaults', { variant: 'success' })
-  }
   const handleTakeAMapPicture = (
     overrides: Partial<PictureCaptureOptions> = {},
   ) => {
@@ -230,270 +285,127 @@ export default function ViewControlsTab({
     }, 100)
   }
   return (
-    <div className="h-full w-full" role="presentation">
-      <div
-        style={{
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          padding: 0,
-        }}
-      >
-        <div className="py-2">
-          <ControlTabsListItemButton
-            title="View and edit keyboard shortcuts"
-            primary="Hotkeys"
-            onClick={() => setIsHotkeysDialogOpen(true)}
-            icon={<FcSettings />}
-          />
-          <ControlTabsListItemButton
-            title="View set combinations that can build this map"
-            primary="Sets to build this map"
-            onClick={() =>
-              toggleCurrentDialog(
-                currentDialog === DIALOGS.setsToBuildMap
-                  ? ''
-                  : DIALOGS.setsToBuildMap,
-              )
-            }
-            icon={<FcTodoList />}
-          />
-        </div>
-        {is3DOpen && (
-          <div className="py-2">
-            {/* Center map in camera view */}
-            <ControlTabsListItemButton
-              title="Center the camera on entire map"
-              primary="Zoom to map"
-              onClick={() =>
-                zoomToMap(mapGroupRef, cameraControlsRef, width, length)
-              }
-              icon={<FcCollect />}
-              endIcon={<HotkeyText text={hotkeyLookup.zoomToMap} />}
-            />
-
-            {/* Lock Camera Controls */}
-            <ControlTabsListItemButton
-              title={
-                isCamerDisabled
-                  ? 'Unlock camera controls'
-                  : 'Lock camera controls'
-              }
-              primary={isCamerDisabled ? 'Unlock camera' : 'Lock camera'}
-              onClick={() => toggleIsCameraDisabled(!isCamerDisabled)}
-              icon={
-                isCamerDisabled ? <FcUnlock id={id2} /> : <FcLock id={id1} />
-              }
-              endIcon={
-                <HotkeyText text={hotkeyLookup.handleToggleIsCameraDisabled} />
-              }
-            />
-
-            {/* Reset camera defaults */}
-            <ControlTabsListItemButton
-              title={'Reset camera defaults'}
-              primary="Reset camera"
-              onClick={resetCamera}
-              icon={<FcSynchronize />}
-            />
-
-            {/* Switch camera orthographic/perspective */}
-            <ControlTabsListItemButton
-              title={
-                isOrthoCam
-                  ? 'Switch to perspective camera'
-                  : 'Switch to orthographic camera'
-              }
-              primary={
-                isOrthoCam
-                  ? 'Use perspective camera'
-                  : 'Use orthographic camera'
-              }
-              onClick={handleToggleOrthoCam}
-              icon={<FcSwitchCamera />}
-              endIcon={
-                <HotkeyText text={hotkeyLookup.handleToggleIsOrthoCam} />
-              }
-            />
-
-            {/* Take map picture */}
-            <ControlTabsListItemButton
-              title="Open picture capture options"
-              primary="Take map picture"
-              onClick={() =>
-                setIsTakingPictureOptionsOpen(!isTakingPictureOptionsOpen)
-              }
-              icon={<FcOldTimeCamera />}
-              endIcon={
-                isTakingPictureOptionsOpen ? <MdExpandLess /> : <MdExpandMore />
-              }
-            />
-            <Collapse open={isTakingPictureOptionsOpen}>
-              <div>
-                <div className="flex flex-col px-4 py-1">
-                  <SimpleTooltip
-                    title={PICTURE_CAPTURE_TOOLTIP_COPY.defaults}
-                    describeChild
-                  >
-                    <ControlLabel
-                      control={
-                        <Checkbox
-                          size="sm"
-                          checked={lookSettings.transparentPictureBackground}
-                          disabled={isTakingPicture}
-                          onChange={(event) =>
-                            setLookSettings({
-                              transparentPictureBackground:
-                                event.target.checked,
-                            })
-                          }
-                        />
-                      }
-                      label="Transparent background by default"
-                    />
-                  </SimpleTooltip>
-                  <SimpleTooltip
-                    title={
-                      isHighQualityCaptureUnavailable
-                        ? PICTURE_CAPTURE_TOOLTIP_COPY.highUnavailable
-                        : PICTURE_CAPTURE_TOOLTIP_COPY.defaults
-                    }
-                    describeChild
-                  >
-                    <ControlLabel
-                      control={
-                        <Checkbox
-                          size="sm"
-                          checked={useHighQualityForPicture}
-                          disabled={
-                            isTakingPicture || isHighQualityCaptureUnavailable
-                          }
-                          onChange={(event) =>
-                            toggleUseHighQualityForPicture(event.target.checked)
-                          }
-                        />
-                      }
-                      label="High Quality graphics by default"
-                    />
-                  </SimpleTooltip>
-                </div>
-                <ControlTabsListItemButton
-                  title={PICTURE_CAPTURE_TOOLTIP_COPY.take}
-                  primary="Take picture"
-                  onClick={() => handleTakeAMapPicture()}
-                  icon={<FcOldTimeCamera />}
-                  disabled={isTakingPicture}
-                />
-                <ControlTabsListItemButton
-                  title={PICTURE_CAPTURE_TOOLTIP_COPY.transparent}
-                  primary="With transparent background"
-                  onClick={() =>
-                    handleTakeAMapPicture({ transparentBackground: true })
-                  }
-                  icon={<FcOldTimeCamera />}
-                  disabled={isTakingPicture}
-                />
-                <SimpleTooltip
-                  title={
-                    isHighQualityCaptureUnavailable
-                      ? PICTURE_CAPTURE_TOOLTIP_COPY.highUnavailable
-                      : PICTURE_CAPTURE_TOOLTIP_COPY.highQuality
-                  }
-                  describeChild
-                >
-                  <span className="block">
-                    <ControlTabsListItemButton
-                      title={PICTURE_CAPTURE_TOOLTIP_COPY.highQuality}
-                      primary="With High Quality graphics"
-                      onClick={() =>
-                        handleTakeAMapPicture({ highQuality: true })
-                      }
-                      icon={<FcOldTimeCamera />}
-                      disabled={
-                        isTakingPicture || isHighQualityCaptureUnavailable
-                      }
-                    />
-                  </span>
-                </SimpleTooltip>
-                <SimpleTooltip
-                  title={
-                    isHighQualityCaptureUnavailable
-                      ? PICTURE_CAPTURE_TOOLTIP_COPY.highUnavailable
-                      : PICTURE_CAPTURE_TOOLTIP_COPY.transparentAndHighQuality
-                  }
-                  describeChild
-                >
-                  <span className="block">
-                    <ControlTabsListItemButton
-                      title={
-                        PICTURE_CAPTURE_TOOLTIP_COPY.transparentAndHighQuality
-                      }
-                      primary="With transparent background and High Quality graphics"
-                      onClick={() =>
-                        handleTakeAMapPicture({
-                          transparentBackground: true,
-                          highQuality: true,
-                        })
-                      }
-                      icon={<FcOldTimeCamera />}
-                      disabled={
-                        isTakingPicture || isHighQualityCaptureUnavailable
-                      }
-                    />
-                  </span>
-                </SimpleTooltip>
-              </div>
-            </Collapse>
-          </div>
-        )}
-      </div>
-      <HotkeysDialog
-        open={isHotkeysDialogOpen}
-        onClose={() => setIsHotkeysDialogOpen(false)}
-      />
-      <div className="flex flex-col gap-2">
-        {is3DOpen && <ViewPreferencesSwitchForm />}
-        {isPdfOpen && <PdfPreferencesSwitchForm />}
-        {is2DOpen && <SVGPreferencesSwitchForm />}
-        <GeneralContentSettings />
-        <GenericTerrainColorsForm />
-        <Button
-          onClick={handleResetSettings}
-          size="sm"
-          title="Restore default settings"
-          variant="outline"
-        >
-          Reset settings
-        </Button>
-      </div>
-    </div>
-  )
-}
-
-const GeneralContentSettings = () => {
-  const includeVCContent = useBoundStore((state) => state.includeVCContent)
-  const toggleIncludeVCContent = useBoundStore(
-    (state) => state.toggleIncludeVCContent,
-  )
-
-  return (
-    <SimpleTooltip
-      title="Show community custom (VC) units and content."
-      describeChild
-    >
-      <ControlLabel
-        control={
-          <Switch
-            checked={includeVCContent}
-            onChange={(event) => toggleIncludeVCContent(event.target.checked)}
-            aria-label="Include VC unit/terrain data"
-            size="sm"
-          />
+    <div className="mt-4">
+      {/* Take map picture */}
+      <ControlTabsListItemButton
+        title="Open picture capture options"
+        primary="Take map picture"
+        onClick={() =>
+          setIsTakingPictureOptionsOpen(!isTakingPictureOptionsOpen)
         }
-        label="Include VC unit/terrain data"
+        icon={<FcOldTimeCamera />}
+        endIcon={
+          isTakingPictureOptionsOpen ? <MdExpandLess /> : <MdExpandMore />
+        }
       />
-    </SimpleTooltip>
+      <Collapse open={isTakingPictureOptionsOpen}>
+        <div>
+          <div className="flex flex-col px-4 py-1">
+            <SimpleTooltip
+              title={PICTURE_CAPTURE_TOOLTIP_COPY.defaults}
+              describeChild
+            >
+              <ControlLabel
+                control={
+                  <Checkbox
+                    size="sm"
+                    checked={lookSettings.transparentPictureBackground}
+                    disabled={isTakingPicture}
+                    onChange={(event) =>
+                      setLookSettings({
+                        transparentPictureBackground: event.target.checked,
+                      })
+                    }
+                  />
+                }
+                label="Transparent background by default"
+              />
+            </SimpleTooltip>
+            <SimpleTooltip
+              title={
+                isHighQualityCaptureUnavailable
+                  ? PICTURE_CAPTURE_TOOLTIP_COPY.highUnavailable
+                  : PICTURE_CAPTURE_TOOLTIP_COPY.defaults
+              }
+              describeChild
+            >
+              <ControlLabel
+                control={
+                  <Checkbox
+                    size="sm"
+                    checked={useHighQualityForPicture}
+                    disabled={
+                      isTakingPicture || isHighQualityCaptureUnavailable
+                    }
+                    onChange={(event) =>
+                      toggleUseHighQualityForPicture(event.target.checked)
+                    }
+                  />
+                }
+                label="High Quality graphics by default"
+              />
+            </SimpleTooltip>
+          </div>
+          <ControlTabsListItemButton
+            title={PICTURE_CAPTURE_TOOLTIP_COPY.take}
+            primary="Take picture"
+            onClick={() => handleTakeAMapPicture()}
+            icon={<FcOldTimeCamera />}
+            disabled={isTakingPicture}
+          />
+          <ControlTabsListItemButton
+            title={PICTURE_CAPTURE_TOOLTIP_COPY.transparent}
+            primary="With transparent background"
+            onClick={() =>
+              handleTakeAMapPicture({ transparentBackground: true })
+            }
+            icon={<FcOldTimeCamera />}
+            disabled={isTakingPicture}
+          />
+          <SimpleTooltip
+            title={
+              isHighQualityCaptureUnavailable
+                ? PICTURE_CAPTURE_TOOLTIP_COPY.highUnavailable
+                : PICTURE_CAPTURE_TOOLTIP_COPY.highQuality
+            }
+            describeChild
+          >
+            <span className="block">
+              <ControlTabsListItemButton
+                title={PICTURE_CAPTURE_TOOLTIP_COPY.highQuality}
+                primary="With High Quality graphics"
+                onClick={() => handleTakeAMapPicture({ highQuality: true })}
+                icon={<FcOldTimeCamera />}
+                disabled={isTakingPicture || isHighQualityCaptureUnavailable}
+              />
+            </span>
+          </SimpleTooltip>
+          <SimpleTooltip
+            title={
+              isHighQualityCaptureUnavailable
+                ? PICTURE_CAPTURE_TOOLTIP_COPY.highUnavailable
+                : PICTURE_CAPTURE_TOOLTIP_COPY.transparentAndHighQuality
+            }
+            describeChild
+          >
+            <span className="block">
+              <ControlTabsListItemButton
+                title={PICTURE_CAPTURE_TOOLTIP_COPY.transparentAndHighQuality}
+                primary="With transparent background and High Quality graphics"
+                onClick={() =>
+                  handleTakeAMapPicture({
+                    transparentBackground: true,
+                    highQuality: true,
+                  })
+                }
+                icon={<FcOldTimeCamera />}
+                disabled={isTakingPicture || isHighQualityCaptureUnavailable}
+              />
+            </span>
+          </SimpleTooltip>
+        </div>
+      </Collapse>
+    </div>
   )
 }
 
@@ -603,10 +515,6 @@ const ViewPreferencesSwitchForm = () => {
   ) => {
     toggleIsHideTableTop(event.target.checked)
   }
-  const useLegacyStartZones = useBoundStore((s) => s.useLegacyStartZones)
-  const toggleUseLegacyStartZones = useBoundStore(
-    (s) => s.toggleUseLegacyStartZones,
-  )
   const isShowStartZones = useBoundStore((s) => s.isShowStartZones)
   const toggleIsShowStartZones = useBoundStore((s) => s.toggleIsShowStartZones)
   const isShowGlyphs = useBoundStore((s) => s.isShowGlyphs)
@@ -629,11 +537,6 @@ const ViewPreferencesSwitchForm = () => {
   )
   const isShowActionLog = useBoundStore((s) => s.isShowActionLog)
   const toggleIsShowActionLog = useBoundStore((s) => s.toggleIsShowActionLog)
-  const handleChangeUseLegacyStartZones = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleUseLegacyStartZones(event.target.checked)
-  }
   const handleChangeShowStartZones = (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
@@ -653,7 +556,7 @@ const ViewPreferencesSwitchForm = () => {
 
   return (
     <fieldset className="m-0 border-0 p-0">
-      <legend className="p-0 text-muted-foreground">3D View options:</legend>
+      <legend className="sr-only">3D View options:</legend>
       <div className="flex flex-col">
         <div className="flex flex-col gap-1">
           <SimpleTooltip title="Low uses the classic look with no textures. Medium uses diffuse textures. High adds PBR normal and ORM maps, enables lights and shadows, and uses alternate cap images.">
@@ -691,6 +594,7 @@ const ViewPreferencesSwitchForm = () => {
               3D look...
             </Button>
           )}
+          <LookSettingsDialog />
           {textureLoadStatus === 'loading' && (
             <div
               aria-live="polite"
@@ -775,17 +679,6 @@ const ViewPreferencesSwitchForm = () => {
           control={<Switch checked={isFrameloopDemand} onChange={handleChangeFrameloopDemand} />}
           label="Frameloop Demand"
         /> */}
-        <ControlLabel
-          control={
-            <Switch
-              size="sm"
-              checked={useLegacyStartZones}
-              onChange={handleChangeUseLegacyStartZones}
-            />
-          }
-          label="Use Legacy Start Zones"
-          title="Enable/disable rendering start zones as circles and with classic colors"
-        />
         <ControlLabel
           control={
             <Switch
@@ -911,10 +804,6 @@ const PdfPreferencesSwitchForm = () => {
   )
   const pdfRenderFormat = useBoundStore((s) => s.pdfRenderFormat)
   const setPdfRenderFormat = useBoundStore((s) => s.setPdfRenderFormat)
-  const useLegacyStartZones = useBoundStore((s) => s.useLegacyStartZones)
-  const toggleUseLegacyStartZones = useBoundStore(
-    (s) => s.toggleUseLegacyStartZones,
-  )
   const handleChangeShowPDFInventory = (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
@@ -960,16 +849,27 @@ const PdfPreferencesSwitchForm = () => {
   ) => {
     setPdfRenderFormat(format)
   }
-  const handleChangeUseLegacyStartZones = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleUseLegacyStartZones(event.target.checked)
-  }
 
   return (
     <fieldset className="m-0 border-0 p-0">
-      <legend className="p-0 text-muted-foreground">PDF options:</legend>
+      <legend className="sr-only">PDF options:</legend>
       <div className="flex flex-col">
+        <div title={PDF_FORMAT_DESCRIPTIONS[pdfRenderFormat]} className="mb-2">
+          <SelectField
+            label="PDF Layout Format"
+            size="sm"
+            value={pdfRenderFormat}
+            onValueChange={handleChangePdfRenderFormat}
+            options={[
+              PDF_RENDER_FORMATS.COVERSHEET,
+              PDF_RENDER_FORMATS.SHORT_HEADER,
+              PDF_RENDER_FORMATS.CONDENSED_COVERSHEET,
+            ].map((format) => ({
+              value: format,
+              label: PDF_FORMAT_LABELS[format],
+            }))}
+          />
+        </div>
         <ControlLabel
           control={
             <Switch
@@ -1087,33 +987,6 @@ const PdfPreferencesSwitchForm = () => {
           label="Include piece key in SVG and PDF"
           title="Add an official-style key of the pieces used in the map to SVG and PDF exports"
         />
-        <ControlLabel
-          control={
-            <Switch
-              size="sm"
-              checked={useLegacyStartZones}
-              onChange={handleChangeUseLegacyStartZones}
-            />
-          }
-          label="Use Legacy Start Zones"
-          title="Enable/disable rendering start zones as circles and with classic colors"
-        />
-        <div title={PDF_FORMAT_DESCRIPTIONS[pdfRenderFormat]} className="mt-2">
-          <SelectField
-            label="PDF Layout Format"
-            size="sm"
-            value={pdfRenderFormat}
-            onValueChange={handleChangePdfRenderFormat}
-            options={[
-              PDF_RENDER_FORMATS.COVERSHEET,
-              PDF_RENDER_FORMATS.SHORT_HEADER,
-              PDF_RENDER_FORMATS.CONDENSED_COVERSHEET,
-            ].map((format) => ({
-              value: format,
-              label: PDF_FORMAT_LABELS[format],
-            }))}
-          />
-        </div>
       </div>
     </fieldset>
   )
@@ -1150,10 +1023,6 @@ const SVGPreferencesSwitchForm = () => {
   const toggleIsShow2DExportBuriedMarks = useBoundStore(
     (s) => s.toggleIsShow2DExportBuriedMarks,
   )
-  const useLegacyStartZones = useBoundStore((s) => s.useLegacyStartZones)
-  const toggleUseLegacyStartZones = useBoundStore(
-    (s) => s.toggleUseLegacyStartZones,
-  )
   const handleChangeis2DOverlayLevelEnabled = (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
@@ -1179,15 +1048,10 @@ const SVGPreferencesSwitchForm = () => {
   ) => {
     toggleIsShow2DExportBuriedMarks(event.target.checked)
   }
-  const handleChangeUseLegacyStartZones = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleUseLegacyStartZones(event.target.checked)
-  }
 
   return (
     <fieldset className="m-0 border-0 p-0">
-      <legend className="p-0 text-muted-foreground">2D/SVG options:</legend>
+      <legend className="sr-only">2D/SVG options:</legend>
       <div className="flex flex-col">
         <ControlLabel
           control={
@@ -1249,17 +1113,6 @@ const SVGPreferencesSwitchForm = () => {
           covered. Both = fully hidden, so any piece of the same size and kind
           (solid for solid, fluid for fluid) works.
         </p>
-        <ControlLabel
-          control={
-            <Switch
-              size="sm"
-              checked={useLegacyStartZones}
-              onChange={handleChangeUseLegacyStartZones}
-            />
-          }
-          label="Use Legacy Start Zones"
-          title="Enable/disable rendering start zones as circles and with classic colors"
-        />
       </div>
     </fieldset>
   )

@@ -1,29 +1,23 @@
 import { Button, IconButton } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/misc'
 import { SimpleTooltip } from '@/components/ui/tooltip'
-import { FcVlc } from 'react-icons/fc'
-import { FcRules } from 'react-icons/fc'
-import { useMemo, useState } from 'react'
-import { AdaptToCollectionDialog } from './AdaptToCollectionDialog'
+import { useEffect, useMemo } from 'react'
 import { enqueueSnackbar } from 'notistack'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import { shiftAllPieces } from '../data/shiftAllPieces'
 import { canShrinkMapWithoutDroppingPieces, resizeMap } from '../data/resizeMap'
 import { trimAndNormalizeMap } from '../data/convertMapShape'
-import { DIALOGS } from '../layout/dialogNames'
 import useBoundStore from '../store/store'
 import type { MapFileState } from '../types'
 import {
   MAX_HEXAGON_MAP_DIMENSION,
   MAX_RECTANGLE_MAP_DIMENSION,
 } from '../utils/constants'
-import { getCollectionLandSupply } from '../utils/adaptToCollection'
 import {
   formatMapPhysicalDimension,
   formatMapPhysicalInches,
   getMapPhysicalSize,
 } from '../utils/mapPhysicalSize'
-import { ControlTabsListItemButton } from './ControlTabsListItemButton'
 import { HexDirectionPad } from './HexDirectionPad'
 
 function MapSizeStepper({
@@ -100,15 +94,16 @@ function MapSizeStepper({
   )
 }
 
-export const EditControlsTab = () => {
+export const ResizeShiftPanel = () => {
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
-  const userPieceInventory = useBoundStore((s) => s.userPieceInventory)
   const hexMap = useBoundStore((s) => s.hexMap)
   // const conflictedPieceUIDs = useBoundStore((s) => s.conflictedPieceUIDs)
   const loadMap = useBoundStore((s) => s.loadMap)
   const setPiecePreviews = useBoundStore((s) => s.setPiecePreviews)
   const clearPreview = () => setPiecePreviews(null)
+
+  useEffect(() => () => setPiecePreviews(null), [setPiecePreviews])
 
   const previewAllPiecesMove = (direction: number) => {
     const shifted = shiftAllPieces(
@@ -121,19 +116,7 @@ export const EditControlsTab = () => {
     setPiecePreviews(shifted.ok ? shifted.boardPieces : null)
   }
 
-  const toggleIsEditMapDialogOpen = useBoundStore(
-    (state) => state.toggleIsEditMapDialogOpen,
-  )
-  const isPieceInventoryDialogOpen =
-    useBoundStore((state) => state.currentDialog) ===
-    DIALOGS.editPersonalInventory
-  const toggleIsPieceInventoryDialogOpen = useBoundStore(
-    (state) => state.toggleIsPieceInventoryDialogOpen,
-  )
-  const [isAdaptToCollectionOpen, setIsAdaptToCollectionOpen] = useState(false)
   const physicalSize = getMapPhysicalSize(hexMap)
-  const hasPersonalInventory =
-    getCollectionLandSupply(userPieceInventory).hasAnyPieces
   const handleClickLogState = () => {
     console.log('🚀 ~ Controls ~ boardHexes:', boardHexes)
     console.log({ boardPieces, hexMap } as MapFileState)
@@ -141,37 +124,6 @@ export const EditControlsTab = () => {
     // console.log('🚀 ~ Controls ~ hexMap:', hexMap)
     // console.log('🚀 ~ Controls ~ conflictedPieceUIDs:', conflictedPieceUIDs)
   }
-  // const handleTrimMap = (boardHexesToTrim: BoardHexes): BoardHexes => {
-  //   // const boardHexArr = Object.values(boardHexes)
-  //   const boardHexArr = Object.values(boardHexesToTrim)
-  //   const maxX = Math.max(...boardHexArr.map((bh) => bh.q - bh.s))
-  //   const rightColumn = boardHexArr.filter(
-  //     (bh) => bh.q - bh.s === maxX || bh.q - bh.s === maxX - 1,
-  //   )
-  //   const isRightSideEmpty = rightColumn.every(
-  //     (bh) => bh.terrain === HexTerrain.empty,
-  //   )
-  //   const leftColumn = boardHexArr.filter(
-  //     (bh) => bh.s - bh.q === -1 || bh.s - bh.q === 0,
-  //   )
-  //   const isLeftSideEmpty = leftColumn.every(
-  //     (bh) => bh.terrain === HexTerrain.empty,
-  //   )
-  //   const maxY = Math.max(...boardHexArr.map((bh) => bh.r - bh.s - bh.q))
-  //   const bottomRow = boardHexArr.filter(
-  //     (bh) => bh.r - bh.s - bh.q === maxY || bh.r - bh.s - bh.q === maxY - 2,
-  //   )
-  //   const isBottomRowEmpty = bottomRow.every(
-  //     (bh) => bh.terrain === HexTerrain.empty,
-  //   )
-  //   const top2Rows = boardHexArr.filter(
-  //     (bh) => bh.q + bh.s - bh.r === 0 || bh.q + bh.s - bh.r === -2,
-  //   )
-  //   const isTop2RowsEmpty = top2Rows.every(
-  //     (bh) => bh.terrain === HexTerrain.empty,
-  //   )
-  //   return keyBy(boardHexArr, 'id')
-  // }
   const movePieces = (direction: number) => {
     const shifted = shiftAllPieces(
       direction,
@@ -181,9 +133,10 @@ export const EditControlsTab = () => {
     )
     if (!shifted.ok) {
       enqueueSnackbar({
-        message:
-          "Can't move everything that way: it would go off the map. Make the map bigger on that side first.",
+        message: 'Shift refused. A piece or marker would go off the map.',
         variant: 'warning',
+        autoHideDuration: 2600,
+        preventDuplicate: true,
       })
       setPiecePreviews(null)
       return
@@ -252,62 +205,11 @@ export const EditControlsTab = () => {
       ? 'Remove one outer ring of hexes'
       : 'Remove one column of hexes from the east side'
   return (
-    <div className="p-0">
-      {/* <div style={{ padding: '0px 20px' }}>
-        {isUseInventory && !Number.isNaN(remainingCount)
-          ? `${remainingCount} remaining`
-          : ''}
-      </div> */}
-      {/* <LocalStorageList /> */}
-      <div className="py-2">
-        {/* OPEN EDIT MAP DETAILS DIALOG */}
-        <ControlTabsListItemButton
-          title={
-            'Edit map details (i.e. name, author, sets used, map pictures, notes)'
-          }
-          primary={'Edit Map Details'}
-          onClick={() => toggleIsEditMapDialogOpen(true)}
-          icon={<FcVlc />}
-        />
-        <ControlTabsListItemButton
-          title={'Edit and save your personal terrain inventory'}
-          primary={'Edit Personal Inventory'}
-          onClick={() =>
-            toggleIsPieceInventoryDialogOpen(!isPieceInventoryDialogOpen)
-          }
-          icon={<FcRules />}
-        />
-        <SimpleTooltip
-          title={
-            hasPersonalInventory ? '' : 'Add your pieces in the inventory first'
-          }
-          disabled={hasPersonalInventory}
-        >
-          <span>
-            <ControlTabsListItemButton
-              title={
-                hasPersonalInventory
-                  ? 'Convert land terrain to pieces in your personal inventory'
-                  : undefined
-              }
-              primary="Adapt to my Collection"
-              onClick={() => setIsAdaptToCollectionOpen(true)}
-              icon={<FcRules />}
-              disabled={!hasPersonalInventory}
-            />
-          </span>
-        </SimpleTooltip>
-      </div>
-
-      {/* Mount only while open: the dialog analyzes the whole map and builds
-          its adaptation plan on mount, which froze the Edit tab on big maps. */}
-      {isAdaptToCollectionOpen && (
-        <AdaptToCollectionDialog
-          open
-          onClose={() => setIsAdaptToCollectionOpen(false)}
-        />
-      )}
-
+    <section
+      id="resize-shift-panel"
+      aria-label="Resize / Shift"
+      className="overflow-y-auto rounded-lg border bg-card p-1 text-card-foreground shadow-lg"
+    >
       <Card className="rounded-sm border-0">
         <CardContent>
           <div className="mb-1.5 flex justify-between">
@@ -437,6 +339,6 @@ export const EditControlsTab = () => {
       {import.meta.env.DEV && (
         <Button onClick={handleClickLogState}>Log state</Button>
       )}
-    </div>
+    </section>
   )
 }
