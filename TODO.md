@@ -6,8 +6,8 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ## In progress
 
-- Template maps v2: update the four fixtures and the rules they show
-- 👤 Floating glyphs, markers, start zones (#523): decide, then merge
+- v1.1 (ChatGPT): UI redesign, Bird's eye editing, light and dark theme
+  ([goals and decisions](docs/v1.1-goals.md))
 - Licenses: LeafIt wording in, awaiting their go-ahead; Didier hasn't replied
 - Renegade: may other fan apps use their models? (asked Dec 7)
 - 👤 Tell Project Hexagon what they may reuse (per ASSETS.md)
@@ -20,8 +20,9 @@ Same text as the Project doc `claude/roadmap.md`.
 - Tiles inside a ladder's hex don't render (one owner per hex; KNOWN GAP)
 - PDF import: Laur pillars appear on maps that have none
 - PDF import: castle bases are read as concrete
-- Snackbars the user must see (PDF import summary, errors like it) stay
-  until dismissed
+- PDF import: a few unknown symbols reject the whole PDF; import the rest
+- Virtualscape export skips named glyphs and Swamp Underbrush
+- Snackbars the user must see stay until dismissed (in the v1.1 redesign)
 
 ### Pieces and rules
 
@@ -43,6 +44,8 @@ Same text as the Project doc `claude/roadmap.md`.
 - 👤 `hexColors.ts`: split into presets (Renegade, Virtualscape, custom)
 - `dockyard-svg-walls.test.ts`: replace the full user map with a small one
 - Link previews: edge function shows the map name from share links
+- Lighting: measure frame time on a real phone before heavier lighting
+- Feedback: triage Sentry reports into issues (PM, when asked)
 
 ## Upgrades (Dependabot skips these on purpose)
 
@@ -51,6 +54,7 @@ Same text as the Project doc `claude/roadmap.md`.
 - TypeScript 7 (native compiler)
 - Vitest 5
 - three and @types/three, together
+- pdfjs-dist 6: switch the PDF import to its legacy build first
 
 ## Later
 
@@ -65,19 +69,18 @@ Bigger ideas, with detail in [docs/ideas.md](docs/ideas.md).
 
 ### UI
 
-- 👤 UI layout rework: fewer clicks, no tabs on the left
 - Map inventory always visible
 - Tray of unused pieces by terrain set, drag and drop from it
-- Always-visible pen, level and errors
 - Inventory hints in the pen selector
 - Conflict lens (heat map of problem pieces)
 - Command palette, help, tutorial, About
 - Copy/paste pieces, groups of pieces and templates
 - Combine pieces into a larger one and split it back ([ideas](docs/ideas.md))
 
-### 2D builder (mobile first)
+### Bird's eye editing (after v1.1)
 
-- 2D builder: zoom, select, rotate, convert (after the UI rework)
+- On-screen joystick as an optional way to pan (gestures come first)
+- Drag-to-paint rows of tiles
 
 ### Database (Supabase)
 
