@@ -33,6 +33,7 @@ export function CameraPill({
   const title = (label: string, key: string) =>
     key ? `${label} (${key.toUpperCase()})` : label
   return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
     <div
       role="group"
       aria-label="Camera controls"

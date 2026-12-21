@@ -235,6 +235,8 @@ export default function HomePage() {
               )}
               {!isPdfOpen && (
                 <div
+                  role="toolbar"
+                  aria-label="Map tools"
                   className="canvas-map-tools"
                   onKeyDown={(event) => {
                     if (isResizing && event.key === 'Escape') {
