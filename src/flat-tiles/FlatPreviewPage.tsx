@@ -59,17 +59,27 @@ const FlatTile = ({
   rotation,
 }: PreviewEntry & { rotation: number }) => {
   const recipe = getFlatTileRecipe(inventoryID)
-  if (!recipe?.fillGeometry || !recipe.borderGeometry) return null
+  if (
+    !recipe ||
+    ((!recipe.fillGeometry || !recipe.borderGeometry) &&
+      recipe.decorations.length === 0)
+  ) {
+    return null
+  }
 
   return (
     <group position={[x, 0, z]}>
       <group rotation={[0, (-rotation * Math.PI) / 3, 0]}>
-        <mesh geometry={recipe.fillGeometry} position={[0, 0.006, 0]}>
-          <meshBasicMaterial color={recipe.fillColor} side={DoubleSide} />
-        </mesh>
-        <mesh geometry={recipe.borderGeometry} position={[0, 0.008, 0]}>
-          <meshBasicMaterial color={recipe.borderColor} side={DoubleSide} />
-        </mesh>
+        {recipe.fillGeometry && (
+          <mesh geometry={recipe.fillGeometry} position={[0, 0.006, 0]}>
+            <meshBasicMaterial color={recipe.fillColor} side={DoubleSide} />
+          </mesh>
+        )}
+        {recipe.borderGeometry && (
+          <mesh geometry={recipe.borderGeometry} position={[0, 0.008, 0]}>
+            <meshBasicMaterial color={recipe.borderColor} side={DoubleSide} />
+          </mesh>
+        )}
         {recipe.decorations.map((geometry, index) => (
           <mesh
             key={`${inventoryID}-decoration-${index}`}

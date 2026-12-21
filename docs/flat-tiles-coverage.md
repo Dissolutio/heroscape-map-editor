@@ -5,17 +5,17 @@ Generated from `piecesSoFar` (226 catalogue entries).
 | Status | Count |
 | --- | ---: |
 | Full | 15 |
-| Partial | 207 |
-| None | 4 |
+| Partial | 209 |
+| None | 2 |
 
 “Full” means the converter reproduces the simple grass, rock, or sand
 footprint fill and border only. It does not claim whole-SVG or export parity.
 Partial entries have a footprint recipe but omit the feature(s) listed below;
 none entries have no supported flat footprint recipe and must use the later
 3D-model fallback.
-Stroked SVG paths are intentionally omitted pending SVG cleanup; no
-stroke-to-ribbon geometry is generated because the current converter
-has no other caller that needs it.
+The listed ruin, hive, ladder, battlement, and castle artwork is drawn
+with authored filled geometry in the flat preview. This is not whole-SVG
+or export parity.
 
 The catalogue, SVG dispatch branches, origin-hex policy, `undrawnExportPieces`,
 auxiliary paths, and per-level filtering are separate sources. SVG fall-through
@@ -34,25 +34,25 @@ branches have not been exhaustively characterized. The empty
 | `at24` | 24-hex Ancient Terrain | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `at3` | 3-hex Ancient Terrain | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `at7` | 7-hex Ancient Terrain | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `bt` | Battlement | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; strokes pending SVG cleanup |
+| `bt` | Battlement | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
 | `c1` | 1-hex Concrete | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `c2` | 2-hex Concrete | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `c24` | 24-hex Concrete | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `c3` | 3-hex Concrete | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `c6` | 6-hex Concrete | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `c7` | 7-hex Concrete | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `ca` | Fortress Doorway | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; strokes pending SVG cleanup |
-| `cab` | Fortress Doorway (No door) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; strokes pending SVG cleanup |
-| `cbc` | Fortress Wall Base (Corner) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; strokes pending SVG cleanup |
-| `cbe` | Fortress Wall Base (End) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; strokes pending SVG cleanup |
-| `cbs` | Fortress Wall Base (Straight) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; strokes pending SVG cleanup |
+| `ca` | Fortress Doorway | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
+| `cab` | Fortress Doorway (No door) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
+| `cbc` | Fortress Wall Base (Corner) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
+| `cbe` | Fortress Wall Base (End) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
+| `cbs` | Fortress Wall Base (Straight) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
 | `cg1` | 1-hex Wall Walk | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `cg7` | 7-hex Wall Walk | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `cg9` | 9-hex Wall Walk | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `cn` | Cannon | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `cwc` | Fortress Wall (Corner) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; strokes pending SVG cleanup |
-| `cwe` | Fortress Wall (End) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; strokes pending SVG cleanup |
-| `cws` | Fortress Wall (Straight) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; strokes pending SVG cleanup |
+| `cwc` | Fortress Wall (Corner) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
+| `cwe` | Fortress Wall (End) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
+| `cws` | Fortress Wall (Straight) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
 | `d1` | 1-hex Dungeon | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `d2` | 2-hex Dungeon | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `d24` | 24-hex Dungeon | partial | Terrain decorations, optional labels, and level-specific filtering |
@@ -74,7 +74,7 @@ branches have not been exhaustively characterized. The empty
 | `gn24` | Generic 24-hex | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `gn3` | Generic 3-hex | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `gn7` | Generic 7-hex | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `h` | Marro Hive | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Hive labels and non-path decorative marks; strokes pending SVG cleanup |
+| `h` | Marro Hive | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Hive labels and non-path decorative marks |
 | `i1` | 1-hex Ice | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `i3` | 3-hex Ice | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `i4` | 4-hex Ice | partial | Terrain decorations, optional labels, and level-specific filtering |
@@ -82,7 +82,7 @@ branches have not been exhaustively characterized. The empty
 | `l1` | 1-hex Molten Lava | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `l3` | 3-hex Molten Lava | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `lb10` | Laur Underbrush  | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `ld` | Ladder | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; strokes pending SVG cleanup |
+| `ld` | Ladder | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
 | `lf1` | 1-hex Lava Field | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `lf2` | 2-hex Lava Field | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `lf24` | 24-hex Lava Field | partial | Terrain decorations, optional labels, and level-specific filtering |
@@ -124,12 +124,12 @@ branches have not been exhaustively characterized. The empty
 | `rd2` | 2-hex Road | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `rd5` | 5-hex Road | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `rl` | Rope Ladder | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `rm` | Warehouse Ruin | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; strokes pending SVG cleanup |
-| `rmb` | Warehouse Ruin - No Wall | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; strokes pending SVG cleanup |
-| `rmn` | Warehouse Ruin - No Upper Floor | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; strokes pending SVG cleanup |
-| `rmnb` | Warehouse Ruin- No Upper Floor / No Wall | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; strokes pending SVG cleanup |
-| `rs2` | Ruins (2) | none | No flat footprint geometry for this catalogue size; strokes pending SVG cleanup |
-| `rs3` | Ruins (3) | none | No flat footprint geometry for this catalogue size; strokes pending SVG cleanup |
+| `rm` | Warehouse Ruin | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
+| `rmb` | Warehouse Ruin - No Wall | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
+| `rmn` | Warehouse Ruin - No Upper Floor | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
+| `rmnb` | Warehouse Ruin- No Upper Floor / No Wall | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
+| `rs2` | Ruins (2) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
+| `rs3` | Ruins (3) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
 | `rw` | Stone Wall | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
 | `s1` | 1-hex Sand | full | — |
 | `s2` | 2-hex Sand | full | — |

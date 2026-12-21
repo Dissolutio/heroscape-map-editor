@@ -26,6 +26,26 @@ const HEX_AREA = (3 * Math.sqrt(3) * HEXGRID_HEX_RADIUS ** 2) / 2
 const closeTo = (actual: number, expected: number, tolerance = 1e-5) =>
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance)
 
+const artworkPieceIDs = [
+  Pieces.hive,
+  Pieces.ruins2,
+  Pieces.ruins3,
+  Pieces.marvel,
+  Pieces.marvelBroken,
+  Pieces.marvelNoUpper,
+  Pieces.marvelNoUpperBroken,
+  Pieces.battlement,
+  Pieces.ladder,
+  Pieces.castleBaseCorner,
+  Pieces.castleBaseStraight,
+  Pieces.castleBaseEnd,
+  Pieces.castleWallCorner,
+  Pieces.castleWallStraight,
+  Pieces.castleWallEnd,
+  Pieces.castleArch,
+  Pieces.castleArchNoDoor,
+]
+
 describe('flat-tile converter', () => {
   it.each([
     [Pieces.grass1, 1],
@@ -218,26 +238,41 @@ describe('flat-tile converter', () => {
     )
   })
 
-  it.each([
-    Pieces.hive,
-    Pieces.ruins2,
-    Pieces.ruins3,
-    Pieces.marvel,
-    Pieces.marvelBroken,
-    Pieces.marvelNoUpper,
-    Pieces.marvelNoUpperBroken,
-    Pieces.battlement,
-    Pieces.ladder,
-    Pieces.castleBaseCorner,
-    Pieces.castleBaseStraight,
-    Pieces.castleBaseEnd,
-    Pieces.castleWallCorner,
-    Pieces.castleWallStraight,
-    Pieces.castleWallEnd,
-    Pieces.castleArch,
-    Pieces.castleArchNoDoor,
-  ])('reports %s strokes as pending SVG cleanup', (inventoryID) => {
-    const coverage = getFlatTileCoverage(inventoryID)
-    expect(coverage.missing).toContain('strokes pending SVG cleanup')
+  it.each(artworkPieceIDs)(
+    'converts %s filled artwork for all six rotations',
+    (inventoryID) => {
+      const recipe = getFlatTileRecipe(inventoryID)
+      expect(recipe?.decorations.length).toBeGreaterThan(0)
+      expect(getFlatTileCoverage(inventoryID).coverage).not.toBe('none')
+
+      for (let rotation = 0; rotation < 6; rotation += 1) {
+        const converted = convertFlatTile({
+          inventoryID,
+          rotation,
+          pieceCoords: { q: -1, r: 0, s: 1 },
+          altitude: 0,
+        })
+        expect(converted?.recipe.decorations.length).toBeGreaterThan(0)
+        closeTo(converted!.transform.rotationY, (-rotation * Math.PI) / 3)
+      }
+
+      for (const decoration of recipe!.decorations) {
+        expect(decoration.geometry.getAttribute('position').count).toBeGreaterThan(
+          0,
+        )
+        expect(flatTilePolygonArea(decoration.geometry)).toBeGreaterThan(0)
+      }
+    },
+  )
+
+  it('keeps hive artwork available to Node-based converter tests', () => {
+    const hive = getFlatTileRecipe(Pieces.hive)
+    expect(hive?.decorations.length).toBeGreaterThan(0)
+    expect(hive?.decorations.some(({ color }) => color === '#000000')).toBe(
+      true,
+    )
+    expect(hive?.decorations.some(({ color }) => color === hive?.fillColor)).toBe(
+      true,
+    )
   })
 })

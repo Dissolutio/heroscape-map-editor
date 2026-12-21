@@ -15,6 +15,12 @@ import {
   get2HexSvgPolygonPointsAt00,
   get3HexOutlineSvgPolygonPoints,
   get3HexSvgPolygonPointsAt00,
+  get3HexStraightSvgPolygonPointsAt00,
+  getBattlementSvgBorderPolygonPoints,
+  getCastleArchSvgFilledSilhouettePoints,
+  getCastleCornerShapeSvgPolygonPoints,
+  getCastleEndShapeSvgPolygonPoints,
+  getCastleStraightShapeSvgPolygonPoints,
   get4HexOutlineSvgPolygonPoints,
   get4HexSvgPolygonPointsAt00,
   get5HexOutlineSvgPolygonPoints,
@@ -30,8 +36,12 @@ import {
   get24HexOutlineSvgPolygonPoints,
   get24HexSvgPolygonPointsAt00,
   getHexagonSvgPolygonPointsAt00,
+  getLadderSvgBorderPolygonPoints,
   getMarvel6HexOutlineSvgPolygonPoints,
   getMarvel6HexSvgPolygonPointsAt00,
+  getMarvelRuinsSvgFilledPolygons,
+  getRuins2SvgFilledPolygons,
+  getRuins3SvgFilledPolygons,
 } from '../pdf-svg-shared/hexPolygonPoints'
 import { svgHiveBlobD } from '../svg-map/svg-hive'
 import {
@@ -61,26 +71,6 @@ const FLAT_TERRAINS = new Set([
   HexTerrain.rock,
   HexTerrain.sand,
 ])
-const STROKES_PENDING_SVG_CLEANUP = new Set<string>([
-  Pieces.hive,
-  Pieces.ruins2,
-  Pieces.ruins3,
-  Pieces.marvel,
-  Pieces.marvelBroken,
-  Pieces.marvelNoUpper,
-  Pieces.marvelNoUpperBroken,
-  Pieces.battlement,
-  Pieces.ladder,
-  Pieces.castleBaseCorner,
-  Pieces.castleBaseStraight,
-  Pieces.castleBaseEnd,
-  Pieces.castleWallCorner,
-  Pieces.castleWallStraight,
-  Pieces.castleWallEnd,
-  Pieces.castleArch,
-  Pieces.castleArchNoDoor,
-])
-
 export type FlatTileCoverage = 'full' | 'partial' | 'none'
 
 export type FlatTileLabel = {
@@ -310,22 +300,280 @@ const reverseGeometryWinding = (geometry: BufferGeometry) => {
 const signedArea = (points: Vector2[]) => ShapeUtils.area(points)
 
 const createHiveDecorations = (fillColor: string): FlatTileDecoration[] => {
-  // SVGLoader.parse uses the platform DOMParser. The converter stays usable
-  // from Node-based catalogue/unit tests; the browser route does the real
-  // SVG parse and tessellation.
-  if (typeof DOMParser === 'undefined') return []
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><path d="${svgHiveBlobD}" /></svg>`
-  const parsed = new SVGLoader().parse(svg)
+  const path = parseHiveBlobPath()
   const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
   const shiftX = -2 * ((Math.sqrt(3) / 2) * SVG_HEX_RADIUS) * scale
   const shiftY = -SVG_HEX_RADIUS * scale
-  return parsed.paths.flatMap((path) =>
-    svgShapePathToFlatGeometries(path, {
-      scale,
-      shiftX,
-      shiftZ: shiftY,
+  const blobFill = svgShapePathToFlatGeometries(path, {
+    scale,
+    shiftX,
+    shiftZ: shiftY,
+    fillColor,
+  })
+  const strokeWidth = (SVG_BORDER_WIDTH / 2.4) * scale
+  const blobOutline = blobFill.map(({ geometry }) => ({
+    geometry: scaleHiveBlobGeometry(geometry.clone(), strokeWidth / 2),
+    color: '#000000',
+  }))
+  const insetBlob = blobFill.map(({ geometry }) => ({
+    geometry: scaleHiveBlobGeometry(geometry.clone(), -strokeWidth / 2),
+    color: fillColor,
+  }))
+  const ellipseDecorations = [
+    [9.4113, 82.45652, 16.650465, 10.742236, SVG_BORDER_WIDTH / 4],
+    [12.63397, 101.25543, 14.502019, 8.5937881, SVG_BORDER_WIDTH / 4],
+    [49.15758, 77.35397, 25.244253, 12.622127, SVG_BORDER_WIDTH / 2.8],
+    [49.96326, 98.30132, 23.901474, 8.3252325, SVG_BORDER_WIDTH / 3.6],
+  ].flatMap(([cx, cy, rx, ry, svgStrokeWidth]) => {
+    const halfWidth = (svgStrokeWidth * scale) / 2
+    const ring = ellipsePoints(cx, cy, rx + halfWidth / scale, ry + halfWidth / scale)
+    const inner = ellipsePoints(cx, cy, rx - halfWidth / scale, ry - halfWidth / scale)
+    const scaledRing = ring.map((point) => ({
+      x: point.x * scale,
+      y: point.y * scale,
+    }))
+    const scaledInner = inner.map((point) => ({
+      x: point.x * scale,
+      y: point.y * scale,
+    }))
+    const ringGeometry = geometryForPoints(
+      [
+        ...scaledRing,
+        scaledRing[0],
+        ...scaledInner,
+        scaledInner[0],
+      ],
+      true,
+    )
+    const fillGeometry = geometryForPoints(scaledInner)
+    return [
+      ...(ringGeometry ? [{ geometry: ringGeometry, color: '#000000' }] : []),
+      ...(fillGeometry ? [{ geometry: fillGeometry, color: fillColor }] : []),
+    ]
+  })
+
+  return [
+    ...blobOutline,
+    ...insetBlob,
+    ...ellipseDecorations,
+  ]
+}
+
+const parseHiveBlobPath = () => {
+  const tokens =
+    svgHiveBlobD.match(/[a-zA-Z]|[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/gi) ??
+    []
+  const path = new ShapePath()
+  let index = 0
+  let x = 0
+  let y = 0
+
+  while (index < tokens.length) {
+    const command = tokens[index++]
+    if (command === 'm' || command === 'M') {
+      const nextX = Number(tokens[index++])
+      const nextY = Number(tokens[index++])
+      x = command === 'm' ? x + nextX : nextX
+      y = command === 'm' ? y + nextY : nextY
+      path.moveTo(x, y)
+    } else if (command === 'c' || command === 'C') {
+      const relative = command === 'c'
+      const control1X = Number(tokens[index++])
+      const control1Y = Number(tokens[index++])
+      const control2X = Number(tokens[index++])
+      const control2Y = Number(tokens[index++])
+      const endX = Number(tokens[index++])
+      const endY = Number(tokens[index++])
+      const nextX = relative ? x + endX : endX
+      const nextY = relative ? y + endY : endY
+      path.bezierCurveTo(
+        relative ? x + control1X : control1X,
+        relative ? y + control1Y : control1Y,
+        relative ? x + control2X : control2X,
+        relative ? y + control2Y : control2Y,
+        nextX,
+        nextY,
+      )
+      x = nextX
+      y = nextY
+    } else if (command.toLowerCase() === 'z') {
+      path.currentPath?.closePath()
+    } else {
+      throw new Error(`Unsupported hive SVG path command: ${command}`)
+    }
+  }
+  return path
+}
+
+const scaleHiveBlobGeometry = (geometry: BufferGeometry, borderOffset: number) => {
+  const position = geometry.getAttribute('position')
+  let minX = Infinity
+  let maxX = -Infinity
+  let minZ = Infinity
+  let maxZ = -Infinity
+  for (let index = 0; index < position.count; index += 1) {
+    minX = Math.min(minX, position.getX(index))
+    maxX = Math.max(maxX, position.getX(index))
+    minZ = Math.min(minZ, position.getZ(index))
+    maxZ = Math.max(maxZ, position.getZ(index))
+  }
+  const centerX = (minX + maxX) / 2
+  const centerZ = (minZ + maxZ) / 2
+  const scaleX = (maxX - minX + borderOffset * 2) / (maxX - minX)
+  const scaleZ = (maxZ - minZ + borderOffset * 2) / (maxZ - minZ)
+  for (let index = 0; index < position.count; index += 1) {
+    position.setX(
+      index,
+      centerX + (position.getX(index) - centerX) * scaleX,
+    )
+    position.setZ(
+      index,
+      centerZ + (position.getZ(index) - centerZ) * scaleZ,
+    )
+  }
+  position.needsUpdate = true
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+const ellipsePoints = (cx: number, cy: number, rx: number, ry: number) => {
+  const points = Array.from({ length: 48 }, (_, index) => {
+    const angle = (index / 48) * Math.PI * 2
+    return {
+      x: cx + rx * Math.cos(angle),
+      y: cy + ry * Math.sin(angle),
+    }
+  })
+  return [...points, points[0]]
+}
+
+const polygonsToDecorations = (
+  polygons: Array<Array<{ x: number; y: number }>>,
+  color: string,
+) =>
+  polygons.flatMap((corners) => {
+    const geometry = geometryForPoints(corners)
+    return geometry ? [{ geometry, color }] : []
+  })
+
+const artworkDecorationsForPiece = (
+  inventoryID: string,
+  fillColor: string,
+): FlatTileDecoration[] => {
+  const width = (SVG_BORDER_WIDTH / SVG_HEX_RADIUS) * HEXGRID_HEX_RADIUS
+  const castleColor = svgColors.castleInterior
+  if (inventoryID === Pieces.hive) return createHiveDecorations(fillColor)
+  if (inventoryID === Pieces.ruins2) {
+    return polygonsToDecorations(
+      getRuins2SvgFilledPolygons(
+        HEXGRID_HEX_RADIUS,
+        HEXGRID_HEX_RADIUS / 5,
+      ),
       fillColor,
-    }),
+    )
+  }
+  if (inventoryID === Pieces.ruins3) {
+    return polygonsToDecorations(
+      getRuins3SvgFilledPolygons(
+        HEXGRID_HEX_RADIUS,
+        HEXGRID_HEX_RADIUS / 5,
+      ),
+      fillColor,
+    )
+  }
+  if (
+    inventoryID === Pieces.marvel ||
+    inventoryID === Pieces.marvelBroken ||
+    inventoryID === Pieces.marvelNoUpper ||
+    inventoryID === Pieces.marvelNoUpperBroken
+  ) {
+    return polygonsToDecorations(
+      getMarvelRuinsSvgFilledPolygons(HEXGRID_HEX_RADIUS, 2 * width),
+      fillColor,
+    )
+  }
+  if (inventoryID === Pieces.battlement) {
+    const { corners: outer, fillCorners: inner } =
+      getBattlementSvgBorderPolygonPoints(
+      HEXGRID_HEX_RADIUS,
+      width / 2,
+      )
+    return [
+      ...polygonsToDecorations([outer], svgColors.battlementBorder),
+      ...polygonsToDecorations([inner], fillColor),
+    ]
+  }
+  if (inventoryID === Pieces.ladder) {
+    const { corners: outer, fillCorners: inner } =
+      getLadderSvgBorderPolygonPoints(
+      HEXGRID_HEX_RADIUS,
+      width / 4,
+      )
+    return [
+      ...polygonsToDecorations([outer], '#000000'),
+      ...polygonsToDecorations([inner], fillColor),
+    ]
+  }
+  if (
+    inventoryID === Pieces.castleBaseCorner ||
+    inventoryID === Pieces.castleWallCorner
+  ) {
+    return polygonsToDecorations(
+      [
+        getCastleCornerShapeSvgPolygonPoints(
+          HEXGRID_HEX_RADIUS,
+          width,
+        ).corners,
+      ],
+      castleColor,
+    )
+  }
+  if (
+    inventoryID === Pieces.castleBaseStraight ||
+    inventoryID === Pieces.castleWallStraight
+  ) {
+    return polygonsToDecorations(
+      [
+        getCastleStraightShapeSvgPolygonPoints(
+          HEXGRID_HEX_RADIUS,
+          width,
+        ).corners,
+      ],
+      castleColor,
+    )
+  }
+  if (
+    inventoryID === Pieces.castleBaseEnd ||
+    inventoryID === Pieces.castleWallEnd
+  ) {
+    return polygonsToDecorations(
+      [
+        getCastleEndShapeSvgPolygonPoints(
+          HEXGRID_HEX_RADIUS,
+          width,
+        ).corners,
+      ],
+      castleColor,
+    )
+  }
+  if (
+    inventoryID === Pieces.castleArch ||
+    inventoryID === Pieces.castleArchNoDoor
+  ) {
+    const underlay = get3HexStraightSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS)
+      .corners
+    const arch = getCastleArchSvgFilledSilhouettePoints(
+      HEXGRID_HEX_RADIUS,
+      width,
+      width / 4,
+    ).corners
+    return [
+      ...polygonsToDecorations([underlay], fillColor),
+      ...polygonsToDecorations([arch], castleColor),
+    ]
+  }
+  return []
+}
   )
 }
 
@@ -378,27 +626,7 @@ const getCoverage = (
   if (!geometryAvailable) {
     return {
       coverage: 'none' as const,
-      missing: [
-        'No flat footprint geometry for this catalogue size',
-        ...(STROKES_PENDING_SVG_CLEANUP.has(inventoryID)
-          ? ['strokes pending SVG cleanup']
-          : []),
-      ],
-    }
-  }
-  if (STROKES_PENDING_SVG_CLEANUP.has(inventoryID)) {
-    const missing = piece.isHexTerrainPiece
-      ? ['Terrain decorations, optional labels, and level-specific filtering']
-      : [
-          'Piece symbols/auxiliary SVG, fall-through branches, and export visibility',
-        ]
-    if (inventoryID === Pieces.hive) {
-      missing.push('Hive labels and non-path decorative marks')
-    }
-    missing.push('strokes pending SVG cleanup')
-    return {
-      coverage: 'partial' as const,
-      missing,
+      missing: ['No flat artwork geometry for this catalogue piece'],
     }
   }
   if (
@@ -447,6 +675,7 @@ const borderColorFor = (size: number, terrain: string) => {
 const makeRecipe = (inventoryID: string): FlatTileRecipe | undefined => {
   const piece = piecesSoFar[inventoryID]
   if (!piece) return undefined
+  const fillColor = fillColorFor(inventoryID, piece.terrain)
   const source = outlineSources(
     piece.size,
     piece.terrain === HexTerrain.wallWalk,
@@ -458,14 +687,12 @@ const makeRecipe = (inventoryID: string): FlatTileRecipe | undefined => {
   const borderGeometry = source
     ? geometryForPoints(source.outline.corners, true)
     : undefined
+  const decorations = artworkDecorationsForPiece(inventoryID, fillColor)
   const { coverage, missing } = getCoverage(
     inventoryID,
     piece,
-    !!fillGeometry && !!borderGeometry,
+    (!!fillGeometry && !!borderGeometry) || decorations.length > 0,
   )
-  const fillColor = fillColorFor(inventoryID, piece.terrain)
-  const decorations =
-    inventoryID === Pieces.hive ? createHiveDecorations(fillColor) : []
   return {
     inventoryID,
     coverage,
@@ -627,9 +854,9 @@ export const renderFlatTileCoverageMarkdown = () => {
     'Partial entries have a footprint recipe but omit the feature(s) listed below;',
     'none entries have no supported flat footprint recipe and must use the later',
     '3D-model fallback.',
-    'Stroked SVG paths are intentionally omitted pending SVG cleanup; no',
-    'stroke-to-ribbon geometry is generated because the current converter',
-    'has no other caller that needs it.',
+    'The listed ruin, hive, ladder, battlement, and castle artwork is drawn',
+    'with authored filled geometry in the flat preview. This is not whole-SVG',
+    'or export parity.',
     '',
     'The catalogue, SVG dispatch branches, origin-hex policy, `undrawnExportPieces`,',
     'auxiliary paths, and per-level filtering are separate sources. SVG fall-through',

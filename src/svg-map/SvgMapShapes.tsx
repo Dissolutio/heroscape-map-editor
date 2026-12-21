@@ -26,8 +26,8 @@ import {
   get9HexWallWalkSvgPolygonPointsAt00,
   get24HexOutlineSvgPolygonPoints,
   get24HexSvgPolygonPointsAt00,
-  getBattlementSvgPolygonPoints,
-  getCastleArchShapeSvgPolygonPoints,
+  getBattlementSvgBorderPolygonPoints,
+  getCastleArchSvgFilledSilhouettePoints,
   getCastleCornerShapeSvgPolygonPoints,
   getCastleEndShapeSvgPolygonPoints,
   getCastleStraightShapeSvgPolygonPoints,
@@ -35,16 +35,17 @@ import {
   getHexagonSvgPolygonPointsAt00,
   getJungleTriangleShape,
   getLadderSvgPolygonPoints,
+  getLadderSvgBorderPolygonPoints,
   getLaurLongWallSvgPolygonPoints,
   getLaurPillarShape,
   getLaurShortWallPolygonPoints,
   getLaurWallRuinSvgPolygonPoints,
   getMarvel6HexOutlineSvgPolygonPoints,
   getMarvel6HexSvgPolygonPointsAt00,
-  getMarvelRuinsShapeSvgPath,
   getRoadWallSvgPolygonPoints,
-  getRuins2SvgPolygonPoints,
-  getRuins3SvgPolygonPoints,
+  getRuins2SvgFilledPolygons,
+  getRuins3SvgFilledPolygons,
+  getMarvelRuinsSvgFilledPolygons,
   getShipBowSvgPolygonPoints,
   getShipWallSvgPolygonPoints,
 } from '../pdf-svg-shared/hexPolygonPoints'
@@ -717,6 +718,78 @@ export const SvgHive6 = ({
     SVG_HEX_RADIUS,
     SVG_TREE_JUNGLE_OUTCROP_BORDER_WIDTH,
   )
+  const blobStrokeWidth = SVG_BORDER_WIDTH / 2.4
+  const blobCenterX = 292
+  const blobCenterY = 180
+  const blobScaleX = blobStrokeWidth / 477
+  const blobScaleY = blobStrokeWidth / 230
+  const blobTransform = (scale: number) =>
+    `translate(${-2 * SVG_HEX_APOTHEM},${-SVG_HEX_RADIUS}) translate(${blobCenterX},${blobCenterY}) scale(${1 + scale * blobScaleX},${1 + scale * blobScaleY}) translate(${-blobCenterX},${-blobCenterY})`
+  const ellipseRingPath = (
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    halfWidth: number,
+  ) => {
+    const outerRx = rx + halfWidth
+    const outerRy = ry + halfWidth
+    const innerRx = rx - halfWidth
+    const innerRy = ry - halfWidth
+    return `M ${cx + outerRx} ${cy} A ${outerRx} ${outerRy} 0 1 0 ${cx - outerRx} ${cy} A ${outerRx} ${outerRy} 0 1 0 ${cx + outerRx} ${cy} Z M ${cx + innerRx} ${cy} A ${innerRx} ${innerRy} 0 1 1 ${cx - innerRx} ${cy} A ${innerRx} ${innerRy} 0 1 1 ${cx + innerRx} ${cy} Z`
+  }
+  const hiveBlobFill = (color: string, opacity?: number) => (
+    <path
+      d={svgHiveBlobD}
+      fill={color}
+      transform={blobTransform(-1)}
+      opacity={opacity}
+    />
+  )
+  const hiveBlobOutline = (color: string, opacity?: number) => (
+    <path
+      d={svgHiveBlobD}
+      fill={color}
+      transform={blobTransform(1)}
+      opacity={opacity}
+    />
+  )
+  const hiveEllipse = (
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    strokeWidth: number,
+  ) => {
+    const halfWidth = strokeWidth / 2
+    const innerRx = rx - halfWidth
+    const innerRy = ry - halfWidth
+    return (
+      <>
+        {isSubLevel && (
+          <path
+            d={ellipseRingPath(cx, cy, rx, ry, halfWidth)}
+            fill="white"
+            fillRule="evenodd"
+          />
+        )}
+        <ellipse
+          fill={fillColor}
+          opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
+          cx={cx}
+          cy={cy}
+          rx={innerRx}
+          ry={innerRy}
+        />
+        <path
+          d={ellipseRingPath(cx, cy, rx, ry, halfWidth)}
+          fill="black"
+          fillRule="evenodd"
+          opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
+        />
+      </>
+    )
+  }
   return (
     <>
       {isSubLevel && <SvgSubLevelWhiteBackerPolygon points={points} />}
@@ -732,112 +805,42 @@ export const SvgHive6 = ({
       />
       {/* Inner blob made in Inkscape, so not dynamic yet */}
       {isSubLevel && (
-        <path
-          d={svgHiveBlobD}
-          fill={'white'}
-          stroke={'white'}
-          strokeWidth={SVG_BORDER_WIDTH / 2.4}
-          transform={`translate(${-2 * SVG_HEX_APOTHEM},${-SVG_HEX_RADIUS})`}
-          opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
-        />
+        hiveBlobOutline('white', OPACITY_SUBLEVEL)
       )}
-      <path
-        d={svgHiveBlobD}
-        fill={fillColor}
-        stroke={'black'}
-        strokeWidth={SVG_BORDER_WIDTH / 2.4}
-        transform={`translate(${-2 * SVG_HEX_APOTHEM},${-SVG_HEX_RADIUS})`}
-        opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
-      />
+      {hiveBlobOutline(
+        'black',
+        isSubLevel ? OPACITY_SUBLEVEL : undefined,
+      )}
+      {hiveBlobFill(fillColor, isSubLevel ? OPACITY_SUBLEVEL : undefined)}
       {/* Little marro bubbles made in Inkscape, so not dynamic yet */}
-      {isSubLevel && (
-        <ellipse
-          fill={'transparent'}
-          stroke={'white'}
-          strokeWidth={SVG_BORDER_WIDTH / 4}
-          opacity={1}
-          cx="9.4113"
-          cy="82.45652"
-          rx="16.650465"
-          ry="10.742236"
-        />
+      {hiveEllipse(
+        9.4113,
+        82.45652,
+        16.650465,
+        10.742236,
+        SVG_BORDER_WIDTH / 4,
       )}
-      <ellipse
-        fill={fillColor}
-        stroke={'black'}
-        strokeWidth={SVG_BORDER_WIDTH / 4}
-        opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
-        cx="9.4113"
-        cy="82.45652"
-        rx="16.650465"
-        ry="10.742236"
-      />
-      {isSubLevel && (
-        <ellipse
-          fill={'transparent'}
-          stroke={'white'}
-          strokeWidth={SVG_BORDER_WIDTH / 4}
-          opacity={1}
-          cx="12.63397"
-          cy="101.25543"
-          rx="14.502019"
-          ry="8.5937881"
-        />
+      {hiveEllipse(
+        12.63397,
+        101.25543,
+        14.502019,
+        8.5937881,
+        SVG_BORDER_WIDTH / 4,
       )}
-      <ellipse
-        fill={fillColor}
-        stroke={'black'}
-        strokeWidth={SVG_BORDER_WIDTH / 4}
-        opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
-        cx="12.63397"
-        cy="101.25543"
-        rx="14.502019"
-        ry="8.5937881"
-      />
-      {isSubLevel && (
-        <ellipse
-          fill={'transparent'}
-          stroke={'white'}
-          strokeWidth={SVG_BORDER_WIDTH / 2.8}
-          opacity={1}
-          cx="49.15758"
-          cy="77.35397"
-          rx="25.244253"
-          ry="12.622127"
-        />
+      {hiveEllipse(
+        49.15758,
+        77.35397,
+        25.244253,
+        12.622127,
+        SVG_BORDER_WIDTH / 2.8,
       )}
-      <ellipse
-        fill={fillColor}
-        stroke={'black'}
-        strokeWidth={SVG_BORDER_WIDTH / 2.8}
-        opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
-        cx="49.15758"
-        cy="77.35397"
-        rx="25.244253"
-        ry="12.622127"
-      />
-      {isSubLevel && (
-        <ellipse
-          fill={'transparent'}
-          stroke={'white'}
-          strokeWidth={SVG_BORDER_WIDTH / 3.6}
-          opacity={1}
-          cx="49.96326"
-          cy="98.30132"
-          rx="23.901474"
-          ry="8.3252325"
-        />
+      {hiveEllipse(
+        49.96326,
+        98.30132,
+        23.901474,
+        8.3252325,
+        SVG_BORDER_WIDTH / 3.6,
       )}
-      <ellipse
-        fill={fillColor}
-        stroke={'black'}
-        strokeWidth={SVG_BORDER_WIDTH / 3.6}
-        opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
-        cx="49.96326"
-        cy="98.30132"
-        rx="23.901474"
-        ry="8.3252325"
-      />
     </>
   )
 }
@@ -849,25 +852,29 @@ export const SvgRuins2 = ({
   isSubLevel?: boolean
 }) => {
   const fillColor = getSvgHexFillColor(hex)
-  const { path } = getRuins2SvgPolygonPoints(SVG_HEX_RADIUS, 0)
+  const polygons = getRuins2SvgFilledPolygons(
+    SVG_HEX_RADIUS,
+    SVG_HEX_RADIUS / 5,
+  )
 
   return (
     <>
-      {isSubLevel && (
-        <path
-          d={path}
-          fill="transparent"
-          stroke={'white'}
-          strokeWidth={SVG_HEX_RADIUS / 5}
+      {isSubLevel &&
+        polygons.map((corners, index) => (
+          <polygon
+            key={`ruins2-backer-${index}`}
+            points={corners.map((point) => `${point.x},${point.y}`).join(' ')}
+            fill="white"
+          />
+        ))}
+      {polygons.map((corners, index) => (
+        <polygon
+          key={`ruins2-wall-${index}`}
+          points={corners.map((point) => `${point.x},${point.y}`).join(' ')}
+          fill={fillColor}
+          opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
         />
-      )}
-      <path
-        d={path}
-        fill="transparent"
-        stroke={fillColor}
-        strokeWidth={SVG_HEX_RADIUS / 5}
-        opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
-      />
+      ))}
     </>
   )
 }
@@ -879,25 +886,29 @@ export const SvgRuins3 = ({
   isSubLevel?: boolean
 }) => {
   const fillColor = getSvgHexFillColor(hex)
-  const { path } = getRuins3SvgPolygonPoints(SVG_HEX_RADIUS, 0)
+  const polygons = getRuins3SvgFilledPolygons(
+    SVG_HEX_RADIUS,
+    SVG_HEX_RADIUS / 5,
+  )
 
   return (
     <>
-      {isSubLevel && (
-        <path
-          d={path}
-          fill="transparent"
-          stroke={'white'}
-          strokeWidth={SVG_HEX_RADIUS / 5}
+      {isSubLevel &&
+        polygons.map((corners, index) => (
+          <polygon
+            key={`ruins3-backer-${index}`}
+            points={corners.map((point) => `${point.x},${point.y}`).join(' ')}
+            fill="white"
+          />
+        ))}
+      {polygons.map((corners, index) => (
+        <polygon
+          key={`ruins3-wall-${index}`}
+          points={corners.map((point) => `${point.x},${point.y}`).join(' ')}
+          fill={fillColor}
+          opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
         />
-      )}
-      <path
-        d={path}
-        fill="transparent"
-        stroke={fillColor}
-        strokeWidth={SVG_HEX_RADIUS / 5}
-        opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
-      />
+      ))}
     </>
   )
 }
@@ -928,25 +939,29 @@ export const SvgMarvelRuin = ({
   const fillColor = isSubLevel
     ? getSvgHexSubLevelFillColor(hex)
     : getSvgHexFillColor(hex)
-  const { path } = getMarvelRuinsShapeSvgPath(SVG_HEX_RADIUS)
+  const polygons = getMarvelRuinsSvgFilledPolygons(
+    SVG_HEX_RADIUS,
+    2 * SVG_BORDER_WIDTH,
+  )
 
   return (
     <>
-      {isSubLevel && (
-        <path
-          d={path}
-          stroke={'white'}
-          fillOpacity={0}
-          strokeWidth={2 * SVG_BORDER_WIDTH}
+      {isSubLevel &&
+        polygons.map((corners, index) => (
+          <polygon
+            key={`marvel-ruin-backer-${index}`}
+            points={corners.map((point) => `${point.x},${point.y}`).join(' ')}
+            fill="white"
+          />
+        ))}
+      {polygons.map((corners, index) => (
+        <polygon
+          key={`marvel-ruin-wall-${index}`}
+          points={corners.map((point) => `${point.x},${point.y}`).join(' ')}
+          fill={fillColor}
+          opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
         />
-      )}
-      <path
-        d={path}
-        fillOpacity={0}
-        stroke={fillColor}
-        strokeWidth={2 * SVG_BORDER_WIDTH}
-        opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
-      />
+      ))}
     </>
   )
 }
@@ -1125,15 +1140,17 @@ export const SvgBattlement = ({
   const borderColor = isSubLevel
     ? svgSubLevelColors.battlementBorder
     : svgColors.battlementBorder
-  const { points } = getBattlementSvgPolygonPoints(SVG_HEX_RADIUS, 0)
+  const { points: borderPoints, fillCorners } = getBattlementSvgBorderPolygonPoints(
+    SVG_HEX_RADIUS,
+    SVG_BORDER_WIDTH / 2,
+  )
+  const fillPoints = fillCorners
+    .map((point) => `${point.x},${point.y}`)
+    .join(' ')
   return (
     <>
-      <polygon
-        points={points}
-        fill={fillColor}
-        stroke={borderColor}
-        strokeWidth={SVG_BORDER_WIDTH / 2}
-      />
+      <polygon points={borderPoints} fill={borderColor} />
+      <polygon points={fillPoints} fill={fillColor} />
     </>
   )
 }
@@ -1147,12 +1164,22 @@ export const SvgLadder = ({
   isPieceKeyPreview?: boolean
 }) => {
   const fillColor = getSvgHexFillColor(hex)
-  // const borderColor = getSvgHexBorderColor(hex)
   const { points } = getLadderSvgPolygonPoints(
     SVG_HEX_RADIUS * (isPieceKeyPreview ? 2 : 1),
     0,
     isPieceKeyPreview ? -SVG_HEX_RADIUS : 0,
   )
+  const {
+    points: borderPoints,
+    fillCorners,
+  } = getLadderSvgBorderPolygonPoints(
+    SVG_HEX_RADIUS * (isPieceKeyPreview ? 2 : 1),
+    SVG_BORDER_WIDTH / 4,
+    isPieceKeyPreview ? -SVG_HEX_RADIUS : 0,
+  )
+  const fillPoints = fillCorners
+    .map((point) => `${point.x},${point.y}`)
+    .join(' ')
   return (
     <>
       {isSubLevel && (
@@ -1162,10 +1189,13 @@ export const SvgLadder = ({
         />
       )}
       <polygon
-        points={points}
+        points={borderPoints}
+        fill="black"
+        opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
+      />
+      <polygon
+        points={fillPoints}
         fill={fillColor}
-        stroke={'black'}
-        strokeWidth={SVG_BORDER_WIDTH / 4}
         opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
       />
     </>
@@ -1280,9 +1310,10 @@ export const SvgCastleArch = ({
   isSubLevel?: boolean
 }) => {
   const pieceRotation = ((hex?.pieceRotation ?? 0) % 6) * 60
-  const { points } = getCastleArchShapeSvgPolygonPoints(
+  const { points } = getCastleArchSvgFilledSilhouettePoints(
     SVG_HEX_RADIUS,
     SVG_BORDER_WIDTH,
+    SVG_BORDER_WIDTH / 4,
   )
   const archText = 'D O O R'
   const textColor = isSubLevel
@@ -1302,8 +1333,6 @@ export const SvgCastleArch = ({
       <polygon
         points={points}
         fill={svgColors.castleInterior}
-        stroke={svgColors.castleInterior}
-        strokeWidth={SVG_BORDER_WIDTH / 4}
         opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
       />
       <g
