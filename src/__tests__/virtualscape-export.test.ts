@@ -732,6 +732,78 @@ describe('Virtualscape binary export', () => {
     expect(pieceValues(loaded.boardPieces)).toEqual(pieceValues(pieces))
   })
 
+  it('round-trips every Virtualscape glyph and Swamp Underbrush', () => {
+    const glyphs = [
+      { inventoryID: Pieces.glyphPower, type: 14063, letter: '?' },
+      { inventoryID: Pieces.glyphTreasure, type: 28014, letter: '\0' },
+      { inventoryID: 'y5', type: 14066, letter: 'B' },
+      { inventoryID: 'y6', type: 14069, letter: 'E' },
+      { inventoryID: 'y7', type: 14075, letter: 'K' },
+      { inventoryID: 'y8', type: 14077, letter: 'M' },
+      { inventoryID: 'y9', type: 14083, letter: 'S' },
+      { inventoryID: 'y10', type: 14078, letter: 'N' },
+      { inventoryID: 'y12', type: 14079, letter: 'O' },
+      { inventoryID: 'y13', type: 14065, letter: 'A' },
+      { inventoryID: 'y14', type: 14071, letter: 'G' },
+      { inventoryID: 'y15', type: 14086, letter: 'V' },
+      { inventoryID: 'y16', type: 14073, letter: 'I' },
+      { inventoryID: 'y17', type: 14068, letter: 'D' },
+      { inventoryID: 'y18', type: 14074, letter: 'J' },
+      { inventoryID: 'y19', type: 14076, letter: 'L' },
+      { inventoryID: 'y20', type: 14082, letter: 'R' },
+      { inventoryID: 'y21', type: 14067, letter: 'C' },
+      { inventoryID: 'y22', type: 14084, letter: 'T' },
+      { inventoryID: 'y23', type: 14080, letter: 'P' },
+      { inventoryID: 'y24', type: 14085, letter: 'U' },
+      { inventoryID: 'y25', type: 14087, letter: 'W' },
+    ]
+    const pieces = [
+      ...glyphs.map(({ inventoryID }, index) =>
+        makePiece(
+          inventoryID,
+          {
+            q: (index % 6) * 2 + 1,
+            r: Math.floor(index / 6) * 2 + 1,
+            s: -((index % 6) * 2 + 1) - Math.floor(index / 6) * 2 - 1,
+          },
+          index % 3,
+          index % 6,
+        ),
+      ),
+      makePiece(Pieces.swampBrush10, { q: 13, r: 9, s: -22 }, 2, 5),
+    ]
+    const { parsed, loaded, skipped } = importWrittenMap(map, pieces)
+
+    expect(skipped).toEqual([])
+    expect(
+      parsed.tiles
+        .map(({ type, glyphLetter }) => [type, glyphLetter.charCodeAt(0)])
+        .sort(([typeA], [typeB]) => typeA - typeB),
+    ).toEqual(
+      [
+        ...glyphs.map(({ type, letter }) => [type, letter.charCodeAt(0)]),
+        [24002, 0],
+      ].sort(([typeA], [typeB]) => typeA - typeB),
+    )
+    expect(pieceValues(loaded.boardPieces)).toEqual(pieceValues(pieces))
+  })
+
+  it('skips glyphs without a Virtualscape equivalent', () => {
+    const unsupportedGlyphs = ['y2', 'y3', 'y4', 'y11', 'y26', 'y50']
+    const { buffer, skipped } = writeVirtualscapeMap(
+      map,
+      unsupportedGlyphs.map((inventoryID, index) =>
+        makePiece(inventoryID, { q: index * 3, r: 0, s: -index * 3 }),
+      ),
+    )
+    const parsed = processVirtualScapeArrayBuffer(buffer)
+
+    expect(parsed.tileCount).toBe(0)
+    expect(skipped.map(({ inventoryID }) => inventoryID)).toEqual(
+      unsupportedGlyphs,
+    )
+  })
+
   it('skips unsupported types once and writes valid remaining tiles', () => {
     const { parsed, loaded, skipped } = importWrittenMap(map, [
       makePiece(Pieces.grass1),

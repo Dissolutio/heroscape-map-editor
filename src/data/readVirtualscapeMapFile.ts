@@ -6,6 +6,7 @@ import type {
 import { HEX_DIRECTIONS, hexUtilsAdd } from '../utils/hex-utils'
 import { Pieces } from '../types'
 import { virtualscapeNamedPieceCodes } from './pieceCodes'
+import { virtualscapeGlyphsByType } from './virtualscapeGlyphs'
 
 /* 
 This function reads a specific binary file format used by VirtualScape.
@@ -248,11 +249,15 @@ export function getCodeForVSPersonalTile(tile: VirtualScapeTile) {
     )
   }
 
+  if (tile.type === 24002 && tile.glyphLetter === '\0') {
+    return Pieces.swampBrush10
+  }
+
   // GLYPHS
-  if (
-    tile.type.toString().startsWith('140') // all glyphs are 140XX in Virtualscape, see commented code in glyphs.ts
-  ) {
-    return 14063 // the "?" glyph from Virtualscape (neglecting importing named/revealed glyphs)
+  if (tile.type.toString().startsWith('140')) {
+    const glyph = virtualscapeGlyphsByType.get(tile.type)
+    if (glyph?.glyphLetter === tile.glyphLetter) return glyph.inventoryID
+    return 14063
   }
 
   // START ZONES
