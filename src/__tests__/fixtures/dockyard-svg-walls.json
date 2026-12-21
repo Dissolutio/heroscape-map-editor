@@ -1,0 +1,60 @@
+{
+  "hexMap": {
+    "id": "dockyard-svg-walls",
+    "name": "Dockyard SVG Walls",
+    "author": "",
+    "mapNotes": "",
+    "version": 1,
+    "shape": "rectangle",
+    "width": 8,
+    "length": 9,
+    "setsUsed": [],
+    "mapPortraitBase64": ""
+  },
+  "boardPieces": [
+    {
+      "uid": "fortified-wall-0",
+      "inventoryID": "fw",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 5,
+        "r": 2,
+        "s": -7
+      }
+    },
+    {
+      "uid": "fortified-wall-3",
+      "inventoryID": "fw",
+      "altitude": 1,
+      "rotation": 3,
+      "pieceCoords": {
+        "q": 1,
+        "r": 4,
+        "s": -5
+      }
+    },
+    {
+      "uid": "ship-wall-0",
+      "inventoryID": "sl",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 2,
+        "r": 2,
+        "s": -4
+      }
+    },
+    {
+      "uid": "ship-wall-3",
+      "inventoryID": "sl",
+      "altitude": 1,
+      "rotation": 3,
+      "pieceCoords": {
+        "q": 4,
+        "r": 4,
+        "s": -8
+      }
+    }
+  ]
+}
