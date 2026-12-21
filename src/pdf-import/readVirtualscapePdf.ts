@@ -396,11 +396,13 @@ function tile(
 function recover(panels: Map<number, Panel>) {
   const tiles: VirtualScapeTile[] = []
   const heights = new Map<string, number>()
+  const unexplainedLevels: number[] = []
   let unexplained = 0
   let ambiguous = 0
   let markedWarehouses = 0
   let droppedStartOverlays = 0
   for (const [level, panel] of [...panels].sort(([a], [b]) => a - b)) {
+    const unexplainedBeforeLevel = unexplained
     const grid = fitGrid(panel)
     if (!level) {
       const metadata = virtualscapeTileMetadata.find(
@@ -1182,8 +1184,9 @@ function recover(panels: Map<number, Panel>) {
         ),
     )
     unexplained += remainingUnknown.length
+    if (unexplained > unexplainedBeforeLevel) unexplainedLevels.push(level)
   }
-  if (!tiles.length || unexplained > Math.max(12, tiles.length)) {
+  if (!tiles.length) {
     throw new Error(
       'This PDF does not contain a supported VirtualScape vector map.',
     )
@@ -1264,6 +1267,7 @@ function recover(panels: Map<number, Panel>) {
   return {
     tiles,
     unexplained,
+    unexplainedLevels,
     ambiguous,
     droppedStartOverlays,
     markedWarehouses,
@@ -1328,10 +1332,19 @@ export async function readVirtualscapePdf(data: Uint8Array, filename: string) {
         'No VirtualScape vector build instructions found. Scans and Hexoscape PDFs are unsupported.',
       )
     }
-    const { markedWarehouses, ...recovered } = recover(panels)
+    const { markedWarehouses, unexplainedLevels, ...recovered } =
+      recover(panels)
     if (recovered.ambiguous) {
       notes.push(
         'Some piece identities or facings could not be established from the PDF. Check those pieces against the original map.',
+      )
+    }
+    if (recovered.unexplained) {
+      const levelNote = unexplainedLevels.length
+        ? ` (Levels: ${unexplainedLevels.join(', ')}.)`
+        : ''
+      notes.push(
+        `${recovered.unexplained === 1 ? '1 shape in the PDF was' : `${recovered.unexplained} shapes in the PDF were`} not recognized and were left out. Check the map against the original.${levelNote}`,
       )
     }
     if (markedWarehouses) {

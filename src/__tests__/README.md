@@ -36,6 +36,8 @@ Three.js through a CommonJS entry point, not from an application `require`.
 
 `virtualscape-pdf-import.test.ts` also covers the native faded-lava color in stacked maps, preserving current lava and warnings for unknown red fills. Glacier-three regressions cover all six 5/9/7 height-label arrangements and flagged recovery when labels are incomplete.
 
+The PDF importer keeps recognized pieces when other shapes are unknown, reports the omitted-shape count and levels in map notes, and still rejects PDFs with no recognized pieces or no vector map panels.
+
 `virtualscape-castle-pdf-import.test.ts` covers castle bases/walls and edge attachments in six facings, B/height labels, old/new arch outlines, unobservable door presence, repeated ink, reversed paths, faded symbols and print scaling. `virtualscape-pdf-import.test.ts` also protects castle roofs from underlying height labels being mistaken for outcrops.
 
 `virtualscape-pdf-import.test.ts` covers warehouse footprints in six rotations (plain old prints as certain intact ruins, marked 1.2+ prints with a variant review flag, base/upper elevation and concrete lookalikes), stone walls in six facings (including asphalt lookalikes, faded/elevated pieces and stretched printing), ruin 2/3 edge bands in six facings, PDF path reordering, print scaling, castle walk 1/7/9 and tree/glacier/hive footprints in six rotations, evergreen and palm height labels, jungle brush, rock outcrops, elevated and faded objects, ice/walk lookalikes, snow, shadow, dungeon textures, nested drawing details and vector PDF recovery through the VirtualScape loader and rejection of unsupported documents.
