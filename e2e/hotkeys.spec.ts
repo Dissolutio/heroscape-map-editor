@@ -34,6 +34,8 @@ test('default obstacle hotkeys select Evergreen Tree, Ship, and Laur Wall', asyn
     page.getByRole('option', { name: 'Wall Straight [SHIFT+C]' }),
   ).toBeVisible()
   await page.keyboard.press('Escape')
+  // A closing menu can still take the next key as type-ahead.
+  await waitForPopupsClosed(page)
 
   for (const [key, mode, pieceID] of [
     ['f', 'tr10', 'tr10'],
