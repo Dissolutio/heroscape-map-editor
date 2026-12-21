@@ -156,13 +156,24 @@ body > .stats-panel {
 .build-controls-container {
   display: flex;
   flex-direction: column;
-  gap: 12px;
   flex: 0 0 clamp(255px, 23vw, 310px);
-  overflow: auto;
-  padding: 16px 12px;
+  min-height: 0;
   border-right: 1px solid var(--border);
   background: var(--card);
   color: var(--card-foreground);
+}
+.build-picker-contents {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+  padding: 16px 12px;
+}
+.build-sheet-handle {
+  display: none;
+}
+.mobile-quick-actions {
+  display: none;
 }
 @media (width < 1000px) {
   .editor-main {
@@ -176,6 +187,50 @@ body > .stats-panel {
   }
 }
 @media (width < 600px) {
+  .desktop-undo-redo {
+    display: none;
+  }
+  .mobile-quick-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 2px;
+    padding: 4px;
+  }
+  .build-controls-container {
+    flex: 0 1 auto;
+    max-height: 55dvh;
+    border: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .build-sheet-handle {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    min-height: 60px;
+    white-space: normal;
+    text-align: left;
+    touch-action: none;
+  }
+  .build-sheet-grip {
+    align-self: center;
+    width: 35px;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--muted-foreground);
+  }
+  .build-controls-container[data-expanded="false"] .build-picker-contents {
+    display: none;
+  }
+  .build-picker-contents button {
+    min-height: 44px;
+  }
+  .build-picker-rotation {
+    display: none;
+  }
   .editor-workspace[data-settings-open="true"] .build-controls-container {
     display: none;
   }

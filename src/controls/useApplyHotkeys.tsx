@@ -18,6 +18,7 @@ import {
   getRotationHotkeyTarget,
   isRotationHotkeyReady,
 } from '../data/rotationHotkey'
+import { isPlacementPenMode } from '../data/penMode'
 import { DIALOGS } from '../layout/dialogNames'
 import useBoundStore from '../store/store'
 import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
@@ -452,5 +453,16 @@ export const useApplyHotkeys = ({
     [hotkeyConfig, actionMap],
   )
 
-  return null
+  return {
+    incrementViewingLevel,
+    decrementViewingLevel,
+    cycleNextPieceRotation,
+    canIncrementViewingLevel: viewingLevel < allowedMaxLevel,
+    canDecrementViewingLevel: viewingLevel > 0,
+    canRotatePiece:
+      isPlacementPenMode(penMode) ||
+      penMode === OBJECTIVE_MARKER_PEN_MODE ||
+      selectedPieceIDs.length > 0 ||
+      Boolean(selectedObjectiveMarkerUID),
+  }
 }

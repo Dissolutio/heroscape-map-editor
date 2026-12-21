@@ -1,4 +1,5 @@
 import { openSettingsTab } from './settings'
+import { openBuildPicker } from './build-tools'
 import { readFile } from 'node:fs/promises'
 import {
   clickPiece,
@@ -25,7 +26,9 @@ test('default obstacle hotkeys select Evergreen Tree, Ship, and Laur Wall', asyn
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
 
-  await page.getByRole('combobox', { name: 'Pen Mode' }).click()
+  await (await openBuildPicker(page))
+    .getByRole('combobox', { name: 'Pen Mode' })
+    .click()
   await expect(page.getByRole('option', { name: 'Tree 10 [F]' })).toBeVisible()
   await expect(
     page.getByRole('option', { name: 'Ship Wall [SHIFT+S]' }),
@@ -86,7 +89,9 @@ test('hotkeys work right after choosing a pen mode with the mouse', async ({
 }) => {
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
-  const penMode = page.getByRole('combobox', { name: 'Pen Mode' })
+  const penMode = (await openBuildPicker(page)).getByRole('combobox', {
+    name: 'Pen Mode',
+  })
 
   await penMode.click()
   await pickFromMenu(page, /^Rock \[/)
@@ -140,7 +145,9 @@ test('hotkeys work right after converting terrain with the mouse', async ({
 test('the pen mode selector works from the keyboard', async ({ page }) => {
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
-  const penMode = page.getByRole('combobox', { name: 'Pen Mode' })
+  const penMode = (await openBuildPicker(page)).getByRole('combobox', {
+    name: 'Pen Mode',
+  })
   const listbox = page.getByRole('listbox')
 
   // Closing without a choice leaves focus on the selector.

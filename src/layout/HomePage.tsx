@@ -116,7 +116,11 @@ export default function HomePage() {
   // USE EFFECT: automatically load up map from URL, OR from file
   useAutoLoadMapFile()
   const { hotkeyConfig } = useHotkeyConfig()
-  useApplyHotkeys({ hotkeyConfig, cameraControlsRef, mapGroupRef })
+  const buildActions = useApplyHotkeys({
+    hotkeyConfig,
+    cameraControlsRef,
+    mapGroupRef,
+  })
 
   useEffect(() => {
     if (
@@ -247,7 +251,9 @@ export default function HomePage() {
                   }}
                 >
                   <div className="flex items-center justify-end gap-1">
-                    <UndoRedoButtonGroup />
+                    <div className="desktop-undo-redo">
+                      <UndoRedoButtonGroup />
+                    </div>
                     <Button
                       size="sm"
                       ref={resizeTrigger}
@@ -265,7 +271,7 @@ export default function HomePage() {
                 </div>
               )}
             </div>
-            {!isPdfOpen && <BuildDock />}
+            {!isPdfOpen && <BuildDock actions={buildActions} />}
           </div>
           {settingsOpen && <SettingsPanel onClose={closeSettings} />}
         </div>

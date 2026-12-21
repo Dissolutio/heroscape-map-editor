@@ -16,7 +16,9 @@ npx playwright install chromium
 Run the tests with `npm run test:e2e`. The config starts the dev server
 itself (or reuses one already on port 5173).
 
-Use `buildDock(page)` and `await openResizeShift(page)` from `./build-tools` to locate building controls and canvas map tools.
+Use `await openBuildPicker(page)` from `./build-tools` to expose the piece
+selector at any viewport width. Use `buildDock(page)` for collapsed-state
+assertions and `await openResizeShift(page)` for canvas map tools.
 
 Use `await openDrawer(page)` from `./drawer` to access File, Map,
 Notifications, and Feedback actions at any viewport width. It returns the

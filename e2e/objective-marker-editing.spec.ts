@@ -1,4 +1,4 @@
-import { buildDock } from './build-tools'
+import { buildDock, openBuildPicker } from './build-tools'
 import { openDrawer } from './drawer'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 import {
@@ -342,7 +342,9 @@ test('derives objective marker numbers unless the number is pinned', async ({
   await page.goto(mapUrl(FIXTURE_HEX_MAP, SUPPORTING_PIECE_IDS))
   await waitForAppReady(page)
 
-  const penMode = buildDock(page).getByRole('combobox', { name: 'Pen Mode' })
+  const penMode = (await openBuildPicker(page)).getByRole('combobox', {
+    name: 'Pen Mode',
+  })
   await penMode.click()
   await pickFromMenu(page, 'Objective Marker')
 
@@ -395,6 +397,13 @@ test('derives objective marker numbers unless the number is pinned', async ({
     )
     .toBe(2)
   await expect(numberInput).toHaveValue('3')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__TEST__?.listRenderedObjectiveMarkerUIDs().length ?? 0,
+      ),
+    )
+    .toBe(2)
   let secondMarkerUID = await page.evaluate(
     () => window.__TEST__?.listRenderedObjectiveMarkerUIDs()[1] ?? null,
   )
@@ -417,6 +426,13 @@ test('derives objective marker numbers unless the number is pinned', async ({
     )
     .toBe(2)
   await expect(numberInput).toHaveValue('3')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__TEST__?.listRenderedObjectiveMarkerUIDs().length ?? 0,
+      ),
+    )
+    .toBe(2)
   secondMarkerUID = await page.evaluate(
     () => window.__TEST__?.listRenderedObjectiveMarkerUIDs()[1] ?? null,
   )
@@ -492,7 +508,9 @@ test('keeps auto-numbering correct after loading a map and creating a new one', 
   await page.goto(mapUrl(FIXTURE_HEX_MAP, SUPPORTING_PIECE_IDS))
   await waitForAppReady(page)
 
-  const penMode = buildDock(page).getByRole('combobox', { name: 'Pen Mode' })
+  const penMode = (await openBuildPicker(page)).getByRole('combobox', {
+    name: 'Pen Mode',
+  })
   await penMode.click()
   await pickFromMenu(page, 'Objective Marker')
   const numberInput = page.getByRole('spinbutton', { name: 'Marker number' })
@@ -545,7 +563,9 @@ test('places, edits, drags, deletes, and undoes an objective marker', async ({
   await page.goto(mapUrl(FIXTURE_HEX_MAP, SUPPORTING_PIECE_IDS))
   await waitForAppReady(page)
 
-  const penMode = buildDock(page).getByRole('combobox', { name: 'Pen Mode' })
+  const penMode = (await openBuildPicker(page)).getByRole('combobox', {
+    name: 'Pen Mode',
+  })
   await penMode.click()
   await pickFromMenu(page, 'Objective Marker')
   await page.getByRole('button', { name: '2-hex marker' }).click()

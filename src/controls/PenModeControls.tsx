@@ -143,7 +143,7 @@ const allGlyphs = [
 ]
 
 /** The text shown in the closed Pen Mode field for a pen mode value. */
-function penModeLabel(mode: string): string {
+export function penModeLabel(mode: string): string {
   if (mode === SELECT_PEN_MODE) return 'Select'
   if (mode === PICK_PEN_MODE) return 'Select Piece as Pen Mode'
   if (mode === OBJECTIVE_MARKER_PEN_MODE) return 'Objective Marker'
