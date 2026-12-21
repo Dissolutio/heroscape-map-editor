@@ -771,6 +771,23 @@ function TestBridgeInner() {
           )
           if (point) return point
         }
+        if (bp.inventoryID === Pieces.palm14) {
+          const point = screenPosOfModel(
+            (object) => object.userData.superfrogJungleUID === uid,
+          )
+          if (point) return point
+        }
+        if (bp.inventoryID === Pieces.castleWallStraight) {
+          const point = screenPosOfModel((object) => {
+            let ancestor: Object3D | null = object
+            while (ancestor) {
+              if (ancestor.userData.fortressUID === uid) return true
+              ancestor = ancestor.parent
+            }
+            return false
+          })
+          if (point) return point
+        }
         if (bp.inventoryID === Pieces.glacier1) {
           const point = screenPosOfModel(
             (object) => object.userData.obstacleModelUID === uid,

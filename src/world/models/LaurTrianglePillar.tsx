@@ -10,7 +10,7 @@ import {
 } from '../../utils/constants'
 import { hexTerrainColor } from '../maphex/hexColors'
 import { laurBaseCylinderArgs } from './ObstacleBase'
-import { basicModelMaterial } from './materials'
+import { basicModelMaterial, LIT_STANDARD_MATERIAL_DEFAULTS } from './materials'
 import { useDisposableGLTF } from './useDisposableGLTF'
 
 export default function LaurWallTrianglePillar({
@@ -56,6 +56,7 @@ export default function LaurWallTrianglePillar({
   const isShowBaseMesh = !hasSupportingPillar
   const helpMaterialNeedsBlenderWork = isLightsAndShadowsRender ? (
     <meshStandardMaterial
+      {...LIT_STANDARD_MATERIAL_DEFAULTS}
       color={interiorColor}
       side={DoubleSide}
       shadowSide={FrontSide}

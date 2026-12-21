@@ -3,6 +3,7 @@ import { useEffect, useMemo } from 'react'
 import {
   DoubleSide,
   FrontSide,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   RepeatWrapping,
   SRGBColorSpace,
@@ -11,7 +12,10 @@ import useBoundStore from '../../store/store'
 import type { GraphicsTier } from '../../local-storage/settings'
 import { PIECE_PREVIEW_OPACITY } from '../../utils/constants'
 import type { TextureLoadStatus } from '../textures/terrainTextureArrays'
-import { getLightsAwareModelMaterial } from './materials'
+import {
+  getLightsAwareModelMaterial,
+  LIT_STANDARD_MATERIAL_DEFAULTS,
+} from './materials'
 
 export const MODEL_HIGHLIGHT_EMISSIVE = 'yellow'
 export const MODEL_HIGHLIGHT_EMISSIVE_INTENSITY = 0.3
@@ -22,6 +26,51 @@ export function shouldUseTieredModelTexture(
   hasBaseColorMap: boolean,
 ) {
   return tier !== 'low' && textureLoadStatus === 'ready' && hasBaseColorMap
+}
+
+export function shouldUseUnlitModelTextureFallback(
+  isLightsAndShadowsRender: boolean,
+  hasBaseColorMap: boolean,
+  isHighlighted: boolean,
+  hasTierTexture: boolean,
+) {
+  return (
+    !isLightsAndShadowsRender &&
+    hasBaseColorMap &&
+    (!isHighlighted || hasTierTexture)
+  )
+}
+
+export function getTexturedModelPbrProperties(
+  tier: GraphicsTier,
+  sourceMaterial: Pick<MeshStandardMaterial, 'roughness' | 'roughnessMap'>,
+  highRoughness?: number,
+) {
+  const isHigh = tier === 'high'
+  return {
+    // The audited model GLBs contain no metalness maps and declare no metallic
+    // materials. Do not inherit GLTF's implicit metallicFactor=1 default.
+    metalness: 0,
+    metalnessMap: null,
+    roughness: isHigh ? (highRoughness ?? sourceMaterial.roughness) : 1,
+    roughnessMap: isHigh ? sourceMaterial.roughnessMap : null,
+  }
+}
+
+export function createUnlitTexturedModelPreviewMaterial(
+  sourceMaterial: MeshStandardMaterial,
+  opacity: number,
+  doubleSided = false,
+) {
+  return new MeshBasicMaterial({
+    map: sourceMaterial.map,
+    alphaMap: sourceMaterial.alphaMap,
+    color: 'white',
+    side: doubleSided ? DoubleSide : FrontSide,
+    transparent: true,
+    opacity,
+    alphaTest: sourceMaterial.alphaTest,
+  })
 }
 
 type TexturedModelMaterialOptions = {
@@ -57,38 +106,51 @@ export function useTexturedModelMaterial({
     textureLoadStatus,
     Boolean(map),
   )
-  const useUnlitTexture = !isLightsAndShadowsRender && Boolean(map)
-  const useModelMaterial = useTexture || useUnlitTexture
+  const isPreview = pid === undefined
+  const useUnlitTexture = shouldUseUnlitModelTextureFallback(
+    isLightsAndShadowsRender,
+    Boolean(map),
+    isHighlighted,
+    useTexture,
+  )
+  const useModelMaterial = isPreview
+    ? useTexture
+    : useTexture || useUnlitTexture
 
   const material = useMemo(() => {
     if (!useModelMaterial || !map) return null
+    if (isPreview) {
+      return createUnlitTexturedModelPreviewMaterial(
+        sourceMaterial,
+        opacity ?? PIECE_PREVIEW_OPACITY,
+        doubleSided,
+      )
+    }
     const isHigh = tier === 'high'
     const standardMaterial = new MeshStandardMaterial({
+      ...LIT_STANDARD_MATERIAL_DEFAULTS,
       map,
       aoMap: isHigh ? sourceMaterial.aoMap : null,
-      metalnessMap: isHigh ? sourceMaterial.metalnessMap : null,
       normalMap: isHigh ? sourceMaterial.normalMap : null,
-      roughnessMap: isHigh ? sourceMaterial.roughnessMap : null,
+      ...getTexturedModelPbrProperties(tier, sourceMaterial, highRoughness),
       color: 'white',
       emissive: isHighlighted ? MODEL_HIGHLIGHT_EMISSIVE : 'black',
       emissiveIntensity: isHighlighted ? MODEL_HIGHLIGHT_EMISSIVE_INTENSITY : 0,
-      metalness: isHigh ? sourceMaterial.metalness : 0,
-      roughness: isHigh ? (highRoughness ?? sourceMaterial.roughness) : 1,
       side: doubleSided ? DoubleSide : FrontSide,
-      transparent: pid === undefined,
-      opacity: pid === undefined ? (opacity ?? PIECE_PREVIEW_OPACITY) : 1,
+      transparent: false,
+      opacity: 1,
     })
-    if (isLightsAndShadowsRender) return standardMaterial
     const unlitMaterial = getLightsAwareModelMaterial(
       standardMaterial,
-      false,
+      isLightsAndShadowsRender,
       isHighlighted,
     )
-    standardMaterial.dispose()
+    if (unlitMaterial !== standardMaterial) standardMaterial.dispose()
     return unlitMaterial
   }, [
     doubleSided,
     highRoughness,
+    isPreview,
     isHighlighted,
     isLightsAndShadowsRender,
     map,

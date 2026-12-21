@@ -29,6 +29,7 @@ import {
   getCachedTerrainTextureArrays,
   hasHighTierPbrTextureUnitBudget,
 } from '../textures/terrainTextureArrays'
+import { LIT_STANDARD_MATERIAL_DEFAULTS } from './materials'
 import {
   FLUID_CAP_BORDER_BLEND_WIDTH,
   FLUID_CAP_BORDER_INSET,
@@ -238,7 +239,7 @@ function makeLandMaterial(
 ) {
   const selectionStyle = getLandSelectionStyleOptions()
   const material = isLightsAndShadowsRender
-    ? new MeshStandardMaterial()
+    ? new MeshStandardMaterial({ ...LIT_STANDARD_MATERIAL_DEFAULTS })
     : new MeshMatcapMaterial()
   material.userData.lookShineHandled = material instanceof MeshStandardMaterial
   material.userData.lookShine = useBoundStore.getState().lookSettings.shine
@@ -711,10 +712,23 @@ function makeLandMaterial(
           );
         }`,
       )
+      .replace(
+        '#include <colorspace_fragment>',
+        `#include <colorspace_fragment>
+          if (landHoverHighlight > 0.5) {
+            gl_FragColor.rgb = vec3(1.0, 1.0, 0.0);
+          } else if (landSelectedHighlight > 0.5) {
+            gl_FragColor.rgb = mix(
+              gl_FragColor.rgb,
+              vec3(1.0, 1.0, 0.0),
+              landSelectionTint
+            );
+          }`,
+      )
   }
   material.customProgramCacheKey = () =>
     [
-      'land-hex-instance-colors-v7',
+      'land-hex-instance-colors-v8',
       Number(Boolean(capTexture)),
       Number(Boolean(sideTexture)),
       Number(Boolean(pbrTextures)),

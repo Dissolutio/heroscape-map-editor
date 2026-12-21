@@ -15,6 +15,8 @@ import {
   pressPieceForDrag,
   reportDragTargetHex,
 } from '../../drag/dragController'
+import { applyUnlitInstanceHighlight } from '../../models/instanceHighlightShader'
+import { LIT_STANDARD_MATERIAL_DEFAULTS } from '../../models/materials'
 import { hexTerrainColor } from '../hexColors'
 import type {
   BoardHexPieceProps,
@@ -50,13 +52,23 @@ const FluidCaps = ({ boardHexArr, onPointerUp }: DreiCapProps) => {
       range={range} // no way there would be this many fluid caps, but with an overhang on every other hex, maybe
       ref={ref}
       frustumCulled={false}
+      castShadow={false}
       receiveShadow={isLightsAndShadowsRender}
     >
       <cylinderGeometry args={baseFluidCapCylinderArgs} />
       {isLightsAndShadowsRender ? (
-        <meshStandardMaterial transparent opacity={FLUID_CAP_OPACITY} />
+        <meshStandardMaterial
+          {...LIT_STANDARD_MATERIAL_DEFAULTS}
+          transparent
+          opacity={FLUID_CAP_OPACITY}
+          onBeforeCompile={applyUnlitInstanceHighlight}
+        />
       ) : (
-        <meshLambertMaterial transparent opacity={FLUID_CAP_OPACITY} />
+        <meshLambertMaterial
+          transparent
+          opacity={FLUID_CAP_OPACITY}
+          onBeforeCompile={applyUnlitInstanceHighlight}
+        />
       )}
       {boardHexArr.map((hex, i) => (
         <FluidCap
@@ -167,7 +179,7 @@ function FluidCap({
       }}
       frustumCulled={false}
       receiveShadow={isLightsAndShadowsRender}
-      castShadow={isLightsAndShadowsRender}
+      castShadow={false}
     />
   )
 }

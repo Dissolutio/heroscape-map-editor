@@ -10,6 +10,14 @@ optional enhancement if a suitable offline environment improves the actual
 models without washing out land and colored pieces. Do not add a bundled HDRI
 for this first implementation.
 
+> **Implementation status:** the setup and rollout plan below record the
+> research baseline. The directional rig, presets, and fitted shadow camera
+> have since been implemented. The current material-role decisions and
+> lights-off behavior are summarized in the material audit below, with the
+> detailed role notes in [3D material and lighting audit](3d-material-audit.md).
+> The Low/High screenshot-pixel E2E is added there and in
+> `e2e/lighting-materials.spec.ts`; it has not been run as part of this task.
+
 The comparison contact sheet is attached to the PR description, not committed
 to the repository. It shows the same compact mixed map at Low, Medium, and High
 for each option. The map uses the E2E fixture map with extra palms, brush,
@@ -77,8 +85,10 @@ used for the Low comparison screenshot.
 The scene is not uniformly light-responsive:
 
 - `MeshStandardMaterial` responds to direct and hemisphere/ambient light. High
-  tier textured models can also use AO, normal, metalness, and roughness maps
-  (`src/world/models/texturedModelMaterial.ts`).
+  tier land uses PBR terrain arrays; textured models use authored AO, normal,
+  and roughness maps where available. Current textured-model GLBs have no
+  metalness maps or verified metallic materials, and model metalness is
+  explicitly zero (`src/world/models/texturedModelMaterial.ts`).
 - The general model-material factory selects `MeshStandardMaterial` for its
   high-quality/lighted path, but uses `MeshMatcapMaterial` otherwise
   (`src/world/models/materials.tsx`). Matcap appearance comes from its baked
@@ -221,3 +231,37 @@ point-light intensity of `200` onto directional intensity.
 This sequence keeps the first change centered on a lower-cost coherent default,
 then adds user choice, and only then considers material exceptions or more
 expensive effects.
+
+## Material audit
+
+| Render role / material class | Metalness / roughness by tier (lit path) | Cast shadows | Receive shadows |
+| --- | --- | --- | --- |
+| Colored physical models (`MeshStandardMaterial`; Matcap when lights are off) | Low/Medium/High: `0 / 1` from shared matte defaults. Lights-off Matcap: N/A. | Most physical model meshes set `castShadow` from the lights-and-shadows toggle. Road Wall meshes set it `true` unconditionally; the renderer shadow map is still disabled with the toggle. | Most meshes set `receiveShadow` from the toggle. Road Wall meshes set it `true` unconditionally; fortress cap hit targets are receive-only. |
+| Textured GLB models (`MeshStandardMaterial`; Basic on lights-off texture path) | Low/Medium: `0 / 1`. High: metalness `0`; roughness uses source scalar or a piece-specific override, and a source roughness map is accepted if present. The audited GLBs have no metallic factors/maps or roughness maps. Lights-off Basic: N/A. | Placed meshes generally cast only while the toggle is on; Road Wall is the unconditional exception above. Preview meshes retain their component's cast flag. | Placed meshes generally receive only while the toggle is on; Road Wall is the unconditional exception above. Preview meshes retain their component's receive flag. |
+| Legacy solid land caps (`MeshStandardMaterial` / `MeshMatcapMaterial`) | Low legacy path when lit: `0 / 1`. Medium/High normally use the per-hex row below. Lights-off Matcap: N/A. | Yes while the toggle is on; false while off. | Yes while the toggle is on; false while off. |
+| Per-hex land caps and sides (`MeshStandardMaterial` / `MeshMatcapMaterial`, custom shader) | Low/Medium lit: `0 / 1`; Medium adds diffuse arrays. High lit: ORM arrays supply roughness from G and metalness from B; if those arrays are unavailable, shared `0 / 1` applies. Lights-off Matcap: N/A. | Yes while the toggle is on; false while off. | Yes while the toggle is on; false while off. |
+| Land-subterrain bodies (`MeshStandardMaterial` / `MeshMatcapMaterial`) | Low/Medium/High lit: `0 / 1`. Lights-off: existing non-PBR fallback (Matcap or Lambert by renderer). | Yes while the toggle is on; false while off. Placement/drag ghosts inherit this mesh flag. | Yes while the toggle is on; false while off. Basic ghosts ignore received shading but retain the existing flag. |
+| Fluid caps (`MeshStandardMaterial` / `MeshLambertMaterial`) | Low/Medium/High lit: `0 / 1`; lights-off Lambert: N/A. | No; caps are thin surface overlays. | Yes while the lights-and-shadows toggle is on; false while off. |
+| Empty/table-void caps (`MeshBasicMaterial`, transparent) | Low/Medium/High: N/A. | No. | No. |
+| Table surface (`MeshStandardMaterial`) | Low/Medium/High when rendered: `0 / 1`. | No (`castShadow` is not set). | Yes, explicitly. Not rendered with lights off, hidden tabletop, or transparent-background capture. |
+| Obstacle bases (`MeshStandardMaterial` / `MeshBasicMaterial`) | Low/Medium/High lit: `0 / 1`; lights-off Basic: N/A. Highlighted bases use Basic: N/A. | Yes while the toggle is on; false while off. | Yes while the toggle is on; false while off. |
+| Model selection/hover highlights | Discrete model highlights use Basic (or textured Basic with base-color/alpha maps): N/A at Low/Medium/High. | Inherit the host mesh's cast flag. | Basic highlight materials do not receive light/shadow shading; host mesh flag is retained. |
+| Instanced land selection/hover highlights | The land's Standard/Matcap tier values remain as listed above. Hover outputs unlit yellow; selection outputs the sampled albedo/texture tinted by the selection style after lighting. Unhighlighted pixels keep the underlying lit material. | Inherit the host instanced mesh flag, which follows the toggle. | Highlight output bypasses lighting; host receive flag follows the toggle. This is a shader-level unlit highlight, not a separate Basic overlay mesh. |
+| Land placement/drag ghosts (`MeshBasicMaterial`) | Low/Medium/High: N/A; Basic regardless of the lights toggle. Color and `PIECE_PREVIEW_OPACITY` are preserved. | Subterrain mesh `castShadow` follows the toggle, unchanged. | Subterrain mesh `receiveShadow` follows the toggle, unchanged; Basic does not show received shading. |
+| Other model preview ghosts (`MeshBasicMaterial`) | Low/Medium/High: N/A; Basic regardless of the toggle. Textured previews retain their base-color/alpha maps and opacity. | Component-specific mesh flags are retained. | Component-specific mesh flags are retained; Basic does not show received shading. |
+| Glyph faces (`MeshBasicMaterial`) | Low/Medium/High: N/A. | Follows the toggle. | Follows the toggle; Basic ignores received shading. |
+| Start-zone markers (`MeshBasicMaterial`) | Low/Medium/High: N/A. | No (no cast flag is set). | No (no receive flag is set). |
+| Objective marker faces/borders and placement/status overlays (`MeshBasicMaterial`, `LineBasicMaterial`, `LineDashedMaterial`) | Low/Medium/High: N/A. | No; objective meshes explicitly set false, other overlays use the default false. | No; objective meshes explicitly set false, other overlays use the default false. |
+| 3D labels and numbers (`@react-three/drei` `<Text>`, Troika `ShaderMaterial`) | Low/Medium/High: N/A; this is not a Basic material. | Objective labels explicitly set false; other Text instances use the default false. | No receive flag is set; default false. |
+| Grid and axes (`Grid` ShaderMaterial when enabled; active `AxesHelper` uses `LineBasicMaterial`) | Low/Medium/High: N/A. | No. | No. Drei `Grid` is commented out and `GridHelper` is not mounted; World axes helper is active outside picture capture. |
+| Void Mat surface / invisible hit target (`MeshBasicMaterial`) | Low/Medium/High: N/A. | No (default false). | No (default false). The hit target is transparent and has `depthWrite={false}`. |
+
+The shared matte defaults apply to ordinary lit surfaces; the model-specific
+metalness policy is intentionally stricter because no current textured-model
+GLB provides verified metallic authoring. `docs/3d-material-audit.md` records
+the corresponding source-specific notes and implementation references.
+The Low/High pixel E2E fixture covers land, water, Superfrog jungle, castle
+wall, and model highlights under Midday/Evening with lights on/off. It has not
+been run; Medium pixel coverage, real-device/mobile performance measurements,
+and screenshots are unavailable in this change. Existing SwiftShader
+instrumentation is not a substitute for mobile shadow-map or frame-time data.

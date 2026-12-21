@@ -40,9 +40,6 @@ const EmptyHexes = ({
 }: DreiCapProps & {
   onClick: (event: ThreeEvent<MouseEvent>, boardHex: BoardHex) => void
 }) => {
-  const isLightsAndShadowsRender = useBoundStore(
-    (s) => s.isLightsAndShadowsRender,
-  )
   if (boardHexArr.length === 0) return null
   return (
     <group userData={{ voidMatDragTable: true }}>
@@ -50,21 +47,17 @@ const EmptyHexes = ({
         range={boardHexArr.length}
         limit={INSTANCE_LIMIT}
         frustumCulled={false} // BUG: otherwise they disappear from view at unexpected angless
-        receiveShadow={isLightsAndShadowsRender}
+        castShadow={false}
+        receiveShadow={false}
       >
         <cylinderGeometry args={baseEmptyCapCylinderArgs} />
-        {isLightsAndShadowsRender ? (
-          <meshStandardMaterial transparent opacity={0.5} />
-        ) : (
-          <meshLambertMaterial transparent opacity={0.5} />
-        )}
+        <meshBasicMaterial transparent opacity={0.5} />
         {boardHexArr.map((hex, i) => (
           <EmptyHex
             key={`${hex.id + i}empty`}
             boardHex={hex}
             onPointerUp={onPointerUp}
             onClick={onClick}
-            isLightsAndShadowsRender={isLightsAndShadowsRender}
           />
         ))}
       </Instances>
@@ -78,10 +71,8 @@ function EmptyHex({
   boardHex,
   onPointerUp,
   onClick,
-  isLightsAndShadowsRender,
 }: BoardHexPieceProps & {
   onClick: (event: ThreeEvent<MouseEvent>, boardHex: BoardHex) => void
-  isLightsAndShadowsRender: boolean
 }) {
   // biome-ignore lint/suspicious/noExplicitAny: <Type too weird>
   const ref = React.useRef<any>(null)
@@ -154,8 +145,8 @@ function EmptyHex({
         }
       }}
       frustumCulled={false}
-      receiveShadow={isLightsAndShadowsRender}
-      castShadow={isLightsAndShadowsRender}
+      receiveShadow={false}
+      castShadow={false}
     />
   )
 }

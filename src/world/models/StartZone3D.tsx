@@ -8,7 +8,7 @@ import {
   PIECE_PREVIEW_OPACITY,
 } from '../../utils/constants'
 import { hexTerrainColor, svgColors } from '../maphex/hexColors'
-import { basicModelMaterial } from './materials'
+import { unlitModelMaterial } from './materials'
 
 export function StartZone3D({
   pid,
@@ -18,9 +18,6 @@ export function StartZone3D({
   inventoryID: string
 }) {
   const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
-  const isLightsAndShadowsRender = useBoundStore(
-    (s) => s.isLightsAndShadowsRender,
-  )
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const useLegacyStartZones = useBoundStore((s) => s.useLegacyStartZones)
@@ -53,12 +50,8 @@ export function StartZone3D({
       rotation={useLegacyStartZones ? [-Math.PI / 2, 0, 0] : [0, 0, 0]}
       material={
         pid
-          ? basicModelMaterial(color, isLightsAndShadowsRender)
-          : basicModelMaterial(
-              color,
-              isLightsAndShadowsRender,
-              PIECE_PREVIEW_OPACITY / 1.5,
-            )
+          ? unlitModelMaterial(color)
+          : unlitModelMaterial(color, PIECE_PREVIEW_OPACITY / 1.5)
       }
     >
       {useLegacyStartZones ? (

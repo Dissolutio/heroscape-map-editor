@@ -3,7 +3,11 @@ import { MeshStandardMaterial } from 'three'
 import useBoundStore from '../../store/store'
 import { HEXGRID_OBSTACLE_BASE_HEIGHT } from '../../utils/constants'
 import type { CylinderGeometryArgs } from '../maphex/instance-hex'
-import { getLightsAwareModelMaterial } from './materials'
+import {
+  getLightsAwareModelMaterial,
+  LIT_STANDARD_MATERIAL_DEFAULTS,
+  MODEL_HIGHLIGHT_COLOR,
+} from './materials'
 
 type ObstacleBaseProps = {
   x: number
@@ -55,6 +59,7 @@ export default function ObstacleBase({
   )
   const material = useMemo(() => {
     const standardMaterial = new MeshStandardMaterial({
+      ...LIT_STANDARD_MATERIAL_DEFAULTS,
       color,
       transparent: isFluidBase,
       opacity: isFluidBase ? 0.85 : 1,
@@ -62,6 +67,7 @@ export default function ObstacleBase({
     const lightsAwareMaterial = getLightsAwareModelMaterial(
       standardMaterial,
       isLightsAndShadowsRender,
+      color === MODEL_HIGHLIGHT_COLOR,
     )
     if (lightsAwareMaterial !== standardMaterial) standardMaterial.dispose()
     return lightsAwareMaterial
