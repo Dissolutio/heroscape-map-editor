@@ -25,7 +25,8 @@ proof that the current grid can be made unbounded. The HTML mockup draws a
 finite 41-by-31 canvas loop, with muted background cells
 (`docs/mockups/editor.html:24-25`). Its flat 2D drawing does not exercise R3F
 picking, shadows, or perspective. No prototype or frame-time measurement was
-made for this spike; shader performance and visual quality remain open.
+made for the initial research spike; the follow-up characterization run is
+recorded below. Shader performance and visual quality remain open.
 
 ## Today: source and consumers
 
@@ -405,3 +406,48 @@ tiles looks with both camera modes.
   the content on load and on Zoom to map, as recommended above.
 - **VirtualScape and negative coordinates:** to be tested by the owner with
   a test map (four single hexes at X/Y of ±2) before export changes.
+
+## Step 1 characterization and local measurements (2026-12-21)
+
+No map, placement, export, or camera behavior changed in this step. The new
+load characterizations pin empty and padded rectangle extents in
+`src/__tests__/fit-map-to-pieces.test.ts` and marker-only padded maps in
+`src/__tests__/objective-markers.test.ts`. Existing focused tests cover the
+remaining Step 1 cases: odd/even signed origins in
+`legacy-map-origin.test.ts`; rim walls and Laur add-ons in
+`fit-map-to-pieces.test.ts`; Void Mats in `void-and-pylons.test.ts`; support
+and conflict replay in `buildup-map-load-order.test.ts` and
+`replay-conflicts.test.ts`; old JSON and share-link round trips in
+`map-roundtrip.test.ts`, `legacy-map-origin.test.ts`, and
+`share-link-contract.test.ts`. The corresponding e2e map-size and SVG/PDF
+export specs remain legacy-behavior checks.
+
+The repeatable browser fixture in `e2e/performance.spec.ts` loads 5,000
+single-hex grass pieces in a contiguous 80-by-80 rectangle, then samples the
+existing Low renderer with lights off and on. Each orbit and pointer phase is
+configured for 2 seconds. It records map-load time to the 5,000-piece store
+snapshot, synchronous paint-action time, frame p50/p95/worst, draw-call
+sources, and renderer resources. Two standalone runs on this machine used headless
+Chromium/SwiftShader on Linux, device-pixel ratio 1, canvas 986-by-656,
+drawing buffer 985-by-656, and reported `WebKit WebGL`. Each table value is
+run 1 / run 2. These are software-rendered measurements, not a
+production-browser or real-device baseline:
+
+| Configuration | Orbit p50; p95/max (ms) | Pointer p50; p95/max (ms) | Frames, orbit/pointer | Typed arrays | Avg draw calls / triangles |
+|---|---:|---:|---:|---:|---:|
+| Low, lights off | 363.9 / 846.7; 4138.9 / 6223.3 | 1017.3 / 1221.8; 1294.4 / 2258.0 | 3/4; 4/5 | 36,495,556 bytes | 4.86 / 5; 1,333,610 / 1,333,612 |
+| Low, lights on | 237.0 / 4520.1; 8328.7 / 11097.5 | 1074.9 / 365.7; 2242.7 / 12056.6 | 3/4; 5/3 | 36,495,696 bytes | 6 / 5.86; 1,333,614 / 1,333,614 |
+
+The 5,000-piece snapshot arrived in 41,615 ms / 82,938 ms; placing one more
+grass tile through the test bridge took 10,178.8 ms / 19,985.8 ms
+synchronously. Only 3-5 frames were sampled per phase, and the two runs varied
+substantially, so these figures are coarse smoke measurements, not performance
+targets. No real-device frame times, drag latency, mobile measurements, or
+stable performance budget were established. A widely separated 5,000-piece
+board was not generated because the current level-zero table is dense and its
+area would dominate the measurement; growth from a smaller rectangle is
+capped at 48 cells per dimension (hexagon fit radius 35), with farther
+outliers dropped. Existing maps larger than those caps remain loadable, as in
+the 80-by-80 benchmark. The cap tests in
+`src/__tests__/map-load-growth-cap.test.ts` also pin behavior for outliers up
+to 100,000 hexes away.

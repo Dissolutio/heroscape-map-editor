@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { buildupJsonFileMap } from '../data/buildupMap'
 import {
   doesPieceFitOnMap,
   fitMapToPieces,
@@ -87,6 +88,28 @@ describe('fitMapToPieces', () => {
     const pieces = [piece('g1', 1, 1)]
 
     expect(fitMapToPieces(map, pieces)).toEqual({ hexMap: map, changed: false })
+  })
+
+  it('preserves empty and padded rectangle extents when loading', () => {
+    const map = {
+      ...rectangleMap(8, 10),
+      originQ: -3,
+      originR: 1,
+    }
+
+    const empty = buildupJsonFileMap([], map)
+    const populated = buildupJsonFileMap([piece('g1', 0, 4)], map)
+
+    expect(empty.hexMap).toEqual(map)
+    expect(empty.boardPieces).toEqual([])
+    expect(mapTableHexes(empty.hexMap).size).toBe(80)
+    expect(populated.hexMap).toEqual(map)
+    expect(populated.boardPieces[0]?.pieceCoords).toEqual({
+      q: 0,
+      r: 4,
+      s: -4,
+    })
+    expect(mapTableHexes(populated.hexMap)).toEqual(mapTableHexes(map))
   })
 
   it.each(['rectangle', 'hexagon'] as const)(
