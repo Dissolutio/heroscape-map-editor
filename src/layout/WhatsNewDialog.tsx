@@ -1,11 +1,12 @@
+import { Button } from '@/components/ui/button'
 import {
-  Button,
   Dialog,
-  DialogActions,
+  DialogBody,
   DialogContent,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
-  Typography,
-} from '@mui/material'
+} from '@/components/ui/dialog'
 import type { ReactNode } from 'react'
 import releaseNotesText from '../../release-notes.md?raw'
 import { parseReleaseNotes, type ReleaseNoteEntry } from '../data/releaseNotes'
@@ -40,39 +41,45 @@ type Props = {
 
 export default function WhatsNewDialog({ open, entries, onClose }: Props) {
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
-      <DialogTitle>What&apos;s new</DialogTitle>
-      <DialogContent dividers>
-        {entries.map((entry, index) => (
-          <section key={`${entry.id}-${index}`}>
-            <Typography component="h2" variant="h6" sx={{ mt: index ? 3 : 0 }}>
-              {entry.id || 'Other updates'}
-            </Typography>
-            {entry.tldr && (
-              <Typography sx={{ mt: 1 }}>
-                {renderInlineMarkdown(entry.tldr)}
-              </Typography>
-            )}
-            {entry.items.map((item, itemIndex) => (
-              <Typography
-                component="p"
-                key={`${item.title}-${itemIndex}`}
-                sx={{ mb: 1, mt: 1 }}
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose()
+      }}
+    >
+      <DialogContent size="md" fullWidth>
+        <DialogHeader>
+          <DialogTitle>What&apos;s new</DialogTitle>
+        </DialogHeader>
+        <DialogBody dividers>
+          {entries.map((entry, index) => (
+            <section key={`${entry.id}-${index}`}>
+              <h2
+                className={`m-0 font-medium text-xl leading-relaxed ${index ? 'mt-6' : ''}`}
               >
-                {item.title && (
-                  <strong>{renderInlineMarkdown(item.title)}: </strong>
-                )}
-                {renderInlineMarkdown(item.body)}
-              </Typography>
-            ))}
-          </section>
-        ))}
+                {entry.id || 'Other updates'}
+              </h2>
+              {entry.tldr && (
+                <p className="mt-2 mb-0">{renderInlineMarkdown(entry.tldr)}</p>
+              )}
+              {entry.items.map((item, itemIndex) => (
+                <p key={`${item.title}-${itemIndex}`} className="my-2">
+                  {item.title && (
+                    <strong>{renderInlineMarkdown(item.title)}: </strong>
+                  )}
+                  {renderInlineMarkdown(item.body)}
+                </p>
+              ))}
+            </section>
+          ))}
+        </DialogBody>
+        <DialogFooter>
+          {/* biome-ignore lint/a11y/noAutofocus: the only action in the dialog */}
+          <Button onClick={onClose} autoFocus>
+            Close
+          </Button>
+        </DialogFooter>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} autoFocus>
-          Close
-        </Button>
-      </DialogActions>
     </Dialog>
   )
 }

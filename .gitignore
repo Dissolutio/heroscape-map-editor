@@ -31,6 +31,7 @@ dist-ssr
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+docs/evidence/
 
 # Rust build artifacts
 src-tauri/target/

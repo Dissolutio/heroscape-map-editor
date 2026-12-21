@@ -1,8 +1,7 @@
 import type { PieceKeyLandRow } from '../pdf-svg-shared/pieceKey'
 
 export type LandTableChunkRow =
-  | { kind: 'header' }
-  | { kind: 'land'; row: PieceKeyLandRow }
+  { kind: 'header' } | { kind: 'land'; row: PieceKeyLandRow }
 
 export const chunkLandRows = (
   rows: PieceKeyLandRow[],

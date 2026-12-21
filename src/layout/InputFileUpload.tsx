@@ -1,19 +1,5 @@
-import { styled } from '@mui/material/styles'
-import Button from '@mui/material/Button'
-import { MdCloudUpload } from 'react-icons/md'
 import type React from 'react'
-
-const VisuallyHiddenInput = styled('input')({
-  clip: 'rect(0 0 0 0)',
-  clipPath: 'inset(50%)',
-  height: 1,
-  overflow: 'hidden',
-  position: 'absolute',
-  bottom: 0,
-  left: 0,
-  whiteSpace: 'nowrap',
-  width: 1,
-})
+import { Button } from '@/components/ui/button'
 
 type Props = {
   mainText: string
@@ -21,6 +7,7 @@ type Props = {
   startIcon: React.ReactNode
 }
 
+/** A button that opens the file picker (a label wrapping a hidden input). */
 export default function InputFileUpload({
   mainText,
   onChange,
@@ -28,19 +15,20 @@ export default function InputFileUpload({
 }: Props) {
   return (
     <Button
-      component="label"
-      // biome-ignore lint/a11y/useSemanticElements: <mui example, must be right>
-      role="button"
-      variant="contained"
+      // biome-ignore lint/a11y/noLabelWithoutControl: the hidden file input is inside
+      render={<label />}
+      nativeButton={false}
+      variant="default"
       tabIndex={-1}
-      startIcon={startIcon}
     >
+      {startIcon}
       {mainText}
-      <VisuallyHiddenInput
+      <input
         type="file"
         accept=".png,.jpg,image"
         onChange={onChange}
         multiple
+        className="sr-only"
       />
     </Button>
   )

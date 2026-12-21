@@ -1,6 +1,4 @@
-import ToggleButton from '@mui/material/ToggleButton'
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
-import type { MouseEvent } from 'react'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
   getPieceVariantForPenMode,
   isObstacleVariantFamily,
@@ -29,7 +27,7 @@ export default function PieceSizeSelect() {
       )?.[0]
     : undefined
   const familyHotkey = familyAction ? hotkeyLookup[familyAction] : undefined
-  const handleChange = (_event: MouseEvent<HTMLElement>, value: string) => {
+  const handleChange = (value: string) => {
     togglePieceSize(Number.parseInt(value))
   }
   const isSizes = flatPieceSizes?.length > 0
@@ -41,15 +39,12 @@ export default function PieceSizeSelect() {
         border: '1px solid var(--transparent-border)',
       }}
     >
-      <ToggleButtonGroup
+      <ToggleGroup
         disabled={!isSizes}
         value={`${pieceSize}`}
-        onChange={handleChange}
-        exclusive
+        onValueChange={handleChange}
         aria-label="piece select for current pen mode"
-        sx={{
-          alignItems: 'center',
-        }}
+        className="flex-wrap items-center gap-1 border-0"
       >
         <span>Piece size:</span>
         {familyHotkey && <HotkeyText text={familyHotkey} />}
@@ -68,21 +63,26 @@ export default function PieceSizeSelect() {
                 : `${s}-hex sized piece`
 
               return (
-                <ToggleButton
+                <ToggleGroupItem
                   key={s}
+                  className="min-w-10 rounded-md border"
                   value={`${s}`}
                   aria-label={`${s}, ${label}`}
                   title={`${label} [hotkey ${key || 'none'}]`}
                 >
                   {variant ? `${s}. ${label}` : s}
                   <HotkeyText text={hotkeyText} />
-                </ToggleButton>
+                </ToggleGroupItem>
               )
             })
           ) : (
-            <ToggleButton value={`${0}`} disabled>
+            <ToggleGroupItem
+              value={`${0}`}
+              disabled
+              className="min-w-10 rounded-md border"
+            >
               -
-            </ToggleButton>
+            </ToggleGroupItem>
           )}
           {cyclesVariants && (
             <span>
@@ -91,7 +91,7 @@ export default function PieceSizeSelect() {
             </span>
           )}
         </span>
-      </ToggleButtonGroup>
+      </ToggleGroup>
     </div>
   )
 }

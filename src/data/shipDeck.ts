@@ -12,7 +12,7 @@ import { genBoardHexID } from '../utils/map-utils'
 import { SHIP_NOTCH_OFFSETS } from './tileTemplates'
 
 /*
- Ship decks (John, 2026-11-12). Both ships have 2 hexes of decking at level 7
+ Ship decks. Both ships have 2 hexes of decking at level 7
  (level 1 is the ship's own level): the ship's two notch hexes, CUBE_NE of the
  origin and CUBE_EAST of that one, rotated with the piece. Land attaches there,
  so a land tile whose bottom is on a deck is supported by the ship.
@@ -64,6 +64,28 @@ export function getShipDeckHexIDs(boardPieces: BoardPieces): Set<string> {
     ids.add(genBoardHexID(aft))
   }
   return ids
+}
+
+/**
+ * Deck hex ID to the UIDs of the ships whose deck is there, over all ships,
+ * in board order. Lets support checks ask whether the ship holding a deck is
+ * itself supported.
+ */
+export type ShipDeckIndex = Map<string, string[]>
+
+export function buildShipDeckIndex(boardPieces: BoardPieces): ShipDeckIndex {
+  const index: ShipDeckIndex = new Map()
+  for (const bp of boardPieces) {
+    if (!isShipPieceID(bp.inventoryID)) continue
+    const { forward, aft } = getShipDeckHexes(bp)
+    for (const deckHex of [forward, aft]) {
+      const id = genBoardHexID(deckHex)
+      const ships = index.get(id)
+      if (ships) ships.push(bp.uid)
+      else index.set(id, [bp.uid])
+    }
+  }
+  return index
 }
 
 /**

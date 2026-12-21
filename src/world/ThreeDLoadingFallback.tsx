@@ -1,4 +1,4 @@
-import { Box, Button, Stack, Typography } from '@mui/material'
+import { Button } from '@/components/ui/button'
 import * as Sentry from '@sentry/react'
 import { useEffect, useState } from 'react'
 import useBoundStore from '../store/store'
@@ -38,30 +38,22 @@ export default function ThreeDLoadingFallback() {
   if (!isTimedOut) return <div>Loading page...</div>
 
   return (
-    <Box
+    <div
       data-testid="3d-load-timeout"
       role="alert"
-      sx={{
-        alignItems: 'center',
-        bgcolor: 'background.default',
-        color: 'text.primary',
-        display: 'flex',
-        height: '100%',
-        justifyContent: 'center',
-        p: 3,
-      }}
+      className="flex h-full items-center justify-center bg-background p-6 text-foreground"
     >
-      <Stack alignItems="center" maxWidth={560} spacing={2} textAlign="center">
-        <Typography>
+      <div className="flex max-w-[560px] flex-col items-center gap-4 text-center">
+        <p className="m-0">
           3D couldn't start on this computer. 2D and PDF still work.
-        </Typography>
+        </p>
         <Button
-          variant="contained"
+          variant="default"
           onClick={() => useBoundStore.getState().toggleIs2DOpen(true)}
         >
           Switch to 2D view
         </Button>
-      </Stack>
-    </Box>
+      </div>
+    </div>
   )
 }

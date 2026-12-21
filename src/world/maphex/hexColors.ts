@@ -122,7 +122,7 @@ export const hexTerrainColor = {
   [HexTerrain.laurWall]: '#999999',
   laurModelColor2: '#909090',
   // Void and Pylons (VC), 3D only until its 2D symbols land
-  [HexTerrain.voidPylon]: '#3E3E3E', // pylon body, dark gray (John, 2026-11-25)
+  [HexTerrain.voidPylon]: '#3E3E3E', // pylon body, dark gray
   [HexTerrain.deflectorShield]: '#6fd3ff', // translucent energy shield
   [HexTerrain.voidMat]: '#17131f', // mat edge color while its texture loads
   [HexTerrain.swampWater]: '#7a6c35',
@@ -279,7 +279,7 @@ export const svgColors: Dictionary<string> = {
   outline1: '#E50101', // renegade-hexoscape
   outline2: '#E67421', // renegade-hexoscape
   outline3: outline3Color, // renegade-hexoscape
-  // same as the 3-space land border (John, 2026-11-09)
+  // same as the 3-space land border
   toxicOutcropBorder: outline3Color,
   outline7: '#B02E94', // renegade-hexoscape
   outline24: '#BDBDBD', // renegade-hexoscape
@@ -372,7 +372,7 @@ export const svgSubLevelColors: Dictionary<string> = {
   outline1: '#F4C5C5',
   outline2: '#F3DCCB',
   outline3: subLevelOutline3Color,
-  // same as the 3-space land border (John, 2026-11-09)
+  // same as the 3-space land border
   toxicOutcropBorder: subLevelOutline3Color,
   outline7: '#F0C7E7',
   outline24: '#DEDEDE',

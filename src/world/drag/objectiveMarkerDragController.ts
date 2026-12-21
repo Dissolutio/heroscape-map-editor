@@ -112,6 +112,8 @@ export function reportObjectiveMarkerDragTarget(
     boardHexes: state.boardHexes,
     mapHexIDs: cachedMapHexIDs,
     markers: state.hexMap.objectiveMarkers ?? [],
+    boardPieces: state.boardPieces,
+    followLand: state.isOverlayPiecesFollowLand,
   })
   const previous = press.target
   if (
@@ -189,7 +191,8 @@ function onWindowPointerUpCapture(event: PointerEvent) {
     if (
       useBoundStore.getState().isShowObjectiveMarkers &&
       isCanvasEvent(event) &&
-      current.target?.placement.status === 'ok'
+      current.target &&
+      current.target.placement.status !== 'blocked'
     ) {
       useBoundStore
         .getState()

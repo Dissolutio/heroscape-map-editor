@@ -1,4 +1,3 @@
-import { Box } from '@mui/material'
 import type { CameraControls } from '@react-three/drei'
 import React, { Suspense, useEffect, useRef, useState } from 'react'
 import type { Group, Object3DEventMap } from 'three'
@@ -28,13 +27,17 @@ import CropMapPortraitDialog from './CropMapPortraitDialog'
 import EditMapFormDialog from './EditMapFormDialog'
 import { HeaderNav } from './HeaderNav'
 import LoadMapFromUrlDialog from './LoadMapFromUrlDialog'
-import PiecesGridDialog from './PiecesGridDialog'
+import { LoadFileHiddenInputs } from './LoadFileHiddenInputs'
+import { DIALOGS } from './dialogNames'
 import WhatsNewDialog, { releaseNoteEntries } from './WhatsNewDialog'
 import { useMuiMediaQuery } from './useMuiMediaQuery'
 // 1. Define your lazy-loaded components
 const ReactPdfRoot = lazyWithRetry(() => import('../pdf-map/ReactPdfRoot'))
 const SvgMapDisplay = lazyWithRetry(() => import('../svg-map/SvgMapDisplay'))
 const World = lazyWithRetry(() => import('../world/World'))
+// The pieces grid is only needed when its dialog is open; loading it lazily
+// keeps its table code out of the startup bundle.
+const PiecesGridDialog = lazyWithRetry(() => import('./PiecesGridDialog'))
 import { useApplyHotkeys } from '../controls/useApplyHotkeys'
 import { useHotkeyConfig } from '../controls/useHotkeyConfig'
 
@@ -53,6 +56,15 @@ export default function HomePage() {
   const controlsContainerRef = React.useRef(null)
   const maxLevel = getBoardPiecesMaxLevel(boardPieces, boardHexes)
   const isAppReady = useAppReady()
+  const isPiecesGridOpen = useBoundStore(
+    (s) => s.currentDialog === DIALOGS.viewPiecesGrid,
+  )
+  // Load the grid on first open, then keep it mounted so its search and
+  // filters survive closing it (for example after "Zoom To").
+  const [hasOpenedPiecesGrid, setHasOpenedPiecesGrid] = useState(false)
+  useEffect(() => {
+    if (isPiecesGridOpen) setHasOpenedPiecesGrid(true)
+  }, [isPiecesGridOpen])
   const { isCheckingUpdate, isUpdatePromptOpen } = useAppUpdater()
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false)
   const [whatsNewEntries, setWhatsNewEntries] = useState<ReleaseNoteEntry[]>([])
@@ -155,8 +167,13 @@ export default function HomePage() {
       <EditPieceInventoryDialog />
       <ViewMapInventoryDialog />
       <SetsToBuildMapDialog />
-      <PiecesGridDialog cameraControlsRef={cameraControlsRef} />
+      {hasOpenedPiecesGrid && (
+        <Suspense fallback={null}>
+          <PiecesGridDialog cameraControlsRef={cameraControlsRef} />
+        </Suspense>
+      )}
       <LoadMapFromUrlDialog />
+      <LoadFileHiddenInputs />
       <div
         style={{
           display: 'flex',
@@ -168,7 +185,7 @@ export default function HomePage() {
         }}
       >
         <HeaderNav onOpenWhatsNew={openLatestWhatsNew} />
-        <Box
+        <div
           style={{
             display: 'flex',
             flex: 1,
@@ -179,8 +196,8 @@ export default function HomePage() {
             overflow: 'auto',
           }}
         >
-          <Box
-            sx={{
+          <div
+            style={{
               flex: 1,
               position: 'relative',
               flexGrow: 1,
@@ -207,7 +224,7 @@ export default function HomePage() {
                 />
               </Suspense>
             )}
-          </Box>
+          </div>
           <ControlsWidthContextProvider containerRef={controlsContainerRef}>
             <div
               style={{
@@ -230,7 +247,7 @@ export default function HomePage() {
               />
             </div>
           </ControlsWidthContextProvider>
-        </Box>
+        </div>
       </div>
     </>
   )

@@ -1,4 +1,3 @@
-import { Container, List } from '@mui/material'
 import { FcTodoList } from 'react-icons/fc'
 import { MdGridView } from 'react-icons/md'
 import { DIALOGS } from '../layout/dialogNames'
@@ -23,8 +22,8 @@ export const BuildControlsTab = () => {
     (state) => state.toggleCurrentDialog,
   )
   return (
-    <Container sx={{ padding: 1 }}>
-      <List>
+    <div className="mx-auto w-full p-2">
+      <div className="py-2">
         <ControlTabsListItemButton
           title={'View information about the pieces used in current map'}
           primary={'View Map Inventory'}
@@ -48,7 +47,7 @@ export const BuildControlsTab = () => {
           }
           icon={<MdGridView />}
         />
-      </List>
+      </div>
       <div
         style={{
           display: 'flex',
@@ -81,6 +80,6 @@ export const BuildControlsTab = () => {
       <ViewingLevelInput />
 
       {/* <LocalStorageList /> */}
-    </Container>
+    </div>
   )
 }

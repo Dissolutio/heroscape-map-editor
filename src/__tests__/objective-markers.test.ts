@@ -22,6 +22,7 @@ import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacem
 import {
   type ObjectiveMarker,
   getEffectiveObjectiveMarkerNumber,
+  getObjectiveMarkerDraftContent,
   getNextObjectiveMarkerNumber,
   getObjectiveMarkerContentError,
   getObjectiveMarkerFootprint,
@@ -34,7 +35,7 @@ import { canShrinkMapWithoutDroppingPieces, resizeMap } from '../data/resizeMap'
 import { loadMapFromLocalStorage } from '../local-storage/get-local-item'
 import { LS_KEYS } from '../local-storage/keys'
 import { createLocalMapAutosaveStorage } from '../local-storage/mapAutosave'
-import type { HexMap } from '../types'
+import { HexTerrain, Pieces, type BoardPiece, type HexMap } from '../types'
 import { genBoardHexID } from '../utils/map-utils'
 import { makeTable } from './helpers/board'
 
@@ -214,6 +215,28 @@ describe('objective marker data', () => {
         42,
       ),
     ).toBe(42)
+  })
+
+  it('previews the picked number even when that number is already on the map', () => {
+    const draft = {
+      size: 1 as const,
+      style: 'black' as const,
+      content: { kind: 'number' as const, value: 1 },
+      name: undefined,
+      pinNumber: false,
+      pickedNumberOnce: true,
+    }
+    const markers = [
+      marker('picked-one', 0),
+      marker('existing-two', 1, 0, {
+        content: { kind: 'number', value: 2 },
+      }),
+    ]
+
+    expect(getObjectiveMarkerDraftContent(markers, draft)).toEqual({
+      kind: 'number',
+      value: 1,
+    })
   })
 
   it('trims and caps optional marker names', () => {
@@ -402,9 +425,9 @@ describe('objective marker data', () => {
     )
   })
 
-  it('requires in-bounds cap support and rejects overlaps for the full footprint', () => {
+  it('allows the table and requires surface support across the footprint', () => {
     const board = makeTable(5)
-    const anchor = { ...board.center, altitude: 0 }
+    const anchor = { ...board.center, altitude: 1 }
     const target = marker('', anchor.q, anchor.r, { anchor })
     const footprint = getObjectiveMarkerFootprint(target)
     const mapHexIDs = new Set(
@@ -412,14 +435,36 @@ describe('objective marker data', () => {
         genBoardHexID({ ...hex, altitude: 0 }),
       ),
     )
+    const supportedHexes = Object.values(board.boardHexes).map((hex) => {
+      const surface = {
+        ...hex,
+        altitude: 1,
+        terrain: HexTerrain.grass,
+        inventoryID: Pieces.grass1,
+        boardPieceUID: 'floor',
+        isCap: true,
+      }
+      surface.id = genBoardHexID(surface)
+      return [surface.id, surface] as const
+    })
     const valid = {
       marker: target,
-      boardHexes: board.boardHexes,
+      boardHexes: {
+        ...board.boardHexes,
+        ...Object.fromEntries(supportedHexes),
+      },
       mapHexIDs,
       markers: [],
     }
 
     expect(getObjectiveMarkerPlacementStatus(valid).status).toBe('ok')
+    expect(
+      getObjectiveMarkerPlacementStatus({
+        ...valid,
+        marker: { ...target, anchor: { ...anchor, altitude: 0 } },
+        boardHexes: board.boardHexes,
+      }),
+    ).toMatchObject({ status: 'ok' })
 
     const twoHex = { ...target, size: 2 as const }
     const secondHex = getObjectiveMarkerFootprint(twoHex)[1]
@@ -457,7 +502,7 @@ describe('objective marker data', () => {
           marker('other', secondHex.q, secondHex.r, { anchor: secondHex }),
         ],
       }),
-    ).toMatchObject({ status: 'blocked', reason: 'overlap' })
+    ).toMatchObject({ status: 'conflict' })
   })
 
   it('uses six integer rotation steps for the objective marker pen', () => {
@@ -727,7 +772,24 @@ describe('objective marker store actions', () => {
     ;({ default: store } = await import('../store/store'))
     const temporal = store.temporal.getState()
     temporal.pause()
-    store.getState().loadMap(buildupJsonFileMap([], hexMap), {
+    const storeHexMap = {
+      ...hexMap,
+      width: 7,
+      length: 7,
+      originQ: -3,
+      originR: -3,
+    }
+    const emptyMap = buildupJsonFileMap([], storeHexMap)
+    const floorPieces: BoardPiece[] = Object.values(emptyMap.boardHexes)
+      .filter((hex) => hex.altitude === 0)
+      .map((hex, index) => ({
+        uid: `floor-${index}`,
+        inventoryID: Pieces.grass1,
+        pieceCoords: { q: hex.q, r: hex.r, s: hex.s },
+        altitude: 0,
+        rotation: 0,
+      }))
+    store.getState().loadMap(buildupJsonFileMap(floorPieces, storeHexMap), {
       holdAutosave: true,
     })
     temporal.clear()
@@ -773,15 +835,15 @@ describe('objective marker store actions', () => {
     ).toEqual({ kind: 'number', value: 7 })
     store.getState().moveObjectiveMarker(uid, {
       q: 2,
-      r: 2,
-      s: -4,
+      r: 0,
+      s: -2,
       altitude: 1,
     })
     vi.advanceTimersByTime(750)
     expect(
       loadMapFromLocalStorage(LS_KEYS.lastMap)?.hexMap.objectiveMarkers?.[0]
         ?.anchor,
-    ).toEqual({ q: 2, r: 2, s: -4, altitude: 1 })
+    ).toEqual({ q: 2, r: 0, s: -2, altitude: 1 })
     store.getState().updateObjectiveMarker(uid, { rotation: 2 })
     vi.advanceTimersByTime(750)
     expect(
@@ -902,22 +964,30 @@ describe('objective marker store actions', () => {
     expect(store.getState().selectedObjectiveMarkerUID).toBe(textUID)
   })
 
-  it('refuses additions and moves that overlap another marker', () => {
+  it('allows overlapping markers and marks each one conflicted', () => {
     const addMarker = store.getState().addObjectiveMarker
     const firstUID = addMarker(marker('', 0, 0, { size: 2 }))
     if (!firstUID) throw new Error('Expected the first marker to be added')
     const secondUID = addMarker(marker('', 2, 0))
     if (!secondUID) throw new Error('Expected the second marker to be added')
-    const before = store.getState().hexMap.objectiveMarkers
+    const overlappingUID = addMarker(marker('', 1, 0))
+    if (!overlappingUID) throw new Error('Expected the overlap to be added')
 
-    expect(addMarker(marker('', 1, 0))).toBeUndefined()
+    expect(store.getState().conflictedPieceUIDs).toContain(firstUID)
+    expect(store.getState().conflictedPieceUIDs).toContain(overlappingUID)
     store.getState().moveObjectiveMarker(secondUID, {
       q: 1,
       r: 0,
       s: -1,
       altitude: 1,
     })
-    expect(store.getState().hexMap.objectiveMarkers).toEqual(before)
+    expect(
+      store
+        .getState()
+        .hexMap.objectiveMarkers?.find((item) => item.uid === secondUID)
+        ?.anchor,
+    ).toEqual({ q: 1, r: 0, s: -1, altitude: 1 })
+    expect(store.getState().conflictedPieceUIDs).toContain(secondUID)
   })
 
   it('preserves untouched marker references during edit undo and redo', () => {

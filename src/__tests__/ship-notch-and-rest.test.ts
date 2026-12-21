@@ -1,5 +1,5 @@
 /**
- * SHIP NOTCH HEXES, SHIP WALL HEIGHT, SHIP BOW REST (John, 2026-11-12)
+ * SHIP NOTCH HEXES, SHIP WALL HEIGHT, SHIP BOW REST
  *
  * Levels count from the ship's own level as level 1. Both ships interlock with
  * two "notch" hexes: CUBE_NE of the origin and CUBE_EAST of that one (at

@@ -34,8 +34,7 @@ type PieceAttachmentDeclaration = {
 }
 
 type PieceTopologyDeclaration =
-  | PortProviderDeclaration
-  | PieceAttachmentDeclaration
+  PortProviderDeclaration | PieceAttachmentDeclaration
 
 export const pieceTopologyDeclarations = {
   [Pieces.laurWallSquarePillar]: {
@@ -163,6 +162,14 @@ export const pieceTopologyDeclarations = {
  *   against an edges-and-nodes piece it fills only its footprint: hex cells,
  *   and the edges and nodes its model reaches (the ships' hulls).
  *
+ * - `blocked-hexes`: the piece hangs on land beside it and blocks land in
+ *   whole hexes, each over its own levels (see BlockedLevels). It is land
+ *   only: anything else follows the other rules, as if the piece were not
+ *   declared. Two `blocked-hexes` pieces conflict only where `stackRise` says
+ *   so. Against one of these, a fluid tile fills only the lower half of its
+ *   level, as it does physically. This is in addition to any hexes the piece
+ *   writes into boardHexes (the ladder), which keep the default rules.
+ *
  * For a static footprint, derive its table (scripts/derive-cell-footprints.mjs
  * writes pieceFootprints.ts) and add one entry here. Port pieces derive their
  * cells from portPieces.ts or laurAddonFootprints.ts instead.
@@ -179,6 +186,53 @@ export type PieceCellDeclaration =
     }
   | { fills: 'footprint'; footprint: CellFootprint }
   | { fills: 'laur-addon' }
+  | {
+      fills: 'blocked-hexes'
+      footprint: BlockedHexFootprint
+      /**
+       * Hexes that seat the piece half a level lower when they are fluid. It
+       * then interlocks with land level with that fluid (see overHeldLand).
+       */
+      seatsHalfLevelOnFluid?: readonly HexCellId[]
+      /**
+       * Two of this piece conflict when they block the same cell, except when
+       * they plug together: same hex and rotation, one saved exactly this many
+       * levels above the other. Without it, two of them never conflict here.
+       */
+      stackRise?: number
+      /** Reaching below the table is a conflict for this piece. */
+      stopsAtTable?: true
+      /**
+       * The piece also owns its hex like an undeclared obstacle (a palm or
+       * brush): the blocked cells only add to the land it blocks. Its other
+       * conflicts (obstacles, glyphs, start zones, walls) follow the default
+       * rules, which an attached piece skips.
+       */
+      ownsHex?: true
+    }
+
+/**
+ * The levels a `blocked-hexes` piece blocks in one hex, `from`..`to`
+ * inclusive. Level 1 is the piece's own first level, as in ObstructionEntry;
+ * 0 and below are the levels under it. `fluidFits`: the piece's bottom is half
+ * a level up, so a fluid tile fits at level `from` but a solid one does not.
+ */
+export type BlockedLevels = {
+  from: number
+  to: number
+  fluidFits?: true
+  /**
+   * The hex holds the land the piece interlocks with, just below `from`. When
+   * the piece is seated on fluid (`seatsHalfLevelOnFluid`) that land is level
+   * with the fluid, so the range starts a whole level lower, not half.
+   */
+  overHeldLand?: true
+}
+
+/** Blocked hexes at rotation 0, relative to the piece's saved coordinates. */
+export type BlockedHexFootprint = Readonly<
+  Partial<Record<HexCellId, BlockedLevels>>
+>
 
 const ORIGIN = { q: 0, r: 0, s: 0 }
 
@@ -234,19 +288,88 @@ function longAddonFootprint(pieceID: string): CellFootprint {
   ])
 }
 
-const isGlyphTerrain = (terrain: string) =>
-  terrain === HexTerrain.glyphPower || terrain === HexTerrain.glyphTreasure
+/**
+ * The attached pieces' blocked hexes (owner's template maps, 2026-12-16; see
+ * src/__tests__/fixtures/physical-templates). O is the saved hex, at
+ * rotation 0, where the piece faces east.
+ */
+const ladderBlocks: BlockedHexFootprint = {
+  // Level 3 is the top connectors, where the next ladder plugs in.
+  'hex:0,0,0': { from: 1, to: 3 },
+}
+const ropeLadderBlocks: BlockedHexFootprint = {
+  // The hook, on top of the land it holds (level 1).
+  'hex:0,0,0': { from: 2, to: 2 },
+  // The ladder, hanging 5 levels below that land's level.
+  'hex:1,0,-1': { from: -4, to: 2, fluidFits: true },
+}
+const battlementBlocks: BlockedHexFootprint = {
+  // No fluid fits under it.
+  'hex:0,0,0': { from: 1, to: 6 },
+  // Over the land it holds (level 1).
+  'hex:1,0,-1': { from: 2, to: 6 },
+}
+/**
+ * Road wall: 4 footprint hexes and one past each end (f), and the 5 land
+ * hexes it interlocks with (i), which it blocks from one level up. Seated on
+ * fluid at its saved altitude `a`, it blocks f at levels a to a + 4, except
+ * fluid at a, and i at levels a + 1 to a + 4, above land at level a.
+ *
+ *    f   O   f   f   f   f
+ *      i   i   i   i   i
+ */
+const roadWallBlocks: BlockedHexFootprint = {
+  ...Object.fromEntries(
+    [-1, 0, 1, 2, 3, 4].map((q) => [
+      hexCellId({ q, r: 0, s: -q }),
+      { from: 1, to: 4 } as const,
+    ]),
+  ),
+  ...Object.fromEntries(
+    [-1, 0, 1, 2, 3].map((q) => [
+      hexCellId({ q, r: 1, s: -q - 1 }),
+      { from: 2, to: 4, overHeldLand: true } as const,
+    ]),
+  ),
+}
+
+/**
+ * The Laur jungle's physical size (owner's templates, 2026-12-17): `levels`
+ * is how many levels tall the piece is, `fronds` the levels (counted from the
+ * piece's own first level, 1) at which the fronds reach over all six
+ * neighboring hexes. These are separate from the piece's name, which is its
+ * in-game height; the hexes it writes into boardHexes are unchanged.
+ */
+function jungleBlocks(levels: number, fronds?: number): BlockedHexFootprint {
+  return {
+    'hex:0,0,0': { from: 1, to: levels },
+    ...(fronds === undefined
+      ? {}
+      : Object.fromEntries(
+          Object.values(HEX_DIRECTIONS).map((direction) => [
+            hexCellId(direction),
+            { from: fronds, to: levels },
+          ]),
+        )),
+  }
+}
+const laurPalm13Blocks = jungleBlocks(15, 12)
+const laurPalm14Blocks = jungleBlocks(16, 13)
+const laurBrushBlocks = jungleBlocks(7)
 
 export const pieceCellDeclarations: Readonly<
   Record<string, PieceCellDeclaration>
 > = {
-  [Pieces.cannon]: { fills: 'hex-center' },
-  // Glyphs (Power, Treasure and the named tokens): a flat disc in the center.
   ...Object.fromEntries(
     Object.values(piecesSoFar)
-      .filter((piece) => isGlyphTerrain(piece.terrain))
-      .map((piece) => [piece.id, { fills: 'hex-center' } as const]),
+      .filter(
+        (piece) =>
+          piece.terrain === HexTerrain.glyphPower ||
+          piece.terrain === HexTerrain.glyphTreasure,
+      )
+      .map(({ id }) => [id, { fills: 'hex-center' as const }]),
   ),
+  [Pieces.cannon]: { fills: 'hex-center' },
   [Pieces.fortifiedWall]: {
     fills: 'edges-and-nodes',
     footprint: pieceFootprints[Pieces.fortifiedWall],
@@ -290,6 +413,49 @@ export const pieceCellDeclarations: Readonly<
     fills: 'edges-and-nodes',
     footprint: longAddonFootprint(Pieces.deflectorShield),
     rotationOffset: 0.5,
+  },
+  [Pieces.ladder]: {
+    fills: 'blocked-hexes',
+    footprint: ladderBlocks,
+    stackRise: 2,
+  },
+  [Pieces.ropeLadder]: {
+    fills: 'blocked-hexes',
+    footprint: ropeLadderBlocks,
+    stopsAtTable: true,
+  },
+  [Pieces.battlement]: { fills: 'blocked-hexes', footprint: battlementBlocks },
+  [Pieces.laurPalm13]: {
+    fills: 'blocked-hexes',
+    footprint: laurPalm13Blocks,
+    ownsHex: true,
+  },
+  [Pieces.laurPalm14]: {
+    fills: 'blocked-hexes',
+    footprint: laurPalm14Blocks,
+    ownsHex: true,
+  },
+  [Pieces.laurPalm15]: {
+    fills: 'blocked-hexes',
+    footprint: laurPalm14Blocks,
+    ownsHex: true,
+  },
+  [Pieces.laurBrush10]: {
+    fills: 'blocked-hexes',
+    footprint: laurBrushBlocks,
+    ownsHex: true,
+  },
+  [Pieces.swampBrush10]: {
+    fills: 'blocked-hexes',
+    footprint: laurBrushBlocks,
+    ownsHex: true,
+  },
+  [Pieces.roadWall]: {
+    fills: 'blocked-hexes',
+    footprint: roadWallBlocks,
+    seatsHalfLevelOnFluid: [0, 1, 2, 3].map((q) =>
+      hexCellId({ q, r: 0, s: -q }),
+    ),
   },
 }
 

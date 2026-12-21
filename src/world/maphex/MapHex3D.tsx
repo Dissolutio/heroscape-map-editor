@@ -3,7 +3,7 @@ import { Suspense } from 'react'
 import { Vector3 } from 'three'
 import useBoundStore from '../../store/store'
 import { type BoardHex, HexTerrain, Pieces } from '../../types'
-import { isFluidTerrainHex, isSolidTerrainHex } from '../../utils/board-utils'
+import { isFluidTerrainHex } from '../../utils/board-utils'
 import {
   HEXGRID_HEXCAP_FLUID_HEIGHT,
   HEXGRID_HEXCAP_FLUID_SCALE,
@@ -20,6 +20,7 @@ import ObstacleBase from '../models/ObstacleBase'
 import HeightRing, { TopOutlineInterlockHex } from './HeightRing'
 import { HexCapHeightTextDisplay } from './HexCapHeightTextDisplay'
 import { hexTerrainColor } from './hexColors'
+import { shouldShowHeightRing } from './heightRing'
 
 export const MapHex3D = ({
   boardHex,
@@ -38,11 +39,13 @@ export const MapHex3D = ({
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const { x, y, z, yBase, yBaseCap } = getBoardHex3DCoords(boardHex)
-
-  const isShowEmptyHexes =
-    !isTakingPicture && boardHex.terrain === HexTerrain.empty
-  const isHeightRingedHex =
-    (isSolidTerrainHex(boardHex.terrain) && !boardHex.isCap) || isShowEmptyHexes
+  const isLowGraphicsTier = useBoundStore((s) => s.graphicsTier === 'low')
+  const isHeightRingedHex = shouldShowHeightRing(
+    boardHex,
+    viewingLevel,
+    isLowGraphicsTier,
+    isTakingPicture,
+  )
   const isTopOutlinedInterlockHex =
     isTopOutlinedInterlockHexes && !isTakingPicture
 

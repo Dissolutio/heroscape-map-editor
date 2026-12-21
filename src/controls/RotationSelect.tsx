@@ -1,6 +1,4 @@
-import ToggleButton from '@mui/material/ToggleButton'
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
-import type React from 'react'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useEffect } from 'react'
 import {
   MdOutlineEast,
@@ -28,10 +26,7 @@ export default function RotationSelect() {
   const previousRotationHotkey =
     hotkeyLookup.cyclePrevPieceRotation?.toUpperCase()
   const nextRotationHotkey = hotkeyLookup.cycleNextPieceRotation?.toUpperCase()
-  const handleChange = (
-    _event: React.MouseEvent<HTMLElement>,
-    value: number | string | null,
-  ) => {
+  const handleChange = (value: number | string | null) => {
     if (value === null || value === undefined || value === '') {
       return
     }
@@ -79,19 +74,19 @@ export default function RotationSelect() {
           {`${(hotkeyLookup.cycleNextPieceRotation)?.toUpperCase()}`}
         </span>
       </div>
-      <ToggleButtonGroup
+      <ToggleGroup
         value={`${penModeRotation}`}
-        onChange={handleChange}
-        exclusive
-        size="small"
+        onValueChange={handleChange}
+        size="sm"
         aria-label="piece rotation for current pen mode"
+        className="flex-wrap"
       >
         {possibleRotations.map((r) => (
-          <ToggleButton
+          <ToggleGroupItem
             key={r}
             value={`${r}`}
             aria-label={`${r}-times rotated 60 degrees`}
-            style={{ display: 'flex', flexDirection: 'column' }}
+            className="flex-col gap-0 px-2"
           >
             {r === 0 ? (
               <>
@@ -155,9 +150,9 @@ export default function RotationSelect() {
                 <span>5.5</span>
               </>
             )}
-          </ToggleButton>
+          </ToggleGroupItem>
         ))}
-      </ToggleButtonGroup>
+      </ToggleGroup>
     </div>
   )
 }

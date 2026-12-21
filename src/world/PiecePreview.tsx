@@ -8,6 +8,8 @@ import {
 import { piecesSoFar } from '../data/pieces'
 import { isPortAddonPieceID } from '../data/portPieces'
 import { getPlacementPreviewState } from '../data/placementPreview'
+import { isPieceSeatedOnFluid } from '../data/hexGrid/pieceCells'
+import type { ResolvedPlacement } from '../data/placement'
 import { getSeatedObstacleDefinition } from '../data/seatedObstacles'
 import { getSmartPlacementAltitude } from '../data/smartPlacement'
 import { isE2E } from '../e2e/isE2E'
@@ -34,6 +36,7 @@ import {
   getRoadWallClickedHexCoords,
 } from '../utils/map-utils'
 import { LandPieceGhost } from './LandPieceGhost'
+import { getLandPieceGhostSupport } from './landPieceGhostSupport'
 import { LaurAddonPreview } from './LaurAddonPreview'
 import { PlacementFootprint } from './PlacementFootprint'
 import { BattlementPreview } from './models/Battlement'
@@ -61,6 +64,7 @@ import { Ruins2Preview } from './models/Ruins2'
 import { Ruins3Preview } from './models/Ruins3'
 import { ShipBow } from './models/ShipBow'
 import { getShipBowRestOffset } from '../data/shipBowRest'
+import { getRoadWallHeightOffset } from './roadWallHeight'
 import { ShipWall } from './models/ShipWall'
 import Shroudshroom7 from './models/Shroudshroom7'
 import Shroudshroom10 from './models/Shroudshroom10'
@@ -73,16 +77,10 @@ import {
   VoidMatFallback,
   VoidPylonPreview,
 } from './models/VoidAndPylons'
-import {
-  LaurBrushPreview,
-  SwampBrushPreview,
-  TicallaBrushPreview,
-} from './models/TicallaBrush'
-import { LaurPalmPreview, TicallaPalmPreview } from './models/TicallaPalm'
+import SuperfrogJungle from './models/SuperfrogJungle'
 import {
   getLadderBattlementOptions,
   getObstaclRotation,
-  getOptionsForPalmHeight,
   getOptionsForTreeHeight,
   getRoadWallOptions,
   getRuinsOptions,
@@ -99,6 +97,9 @@ export default function PiecePreview() {
   const penModeSize = useBoundStore((s) => s.pieceSize)
   const penModeRotation = useBoundStore((s) => s.penModeRotation)
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
+  const isOverlayPiecesFollowLand = useBoundStore(
+    (s) => s.isOverlayPiecesFollowLand,
+  )
   const dragPreview = useBoundStore((s) => s.dragPreview)
   const pieceKey = getPieceIDForPenMode(penMode, penModeSize)
   const piece = piecesSoFar[pieceKey]
@@ -128,6 +129,7 @@ export default function PiecePreview() {
       penModeRotation,
       { boardHexes, boardPieces, setsUsed },
       hoveredAddon ? undefined : hoveredWorldPoint,
+      isOverlayPiecesFollowLand,
     )
   }, [
     boardHexes,
@@ -137,6 +139,7 @@ export default function PiecePreview() {
     placementPointerHex,
     hoveredWorldPoint,
     isTakingPicture,
+    isOverlayPiecesFollowLand,
     dragPreview,
     penMode,
     penModeRotation,
@@ -220,6 +223,23 @@ export default function PiecePreview() {
         terrain: HexTerrain.empty,
       },
   )
+  const automaticBaseGhostSupports = previewState.automaticBases?.map(
+    (automaticBase, index) => {
+      const supportHex = automaticBaseSupportHexes?.[index]
+      if (!supportHex) return undefined
+      return {
+        supportHex,
+        ...getLandPieceGhostSupport({
+          boardHexes,
+          boardPieces,
+          piece: automaticBase.piece,
+          pieceCoords: automaticBase.coords,
+          altitude: automaticBase.altitude,
+          rotation: automaticBase.rotation,
+        }),
+      }
+    },
+  )
   const seatedDefinition =
     piece && getSeatedObstacleDefinition(piece.id, setsUsed)
   const seatedSupportHex =
@@ -257,12 +277,14 @@ export default function PiecePreview() {
       />
       {evaluation.status !== 'blocked' &&
         previewState.automaticBases?.map((automaticBase, index) => {
-          const supportHex = automaticBaseSupportHexes?.[index]
-          return supportHex ? (
+          const ghostSupport = automaticBaseGhostSupports?.[index]
+          return ghostSupport ? (
             <LandPieceGhost
               key={`${automaticBase.piece.id}-${index}`}
               piece={automaticBase.piece}
-              supportHex={supportHex}
+              supportHex={ghostSupport.supportHex}
+              underHexes={ghostSupport.underHexes}
+              isShipDeckUnder={ghostSupport.isShipDeckUnder}
               rotation={automaticBase.rotation}
             />
           ) : null
@@ -276,6 +298,11 @@ export default function PiecePreview() {
           rotationOverride={
             'blocked' in resolution ? undefined : resolution.rotation
           }
+          roadWallPlacement={
+            !('blocked' in resolution) && piece.id === Pieces.roadWall
+              ? resolution
+              : undefined
+          }
         />
       )}
     </>
@@ -286,10 +313,12 @@ function PiecePreviewModel({
   hoveredHexOverride,
   rotationOverride,
   unsupported,
+  roadWallPlacement,
 }: {
   hoveredHexOverride?: BoardHex
   rotationOverride?: number
   unsupported: boolean
+  roadWallPlacement?: Pick<ResolvedPlacement, 'coords' | 'altitude'>
 }) {
   const hoveredHex = useBoundStore((s) => s.hoveredHex)
   const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
@@ -518,6 +547,17 @@ function PiecePreviewModel({
   )
   const canStackOnPillar =
     isPillarPenMode && isUnderHexLaurPillar && isMatchingPillarStackTarget
+  const landGhostSupport =
+    isSolidSubterrain || isFluidSubterrain
+      ? getLandPieceGhostSupport({
+          boardHexes,
+          boardPieces,
+          piece,
+          pieceCoords: hoveredHexForPreview,
+          altitude: hoveredHexForPreview.altitude,
+          rotation: penModeRotation,
+        })
+      : undefined
   const supportingPillar = canStackOnPillar
     ? boardPieces.find((bp) => bp.uid === hoveredHexForPreview.boardPieceUID)
     : undefined
@@ -549,6 +589,8 @@ function PiecePreviewModel({
       <LandPieceGhost
         piece={piece}
         supportHex={hoveredHexForPreview}
+        underHexes={landGhostSupport?.underHexes ?? []}
+        isShipDeckUnder={landGhostSupport?.isShipDeckUnder}
         rotation={penModeRotation}
       />
     )
@@ -867,12 +909,11 @@ function PiecePreviewModel({
   if (isTicallaPalmHex && isSolidOrEmptyBeneath) {
     return (
       <group
-        scale={[1, getOptionsForPalmHeight(pieceID).scaleY, 1]}
         position={[x, yBaseCap + HEXGRID_HEX_HEIGHT, z]}
         rotation={[0, pieceRotation, 0]}
       >
         <Suspense fallback={<ModelLoader />}>
-          <TicallaPalmPreview opacity={PIECE_PREVIEW_OPACITY} />
+          <SuperfrogJungle pieceID={pieceID} opacity={PIECE_PREVIEW_OPACITY} />
         </Suspense>
       </group>
     )
@@ -880,12 +921,11 @@ function PiecePreviewModel({
   if (isLaurPalmHex && isSolidOrEmptyBeneath) {
     return (
       <group
-        scale={[1, getOptionsForPalmHeight(pieceID).scaleY, 1]}
         position={[x, yBaseCap + HEXGRID_HEX_HEIGHT, z]}
         rotation={[0, pieceRotation, 0]}
       >
         <Suspense fallback={<ModelLoader />}>
-          <LaurPalmPreview opacity={PIECE_PREVIEW_OPACITY} />
+          <SuperfrogJungle pieceID={pieceID} opacity={PIECE_PREVIEW_OPACITY} />
         </Suspense>
       </group>
     )
@@ -897,7 +937,7 @@ function PiecePreviewModel({
         rotation={[0, pieceRotation, 0]}
       >
         <Suspense fallback={<ModelLoader />}>
-          <LaurBrushPreview opacity={PIECE_PREVIEW_OPACITY} />
+          <SuperfrogJungle pieceID={pieceID} opacity={PIECE_PREVIEW_OPACITY} />
         </Suspense>
       </group>
     )
@@ -909,7 +949,7 @@ function PiecePreviewModel({
         rotation={[0, pieceRotation, 0]}
       >
         <Suspense fallback={<ModelLoader />}>
-          <TicallaBrushPreview opacity={PIECE_PREVIEW_OPACITY} />
+          <SuperfrogJungle pieceID={pieceID} opacity={PIECE_PREVIEW_OPACITY} />
         </Suspense>
       </group>
     )
@@ -921,7 +961,7 @@ function PiecePreviewModel({
         rotation={[0, pieceRotation, 0]}
       >
         <Suspense fallback={<ModelLoader />}>
-          <SwampBrushPreview opacity={PIECE_PREVIEW_OPACITY} />
+          <SuperfrogJungle pieceID={pieceID} opacity={PIECE_PREVIEW_OPACITY} />
         </Suspense>
       </group>
     )
@@ -1105,20 +1145,37 @@ function PiecePreviewModel({
     )
   }
   if (isRoadWall) {
-    const roadWallClickedHexCoords = {
-      ...getRoadWallClickedHexCoords(hoveredHexForPreview, penModeRotation),
-      altitude: hoveredHexForPreview.altitude - 1,
-    }
+    const roadWallCoords =
+      roadWallPlacement?.coords ??
+      getRoadWallClickedHexCoords(hoveredHexForPreview, penModeRotation)
+    const roadWallAltitude =
+      roadWallPlacement?.altitude ?? hoveredHexForPreview.altitude - 1
     const {
       x: xRoadWall,
       y: yRoadWall,
       z: zRoadWall,
-    } = getBoardHex3DCoords(roadWallClickedHexCoords)
+    } = getBoardHex3DCoords({
+      ...roadWallCoords,
+      altitude: roadWallAltitude + 1,
+    })
+    const heightOffset = getRoadWallHeightOffset(
+      roadWallPlacement !== undefined &&
+        isPieceSeatedOnFluid(
+          {
+            inventoryID: piece.id,
+            pieceCoords: roadWallCoords,
+            rotation: resolvedRotation,
+            altitude: roadWallAltitude,
+          },
+          boardHexes,
+          boardPieces,
+        ),
+    )
     return (
       <group
         position={[
           xRoadWall + getRoadWallOptions(penModeRotation).xAdd,
-          yRoadWall,
+          yRoadWall - HEXGRID_HEX_HEIGHT + heightOffset,
           zRoadWall + getRoadWallOptions(penModeRotation).zAdd,
         ]}
         rotation={[0, pieceRotation, 0]}

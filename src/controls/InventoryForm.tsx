@@ -1,16 +1,9 @@
 import { type ChangeEvent, useMemo, useState } from 'react'
-import {
-  Box,
-  Button,
-  ButtonGroup,
-  Container,
-  Divider,
-  Paper,
-  Stack,
-  TextField,
-  Tooltip,
-  Typography,
-} from '@mui/material'
+import { Button, ButtonGroup } from '@/components/ui/button'
+import { TextField } from '@/components/ui/input'
+import { Separator } from '@/components/ui/misc'
+import { SimpleTooltip } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 import { useSnackbar } from 'notistack'
 import { unparse } from 'papaparse'
 import { piecesSoFar } from '../data/pieces'
@@ -25,14 +18,7 @@ import {
 import { parsePieceInventoryFile } from '../utils/piece-inventory'
 import type { PieceInventory } from '../types'
 
-const twoColumnGridSx = {
-  display: 'grid',
-  gridTemplateColumns: {
-    xs: '1fr',
-    sm: 'repeat(2, minmax(0, 1fr))',
-  },
-  gap: 1,
-} as const
+const twoColumnGrid = 'grid grid-cols-1 gap-2 sm:grid-cols-2'
 
 const getPieceTitle = (pieceID: string) =>
   piecesSoFar[pieceID]?.title ?? pieceID
@@ -147,43 +133,37 @@ const InventoryForm = () => {
     const setCount = draftSetCounts[terrainSet.id] ?? 0
 
     return (
-      <Paper
+      <div
         key={terrainSet.id}
-        variant="outlined"
-        sx={{
-          p: 1,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1,
-          borderColor: setCount > 0 ? 'primary.main' : undefined,
-        }}
+        className={cn(
+          'flex items-center gap-2 rounded-md border p-2',
+          setCount > 0 ? 'border-primary' : 'border-border',
+        )}
       >
-        <Box
-          sx={{
-            minWidth: 44,
-            textAlign: 'center',
-            color: setCount > 0 ? 'primary.main' : 'text.disabled',
-          }}
+        <div
+          className={cn(
+            'min-w-11 text-center text-2xl leading-none',
+            setCount > 0 ? 'text-primary' : 'text-muted-foreground/60',
+          )}
         >
-          <Typography variant="h5" component="div" lineHeight={1}>
-            {setCount}
-          </Typography>
-        </Box>
-        <Tooltip
-          title={<Box sx={{ whiteSpace: 'pre-line' }}>{tooltipText}</Box>}
-          enterDelay={250}
+          {setCount}
+        </div>
+        <SimpleTooltip
+          title={<span className="whitespace-pre-line">{tooltipText}</span>}
+          delay={250}
         >
-          <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-            <Typography variant="body2" noWrap title={terrainSet.name}>
+          <div className="min-w-0 grow">
+            <p className="m-0 truncate text-sm" title={terrainSet.name}>
               {terrainSet.name}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
+            </p>
+            <span className="text-muted-foreground text-xs">
               {terrainSet.name} &middot; {terrainSet.setType}
-            </Typography>
-          </Box>
-        </Tooltip>
-        <ButtonGroup size="small" variant="outlined">
+            </span>
+          </div>
+        </SimpleTooltip>
+        <ButtonGroup>
           <Button
+            size="sm"
             aria-label={`Remove one ${terrainSet.name} set`}
             disabled={setCount <= 0}
             onClick={() => removeDraftSet(terrainSet)}
@@ -191,13 +171,14 @@ const InventoryForm = () => {
             &minus;
           </Button>
           <Button
+            size="sm"
             aria-label={`Add one ${terrainSet.name} set`}
             onClick={() => addDraftSet(terrainSet)}
           >
             +
           </Button>
         </ButtonGroup>
-      </Paper>
+      </div>
     )
   }
 
@@ -294,83 +275,76 @@ const InventoryForm = () => {
 
   return (
     <div>
-      <Container
-        sx={{
-          padding: 1,
-          display: 'grid',
-          gap: 2,
-        }}
-      >
-        <Typography variant="h6">Your Current Inventory</Typography>
-        <Typography variant="body2" color="text.secondary">
+      <div className="grid gap-4 p-2">
+        <h3 className="m-0 font-medium text-xl">Your Current Inventory</h3>
+        <p className="m-0 text-muted-foreground text-sm">
           This is the collection the app uses right now: {totalPieces} pieces
           across {ownedPieceIDs.length} piece types.
-        </Typography>
+        </p>
 
-        <Paper variant="outlined" sx={{ p: 1 }}>
+        <div className="rounded-md border border-border p-2">
           {ownedPieceIDs.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">
+            <p className="m-0 text-muted-foreground text-sm">
               Your inventory is empty. Build one below and submit it.
-            </Typography>
+            </p>
           ) : (
-            <Box sx={twoColumnGridSx}>
+            <div className={twoColumnGrid}>
               {ownedPieceIDs.map((pieceID) => (
-                <Stack
-                  key={pieceID}
-                  direction="row"
-                  justifyContent="space-between"
-                  spacing={1}
-                >
-                  <Typography variant="body2" noWrap>
+                <div key={pieceID} className="flex justify-between gap-2">
+                  <span className="truncate text-sm">
                     {getPieceTitle(pieceID)}
-                  </Typography>
-                  <Typography variant="body2" fontWeight="bold">
+                  </span>
+                  <span className="font-bold text-sm">
                     {pieceInventory[pieceID]}
-                  </Typography>
-                </Stack>
+                  </span>
+                </div>
               ))}
-            </Box>
+            </div>
           )}
-        </Paper>
+        </div>
 
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+        <div className="flex flex-wrap gap-2">
           <Button
-            variant="outlined"
+            variant="outline"
             onClick={() => handleDownloadInventory(',')}
           >
             Download CSV
           </Button>
           <Button
-            variant="outlined"
+            variant="outline"
             onClick={() => handleDownloadInventory('\t')}
           >
             Download TSV
           </Button>
           <Button
-            variant="outlined"
-            color="warning"
+            variant="warning-outline"
             onClick={handleClearCurrentInventory}
           >
             Clear Current Inventory
           </Button>
-        </Stack>
+        </div>
 
-        <Divider />
+        <Separator />
 
-        <Typography variant="h6">Build a New Inventory</Typography>
-        <Typography variant="body2" color="text.secondary">
+        <h3 className="m-0 font-medium text-xl">Build a New Inventory</h3>
+        <p className="m-0 text-muted-foreground text-sm">
           Add terrain sets and fine-tune piece counts here. Nothing changes your
           current inventory until you submit.
-        </Typography>
+        </p>
 
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-          <Button variant="outlined" onClick={startDraftFromBlank}>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={startDraftFromBlank}>
             Start Blank
           </Button>
-          <Button variant="outlined" onClick={startDraftFromCurrentInventory}>
+          <Button variant="outline" onClick={startDraftFromCurrentInventory}>
             Start From Current Inventory
           </Button>
-          <Button variant="outlined" component="label">
+          <Button
+            variant="outline"
+            // biome-ignore lint/a11y/noLabelWithoutControl: the file input is inside
+            render={<label />}
+            nativeButton={false}
+          >
             Load CSV or TSV
             <input
               hidden
@@ -379,87 +353,71 @@ const InventoryForm = () => {
               onChange={handleInventoryFileImport}
             />
           </Button>
-        </Stack>
+        </div>
 
-        <Paper
-          variant="outlined"
-          sx={{
-            p: 1,
-            position: 'sticky',
-            top: 0,
-            zIndex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 1,
-            flexWrap: 'wrap',
-            backgroundColor: 'background.paper',
-          }}
-        >
-          <Typography variant="body2">
+        <div className="sticky top-0 z-[1] flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card p-2">
+          <p className="m-0 text-sm">
             Builder total: <strong>{totalDraftPieces}</strong> pieces
             {isDraftDifferent ? ' (unsaved changes)' : ' (matches current)'}
-          </Typography>
+          </p>
           <Button
-            variant="contained"
+            variant="default"
             disabled={!isDraftDifferent}
             onClick={submitDraftInventory}
           >
             Submit As My Inventory
           </Button>
-        </Paper>
+        </div>
 
-        <Typography variant="subtitle1">Add or Remove Terrain Sets</Typography>
-        <Typography variant="subtitle2" color="text.secondary">
+        <h4 className="m-0 font-normal text-base">
+          Add or Remove Terrain Sets
+        </h4>
+        <h5 className="m-0 font-medium text-muted-foreground text-sm">
           Contemporary
-        </Typography>
-        <Box sx={twoColumnGridSx}>
+        </h5>
+        <div className={twoColumnGrid}>
           {contemporaryTerrainSets.map(renderTerrainSetCard)}
-        </Box>
+        </div>
 
-        <Typography variant="subtitle2" color="text.secondary">
+        <h5 className="m-0 font-medium text-muted-foreground text-sm">
           Classic
-        </Typography>
-        <Box sx={twoColumnGridSx}>
+        </h5>
+        <div className={twoColumnGrid}>
           {classicTerrainSets.map(renderTerrainSetCard)}
-        </Box>
+        </div>
 
         {includeVCContent && (
           <>
-            <Typography variant="subtitle2" color="text.secondary">
+            <h5 className="m-0 font-medium text-muted-foreground text-sm">
               Community
-            </Typography>
-            <Box sx={twoColumnGridSx}>
+            </h5>
+            <div className={twoColumnGrid}>
               {communityTerrainSets.map(renderTerrainSetCard)}
-            </Box>
+            </div>
           </>
         )}
 
-        <Divider />
+        <Separator />
 
-        <Typography variant="subtitle1">Builder Piece Counts</Typography>
-        <Box sx={{ ...twoColumnGridSx, pb: 2 }}>
+        <h4 className="m-0 font-normal text-base">Builder Piece Counts</h4>
+        <div className={cn(twoColumnGrid, 'pb-4')}>
           {inventoryPieceIDs.map((pieceID) => (
             <TextField
               key={pieceID}
               label={getPieceTitle(pieceID)}
               type="number"
-              size="small"
+              size="sm"
               value={draftInventory[pieceID] ?? 0}
               onChange={(event) =>
                 updateDraftPieceCount(pieceID, event.target.value)
               }
-              slotProps={{
-                htmlInput: {
-                  min: 0,
-                  step: 1,
-                },
-              }}
+              min={0}
+              step={1}
               helperText={pieceID}
             />
           ))}
-        </Box>
-      </Container>
+        </div>
+      </div>
     </div>
   )
 }

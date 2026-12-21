@@ -1,5 +1,5 @@
 import { withoutUndrawnExportPieces } from '../pdf-svg-shared/undrawnExportPieces'
-import { useMediaQuery } from '@mui/material'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import {
   Document,
   Image,
@@ -9,14 +9,16 @@ import {
   Text,
   View,
 } from '@react-pdf/renderer'
-import { useMemo, type PropsWithChildren } from 'react'
+import { useEffect, useMemo, type PropsWithChildren } from 'react'
 import { piecesSoFar } from '../data/pieces'
 import {
   countPiecesUsedOnMap,
   getCombinedInventory,
   reconcileLaurLegacyToStackableUsage,
 } from '../inventory/laurInventoryReconcile'
+import { useSnackbar } from 'notistack'
 import useBoundStore from '../store/store'
+import { getObjectiveMarkerExportWarning } from '../data/objectiveMarkerExportWarning'
 import {
   type BoardHexes,
   type BoardPiece,
@@ -63,6 +65,19 @@ function ReactPdfRoot() {
     (s) => s.is2DOverlayLevelEnabled,
   )
   const isMobile = useMediaQuery('(max-width:800px)')
+  const { enqueueSnackbar } = useSnackbar()
+  const markerExportWarning = getObjectiveMarkerExportWarning(
+    hexMap.objectiveMarkers ?? [],
+    storeBoardPieces,
+    'PDF',
+  )
+
+  useEffect(() => {
+    if (!isMobile && markerExportWarning) {
+      enqueueSnackbar(markerExportWarning, { variant: 'warning' })
+    }
+  }, [enqueueSnackbar, isMobile, markerExportWarning])
+
   return (
     <div
       style={{
@@ -615,6 +630,7 @@ const ReactPdfDownloadLink = (props: PropsWithChildren) => {
     (s) => s.is2DOverlayLevelEnabled,
   )
   const pdfRenderFormat = useBoundStore((s) => s.pdfRenderFormat)
+  const { enqueueSnackbar } = useSnackbar()
   return (
     <PDFDownloadLink
       document={
@@ -637,6 +653,14 @@ const ReactPdfDownloadLink = (props: PropsWithChildren) => {
         />
       }
       fileName={`${hexMap.name}.pdf`}
+      onClick={() => {
+        const warning = getObjectiveMarkerExportWarning(
+          hexMap.objectiveMarkers ?? [],
+          boardPieces,
+          'PDF',
+        )
+        if (warning) enqueueSnackbar(warning, { variant: 'warning' })
+      }}
     >
       {props.children}
     </PDFDownloadLink>

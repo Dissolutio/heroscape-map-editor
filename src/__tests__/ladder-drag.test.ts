@@ -212,6 +212,7 @@ describe('ladder drag placement', () => {
         pieceID: Pieces.ladder,
         at: source,
         altitude: 3,
+        rotation: 1,
         uid: 'LEFT-CONTINUATION',
       }).error,
     ).toBeUndefined()
@@ -221,6 +222,7 @@ describe('ladder drag placement', () => {
         pieceID: Pieces.ladder,
         at: destination,
         altitude: 5,
+        rotation: 1,
         uid: 'MOVED-CONTINUATION',
       }).error,
     ).toBeUndefined()

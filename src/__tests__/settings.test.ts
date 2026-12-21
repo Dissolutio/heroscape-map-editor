@@ -2,6 +2,7 @@ import { createStore } from 'zustand/vanilla'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { blankPieceInventory } from '../inventory/blankInventory'
 import { terrainSetsByShortID } from '../data/terrainSets'
+import { LIGHTING_PRESETS } from '../data/lightingPresets'
 import {
   DEFAULT_LOOK_SETTINGS,
   clampLookRoughness,
@@ -57,6 +58,7 @@ describe('settings persistence', () => {
 
   it('uses defaults when no settings are stored', () => {
     expect(loadSettings()).toEqual(SETTINGS_DEFAULTS)
+    expect(SETTINGS_DEFAULTS.isLightsAndShadowsRender).toBe(true)
     expect(SETTINGS_DEFAULTS).toMatchObject({
       isShow2DExportLevelLogoLiveText: false,
       genericSolidCapColor: '#e63cc8',
@@ -68,6 +70,8 @@ describe('settings persistence', () => {
     expect(DEFAULT_LOOK_SETTINGS).toEqual({
       toneMapping: 'aces',
       exposure: 1,
+      lightingPreset: 'midday',
+      ...LIGHTING_PRESETS.midday,
       ambientIntensity: 0.5,
       hemisphereIntensity: 0.5,
       pointLightIntensity: 200,
@@ -80,6 +84,85 @@ describe('settings persistence', () => {
     })
     expect(getAmbientIntensity(DEFAULT_LOOK_SETTINGS, true)).toBe(0.5)
     expect(getAmbientIntensity(DEFAULT_LOOK_SETTINGS, false)).toBe(2)
+  })
+
+  it('migrates legacy lights-off settings once and preserves later opt-outs', () => {
+    const saved = {
+      v: 1,
+      values: {
+        isLightsAndShadowsRender: false,
+        lightPositions: { 'front-left': [1, 2, 3] },
+        lookSettings: {
+          ...DEFAULT_LOOK_SETTINGS,
+          pointLightIntensity: 240,
+          lightColor: '#123456',
+        },
+      },
+    }
+    storage.setItem(LS_KEYS.settings, JSON.stringify(saved))
+
+    const firstLoad = loadSettings()
+
+    expect(firstLoad).toMatchObject({
+      isLightsAndShadowsRender: true,
+      lightPositions: { 'front-left': [1, 2, 3] },
+      lookSettings: {
+        pointLightIntensity: 240,
+        lightColor: '#123456',
+      },
+    })
+    expect(values.get(LS_KEYS.lightingStep1Migration)).toBe('1')
+    expect(safeGetJSON(LS_KEYS.settings)).not.toMatchObject({
+      values: { isLightsAndShadowsRender: false },
+    })
+
+    const optedOut = {
+      ...firstLoad,
+      isLightsAndShadowsRender: false,
+    }
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify(serializeSettings(optedOut)),
+    )
+
+    expect(loadSettings().isLightsAndShadowsRender).toBe(false)
+  })
+
+  it('migrates old look settings to Midday and preserves independent and legacy values', () => {
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({
+        v: 1,
+        values: {
+          lookSettings: {
+            toneMapping: 'agx',
+            exposure: 1.7,
+            ambientIntensity: 0.7,
+            hemisphereIntensity: 1.1,
+            pointLightIntensity: 200,
+            lightColor: '#123456',
+            shine: 1.4,
+            backgroundColor: '#234567',
+            tableColor: '#345678',
+            fov: 72,
+          },
+        },
+      }),
+    )
+
+    expect(loadSettings().lookSettings).toEqual({
+      ...DEFAULT_LOOK_SETTINGS,
+      toneMapping: 'agx',
+      exposure: 1.7,
+      shine: 1.4,
+      backgroundColor: '#234567',
+      tableColor: '#345678',
+      fov: 72,
+      ambientIntensity: 0.7,
+      hemisphereIntensity: 1.1,
+      pointLightIntensity: 200,
+      lightColor: '#123456',
+    })
   })
 
   it('round-trips changed values and writes only differences', () => {
@@ -103,6 +186,13 @@ describe('settings persistence', () => {
         ...DEFAULT_LOOK_SETTINGS,
         toneMapping: 'agx' as const,
         exposure: 2.2,
+        lightingPreset: 'custom' as const,
+        keyDirection: [-0.5, 0.75, 0.25] as const,
+        keyColor: '#123abc',
+        keyIntensity: 1.7,
+        skyColor: '#abcdef',
+        groundColor: '#fedcba',
+        fillIntensity: 1.1,
         shine: 1.4,
         transparentPictureBackground: true,
         fov: 74,
@@ -169,7 +259,7 @@ describe('settings persistence', () => {
 
     expect(loadSettings()).toMatchObject({
       graphicsTier: 'low',
-      isLightsAndShadowsRender: false,
+      isLightsAndShadowsRender: true,
       useHighQualityForPicture: true,
     })
     expect(values.get(LS_KEYS.settings)).toBe(staleSettings)
@@ -221,6 +311,32 @@ describe('settings persistence', () => {
     expect(sanitizeLookSettings({ toneMapping: 'neutral' }).fov).toBe(
       CAMERA_FOV,
     )
+  })
+
+  it('marks changed preset-controlled values Custom', () => {
+    const customized = sanitizeLookSettings({
+      ...DEFAULT_LOOK_SETTINGS,
+      keyIntensity: 2.75,
+    })
+
+    expect(customized).toMatchObject({
+      lightingPreset: 'custom',
+      keyIntensity: 2.75,
+    })
+  })
+
+  it('falls back to Midday for an invalid saved preset', () => {
+    expect(
+      sanitizeLookSettings({
+        ...DEFAULT_LOOK_SETTINGS,
+        lightingPreset: 'invalid',
+        keyIntensity: 4.5,
+        keyColor: '#123456',
+      }),
+    ).toMatchObject({
+      lightingPreset: 'midday',
+      ...LIGHTING_PRESETS.midday,
+    })
   })
 
   it('clamps the final roughness after applying the shine multiplier', () => {
@@ -305,6 +421,26 @@ describe('settings persistence', () => {
 
     expect(resetSettings()).toBe(true)
     expect(loadSettings().isObjectiveMarkerNumbersFaceCamera).toBe(false)
+  })
+
+  it('defaults overlay following on and persists it as a difference', () => {
+    expect(SETTINGS_DEFAULTS.isOverlayPiecesFollowLand).toBe(true)
+    expect(serializeSettings(SETTINGS_DEFAULTS)).toBeNull()
+
+    const changed = {
+      ...SETTINGS_DEFAULTS,
+      isOverlayPiecesFollowLand: false,
+    }
+    const serialized = serializeSettings(changed)
+    expect(serialized).toEqual({
+      v: 1,
+      values: { isOverlayPiecesFollowLand: false },
+    })
+
+    storage.setItem(LS_KEYS.settings, JSON.stringify(serialized))
+    expect(loadSettings().isOverlayPiecesFollowLand).toBe(false)
+    expect(resetSettings()).toBe(true)
+    expect(loadSettings().isOverlayPiecesFollowLand).toBe(true)
   })
 
   it('defaults Include VC Content off and persists it across reload', () => {

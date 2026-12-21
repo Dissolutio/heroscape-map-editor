@@ -3,8 +3,7 @@ import { LS_KEYS } from './keys'
 import { safeGetJSON, safeRemove, safeSetItem } from './safeStorage'
 
 export type MapStorageResult =
-  | { ok: true; quotaFallback?: boolean }
-  | { ok: false; quota: boolean }
+  { ok: true; quotaFallback?: boolean } | { ok: false; quota: boolean }
 
 export function mapStorageFailure(quota: boolean): MapStorageResult {
   return { ok: false, quota }

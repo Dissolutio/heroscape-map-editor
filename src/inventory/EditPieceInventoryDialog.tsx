@@ -1,13 +1,15 @@
+import { Button } from '@/components/ui/button'
 import {
-  Button,
   Dialog,
-  DialogActions,
+  DialogBody,
   DialogContent,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
-} from '@mui/material'
-import useBoundStore from '../store/store'
-import { DIALOGS } from '../layout/dialogNames'
+} from '@/components/ui/dialog'
 import InventoryForm from '../controls/InventoryForm'
+import { DIALOGS } from '../layout/dialogNames'
+import useBoundStore from '../store/store'
 
 export const EditPieceInventoryDialog = () => {
   const toggleIsPieceInventoryDialogOpen = useBoundStore(
@@ -21,17 +23,21 @@ export const EditPieceInventoryDialog = () => {
   return (
     <Dialog
       open={isPieceInventoryDialogOpen}
-      onClose={handleClose}
-      fullWidth={true}
-      maxWidth={'xl'}
+      onOpenChange={(open) => {
+        if (!open) handleClose()
+      }}
     >
-      <DialogTitle>Edit Personal Inventory</DialogTitle>
-      <DialogContent>
-        <InventoryForm />
+      <DialogContent size="xl" fullWidth>
+        <DialogHeader>
+          <DialogTitle>Edit Personal Inventory</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <InventoryForm />
+        </DialogBody>
+        <DialogFooter>
+          <Button onClick={handleClose}>Close</Button>
+        </DialogFooter>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={handleClose}>Close</Button>
-      </DialogActions>
     </Dialog>
   )
 }

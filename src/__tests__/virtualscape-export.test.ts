@@ -5,6 +5,7 @@ import {
   pieceCodes,
   virtualscapeLaurPillarBaseName,
   virtualscapeNamedPieceCodes,
+  virtualscapePieceCodesByID,
 } from '../data/pieceCodes'
 import {
   getHexoscapeLaurRotation,
@@ -17,6 +18,7 @@ import {
 } from '../data/readVirtualscapeMapFile'
 import { getVirtualscapeAnchorOffset } from '../data/rotationTransforms'
 import { piecesSoFar } from '../data/pieces'
+import { getPortAddonEnds } from '../data/portPieces'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import { virtualscapeTileMetadata } from '../data/virtualscapeTileMetadata'
 import { writeVirtualscapeMap } from '../data/writeVirtualscapeMapFile'
@@ -119,6 +121,88 @@ describe('Virtualscape binary export', () => {
     expect(bytes.slice(-grass1Record.length)).toEqual(grass1Record)
   })
 
+  const laurSpans = [
+    {
+      inventoryID: Pieces.laurWallLong,
+      name: 'custom.aoa_long_wall',
+      alias: 'core.aoa_long_wall',
+      code: 28007,
+    },
+    {
+      inventoryID: Pieces.laurWallArch,
+      name: 'custom.aoa_wall_arch',
+      code: 28016,
+    },
+  ]
+
+  it.each(laurSpans)('matches $name at all six rotations', (span) => {
+    const { inventoryID, name, alias, code } = span
+    const fixture = processVirtualScapeArrayBuffer(
+      fixtureBytes('vs-laur-addons-default.hsc'),
+    )
+    const wall = fixture.tiles.find(
+      ({ virtualscapeName }) => virtualscapeName === name,
+    )
+    if (!wall) throw new Error(`${name} missing from the VirtualScape fixture`)
+    // VirtualScape 1.2.1 draws these six directions from the marked origin.
+    // The far endpoints are the corresponding SpanTo offsets on an odd row.
+    const ends = [
+      { x: 14, y: 2 },
+      { x: 14, y: 4 },
+      { x: 12, y: 5 },
+      { x: 11, y: 4 },
+      { x: 11, y: 2 },
+      { x: 12, y: 1 },
+    ]
+
+    for (const [rotation, end] of ends.entries()) {
+      const tile = {
+        ...wall,
+        rotation,
+        posX: 12,
+        posY: 3,
+        posZ: 2,
+        // Import identifies the piece by string even if its numeric slot changes.
+        type: 28099,
+        virtualscapeName: rotation % 2 === 0 ? name : (alias ?? name),
+      }
+      const loaded = buildupVSFileMap([tile], map.name, map.author, '')
+      expect(loaded.droppedPieces).toEqual([])
+      expect(loaded.boardPieces).toHaveLength(1)
+      const [piece] = loaded.boardPieces
+      expect(piece.inventoryID).toBe(inventoryID)
+      expect(piece.altitude).toBe(tile.posZ)
+      expect(
+        getPortAddonEnds(piece)?.map(({ coords }) =>
+          hexUtilsCubeToOddR(coords),
+        ),
+      ).toEqual([{ x: tile.posX, y: tile.posY }, end])
+
+      const { buffer, skipped } = writeVirtualscapeMap(map, [piece])
+      expect(skipped).toEqual([])
+      expect(processVirtualScapeArrayBuffer(buffer).tiles).toMatchObject([
+        {
+          type: code,
+          virtualscapeName: name,
+          rotation,
+          posX: tile.posX,
+          posY: tile.posY,
+          posZ: tile.posZ,
+        },
+      ])
+    }
+  })
+
+  it.each(laurSpans)('exports legacy $name imports', ({ inventoryID }) => {
+    for (const rotation of [0, 1, 2]) {
+      const piece = makePiece(inventoryID, undefined, 0, rotation)
+      const { buffer } = writeVirtualscapeMap(map, [piece])
+      expect(processVirtualScapeArrayBuffer(buffer).tiles[0].rotation).toBe(
+        rotation * 2 + 1,
+      )
+    }
+  })
+
   it('inverts all import rotations and ladder altitude conversion', () => {
     const mappedRotations = [
       [Pieces.fortifiedWall, (rotation: number) => rotation],
@@ -153,8 +237,6 @@ describe('Virtualscape binary export', () => {
       const rotation = index / 2
       for (const inventoryID of [
         Pieces.laurWallTrianglePillar,
-        Pieces.laurWallLong,
-        Pieces.laurWallArch,
         Pieces.laurWallRuin1,
         Pieces.laurWallRuin2,
         Pieces.laurWallRuin3,
@@ -481,7 +563,12 @@ describe('Virtualscape binary export', () => {
         inventoryID === Pieces.marvelNoUpper ||
         inventoryID === Pieces.marvelNoUpperBroken
       const altitude = isMarvelRuin ? 1 : 0
-      const rotation = inventoryID === Pieces.deflectorShield ? 0.5 : 0
+      const rotation =
+        inventoryID === Pieces.deflectorShield ||
+        inventoryID === Pieces.laurWallLong ||
+        inventoryID === Pieces.laurWallArch
+          ? 0.5
+          : 0
       const piece = makePiece(
         inventoryID,
         { q: 2, r: 4, s: -6 },
@@ -500,13 +587,23 @@ describe('Virtualscape binary export', () => {
           ),
         )
       }
-      const { loaded, skipped } = importWrittenMap(map, pieces)
+      const { parsed, loaded, skipped } = importWrittenMap(map, pieces)
 
       expect(skipped, inventoryID).toEqual([])
       expect(loaded.droppedPieces, inventoryID).toEqual([])
       expect(pieceValues(loaded.boardPieces), inventoryID).toEqual(
         pieceValues(pieces),
       )
+      if (isMarvelRuin) {
+        // Virtualscape records the ruin at its base's level, the table, and
+        // draws the base itself: no Concrete-6 tile is written.
+        expect(
+          parsed.tiles.map(({ type, posZ }) => ({ type, posZ })),
+          inventoryID,
+        ).toEqual([
+          { type: Number(virtualscapePieceCodesByID[inventoryID]), posZ: 0 },
+        ])
+      }
     }
   })
 
@@ -550,6 +647,32 @@ describe('Virtualscape binary export', () => {
         }),
       )
     }
+  })
+
+  it('only offsets Laur add-ons at the same altitude as their pillar', () => {
+    const pillar = makePiece(Pieces.laurWallSquarePillar, undefined, 3)
+    const addons = [1, 3, 5].map((altitude) =>
+      makePiece(
+        Pieces.laurWallRuin1,
+        pillar.pieceCoords,
+        altitude,
+        3,
+        `addon-${altitude}`,
+      ),
+    )
+    const pieces = [pillar, ...addons]
+    const { parsed, loaded, skipped } = importWrittenMap(map, pieces)
+
+    expect(skipped).toEqual([])
+    expect(
+      parsed.tiles
+        .filter(
+          ({ virtualscapeName }) =>
+            virtualscapeName === 'custom.aoa_ruined_wall',
+        )
+        .map(({ posZ }) => posZ),
+    ).toEqual([1, 4, 5])
+    expect(pieceValues(loaded.boardPieces)).toEqual(pieceValues(pieces))
   })
 
   it('round-trips edge coordinates and all land rotations', () => {
@@ -632,13 +755,16 @@ describe('Virtualscape binary export', () => {
     const { parsed, loaded, skipped } = importWrittenMap(map, [base, ruin])
 
     expect(skipped).toEqual([])
-    expect(parsed.tiles.map(({ type }) => type)).toContain(11006)
+    expect(parsed.tiles.map(({ type, posZ }) => ({ type, posZ }))).toEqual([
+      { type: 11006, posZ: 0 },
+    ])
     expect(parsed.tiles.map(({ type }) => type)).not.toContain(21006)
     expect(
       loaded.boardPieces.filter(
         ({ inventoryID }) => inventoryID === Pieces.concrete6,
       ),
     ).toHaveLength(1)
+    expect(pieceValues(loaded.boardPieces)).toEqual(pieceValues([base, ruin]))
   })
 
   it('restores a Marvel base when absent and does not add a duplicate', () => {
@@ -647,24 +773,84 @@ describe('Virtualscape binary export', () => {
         makePiece(Pieces.marvel, { q: 2, r: 4, s: -6 }, 1),
       ]).buffer,
     )
-    const importedAlone = buildupVSFileMap(source.tiles, source.name)
     const marvel = source.tiles.find(({ type }) => type === 11006)
     expect(marvel).toBeDefined()
     if (!marvel) return
-    const withExistingBase = buildupVSFileMap(
-      [...source.tiles, { ...marvel, type: 21006, posZ: marvel.posZ - 1 }],
-      source.name,
-    )
-
-    for (const loaded of [importedAlone, withExistingBase]) {
-      expect(
-        loaded.boardPieces.filter(
-          ({ inventoryID }) => inventoryID === Pieces.concrete6,
-        ),
-      ).toHaveLength(1)
+    // The ruin is written at its base's level, the table.
+    expect(marvel.posZ).toBe(0)
+    const levels = (tiles: typeof source.tiles) => {
+      const loaded = buildupVSFileMap(tiles, source.name)
       expect(loaded.droppedPieces).toEqual([])
+      return loaded.boardPieces
+        .map(({ inventoryID, altitude }) => ({ inventoryID, altitude }))
+        .sort((a, b) => a.altitude - b.altitude)
     }
+
+    // Absent: a Concrete-6 at the ruin's level, the ruin on top.
+    expect(levels(source.tiles)).toEqual([
+      { inventoryID: Pieces.concrete6, altitude: 0 },
+      { inventoryID: Pieces.marvel, altitude: 1 },
+    ])
+    // A hand-placed Concrete-6 at the ruin's level (21006 or 11010) is kept,
+    // not duplicated, and the ruin goes on top of it.
+    for (const type of [21006, 11010]) {
+      expect(
+        levels([...source.tiles, { ...marvel, type, posZ: marvel.posZ }]),
+      ).toEqual([
+        { inventoryID: Pieces.concrete6, altitude: 0 },
+        { inventoryID: Pieces.marvel, altitude: 1 },
+      ])
+    }
+    // One a level below the ruin is kept too; the ruin stays directly on it.
+    expect(
+      levels([
+        ...source.tiles,
+        { ...marvel, type: 21006, posZ: marvel.posZ - 1 },
+      ]),
+    ).toEqual([
+      { inventoryID: Pieces.concrete6, altitude: -1 },
+      { inventoryID: Pieces.marvel, altitude: 0 },
+    ])
   })
+
+  it.each([
+    ['on the table', 0],
+    ['on level-2 land', 2],
+  ] as const)(
+    'round-trips a Marvel Ruin and its Concrete-6 %s, writing the ruin at the base level',
+    (_, baseAltitude) => {
+      const coords = { q: 6, r: 6, s: -12 }
+      const base = makePiece(Pieces.concrete6, coords, baseAltitude, 0, 'base')
+      const ruin = makePiece(Pieces.marvel, coords, baseAltitude + 1, 0, 'ruin')
+      // Grass under every hex of the base, up to its level.
+      const land = getPieceTemplateCoords({
+        clickedHex: coords,
+        rotation: 0,
+        template: piecesSoFar[Pieces.concrete6].template,
+        isVsTile: false,
+      }).flatMap((hex, index) =>
+        Array.from({ length: baseAltitude }, (_, altitude) =>
+          makePiece(
+            Pieces.grass1,
+            hex,
+            altitude,
+            0,
+            `grass-${index}-${altitude}`,
+          ),
+        ),
+      )
+      const pieces = [...land, base, ruin]
+      const { parsed, loaded, skipped } = importWrittenMap(map, pieces)
+
+      expect(skipped).toEqual([])
+      expect(loaded.droppedPieces).toEqual([])
+      const ruinTile = parsed.tiles.find(({ type }) => type === 11006)
+      expect(ruinTile?.posZ).toBe(base.altitude)
+      expect(parsed.tiles.map(({ type }) => type)).not.toContain(11010)
+      expect(parsed.tiles.map(({ type }) => type)).not.toContain(21006)
+      expect(pieceValues(loaded.boardPieces)).toEqual(pieceValues(pieces))
+    },
+  )
 
   it('round-trips Virtualscape fixtures', () => {
     for (const fixture of [

@@ -1,5 +1,5 @@
 /**
- * The dockyard (a map John built) puts each Ship Wall's knub on a Fortified
+ * The dockyard map puts each Ship Wall's knub on a Fortified
  * Wall's origin hex: the ship owns that hex, since a wall's hexes never own
  * anything (data/hexGrid/pieceCells.ts). The 2D/SVG view must still draw both
  * walls, from the piece list (pdf-svg-shared/boardPieceOriginHexes.ts).

@@ -1,4 +1,4 @@
-import { type BoardHexes, HexTerrain, Pieces } from '../types'
+import { type BoardHex, type BoardHexes, HexTerrain, Pieces } from '../types'
 import {
   HEXGRID_FLUID_LEVEL_INCREMENT,
   HEXGRID_LEVEL_INCREMENT,
@@ -16,6 +16,23 @@ export function isFluidTerrainHex(terrain: string) {
     terrain === HexTerrain.genericFluid
   )
 }
+
+/**
+ * Whether a land footprint can settle half a level onto fluid: it must cover
+ * at least one fluid hex, and every other footprint position must be fluid or
+ * have no hex. Solids, obstacles, the table, and other supports hold it up.
+ */
+export function isSettledOnFluid(
+  underHexes: (BoardHex | undefined)[],
+): boolean {
+  return (
+    underHexes.some((hex) => isFluidTerrainHex(hex?.terrain ?? '')) &&
+    underHexes.every(
+      (hex) => hex === undefined || isFluidTerrainHex(hex.terrain),
+    )
+  )
+}
+
 export function isSolidTerrainHex(terrain: string) {
   return (
     terrain === HexTerrain.grass ||

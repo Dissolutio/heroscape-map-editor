@@ -114,3 +114,119 @@ test('a camera drag over empty hexes keeps the current selection', async ({
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([rock])
 })
+
+test('a camera drag ending over a piece keeps the current selection', async ({
+  page,
+}) => {
+  await page.goto(URL)
+  await waitForAppReady(page)
+
+  const rock = await findPieceUid(page, { inventoryID: 'r1' })
+  const sand = await findPieceUid(page, { inventoryID: 's1' })
+  await clickPiece(page, sand)
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual([sand])
+
+  const canvas = await page.locator('canvas').first().boundingBox()
+  const [empty, piece] = await Promise.all([
+    page.evaluate(
+      () =>
+        window.__TEST__?.screenPosOfHex({ q: 2, r: 3, altitude: 0 }) ?? null,
+    ),
+    page.evaluate(
+      (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+      rock,
+    ),
+  ])
+  if (!canvas || !empty || !piece) {
+    throw new Error('Camera-drag start or target is not on screen')
+  }
+
+  await page.mouse.move(canvas.x + empty.x, canvas.y + empty.y)
+  await page.mouse.down()
+  await page.mouse.move(canvas.x + empty.x + 8, canvas.y + empty.y)
+
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const currentPiece = await page.evaluate(
+      (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+      rock,
+    )
+    if (!currentPiece) throw new Error('Rock is not on screen')
+    await page.mouse.move(canvas.x + currentPiece.x, canvas.y + currentPiece.y)
+    if ((await snapshot(page))?.hoveredPieceID === rock) break
+  }
+
+  await expect
+    .poll(async () => (await snapshot(page))?.hoveredPieceID)
+    .toBe(rock)
+  await page.mouse.up()
+  await waitForAppReady(page)
+
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual([sand])
+})
+
+test('a moved release on a piece does not select it', async ({ page }) => {
+  await page.goto(URL)
+  await waitForAppReady(page)
+
+  const rock = await findPieceUid(page, { inventoryID: 'r1' })
+  const canvas = await page.locator('canvas').first().boundingBox()
+  const piece = await page.evaluate(
+    (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+    rock,
+  )
+  if (!canvas || !piece) throw new Error('Rock is not on screen')
+
+  await page.mouse.move(canvas.x + piece.x, canvas.y + piece.y)
+  await page.mouse.down()
+  await page.mouse.move(canvas.x + piece.x + 8, canvas.y + piece.y)
+
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const currentPiece = await page.evaluate(
+      (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+      rock,
+    )
+    if (!currentPiece) throw new Error('Rock is not on screen')
+    await page.mouse.move(canvas.x + currentPiece.x, canvas.y + currentPiece.y)
+    if ((await snapshot(page))?.hoveredPieceID === rock) break
+  }
+
+  await expect
+    .poll(async () => (await snapshot(page))?.hoveredPieceID)
+    .toBe(rock)
+  await page.mouse.up()
+  await waitForAppReady(page)
+
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual([])
+})
+
+test('a moved release in pen mode does not paint', async ({ page }) => {
+  await page.goto(URL)
+  await waitForAppReady(page)
+  await setPen(page, 'gn', 1)
+
+  const before = await page.evaluate(() => window.__TEST__?.listPieces() ?? [])
+  const canvas = await page.locator('canvas').first().boundingBox()
+  const empty = await page.evaluate(
+    () => window.__TEST__?.screenPosOfHex({ q: 0, r: 0, altitude: 0 }) ?? null,
+  )
+  if (!canvas || !empty) throw new Error('Empty hex is not on screen')
+  const x = canvas.x + empty.x
+  const y = canvas.y + empty.y
+
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 8, y)
+  await page.mouse.move(x, y)
+  await page.mouse.up()
+  await waitForAppReady(page)
+
+  await expect
+    .poll(async () => page.evaluate(() => window.__TEST__?.listPieces() ?? []))
+    .toEqual(before)
+})

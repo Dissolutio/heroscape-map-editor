@@ -7,6 +7,7 @@ import {
   parseMapDataArrayFromCrushed,
 } from '../data/jsonCrush'
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkers'
+import { GLYPH_SURFACE_MESSAGE } from '../data/overlayCellConflicts'
 import { piecesSoFar } from '../data/pieces'
 import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
 import { getVoidMatHexes } from '../data/voidMat'
@@ -95,6 +96,21 @@ afterEach(() => {
 })
 
 describe('real store undo and redo', () => {
+  it('does not hand-place a glyph on the bare table', () => {
+    const glyph = piecesSoFar[Pieces.glyphPower]
+    if (!glyph) throw new Error('test setup: glyph is unavailable')
+
+    const error = store.getState().paintTile({
+      piece: glyph,
+      clickedHexCoords: { q: 2, r: 2, s: -4 },
+      altitude: 0,
+      rotation: 0,
+    })
+
+    expect(error?.message).toBe(GLYPH_SURFACE_MESSAGE)
+    expect(store.getState().boardPieces).toEqual([])
+  })
+
   it('loads shared objective markers without adding undo history', () => {
     const marker = {
       uid: 'shared-marker',
@@ -163,9 +179,8 @@ describe('real store undo and redo', () => {
     )
     expect(store.getState().conflictedPieceUIDs).toEqual([])
     expect(store.getState().unsupportedPieceUIDs).toEqual(['first-addon'])
-
     const error = store.getState().paintTile({
-      piece: piecesSoFar.lws,
+      piece: piecesSoFar.lws2,
       clickedHexCoords: neighbor,
       altitude: 0,
       rotation: 3,
@@ -209,6 +224,44 @@ describe('real store undo and redo', () => {
     redoWithSelectionRestore()
     expect(store.getState().conflictedPieceUIDs).toEqual([])
     expect(store.getState().unsupportedPieceUIDs).toEqual(['first-addon'])
+  })
+
+  it('refuses to paint an identical Laur edge add-on without recording history', () => {
+    const anchor = { q: 4, r: 4, s: -8 }
+    const neighbor = { q: 5, r: 4, s: -9 }
+    loadWithoutHistory(
+      loadedMap([
+        {
+          uid: 'first-addon',
+          inventoryID: 'lws',
+          altitude: 0,
+          rotation: 0,
+          pieceCoords: anchor,
+        },
+      ]),
+    )
+    const before = structuredClone({
+      boardPieces: store.getState().boardPieces,
+      conflictedPieceUIDs: store.getState().conflictedPieceUIDs,
+      unsupportedPieceUIDs: store.getState().unsupportedPieceUIDs,
+      selectedPieceIDs: store.getState().selectedPieceIDs,
+    })
+    const historyBefore = historyLength()
+
+    const error = store.getState().paintTile({
+      piece: piecesSoFar.lws,
+      clickedHexCoords: neighbor,
+      altitude: 0,
+      rotation: 3,
+    })
+    expect(error?.message).toBe('An identical piece is already there')
+    expect({
+      boardPieces: store.getState().boardPieces,
+      conflictedPieceUIDs: store.getState().conflictedPieceUIDs,
+      unsupportedPieceUIDs: store.getState().unsupportedPieceUIDs,
+      selectedPieceIDs: store.getState().selectedPieceIDs,
+    }).toEqual(before)
+    expect(historyLength()).toBe(historyBefore)
   })
 
   it('recomputes unsupported status when a Laur add-on moves to matching pillars', async () => {
@@ -420,6 +473,24 @@ describe('real store undo and redo', () => {
   })
 
   it('records objective marker changes and clears log and action stacks on load', () => {
+    loadWithoutHistory(
+      loadedMap([
+        {
+          uid: 'marker-support-origin',
+          inventoryID: Pieces.grass1,
+          altitude: 0,
+          rotation: 0,
+          pieceCoords: { q: 2, r: 2, s: -4 },
+        },
+        {
+          uid: 'marker-support-destination',
+          inventoryID: Pieces.grass1,
+          altitude: 0,
+          rotation: 0,
+          pieceCoords: { q: 3, r: 2, s: -5 },
+        },
+      ]),
+    )
     const marker = {
       anchor: { q: 2, r: 2, s: -4, altitude: 1 },
       size: 1 as const,
@@ -929,7 +1000,7 @@ describe('real store undo and redo', () => {
       },
       {
         uid: 'overlap-two',
-        inventoryID: 'g1',
+        inventoryID: 'r1',
         altitude: 0,
         rotation: 1,
         pieceCoords: { q: 3, r: 3, s: -6 },
@@ -1228,6 +1299,24 @@ describe('real store undo and redo', () => {
   })
 
   it('records touched piece and objective-marker IDs for map actions', () => {
+    loadWithoutHistory(
+      loadedMap([
+        {
+          uid: 'marker-support-origin',
+          inventoryID: Pieces.grass1,
+          altitude: 0,
+          rotation: 0,
+          pieceCoords: { q: 3, r: 3, s: -6 },
+        },
+        {
+          uid: 'marker-support-destination',
+          inventoryID: Pieces.grass1,
+          altitude: 0,
+          rotation: 0,
+          pieceCoords: { q: 4, r: 3, s: -7 },
+        },
+      ]),
+    )
     const piece = piecesSoFar[Pieces.grass1]
     if (!piece) throw new Error('test setup: grass piece is unavailable')
     const error = store.getState().paintTile({
@@ -1237,7 +1326,11 @@ describe('real store undo and redo', () => {
       rotation: 0,
     })
     expect(error).toBeUndefined()
-    const uid = store.getState().boardPieces[0]?.uid
+    const uid = store
+      .getState()
+      .boardPieces.find(
+        ({ pieceCoords }) => pieceCoords.q === 4 && pieceCoords.r === 4,
+      )?.uid
     if (!uid) throw new Error('test setup: painted piece is unavailable')
     const latestRecord = () => {
       const stack = store.getState().pendingUndoSelectionRestoreStack

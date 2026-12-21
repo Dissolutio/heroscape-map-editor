@@ -12,8 +12,7 @@ export type ObjectiveMarkerAnchor = CubeCoordinate & {
 }
 
 export type ObjectiveMarkerContent =
-  | { kind: 'number'; value: number }
-  | { kind: 'text'; value: string }
+  { kind: 'number'; value: number } | { kind: 'text'; value: string }
 
 export type ObjectiveMarker = {
   uid: string
@@ -179,6 +178,27 @@ export function getEffectiveObjectiveMarkerNumber(
   if (!isUsed) return baseNumber
 
   return getNextObjectiveMarkerNumber(markers, style, baseNumber) ?? baseNumber
+}
+
+export function getObjectiveMarkerDraftContent(
+  markers: readonly ObjectiveMarker[],
+  draft: ObjectiveMarkerDraft,
+): ObjectiveMarkerContent {
+  if (
+    draft.content.kind !== 'number' ||
+    draft.pinNumber ||
+    draft.pickedNumberOnce
+  ) {
+    return draft.content
+  }
+  return {
+    kind: 'number',
+    value: getEffectiveObjectiveMarkerNumber(
+      markers,
+      draft.style,
+      draft.content.value,
+    ),
+  }
 }
 
 function normalizeObjectiveMarker(value: unknown): ObjectiveMarker | null {

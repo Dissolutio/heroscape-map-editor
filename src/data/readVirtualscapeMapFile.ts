@@ -1,4 +1,9 @@
-import type { VirtualScapeMap, VirtualScapeTile } from '../types'
+import type {
+  CubeCoordinate,
+  VirtualScapeMap,
+  VirtualScapeTile,
+} from '../types'
+import { HEX_DIRECTIONS, hexUtilsAdd } from '../utils/hex-utils'
 import { Pieces } from '../types'
 import { virtualscapeNamedPieceCodes } from './pieceCodes'
 
@@ -361,10 +366,23 @@ export function getCodeForVSPersonalTile(tile: VirtualScapeTile) {
   return tile.type
 }
 
-// Virtualscape stores rope ladders at the bottom, one level below
-// Hexoscape's top attachment level. Export must add this level back.
+// VirtualScape anchors the rope ladder on the hanging side at the bottom.
+// Hexoscape anchors on the top land hex and faces back across the same edge.
+const ROPE_LADDER_LEVEL_OFFSET = 5
+
 export function getHexoscapeRopeLadderAltitude(virtualscapeAltitude: number) {
-  return virtualscapeAltitude - 1
+  return virtualscapeAltitude + ROPE_LADDER_LEVEL_OFFSET
+}
+
+export function getRopeLadderOppositeAnchor(
+  coords: CubeCoordinate,
+  rotation: number,
+) {
+  const direction = ((rotation % 6) + 6) % 6
+  return {
+    coords: hexUtilsAdd(coords, HEX_DIRECTIONS[direction]),
+    rotation: (direction + 3) % 6,
+  }
 }
 
 export function getHexoscapeLaurRotation(
@@ -390,7 +408,8 @@ export function getHexoscapeLaurRotation(
     inventoryID === Pieces.laurWallLong ||
     inventoryID === Pieces.laurWallArch
   ) {
-    return (5.5 + virtualscapeRotation / 2) % 6
+    // Both spans turn in 60° steps and connect two vertex ports.
+    return (rotation + 5.5) % 6
   }
   if (inventoryID === Pieces.fortifiedWall) {
     return rotation
@@ -429,7 +448,9 @@ export function getVirtualscapeLaurRotation(
     inventoryID === Pieces.laurWallLong ||
     inventoryID === Pieces.laurWallArch
   ) {
-    return ((((rotation - 5.5) * 2) % 12) + 12) % 12
+    // Older imports stored odd VirtualScape rotations as whole Hexoscape steps.
+    if (Number.isInteger(rotation)) return (2 * rotation + 1) % 6
+    return (rotation + 0.5) % 6
   }
   if (inventoryID === Pieces.fortifiedWall) {
     return rotation
@@ -445,7 +466,7 @@ export function getVirtualscapeLaurRotation(
 }
 
 export function getVirtualscapeRopeLadderAltitude(hexoscapeAltitude: number) {
-  return hexoscapeAltitude + 1
+  return hexoscapeAltitude - ROPE_LADDER_LEVEL_OFFSET
 }
 
 export function getVirtualscapeLadderBattlementRotation(

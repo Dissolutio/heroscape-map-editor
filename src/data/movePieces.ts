@@ -1,10 +1,17 @@
-import type { BoardHexes, BoardPieces, CubeCoordinate, Piece } from '../types'
+import {
+  HexTerrain,
+  type BoardHexes,
+  type BoardPieces,
+  type CubeCoordinate,
+  type Piece,
+} from '../types'
 import type { HexEdgeId } from './hexGrid/edgesAndNodes'
 import { addPiece } from './addPiece'
 import { getUnsupportedPieceUIDs } from './unsupportedPieces'
 import { piecesSoFar } from './pieces'
 import { rebuildBoardStateFromPieces } from './rebuildBoardState'
 import { removePiece } from './removePiece'
+import { IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 
 export type MovePieceArgs = {
   uid: string
@@ -22,8 +29,8 @@ type MoveBoard = {
 
 export type MovedBoard = MoveBoard & {
   unsupportedPieceUIDs: string[]
-  /** The highest altitude a piece was placed at (for the viewing level). */
-  highestAltitude: number
+  /** The highest surface altitude of the pieces just placed. */
+  highestSurfaceAltitude: number
 }
 
 /**
@@ -41,6 +48,7 @@ export type MovedBoard = MoveBoard & {
 export function applyPieceMoves(
   board: MoveBoard,
   moves: MovePieceArgs[],
+  glyphsFollowLand = true,
 ): MovedBoard | null {
   // 1. Resolve every move against the starting board
   const resolved: {
@@ -106,6 +114,7 @@ export function applyPieceMoves(
       isVsTile: false,
       uid: conflictedUID,
       permissive: true,
+      allowDuplicate: true,
     })
     workingHexes = added.newBoardHexes
     workingPieces = added.newBoardPieces
@@ -115,6 +124,7 @@ export function applyPieceMoves(
   const placingOrder = [...resolved].sort(
     (a, b) => a.altitude - b.altitude || a.order - b.order,
   )
+  let highestSurfaceAltitude = Number.NEGATIVE_INFINITY
   for (const move of placingOrder) {
     const placed = addPiece({
       piece: move.piece,
@@ -126,9 +136,23 @@ export function applyPieceMoves(
       isVsTile: false,
       uid: move.uid,
       permissive: true,
+      allowUnsupportedGlyph: false,
+      allowDuplicate: false,
     })
+    if (placed.error?.message === IDENTICAL_PIECE_MESSAGE) return null
+    if (
+      placed.error &&
+      (move.piece.terrain === HexTerrain.glyphPower ||
+        move.piece.terrain === HexTerrain.glyphTreasure)
+    ) {
+      return null
+    }
     workingHexes = placed.newBoardHexes
     workingPieces = placed.newBoardPieces
+    highestSurfaceAltitude = Math.max(
+      highestSurfaceAltitude,
+      placed.surfaceAltitude,
+    )
   }
 
   const finalPiecesByUID = new Map(
@@ -138,7 +162,11 @@ export function applyPieceMoves(
     const updatedPiece = finalPiecesByUID.get(piece.uid)
     return updatedPiece ? [updatedPiece] : []
   })
-  const rebuilt = rebuildBoardStateFromPieces(orderedPieces, board.boardHexes)
+  const rebuilt = rebuildBoardStateFromPieces(
+    orderedPieces,
+    board.boardHexes,
+    glyphsFollowLand,
+  )
 
   return {
     boardHexes: rebuilt.boardHexes,
@@ -148,6 +176,6 @@ export function applyPieceMoves(
       boardPieces: rebuilt.boardPieces,
       boardHexes: rebuilt.boardHexes,
     }),
-    highestAltitude: Math.max(...resolved.map((m) => m.altitude)),
+    highestSurfaceAltitude,
   }
 }

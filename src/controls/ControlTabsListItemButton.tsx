@@ -1,11 +1,10 @@
-import { ListItemButton, ListItemIcon, ListItemText } from '@mui/material'
 import type React from 'react'
-import { useMuiMediaQuery } from '../layout/useMuiMediaQuery'
+import { cn } from '@/lib/utils'
 import { useControlsWidthContext } from './useControlWidth'
 
 type Props = {
   primary: string
-  onClick: React.MouseEventHandler<HTMLDivElement> | undefined
+  onClick: React.MouseEventHandler<HTMLElement> | undefined
   icon: React.ReactNode
   endIcon?: React.ReactNode
   title?: string
@@ -13,6 +12,7 @@ type Props = {
   isError?: boolean
 }
 
+/** A full-width list row that acts as a button (icon, text, optional end icon). */
 export const ControlTabsListItemButton = ({
   primary,
   onClick,
@@ -23,42 +23,36 @@ export const ControlTabsListItemButton = ({
   isError,
 }: Props) => {
   const { isSmallControls, isMediumControls } = useControlsWidthContext()
-  const listItemTextStyleProps = {
-    primary: {
-      fontSize: isSmallControls ? 8 : isMediumControls ? 12 : 16,
-      flexGrow: 1,
-    },
-  }
   return (
-    <ListItemButton
+    <button
+      type="button"
+      data-slot="list-item-button"
       onClick={onClick}
-      sx={{
-        minHeight: 32,
-        width: '100%',
-        boxShadow: isError ? '3px 0 3px #d32f2f, -3px 0 3px  #d32f2f' : '',
-        color: isError ? 'error.main' : 'text.secondary',
-      }}
       title={title}
       disabled={disabled}
-    >
-      <ListItemIcon
-        sx={{
-          minWidth: 26,
-          color: isError ? 'error.main' : 'text.secondary',
-        }}
-      >
-        {icon}
-      </ListItemIcon>
-      <ListItemText primary={primary} slotProps={listItemTextStyleProps} />
-      {endIcon && (
-        <ListItemIcon
-          sx={{
-            width: 20,
-          }}
-        >
-          {endIcon}
-        </ListItemIcon>
+      className={cn(
+        'flex min-h-8 w-full cursor-pointer items-center px-4 py-2 text-left outline-none transition-colors hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:opacity-40',
+        isError
+          ? 'text-destructive shadow-[3px_0_3px_#d32f2f,-3px_0_3px_#d32f2f]'
+          : 'text-muted-foreground',
       )}
-    </ListItemButton>
+    >
+      <span className="flex min-w-[26px] shrink-0 items-center">{icon}</span>
+      <span
+        className={cn(
+          'grow',
+          isSmallControls
+            ? 'text-[8px]'
+            : isMediumControls
+              ? 'text-xs'
+              : 'text-base',
+        )}
+      >
+        {primary}
+      </span>
+      {endIcon && (
+        <span className="flex w-5 shrink-0 items-center">{endIcon}</span>
+      )}
+    </button>
   )
 }

@@ -1,29 +1,23 @@
-import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  IconButton,
-  List,
-  Tooltip,
-  Typography,
-} from '@mui/material'
+import { Button, IconButton } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/misc'
+import { SimpleTooltip } from '@/components/ui/tooltip'
 import { FcVlc } from 'react-icons/fc'
 import { FcRules } from 'react-icons/fc'
 import { useMemo, useState } from 'react'
 import { AdaptToCollectionDialog } from './AdaptToCollectionDialog'
+import { enqueueSnackbar } from 'notistack'
 import { buildupJsonFileMap } from '../data/buildupMap'
+import { shiftAllPieces } from '../data/shiftAllPieces'
 import { canShrinkMapWithoutDroppingPieces, resizeMap } from '../data/resizeMap'
 import { trimAndNormalizeMap } from '../data/convertMapShape'
 import { DIALOGS } from '../layout/dialogNames'
 import useBoundStore from '../store/store'
-import type { BoardPiece, MapFileState } from '../types'
+import type { MapFileState } from '../types'
 import {
   MAX_HEXAGON_MAP_DIMENSION,
   MAX_RECTANGLE_MAP_DIMENSION,
 } from '../utils/constants'
 import { getCollectionLandSupply } from '../utils/adaptToCollection'
-import { HEX_DIRECTIONS, hexUtilsAdd } from '../utils/hex-utils'
 import {
   formatMapPhysicalDimension,
   formatMapPhysicalInches,
@@ -31,21 +25,6 @@ import {
 } from '../utils/mapPhysicalSize'
 import { ControlTabsListItemButton } from './ControlTabsListItemButton'
 import { HexDirectionPad } from './HexDirectionPad'
-
-const shiftInDirectionBoardPieces = (
-  direction: number,
-  boardPieces: BoardPiece[],
-) => {
-  const newBoardPieces = boardPieces.map((boardPiece) => {
-    const { pieceCoords } = boardPiece
-    const newPieceCoords = hexUtilsAdd(pieceCoords, HEX_DIRECTIONS[direction])
-    return {
-      ...boardPiece,
-      pieceCoords: newPieceCoords,
-    }
-  })
-  return newBoardPieces
-}
 
 function MapSizeStepper({
   label,
@@ -80,55 +59,43 @@ function MapSizeStepper({
 }) {
   return (
     <>
-      <Typography variant="body2">{label}</Typography>
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Tooltip
+      <p className="m-0 text-sm">{label}</p>
+      <div className="flex items-center justify-center">
+        <SimpleTooltip
           title={removeBlocked ? removeBlockedTitle : ''}
-          disableHoverListener={!removeBlocked}
+          disabled={!removeBlocked}
         >
           <span>
             <IconButton
               aria-label={removeLabel}
               disabled={removeDisabled}
               onClick={onRemove}
-              size="small"
+              size="sm"
               title={removeTitle}
-              sx={{ p: 0.5 }}
             >
               <span aria-hidden="true">−</span>
             </IconButton>
           </span>
-        </Tooltip>
-        <Typography
+        </SimpleTooltip>
+        <p
           data-testid={valueTestId}
-          sx={{ minWidth: 24, textAlign: 'center' }}
-          variant="body2"
+          className="m-0 min-w-6 text-center text-sm"
         >
           {value}
-        </Typography>
+        </p>
         <IconButton
           aria-label={addLabel}
           disabled={addDisabled}
           onClick={onAdd}
-          size="small"
+          size="sm"
           title={addTitle}
-          sx={{ p: 0.5 }}
         >
           <span aria-hidden="true">+</span>
         </IconButton>
-      </Box>
-      <Typography
-        sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}
-        variant="body2"
-      >
+      </div>
+      <p className="m-0 text-right text-sm [overflow-wrap:anywhere]">
         {measurement}
-      </Typography>
+      </p>
     </>
   )
 }
@@ -144,12 +111,14 @@ export const EditControlsTab = () => {
   const clearPreview = () => setPiecePreviews(null)
 
   const previewAllPiecesMove = (direction: number) => {
-    setPiecePreviews(
-      boardPieces.map((bp) => ({
-        ...bp,
-        pieceCoords: hexUtilsAdd(bp.pieceCoords, HEX_DIRECTIONS[direction]),
-      })),
+    const shifted = shiftAllPieces(
+      direction,
+      boardPieces,
+      boardHexes,
+      hexMap.objectiveMarkers,
     )
+    // No preview for a move that would be refused.
+    setPiecePreviews(shifted.ok ? shifted.boardPieces : null)
   }
 
   const toggleIsEditMapDialogOpen = useBoundStore(
@@ -204,17 +173,34 @@ export const EditControlsTab = () => {
   //   return keyBy(boardHexArr, 'id')
   // }
   const movePieces = (direction: number) => {
-    const newBoardPieces = shiftInDirectionBoardPieces(direction, boardPieces)
-    const newMap = buildupJsonFileMap(newBoardPieces, hexMap)
-    loadMap(newMap)
-    // Refresh the preview from the new positions so hovering while clicking
-    // always shows the correct next-step arrow (not a zero-length one).
-    setPiecePreviews(
-      newBoardPieces.map((bp) => ({
-        ...bp,
-        pieceCoords: hexUtilsAdd(bp.pieceCoords, HEX_DIRECTIONS[direction]),
-      })),
+    const shifted = shiftAllPieces(
+      direction,
+      boardPieces,
+      boardHexes,
+      hexMap.objectiveMarkers,
     )
+    if (!shifted.ok) {
+      enqueueSnackbar({
+        message:
+          "Can't move everything that way: it would go off the map. Make the map bigger on that side first.",
+        variant: 'warning',
+      })
+      setPiecePreviews(null)
+      return
+    }
+    const newHexMap = shifted.objectiveMarkers.length
+      ? { ...hexMap, objectiveMarkers: shifted.objectiveMarkers }
+      : hexMap
+    loadMap(buildupJsonFileMap(shifted.boardPieces, newHexMap))
+    // Refresh the preview from the new positions so hovering while clicking
+    // always shows the next step (or none, if the next step is refused).
+    const next = shiftAllPieces(
+      direction,
+      shifted.boardPieces,
+      boardHexes,
+      shifted.objectiveMarkers,
+    )
+    setPiecePreviews(next.ok ? next.boardPieces : null)
   }
   const resizeAndLoad = (dimension: 'length' | 'width', delta: 1 | -1) => {
     const resized = resizeMap(hexMap, boardPieces, dimension, delta)
@@ -266,14 +252,14 @@ export const EditControlsTab = () => {
       ? 'Remove one outer ring of hexes'
       : 'Remove one column of hexes from the east side'
   return (
-    <Box sx={{ p: 0 }}>
+    <div className="p-0">
       {/* <div style={{ padding: '0px 20px' }}>
         {isUseInventory && !Number.isNaN(remainingCount)
           ? `${remainingCount} remaining`
           : ''}
       </div> */}
       {/* <LocalStorageList /> */}
-      <List>
+      <div className="py-2">
         {/* OPEN EDIT MAP DETAILS DIALOG */}
         <ControlTabsListItemButton
           title={
@@ -291,11 +277,11 @@ export const EditControlsTab = () => {
           }
           icon={<FcRules />}
         />
-        <Tooltip
+        <SimpleTooltip
           title={
             hasPersonalInventory ? '' : 'Add your pieces in the inventory first'
           }
-          disableHoverListener={hasPersonalInventory}
+          disabled={hasPersonalInventory}
         >
           <span>
             <ControlTabsListItemButton
@@ -310,8 +296,8 @@ export const EditControlsTab = () => {
               disabled={!hasPersonalInventory}
             />
           </span>
-        </Tooltip>
-      </List>
+        </SimpleTooltip>
+      </div>
 
       {/* Mount only while open: the dialog analyzes the whole map and builds
           its adaptation plan on mount, which froze the Edit tab on big maps. */}
@@ -322,31 +308,15 @@ export const EditControlsTab = () => {
         />
       )}
 
-      <Card>
+      <Card className="rounded-sm border-0">
         <CardContent>
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              mb: 0.75,
-            }}
-          >
-            <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>
-              Map size
-            </Typography>
-            <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>
+          <div className="mb-1.5 flex justify-between">
+            <p className="m-0 text-muted-foreground text-sm">Map size</p>
+            <p className="m-0 text-muted-foreground text-sm">
               {hexMap.shape === 'hexagon' ? 'Hexagon' : 'Rectangle'}
-            </Typography>
-          </Box>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: '52px 82px minmax(0, 1fr)',
-              alignItems: 'center',
-              columnGap: 0.5,
-              rowGap: 0.25,
-            }}
-          >
+            </p>
+          </div>
+          <div className="grid grid-cols-[52px_82px_minmax(0,1fr)] items-center gap-x-1 gap-y-0.5">
             {hexMap.shape === 'hexagon' ? (
               <>
                 <MapSizeStepper
@@ -422,57 +392,51 @@ export const EditControlsTab = () => {
             )}
             {hexMap.shape === 'rectangle' && (
               <>
-                <Typography variant="body2">Diagonal</Typography>
-                <Box />
-                <Typography
-                  sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}
-                  variant="body2"
-                >
+                <p className="m-0 text-sm">Diagonal</p>
+                <div />
+                <p className="m-0 text-right text-sm [overflow-wrap:anywhere]">
                   {formatMapPhysicalDimension(
                     physicalSize.diagonalIn,
                     physicalSize.diagonalCm,
                   )}
-                </Typography>
+                </p>
               </>
             )}
-          </Box>
+          </div>
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="rounded-sm border-0">
         <CardContent>
-          <Typography
-            gutterBottom
-            sx={{ color: 'text.secondary', fontSize: 14 }}
-          >
+          <p className="m-0 mb-1.5 text-muted-foreground text-sm">
             Shift all pieces in 1 direction
-          </Typography>
+          </p>
           <HexDirectionPad
             label="Move all pieces"
             onMove={movePieces}
             onPreviewMove={previewAllPiecesMove}
             onClearPreview={clearPreview}
           />
-          <Tooltip title={trimTooltip} disableHoverListener={!trimDisabled}>
+          <SimpleTooltip title={trimTooltip} disabled={!trimDisabled}>
             <span>
               <Button
                 aria-label="Trim map"
                 disabled={trimDisabled}
                 onClick={trimMapAction}
-                size="small"
-                sx={{ ml: 1, verticalAlign: 'middle' }}
+                size="sm"
+                className="ml-2 align-middle"
                 title={trimTooltip}
               >
                 Trim map
               </Button>
             </span>
-          </Tooltip>
+          </SimpleTooltip>
         </CardContent>
       </Card>
 
       {import.meta.env.DEV && (
         <Button onClick={handleClickLogState}>Log state</Button>
       )}
-    </Box>
+    </div>
   )
 }

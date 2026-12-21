@@ -7,10 +7,23 @@ import {
   setPen,
   test,
   waitForAppReady,
+  waitForPopupsClosed,
 } from './fixtures'
 
 const snapshot = (page: import('@playwright/test').Page) =>
   page.evaluate(() => window.__TEST__?.snapshot())
+
+async function waitForGraphicsTierReady(
+  page: import('@playwright/test').Page,
+  tier: 'low' | 'medium' | 'high',
+) {
+  await page.waitForFunction(
+    (expectedTier) =>
+      window.__TEST__?.isGraphicsTierReady(expectedTier) === true,
+    tier,
+  )
+  await waitForAppReady(page)
+}
 
 async function rightClickCanvasPoint(
   page: import('@playwright/test').Page,
@@ -27,6 +40,7 @@ async function rightClickPiece(
   page: import('@playwright/test').Page,
   uid: string,
 ) {
+  await waitForAppReady(page)
   const point = await page.evaluate(
     (pieceUID) => window.__TEST__?.screenPosOfPiece(pieceUID) ?? null,
     uid,
@@ -44,7 +58,7 @@ async function chooseAction(
   ).toBeVisible()
   await page.mouse.move(0, 0)
   await page.getByRole('menuitem', { name: label, exact: true }).click()
-  await page.locator('.MuiMenu-root').waitFor({ state: 'detached' })
+  await waitForPopupsClosed(page)
 }
 
 test('right-click selection actions work in every graphics tier', async ({
@@ -66,23 +80,23 @@ test('right-click selection actions work in every graphics tier', async ({
   await page.locator('#simple-tab-3').click()
   const graphics = page.getByTestId('graphics-tier-select')
   const tiers = [
-    'Low (classic look)',
-    'Medium (diffuse textures)',
-    'High (PBR textures)',
-  ]
+    { value: 'low', label: 'Low (classic look)' },
+    { value: 'medium', label: 'Medium (diffuse textures)' },
+    { value: 'high', label: 'High (PBR textures)' },
+  ] as const
 
   for (const [index, tier] of tiers.entries()) {
     if (index > 0) {
       await graphics.click()
-      await pickFromMenu(page, tier)
+      await pickFromMenu(page, tier.label)
     }
-    await waitForAppReady(page)
+    await waitForGraphicsTierReady(page, tier.value)
     await rightClickPiece(page, grass)
     await expect(
       page.getByRole('menu', { name: 'Piece selection actions' }),
     ).toBeVisible()
     await page.keyboard.press('Escape')
-    await page.locator('.MuiMenu-root').waitFor({ state: 'detached' })
+    await waitForPopupsClosed(page)
     await expect(
       page.getByRole('menu', { name: 'Piece selection actions' }),
     ).toBeHidden()
@@ -93,7 +107,7 @@ test('right-click selection actions work in every graphics tier', async ({
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([grass])
   await page.keyboard.press('Escape')
-  await page.locator('.MuiMenu-root').waitFor({ state: 'detached' })
+  await waitForPopupsClosed(page)
   await setPen(page, 'select', 1)
 
   const pieces = await page.evaluate(() => window.__TEST__?.listPieces() ?? [])
@@ -114,7 +128,7 @@ test('right-click selection actions work in every graphics tier', async ({
   await expect(
     page.getByRole('menu', { name: 'Piece selection actions' }),
   ).toBeHidden()
-  await page.locator('.MuiMenu-root').waitFor({ state: 'detached' })
+  await waitForPopupsClosed(page)
 
   await rightClickPiece(page, grass)
   await expect(
@@ -199,4 +213,42 @@ test('right-click selection actions work in every graphics tier', async ({
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([rock])
+})
+
+test('a right-button camera drag does not select the piece under release', async ({
+  page,
+}) => {
+  await page.goto(FIXTURE_URL)
+  await waitForAppReady(page)
+
+  const grass = await findPieceUid(page, {
+    inventoryID: 'g1',
+    q: 0,
+    r: 2,
+  })
+  const sand = await findPieceUid(page, { inventoryID: 's1' })
+  await clickPiece(page, sand)
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual([sand])
+
+  const point = await page.evaluate(
+    (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+    grass,
+  )
+  const canvas = await page.locator('canvas').first().boundingBox()
+  if (!point || !canvas) throw new Error('Grass is not on screen')
+
+  await page.mouse.move(canvas.x + point.x, canvas.y + point.y)
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.move(canvas.x + point.x + 8, canvas.y + point.y)
+  await page.mouse.up({ button: 'right' })
+  await waitForAppReady(page)
+
+  await expect(
+    page.getByRole('menu', { name: 'Piece selection actions' }),
+  ).toBeHidden()
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual([sand])
 })

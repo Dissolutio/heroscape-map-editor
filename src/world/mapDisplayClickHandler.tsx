@@ -1,7 +1,8 @@
-import { Button } from '@mui/material'
+import { Button } from '@/components/ui/button'
 import type { ThreeEvent } from '@react-three/fiber'
 import { closeSnackbar, enqueueSnackbar } from 'notistack'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes.ts'
+import { IDENTICAL_PIECE_MESSAGE } from '../data/duplicatePieces.ts'
 import { LAUR_ADDON_STACK_INCREMENT } from '../data/laurAddonStacking.ts'
 import {
   decideLaurVariantPlacement,
@@ -11,7 +12,7 @@ import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacem
 import {
   OBJECTIVE_MARKER_PEN_MODE,
   type ObjectiveMarker,
-  getEffectiveObjectiveMarkerNumber,
+  getObjectiveMarkerDraftContent,
 } from '../data/objectiveMarkers.ts'
 import { piecesSoFar } from '../data/pieces.ts'
 import { findVoidMatAtTableHex } from '../data/voidMat.ts'
@@ -44,13 +45,20 @@ import {
   SELECT_PEN_MODE,
 } from '../types.ts'
 import { isFluidTerrainHex } from '../utils/board-utils.ts'
-import { getFluidRunLengthAt } from '../utils/fluidStacks.ts'
+import {
+  didFluidStackCrossWarningLimit,
+  getFluidRunLengthAt,
+} from '../utils/fluidStacks.ts'
 import {
   getEffectiveTerrainConstraintInventory,
   hasActiveTerrainConstraints,
 } from '../utils/terrain-constraints.ts'
 import { undoWithSelectionRestore } from '../utils/undoWithSelectionRestore.ts'
 import { warnIfTallFluidStack } from '../utils/warnAboutLoadedMap.ts'
+import {
+  didLastPointerGestureMove,
+  isPointerReleaseMoved,
+} from '../utils/pointerGesture.ts'
 
 type ClickHandlerDependencies = Pick<
   ReturnType<typeof useBoundStore.getState>,
@@ -85,6 +93,7 @@ export function createEmptyHexClickHandler({
     event.stopPropagation()
     if (event.intersections[0]?.eventObject !== event.eventObject) return
     if (event.button !== 0 || penMode !== SELECT_PEN_MODE) return
+    if (didLastPointerGestureMove(event.button)) return
     const isMultiSelect = event.shiftKey || event.ctrlKey || event.metaKey
     const { boardPieces, boardHexes } = useBoundStore.getState()
     const mat = boardHex
@@ -144,6 +153,7 @@ function placeStackableLaurVariant(
     altitude: placement.altitude,
     rotation: placement.rotation,
   })
+  if (error?.message === IDENTICAL_PIECE_MESSAGE) return
   if (error) {
     enqueueSnackbar({
       message: `Add piece error: ${error.message}.`,
@@ -159,7 +169,7 @@ function placeStackableLaurVariant(
     variant: 'success',
     action: (snackbarId) => (
       <Button
-        color="inherit"
+        variant="plain"
         onClick={() => {
           closeSnackbar(snackbarId)
           undoWithSelectionRestore()
@@ -184,6 +194,7 @@ export function createMapClickHandler({
 }: ClickHandlerDependencies) {
   return (event: ThreeEvent<PointerEvent>, hex: BoardHex) => {
     event.stopPropagation() // prevent pass through
+    if (isPointerReleaseMoved()) return
     // Early out right clicks(event.button=2), middle mouse clicks(1)
     if (event.button !== 0) {
       // TODO: MultiSelect Copy/Paste: Can paste in copied templates! BUT, user must agree to reading text/images from the clipboard
@@ -218,19 +229,10 @@ export function createMapClickHandler({
         return
       }
       const draft = state.objectiveMarkerDraft
-      const content =
-        draft.content.kind === 'number' &&
-        !draft.pinNumber &&
-        !draft.pickedNumberOnce
-          ? {
-              kind: 'number' as const,
-              value: getEffectiveObjectiveMarkerNumber(
-                state.hexMap.objectiveMarkers ?? [],
-                draft.style,
-                draft.content.value,
-              ),
-            }
-          : draft.content
+      const content = getObjectiveMarkerDraftContent(
+        state.hexMap.objectiveMarkers ?? [],
+        draft,
+      )
       const marker: ObjectiveMarker = {
         uid: '',
         anchor: {
@@ -250,13 +252,12 @@ export function createMapClickHandler({
         boardHexes: state.boardHexes,
         mapHexIDs: objectiveMarkerMapHexIDs,
         markers: state.hexMap.objectiveMarkers ?? [],
+        boardPieces: state.boardPieces,
+        followLand: state.isOverlayPiecesFollowLand,
       })
-      if (placement.status !== 'ok') {
+      if (placement.status === 'blocked') {
         enqueueSnackbar({
-          message:
-            placement.reason === 'overlap'
-              ? 'Objective markers cannot overlap.'
-              : 'Markers must fit on supported map caps.',
+          message: 'Markers must fit on a supported space.',
           variant: 'warning',
           autoHideDuration: 2500,
         })
@@ -352,7 +353,7 @@ export function createMapClickHandler({
             variant: 'warning',
             action: (snackbarId) => (
               <Button
-                color="inherit"
+                variant="plain"
                 onClick={() => {
                   closeSnackbar(snackbarId)
                   placeStackableLaurVariant(stackablePiece, stackablePlacement)
@@ -401,14 +402,23 @@ export function createMapClickHandler({
         template: piece.template,
         isVsTile: false,
       })
-      const runLength = Math.max(
-        ...footprint.map((coord) =>
-          getFluidRunLengthAt(hexesAfterPaint, coord, altitude + 0.5),
-        ),
-      )
-      warnIfTallFluidStack(enqueueSnackbar, runLength)
+      const runLengths = footprint.map((coord) => ({
+        previous: getFluidRunLengthAt(boardHexes, coord, altitude),
+        current: getFluidRunLengthAt(hexesAfterPaint, coord, altitude + 0.5),
+      }))
+      if (
+        runLengths.some(({ previous, current }) =>
+          didFluidStackCrossWarningLimit(previous, current),
+        )
+      ) {
+        warnIfTallFluidStack(
+          enqueueSnackbar,
+          Math.max(...runLengths.map(({ current }) => current)),
+        )
+      }
     }
     // Error from add/remove piece, report error and select piece
+    if (error?.message === IDENTICAL_PIECE_MESSAGE) return
     if (error) {
       console.log('🚀 ~ error:', error)
       enqueueSnackbar({

@@ -4,7 +4,7 @@ import { mapTableHexes } from '../data/fitMapToPieces'
 import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement'
 import {
   OBJECTIVE_MARKER_PEN_MODE,
-  getEffectiveObjectiveMarkerNumber,
+  getObjectiveMarkerDraftContent,
   getObjectiveMarkerFootprint,
 } from '../data/objectiveMarkers'
 import type { ObjectiveMarker } from '../data/objectiveMarkers'
@@ -23,6 +23,8 @@ export default function ObjectiveMarkerPlacementPreview() {
   const penMode = useBoundStore((state) => state.penMode)
   const hoveredHex = useBoundStore((state) => state.hoveredHex)
   const boardHexes = useBoundStore((state) => state.boardHexes)
+  const boardPieces = useBoundStore((state) => state.boardPieces)
+  const followLand = useBoundStore((state) => state.isOverlayPiecesFollowLand)
   const hexMap = useBoundStore((state) => state.hexMap)
   const markers = useBoundStore(
     (state) => state.hexMap.objectiveMarkers ?? EMPTY_OBJECTIVE_MARKERS,
@@ -37,17 +39,7 @@ export default function ObjectiveMarkerPlacementPreview() {
     (state) => state.isObjectiveMarkerNumbersFaceCamera,
   )
   const mapHexIDs = useMemo(() => mapTableHexes(hexMap), [hexMap])
-  const content =
-    draft.content.kind === 'number' && !draft.pinNumber
-      ? {
-          kind: 'number' as const,
-          value: getEffectiveObjectiveMarkerNumber(
-            markers,
-            draft.style,
-            draft.content.value,
-          ),
-        }
-      : draft.content
+  const content = getObjectiveMarkerDraftContent(markers, draft)
 
   const marker =
     dragPreview?.marker ??
@@ -80,10 +72,20 @@ export default function ObjectiveMarkerPlacementPreview() {
       boardHexes,
       mapHexIDs,
       markers,
+      boardPieces,
+      followLand,
     })
-  }, [boardHexes, dragPreview, mapHexIDs, marker, markers])
+  }, [
+    boardHexes,
+    boardPieces,
+    dragPreview,
+    followLand,
+    mapHexIDs,
+    marker,
+    markers,
+  ])
   const markerPosition = marker
-    ? getObjectiveMarker3DPosition(marker, boardHexes)
+    ? getObjectiveMarker3DPosition(marker, boardHexes, boardPieces)
     : null
   const textTransform =
     marker && markerPosition

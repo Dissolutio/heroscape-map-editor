@@ -1,21 +1,123 @@
-import type { BoardHexes, BoardPieces } from '../types'
-import { getUnsupportedLaurAddonUIDs } from './laurAddonSupport'
-import { getUnsupportedShipWallUIDs } from './shipWallSupport'
+import type { BoardHexes, BoardPiece, BoardPieces } from '../types'
+import { Pieces } from '../types'
+import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
+import {
+  buildLadderIndex,
+  getAttachedPieceSupport,
+  isAttachedPieceID,
+} from './attachedPieceSupport'
+import { buildPillarPortIndex } from './laurAddonSupport'
+import { getPieceSupport, type PieceSupportOptions } from './pieceSupport'
+import { piecesSoFar } from './pieces'
+import { isPortAddonPieceID } from './portPieces'
+import { buildShipDeckIndex } from './shipDeck'
+import { getShipWallLevel } from './shipWallSupport'
+
+/** Solid and fluid land, generic land and wall walk included. */
+const isLandPiece = (piece: BoardPiece) => {
+  const terrain = piecesSoFar[piece.inventoryID]?.terrain
+  return (
+    terrain !== undefined &&
+    (isSolidTerrainHex(terrain) || isFluidTerrainHex(terrain))
+  )
+}
 
 /**
- * The derived (never saved) amber set: Laur add-ons missing pillar ports and
- * Ship Walls whose interlocks are not on solid land. The
- * Ship Bow stands on its own and is never listed.
+ * Land and Ship Walls in the order their support settles, lowest first.
  *
- * Only Ship Walls are looked at for the ship check, and each reads at most
- * nine hexes by id, so there is no map scan to keep incremental.
+ * Land rests only on hexes owned by pieces placed lower, or on ship decks, so
+ * it settles at its placement altitude. A Ship Wall interlocks with land that
+ * fills its own level, which was placed below that level, and holds land only
+ * on its deck, levels higher. So it settles at its own level, before any land
+ * placed there. Pieces in one step never decide each other's support: the
+ * result does not depend on the order inside a step, or on the order of
+ * `boardPieces`.
+ */
+function settlingSteps(boardPieces: BoardPieces): BoardPiece[][] {
+  const steps = new Map<number, { walls: BoardPiece[]; land: BoardPiece[] }>()
+  const stepAt = (altitude: number) => {
+    const existing = steps.get(altitude)
+    if (existing) return existing
+    const step = { walls: [], land: [] }
+    steps.set(altitude, step)
+    return step
+  }
+  for (const piece of boardPieces) {
+    if (piece.inventoryID === Pieces.shipWall) {
+      stepAt(getShipWallLevel(piece)).walls.push(piece)
+    } else if (isLandPiece(piece)) {
+      stepAt(piece.altitude).land.push(piece)
+    }
+  }
+  return [...steps.entries()]
+    .sort(([a], [b]) => a - b)
+    .flatMap(([, { walls, land }]) => [walls, land])
+}
+
+/**
+ * The derived (never saved) amber set, in board order:
+ *
+ * - port add-ons missing pillar ports (the Ship Bow stands on its own and is
+ *   never listed);
+ * - solid and fluid land that nothing holds up. One supported hex is enough;
+ * - Ship Walls without solid land at all four interlocks;
+ * - ladder stacks, rope ladders, battlements and road walls that no land
+ *   holds (attachedPieceSupport.ts).
+ *
+ * All but the port add-ons cascade: a hex counts only if it is the table or
+ * belongs to a piece that is itself supported.
+ *
+ * One bottom-up pass settles land and Ship Walls (see settlingSteps). The
+ * attached pieces go last: they hang on land, and nothing rests on them.
+ * Castle pieces count as supporters of land; a ship deck counts unless its
+ * ship is amber. Glyphs, obstacles and markers are not evaluated here.
+ *
+ * Strict placement accepts port add-ons, Ship Walls and attached pieces even
+ * when this check reports them unsupported.
  */
 export function getUnsupportedPieceUIDs(board: {
   boardHexes: BoardHexes
   boardPieces: BoardPieces
 }): string[] {
-  return [
-    ...getUnsupportedLaurAddonUIDs(board),
-    ...getUnsupportedShipWallUIDs(board),
-  ]
+  const unsupported = new Set<string>()
+  const options: PieceSupportOptions = {
+    pillarPortIndex: buildPillarPortIndex(board.boardPieces),
+    shipDeckIndex: buildShipDeckIndex(board.boardPieces),
+  }
+  const attached: BoardPiece[] = []
+
+  for (const piece of board.boardPieces) {
+    if (isAttachedPieceID(piece.inventoryID)) attached.push(piece)
+    if (
+      isPortAddonPieceID(piece.inventoryID) &&
+      !getPieceSupport(board, piece, options).supported
+    ) {
+      unsupported.add(piece.uid)
+    }
+  }
+
+  const cascade: PieceSupportOptions = {
+    ...options,
+    isSupportedProvider: (uid) => !unsupported.has(uid),
+  }
+  for (const step of settlingSteps(board.boardPieces)) {
+    for (const piece of step) {
+      if (!getPieceSupport(board, piece, cascade).supported) {
+        unsupported.add(piece.uid)
+      }
+    }
+  }
+
+  const attachedOptions = {
+    isSupportedProvider: cascade.isSupportedProvider,
+    ladderIndex: buildLadderIndex(attached),
+  }
+  for (const piece of attached) {
+    const support = getAttachedPieceSupport(board, piece, attachedOptions)
+    if (support && !support.supported) unsupported.add(piece.uid)
+  }
+
+  return board.boardPieces
+    .filter((piece) => unsupported.has(piece.uid))
+    .map(({ uid }) => uid)
 }

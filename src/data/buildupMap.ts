@@ -12,6 +12,7 @@ import { generateHexagon, generateRectangle } from '../utils/hex-gen'
 import {
   HEX_DIRECTIONS,
   hexUtilsAdd,
+  hexUtilsCubeToOddR,
   hexUtilsOddRToCube,
 } from '../utils/hex-utils'
 import { makeRectangleScenario } from '../utils/map-gen'
@@ -20,6 +21,7 @@ import {
   dropUnknownBoardPieces,
 } from '../utils/map-utils'
 import { addPiece } from './addPiece'
+import { dropDuplicatePieces, IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 import {
   normalizeLegacyMapOrigin,
   trimAndNormalizeMap,
@@ -44,39 +46,52 @@ import {
   getCodeForVSPersonalTile,
   getHexoscapeLaurRotation,
   getHexoscapeRopeLadderAltitude,
+  getRopeLadderOppositeAnchor,
   readVirtualscapeMapFile,
 } from './readVirtualscapeMapFile'
 import { isLaurPillarID } from './laurPillarStacking'
 import { isPortAddonPieceID } from './portPieces'
 import { virtualscapeLaurPillarBaseName } from './pieceCodes'
 
+const isMarvelRuinID = (inventoryID: string) =>
+  inventoryID === Pieces.marvel ||
+  inventoryID === Pieces.marvelBroken ||
+  inventoryID === Pieces.marvelNoUpper ||
+  inventoryID === Pieces.marvelNoUpperBroken
+
+/**
+ * Virtualscape draws a Marvel Ruin's Concrete-6 base itself and records the
+ * ruin at its base's level (on the table, `posZ` 0, like the land beside it).
+ * Hexoscape places a separate Concrete-6 there and the ruin one level up.
+ *
+ * - No Concrete-6 in the ruin's hex with the ruin's rotation: add one at
+ *   `posZ` and put the ruin at `posZ + 1`.
+ * - A hand-placed Concrete-6 there at `posZ` or at `posZ - 1` (preferred in
+ *   that order): keep it and put the ruin directly on top of it.
+ */
 function addMissingMarvelBases(tiles: VirtualScapeTile[]) {
-  const hasConcreteBase = (marvel: VirtualScapeTile) =>
-    tiles.some((tile) => {
-      if (tile.posX !== marvel.posX || tile.posY !== marvel.posY) return false
-      if (tile.posZ !== marvel.posZ - 1 || tile.rotation !== marvel.rotation) {
-        return false
-      }
-      const code = getCodeForVSPersonalTile(tile)
-      const inventoryID = pieceCodes[code] ?? String(code ?? tile.type)
-      return inventoryID === Pieces.concrete6
-    })
+  const inventoryIDOf = (tile: VirtualScapeTile) => {
+    const code = getCodeForVSPersonalTile(tile)
+    return pieceCodes[code] ?? String(code ?? tile.type)
+  }
+  const findConcreteBase = (marvel: VirtualScapeTile, posZ: number) =>
+    tiles.find(
+      (tile) =>
+        tile.posX === marvel.posX &&
+        tile.posY === marvel.posY &&
+        tile.posZ === posZ &&
+        tile.rotation === marvel.rotation &&
+        inventoryIDOf(tile) === Pieces.concrete6,
+    )
 
   return tiles.flatMap((tile) => {
-    const code = getCodeForVSPersonalTile(tile)
-    const inventoryID = pieceCodes[code] ?? String(code ?? tile.type)
-    if (
-      (inventoryID !== Pieces.marvel &&
-        inventoryID !== Pieces.marvelBroken &&
-        inventoryID !== Pieces.marvelNoUpper &&
-        inventoryID !== Pieces.marvelNoUpperBroken) ||
-      hasConcreteBase(tile)
-    ) {
-      return [tile]
-    }
+    if (!isMarvelRuinID(inventoryIDOf(tile))) return [tile]
+    const existingBase =
+      findConcreteBase(tile, tile.posZ) ?? findConcreteBase(tile, tile.posZ - 1)
+    if (existingBase) return [{ ...tile, posZ: existingBase.posZ + 1 }]
     return [
-      { ...tile, type: 21006, virtualscapeName: '', posZ: tile.posZ - 1 },
-      tile,
+      { ...tile, type: 21006, virtualscapeName: '', posZ: tile.posZ },
+      { ...tile, posZ: tile.posZ + 1 },
     ]
   })
 }
@@ -154,8 +169,25 @@ export default function buildupVSFileMap(
       ]
     }
     if (inventoryID === Pieces.ropeLadder) {
-      altitude = getHexoscapeRopeLadderAltitude(altitude)
-    } else if (isLaurPillarID(inventoryID) && pairedPillars.has(tile)) {
+      const anchor = getRopeLadderOppositeAnchor(
+        hexUtilsOddRToCube(tile.posX, tile.posY),
+        tile.rotation,
+      )
+      const { x, y } = hexUtilsCubeToOddR(anchor.coords)
+      return [
+        {
+          tile: {
+            ...tile,
+            posX: x,
+            posY: y,
+            posZ: getHexoscapeRopeLadderAltitude(altitude),
+            rotation: anchor.rotation,
+          },
+          inventoryID,
+        },
+      ]
+    }
+    if (isLaurPillarID(inventoryID) && pairedPillars.has(tile)) {
       altitude -= 1
     } else if (
       isPortAddonPieceID(inventoryID) &&
@@ -191,7 +223,12 @@ export default function buildupVSFileMap(
             ? (tile.rotation + 4.5) % 6 // Virtualscape zero faces Hexoscape 4.5.
             : getHexoscapeLaurRotation(inventoryID, tile.rotation),
         isVsTile: true,
+        allowDuplicate: false,
       })
+      if (result.error?.message === IDENTICAL_PIECE_MESSAGE) {
+        droppedPieces.push({ inventoryID, reason: 'duplicate' })
+        return boardHexes
+      }
       if (result.error) {
         result = addPiece({
           piece,
@@ -205,7 +242,12 @@ export default function buildupVSFileMap(
               : getHexoscapeLaurRotation(inventoryID, tile.rotation),
           isVsTile: true,
           permissive: true,
+          allowDuplicate: false,
         })
+      }
+      if (result.error?.message === IDENTICAL_PIECE_MESSAGE) {
+        droppedPieces.push({ inventoryID, reason: 'duplicate' })
+        return boardHexes
       }
       boardPieces = result.newBoardPieces
       return result.newBoardHexes
@@ -290,6 +332,7 @@ function replayBoardPieces(
         isVsTile: false,
         uid: curr.uid,
         permissive: true,
+        allowDuplicate: true,
       })
       finalBoardPieces = result.newBoardPieces
       return result.newBoardHexes
@@ -351,12 +394,26 @@ export function buildupJsonFileMap(
   let initialBoardHexes: BoardHexes = {}
   const { boardPieces: knownBoardPieces, droppedPieces: unknownPieces } =
     dropUnknownBoardPieces(originNormalized.boardPieces)
-  const droppedPieces = [...droppedMalformedPieces, ...unknownPieces]
-  const fitted = fitMapToPieces(originNormalized.hexMap, knownBoardPieces)
+  const deduplicated = dropDuplicatePieces(knownBoardPieces)
+  const droppedPieces = [
+    ...droppedMalformedPieces,
+    ...unknownPieces,
+    ...deduplicated.droppedPieces.map(({ uid, inventoryID }) => ({
+      uid,
+      inventoryID,
+      reason: 'duplicate' as const,
+    })),
+  ]
+  const fitted = fitMapToPieces(
+    originNormalized.hexMap,
+    deduplicated.boardPieces,
+  )
   const fittedHexMap = fitted.hexMap
   const droppedForFit = new Set(fitted.droppedPieces ?? [])
   const initialBoardPieces = clone(
-    knownBoardPieces.filter((boardPiece) => !droppedForFit.has(boardPiece)),
+    deduplicated.boardPieces.filter(
+      (boardPiece) => !droppedForFit.has(boardPiece),
+    ),
   )
   droppedPieces.push(
     ...(fitted.droppedPieces ?? []).map(({ uid, inventoryID }) => ({

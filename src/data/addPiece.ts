@@ -2,7 +2,7 @@ import { clone } from 'lodash'
 import { nanoid } from 'nanoid'
 import {
   type AddRemovePieceError,
-  type AddRemovePieceReturn,
+  type AddPieceReturn,
   type BoardHex,
   type BoardHexes,
   type BoardPiece,
@@ -15,12 +15,11 @@ import {
 } from '../types'
 import {
   getLandAltitudeIncrement,
-  isBridgingObstaclePieceID,
   isFluidTerrainHex,
+  isSettledOnFluid,
   getShipPlacementAltitude,
   isShipPieceID,
   isSolidTerrainHex,
-  isWholeLevelAltitude,
 } from '../utils/board-utils'
 import { genBoardHexID, genPieceID } from '../utils/map-utils'
 import interlockRotationTemplates from './interlock-rotations'
@@ -32,16 +31,20 @@ import {
   getHexObstructionOffsets,
   isHexBaseLevelOpen,
   verticalObstructionTemplates,
-  verticalSupportTemplates,
 } from './vertical-obstruction-templates'
 import { getSupportingLaurPillar, isLaurPillarID } from './laurPillarStacking'
-import { isPortAddonPieceID, isPortPillarID } from './portPieces'
+import { isPortAddonPieceID } from './portPieces'
+import { getPieceSupport } from './pieceSupport'
 import { getShipDeckHexIDs } from './shipDeck'
 import {
+  findBlockedHexConflicts,
   findCellConflicts,
+  isBlockedHexesPieceID,
   isEdgeNodePieceID,
   shareEdgeNodeIndex,
 } from './hexGrid/pieceCells'
+import { GLYPH_SURFACE_MESSAGE, isOverlaySurface } from './overlayCellConflicts'
+import { findIdenticalPiece, IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 
 export function addPiece({
   // state to mutate and return
@@ -55,6 +58,11 @@ export function addPiece({
   isVsTile,
   uid: incomingUid,
   permissive = false,
+  conflictBoardHexes,
+  conflictBoardPieces,
+  glyphsFollowLand = true,
+  allowUnsupportedGlyph = permissive,
+  allowDuplicate = permissive,
 }: {
   piece: Piece
   boardHexes: BoardHexes
@@ -65,7 +73,15 @@ export function addPiece({
   isVsTile: boolean
   uid?: string
   permissive?: boolean
-}): AddRemovePieceReturn {
+  /** Full board context when boardHexes is a placement probe subset. */
+  conflictBoardHexes?: BoardHexes
+  /** Full piece context when boardPieces is filtered for a placement probe. */
+  conflictBoardPieces?: BoardPieces
+  glyphsFollowLand?: boolean
+  allowUnsupportedGlyph?: boolean
+  /** Replays keep existing duplicates so conflict detection can report them. */
+  allowDuplicate?: boolean
+}): AddPieceReturn {
   let addPieceError: AddRemovePieceError
   const uid = incomingUid ?? nanoid(10)
   const newBoardHexes = clone(boardHexes)
@@ -121,6 +137,22 @@ export function addPiece({
     isVsTile,
   })
   const originOfTile = isVsTile ? piecePlaneCoords[0] : pieceCoords // vs moves it around per rotation, our app will probably not
+  const pieceSupport = getPieceSupport(
+    { boardHexes, boardPieces },
+    {
+      inventoryID: piece.id,
+      pieceCoords: originOfTile,
+      rotation,
+      altitude: placementAltitude,
+    },
+  )
+  // Legacy strict placement accepts physically unsupported port add-ons and
+  // Ship Walls. The query still reports their support accurately for derived
+  // diagnostics; changing this policy is a separate step.
+  const isLegacyStrictSupportException =
+    isPortAddonPieceID(piece.id) || piece.id === Pieces.shipWall
+  const isSupportAcceptedByStrictPlacement =
+    pieceSupport.supported || isLegacyStrictSupportException
   // For VS tiles, store the Hexoscape-native origin in the BoardPiece so that
   // renderers using boardPiece.pieceCoords get the correct anchor position.
   const addBoardPiece = (pieceRotation = rotation) => {
@@ -145,23 +177,37 @@ export function addPiece({
     piece.id,
     ladderBattlementPieceRotation,
   )
+  const storedRotation =
+    piece.terrain === HexTerrain.ladder ||
+    piece.terrain === HexTerrain.battlement
+      ? ladderBattlementPieceRotation
+      : rotation
   const underHexIds = piecePlaneCoords.map((cubeCoord) =>
     genBoardHexID({ ...cubeCoord, altitude: placementAltitude }),
   )
-  // Fluid on fluid, and solid on a half-level fluid, rise only a half level; every other
-  // combination (including a fluid tile placed on solid/table) rises a whole level.
-  const isFluidUnderAllForIncrement = underHexIds.every((id) =>
-    isFluidTerrainHex(newBoardHexes?.[id]?.terrain ?? ''),
+  const underHexes = underHexIds.map((id) => newBoardHexes[id])
+  const shipDeckHexIDs = getShipDeckHexIDs(newBoardPieces)
+  const isShipDeckUnderAtLeastOne = underHexIds.some((id) =>
+    shipDeckHexIDs.has(id),
   )
+  // Fluid on fluid, and solid on a half-level fluid, rise only a half level; every other
+  // combination (including a fluid tile placed on solid/table or a ship deck)
+  // rises a whole level.
+  const isSettledOnFluidForIncrement =
+    isSettledOnFluid(underHexes) && !isShipDeckUnderAtLeastOne
   // Ships sit at a full level: a half-level fluid cap counts as a full one.
   const newPieceAltitude = isShipPieceID(piece.id)
     ? getShipPlacementAltitude(placementAltitude) + 1
     : placementAltitude +
       getLandAltitudeIncrement(
         piece.terrain,
-        isFluidUnderAllForIncrement,
+        isSettledOnFluidForIncrement,
         placementAltitude,
       )
+  // A Void Mat or Marker is flat paper on the table: its surface is the level
+  // it lies on, not one above it, so editing it never raises the viewing level.
+  const reportedSurfaceAltitude =
+    piece.terrain === HexTerrain.voidMat ? placementAltitude : newPieceAltitude
   const newHexIds = piecePlaneCoords.map((cubeCoord) =>
     genBoardHexID({ ...cubeCoord, altitude: newPieceAltitude }),
   )
@@ -182,40 +228,15 @@ export function addPiece({
   const isCastleWallPiece = piece.id.includes(PiecePrefixes.castleWall)
   const isCastleArchPiece =
     piece.id === Pieces.castleArch || piece.id === Pieces.castleArchNoDoor
+  const isStartZonePiece = piece.terrain === HexTerrain.startZone
   const isGlyphPiece =
     piece.terrain === HexTerrain.glyphPower ||
     piece.terrain === HexTerrain.glyphTreasure
-  const isStartZonePiece = piece.terrain === HexTerrain.startZone
   // Validate
-  const isPlacingOnTable = underHexIds.every(
-    (id) => (newBoardHexes?.[id]?.terrain ?? '') === HexTerrain.empty,
-  )
   // A hex whose template range starts above level 1 (the Ship Bow figurehead,
   // the ships' notch hexes) leaves its own level to whatever is there.
   const isSpaceFree = newHexIds.every(
     (id, i) => isHexBaseLevelOpen(piece.id, i) || isHexFree(id),
-  )
-  const isSolidUnderAtLeastOne = underHexIds.some(
-    (id) =>
-      isSolidTerrainHex(newBoardHexes?.[id]?.terrain ?? '') ||
-      newBoardHexes?.[id]?.pieceID.includes(PiecePrefixes.castleBase),
-  )
-  const isSolidUnderAll = underHexIds.every((id) =>
-    isSolidTerrainHex(newBoardHexes?.[id]?.terrain ?? ''),
-  )
-  const isLandUnderAll = underHexIds.every(
-    (id) =>
-      isSolidTerrainHex(newBoardHexes?.[id]?.terrain ?? '') ||
-      isFluidTerrainHex(newBoardHexes?.[id]?.terrain ?? ''),
-  )
-  const isLadderAuxiliaryUnderAll = underHexIds.every((id) => {
-    return (
-      (newBoardHexes?.[id]?.terrain ?? '') === HexTerrain.ladder &&
-      newBoardHexes?.[id]?.isVerticalClearanceHex === true
-    )
-  })
-  const isEmptyUnderAll = underHexIds.every(
-    (id) => (newBoardHexes?.[id]?.terrain ?? '') === HexTerrain.empty,
   )
   const isVerticalClearanceForPiece = newHexIds.every((_, i) => {
     const clearanceHexIds = getHexObstructionOffsets(piece, i).map((j) => {
@@ -230,6 +251,13 @@ export function addPiece({
       return !isBlocked
     })
   })
+  // Castle-wall height is independent of the extracted support predicate.
+  const isSolidUnderAll = underHexIds.every((id) =>
+    isSolidTerrainHex(newBoardHexes?.[id]?.terrain ?? ''),
+  )
+  const isEmptyUnderAll = underHexIds.every(
+    (id) => (newBoardHexes?.[id]?.terrain ?? '') === HexTerrain.empty,
+  )
   const isCastleWallUnder = underHexIds.some(
     (id) => newBoardHexes?.[id]?.terrain === HexTerrain.castleWall,
   )
@@ -238,27 +266,12 @@ export function addPiece({
   const isPlacingLandTile =
     (isFluidTerrainHex(piece.terrain) || isSolidTerrainHex(piece.terrain)) &&
     !isWallWalkOnWallType
-  // isObstaclePieceSupported: EXCEPTION MADE FOR OBSTACLES WITH FLUID BASES, THEY CAN BRIDGE
-  const isObstaclePieceSupported =
-    isSolidUnderAll ||
-    // Ships are held by an edge interlock: no hex needs support from below
-    isShipPieceID(piece.id) ||
-    // Some obstacles, and glyphs/startzones, can be placed on fluid tiles
-    ((isPortPillarID(piece.id) ||
-      piece.id === Pieces.cannon ||
-      isGlyphPiece ||
-      isStartZonePiece) &&
-      isLandUnderAll) ||
-    (isBridgingObstaclePieceID(piece.id) && isSolidUnderAtLeastOne) || // some multi-hex fluid-tile based obstacles (glaciers-4/6, hive) can bridge over gaps
-    (isPlacingOnTable && !isGlyphPiece) // glyphs cannot go directly on table
-  const isLadderPieceSupported =
-    isPlacingOnTable || isLandUnderAll || isLadderAuxiliaryUnderAll
   const isBattlementPieceSupported_true = true // TODO: validate pieces
   const isPlacingObstacle =
     piece.isObstaclePiece &&
     (isSpaceFree || isLaurPillarStackSpaceFree) &&
     isVerticalClearanceForPiece &&
-    (isObstaclePieceSupported || isLaurPillarStack)
+    isSupportAcceptedByStrictPlacement
   const isLadderPieceID = piece.terrain === HexTerrain.ladder
   const isBattlementPieceID = piece.terrain === HexTerrain.battlement
   const isRoadWallPieceID = piece.terrain === HexTerrain.roadWall
@@ -266,6 +279,23 @@ export function addPiece({
   const isPlacingBattlement =
     isBattlementPieceID && isBattlementPieceSupported_true
   const isPlacingRoadWall = isRoadWallPieceID && isRoadWallPieceSupported_true
+  if (
+    !allowDuplicate &&
+    findIdenticalPiece(boardPieces, {
+      inventoryID: piece.id,
+      pieceCoords: originOfTile,
+      altitude: placementAltitude,
+      rotation: storedRotation,
+    })
+  ) {
+    return {
+      newBoardHexes: boardHexes,
+      newBoardPieces: boardPieces,
+      error: { message: IDENTICAL_PIECE_MESSAGE },
+      displacedUIDs: [],
+      surfaceAltitude: newPieceAltitude,
+    }
+  }
 
   // START ZONES: abstract overlays rendered from boardPieces, not physical boardHexes.
   if (isStartZonePiece) {
@@ -284,6 +314,26 @@ export function addPiece({
       addBoardPiece(rotation)
     }
   }
+  // Glyphs are overlays: they render from boardPieces and never own a cell.
+  else if (isGlyphPiece) {
+    if (
+      allowUnsupportedGlyph ||
+      piecePlaneCoords.every((coords, index) =>
+        isOverlaySurface(
+          underHexes[index],
+          coords,
+          placementAltitude,
+          boardPieces,
+        ),
+      )
+    ) {
+      addBoardPiece(rotation)
+    } else {
+      addPieceError = {
+        message: GLYPH_SURFACE_MESSAGE,
+      }
+    }
+  }
 
   // ROPE LADDER: Autoadd piece id, render from boardPieces
   else if (piece.terrain === HexTerrain.ropeLadder) {
@@ -299,7 +349,9 @@ export function addPiece({
   else if (isPortAddonPieceID(piece.id)) {
     try {
       // add the new add-on piece
-      addBoardPiece(rotation)
+      if (isSupportAcceptedByStrictPlacement || permissive) {
+        addBoardPiece(rotation)
+      }
     } catch (error) {
       addPieceError = { message: 'Unable to place laur wall addon', error }
     }
@@ -336,7 +388,7 @@ export function addPiece({
       isLadderPieceID &&
       isSpaceFree &&
       isVerticalClearanceForPiece &&
-      isLadderPieceSupported
+      isSupportAcceptedByStrictPlacement
     if (isPlacingLadder || permissive) {
       newHexIds.forEach((newHexID, i) => {
         const hexUnderneath = newBoardHexes?.[underHexIds[i]]
@@ -404,19 +456,10 @@ export function addPiece({
     piece.terrain === HexTerrain.ruin ||
     piece.terrain === HexTerrain.fortifiedWall
   ) {
-    const isSolidUnderAllSupportHexes = underHexIds.every((_, i) => {
-      // Ruins only need to be supported under their center of mass, and we could be more liberal than this (allowing combinations of certain hexes)
-      // See https://github.com/Dissolutio/heroscape-map-editor/issues/7
-      const isRequiredToSupportThisOne =
-        verticalSupportTemplates?.[piece.id]?.[i]
-      return isRequiredToSupportThisOne
-        ? isSolidTerrainHex(newBoardHexes?.[underHexIds[i]]?.terrain)
-        : true
-    })
     // Where a wall may stand (its edges and nodes against everything else)
     // is the cell rule, checked at the end of addPiece. Here only support is
     // a placement rule.
-    const isPlacingRuin = isSolidUnderAllSupportHexes
+    const isPlacingRuin = pieceSupport.supported
     if (isPlacingRuin || permissive) {
       // Write a hex only where the key is free: another piece keeps its hex.
       const writeWallHex = (hex: BoardHex) => {
@@ -480,8 +523,8 @@ export function addPiece({
 
   // CASTLE BASE
   else if (piece.id.includes(PiecePrefixes.castleBase)) {
-    const isCastleBaseSupported = isPlacingOnTable || isSolidUnderAtLeastOne // castle bases are all 1-hex, currently
-    const isPlacingCastleBase = isSpaceFree && isCastleBaseSupported
+    const isPlacingCastleBase =
+      isSpaceFree && isSupportAcceptedByStrictPlacement
     if (isPlacingCastleBase || permissive) {
       newHexIds.forEach((newHexID, i) => {
         const hexUnderneath = newBoardHexes?.[underHexIds[i]]
@@ -506,22 +549,16 @@ export function addPiece({
       if (!isSpaceFree) {
         addPieceError = { message: 'No space free for castle base' }
       }
-      if (!isCastleBaseSupported) {
+      if (!isSupportAcceptedByStrictPlacement) {
         addPieceError = { message: 'Castle base is not supported there' }
       }
     }
   }
   // CASTLE ARCH (no error reporting)
   else if (isCastleArchPiece) {
-    const isSolidUnder2OuterHexes = underHexIds.every(
-      (id, i) =>
-        i === 1 ? true : isSolidTerrainHex(newBoardHexes?.[id]?.terrain ?? ''),
-      // i=0, i=2, those are the 2 "outer" hexes of the 3-hex arch
-    )
-    const isCastleArchSupported = isSolidUnder2OuterHexes || isEmptyUnderAll
     const isPlacingCastleArch =
       isCastleArchPiece &&
-      isCastleArchSupported &&
+      isSupportAcceptedByStrictPlacement &&
       isSpaceFree &&
       isVerticalClearanceForPiece
     if (isPlacingCastleArch || permissive) {
@@ -576,7 +613,7 @@ export function addPiece({
       // add the new piece
       addBoardPiece(rotation)
     } else {
-      if (!isCastleArchSupported) {
+      if (!isSupportAcceptedByStrictPlacement) {
         addPieceError = {
           message:
             'Castle arch must be supported by its outer hexes or be placed on the table',
@@ -594,17 +631,9 @@ export function addPiece({
   }
   // CASTLE WALL (no error reporting)
   else if (isCastleWallPiece) {
-    const isCastleUnderAll = underHexIds.every(
-      (id) =>
-        newBoardHexes?.[id]?.pieceID.includes(PiecePrefixes.castleBase) ||
-        newBoardHexes?.[id]?.pieceID.includes(PiecePrefixes.castleWall) ||
-        newBoardHexes?.[id]?.pieceID.includes(PiecePrefixes.castleArch),
-    )
-    const isCastleWallSupported =
-      isSolidUnderAll || isEmptyUnderAll || isCastleUnderAll
     const isPlacingCastleWall =
       isCastleWallPiece &&
-      isCastleWallSupported &&
+      isSupportAcceptedByStrictPlacement &&
       isSpaceFree &&
       isVerticalClearanceForPiece
     if (isPlacingCastleWall || permissive) {
@@ -692,7 +721,7 @@ export function addPiece({
       // add the new piece
       addBoardPiece(rotation)
     } else {
-      if (!isCastleWallSupported) {
+      if (!isSupportAcceptedByStrictPlacement) {
         addPieceError = {
           message:
             'Castle wall must be supported by solid terrain, the table, or existing castle pieces',
@@ -852,31 +881,14 @@ export function addPiece({
     if (!isVerticalClearanceForPiece) {
       addPieceError = { message: 'Not enough vertical clearance for obstacle' }
     }
-    if (!isObstaclePieceSupported) {
+    if (!isSupportAcceptedByStrictPlacement) {
       addPieceError = { message: 'Obstacle is not supported there' }
     }
   }
   // LAND
   else if (isPlacingLandTile) {
     // castle-wallwalk placed here as normal land
-    const isFluidUnderAtLeastOne = underHexIds.some((id) =>
-      isFluidTerrainHex(newBoardHexes?.[id]?.terrain ?? ''),
-    )
-    // a land tile with a hex on a ship's deck (level 7 over its notch hexes)
-    // is held up by the ship, as one hex on land would be (John, 2026-11-12)
-    const shipDeckHexIDs = getShipDeckHexIDs(newBoardPieces)
-    const isShipDeckUnderAtLeastOne = underHexIds.some((id) =>
-      shipDeckHexIDs.has(id),
-    )
-    const isLandPieceSupported =
-      isPlacingOnTable ||
-      isSolidUnderAtLeastOne ||
-      isShipDeckUnderAtLeastOne ||
-      // fluid can always stack on fluid; solid can only land on fluid once it's on a half-level
-      (isFluidTerrainHex(piece.terrain) && isFluidUnderAtLeastOne) ||
-      (isSolidTerrainHex(piece.terrain) &&
-        isFluidUnderAtLeastOne &&
-        !isWholeLevelAltitude(placementAltitude))
+    const isLandPieceSupported = isSupportAcceptedByStrictPlacement
     if ((isSpaceFree && isLandPieceSupported) || permissive) {
       try {
         newHexIds.forEach((newHexID, iForEach) => {
@@ -929,7 +941,7 @@ export function addPiece({
   if (hasBoardPiece) {
     // The cell rule: pairs that share an edge or node with an edges-and-nodes
     // piece at an overlapping level conflict, like two owners of one hex.
-    for (const conflictUID of findCellConflicts({
+    const cellInput = {
       piece: {
         inventoryID: piece.id,
         pieceCoords: originOfTile,
@@ -940,9 +952,40 @@ export function addPiece({
       writtenHexes: claimedHexIDs
         .map((id) => newBoardHexes[id])
         .filter((hex) => hex?.boardPieceUID === uid),
-      boardHexes,
-      boardPieces,
-    })) {
+      boardHexes: conflictBoardHexes ?? boardHexes,
+      boardPieces: conflictBoardPieces ?? boardPieces,
+    }
+    // The land attached pieces (ladders, rope ladders, battlements, road
+    // walls) block, and ladders that do not plug together. Strict placement
+    // refuses these.
+    const blockedUIDs = findBlockedHexConflicts({
+      ...cellInput,
+      piece: {
+        ...cellInput.piece,
+        // The rotation a VirtualScape ladder or battlement is saved with.
+        rotation:
+          isLadderPieceID || isBattlementPieceID
+            ? ladderBattlementPieceRotation
+            : rotation,
+      },
+    })
+    if (!permissive && blockedUIDs.length > 0) {
+      return {
+        newBoardHexes: clone(boardHexes),
+        newBoardPieces: clone(boardPieces),
+        error: {
+          message: isBlockedHexesPieceID(piece.id)
+            ? `Something is in the way of the ${piece.title.toLowerCase()}`
+            : 'A ladder, battlement or road wall blocks that space',
+        },
+        displacedUIDs: [],
+        surfaceAltitude: reportedSurfaceAltitude,
+      }
+    }
+    for (const conflictUID of [
+      ...findCellConflicts(cellInput, glyphsFollowLand),
+      ...blockedUIDs,
+    ]) {
       displacedUIDs.add(conflictUID)
     }
     shareEdgeNodeIndex(boardPieces, newBoardPieces, piece.id)
@@ -958,5 +1001,6 @@ export function addPiece({
     newBoardPieces,
     error: addPieceError,
     displacedUIDs: [...displacedUIDs],
+    surfaceAltitude: reportedSurfaceAltitude,
   }
 }

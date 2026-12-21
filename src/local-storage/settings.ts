@@ -19,9 +19,7 @@ import {
 export type LightPosition = [number, number, number]
 export type GraphicsTier = 'low' | 'medium' | 'high'
 export type PdfRenderFormat =
-  | 'coversheet'
-  | 'shortHeader'
-  | 'condensedCoversheet'
+  'coversheet' | 'shortHeader' | 'condensedCoversheet'
 
 export type SettingsValues = {
   graphicsTier: GraphicsTier
@@ -35,6 +33,7 @@ export type SettingsValues = {
   isDisplayCapHeights: boolean
   isHideTableTop: boolean
   useLegacyStartZones: boolean
+  isOverlayPiecesFollowLand: boolean
   isShowActionLog: boolean
   pdfRenderFormat: PdfRenderFormat
   isShowPDFInventory: boolean
@@ -70,7 +69,7 @@ export type SettingsValues = {
 export const SETTINGS_DEFAULTS: SettingsValues = {
   graphicsTier: 'low',
   isOrthoCam: true,
-  isLightsAndShadowsRender: false,
+  isLightsAndShadowsRender: true,
   isShowLightControls: true,
   isTopOutlinedInterlockHexes: true,
   isObjectiveMarkerNumbersFaceCamera: false,
@@ -79,6 +78,7 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   isDisplayCapHeights: false,
   isHideTableTop: false,
   useLegacyStartZones: false,
+  isOverlayPiecesFollowLand: true,
   isShowActionLog: true,
   pdfRenderFormat: 'coversheet',
   isShowPDFInventory: true,
@@ -186,6 +186,7 @@ const validSettingValue = (
       'isDisplayCapHeights',
       'isHideTableTop',
       'useLegacyStartZones',
+      'isOverlayPiecesFollowLand',
       'isShowActionLog',
       'isShowPDFInventory',
       'isPdfColorBorders',
@@ -297,29 +298,46 @@ export function serializeSettings(values: SettingsValues): SettingsBlob | null {
 }
 
 export function loadSettings(): SettingsValues {
-  const hasStoredSettings = safeHasItem(LS_KEYS.settings)
-  if (hasStoredSettings === false) {
-    const legacySettings = getOldMapConstraintSettings()
-    if (legacySettings) {
-      const migrated = validatedSettings(legacySettings)
+  const applyLightingMigration = (
+    settings: SettingsValues,
+    persistSettings = false,
+  ) => {
+    if (safeHasItem(LS_KEYS.lightingStep1Migration) === true) return settings
+
+    const shouldSaveMigratedSettings =
+      persistSettings || settings.isLightsAndShadowsRender === false
+    const migrated = {
+      ...settings,
+      isLightsAndShadowsRender: true,
+    }
+    safeSetItem(LS_KEYS.lightingStep1Migration, '1')
+    if (shouldSaveMigratedSettings) {
       const serialized = serializeSettings(migrated)
       if (serialized) {
         safeSetItem(LS_KEYS.settings, JSON.stringify(serialized))
       }
-      return migrated
     }
-    return defaultSettings()
+    return migrated
   }
-  if (hasStoredSettings === null) return defaultSettings()
+  const hasStoredSettings = safeHasItem(LS_KEYS.settings)
+  if (hasStoredSettings === false) {
+    const legacySettings = getOldMapConstraintSettings()
+    if (legacySettings) {
+      return applyLightingMigration(validatedSettings(legacySettings), true)
+    }
+    return applyLightingMigration(defaultSettings())
+  }
+  if (hasStoredSettings === null)
+    return applyLightingMigration(defaultSettings())
 
   const stored = safeGetJSON(LS_KEYS.settings)
-  if (stored === null) return defaultSettings()
+  if (stored === null) return applyLightingMigration(defaultSettings())
 
   const migrated = migrateSettings(stored)
   if (!isRecord(migrated) || migrated.v !== 1 || !isRecord(migrated.values)) {
-    return defaultSettings()
+    return applyLightingMigration(defaultSettings())
   }
-  return validatedSettings(migrated.values)
+  return applyLightingMigration(validatedSettings(migrated.values))
 }
 
 export function resetSettings(): boolean {

@@ -28,6 +28,7 @@ import {
   pressPieceForDrag,
   reportDragTargetHex,
 } from '../drag/dragController'
+import { applyUnlitInstanceHighlight } from './instanceHighlightShader'
 import { hexTerrainColor } from '../maphex/hexColors'
 import type { InstanceRefType } from '../maphex/instance-hex'
 import {
@@ -36,20 +37,11 @@ import {
   type LandHexFluidMaterialClass,
   NON_INSTANCED_SUBTERRAIN_PIECES,
 } from './landHexInstances'
+import { LIT_STANDARD_MATERIAL_DEFAULTS } from './materials'
 import { useDisposableGLTF } from './useDisposableGLTF'
 
 type SubterrainSize =
-  | '1'
-  | '2'
-  | '3'
-  | '4'
-  | '5'
-  | '6'
-  | '6B'
-  | '7'
-  | '7B'
-  | '9'
-  | '24'
+  '1' | '2' | '3' | '4' | '5' | '6' | '6B' | '7' | '7B' | '9' | '24'
 
 const GEOMETRY_FILE_BY_SIZE: Record<SubterrainSize, string> = {
   '1': '/subterrain_1.glb',
@@ -213,16 +205,19 @@ function SubterrainSizeGroup({
     >
       {isLightsAndShadowsRender ? (
         <meshStandardMaterial
+          {...LIT_STANDARD_MATERIAL_DEFAULTS}
           transparent={fluidSettings.transparent}
           opacity={fluidSettings.opacity}
+          onBeforeCompile={applyUnlitInstanceHighlight}
         />
       ) : fluidMaterialClass ? (
         <meshMatcapMaterial
           transparent={fluidSettings.transparent}
           opacity={fluidSettings.opacity}
+          onBeforeCompile={applyUnlitInstanceHighlight}
         />
       ) : (
-        <meshMatcapMaterial />
+        <meshMatcapMaterial onBeforeCompile={applyUnlitInstanceHighlight} />
       )}
       {items.map((item) => (
         <SubterrainInstance

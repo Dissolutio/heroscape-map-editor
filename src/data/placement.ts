@@ -19,6 +19,8 @@ import {
   getRoadWallClickedHexCoords,
 } from '../utils/map-utils'
 import { addPiece } from './addPiece'
+import { IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
+import { GLYPH_SURFACE_MESSAGE } from './overlayCellConflicts'
 import { type IgnoredPieceUIDs, toIgnoredPieceUIDSet } from './ignoredPieceUIDs'
 import {
   getLaurAddonAllowedRotations,
@@ -45,7 +47,13 @@ import {
 import { getSmartPlacementAltitude } from './smartPlacement'
 import { getTemplateTopLevel } from './vertical-obstruction-templates'
 import { type HexEdgeId, edgeIdFromHex } from './hexGrid/edgesAndNodes'
-import { getEdgeNodePieceColumns } from './hexGrid/pieceCells'
+import {
+  getBlockedHexIDs,
+  getEdgeNodePieceColumns,
+  getIsBelowTable,
+  HANGS_INTO_TABLE_MESSAGE,
+  isPieceSeatedOnFluid,
+} from './hexGrid/pieceCells'
 
 /** The two pieces of state placement reads. */
 export type PlacementBoard = {
@@ -76,6 +84,7 @@ export type PlacementBlockedReason =
   | 'landTileNotOnHex' // canPlaceLandTileOnHex said no
   | 'notAHex' // the pointer handed over something that is not a hex
   | 'duplicateStartZone' // one start zone per support hex and altitude
+  | 'duplicatePiece'
 
 /** What a refusal tells the user; a reason missing here is silent. */
 export const LAUR_STACKABLE_VARIANT_UNAVAILABLE_MESSAGE =
@@ -114,8 +123,7 @@ export type ResolvedPlacement = {
 }
 
 export type PlacementResolution =
-  | ResolvedPlacement
-  | { blocked: PlacementBlockedReason }
+  ResolvedPlacement | { blocked: PlacementBlockedReason }
 
 export type PlacementPlan = {
   resolution: PlacementResolution
@@ -503,12 +511,20 @@ function resolveByRule(
     )
   }
   if (piece.id === Pieces.roadWall) {
-    return at(
-      'roadWall',
-      clickedAltitude - 1,
-      rotation,
-      getRoadWallClickedHexCoords(clickedHex, rotation),
+    const roadWallCoords = getRoadWallClickedHexCoords(clickedHex, rotation)
+    const altitude = isPieceSeatedOnFluid(
+      {
+        inventoryID: piece.id,
+        pieceCoords: roadWallCoords,
+        rotation,
+        altitude: clickedAltitude,
+      },
+      boardHexes,
+      boardPieces,
     )
+      ? clickedAltitude
+      : clickedAltitude - 1
+    return at('roadWall', altitude, rotation, roadWallCoords)
   }
   if (piece.id === Pieces.ropeLadder) {
     return at('ropeLadder', clickedAltitude - 1)
@@ -572,7 +588,12 @@ export function evaluatePlacement(
   {
     ignoreUID,
     checkHeightBounds = false,
-  }: { ignoreUID?: IgnoredPieceUIDs; checkHeightBounds?: boolean } = {},
+    glyphsFollowLand = true,
+  }: {
+    ignoreUID?: IgnoredPieceUIDs
+    checkHeightBounds?: boolean
+    glyphsFollowLand?: boolean
+  } = {},
 ): PlacementEvaluation {
   if (isPlacementBlocked(resolution)) {
     return {
@@ -642,6 +663,20 @@ export function evaluatePlacement(
   const boardPieces = ignoredUIDs.size
     ? board.boardPieces.filter((bp) => !ignoredUIDs.has(bp.uid))
     : board.boardPieces
+  // An attached piece blocks hexes outside its template and below itself.
+  for (const id of getBlockedHexIDs(
+    {
+      inventoryID: piece.id,
+      pieceCoords: coords,
+      rotation,
+      altitude,
+    },
+    board.boardHexes,
+    boardPieces,
+  )) {
+    const hex = board.boardHexes[id]
+    if (hex && !ignoredUIDs.has(hex.boardPieceUID ?? '')) localHexes[id] = hex
+  }
   if (
     piece.terrain === HexTerrain.startZone &&
     boardPieces.some((bp) => {
@@ -670,8 +705,27 @@ export function evaluatePlacement(
     isVsTile: false,
     boardPieces,
     uid: PROBE_UID,
+    conflictBoardHexes: board.boardHexes,
+    conflictBoardPieces: board.boardPieces,
+    glyphsFollowLand,
   }
   const strict = addPiece({ ...args, boardHexes: localHexes })
+  if (strict.error?.message === IDENTICAL_PIECE_MESSAGE) {
+    return {
+      status: 'blocked',
+      displacedUIDs: [],
+      footprintHexes,
+      reason: 'duplicatePiece',
+    }
+  }
+  if (strict.error?.message === GLYPH_SURFACE_MESSAGE) {
+    return {
+      status: 'blocked',
+      displacedUIDs: [],
+      footprintHexes,
+      reason: strict.error.message,
+    }
+  }
   const painted = addPiece({
     ...args,
     boardHexes: localHexes,
@@ -718,15 +772,26 @@ export function evaluatePlacement(
   if (strict.error && !isMissingSeatSupport) {
     return result('conflict', strict.error.message)
   }
+  if (
+    getIsBelowTable({
+      inventoryID: piece.id,
+      pieceCoords: coords,
+      rotation,
+      altitude,
+    })
+  ) {
+    return result('conflict', HANGS_INTO_TABLE_MESSAGE)
+  }
   return result('ok')
 }
 
 export function evaluatePlacementPlan(
   board: PlacementBoard,
   plan: PlacementPlan,
+  { glyphsFollowLand = true }: { glyphsFollowLand?: boolean } = {},
 ): PlacementEvaluation {
   if (!plan.automaticBases?.length) {
-    return evaluatePlacement(board, plan.resolution)
+    return evaluatePlacement(board, plan.resolution, { glyphsFollowLand })
   }
 
   let workingBoard = board
@@ -735,14 +800,18 @@ export function evaluatePlacementPlan(
   const footprintHexes: PlacementEvaluation['footprintHexes'] = []
   let reason: string | undefined
   for (const [index, automaticBase] of plan.automaticBases.entries()) {
-    const baseEvaluation = evaluatePlacement(workingBoard, automaticBase)
+    const baseEvaluation = evaluatePlacement(workingBoard, automaticBase, {
+      glyphsFollowLand,
+    })
     footprintHexes.push(...baseEvaluation.footprintHexes)
     if (baseEvaluation.status === 'blocked') {
       return {
         ...baseEvaluation,
         footprintHexes: [
           ...footprintHexes,
-          ...evaluatePlacement(board, plan.resolution).footprintHexes,
+          ...evaluatePlacement(board, plan.resolution, {
+            glyphsFollowLand,
+          }).footprintHexes,
         ],
       }
     }
@@ -758,6 +827,7 @@ export function evaluatePlacementPlan(
       isVsTile: false,
       uid: `${PROBE_UID}-base-${index}`,
       permissive: true,
+      glyphsFollowLand,
     })
     if (baseResult.error) {
       hasConflict = true
@@ -769,7 +839,9 @@ export function evaluatePlacementPlan(
       boardPieces: baseResult.newBoardPieces,
     }
   }
-  const placementEvaluation = evaluatePlacement(workingBoard, plan.resolution)
+  const placementEvaluation = evaluatePlacement(workingBoard, plan.resolution, {
+    glyphsFollowLand,
+  })
   footprintHexes.push(...placementEvaluation.footprintHexes)
   for (const uid of placementEvaluation.displacedUIDs) displacedUIDs.add(uid)
   if (placementEvaluation.status === 'blocked') {

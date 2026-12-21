@@ -6,6 +6,7 @@ import { HexTerrain, Pieces } from '../../types'
 import { isFluidTerrainHex } from '../../utils/board-utils'
 import { HEXGRID_HEX_APOTHEM } from '../../utils/constants'
 import { hexTerrainColor } from '../maphex/hexColors'
+import { LIT_STANDARD_MATERIAL_DEFAULTS } from './materials'
 import { useDisposableGLTF } from './useDisposableGLTF'
 
 export default function LandSubterrain({
@@ -80,22 +81,32 @@ export default function LandSubterrain({
     )
   }
   const material = () => {
+    const isFluid = isFluidOverride || isFluidTerrainHex(terrain)
+    if (isHighlighted) {
+      return <meshBasicMaterial color={color} transparent={isFluid} />
+    }
     if (isLightsAndShadowsRender) {
-      if (isFluidOverride || isFluidTerrainHex(terrain)) {
+      if (isFluid) {
         return (
           <meshStandardMaterial
+            {...LIT_STANDARD_MATERIAL_DEFAULTS}
             color={color}
             transparent
             // opacity={FLUID_CAP_OPACITY}
           />
         )
       }
-      return <meshStandardMaterial color={color} />
+      return (
+        <meshStandardMaterial
+          {...LIT_STANDARD_MATERIAL_DEFAULTS}
+          color={color}
+        />
+      )
     }
     // not high quality render below
-    if (isFluidOverride || isFluidTerrainHex(terrain)) {
+    if (isFluid) {
       return (
-        <meshLambertMaterial
+        <meshBasicMaterial
           color={color}
           transparent
           // opacity={FLUID_CAP_OPACITY}

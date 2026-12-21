@@ -180,6 +180,58 @@ remain unmigrated.
    share links before changing formats. **Risk: highest; impacts old maps,
    conflicts, undo/redo, and URL compatibility.**
 
+## Blocked hexes of the attached pieces
+
+Ladders, rope ladders, battlements and road walls hang on land beside them and
+block land over different levels in different hexes. They declare their own kind
+of cell footprint in `pieceCellDeclarations`
+([`pieceFeatures.ts`](../src/data/hexGrid/pieceFeatures.ts)), `blocked-hexes`.
+The source is the owner's template maps in
+`src/__tests__/fixtures/physical-templates`, checked tile by tile in
+[`attached-blocked-cells.test.ts`](../src/__tests__/attached-blocked-cells.test.ts).
+
+- **One level range per hex.** `footprint` maps a hex cell, relative to the
+  saved hex at rotation 0, to `{ from, to }`. Level 1 is the piece's first
+  level; 0 and below are under it (the rope ladder starts at -4).
+- **Half-level bottom.** `fluidFits: true` raises the bottom of that range half
+  a level. Rope ladders use it so one fluid tile fits at the bottom while a
+  solid or a second fluid does not. No fluid fits under a battlement. Road walls
+  instead declare
+  `seatsHalfLevelOnFluid`: when their four seat hexes contain fluid and
+  otherwise only fluid or empty space, their saved level stays rounded up and
+  every blocked cell shifts down half a level. Their interlock cells declare
+  `overHeldLand`, so those start a whole level lower, right above the land level
+  with the fluid that the wall then holds. This declaration is reusable by
+  future pieces with the same seating rule. All other pairs still compare
+  whole levels.
+- **`stackRise`** (ladder: 2). Two of the piece conflict unless they share hex
+  and rotation and are exactly that far apart. Without it, two attached pieces
+  never conflict by this rule.
+- **`ownsHex`** (the Laur palms and underbrush). The piece is an ordinary
+  obstacle that also blocks land over its physical size, from the owner's
+  templates of 2026-12-17 (`laur-jungle-cells.test.ts`): its own hex, plus all
+  six neighbors under the palms' fronds. The cells only add to the land it
+  blocks. Its other conflicts (glyphs, walls, other obstacles) keep the
+  default rules, which an attached piece skips. The brushes' game height (10)
+  is still taller than their physical size (7), so above 7 they block land
+  through the hexes they write into `boardHexes` (a pinned `KNOWN GAP`).
+- **`stopsAtTable`** (rope ladder). Reaching below the table is a conflict.
+  The table is not a piece, so only the rope ladder is flagged
+  (`getIsBelowTable`, read by `rebuildBoardStateFromPieces`).
+
+`findBlockedHexConflicts` in
+[`pieceCells.ts`](../src/data/hexGrid/pieceCells.ts) compares these cells with
+**land only** (solid, fluid, wall walk). Obstacles, glyphs, castle pieces, ships
+and walls conflict with these four pieces by the older rules alone; blocking
+those is a separate step. It sits beside `findCellConflicts`, whose rules did
+not change. `addPiece` calls both, and strict placement refuses land and an
+attached piece in each other's way. The ladder still writes its two levels into
+`boardHexes`; its third level, the connectors, exists only as a cell. A new
+piece of this kind needs one declaration and no code.
+
+These pieces still have no edge or node cells, so two of them on the same edge do
+not conflict.
+
 ## Prototype coverage
 
 The existing [`edges-and-nodes.test.ts`](../src/__tests__/edges-and-nodes.test.ts)

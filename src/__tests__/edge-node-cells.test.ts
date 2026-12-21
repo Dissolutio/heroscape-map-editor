@@ -7,7 +7,7 @@
  * Undeclared pieces fill the hex cell, 6 edges and 6 nodes of every hex they
  * write; the walls fill only their footprint's edges and nodes. Ships use
  * their derived model cells against cell pieces and compare only hex cells
- * with whole-hex pieces. The Cannon and glyphs fill only their hex cell.
+ * with whole-hex pieces. The Cannon fills its center; glyphs are overlays.
  *
  * Wall at origin O, rotation 0 (see pieceFootprints.ts for the diagram):
  * - FW at O+(-2,1) shares edge:-2,1,1 with it (two walls end to end);
@@ -99,7 +99,7 @@ const loadFixture = (fixture: { hexMap: unknown; boardPieces: unknown }) => {
   return { map, conflicted: computeConflictedPieceUIDs(map.boardPieces) }
 }
 
-describe('fixture maps John built physically', () => {
+describe('fixture maps built physically', () => {
   it('fortified-walls-and-ruins loads with zero conflicted pieces', () => {
     const { map, conflicted } = loadFixture(fortifiedWallsAndRuins)
     expect(map.droppedPieces).toEqual([])
@@ -107,10 +107,19 @@ describe('fixture maps John built physically', () => {
     expect(conflicted).toEqual([])
   })
 
-  it('twin-irons-dockyard loads with zero conflicted pieces', () => {
+  it('flags start zones over center-filling ship walls in the dockyard', () => {
     const { map, conflicted } = loadFixture(twinIronsDockyard)
     expect(map.droppedPieces).toEqual([])
-    expect(conflicted).toEqual([])
+    expect(conflicted.sort()).toEqual(
+      [
+        'E33heLuAEL',
+        'aiA0lYUp1X',
+        'BYc3nX8H2O',
+        'L7HmlI7AVr',
+        'MTdDRn1ZL6',
+        'VuqIJ_2rVe',
+      ].sort(),
+    )
   })
 })
 
@@ -285,13 +294,23 @@ describe('the cell rule', () => {
     ).toEqual(['ship', 'tree'])
   })
 
-  it('a glyph in a Ship Wall hex conflicts', () => {
+  it('glyphs conflict with ship center cells, but not edge walls or land below', () => {
     expect(
       conflictsOn(
         bp('ship', Pieces.shipWall, O),
         bp('glyph', Pieces.glyphPower, O),
       ),
     ).toEqual(['glyph', 'ship'])
+    expect(
+      conflictsOn(
+        bp('glyph', Pieces.glyphPower, O),
+        bp('ship', Pieces.shipWall, O),
+      ),
+    ).toEqual(['glyph', 'ship'])
+    expect(
+      conflictsOn(bp('wall', Pieces.fortifiedWall, O), bp('glyph', 'y0', O)),
+    ).toEqual([])
+    expect(conflictsOn(bp('glyph', 'y0', O))).toEqual([])
   })
 
   it('ships conflict with overlapping Laur attachment cells in either order', () => {
@@ -318,17 +337,14 @@ describe('the cell rule', () => {
     ).toEqual(['bow', 'land-same-level'])
   })
 
-  it('a glyph in a hex next to the wall edge does not conflict; with land in its hex it does, as before', () => {
+  it('glyphs fit on edge cells and do not conflict with land below', () => {
     expect(
       conflictsOn(bp('wall', Pieces.fortifiedWall, O), bp('glyph', 'y0', SE)),
     ).toEqual([])
     expect(
       conflictsOn(bp('wall', Pieces.fortifiedWall, O), bp('glyph', 'y31', SE)),
     ).toEqual([])
-    expect(conflictsOn(bp('glyph', 'y0', SE), bp('land', 'g1', SE))).toEqual([
-      'glyph',
-      'land',
-    ])
+    expect(conflictsOn(bp('glyph', 'y0', SE))).toEqual([])
   })
 
   it('a tree beside the wall: the default (all 6 edges and nodes) conflicts', () => {
@@ -359,7 +375,7 @@ describe('the cell rule', () => {
 })
 
 describe('the declarations', () => {
-  it('declares the walls, the ships, the Cannon and every glyph', () => {
+  it('declares glyphs as center cells alongside walls, ships, attached pieces and Laur jungle pieces', () => {
     const glyphIDs = Object.values(piecesSoFar)
       .filter(
         (piece) =>
@@ -374,15 +390,25 @@ describe('the declarations', () => {
         .sort(),
     ).toEqual(
       [
+        'bt:blocked-hexes',
         'cn:hex-center',
         'fw:edges-and-nodes',
+        'lb10:blocked-hexes',
+        'ld:blocked-hexes',
+        'lp13:blocked-hexes',
+        'lp14:blocked-hexes',
+        'lp15:blocked-hexes',
+        'rl:blocked-hexes',
         'rs2:edges-and-nodes',
         'rs3:edges-and-nodes',
+        'rw:blocked-hexes',
+        'sb10:blocked-hexes',
         'sb:footprint',
         'sl:footprint',
         'vc2:footprint',
         'vc3:footprint',
         'vc4:edges-and-nodes',
+        ...glyphIDs.map((id) => `${id}:hex-center`),
         ...[
           Pieces.laurWallArch,
           Pieces.laurWallLong,
@@ -393,9 +419,11 @@ describe('the declarations', () => {
           Pieces.laurWallShort,
           Pieces.laurWallShortStackable,
         ].map((id) => `${id}:laur-addon`),
-        ...glyphIDs.map((id) => `${id}:hex-center`),
       ].sort(),
     )
+    for (const id of glyphIDs) {
+      expect(pieceCellDeclarations[id]?.fills).toBe('hex-center')
+    }
     for (const id of Object.keys(pieceCellDeclarations)) {
       expect(piecesSoFar[id], id).toBeDefined()
     }

@@ -540,7 +540,9 @@ function main(args) {
     const path = join(root, 'docs/evidence/texture-side-repairs.png')
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, buildSideRepairContactSheet())
-    process.stdout.write('Wrote docs/evidence/texture-side-repairs.png.\n')
+    process.stdout.write(
+      'Wrote docs/evidence/texture-side-repairs.png locally (generated, not tracked).\n',
+    )
     return
   }
   const outputs = buildTextureOutputs({

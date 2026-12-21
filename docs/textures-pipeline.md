@@ -41,7 +41,8 @@ from the existing templates.
   the top side rows or blending side edges, for visual comparison. Required
   DirectX-to-OpenGL normal green-channel conversions still apply.
 - `node scripts/pack-textures.mjs --contact-sheet` writes the comparison at
-  `docs/evidence/texture-side-repairs.png`.
+  `docs/evidence/texture-side-repairs.png` locally; the generated image is
+  ignored and is not committed.
 
 ## Packed maps and color space
 

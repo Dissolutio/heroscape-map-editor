@@ -1,9 +1,6 @@
 import type { BoardHex, BoardHexes, CubeCoordinate } from '../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from './board-utils'
-import {
-  HEXGRID_FLUID_LEVEL_INCREMENT,
-  HEXGRID_LEVEL_INCREMENT,
-} from './constants'
+import { HEXGRID_FLUID_LEVEL_INCREMENT } from './constants'
 import { genBoardHexID } from './map-utils'
 
 /**
@@ -14,6 +11,17 @@ import { genBoardHexID } from './map-utils'
  * So straight runs longer than this get a warning.
  */
 export const MAX_FLUID_STACK_BEFORE_WARNING = 8
+
+/** Whether a fluid run has just crossed the warning threshold. */
+export function didFluidStackCrossWarningLimit(
+  previousRunLength: number,
+  currentRunLength: number,
+) {
+  return (
+    previousRunLength <= MAX_FLUID_STACK_BEFORE_WARNING &&
+    currentRunLength > MAX_FLUID_STACK_BEFORE_WARNING
+  )
+}
 
 // Fluid on fluid always rises exactly half a level (getLandAltitudeIncrement).
 const FLUID_STACK_STEP = 0.5
@@ -69,10 +77,10 @@ export function getFluidStackWarning(runLength: number): string | null {
  * Whether to draw the cap of a fluid hex. Rendering only; isCap keeps its
  * meaning ("a unit can stand here").
  *
- * A fluid tile is half a level tall. Fluid at +0.5 or +1 covers its cap, as
- * does a solid sitting flush at +0.5. A solid at +1 has half a level of
- * clearance, so the cap shows under it. Non-covering pieces can clear isCap
- * for placement semantics, but do not hide the rendered fluid cap.
+ * A fluid tile is half a level tall. Any solid or fluid at +0.5 covers its
+ * cap. A whole-level tile leaves a half-level gap, so the cap remains visible.
+ * Non-covering pieces can clear isCap for placement semantics, but do not hide
+ * the rendered fluid cap.
  */
 export function isFluidCapVisible(hex: BoardHex, boardHexes: BoardHexes) {
   if (hex.isCap) return true
@@ -84,7 +92,5 @@ export function isFluidCapVisible(hex: BoardHex, boardHexes: BoardHexes) {
   if (isFluidTerrainHex(halfLevelAbove) || isSolidTerrainHex(halfLevelAbove)) {
     return false
   }
-  return !isFluidTerrainHex(
-    hexAt(hex.altitude + HEXGRID_LEVEL_INCREMENT)?.terrain,
-  )
+  return true
 }

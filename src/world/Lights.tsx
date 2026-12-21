@@ -1,100 +1,131 @@
-import { TransformControls } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
-import { useState } from 'react'
-import type { PointLight } from 'three'
+import { useLayoutEffect, useMemo, useRef } from 'react'
+import { Object3D, type DirectionalLight, type OrthographicCamera } from 'three'
 import useBoundStore from '../store/store'
-import type { LightPosition } from '../store/ui-slice'
+import type { BoardHexes, BoardPieces } from '../types'
+import { isE2EDeterministic } from '../e2e/isE2E'
+import {
+  getShadowCameraBounds,
+  getShadowMapSize,
+} from '../data/lightingPresets'
 import { getAmbientIntensity } from '../data/lookSettings'
 import { invalidateShadowMap } from './shadowInvalidation'
 
-export default function Lights({
-  width,
-  length,
-}: {
-  width: number
-  length: number
-}) {
+export default function Lights() {
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
+  const boardHexes = useBoundStore((s) => s.boardHexes)
+  const boardPieces = useBoundStore((s) => s.boardPieces)
+
   const lookSettings = useBoundStore((s) => s.lookSettings)
-  const lights: { id: string; position: LightPosition }[] = [
-    { id: 'front-left', position: [width / 3, 15, length / 3] },
-    { id: 'back-left', position: [width / 3, 15, (2 * length) / 3] },
-    { id: 'front-right', position: [(2 * width) / 3, 15, length / 3] },
-    { id: 'back-right', position: [(2 * width) / 3, 15, (2 * length) / 3] },
-  ]
+
+  if (isLightsAndShadowsRender) {
+    return (
+      <DirectionalSunLight
+        boardHexes={boardHexes}
+        boardPieces={boardPieces}
+        keyDirection={lookSettings.keyDirection}
+        keyColor={lookSettings.keyColor}
+        keyIntensity={lookSettings.keyIntensity}
+        skyColor={lookSettings.skyColor}
+        groundColor={lookSettings.groundColor}
+        fillIntensity={lookSettings.fillIntensity}
+      />
+    )
+  }
+  // Lights off: most pieces switch to matcap and ignore lights, but some
+  // standard materials don't, so keep the flat fill they had before step 1.
   return (
     <>
-      <ambientLight
-        intensity={getAmbientIntensity(lookSettings, isLightsAndShadowsRender)}
-      />
+      <ambientLight intensity={getAmbientIntensity(lookSettings, false)} />
       <hemisphereLight
-        color={'#ffffbb'}
-        groundColor={'#080820'}
+        color="#ffffbb"
+        groundColor="#080820"
         intensity={lookSettings.hemisphereIntensity}
       />
-      {isLightsAndShadowsRender &&
-        lights.map(({ id, position }) => (
-          <MovablePointLight
-            key={id}
-            id={id}
-            defaultPosition={position}
-            color={lookSettings.lightColor}
-            intensity={lookSettings.pointLightIntensity}
-          />
-        ))}
     </>
   )
 }
 
-function MovablePointLight({
-  id,
-  defaultPosition,
-  color,
-  intensity,
+function DirectionalSunLight({
+  boardHexes,
+  boardPieces,
+  keyDirection,
+  keyColor,
+  keyIntensity,
+  skyColor,
+  groundColor,
+  fillIntensity,
 }: {
-  id: string
-  defaultPosition: LightPosition
-  color: string
-  intensity: number
+  boardHexes: BoardHexes
+  boardPieces: BoardPieces
+  keyDirection: readonly [number, number, number]
+  keyColor: string
+  keyIntensity: number
+  skyColor: string
+  groundColor: string
+  fillIntensity: number
 }) {
-  const [light, setLight] = useState<PointLight | null>(null)
+  const light = useRef<DirectionalLight>(null)
+  const target = useMemo(() => new Object3D(), [])
   const shadowMap = useThree((state) => state.gl.shadowMap)
-  const position = useBoundStore((s) => s.lightPositions[id])
-  const updateLightPosition = useBoundStore((s) => s.updateLightPosition)
-  const isShowLightControls = useBoundStore((s) => s.isShowLightControls)
-  const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
-  const showControls = isShowLightControls && !isTakingPicture
+  const canvas = useThree((state) => state.gl.domElement)
+  const bounds = useMemo(
+    () => getShadowCameraBounds(boardHexes, boardPieces, keyDirection),
+    [boardHexes, boardPieces, keyDirection],
+  )
+  const shadowMapSize = getShadowMapSize(
+    typeof window !== 'undefined' &&
+      window.matchMedia('(max-width: 768px)').matches,
+    typeof navigator !== 'undefined'
+      ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+      : undefined,
+    typeof navigator !== 'undefined'
+      ? navigator.hardwareConcurrency
+      : undefined,
+  )
+
+  useLayoutEffect(() => {
+    const directionalLight = light.current
+    if (!directionalLight) return
+    const camera = directionalLight.shadow.camera as OrthographicCamera
+    camera.left = bounds.left
+    camera.right = bounds.right
+    camera.top = bounds.top
+    camera.bottom = bounds.bottom
+    camera.near = bounds.near
+    camera.far = bounds.far
+    camera.updateProjectionMatrix()
+    directionalLight.position.set(...bounds.lightPosition)
+    target.position.set(...bounds.center)
+    invalidateShadowMap(shadowMap)
+    if (!isE2EDeterministic) return
+    canvas.dataset.shadowCameraBounds = JSON.stringify(bounds)
+    return () => {
+      delete canvas.dataset.shadowCameraBounds
+    }
+  }, [bounds, canvas, shadowMap, target])
 
   return (
     <>
-      <pointLight
-        ref={setLight}
-        position={position ?? defaultPosition}
-        color={color}
+      <directionalLight
+        ref={light}
+        target={target}
+        color={keyColor}
+        intensity={keyIntensity}
         castShadow
-        intensity={intensity}
-        shadow-mapSize-height={512}
-        shadow-mapSize-width={512}
+        shadow-mapSize-width={shadowMapSize}
+        shadow-mapSize-height={shadowMapSize}
+        shadow-bias={-0.0002}
+        shadow-normalBias={0.02}
       />
-      {light && (
-        <TransformControls
-          object={light}
-          enabled={showControls}
-          showX={showControls}
-          showY={showControls}
-          showZ={showControls}
-          onMouseUp={() =>
-            updateLightPosition(id, [
-              light.position.x,
-              light.position.y,
-              light.position.z,
-            ])
-          }
-          onObjectChange={() => invalidateShadowMap(shadowMap)}
-        />
-      )}
+      <primitive object={target} />
+      <hemisphereLight
+        color={skyColor}
+        groundColor={groundColor}
+        intensity={fillIntensity}
+      />
     </>
   )
 }

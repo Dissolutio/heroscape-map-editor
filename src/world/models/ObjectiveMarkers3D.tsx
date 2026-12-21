@@ -82,6 +82,10 @@ function makeSelectionRingShape(markerSize: ObjectiveMarker['size']) {
 export default function ObjectiveMarkers3D() {
   const markers = useBoundStore((state) => state.hexMap.objectiveMarkers)
   const boardHexes = useBoundStore((state) => state.boardHexes)
+  const boardPieces = useBoundStore((state) => state.boardPieces)
+  const conflictedPieceUIDs = useBoundStore(
+    (state) => state.conflictedPieceUIDs,
+  )
   const viewingLevel = useBoundStore((state) => state.viewingLevel)
   const isShowObjectiveMarkers = useBoundStore(
     (state) => state.isShowObjectiveMarkers,
@@ -97,7 +101,11 @@ export default function ObjectiveMarkers3D() {
           if (!isObjectiveMarkerVisibleAtLevel(marker, viewingLevel)) {
             return null
           }
-          const position = getObjectiveMarker3DPosition(marker, boardHexes)
+          const position = getObjectiveMarker3DPosition(
+            marker,
+            boardHexes,
+            boardPieces,
+          )
           if (!position) return null
           return (
             <ObjectiveMarkerToken
@@ -105,6 +113,7 @@ export default function ObjectiveMarkers3D() {
               marker={marker}
               position={position}
               faceCamera={faceCamera}
+              isConflicted={conflictedPieceUIDs.includes(marker.uid)}
             />
           )
         })}
@@ -116,10 +125,12 @@ function ObjectiveMarkerToken({
   marker,
   position,
   faceCamera,
+  isConflicted,
 }: {
   marker: ObjectiveMarker
   position: ObjectiveMarker3DPosition
   faceCamera: boolean
+  isConflicted: boolean
 }) {
   const selectedUID = useBoundStore((state) => state.selectedObjectiveMarkerUID)
   const setSelectedObjectiveMarkerUID = useBoundStore(
@@ -233,7 +244,10 @@ function ObjectiveMarkerToken({
               { depth: OBJECTIVE_MARKER_EXTRUSION_DEPTH, bevelEnabled: false },
             ]}
           />
-          <meshBasicMaterial color={foreground} toneMapped={false} />
+          <meshBasicMaterial
+            color={isConflicted ? '#f44336' : foreground}
+            toneMapped={false}
+          />
         </mesh>
         <mesh
           position={[0, 0.0015, 0]}

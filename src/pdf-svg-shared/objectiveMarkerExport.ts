@@ -8,6 +8,7 @@ import {
   SVG_HEX_APOTHEM,
   SVG_HEX_RADIUS,
 } from '../utils/constants'
+import { OPACITY_SUBLEVEL } from '../utils/constants'
 import { getBoardHex3DCoords, hexUtilsHexToPixel } from '../utils/map-utils'
 import {
   getObjectiveMarkerExportTextPosition,
@@ -21,6 +22,7 @@ import {
   getHexagonPdfPolygonPointsAt00,
   getHexagonSvgPolygonPointsAt00,
 } from './hexPolygonPoints'
+import { blendColorWithWhite } from './blendColorWithWhite'
 
 export type ObjectiveMarkerExportPoint = { x: number; y: number }
 
@@ -157,10 +159,20 @@ export function getSvgObjectiveMarkerKeyFontSize(viewBoxWidth: number) {
   return Math.max(8, Math.min(0.35 * SVG_HEX_RADIUS, viewBoxWidth / 70))
 }
 
-export function getObjectiveMarkerExportColors(marker: ObjectiveMarker) {
-  return marker.style === 'black'
-    ? { face: '#111111', foreground: '#ffffff' }
-    : { face: '#ffffff', foreground: '#111111' }
+export function getObjectiveMarkerExportColors(
+  marker: ObjectiveMarker,
+  isSubLevel = false,
+) {
+  const colors =
+    marker.style === 'black'
+      ? { face: '#111111', foreground: '#ffffff' }
+      : { face: '#ffffff', foreground: '#111111' }
+  return isSubLevel
+    ? {
+        face: blendColorWithWhite(colors.face, OPACITY_SUBLEVEL),
+        foreground: blendColorWithWhite(colors.foreground, OPACITY_SUBLEVEL),
+      }
+    : colors
 }
 
 export function getSvgVisibleObjectiveMarkers(

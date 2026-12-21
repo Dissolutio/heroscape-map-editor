@@ -191,7 +191,9 @@ test('a selected rope ladder drags to an edge and undo restores it', async ({
     .poll(async () => (await snapshot(page))?.drag)
     .toMatchObject({
       state: 'dragging',
-      targetStatus: 'ok',
+      // Hooked this low, it hangs into the table: red, but still allowed.
+      targetStatus: 'conflict',
+      reason: 'Hangs into the table',
       targetHex: { q: 4, r: 4, altitude: 0 },
     })
   await page.mouse.up()

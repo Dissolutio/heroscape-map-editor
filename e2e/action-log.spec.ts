@@ -13,6 +13,24 @@ import {
 const snapshot = (page: import('@playwright/test').Page) =>
   page.evaluate(() => window.__TEST__?.snapshot())
 
+// These tests drive the page clock through many seconds of frames. With
+// lights and shadows on (the default since lighting step 1), each frame
+// renders a shadow map in software WebGL and the fast-forwards take minutes.
+// The action log doesn't depend on lighting, so run these with lights off.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('lightingStep1Migration', '1')
+    localStorage.setItem(
+      'settings',
+      JSON.stringify({ v: 1, values: { isLightsAndShadowsRender: false } }),
+    )
+  })
+  // The shared fixture has already opened the page; reload so the settings
+  // above apply.
+  await page.reload()
+  await waitForAppReady(page)
+})
+
 test('logs placement, drag, and undo without blocking the editor', async ({
   page,
 }) => {
@@ -68,6 +86,7 @@ test('logs placement, drag, and undo without blocking the editor', async ({
   await actionLogSwitch.check()
   await expect(page.getByRole('log')).toBeVisible()
 
+  const selectedBeforeOrbit = (await snapshot(page))?.selectedPieceIDs
   const beforeOrbit = await page.evaluate(() => window.__TEST__?.cameraPose())
   const canvas = page.locator('canvas').first()
   const bounds = await canvas.boundingBox()
@@ -85,6 +104,14 @@ test('logs placement, drag, and undo without blocking the editor', async ({
   await expect
     .poll(async () => page.evaluate(() => window.__TEST__?.cameraPose()))
     .not.toEqual(beforeOrbit)
+  // Releasing a camera drag is not a click: the selection stays as it was.
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual(selectedBeforeOrbit)
+  if (selectedBeforeOrbit?.includes(uid)) await clickPiece(page, uid)
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual([])
   await clickPiece(page, uid)
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)

@@ -6,4 +6,9 @@ describe('cycleable viewing levels', () => {
     expect(getCycleableLevels([], {})).toEqual([0, 1])
     expect(getCycleableLevels([], {}, true)).toEqual([0, 1, 2])
   })
+
+  it('reserves one viewing level for each stacked overlay page', () => {
+    expect(getCycleableLevels([], {}, false, 3)).toEqual([0, 1, 2, 3])
+    expect(getCycleableLevels([], {}, true, 3)).toEqual([0, 1, 2, 3, 4])
+  })
 })

@@ -1,5 +1,4 @@
 export const HEXGRID_SPACING = 1 // removed for the sake of blender/grid niceness
-// Measured by John on 2026-11-11.
 export const HEX_FLAT_TO_FLAT_INCHES = 1.75
 export const HEXGRID_HEX_RADIUS = 1
 export const HEXGRID_HEX_APOTHEM = (Math.sqrt(3) / 2) * HEXGRID_HEX_RADIUS
@@ -12,6 +11,7 @@ export const SVG_EMPTYHEX_BORDER_WIDTH = SVG_HEX_RADIUS * 0.18181818181 // per A
 export const SVG_TREE_JUNGLE_OUTCROP_BORDER_WIDTH = SVG_HEX_RADIUS * 0.201612903 // per AllMapTiles/1hex-new.svg hex radius is 8.92, stroke width is 2, so half stroke is 1, stroke is half-in half-out, 8.92 + 1 = 9.92,  2 / 9.92 = 0.2016129030
 export const OPACITY_EMPTY = 0.1
 export const OPACITY_SUBLEVEL = 0.5
+export const OPACITY_STACKED_OVERLAY = 0.8
 export const ORIGIN_000 = { q: 0, r: 0, s: 0 }
 export const CUBE_EAST = { q: 1, r: 0, s: -1 }
 export const CUBE_SE = { q: 0, r: 1, s: -1 }

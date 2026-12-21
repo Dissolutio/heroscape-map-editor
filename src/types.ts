@@ -137,10 +137,7 @@ export enum HexTerrain {
 }
 export type PieceInventory = { [key: string]: number }
 export type TerrainConstraintSource =
-  | 'none'
-  | 'setsUsed'
-  | 'personalInventory'
-  | 'inventoryFile'
+  'none' | 'setsUsed' | 'personalInventory' | 'inventoryFile'
 
 export type Piece = {
   id: string
@@ -402,8 +399,7 @@ export const isGenericPieceID = (pieceID: string) =>
   genericPieceIDs.has(pieceID)
 
 export type AddRemovePieceError =
-  | undefined
-  | { message?: string; error?: unknown }
+  undefined | { message?: string; error?: unknown }
 export type VirtualScapeMap = {
   version: number
   name: string
@@ -448,6 +444,7 @@ export type PdfMapAltitudeChunk = {
   altitude: number
   label?: string
   isOverlay?: boolean
+  overlayPageIndex?: number
   // set on PDF ladder overlay levels: the ladder stacks drawn on that level
   ladderStacks?: LadderStack[]
   hexes: BoardHex[]
@@ -467,6 +464,9 @@ export type AddRemovePieceReturn = {
   newBoardPieces: BoardPieces
   error: AddRemovePieceError
   displacedUIDs?: string[] // UIDs of pieces whose hexes were overwritten by this placement
+}
+export type AddPieceReturn = AddRemovePieceReturn & {
+  surfaceAltitude: number
 }
 export type HexoscapeGlyph = {
   id: string

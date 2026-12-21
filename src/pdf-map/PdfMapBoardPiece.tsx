@@ -8,6 +8,7 @@ import {
   Pieces,
 } from '../types'
 import { hexUtilsHexToPixel } from '../utils/map-utils'
+import { OPACITY_STACKED_OVERLAY, OPACITY_SUBLEVEL } from '../utils/constants'
 import {
   PdfBattlement,
   PdfBoardPieceLaurWallLong,
@@ -27,6 +28,9 @@ export const PdfMapBoardPiece = ({
   overlayLevel,
   useLegacyStartZones,
   is2DOverlayLevelEnabled,
+  isOverlayViewing: overlayViewingOverride,
+  overlaySubLevelUIDs,
+  overlayStackedUIDs,
   isPieceKeyPreview = false,
   useTerrainBorderColor = true,
   archTextOffsetX,
@@ -36,6 +40,9 @@ export const PdfMapBoardPiece = ({
   overlayLevel: number
   useLegacyStartZones?: boolean
   is2DOverlayLevelEnabled?: boolean
+  isOverlayViewing?: boolean
+  overlaySubLevelUIDs?: ReadonlySet<string>
+  overlayStackedUIDs?: ReadonlySet<string>
   isPieceKeyPreview?: boolean
   useTerrainBorderColor?: boolean
   archTextOffsetX?: number
@@ -47,6 +54,9 @@ export const PdfMapBoardPiece = ({
   const { inventoryID } = piece
   const exportSymbol = getPieceExportSymbol(inventoryID)
   const isVisible = isPieceKeyPreview || altitudeAdjusted <= viewingLevel
+  const isOverlayViewing =
+    overlayViewingOverride ??
+    (is2DOverlayLevelEnabled && viewingLevel === overlayLevel)
   const pieceRotation = ((piece?.rotation ?? 0) % 6) * 60
   const boardPieceAsHex: BoardHex = {
     id: piece.boardHexID,
@@ -81,12 +91,23 @@ export const PdfMapBoardPiece = ({
   }
   // Start Zones
   if (exportSymbol === 'start-zone') {
-    const isOverlayViewing =
-      is2DOverlayLevelEnabled && viewingLevel === overlayLevel
-    const specialIsSubLevel =
-      isPieceKeyPreview || isOverlayViewing ? false : isSubLevel
+    const specialIsSubLevel = isPieceKeyPreview
+      ? false
+      : isOverlayViewing
+        ? (overlaySubLevelUIDs?.has(piece.boardPieceID) ?? false)
+        : isSubLevel
+    const overlayOpacity = isOverlayViewing
+      ? specialIsSubLevel
+        ? OPACITY_SUBLEVEL
+        : overlayStackedUIDs?.has(piece.boardPieceID)
+          ? OPACITY_STACKED_OVERLAY
+          : 1
+      : 1
     return (
-      <G transform={`translate(${pixel.x}, ${pixel.y})`}>
+      <G
+        transform={`translate(${pixel.x}, ${pixel.y})`}
+        opacity={overlayOpacity === 1 ? undefined : overlayOpacity}
+      >
         <PdfStartZone
           hex={boardPieceAsHex}
           isSubLevel={specialIsSubLevel}

@@ -2,6 +2,7 @@ import type { BoardPiece, BoardPieces, HexMap } from '../types'
 import { Pieces } from '../types'
 import { hexUtilsCubeToOddR } from '../utils/hex-utils'
 import {
+  getRopeLadderOppositeAnchor,
   getVirtualscapeLadderBattlementRotation,
   getVirtualscapeLaurRotation,
   getVirtualscapeRopeLadderAltitude,
@@ -107,11 +108,15 @@ function createTile(
     piece,
     piecesSoFar[piece.inventoryID]?.template ?? '1',
   )
-  const { x, y } = hexUtilsCubeToOddR(virtualscapeCoordinate)
+  const anchor =
+    piece.inventoryID === Pieces.ropeLadder
+      ? getRopeLadderOppositeAnchor(virtualscapeCoordinate, rotation)
+      : { coords: virtualscapeCoordinate, rotation }
+  const { x, y } = hexUtilsCubeToOddR(anchor.coords)
   return {
     type: options.type ?? metadata.type,
     version: 0.0003,
-    rotation,
+    rotation: anchor.rotation,
     posX: x,
     posY: y,
     posZ: options.altitude ?? piece.altitude,
@@ -137,16 +142,14 @@ export function writeVirtualscapeMap(
     }
   }
   const boardHexes = rebuildBoardStateFromPieces(boardPieces).boardHexes
+  const isMarvelRuin = (inventoryID: string) =>
+    inventoryID === Pieces.marvel ||
+    inventoryID === Pieces.marvelBroken ||
+    inventoryID === Pieces.marvelNoUpper ||
+    inventoryID === Pieces.marvelNoUpperBroken
   const marvelBaseUIDs = new Set<string>()
   for (const piece of boardPieces) {
-    if (
-      piece.inventoryID !== Pieces.marvel &&
-      piece.inventoryID !== Pieces.marvelBroken &&
-      piece.inventoryID !== Pieces.marvelNoUpper &&
-      piece.inventoryID !== Pieces.marvelNoUpperBroken
-    ) {
-      continue
-    }
+    if (!isMarvelRuin(piece.inventoryID)) continue
     for (const uid of getSeatedGroupUIDs(piece.uid, boardHexes, boardPieces)) {
       if (uid !== piece.uid) marvelBaseUIDs.add(uid)
     }
@@ -178,20 +181,25 @@ export function writeVirtualscapeMap(
     }
 
     const isPillar = isLaurPillarID(piece.inventoryID)
-    const hasPillarAtCoords = isPortAddonPieceID(piece.inventoryID)
+    const hasPillarAtSameLevel = isPortAddonPieceID(piece.inventoryID)
       ? boardPieces.some(
           (other) =>
             isLaurPillarID(other.inventoryID) &&
+            other.altitude === piece.altitude &&
             other.pieceCoords.q === piece.pieceCoords.q &&
             other.pieceCoords.r === piece.pieceCoords.r &&
             other.pieceCoords.s === piece.pieceCoords.s,
         )
       : false
     const rotation = getExportRotation(piece)
+    // Virtualscape draws a Marvel Ruin's base itself and records the ruin at
+    // its base's level, one below the Hexoscape ruin (see buildupMap.ts).
     const altitude =
       piece.inventoryID === Pieces.ropeLadder
         ? getVirtualscapeRopeLadderAltitude(piece.altitude)
-        : piece.altitude + (isPillar || hasPillarAtCoords ? 1 : 0)
+        : isMarvelRuin(piece.inventoryID)
+          ? piece.altitude - 1
+          : piece.altitude + (isPillar || hasPillarAtSameLevel ? 1 : 0)
     tiles.push(createTile(metadata, piece, { rotation, altitude }))
 
     if (isPillar) {

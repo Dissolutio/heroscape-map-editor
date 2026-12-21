@@ -38,6 +38,8 @@ import ObjectiveMarkers3D from './models/ObjectiveMarkers3D.tsx'
 import { getLandHexInstanceIDs } from './models/landHexInstances.ts'
 import { ghostMapDuringVoidMatDrag } from './voidMatDragGhosting.ts'
 import { lazyWithRetry } from '../utils/lazyWithRetry.ts'
+import { UnsupportedOverlay } from './UnsupportedOverlay.tsx'
+import { isPointerReleaseMoved } from '../utils/pointerGesture'
 
 // `?cells=1` only: the module is never loaded otherwise.
 const WallCellsOverlay = isCellsOverlay
@@ -61,7 +63,7 @@ function RightClickPieceCapture({
     const raycaster = new Raycaster()
     const pointer = new Vector2()
     const captureRightClickPiece = (event: PointerEvent) => {
-      if (event.button !== 2) return
+      if (event.button !== 2 || isPointerReleaseMoved()) return
       const bounds = gl.domElement.getBoundingClientRect()
       pointer.set(
         ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
@@ -131,6 +133,20 @@ export default function MapDisplay3D({
 }) {
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
+  const unsupportedPieceUIDs = useBoundStore((s) => s.unsupportedPieceUIDs)
+  const dragPreview = useBoundStore((s) => s.dragPreview)
+  const unsupportedUIDSet = useMemo(
+    () => new Set(dragPreview?.unsupportedPieceUIDs ?? unsupportedPieceUIDs),
+    [dragPreview?.unsupportedPieceUIDs, unsupportedPieceUIDs],
+  )
+  const dragUIDSet = useMemo(
+    () =>
+      new Set(
+        dragPreview?.members?.map((member) => member.uid) ??
+          (dragPreview ? [dragPreview.uid] : []),
+      ),
+    [dragPreview],
+  )
   const hexMap = useBoundStore((s) => s.hexMap)
   const boardHexesArr = Object.values(boardHexes).sort(
     (a, b) => a.altitude - b.altitude,
@@ -244,6 +260,7 @@ export default function MapDisplay3D({
         <ObjectiveMarkerPlacementPreview />
         <OperationPiecePreviews />
         <DragPreview3D />
+        <UnsupportedOverlay />
         {WallCellsOverlay && (
           <Suspense fallback={null}>
             <WallCellsOverlay />
@@ -281,6 +298,9 @@ export default function MapDisplay3D({
             <MapBoardPiece3D
               key={bp.uid}
               bp={bp}
+              isUnsupported={
+                unsupportedUIDSet.has(bp.uid) && !dragUIDSet.has(bp.uid)
+              }
               onPointerUpPaintPiece={onPointerUpPaintPiece}
             />
           )

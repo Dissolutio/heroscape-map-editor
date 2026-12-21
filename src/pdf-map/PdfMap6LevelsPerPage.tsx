@@ -12,6 +12,7 @@ import {
   NO_LEVEL_LOGO_OVERLAY_LAYER_PDF_LINE_HEIGHT,
 } from '../pdf-svg-shared/levelLogoLayout'
 import { getLadderOverlayLevels } from '../pdf-svg-shared/ladderStack'
+import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
 import { getPdfLegendObjectiveMarkers } from '../pdf-svg-shared/objectiveMarkerExport'
 import useBoundStore from '../store/store'
 import {
@@ -75,11 +76,13 @@ export const PdfMapLevels6PerPage = ({
     Object.values(boardHexes).filter((hex) => hex.terrain !== 'empty'),
     'id',
   )
+  const overlayPages = getOverlayPageLayers(boardPieces, objectiveMarkers)
   const chunksOf6Levels = get6LevelChunk(
     boardHexesWithoutEmpties,
     boardPieces,
     isShowPdfOverlayLayer,
     isShowPdfLadderOverlay,
+    overlayPages,
   )
   const decodedBoardPiecesArr = boardPieces
     .map((bp) => boardPieceToDecodedPieceID(bp))
@@ -94,6 +97,9 @@ export const PdfMapLevels6PerPage = ({
     isShowPdfOverlayLayer,
     isShowPdfOverlayOnPlacedLevel,
   ).filter((marker) => marker.name?.trim())
+  const legendSubLevelUIDs = isShowPdfOverlayLayer
+    ? (overlayPages[0]?.subLevelUIDs ?? new Set<string>())
+    : new Set<string>()
   return (
     <>
       {chunksOf6Levels.map((chunk, i) => (
@@ -142,6 +148,16 @@ export const PdfMapLevels6PerPage = ({
                       useLegacyStartZones={useLegacyStartZones}
                       is2DOverlayLevelEnabled={is2DOverlayLevelEnabled}
                       objectiveMarkers={objectiveMarkers}
+                      overlaySubLevelUIDs={
+                        group.overlayPageIndex === undefined
+                          ? undefined
+                          : overlayPages[group.overlayPageIndex]?.subLevelUIDs
+                      }
+                      overlayStackedUIDs={
+                        group.overlayPageIndex === undefined
+                          ? undefined
+                          : overlayPages[group.overlayPageIndex]?.stackedUIDs
+                      }
                     />
                   </RowWrapper>
                 ) : null,
@@ -176,6 +192,16 @@ export const PdfMapLevels6PerPage = ({
                       useLegacyStartZones={useLegacyStartZones}
                       is2DOverlayLevelEnabled={is2DOverlayLevelEnabled}
                       objectiveMarkers={objectiveMarkers}
+                      overlaySubLevelUIDs={
+                        group.overlayPageIndex === undefined
+                          ? undefined
+                          : overlayPages[group.overlayPageIndex]?.subLevelUIDs
+                      }
+                      overlayStackedUIDs={
+                        group.overlayPageIndex === undefined
+                          ? undefined
+                          : overlayPages[group.overlayPageIndex]?.stackedUIDs
+                      }
                     />
                   </RowWrapper>
                 ) : null,
@@ -183,7 +209,10 @@ export const PdfMapLevels6PerPage = ({
             </HalfPageColumn>
           </View>
           {i === 0 && legendMarkers.length > 0 && (
-            <PdfObjectiveMarkerLegend markers={legendMarkers} />
+            <PdfObjectiveMarkerLegend
+              markers={legendMarkers}
+              subLevelUIDs={legendSubLevelUIDs}
+            />
           )}
           {i === 0 && hasBuriedMarks && (
             <Text style={{ fontSize: 7, textAlign: 'center', marginTop: 2 }}>
@@ -202,6 +231,7 @@ const get6LevelChunk = (
   boardPieces: BoardPiece[],
   isShowPdfOverlayLayer: boolean,
   isShowPdfLadderOverlay = false,
+  overlayPages: ReturnType<typeof getOverlayPageLayers>,
 ): PdfMapAltitudeChunk[][] => {
   const filteredBoardHexes = Object.values(
     getBoardHexObstacleOriginsAndHexesAndEmpties(boardHexes),
@@ -262,12 +292,18 @@ const get6LevelChunk = (
       : 1
 
   if (isShowPdfOverlayLayer) {
-    combinedGroups.push({
-      altitude: overlayAltitude,
-      label: 'Glyphs and Start Zones',
-      isOverlay: true,
-      hexes: [],
-      pieces: [],
+    overlayPages.forEach((_, index) => {
+      combinedGroups.push({
+        altitude: overlayAltitude,
+        label:
+          index === 0
+            ? 'Glyphs and Start Zones'
+            : `Glyphs and Start Zones ${index + 1}`,
+        isOverlay: true,
+        overlayPageIndex: index,
+        hexes: [],
+        pieces: [],
+      })
     })
   }
 

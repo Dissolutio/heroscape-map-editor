@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { type Locator, type Page, test as base, expect } from '@playwright/test'
 import JSONCrush from 'jsoncrush'
 import { FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS } from './fixture-map'
@@ -72,6 +72,13 @@ function capturePageErrors(page: Page) {
 export async function waitForAppReady(page: Page, timeout = READY_TIMEOUT_MS) {
   const errors = capturePageErrors(page)
   try {
+    await page.waitForFunction(() => window.__APP_READY__ === true, null, {
+      timeout,
+    })
+    // A late web font can resize the header and shift the canvas.
+    await page.evaluate(async () => {
+      await document.fonts.ready
+    })
     await page.waitForFunction(() => window.__APP_READY__ === true, null, {
       timeout,
     })
@@ -225,7 +232,7 @@ export async function clickShipDeck(
 }
 
 /**
- * Pick an option from the open MUI menu (a Select such as Pen Mode or the
+ * Pick an option from the open dropdown (a Select such as Pen Mode or the
  * graphics tier), then wait until the menu is fully gone. The listbox turns
  * aria-hidden (so "hidden") as soon as the menu starts to close, but its
  * full-screen root and invisible backdrop stay over the canvas through the
@@ -235,7 +242,21 @@ export async function clickShipDeck(
  */
 export async function pickFromMenu(page: Page, name: string | RegExp) {
   await page.getByRole('option', { name }).click()
-  await page.locator('.MuiMenu-root').waitFor({ state: 'detached' })
+  await waitForPopupsClosed(page)
+}
+
+/**
+ * Wait until no dropdown or menu popup is left in the page (MUI's menu root,
+ * or the Base UI positioners used by src/components/ui). Their layers can
+ * cover the canvas during the closing transition.
+ */
+export async function waitForPopupsClosed(page: Page) {
+  await expect(
+    page.locator(
+      // Base UI keeps a closed Select's positioner in the page, hidden.
+      '.MuiMenu-root, [data-slot="select-positioner"]:not([hidden]), [data-slot="menu-positioner"]:not([hidden])',
+    ),
+  ).toHaveCount(0)
 }
 
 /** Move the pointer to a hex using its projected canvas position. */
@@ -448,6 +469,7 @@ export async function saveEvidence(
   options?: Omit<NonNullable<Parameters<Page['screenshot']>[0]>, 'path'>,
 ) {
   if (process.env.E2E_EVIDENCE !== '1') return
+  await mkdir('docs/evidence', { recursive: true })
   await page.screenshot({
     ...options,
     path: `docs/evidence/${name}.png`,
@@ -456,6 +478,7 @@ export async function saveEvidence(
 
 export async function saveLocatorEvidence(locator: Locator, name: string) {
   if (process.env.E2E_EVIDENCE !== '1') return
+  await mkdir('docs/evidence', { recursive: true })
   await locator.screenshot({ path: `docs/evidence/${name}.png` })
 }
 
@@ -465,6 +488,7 @@ export async function saveSvgEvidence(
   scale = 2,
 ) {
   if (process.env.E2E_EVIDENCE !== '1') return
+  await mkdir('docs/evidence', { recursive: true })
   const png = await locator.evaluate(
     async (element: SVGGraphicsElement, scale: number) => {
       const bounds = element.getBBox()

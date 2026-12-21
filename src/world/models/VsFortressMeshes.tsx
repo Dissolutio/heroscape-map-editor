@@ -1,5 +1,5 @@
 import type { ThreeEvent } from '@react-three/fiber'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import {
   BufferAttribute,
   BufferGeometry,
@@ -14,7 +14,7 @@ import {
   type IndexedMesh,
   measureSource,
 } from './fortressHeightFit'
-import { basicModelMaterial } from './materials'
+import { basicModelMaterial, getLightsAwareModelMaterial } from './materials'
 import { useTexturedModelMaterial } from './texturedModelMaterial'
 import { useDisposableGLTF } from './useDisposableGLTF'
 
@@ -33,10 +33,10 @@ export const fortressCapUserData = (pieceUID: string) => ({
 })
 
 /**
- * The fortress models' walkways are level with the cap targets, so a click on
- * the top can hit the model first. When the same pointer ray also goes through
- * this piece's own cap, step aside (no handler, no stopPropagation) and let
- * the cap take the event.
+ * The fortress models' walkways are level with the cap targets, so a pointer
+ * event on the top can hit the model first. When the same pointer ray also
+ * goes through this piece's own cap, step aside (no handler, no
+ * stopPropagation) and let the cap take the event.
  */
 export function deferToOwnCap<E extends ThreeEvent<PointerEvent>>(
   pieceUID: string,
@@ -197,6 +197,25 @@ function VsPart({
     opacity,
     doubleSided: true,
   })
+  const sourceModelMaterial = useMemo(
+    () =>
+      sourceMaterials
+        ? getLightsAwareModelMaterial(
+            node.material,
+            isLightsAndShadowsRender,
+            isHighlighted,
+          )
+        : null,
+    [isHighlighted, isLightsAndShadowsRender, node.material, sourceMaterials],
+  )
+  useEffect(
+    () => () => {
+      if (sourceModelMaterial !== node.material) {
+        sourceModelMaterial?.dispose()
+      }
+    },
+    [node.material, sourceModelMaterial],
+  )
   const ownColor = useMemo(
     () => `#${node.material.color.getHexString()}`,
     [node.material],
@@ -213,7 +232,7 @@ function VsPart({
       castShadow={isLightsAndShadowsRender}
       geometry={geometry ?? node.geometry}
       material={
-        (sourceMaterials ? node.material : texturedMaterial) ??
+        (sourceMaterials ? sourceModelMaterial : texturedMaterial) ??
         basicModelMaterial(
           flatColor,
           isLightsAndShadowsRender,

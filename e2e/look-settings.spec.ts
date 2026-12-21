@@ -1,5 +1,11 @@
 import { CAMERA_FOV } from '../src/utils/constants'
-import { FIXTURE_URL, expect, test, waitForAppReady } from './fixtures'
+import {
+  FIXTURE_URL,
+  expect,
+  saveEvidence,
+  test,
+  waitForAppReady,
+} from './fixtures'
 
 test('3D look settings preview, persist, invalidate shadows, and reset', async ({
   page,
@@ -26,7 +32,7 @@ test('3D look settings preview, persist, invalidate shadows, and reset', async (
 
   const dialog = page.getByRole('dialog', { name: '3D look settings' })
   const fovSlider = dialog.getByRole('slider', { name: 'Field of view' })
-  const slider = dialog.getByRole('slider', { name: 'Point light intensity' })
+  const slider = dialog.getByRole('slider', { name: 'Exposure' })
   const cameraDistance = () =>
     page.evaluate(() => {
       const pose = window.__TEST__?.cameraPose()
@@ -96,15 +102,15 @@ test('3D look settings preview, persist, invalidate shadows, and reset', async (
 
   await slider.focus()
   await page.keyboard.press('End')
-  await expect(slider).toHaveAttribute('aria-valuenow', '400')
+  await expect(slider).toHaveAttribute('aria-valuenow', '3')
   await expect
     .poll(() =>
       page.evaluate(() => {
         const settings = JSON.parse(localStorage.getItem('settings') ?? '{}')
-        return settings.values?.lookSettings?.pointLightIntensity
+        return settings.values?.lookSettings?.exposure
       }),
     )
-    .toBe(400)
+    .toBe(3)
   await page.evaluate(
     () =>
       new Promise<void>((resolve) =>
@@ -125,10 +131,145 @@ test('3D look settings preview, persist, invalidate shadows, and reset', async (
       }),
     )
     .toBeUndefined()
-  await expect(slider).toHaveAttribute('aria-valuenow', '200')
+  await expect(slider).toHaveAttribute('aria-valuenow', '1')
   await expect(fovSlider).toHaveAttribute('aria-valuenow', '65')
   await expect(transparentBackground).not.toBeChecked()
   await expect
     .poll(() => page.evaluate(() => window.__TEST__?.snapshot().cameraFov))
     .toBe(65)
+})
+
+test('lighting presets update the scene and custom settings persist', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('settings')) return
+    localStorage.setItem(
+      'settings',
+      JSON.stringify({
+        v: 1,
+        values: { isLightsAndShadowsRender: true, isOrthoCam: false },
+      }),
+    )
+  })
+  await page.goto(FIXTURE_URL)
+  await waitForAppReady(page)
+  await page.locator('#simple-tab-3').click()
+  await page.getByTestId('graphics-tier-select').click()
+  await page.getByRole('option', { name: 'High (PBR textures)' }).click()
+  await expect(page.getByTestId('graphics-texture-status')).toHaveText(
+    'Textures ready',
+  )
+  await page.getByRole('button', { name: '3D look...' }).click()
+
+  const dialog = page.getByRole('dialog', { name: '3D look settings' })
+  const presetPicker = dialog.getByRole('combobox', {
+    name: 'Lighting preset',
+  })
+  const presets = [
+    {
+      label: 'Midday',
+      direction: [0.4, 1, 0.3],
+      color: '#fff4df',
+      intensity: 3,
+    },
+    {
+      label: 'Morning (east)',
+      direction: [1, 0.65, 0],
+      color: '#ffd2a1',
+      intensity: 2.4,
+    },
+    {
+      label: 'Evening (west)',
+      direction: [-1, 0.55, 0],
+      color: '#ffb078',
+      intensity: 2.4,
+    },
+    {
+      label: 'Overcast',
+      direction: [-0.2, 1, 0.2],
+      color: '#e6efff',
+      intensity: 1.2,
+    },
+    {
+      label: 'Studio',
+      direction: [-0.6, 1, 0.4],
+      color: '#fff8ed',
+      intensity: 2,
+    },
+  ]
+
+  for (const preset of presets) {
+    await presetPicker.click()
+    await page.getByRole('option', { name: preset.label }).click()
+    await expect
+      .poll(() => page.evaluate(() => window.__TEST__?.snapshot().lighting))
+      .toMatchObject({
+        keyColor: preset.color,
+        keyIntensity: preset.intensity,
+      })
+    const actualDirection = await page.evaluate(
+      () => window.__TEST__?.snapshot().lighting?.keyDirection,
+    )
+    const length = Math.hypot(...preset.direction)
+    for (const [index, coordinate] of preset.direction.entries()) {
+      expect(actualDirection?.[index]).toBeCloseTo(coordinate / length, 3)
+    }
+    await page.getByRole('button', { name: 'Close 3D look settings' }).click()
+    await saveEvidence(
+      page,
+      `lighting-${preset.label
+        .toLowerCase()
+        .replace(/[^a-z]+/g, '-')
+        .replace(/^-|-$/g, '')}`,
+    )
+    await page.getByRole('button', { name: '3D look...' }).click()
+  }
+
+  await dialog.getByRole('slider', { name: 'Key light intensity' }).focus()
+  await page.keyboard.press('End')
+  await expect(presetPicker).toHaveText('Custom')
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().lighting))
+    .toMatchObject({ keyIntensity: 5 })
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const settings = JSON.parse(localStorage.getItem('settings') ?? '{}')
+        return settings.values?.lookSettings?.lightingPreset
+      }),
+    )
+    .toBe('custom')
+
+  await page.reload()
+  await waitForAppReady(page)
+  await page.locator('#simple-tab-3').click()
+  await page.getByTestId('graphics-tier-select').click()
+  await page.getByRole('option', { name: 'High (PBR textures)' }).click()
+  await expect(page.getByTestId('graphics-texture-status')).toHaveText(
+    'Textures ready',
+  )
+  await page.getByRole('button', { name: '3D look...' }).click()
+  const reloadedDialog = page.getByRole('dialog', {
+    name: '3D look settings',
+  })
+  await expect(
+    reloadedDialog.getByRole('combobox', { name: 'Lighting preset' }),
+  ).toHaveText('Custom')
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().lighting))
+    .toMatchObject({ keyIntensity: 5 })
+
+  await reloadedDialog
+    .getByRole('button', { name: 'Reset to defaults' })
+    .click()
+  await expect(
+    reloadedDialog.getByRole('combobox', { name: 'Lighting preset' }),
+  ).toHaveText('Midday')
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().lighting))
+    .toMatchObject({
+      keyColor: '#fff4df',
+      keyIntensity: 3,
+    })
 })

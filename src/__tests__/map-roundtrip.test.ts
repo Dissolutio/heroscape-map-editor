@@ -35,7 +35,7 @@ const boardPieces: BoardPiece[] = [
   },
   {
     uid: 'grass-overlap',
-    inventoryID: 'g1',
+    inventoryID: 'r1',
     altitude: 0,
     rotation: 3,
     pieceCoords: { q: 2, r: 2, s: -4 },
@@ -99,6 +99,9 @@ function pieceDetails(pieces: BoardPiece[]) {
 }
 
 function expectMapDetails(loaded: JsonMapLoadResult) {
+  const overlappingUIDs = loaded.boardPieces
+    .filter((piece) => ['g1', 'r1'].includes(piece.inventoryID))
+    .map((piece) => piece.uid)
   expect(loaded.droppedPieces).toEqual([])
   expect(loaded.hexMap).toMatchObject({
     id: hexMap.id,
@@ -109,7 +112,9 @@ function expectMapDetails(loaded: JsonMapLoadResult) {
     length: hexMap.length,
   })
   expect(pieceDetails(loaded.boardPieces)).toEqual(pieceDetails(boardPieces))
-  expect(computeConflictedPieceUIDs(loaded.boardPieces)).toHaveLength(2)
+  expect(computeConflictedPieceUIDs(loaded.boardPieces)).toEqual(
+    expect.arrayContaining(overlappingUIDs),
+  )
 }
 
 afterEach(() => {
@@ -199,7 +204,7 @@ describe('map persistence round trips', () => {
     const laurPieces: BoardPiece[] = [
       {
         uid: 'edge-a',
-        inventoryID: 'lws',
+        inventoryID: 'lws2',
         altitude: 0,
         rotation: 0,
         pieceCoords: { q: 3, r: 3, s: -6 },
@@ -214,7 +219,7 @@ describe('map persistence round trips', () => {
     ]
     const piecesConflict = (pieces: BoardPiece[]) => {
       const addonUIDs = pieces
-        .filter((piece) => piece.inventoryID === 'lws')
+        .filter((piece) => ['lws', 'lws2'].includes(piece.inventoryID))
         .map((piece) => piece.uid)
       expect(computeConflictedPieceUIDs(pieces)).toEqual(
         expect.arrayContaining(addonUIDs),
@@ -222,6 +227,9 @@ describe('map persistence round trips', () => {
       expect(pieces.every((piece) => !('conflict' in piece))).toBe(true)
       expect(pieces.every((piece) => !('unsupported' in piece))).toBe(true)
     }
+    expect(computeConflictedPieceUIDs(laurPieces)).toEqual(
+      expect.arrayContaining(['edge-a', 'edge-b']),
+    )
     const savedFile = JSON.stringify({ hexMap, boardPieces: laurPieces })
     expect(JSON.parse(savedFile)).not.toHaveProperty('unsupportedPieceUIDs')
     const fromFile = openJsonMapFile(savedFile)
@@ -254,6 +262,65 @@ describe('map persistence round trips', () => {
       decoded.hexMap,
     )
     piecesConflict(fromShare.boardPieces)
+  })
+
+  it('drops an identical Laur add-on after JSON, autosave, and share-link loads', () => {
+    const laurPieces: BoardPiece[] = [
+      {
+        uid: 'edge-a',
+        inventoryID: 'lws',
+        altitude: 0,
+        rotation: 0,
+        pieceCoords: { q: 3, r: 3, s: -6 },
+      },
+      {
+        uid: 'edge-b',
+        inventoryID: 'lws',
+        altitude: 0,
+        rotation: 3,
+        pieceCoords: { q: 4, r: 3, s: -7 },
+      },
+    ]
+    const duplicateDropped = (loaded: JsonMapLoadResult) => {
+      expect(loaded.boardPieces).toHaveLength(1)
+      expect(loaded.droppedPieces).toMatchObject([
+        { inventoryID: 'lws', reason: 'duplicate' },
+      ])
+      expect(computeConflictedPieceUIDs(loaded.boardPieces)).toEqual([])
+    }
+
+    duplicateDropped(
+      openJsonMapFile(JSON.stringify({ hexMap, boardPieces: laurPieces })),
+    )
+
+    storageValues.clear()
+    vi.clearAllMocks()
+    vi.stubGlobal('localStorage', localStorageMock)
+    const autosave = createLocalMapAutosaveStorage()
+    expect(autosave.save({ hexMap, boardPieces: laurPieces })).toEqual({
+      ok: true,
+    })
+    const saved = loadMapFromLocalStorage(LS_KEYS.lastMap)
+    if (!saved) throw new Error('Expected the Laur autosave to load')
+    const normalized = normalizeBoardPiecesWithDropped(saved.boardPieces)
+    duplicateDropped(
+      buildupJsonFileMap(
+        normalized.boardPieces,
+        saved.hexMap,
+        normalized.droppedPieces,
+      ),
+    )
+
+    const crushed = getUrlMapString({ hexMap, boardPieces: laurPieces })
+    const { m } = parseMapShareUrlParams(`https://hexoscape.com/?m=${crushed}`)
+    if (m === null) throw new Error('Expected the Laur share payload')
+    const decoded = parseMapDataArrayFromCrushed(m)
+    duplicateDropped(
+      buildupJsonFileMap(
+        inflateBoardPiecesFromIds(decoded.boardPiecesEncodedArr),
+        decoded.hexMap,
+      ),
+    )
   })
 
   it('grows a map for an overhanging piece and preserves the fit on reload', () => {

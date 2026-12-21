@@ -15,8 +15,7 @@ type ShareUrlCandidate = {
 }
 
 type ShareUrlResult =
-  | { url: string; removed: ShareUrlRemoved[] }
-  | { error: 'too-large' }
+  { url: string; removed: ShareUrlRemoved[] } | { error: 'too-large' }
 
 export function buildShareUrlWithFallback({
   hexMap,

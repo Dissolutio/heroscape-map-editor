@@ -40,9 +40,9 @@ const board = place({
   uid: 'land',
 }).board
 const glyphHex = Object.values(board.boardHexes).find(
-  (hex) => hex.boardPieceUID === 'glyph',
+  (hex) => hex.boardPieceUID === 'floor',
 )
-if (!glyphHex) throw new Error('test setup: glyph fixture is incomplete')
+if (!glyphHex) throw new Error('test setup: glyph support is incomplete')
 const glyph = board.boardPieces.find((piece) => piece.uid === 'glyph')
 if (!glyph) throw new Error('test setup: glyph piece is incomplete')
 

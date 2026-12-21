@@ -1,6 +1,8 @@
 import { Document, PDFDownloadLink } from '@react-pdf/renderer'
 import { useMemo } from 'react'
 import type { PropsWithChildren } from 'react'
+import { useSnackbar } from 'notistack'
+import { getObjectiveMarkerExportWarning } from '../data/objectiveMarkerExportWarning'
 import useBoundStore from '../store/store'
 import { withoutUndrawnExportPieces } from '../pdf-svg-shared/undrawnExportPieces'
 import { makeBuriedMarksByUID } from '../utils/tileMarks'
@@ -17,6 +19,15 @@ export const ReactPdfDownloadLink = (props: PropsWithChildren) => {
     [storeBoardHexes, storeBoardPieces],
   )
   const hexMap = useBoundStore((s) => s.hexMap)
+  const { enqueueSnackbar } = useSnackbar()
+  const warnAboutMarkerOverlaps = () => {
+    const warning = getObjectiveMarkerExportWarning(
+      hexMap.objectiveMarkers ?? [],
+      storeBoardPieces,
+      'PDF',
+    )
+    if (warning) enqueueSnackbar(warning, { variant: 'warning' })
+  }
   const isPdfColorBorders = useBoundStore((s) => s.isPdfColorBorders)
   const isShowPdfOverlayLayer = useBoundStore((s) => s.isShowPdfOverlayLayer)
   const isShowPdfOverlayOnPlacedLevel = useBoundStore(
@@ -62,6 +73,7 @@ export const ReactPdfDownloadLink = (props: PropsWithChildren) => {
         </Document>
       }
       fileName={`${hexMap.name}.pdf`}
+      onClick={warnAboutMarkerOverlaps}
     >
       {props.children}
     </PDFDownloadLink>

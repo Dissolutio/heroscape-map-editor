@@ -1,11 +1,15 @@
-import { useMediaQuery } from '@mui/material'
-import Button from '@mui/material/Button'
-import Dialog from '@mui/material/Dialog'
-import DialogActions from '@mui/material/DialogActions'
-import DialogContent from '@mui/material/DialogContent'
-import DialogContentText from '@mui/material/DialogContentText'
-import DialogTitle from '@mui/material/DialogTitle'
-import TextField from '@mui/material/TextField'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { TextField } from '@/components/ui/input'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useSnackbar } from 'notistack'
 import * as React from 'react'
 import { useLocation } from 'wouter'
@@ -86,45 +90,46 @@ export default function LoadMapFromUrlDialog() {
   return (
     <Dialog
       open={isDialogOpen}
-      onClose={handleClose}
-      fullScreen={fullScreen}
-      fullWidth={!fullScreen}
-      slotProps={{
-        paper: {
-          component: 'form',
-          onSubmit: handleSubmit,
-        },
+      onOpenChange={(open) => {
+        if (!open) handleClose()
       }}
     >
-      <DialogTitle>Load Map from URL</DialogTitle>
-      <DialogContent>
-        <DialogContentText sx={{ mb: 2 }}>
-          Paste a Hexoscape share link — from the website or the desktop app —
-          to load that map.
-        </DialogContentText>
-        <TextField
-          autoFocus
-          required
-          fullWidth
-          multiline
-          minRows={3}
-          margin="dense"
-          label="Hexoscape Map URL"
-          value={pastedUrl}
-          onChange={(event) => {
-            setPastedUrl(event.target.value)
-            setErrorMessage('')
-          }}
-          error={!!errorMessage}
-          helperText={errorMessage || ' '}
-        />
+      <DialogContent
+        fullScreen={fullScreen}
+        fullWidth={!fullScreen}
+        render={<form onSubmit={handleSubmit} />}
+      >
+        <DialogHeader>
+          <DialogTitle>Load Map from URL</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <DialogDescription className="mb-4 text-base">
+            Paste a Hexoscape share link — from the website or the desktop app —
+            to load that map.
+          </DialogDescription>
+          <TextField
+            // biome-ignore lint/a11y/noAutofocus: the dialog exists to take this input
+            autoFocus
+            required
+            multiline
+            rows={3}
+            label="Hexoscape Map URL"
+            value={pastedUrl}
+            onChange={(event) => {
+              setPastedUrl(event.target.value)
+              setErrorMessage('')
+            }}
+            error={!!errorMessage}
+            helperText={errorMessage || ' '}
+          />
+        </DialogBody>
+        <DialogFooter>
+          <Button onClick={handleClose}>Cancel</Button>
+          <Button type="submit" variant="default">
+            Load Map
+          </Button>
+        </DialogFooter>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={handleClose}>Cancel</Button>
-        <Button type="submit" variant="contained">
-          Load Map
-        </Button>
-      </DialogActions>
     </Dialog>
   )
 }

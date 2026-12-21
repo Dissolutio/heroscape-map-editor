@@ -1,7 +1,5 @@
 import * as React from 'react'
-import Tabs from '@mui/material/Tabs'
-import Tab from '@mui/material/Tab'
-import Box from '@mui/material/Box'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { CameraControls } from '@react-three/drei'
 import type { Group, Object3DEventMap } from 'three'
 import { FileControlsTab } from '../controls/FileControlsTab'
@@ -10,37 +8,28 @@ import { EditControlsTab } from '../controls/EditControlsTab'
 import { BuildControlsTab } from '../controls/BuildControlsTab'
 import { useMuiMediaQuery } from './useMuiMediaQuery'
 import { useControlsWidthContext } from '../controls/useControlWidth'
-import { Tooltip } from '@mui/material'
 import useBoundStore from '../store/store'
 
-interface TabPanelProps {
-  children?: React.ReactNode
-  index: number
-  value: number
-}
-
-function CustomTabPanel(props: TabPanelProps) {
-  const { children, value, index, ...other } = props
-
-  return (
-    <div
-      role="tabpanel"
-      hidden={value !== index}
-      id={`simple-tabpanel-${index}`}
-      aria-labelledby={`simple-tab-${index}`}
-      {...other}
-    >
-      {value === index && <Box sx={{ p: 1 }}>{children}</Box>}
-    </div>
-  )
-}
-
-function a11yProps(index: number) {
-  return {
-    id: `simple-tab-${index}`,
-    'aria-controls': `simple-tabpanel-${index}`,
-  }
-}
+const CONTROL_TABS = [
+  {
+    label: 'Build',
+    description: 'Show controls for building the map',
+  },
+  {
+    label: 'File',
+    description:
+      'Show controls for loading, downloading, sharing, or creating new map files',
+  },
+  {
+    label: 'Edit',
+    description: 'Show controls for editing details of the current map',
+  },
+  {
+    label: 'View',
+    description:
+      'Show controls for taking a map picture, controlling the camera, and editing preferences',
+  },
+] as const
 
 export const ControlTabs = ({
   cameraControlsRef,
@@ -67,140 +56,63 @@ export const ControlTabs = ({
       : '31px'
   const tabMinWidth = isSmallControls ? 40 : isMediumControls ? 50 : 90
 
-  const handleChange = (newValue: number) => {
-    setValue(newValue)
-  }
   return (
-    <Box
-      ref={controlsContainerRef}
-      sx={{
-        width: '100%',
-      }}
+    <div
+      ref={controlsContainerRef as unknown as React.RefObject<HTMLDivElement>}
+      className="w-full"
       id="control-tabs"
     >
-      <Box
-        sx={{
-          position: 'fixed',
-          backgroundColor: 'var(--black)',
-          width: isSideControls ? 'var(--controls-width)' : '100%',
-          zIndex: 100,
-          minHeight: tabMinHeight,
-        }}
+      <Tabs
+        value={value}
+        onValueChange={(next) => setValue(next as number)}
+        className="gap-0"
       >
-        <Box
-          sx={{
-            width: '100%',
-            borderBottom: 1,
-            borderColor: 'divider',
+        <div
+          className="fixed z-[100] bg-[var(--black)]"
+          style={{
+            width: isSideControls ? 'var(--controls-width)' : '100%',
+            minHeight: tabMinHeight,
           }}
         >
-          <Tabs
-            value={value}
-            onChange={(_, n) => handleChange(n)}
-            aria-label="control tabs"
-            centered
-            sx={{
-              fontSize: tabFontSize,
-              minHeight: tabMinHeight,
-              minWidth: tabMinWidth,
-            }}
-          >
-            <Tooltip
-              title="Show controls for building the map"
-              disableHoverListener
-              disableTouchListener
-            >
-              <Tab
-                label="Build"
-                {...a11yProps(0)}
-                sx={{
+          <TabsList aria-label="control tabs" className="w-full justify-center">
+            {CONTROL_TABS.map((tab, index) => (
+              <TabsTrigger
+                key={tab.label}
+                value={index}
+                // Browser tests and old links use these ids.
+                id={`simple-tab-${index}`}
+                // The description is the tab's accessible name (as before).
+                aria-label={tab.description}
+                className="m-0 p-0 uppercase"
+                style={{
                   fontSize: tabFontSize,
-                  p: 0,
-                  m: 0,
                   minHeight: tabMinHeight,
                   minWidth: tabMinWidth,
                 }}
-              />
-            </Tooltip>
-            <Tooltip
-              title="Show controls for loading, downloading, sharing, or creating new map files"
-              disableHoverListener
-              disableTouchListener
-            >
-              <Tab
-                label="File"
-                {...a11yProps(1)}
-                sx={{
-                  fontSize: tabFontSize,
-                  p: 0,
-                  m: 0,
-                  minHeight: tabMinHeight,
-                  minWidth: tabMinWidth,
-                }}
-              />
-            </Tooltip>
-            <Tooltip
-              title="Show controls for editing details of the current map"
-              disableHoverListener
-              disableTouchListener
-            >
-              <Tab
-                label="Edit"
-                {...a11yProps(2)}
-                sx={{
-                  fontSize: tabFontSize,
-                  p: 0,
-                  m: 0,
-                  minHeight: tabMinHeight,
-                  minWidth: tabMinWidth,
-                }}
-              />
-            </Tooltip>
-            <Tooltip
-              title="Show controls for taking a map picture, controlling the camera, and editing preferences"
-              disableHoverListener
-              disableTouchListener
-            >
-              <Tab
-                label="View"
-                {...a11yProps(3)}
-                sx={{
-                  fontSize: tabFontSize,
-                  p: 0,
-                  m: 0,
-                  minHeight: tabMinHeight,
-                  minWidth: tabMinWidth,
-                }}
-              />
-            </Tooltip>
-          </Tabs>
-        </Box>
-      </Box>
-      <Box
-        sx={{
-          marginTop: tabMinHeight,
-        }}
-      >
-        {/* BUILD */}
-        <CustomTabPanel value={value} index={0}>
-          <BuildControlsTab />
-        </CustomTabPanel>
-        {/* FILE */}
-        <CustomTabPanel value={value} index={1}>
-          <FileControlsTab is2DOpen={is2DOpen} />
-        </CustomTabPanel>
-        {/* EDIT */}
-        <CustomTabPanel value={value} index={2}>
-          <EditControlsTab />
-        </CustomTabPanel>
-        {/* VIEW */}
-        <CustomTabPanel value={value} index={3}>
-          <ViewControlsTab
-            cameraControlsRef={cameraControlsRef}
-            mapGroupRef={mapGroupRef}
-          />
-        </CustomTabPanel>
-      </Box>
-    </Box>
+              >
+                {tab.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+        <div style={{ marginTop: tabMinHeight }}>
+          <TabsContent value={0} className="p-2">
+            <BuildControlsTab />
+          </TabsContent>
+          <TabsContent value={1} className="p-2">
+            <FileControlsTab is2DOpen={is2DOpen} />
+          </TabsContent>
+          <TabsContent value={2} className="p-2">
+            <EditControlsTab />
+          </TabsContent>
+          <TabsContent value={3} className="p-2">
+            <ViewControlsTab
+              cameraControlsRef={cameraControlsRef}
+              mapGroupRef={mapGroupRef}
+            />
+          </TabsContent>
+        </div>
+      </Tabs>
+    </div>
   )
 }

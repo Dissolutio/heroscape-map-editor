@@ -2,15 +2,16 @@ import { useFrame } from '@react-three/fiber'
 import { Suspense, useRef } from 'react'
 import type { Group, Mesh } from 'three'
 import useBoundStore from '../store/store'
-import { type CubeCoordinate, HexTerrain, type Piece } from '../types'
 import {
-  getLandAltitudeIncrement,
-  isFluidTerrainHex,
-} from '../utils/board-utils'
+  type BoardHex,
+  type CubeCoordinate,
+  HexTerrain,
+  type Piece,
+} from '../types'
+import { isFluidTerrainHex } from '../utils/board-utils'
 import {
   HEXGRID_HEX_HEIGHT,
   HEXGRID_HEXCAP_FLUID_SCALE,
-  PIECE_PREVIEW_OPACITY,
 } from '../utils/constants'
 import { getBoardHex3DCoords } from '../utils/map-utils'
 import { hexTerrainColor } from './maphex/hexColors'
@@ -27,6 +28,8 @@ import {
   Subterrain9,
   Subterrain24,
 } from './models/LandSubterrain'
+import { getLandPieceGhostAltitudeIncrement } from './landPieceGhostSupport'
+import { getLandPieceGhostMaterialConfig } from './landPieceGhostMaterial'
 import { getSubterrainSize } from './models/LandSubterrainInstanced'
 import ModelLoader from './models/ModelLoader'
 
@@ -40,20 +43,21 @@ const ignoreRaycast = () => undefined
 export function LandPieceGhost({
   piece,
   supportHex,
+  underHexes,
+  isShipDeckUnder = false,
   rotation,
   isRaycastable = true,
 }: {
   piece: Piece
   /** The hex the tile sits on, at its placement altitude. */
   supportHex: CubeCoordinate & { altitude: number; terrain?: string }
+  underHexes: (BoardHex | undefined)[]
+  isShipDeckUnder?: boolean
   rotation: number
   /** false: the pointer passes through (a drag ghost sits under it) */
   isRaycastable?: boolean
 }) {
   const groupRef = useRef<Group>(null)
-  const isLightsAndShadowsRender = useBoundStore(
-    (s) => s.isLightsAndShadowsRender,
-  )
   const genericSideColor = useBoundStore((s) =>
     piece.terrain === HexTerrain.generic
       ? s.genericSolidSideColor
@@ -80,30 +84,12 @@ export function LandPieceGhost({
       : hexTerrainColor?.[piece.terrain as keyof typeof hexTerrainColor])
 
   const landSubterrainMaterial = () => {
-    if (isLightsAndShadowsRender) {
-      return (
-        <meshStandardMaterial
-          color={subterrainColor}
-          transparent
-          opacity={PIECE_PREVIEW_OPACITY}
-        />
-      )
-    }
-    // not high quality render below
-    if (isFluidPiece) {
-      return (
-        <meshLambertMaterial
-          color={subterrainColor}
-          transparent
-          opacity={PIECE_PREVIEW_OPACITY}
-        />
-      )
-    }
+    const config = getLandPieceGhostMaterialConfig(subterrainColor)
     return (
-      <meshMatcapMaterial
-        color={subterrainColor}
-        transparent
-        opacity={PIECE_PREVIEW_OPACITY}
+      <meshBasicMaterial
+        color={config.color}
+        transparent={config.transparent}
+        opacity={config.opacity}
       />
     )
   }
@@ -138,17 +124,29 @@ export function LandPieceGhost({
 
   const { x, z, yBaseCap } = getBoardHex3DCoords(supportHex)
   // Fluid on fluid, and solid on a half-level fluid, rise a half level (not a whole level)
-  const landAltitudeIncrement = getLandAltitudeIncrement(
-    piece.terrain,
-    isFluidTerrainHex(supportHex.terrain ?? ''),
-    supportHex.altitude,
-  )
+  const landAltitudeIncrement = getLandPieceGhostAltitudeIncrement({
+    pieceTerrain: piece.terrain,
+    placementAltitude: supportHex.altitude,
+    underHexes,
+    isShipDeckUnder,
+  })
   return (
     <group
       ref={groupRef}
       position={[x, yBaseCap + landAltitudeIncrement * HEXGRID_HEX_HEIGHT, z]}
       rotation={[0, (rotation * -Math.PI) / 3, 0]}
       scale={[1, isFluidPiece ? HEXGRID_HEXCAP_FLUID_SCALE : 1, 1]}
+      userData={{
+        placementGhost: {
+          pieceID: piece.id,
+          coords: {
+            q: supportHex.q,
+            r: supportHex.r,
+            s: supportHex.s,
+          },
+          altitude: supportHex.altitude,
+        },
+      }}
     >
       <Suspense fallback={<ModelLoader />}>{getLandMesh()}</Suspense>
     </group>

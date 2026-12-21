@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makeTable, place } from '../../__tests__/helpers/board'
+import { makeTable, place, withGrassFloor } from '../../__tests__/helpers/board'
 import {
   type ObjectiveMarker,
   getObjectiveMarkerFootprint,
@@ -138,6 +138,52 @@ describe('objective marker 3D helpers', () => {
       z: expected.z,
       rotationY: 0,
     })
+  })
+
+  it('positions a token on a Marvel Ruin upper-floor hex', () => {
+    const floor = withGrassFloor(makeTable(5))
+    const marvel = place({
+      board: floor,
+      pieceID: Pieces.marvel,
+      at: floor.center,
+      altitude: 1,
+    })
+    const target = marker({
+      anchor: { ...floor.center, altitude: 2 },
+    })
+    const position = getObjectiveMarker3DPosition(
+      target,
+      marvel.board.boardHexes,
+      marvel.board.boardPieces,
+    )
+    const expected = getBoardHex3DCoords(target.anchor)
+
+    expect(position).toMatchObject({
+      x: expected.x,
+      y: expected.y + HEXGRID_HEXCAP_HEIGHT / 2 + 0.012,
+      z: expected.z,
+    })
+  })
+
+  it('positions a marker on an obstacle space', () => {
+    const floor = withGrassFloor(makeTable(5))
+    const tree = place({
+      board: floor,
+      pieceID: Pieces.tree10,
+      at: floor.center,
+      altitude: 1,
+    })
+    const target = marker({
+      anchor: { ...floor.center, altitude: 2 },
+    })
+
+    expect(
+      getObjectiveMarker3DPosition(
+        target,
+        tree.board.boardHexes,
+        tree.board.boardPieces,
+      ),
+    ).not.toBeNull()
   })
 
   it('centers a two-hex token and preserves its own six rotation steps', () => {

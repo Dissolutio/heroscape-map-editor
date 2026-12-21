@@ -104,6 +104,81 @@ test('a solid land pen previews ok over a free hex', async ({ page }) => {
   })
 })
 
+test('a wall walk previews on and places on all three castle arch top hexes', async ({
+  page,
+}) => {
+  const arch = { q: 1, r: 3 }
+  const archTopAltitude = 11
+  await page.goto(
+    mapUrl(FIXTURE_HEX_MAP, [
+      '0~1~3~0~g1',
+      '0~2~3~0~g1',
+      '0~3~3~0~g1',
+      '1~1~3~0~ca',
+    ]),
+  )
+  await waitForAppReady(page)
+  await setPen(page, 'cg', 1)
+  await page.mouse.move(0, 0)
+
+  for (let offset = 0; offset < 3; offset++) {
+    const coords = { q: arch.q + offset, r: arch.r }
+    await hoverHex(page, { ...coords, altitude: archTopAltitude })
+    await expect
+      .poll(async () =>
+        page.evaluate(
+          ({ q, r, altitude }) => {
+            const snapshot = window.__TEST__?.snapshot()
+            return (
+              snapshot?.placementPreview?.status === 'ok' &&
+              snapshot.placementGhosts.some(
+                (ghost) =>
+                  ghost.pieceID === 'cg1' &&
+                  ghost.coords.q === q &&
+                  ghost.coords.r === r &&
+                  ghost.altitude === altitude,
+              )
+            )
+          },
+          { ...coords, altitude: archTopAltitude },
+        ),
+      )
+      .toBe(true)
+    const preview = await page.evaluate(
+      () => window.__TEST__?.snapshot().placementPreview,
+    )
+    expect(preview).toMatchObject({
+      status: 'ok',
+      reason: null,
+      footprintCount: 1,
+      altitude: 11,
+    })
+  }
+
+  await clickHex(page, {
+    q: arch.q,
+    r: arch.r,
+    altitude: archTopAltitude,
+  })
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        ({ q, r }) =>
+          window.__TEST__
+            ?.listPieces()
+            .some(
+              (piece) =>
+                piece.inventoryID === 'cg1' &&
+                piece.pieceCoords.q === q &&
+                piece.pieceCoords.r === r &&
+                piece.altitude === 11,
+            ),
+        arch,
+      ),
+    )
+    .toBe(true)
+})
+
 test('Evergreen Tree hotkeys select each numbered variant', async ({
   page,
 }) => {
@@ -260,6 +335,21 @@ test('a Laur add-on previews and places on empty and land hexes', async ({
   )
   await page.waitForFunction(
     () =>
+      window.__TEST__?.snapshot().placementPreview?.status === 'blocked' &&
+      window.__TEST__
+        ?.snapshot()
+        .placementPreview?.reason?.includes('duplicatePiece'),
+  )
+  const duplicatePreview = await page.evaluate(
+    () => window.__TEST__?.snapshot().placementPreview,
+  )
+  expect(duplicatePreview).toMatchObject({
+    status: 'blocked',
+    reason: expect.stringContaining('duplicatePiece'),
+  })
+  await setPen(page, 'lws2', 0)
+  await page.waitForFunction(
+    () =>
       window.__TEST__?.snapshot().placementPreview?.status === 'conflict' &&
       window.__TEST__?.snapshot().placementPreview?.unsupported === true,
   )
@@ -271,6 +361,7 @@ test('a Laur add-on previews and places on empty and land hexes', async ({
     unsupported: true,
   })
 
+  await setPen(page, 'lws', 0)
   await hoverHex(page, { q: 0, r: 2, altitude: 1 })
   await page.waitForFunction(
     () =>

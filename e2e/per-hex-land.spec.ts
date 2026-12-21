@@ -301,7 +301,7 @@ test('per-hex land pixels stay colored across lights and shadows toggles', async
   const lights = page.getByRole('checkbox', {
     name: 'Render Lights and Shadows',
   })
-  await expect(lights).not.toBeChecked()
+  await expect(lights).toBeChecked()
 
   const expectUnlitAppearance = async () => {
     const colors = await sampleCanvasPoints(page, points)
@@ -318,9 +318,6 @@ test('per-hex land pixels stay colored across lights and shadows toggles', async
     expect(maxChannelDelta(colors.fluid, colors.background)).toBeGreaterThan(40)
   }
 
-  await expectUnlitAppearance()
-  await lights.check()
-  await waitForAppReady(page)
   await expectLitAppearance()
   await lights.uncheck()
   await waitForAppReady(page)
@@ -462,12 +459,23 @@ test('diffuse textures survive tier and lighting changes', async ({ page }) => {
   }
 
   await expect(graphics).toContainText('Medium (diffuse textures)')
-  await expect(lights).not.toBeChecked()
+  await expect(lights).toBeChecked()
+  await expectVisibleTiles()
+  await expectTexturedCaps()
+
+  await lights.uncheck()
+  await waitForAppReady(page)
+  await expectVisibleTiles()
   await expectTexturedCaps()
   await page.mouse.move(canvas.x + points.grass.x, canvas.y + points.grass.y)
   await waitForAppReady(page)
   const hovered = await sampleCanvasPoints(page, { grass: points.grass })
   expect(maxChannelDelta(hovered.grass, [255, 255, 0])).toBeLessThan(80)
+
+  await lights.check()
+  await waitForAppReady(page)
+  await expectVisibleTiles()
+  await expectTexturedCaps()
 
   await chooseTier('Low (classic look)')
   await expect

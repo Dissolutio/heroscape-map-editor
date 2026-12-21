@@ -1,5 +1,6 @@
-import { Box, IconButton, TextField } from '@mui/material'
 import { MdAutorenew } from 'react-icons/md'
+import { IconButton } from '@/components/ui/button'
+import { TextField } from '@/components/ui/input'
 import { genRandomMapName } from '../utils/genRandomMapName'
 
 export function MapNameField({
@@ -10,35 +11,27 @@ export function MapNameField({
   onChange: (value: string) => void
 }) {
   return (
-    <Box
-      sx={{
-        p: '1em 4px',
-        display: 'flex',
-        alignItems: 'center',
-        width: '100%',
-      }}
-    >
+    <div className="flex w-full items-center gap-1 px-1 py-4">
       <TextField
         id="newMapName"
+        // biome-ignore lint/a11y/noAutofocus: the dialog opens to name the map
         autoFocus
         required
         value={value}
         name="newMapName"
         onChange={(event) => onChange(event.target.value)}
-        margin="dense"
         label="Map Title"
         type="text"
-        fullWidth
-        variant="outlined"
+        className="flex-1"
       />
       <IconButton
         title="Generate new random map name"
-        type="button"
-        sx={{ p: '10px' }}
+        aria-label="Generate new random map name"
+        className="mt-5"
         onClick={() => onChange(genRandomMapName())}
       >
         <MdAutorenew />
       </IconButton>
-    </Box>
+    </div>
   )
 }

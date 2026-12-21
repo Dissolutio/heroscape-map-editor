@@ -67,7 +67,7 @@ export const portPillars: Readonly<Record<string, PortPillar>> = {
     ports: [0, 2, 4],
     rotations: 'whole-and-half-step',
   },
-  // Pylon ports face vertices only (the gray tabs in John's map symbols,
+  // Pylon ports face vertices only (the gray tabs in map symbols,
   // assets-src/void-and-pylons/map-pylon-*.svg, and the GLB tabs).
   [Pieces.twoWayPylon]: {
     family: 'void',

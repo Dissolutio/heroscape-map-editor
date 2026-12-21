@@ -1,5 +1,9 @@
-import { useMediaQuery } from '@mui/material'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 
+/**
+ * Screen-size flags used by the layout. (The name is historical: it no longer
+ * uses MUI.)
+ */
 export const useMuiMediaQuery = () => {
   const isLargeScreenWidth = useMediaQuery('(min-width:1000px)')
   const isSmallScreenWidth = useMediaQuery('(max-width:600px)')

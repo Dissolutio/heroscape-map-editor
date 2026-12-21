@@ -1,0 +1,330 @@
+{
+  "hexMap": {
+    "id": "lhMcGw_bAThom",
+    "name": "12b Newer VirtualScape: Laur walls and void",
+    "author": "Hexoscape test maps",
+    "version": 1,
+    "shape": "rectangle",
+    "width": 52,
+    "length": 41,
+    "mapNotes": "Laur pillars and walls, and the void mat with pylons and shield. Newer VirtualScape only.\nGenerated from Hexoscape code. Check it in VirtualScape before exporting.\nEach row reads left to right:\nRow 1 (Laur walls): Laur wall pieces (standalone)\nRow 2 (Laur pillars with walls): fitted Laur pillars and walls\nRow 3 (void): void mat, pylons, shield",
+    "mapPortraitBase64": ""
+  },
+  "boardPieces": [
+    {
+      "uid": "b4LSk1jk64",
+      "inventoryID": "r1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": 0, "r": 12, "s": -12 }
+    },
+    {
+      "uid": "Q5FLIiw3UH",
+      "inventoryID": "r1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": 8, "r": 12, "s": -20 }
+    },
+    {
+      "uid": "-uemmwtD9x",
+      "inventoryID": "vc1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": 6, "r": 21, "s": -27 }
+    },
+    {
+      "uid": "W2UTnsAefn",
+      "inventoryID": "vc1",
+      "altitude": 0,
+      "rotation": 1,
+      "pieceCoords": { "q": 13, "r": 21, "s": -34 }
+    },
+    {
+      "uid": "4WC7e2pMmV",
+      "inventoryID": "vc1",
+      "altitude": 0,
+      "rotation": 2,
+      "pieceCoords": { "q": 20, "r": 23, "s": -43 }
+    },
+    {
+      "uid": "snZ-rzJjyo",
+      "inventoryID": "vc1",
+      "altitude": 0,
+      "rotation": 3,
+      "pieceCoords": { "q": 25, "r": 25, "s": -50 }
+    },
+    {
+      "uid": "YZt_dMvPD3",
+      "inventoryID": "vc1",
+      "altitude": 0,
+      "rotation": 4,
+      "pieceCoords": { "q": 30, "r": 24, "s": -54 }
+    },
+    {
+      "uid": "aMeQ3D56XL",
+      "inventoryID": "vc1",
+      "altitude": 0,
+      "rotation": 5,
+      "pieceCoords": { "q": 37, "r": 22, "s": -59 }
+    },
+    {
+      "uid": "ABk3v0W5Ov",
+      "inventoryID": "vc1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": -6, "r": 30, "s": -24 }
+    },
+    {
+      "uid": "Uf1fJPXJZz",
+      "inventoryID": "vc1",
+      "altitude": 0,
+      "rotation": 1,
+      "pieceCoords": { "q": 1, "r": 27, "s": -28 }
+    },
+    {
+      "uid": "HwJv_fzdzi",
+      "inventoryID": "vc1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": -4, "r": 33, "s": -29 }
+    },
+    {
+      "uid": "slkZ0GhcIK",
+      "inventoryID": "vc1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": -9, "r": 36, "s": -27 }
+    },
+    {
+      "uid": "zJAlW30xME",
+      "inventoryID": "g24",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": -1, "r": 16, "s": -15 }
+    },
+    {
+      "uid": "Bj257dC3-N",
+      "inventoryID": "g24",
+      "altitude": 0,
+      "rotation": 3,
+      "pieceCoords": { "q": 3, "r": 21, "s": -24 }
+    },
+    {
+      "uid": "s5wQ0KlQeI",
+      "inventoryID": "vc2",
+      "altitude": 0,
+      "rotation": 1,
+      "pieceCoords": { "q": -6, "r": 31, "s": -25 }
+    },
+    {
+      "uid": "1UMOBJB6r-",
+      "inventoryID": "vc2",
+      "altitude": 0,
+      "rotation": 4,
+      "pieceCoords": { "q": -4, "r": 30, "s": -26 }
+    },
+    {
+      "uid": "B0mDHw_yar",
+      "inventoryID": "vc3",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": -2, "r": 29, "s": -27 }
+    },
+    {
+      "uid": "SNPBt0lGGV",
+      "inventoryID": "vc3",
+      "altitude": 0,
+      "rotation": 1,
+      "pieceCoords": { "q": -1, "r": 27, "s": -26 }
+    },
+    {
+      "uid": "6eG3Jy4Lp0",
+      "inventoryID": "vc3",
+      "altitude": 0,
+      "rotation": 1,
+      "pieceCoords": { "q": -1, "r": 30, "s": -29 }
+    },
+    {
+      "uid": "VYeri4PYsu",
+      "inventoryID": "vc4",
+      "altitude": 0,
+      "rotation": 5.5,
+      "pieceCoords": { "q": -6, "r": 31, "s": -25 }
+    },
+    {
+      "uid": "3DAVFJSiX0",
+      "inventoryID": "vc4",
+      "altitude": 0,
+      "rotation": 5.5,
+      "pieceCoords": { "q": -4, "r": 30, "s": -26 }
+    },
+    {
+      "uid": "9_WJ3lpvuF",
+      "inventoryID": "vc4",
+      "altitude": 0,
+      "rotation": 4.5,
+      "pieceCoords": { "q": -2, "r": 29, "s": -27 }
+    },
+    {
+      "uid": "tUUdq7tpvR",
+      "inventoryID": "vc4",
+      "altitude": 0,
+      "rotation": 0.5,
+      "pieceCoords": { "q": -2, "r": 29, "s": -27 }
+    },
+    {
+      "uid": "ZuXPheeBeB",
+      "inventoryID": "vc2",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": -1, "r": 18, "s": -17 }
+    },
+    {
+      "uid": "E0ZQKtWWpN",
+      "inventoryID": "vc2",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": -2, "r": 20, "s": -18 }
+    },
+    {
+      "uid": "5mVfyugIO2",
+      "inventoryID": "vc2",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": 0, "r": 16, "s": -16 }
+    },
+    {
+      "uid": "cGLwQ0wDB6",
+      "inventoryID": "vc4",
+      "altitude": 1,
+      "rotation": 1.5,
+      "pieceCoords": { "q": -1, "r": 18, "s": -17 }
+    },
+    {
+      "uid": "l2xbaPCIB8",
+      "inventoryID": "vc4",
+      "altitude": 1,
+      "rotation": 4.5,
+      "pieceCoords": { "q": -1, "r": 18, "s": -17 }
+    },
+    {
+      "uid": "NS24qk483i",
+      "inventoryID": "vc3",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": 2, "r": 18, "s": -20 }
+    },
+    {
+      "uid": "B_kt629Ewe",
+      "inventoryID": "vc3",
+      "altitude": 1,
+      "rotation": 1,
+      "pieceCoords": { "q": 3, "r": 19, "s": -22 }
+    },
+    {
+      "uid": "J18vcuCiJA",
+      "inventoryID": "vc3",
+      "altitude": 1,
+      "rotation": 5,
+      "pieceCoords": { "q": 3, "r": 16, "s": -19 }
+    },
+    {
+      "uid": "JakMXyjTTk",
+      "inventoryID": "vc3",
+      "altitude": 1,
+      "rotation": 1,
+      "pieceCoords": { "q": 0, "r": 19, "s": -19 }
+    },
+    {
+      "uid": "AIL1siTRVP",
+      "inventoryID": "vc4",
+      "altitude": 1,
+      "rotation": 0.5,
+      "pieceCoords": { "q": 2, "r": 18, "s": -20 }
+    },
+    {
+      "uid": "EZciakTuHF",
+      "inventoryID": "vc4",
+      "altitude": 1,
+      "rotation": 2.5,
+      "pieceCoords": { "q": 2, "r": 18, "s": -20 }
+    },
+    {
+      "uid": "CDl6TWRjq3",
+      "inventoryID": "vc4",
+      "altitude": 1,
+      "rotation": 4.5,
+      "pieceCoords": { "q": 2, "r": 18, "s": -20 }
+    },
+    {
+      "uid": "H7zCzmhwBv",
+      "inventoryID": "lwp",
+      "altitude": 1,
+      "rotation": 4,
+      "pieceCoords": { "q": 0, "r": 12, "s": -12 }
+    },
+    {
+      "uid": "tWC6r3vzRw",
+      "inventoryID": "lwt",
+      "altitude": 1,
+      "rotation": 1.5,
+      "pieceCoords": { "q": 8, "r": 12, "s": -20 }
+    },
+    {
+      "uid": "y3wfZ3bamE",
+      "inventoryID": "lwr",
+      "altitude": 0,
+      "rotation": 4,
+      "pieceCoords": { "q": 2, "r": 8, "s": -10 }
+    },
+    {
+      "uid": "HRGwglQqpX",
+      "inventoryID": "lwr2",
+      "altitude": 0,
+      "rotation": 4,
+      "pieceCoords": { "q": 3, "r": 8, "s": -11 }
+    },
+    {
+      "uid": "JEStZ-v4bI",
+      "inventoryID": "lwr3",
+      "altitude": 0,
+      "rotation": 4,
+      "pieceCoords": { "q": 4, "r": 8, "s": -12 }
+    },
+    {
+      "uid": "iiaUdfTsXR",
+      "inventoryID": "lws",
+      "altitude": 0,
+      "rotation": 4,
+      "pieceCoords": { "q": 5, "r": 8, "s": -13 }
+    },
+    {
+      "uid": "aZNkz0bt_h",
+      "inventoryID": "lwa",
+      "altitude": 0,
+      "rotation": 5.5,
+      "pieceCoords": { "q": 6, "r": 8, "s": -14 }
+    },
+    {
+      "uid": "jjRqZ-mixY",
+      "inventoryID": "lwl",
+      "altitude": 0,
+      "rotation": 5.5,
+      "pieceCoords": { "q": 7, "r": 8, "s": -15 }
+    },
+    {
+      "uid": "oJtJFMlRSZ",
+      "inventoryID": "lwr",
+      "altitude": 1,
+      "rotation": 4,
+      "pieceCoords": { "q": 0, "r": 12, "s": -12 }
+    },
+    {
+      "uid": "IqBRJQRmrt",
+      "inventoryID": "lwr",
+      "altitude": 1,
+      "rotation": 1.5,
+      "pieceCoords": { "q": 8, "r": 12, "s": -20 }
+    }
+  ]
+}

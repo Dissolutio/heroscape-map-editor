@@ -10,7 +10,11 @@ export type E2ESnapshot = {
   mapOriginQ: number
   mapOriginR: number
   conflictedPieceCount: number
+  /** The derived amber (unsupported) set, in board order. Read-only. */
+  unsupportedPieceUIDs: string[]
   pieceCount: number
+  glyphs: E2EPieceSummary[]
+  roadWalls: E2EPieceSummary[]
   objectiveMarkerCount: number
   objectiveMarkerDraft: {
     size: 1 | 2
@@ -47,11 +51,9 @@ export type E2ESnapshot = {
     hasMap: boolean
     materialTypes: string[]
   }>
-  junglePalmMaterials: Array<{
+  superfrogJungleMaterials: Array<{
     uid: string
-    part: 'trunk' | 'canopy' | 'fronds' | 'undergrowth'
-    hasMap: boolean
-    alphaTest: number
+    model: string
     transparent: boolean
     opacity: number
   }>
@@ -64,7 +66,7 @@ export type E2ESnapshot = {
   previewMeshes: Array<{
     family:
       | 'marroHive'
-      | 'junglePalm'
+      | 'superfrogJungle'
       | 'evergreenTree'
       | 'snowEvergreenTree'
       | 'marvelRuin'
@@ -108,6 +110,11 @@ export type E2ESnapshot = {
   hoveredPieceID: string
   isOrthoCam: boolean
   cameraFov: number | null
+  lighting: {
+    keyDirection: [number, number, number]
+    keyColor: string
+    keyIntensity: number
+  } | null
   placementPreview: {
     status: 'ok' | 'conflict' | 'blocked'
     reason: string | null
@@ -116,6 +123,11 @@ export type E2ESnapshot = {
     altitude: number | null
     rotation: number | null
   } | null
+  placementGhosts: Array<{
+    pieceID: string
+    coords: { q: number; r: number; s: number }
+    altitude: number
+  }>
   ghostingOtherLevels: boolean
   /** A piece press or drag in progress (drag-to-move), or null. */
   drag: E2EDragSnapshot | null
@@ -156,6 +168,8 @@ export type E2EPieceSummary = {
  */
 export type E2ETestBridge = {
   snapshot: () => E2ESnapshot
+  /** Whether the requested tier's texture load and renderer switch are done. */
+  isGraphicsTierReady: (tier: 'low' | 'medium' | 'high') => boolean
   listPieces: () => E2EPieceSummary[]
   listPieceHexes: (
     uid: string,
@@ -188,6 +202,11 @@ export type E2ETestBridge = {
   cameraQuaternion: () => [number, number, number, number]
   /** Where to click the canvas to hit a placed piece, or null. */
   screenPosOfPiece: (uid: string) => ScreenPoint | null
+  /**
+   * A point on a Void Mat's printed half hexes (outside its full hexes, inside
+   * its outline), or null. Follows the mat's rotation.
+   */
+  screenPosOfVoidMatHalfHex: (uid: string) => ScreenPoint | null
   /**
    * Where to point at a placed ship's deck section (its own mesh, the top of
    * the notch hex), or null.

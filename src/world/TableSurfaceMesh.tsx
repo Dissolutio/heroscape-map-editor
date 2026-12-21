@@ -1,5 +1,6 @@
 import useBoundStore from '../store/store'
 import { HEXGRID_HEX_APOTHEM, HEXGRID_HEX_RADIUS } from '../utils/constants'
+import { LIT_STANDARD_MATERIAL_DEFAULTS } from './models/materials'
 
 export function TableSurfaceMesh({
   width,
@@ -37,9 +38,10 @@ export function TableSurfaceMesh({
       ]}
     >
       <planeGeometry args={[2 * width, 2 * length]} />
-      {/* <shadowMaterial color="white" opacity={1} /> */}
-      {/* <meshStandardMaterial color="brown" opacity={1} /> */}
-      <meshPhongMaterial color={tableColor} opacity={1} />
+      <meshStandardMaterial
+        {...LIT_STANDARD_MATERIAL_DEFAULTS}
+        color={tableColor}
+      />
     </mesh>
   )
 }

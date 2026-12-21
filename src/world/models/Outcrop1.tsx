@@ -65,6 +65,7 @@ export function Outcrop1({
         : outcropColor
   return (
     <mesh
+      userData={{ obstacleModelUID: pid }}
       receiveShadow={isLightsAndShadowsRender}
       castShadow={isLightsAndShadowsRender}
       geometry={nodes.glacier_1_with_holes.geometry}

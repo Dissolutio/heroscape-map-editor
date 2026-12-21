@@ -6,6 +6,7 @@ import { Color } from 'three'
 import useEvent from '../../hooks/useEvent'
 import useBoundStore, { saveMapPortraitWithoutUndo } from '../../store/store'
 import { EVENTS } from '../../utils/constants'
+import { registerFeedbackScreenshot } from '../../utils/feedbackScreenshot'
 import { canvasToMapPortrait } from '../../utils/mapPortrait'
 
 const TakeAPictureBox = () => {
@@ -16,6 +17,27 @@ const TakeAPictureBox = () => {
   const openCropMapPortraitDialog = useBoundStore(
     (s) => s.openCropMapPortraitDialog,
   )
+
+  useEffect(() => {
+    if (typeof gl.domElement.toBlob !== 'function') return
+    return registerFeedbackScreenshot(
+      () =>
+        new Promise<Blob>((resolve, reject) => {
+          try {
+            gl.render(scene, camera)
+            gl.domElement.toBlob((blob) => {
+              if (blob) {
+                resolve(blob)
+              } else {
+                reject(new Error('Could not capture the 3D canvas'))
+              }
+            }, 'image/png')
+          } catch (error) {
+            reject(error)
+          }
+        }),
+    )
+  }, [camera, gl, scene])
 
   useEffect(() => {
     const handleTakeMapPicture = () => {

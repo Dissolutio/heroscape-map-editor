@@ -4,8 +4,10 @@ import {
   expect,
   findPieceUid,
   FIXTURE_URL,
+  pickFromMenu,
   test,
   waitForAppReady,
+  waitForPopupsClosed,
 } from './fixtures'
 
 const pieceRotation = async (page: Parameters<typeof waitForAppReady>[0]) => {
@@ -74,6 +76,89 @@ test('default obstacle hotkeys select Evergreen Tree, Ship, and Laur Wall', asyn
       )
     }
   }
+})
+
+test('hotkeys work right after choosing a pen mode with the mouse', async ({
+  page,
+}) => {
+  await page.goto(FIXTURE_URL)
+  await waitForAppReady(page)
+  const penMode = page.getByRole('combobox', { name: 'Pen Mode' })
+
+  await penMode.click()
+  await pickFromMenu(page, /^Rock \[/)
+  await page.waitForFunction(() => window.__TEST__?.snapshot().penMode === 'r')
+  await waitForAppReady(page)
+
+  // A focused, closed selector would open on an arrow key.
+  const cameraBefore = await cameraPose(page)
+  await page.keyboard.press('ArrowUp')
+  await expect.poll(() => cameraPose(page)).not.toEqual(cameraBefore)
+  await expect(penMode).toHaveAttribute('aria-expanded', 'false')
+
+  await page.keyboard.press('s')
+  await page.waitForFunction(() => window.__TEST__?.snapshot().penMode === 's')
+})
+
+test('hotkeys work right after converting terrain with the mouse', async ({
+  page,
+}) => {
+  await page.goto(FIXTURE_URL)
+  await waitForAppReady(page)
+
+  const grass = await findPieceUid(page, {
+    inventoryID: 'g1',
+    q: 0,
+    r: 2,
+  })
+  await clickPiece(page, grass)
+
+  const convertTerrain = page.getByRole('combobox', {
+    name: 'Convert terrain',
+  })
+  const listbox = page.getByRole('listbox')
+
+  await convertTerrain.focus()
+  await page.keyboard.press('Enter')
+  await expect(listbox).toBeVisible()
+  await page.keyboard.press('Escape')
+  await waitForPopupsClosed(page)
+  await expect(convertTerrain).toBeFocused()
+
+  await convertTerrain.click()
+  await page.getByRole('option', { name: 'Sand' }).click()
+  await waitForPopupsClosed(page)
+  await expect(convertTerrain).not.toBeFocused()
+
+  await page.keyboard.press('g')
+  await page.waitForFunction(() => window.__TEST__?.snapshot().penMode === 'g')
+})
+
+test('the pen mode selector works from the keyboard', async ({ page }) => {
+  await page.goto(FIXTURE_URL)
+  await waitForAppReady(page)
+  const penMode = page.getByRole('combobox', { name: 'Pen Mode' })
+  const listbox = page.getByRole('listbox')
+
+  // Closing without a choice leaves focus on the selector.
+  await penMode.focus()
+  await page.keyboard.press('Enter')
+  await expect(listbox).toBeVisible()
+  await page.keyboard.press('Escape')
+  await waitForPopupsClosed(page)
+  await expect(penMode).toBeFocused()
+
+  // Choosing one releases it.
+  await page.keyboard.press('Enter')
+  await expect(listbox).toBeVisible()
+  const sand = page.getByRole('option', { name: /^Sand \[/ })
+  await sand.press('Enter')
+  await waitForPopupsClosed(page)
+  await page.waitForFunction(() => window.__TEST__?.snapshot().penMode === 's')
+  await expect(penMode).not.toBeFocused()
+
+  await page.keyboard.press('g')
+  await page.waitForFunction(() => window.__TEST__?.snapshot().penMode === 'g')
 })
 
 test('inventory and terrain conversion hotkeys open their dialogs', async ({

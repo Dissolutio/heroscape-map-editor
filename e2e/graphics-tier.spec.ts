@@ -652,8 +652,64 @@ test('picture-only High restores the previous graphics and lighting settings', a
     .toBe('legacy')
   await expect(
     page.getByRole('checkbox', { name: 'Render Lights and Shadows' }),
-  ).not.toBeChecked()
+  ).toBeChecked()
   await expect(pictureHigh).toBeChecked()
+})
+
+test('lights default on at every tier and a later opt-out persists', async ({
+  page,
+}) => {
+  await page.goto(FIXTURE_URL)
+  await waitForAppReady(page)
+  await page.locator('#simple-tab-3').click()
+
+  const lights = page.getByRole('checkbox', {
+    name: 'Render Lights and Shadows',
+  })
+  await expect(lights).toBeChecked()
+  const bounds = await page
+    .locator('canvas[data-engine]')
+    .getAttribute('data-shadow-camera-bounds')
+  expect(bounds).not.toBeNull()
+  expect(JSON.parse(bounds ?? '{}')).toMatchObject({
+    left: expect.any(Number),
+    right: expect.any(Number),
+    top: expect.any(Number),
+    bottom: expect.any(Number),
+    near: expect.any(Number),
+    far: expect.any(Number),
+  })
+
+  const graphics = page.getByTestId('graphics-tier-select')
+  for (const tier of [
+    'Medium (diffuse textures)',
+    'High (PBR textures)',
+    'Low (classic look)',
+  ]) {
+    await graphics.click()
+    await pickFromMenu(page, tier)
+    if (tier !== 'Low (classic look)') {
+      await expect(page.getByTestId('graphics-texture-status')).toHaveText(
+        'Textures ready',
+      )
+    }
+    await expect(lights).toBeChecked()
+  }
+
+  await lights.uncheck()
+  await expect(lights).not.toBeChecked()
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const settings = JSON.parse(localStorage.getItem('settings') ?? '{}')
+        return settings.values?.isLightsAndShadowsRender
+      }),
+    )
+    .toBe(false)
+  await page.reload()
+  await waitForAppReady(page)
+  await page.locator('#simple-tab-3').click()
+  await expect(lights).not.toBeChecked()
 })
 
 test('tree placement previews render transparently in every graphics tier', async ({
@@ -664,6 +720,9 @@ test('tree placement previews render transparently in every graphics tier', asyn
   await page.locator('#simple-tab-3').click()
 
   const graphics = page.getByTestId('graphics-tier-select')
+  const lights = page.getByRole('checkbox', {
+    name: 'Render Lights and Shadows',
+  })
   const tiers = [
     { label: 'Low (classic look)', hasMap: false },
     { label: 'Medium (diffuse textures)', hasMap: true },
@@ -688,34 +747,43 @@ test('tree placement previews render transparently in every graphics tier', asyn
       await setPen(page, 'tr10', size)
       await hoverHex(page, { q: 0, r: 0, altitude: 0 })
 
-      // Wait for the whole preview at once: after the size-1 pass, the size-1
-      // tree is still there until the size-4 preview replaces it.
-      await expect
-        .poll(async () => {
-          const previews = await page.evaluate(
-            () =>
-              window.__TEST__
-                ?.snapshot()
-                .previewMeshes.filter(
-                  (mesh) => mesh.family === 'evergreenTree',
-                ) ?? [],
-          )
-          return {
-            count: previews.length,
-            hasTransparentTree: previews.some(
-              (mesh) =>
-                mesh.part === 'tree' &&
-                mesh.hasMap === tier.hasMap &&
-                mesh.transparent,
-            ),
-            allSeeThrough: previews.every((mesh) => mesh.opacity < 1),
-          }
-        })
-        .toEqual({
-          count: size === 1 ? 1 : 3,
-          hasTransparentTree: true,
-          allSeeThrough: true,
-        })
+      for (const lightsOn of [true, false]) {
+        if ((await lights.isChecked()) !== lightsOn) {
+          if (lightsOn) await lights.check()
+          else await lights.uncheck()
+          await waitForAppReady(page)
+          await hoverHex(page, { q: 0, r: 0, altitude: 0 })
+        }
+
+        // Wait for the whole preview at once: after the size-1 pass, the size-1
+        // tree is still there until the size-4 preview replaces it.
+        await expect
+          .poll(async () => {
+            const previews = await page.evaluate(
+              () =>
+                window.__TEST__
+                  ?.snapshot()
+                  .previewMeshes.filter(
+                    (mesh) => mesh.family === 'evergreenTree',
+                  ) ?? [],
+            )
+            return {
+              count: previews.length,
+              hasTransparentTree: previews.some(
+                (mesh) =>
+                  mesh.part === 'tree' &&
+                  mesh.hasMap === tier.hasMap &&
+                  mesh.transparent,
+              ),
+              allSeeThrough: previews.every((mesh) => mesh.opacity < 1),
+            }
+          })
+          .toEqual({
+            count: size === 1 ? 1 : 3,
+            hasTransparentTree: true,
+            allSeeThrough: true,
+          })
+      }
     }
 
     await hoverHex(page, { q: 1, r: 0, altitude: 0 })
@@ -773,7 +841,7 @@ test('tree placement previews render transparently in every graphics tier', asyn
   }
 })
 
-test('jungle palms use tiered cutout fronds and stay selectable with transparent previews', async ({
+test('superfrog jungle palms render in every graphics tier, stay selectable and preview transparently', async ({
   page,
 }) => {
   await page.goto(PALM_FIXTURE_URL)
@@ -781,25 +849,15 @@ test('jungle palms use tiered cutout fronds and stay selectable with transparent
   await page.locator('#simple-tab-3').click()
   const graphics = page.getByTestId('graphics-tier-select')
   const tiers = [
-    {
-      label: 'Low (classic look)',
-      hasMap: false,
-      evidenceName: 'low',
-    },
-    {
-      label: 'Medium (diffuse textures)',
-      hasMap: true,
-      evidenceName: 'medium',
-    },
-    {
-      label: 'High (PBR textures)',
-      hasMap: true,
-      evidenceName: 'high',
-    },
+    { label: 'Low (classic look)', evidenceName: 'low' },
+    { label: 'Medium (diffuse textures)', evidenceName: 'medium' },
+    { label: 'High (PBR textures)', evidenceName: 'high' },
   ]
   const palmUIDs = await Promise.all(
     PALM_PIECES.map((piece) => findPieceUid(page, piece)),
   )
+  // superfrog's models are one .glb node per piece, named by the piece.
+  const palmNodes = ['palm14', 'laurPalm13']
   const defaultCameraPose = await page.evaluate(
     () => window.__TEST__?.cameraPose() ?? null,
   )
@@ -837,9 +895,6 @@ test('jungle palms use tiered cutout fronds and stay selectable with transparent
       )
       await waitForAppReady(page)
       await saveEvidence(page, `jungle-palms-${tier.evidenceName}-side`)
-      if (process.env.E2E_EVIDENCE === '1' && tier.evidenceName === 'high') {
-        await saveEvidence(page, 'palm-frond-body-side')
-      }
       await page.evaluate(
         async ({ position, target }) =>
           window.__TEST__?.setCamera(position, target),
@@ -848,37 +903,26 @@ test('jungle palms use tiered cutout fronds and stay selectable with transparent
       await waitForAppReady(page)
     }
 
+    // Each palm draws its own node of the superfrog model, opaque.
     await expect
       .poll(async () =>
-        page.evaluate(() => window.__TEST__?.snapshot().junglePalmMaterials),
+        page.evaluate(
+          () => window.__TEST__?.snapshot().superfrogJungleMaterials,
+        ),
       )
       .toEqual(
         expect.arrayContaining(
-          palmUIDs.map((uid) =>
+          palmUIDs.map((uid, i) =>
             expect.objectContaining({
               uid,
-              part: 'fronds',
-              hasMap: tier.hasMap,
-              alphaTest: tier.hasMap ? 0.25 : 0,
+              model: palmNodes[i],
+              transparent: false,
+              opacity: 1,
             }),
           ),
         ),
       )
-    if (process.env.E2E_EVIDENCE === '1' && tier.evidenceName === 'high') {
-      await saveEvidence(page, 'palm-frond-body-after')
-    }
     for (const uid of palmUIDs) {
-      const materials = await page.evaluate(
-        (id) =>
-          window.__TEST__
-            ?.snapshot()
-            .junglePalmMaterials.filter((material) => material.uid === id),
-        uid,
-      )
-      expect(materials?.length).toBeGreaterThan(0)
-      expect(
-        materials?.every((material) => material.hasMap === tier.hasMap),
-      ).toBe(true)
       await page.mouse.move(0, 0)
       const alreadySelected = await page.evaluate(
         (id) =>
@@ -892,14 +936,6 @@ test('jungle palms use tiered cutout fronds and stay selectable with transparent
           page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
         )
         .toContain(uid)
-      if (
-        process.env.E2E_EVIDENCE === '1' &&
-        tier.evidenceName === 'high' &&
-        uid === palmUIDs[0]
-      ) {
-        await waitForAppReady(page)
-        await saveEvidence(page, 'palm-frond-body-selected')
-      }
     }
 
     await setPen(page, 'tp14', 0)
@@ -909,15 +945,14 @@ test('jungle palms use tiered cutout fronds and stay selectable with transparent
         page.evaluate(() =>
           window.__TEST__
             ?.snapshot()
-            .previewMeshes.filter((mesh) => mesh.family === 'junglePalm'),
+            .previewMeshes.filter((mesh) => mesh.family === 'superfrogJungle'),
         ),
       )
       .toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            family: 'junglePalm',
-            part: 'fronds',
-            hasMap: tier.hasMap,
+            family: 'superfrogJungle',
+            part: 'palm14',
             transparent: true,
           }),
         ]),
@@ -925,7 +960,7 @@ test('jungle palms use tiered cutout fronds and stay selectable with transparent
     const previews = await page.evaluate(() =>
       window.__TEST__
         ?.snapshot()
-        .previewMeshes.filter((mesh) => mesh.family === 'junglePalm'),
+        .previewMeshes.filter((mesh) => mesh.family === 'superfrogJungle'),
     )
     expect(previews?.length).toBeGreaterThan(0)
     expect(previews?.every((mesh) => mesh.opacity < 1)).toBe(true)

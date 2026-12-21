@@ -14,11 +14,12 @@ import {
 import {
   getCodeForVSPersonalTile,
   getHexoscapeLaurRotation,
-  getHexoscapeRopeLadderAltitude,
+  processVirtualScapeArrayBuffer,
   readVirtualscapeMapFile,
 } from '../data/readVirtualscapeMapFile'
 import { mapTableHexes } from '../data/fitMapToPieces'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
+import { writeVirtualscapeMap } from '../data/writeVirtualscapeMapFile'
 import { getVoidMatHexes } from '../data/voidMat'
 import { isLaurAddonSupported } from '../data/laurAddonSupport'
 import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
@@ -156,6 +157,56 @@ afterEach(() => {
 })
 
 describe('Virtualscape binary import', () => {
+  it('retains short walls at distinct VirtualScape corner poses', async () => {
+    const corners = [1, 3, 5, 7, 9, 11].map((rotation, index) => ({
+      type: 28013,
+      virtualscapeName: 'custom.aoa_short_wall',
+      rotation,
+      posX: 2 + index * 3,
+      posY: 2,
+      posZ: 1,
+    }))
+    const otherCornerAtSameOrigin = { ...corners[0], rotation: 3 }
+    const distinct = [...corners, otherCornerAtSameOrigin]
+    const loaded = await importVirtualscapeTiles([...distinct, corners[0]])
+
+    expect(loaded.droppedPieces).toEqual([
+      { inventoryID: Pieces.laurWallShort, reason: 'duplicate' },
+    ])
+    expect(
+      loaded.boardPieces.map(({ pieceCoords, rotation }) => ({
+        pieceCoords,
+        rotation,
+      })),
+    ).toEqual(
+      distinct.map(({ posX, posY, rotation }) => ({
+        pieceCoords: hexUtilsOddRToCube(posX, posY),
+        rotation: (4 + rotation / 2) % 6,
+      })),
+    )
+  })
+
+  it('drops duplicate tiles and reports one counted warning', async () => {
+    const loaded = await importVirtualscapeTiles([
+      { type: 1001, rotation: 0, posX: 2, posY: 2, posZ: 0 },
+      { type: 1001, rotation: 0, posX: 2, posY: 2, posZ: 0 },
+    ])
+    const enqueueSnackbar = vi.fn()
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    expect(loaded.boardPieces).toHaveLength(1)
+    expect(loaded.droppedPieces).toEqual([
+      { inventoryID: Pieces.grass1, reason: 'duplicate' },
+    ])
+    warnAboutLoadedMap(enqueueSnackbar, loaded)
+    expect(enqueueSnackbar).toHaveBeenCalledTimes(1)
+    expect(enqueueSnackbar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Removed 1 duplicate piece stacked on top of others.',
+      }),
+    )
+  })
+
   it('imports the named custom Void Marker', async () => {
     vi.stubGlobal('FileReader', MemoryFileReader)
     const virtualscapeMap = await readVirtualscapeMapFile(
@@ -257,7 +308,7 @@ describe('Virtualscape binary import', () => {
           rotation: 0,
           posX: 2,
           posY: 2,
-          posZ: inventoryID === Pieces.concrete6 ? 0 : 1,
+          posZ: 0,
         },
       ])
       expect(
@@ -274,6 +325,69 @@ describe('Virtualscape binary import', () => {
         ).toBe(true)
       }
     }
+  })
+
+  describe('Marvel Ruin levels', () => {
+    // Virtualscape draws a Marvel Ruin's base itself and records the ruin at
+    // its base's level. Hexoscape adds a Concrete-6 there, ruin one level up.
+    const marvelCodes = [11006, 11007, 11008, 11009] as const
+    const grassCode = Number(virtualscapePieceCodesByID[Pieces.grass1])
+    const levels = (
+      loaded: Awaited<ReturnType<typeof importVirtualscapeTiles>>,
+    ) =>
+      loaded.boardPieces
+        .filter(({ inventoryID }) => inventoryID !== Pieces.grass1)
+        .map(({ inventoryID, altitude }) => ({ inventoryID, altitude }))
+        .sort((a, b) => a.altitude - b.altitude)
+
+    it.each(marvelCodes)(
+      'a %i on the table (posZ 0) imports as Concrete-6 at 0 and the ruin at 1, all supported',
+      async (code) => {
+        const loaded = await importVirtualscapeTiles([
+          { type: code, rotation: 0, posX: 4, posY: 4, posZ: 0 },
+        ])
+        expect(loaded.droppedPieces).toEqual([])
+        expect(levels(loaded)).toEqual([
+          { inventoryID: Pieces.concrete6, altitude: 0 },
+          { inventoryID: pieceCodes[String(code)], altitude: 1 },
+        ])
+        expect(getUnsupportedPieceUIDs(loaded)).toEqual([])
+        expect(
+          rebuildBoardStateFromPieces(loaded.boardPieces).conflictedPieceUIDs,
+        ).toEqual([])
+      },
+    )
+
+    it.each(marvelCodes)(
+      'a %i on level-2 land (posZ 2) sits on the land, all supported',
+      async (code) => {
+        // Two layers of grass under the whole area: surfaces at level 2.
+        const land = Array.from({ length: 10 }, (_, x) =>
+          Array.from({ length: 10 }, (_, y) =>
+            [0, 1].map((posZ) => ({
+              type: grassCode,
+              rotation: 0,
+              posX: x,
+              posY: y,
+              posZ,
+            })),
+          ),
+        ).flat(2)
+        const loaded = await importVirtualscapeTiles([
+          ...land,
+          { type: code, rotation: 0, posX: 4, posY: 4, posZ: 2 },
+        ])
+        expect(loaded.droppedPieces).toEqual([])
+        expect(levels(loaded)).toEqual([
+          { inventoryID: Pieces.concrete6, altitude: 2 },
+          { inventoryID: pieceCodes[String(code)], altitude: 3 },
+        ])
+        expect(getUnsupportedPieceUIDs(loaded)).toEqual([])
+        expect(
+          rebuildBoardStateFromPieces(loaded.boardPieces).conflictedPieceUIDs,
+        ).toEqual([])
+      },
+    )
   })
 
   it('imports the complete Virtualscape tile catalogue with an exact drop list', async () => {
@@ -300,11 +414,17 @@ describe('Virtualscape binary import', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const enqueueSnackbar = vi.fn()
     warnAboutLoadedMap(enqueueSnackbar, loaded)
-    expect(enqueueSnackbar).toHaveBeenCalledOnce()
+    expect(enqueueSnackbar).toHaveBeenCalledTimes(2)
     expect(enqueueSnackbar).toHaveBeenCalledWith(
       expect.objectContaining({
         message:
           'Skipped 1 unknown piece (16403). Updating the app may let you load unknown pieces.',
+        variant: 'warning',
+      }),
+    )
+    expect(enqueueSnackbar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "1 piece isn't held up. It's marked in amber.",
         variant: 'warning',
       }),
     )
@@ -348,11 +468,16 @@ describe('Virtualscape binary import', () => {
           loaded.boardPieces.find((piece) => piece.uid === uid)?.inventoryID,
       )
       .sort()
-    // Expected overlaps: three castle base/wall pairs, two Fortified Wall
-    // samples, a Laur ruin sharing its pillar, and a glyph. With the ship and
-    // wall anchors from #446, the Concrete-6, outcrop, road and Ship Bow no
-    // longer collide.
+    // The Laur ruin and glyph are clear because the ruin occupies blocked
+    // hexes, not the glyph's center cell; the y0 glyph only shares land
+    // support. Ship and obstacle center-cell conflicts remain. With the ship
+    // and wall anchors from #446, the
+    // Concrete-6, outcrop, road and Ship Bow no longer collide. A road wall
+    // blocks the Concrete-6 beside it. The rope ladder clears the table
+    // and the Wood-2 when mounted from the intended side of the edge.
+    // The long wall and corner-angle short wall project into the same hex.
     expect(conflicts).toEqual([
+      'c6',
       'cbc',
       'cbe',
       'cbs',
@@ -361,18 +486,88 @@ describe('Virtualscape binary import', () => {
       'cws',
       'fw',
       'fw',
-      'lwr',
-      'y0',
+      'lwl',
+      'lws',
+      'rw',
     ])
-    // Laur add-ons lack their required support features. The Ship Wall,
-    // turned the right way by #446, is supported now.
-    expect(unsupported).toEqual(['lwa', 'lwl', 'lws'])
+    // The short wall lacks its required support features.
+    expect(unsupported).toEqual(['lws'])
   })
 
   it('keeps forward and reverse Virtualscape piece mappings together', () => {
     expect(virtualscapeNamedPieceCodes['core.sand_24']).toBe(Pieces.sand24)
     expect(virtualscapeNamedPieceNames[Pieces.sand24]).toBe('core.sand_24')
     expect(virtualscapePieceCodesByID[Pieces.water1]).toBe('4001')
+  })
+
+  it('keeps Laur walls mounted on both fitted pillar variants from VirtualScape', async () => {
+    const loaded = await importVirtualscapeFixture(
+      'virtualscape-fitted-laur-pillars.hsc',
+    )
+    expect(loaded.droppedPieces).toEqual([])
+    for (const [inventoryID, x, rotation] of [
+      [Pieces.laurWallSquarePillar, 8, 4],
+      [Pieces.laurWallTrianglePillar, 16, 1.5],
+    ] as const) {
+      const attachment = {
+        pieceCoords: hexUtilsOddRToCube(x, 6),
+        altitude: 1,
+        rotation,
+      }
+      expect(loaded.boardPieces).toContainEqual(
+        expect.objectContaining({
+          ...attachment,
+          inventoryID,
+        }),
+      )
+      expect(loaded.boardPieces).toContainEqual(
+        expect.objectContaining({
+          ...attachment,
+          inventoryID: Pieces.laurWallRuin1,
+        }),
+      )
+    }
+    expect(getUnsupportedPieceUIDs(loaded)).toEqual([])
+
+    // Hexoscape already writes the equivalent separate pillar and base records.
+    const { buffer, skipped } = writeVirtualscapeMap(
+      loaded.hexMap,
+      loaded.boardPieces,
+    )
+    expect(skipped).toEqual([])
+    const map = processVirtualScapeArrayBuffer(buffer)
+    const reloaded = buildupVSFileMap(map.tiles, map.name)
+    expect(reloaded.droppedPieces).toEqual([])
+    expect(getUnsupportedPieceUIDs(reloaded)).toEqual([])
+    const poses = (pieces: typeof loaded.boardPieces) =>
+      pieces
+        .map(({ inventoryID, pieceCoords, altitude, rotation }) =>
+          JSON.stringify([inventoryID, pieceCoords, altitude, rotation]),
+        )
+        .sort()
+    expect(poses(reloaded.boardPieces)).toEqual(poses(loaded.boardPieces))
+  })
+
+  it('detects rock intersecting a VirtualScape short wall aimed at a corner', async () => {
+    const loaded = await importVirtualscapeFixture(
+      'virtualscape-short-wall-corner-clearance.hsc',
+    )
+    expect(loaded.droppedPieces).toEqual([])
+    const wall = loaded.boardPieces.find(
+      ({ inventoryID }) => inventoryID === Pieces.laurWallShort,
+    )
+    expect(wall?.rotation).toBe(4.5)
+    const conflicted = rebuildBoardStateFromPieces(
+      loaded.boardPieces,
+    ).conflictedPieceUIDs
+    expect(conflicted).toContain(wall?.uid)
+    const terrainAtTheCorner = loaded.boardPieces.filter(
+      ({ inventoryID, altitude }) =>
+        inventoryID === Pieces.rock1 && altitude > 0,
+    )
+    expect(terrainAtTheCorner.some(({ uid }) => conflicted.includes(uid))).toBe(
+      true,
+    )
   })
 
   it('converts Laur tile rotations to Hexoscape port orientations', () => {
@@ -382,8 +577,8 @@ describe('Virtualscape binary import', () => {
     )
     expect(getHexoscapeLaurRotation(Pieces.laurWallRuin3, 0)).toBe(4)
     expect(getHexoscapeLaurRotation(Pieces.laurWallShort, 11)).toBe(3.5)
-    expect(getHexoscapeLaurRotation(Pieces.laurWallLong, 1)).toBe(0)
-    expect(getHexoscapeLaurRotation(Pieces.laurWallArch, 2)).toBe(0.5)
+    expect(getHexoscapeLaurRotation(Pieces.laurWallLong, 1)).toBe(0.5)
+    expect(getHexoscapeLaurRotation(Pieces.laurWallArch, 2)).toBe(1.5)
   })
 
   it('imports Laur and Ticalla jungle to their distinct pieces', async () => {
@@ -541,9 +736,13 @@ describe('Virtualscape binary import', () => {
       const mats = result.loadedMap.boardPieces.filter(
         (piece) => piece.inventoryID === Pieces.voidMat,
       )
+      const droppedMats = result.loadedMap.droppedPieces.filter(
+        (piece) =>
+          piece.reason === 'duplicate' && piece.inventoryID === Pieces.voidMat,
+      )
 
       expect(expectedCount).toBeGreaterThan(0)
-      expect(mats).toHaveLength(expectedCount)
+      expect(mats.length + droppedMats.length).toBe(expectedCount)
       const tableHexes = mapTableHexes(result.loadedMap.hexMap)
       for (const mat of mats) {
         expect(
@@ -655,26 +854,60 @@ describe('Virtualscape binary import', () => {
     ])
   })
 
-  it('converts rope ladder altitude from Virtualscape bottom to Hexoscape top', async () => {
-    expect(getHexoscapeRopeLadderAltitude(2)).toBe(1)
-    const loaded = await importVirtualscapeTiles([
-      { type: 1001, rotation: 0, posX: 2, posY: 2, posZ: 0 },
-      {
+  it.each([
+    [0, 9, 8],
+    [1, 8, 9],
+    [2, 7, 9],
+    [3, 7, 8],
+    [4, 7, 7],
+    [5, 8, 7],
+  ])(
+    'mounts native rope ladder rotation %i on top of its cliff and exports the hanging-side anchor',
+    async (rotation, cliffX, cliffY) => {
+      const tile = {
         type: 28063,
-        rotation: 0,
-        posX: 2,
-        posY: 2,
-        posZ: 2,
         virtualscapeName: 'core.shov_rope_ladder',
-      },
-    ])
+        posX: 8,
+        posY: 8,
+        posZ: 2,
+        rotation,
+      }
+      const cliff = Array.from({ length: 8 }, (_, posZ) => ({
+        type: 2001,
+        posX: cliffX,
+        posY: cliffY,
+        posZ,
+        rotation: 0,
+      }))
+      const loaded = await importVirtualscapeTiles([...cliff, tile])
 
-    expect(
-      loaded.boardPieces.find(
-        (piece) => piece.inventoryID === Pieces.ropeLadder,
-      )?.altitude,
-    ).toBe(1)
-  })
+      expect(
+        loaded.boardPieces.find(
+          (piece) => piece.inventoryID === Pieces.ropeLadder,
+        ),
+      ).toMatchObject({
+        pieceCoords: hexUtilsOddRToCube(cliffX, cliffY),
+        altitude: 7,
+        rotation: (rotation + 3) % 6,
+      })
+      expect(getUnsupportedPieceUIDs(loaded)).toEqual([])
+      expect(
+        rebuildBoardStateFromPieces(loaded.boardPieces).conflictedPieceUIDs,
+      ).toEqual([])
+
+      const { buffer, skipped } = writeVirtualscapeMap(
+        loaded.hexMap,
+        loaded.boardPieces,
+      )
+      expect(skipped).toEqual([])
+      const exported = processVirtualScapeArrayBuffer(buffer)
+      expect(
+        exported.tiles.find(
+          (piece) => piece.virtualscapeName === tile.virtualscapeName,
+        ),
+      ).toMatchObject(tile)
+    },
+  )
 
   it('imports castle walls at the same height with or without a base', async () => {
     const shared = { rotation: 0, posX: 2, posY: 2 }
@@ -817,8 +1050,8 @@ describe('Virtualscape binary import', () => {
     ])
   })
 
-  it('puts each Void Mat on the hexes John marked', async () => {
-    // John's VoidMatTemplates.hsc: one mat at each Virtualscape rotation
+  it('puts each Void Mat on the hexes marked', async () => {
+    // VoidMatTemplates.hsc: one mat at each Virtualscape rotation
     // (0, 1, 2), lava on the hex he clicked, water on the 14 full hexes and
     // Wellspring Water on the ring of half hexes.
     vi.stubGlobal('FileReader', MemoryFileReader)

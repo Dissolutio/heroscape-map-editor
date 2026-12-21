@@ -3,5 +3,6 @@ export const LS_KEYS = {
   lastMap: 'lastMap',
   lastMapPortrait: 'lastMapPortrait',
   settings: 'settings',
+  lightingStep1Migration: 'lightingStep1Migration',
   whatsNewLastSeen: 'whatsNewLastSeen',
 }

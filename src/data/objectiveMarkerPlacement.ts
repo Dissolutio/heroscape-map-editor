@@ -1,16 +1,25 @@
-import type { BoardHexes } from '../types'
+import type { BoardHexes, BoardPieces } from '../types'
+import { HexTerrain } from '../types'
 import { genBoardHexID } from '../utils/map-utils'
 import {
   getObjectiveMarkerFootprint,
-  objectiveMarkersOverlap,
   type ObjectiveMarker,
 } from './objectiveMarkers'
+import {
+  getOverlayCellConflicts,
+  isOverlaySurface,
+} from './overlayCellConflicts'
 
 export type ObjectiveMarkerPlacementStatus =
   | { status: 'ok'; footprint: ReturnType<typeof getObjectiveMarkerFootprint> }
   | {
+      status: 'conflict'
+      footprint: ReturnType<typeof getObjectiveMarkerFootprint>
+      conflictedUIDs: string[]
+    }
+  | {
       status: 'blocked'
-      reason: 'outOfBounds' | 'unsupported' | 'overlap'
+      reason: 'outOfBounds' | 'unsupported'
       footprint: ReturnType<typeof getObjectiveMarkerFootprint>
     }
 
@@ -19,11 +28,15 @@ export function getObjectiveMarkerPlacementStatus({
   boardHexes,
   mapHexIDs,
   markers,
+  boardPieces = [],
+  followLand = true,
 }: {
   marker: ObjectiveMarker
   boardHexes: BoardHexes
   mapHexIDs: ReadonlySet<string>
   markers: readonly ObjectiveMarker[]
+  boardPieces?: BoardPieces
+  followLand?: boolean
 }): ObjectiveMarkerPlacementStatus {
   const footprint = getObjectiveMarkerFootprint(marker)
   if (
@@ -33,16 +46,42 @@ export function getObjectiveMarkerPlacementStatus({
   ) {
     return { status: 'blocked', reason: 'outOfBounds', footprint }
   }
-  if (footprint.some((hex) => boardHexes[genBoardHexID(hex)]?.isCap !== true)) {
+  if (
+    footprint.some((hex) => {
+      const surface = boardHexes[genBoardHexID(hex)]
+      const isTableSurface =
+        marker.anchor.altitude === 0 &&
+        surface?.isCap === true &&
+        surface.terrain === HexTerrain.empty
+      return !(
+        isTableSurface ||
+        isOverlaySurface(
+          surface,
+          hex,
+          marker.anchor.altitude,
+          boardPieces,
+          true,
+        )
+      )
+    })
+  ) {
     return { status: 'blocked', reason: 'unsupported', footprint }
   }
-  if (
-    markers.some(
-      (other) =>
-        other.uid !== marker.uid && objectiveMarkersOverlap(other, marker),
-    )
-  ) {
-    return { status: 'blocked', reason: 'overlap', footprint }
+  const conflictUIDs = getOverlayCellConflicts({
+    boardPieces,
+    boardHexes,
+    objectiveMarkers: [
+      ...markers.filter((other) => other.uid !== marker.uid),
+      marker,
+    ],
+    followLand,
+  })
+  if (conflictUIDs.includes(marker.uid)) {
+    return {
+      status: 'conflict',
+      footprint,
+      conflictedUIDs: conflictUIDs,
+    }
   }
   return { status: 'ok', footprint }
 }

@@ -86,8 +86,8 @@ rendering, and map data:
 - **TypeScript**: A typed superset of JavaScript that compiles to plain JavaScript.
 - **Vite**: A fast build tool and development server.
 - **BiomeJS**: Fast code linter/formatter.
-- **@emotion/react** and **@emotion/styled**: Libraries for writing CSS styles with JavaScript.
-- **@mui/material**: A popular React UI framework.
+- **Tailwind CSS**: Utility-first styling; the theme tokens live in `src/styles/globals.css`.
+- **@base-ui/react**: Unstyled, accessible components (dialogs, menus, selects, tooltips). Our shadcn-style components in `src/components/ui` build on it (see `docs/ui-components.md`).
 - **@react-three/drei** and **@react-three/fiber**: Libraries for working with Three.js in React.
 - **@sentry/react**: A library for error tracking and monitoring.
 - **immer**: A library for working with immutable state.

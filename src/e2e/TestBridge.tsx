@@ -1,19 +1,24 @@
+import { voidMatPoint } from '../world/models/voidMatGeometry'
 import type { CameraControls } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
 import {
   Box3,
+  DirectionalLight,
   Mesh,
   PerspectiveCamera,
   Quaternion,
   Raycaster,
   Vector2,
   Vector3,
+  type Object3D,
 } from 'three'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
+import { isPieceSeatedOnFluid } from '../data/hexGrid/pieceCells'
 import { getLaurAddonFeaturePoint } from '../data/laurAddonPlacement'
 import { piecesSoFar } from '../data/pieces'
 import { resolveRotationPivot } from '../data/rotationPivot'
+import { isGlyphBoardPiece } from '../data/startZoneVisibility'
 import { isVoidMatPieceID } from '../data/voidMat'
 import useBoundStore from '../store/store'
 import { type BoardHex, type BoardPiece, Pieces } from '../types'
@@ -34,6 +39,7 @@ import {
   getLadderBattlementOptions,
   getRoadWallOptions,
 } from '../world/models/piece-adjustments'
+import { getRoadWallHeightOffset } from '../world/roadWallHeight'
 import { isE2E, isPerHexLandOverride } from './isE2E'
 import { getPlacementPreview } from './placementPreviewStore'
 import { getReady } from './readyStore'
@@ -102,6 +108,31 @@ function TestBridgeInner() {
   const get = useThree((s) => s.get)
 
   useEffect(() => {
+    const hasPerHexLandRenderer = () => {
+      let found = false
+      get().scene.traverse((object) => {
+        if (object.userData.landHexRenderer === true) found = true
+      })
+      return found
+    }
+
+    const getLightingSnapshot = () => {
+      const directionalLights: DirectionalLight[] = []
+      get().scene.traverse((object) => {
+        if (object instanceof DirectionalLight) directionalLights.push(object)
+      })
+      const keyLight = directionalLights[0]
+      if (!keyLight) return null
+      const source = keyLight.getWorldPosition(new Vector3())
+      const target = keyLight.target.getWorldPosition(new Vector3())
+      const keyDirection = source.sub(target).normalize()
+      return {
+        keyDirection: round4Vector(keyDirection),
+        keyColor: `#${keyLight.color.getHexString()}`,
+        keyIntensity: keyLight.intensity,
+      }
+    }
+
     const project = (x: number, y: number, z: number): ScreenPoint | null => {
       const { camera, size } = get()
       camera.updateMatrixWorld()
@@ -119,6 +150,56 @@ function TestBridgeInner() {
         point.y >= 0 &&
         point.y <= size.height
       return isOnCanvas ? point : null
+    }
+
+    const screenPosOfModel = (
+      matches: (object: Object3D) => boolean,
+    ): ScreenPoint | null => {
+      const { camera, scene, size } = get()
+      camera.updateMatrixWorld()
+      scene.updateMatrixWorld(true)
+      const raycaster = new Raycaster()
+      let point: ScreenPoint | null = null
+
+      scene.traverse((object) => {
+        if (point || !(object instanceof Mesh) || !matches(object)) return
+        const bounds = new Box3().setFromObject(object)
+        const modelSize = bounds.getSize(new Vector3())
+        for (const xRatio of [0.25, 0.5, 0.75]) {
+          for (const yRatio of [0.35, 0.55, 0.75]) {
+            for (const zRatio of [0.25, 0.5, 0.75]) {
+              const candidate = new Vector3(
+                bounds.min.x + modelSize.x * xRatio,
+                bounds.min.y + modelSize.y * yRatio,
+                bounds.min.z + modelSize.z * zRatio,
+              )
+              const ndc = candidate.project(camera)
+              if (
+                !Number.isFinite(ndc.x) ||
+                !Number.isFinite(ndc.y) ||
+                ndc.x < -1 ||
+                ndc.x > 1 ||
+                ndc.y < -1 ||
+                ndc.y > 1 ||
+                ndc.z < -1 ||
+                ndc.z > 1
+              ) {
+                continue
+              }
+              raycaster.setFromCamera(new Vector2(ndc.x, ndc.y), camera)
+              const hit = raycaster.intersectObjects(scene.children, true)[0]
+              if (hit && matches(hit.object)) {
+                point = {
+                  x: round1((ndc.x * 0.5 + 0.5) * size.width),
+                  y: round1((-ndc.y * 0.5 + 0.5) * size.height),
+                }
+                return
+              }
+            }
+          }
+        }
+      })
+      return point
     }
 
     // Ruin origin hexes can be offset from the wall meshes, so target a
@@ -206,18 +287,13 @@ function TestBridgeInner() {
                 s.boardHexes,
                 s.viewingLevel,
               )
-        let hasPerHexLandRenderer = false
-        get().scene.traverse((object) => {
-          if (object.userData.landHexRenderer === true) {
-            hasPerHexLandRenderer = true
-          }
-        })
         const marroHiveMaterials: Array<{
           uid: string
           hasMap: boolean
           materialTypes: string[]
         }> = []
-        const junglePalmMaterials: E2ESnapshot['junglePalmMaterials'] = []
+        const superfrogJungleMaterials: E2ESnapshot['superfrogJungleMaterials'] =
+          []
         const evergreenTreeMaterials: Array<{
           uid: string
           part: 'tree' | 'boulders' | 'base'
@@ -238,7 +314,12 @@ function TestBridgeInner() {
           materialTypes: string[]
         }> = []
         const marvelRuinMaterials: E2ESnapshot['marvelRuinMaterials'] = []
+        const placementGhosts: E2ESnapshot['placementGhosts'] = []
         get().scene.traverse((object) => {
+          const placementGhost = object.userData.placementGhost
+          if (typeof placementGhost?.pieceID === 'string') {
+            placementGhosts.push(placementGhost)
+          }
           if (!(object instanceof Mesh)) return
           const materials = (
             Array.isArray(object.material) ? object.material : [object.material]
@@ -263,28 +344,20 @@ function TestBridgeInner() {
             transparent: materials.some((material) => material?.transparent),
             opacity: firstMaterial?.opacity ?? 1,
           }
-          const junglePalmUID = object.userData.junglePalmUID
-          const junglePalmPart = object.userData.junglePalmPart
-          if (
-            (typeof junglePalmUID === 'string' || junglePalmUID === null) &&
-            (junglePalmPart === 'trunk' ||
-              junglePalmPart === 'canopy' ||
-              junglePalmPart === 'fronds' ||
-              junglePalmPart === 'undergrowth')
-          ) {
-            if (typeof junglePalmUID === 'string') {
-              junglePalmMaterials.push({
-                uid: junglePalmUID,
-                part: junglePalmPart,
-                hasMap: materials.some((material) => Boolean(material?.map)),
-                alphaTest: firstMaterial?.alphaTest ?? 0,
+          const superfrogUID = object.userData.superfrogJungleUID
+          const superfrogModel = object.userData.superfrogJungleModel
+          if (typeof superfrogModel === 'string') {
+            if (typeof superfrogUID === 'string') {
+              superfrogJungleMaterials.push({
+                uid: superfrogUID,
+                model: superfrogModel,
                 transparent: firstMaterial?.transparent ?? false,
                 opacity: firstMaterial?.opacity ?? 1,
               })
             } else {
               previewMeshes.push({
-                family: 'junglePalm',
-                part: junglePalmPart,
+                family: 'superfrogJungle',
+                part: superfrogModel,
                 ...previewMaterial,
               })
             }
@@ -395,7 +468,26 @@ function TestBridgeInner() {
           mapOriginQ: s.hexMap.originQ ?? 0,
           mapOriginR: s.hexMap.originR ?? 0,
           conflictedPieceCount: s.conflictedPieceUIDs.length,
+          unsupportedPieceUIDs: [...s.unsupportedPieceUIDs],
           pieceCount: s.boardPieces.length,
+          glyphs: s.boardPieces
+            .filter(isGlyphBoardPiece)
+            .map(({ uid, inventoryID, altitude, rotation, pieceCoords }) => ({
+              uid,
+              inventoryID,
+              altitude,
+              rotation,
+              pieceCoords: { ...pieceCoords },
+            })),
+          roadWalls: s.boardPieces
+            .filter(({ inventoryID }) => inventoryID === Pieces.roadWall)
+            .map(({ uid, inventoryID, altitude, rotation, pieceCoords }) => ({
+              uid,
+              inventoryID,
+              altitude,
+              rotation,
+              pieceCoords: { ...pieceCoords },
+            })),
           objectiveMarkerCount: s.hexMap.objectiveMarkers?.length ?? 0,
           objectiveMarkerDraft: {
             size: s.objectiveMarkerDraft.size,
@@ -429,9 +521,9 @@ function TestBridgeInner() {
             },
             { solid: 0, fluid: 0 },
           ),
-          landRenderer: hasPerHexLandRenderer ? 'per-hex' : 'legacy',
+          landRenderer: hasPerHexLandRenderer() ? 'per-hex' : 'legacy',
           marroHiveMaterials,
-          junglePalmMaterials,
+          superfrogJungleMaterials,
           evergreenTreeMaterials,
           previewMeshes,
           ruinsMaterials,
@@ -451,10 +543,34 @@ function TestBridgeInner() {
           hoveredPieceID: s.hoveredPieceID,
           isOrthoCam: s.isOrthoCam,
           cameraFov: camera instanceof PerspectiveCamera ? camera.fov : null,
+          lighting: getLightingSnapshot(),
           placementPreview: getPlacementPreview(),
+          placementGhosts,
           drag: getDragSnapshot(),
           ghostingOtherLevels: isVoidMatDragging(),
         }
+      },
+      isGraphicsTierReady: (tier) => {
+        const state = useBoundStore.getState()
+        if (
+          state.graphicsTier !== tier ||
+          state.textureLoadStatus === 'loading'
+        ) {
+          return false
+        }
+        const expectsPerHexRenderer =
+          getLandRendererMode(
+            state.effectiveGraphicsTier,
+            isPerHexLandOverride,
+          ) === 'per-hex'
+        const { gl, size } = get()
+        const bounds = gl.domElement.getBoundingClientRect()
+        const canvasSizeMatches =
+          Math.abs(bounds.width - size.width) < 0.5 &&
+          Math.abs(bounds.height - size.height) < 0.5
+        return (
+          canvasSizeMatches && hasPerHexLandRenderer() === expectsPerHexRenderer
+        )
       },
       listPieces: () =>
         useBoundStore.getState().boardPieces.map((bp) => ({
@@ -584,6 +700,22 @@ function TestBridgeInner() {
         // the deck's top surface, where a click lands on it from above
         return project(center.x, bounds.max.y, center.z)
       },
+      screenPosOfVoidMatHalfHex: (uid) => {
+        const bp = useBoundStore
+          .getState()
+          .boardPieces.find((piece) => piece.uid === uid)
+        if (!bp || bp.inventoryID !== Pieces.voidMat) return null
+        // Template (1, -1) is the middle of an outline edge: a half hex, and
+        // nudged toward the mat so the point sits well inside the outline.
+        const [dx, dz] = voidMatPoint(1, -0.7)
+        const angle = (bp.rotation * -Math.PI) / 3
+        const origin = getBoardHex3DCoords({ ...bp.pieceCoords, altitude: 0 })
+        return project(
+          origin.x + dx * Math.cos(angle) + dz * Math.sin(angle),
+          0,
+          origin.z - dx * Math.sin(angle) + dz * Math.cos(angle),
+        )
+      },
       screenPosOfPiece: (uid) => {
         const { boardPieces, boardHexes } = useBoundStore.getState()
         const bp = boardPieces.find((piece) => piece.uid === uid)
@@ -627,6 +759,41 @@ function TestBridgeInner() {
             return project(feature.x, yWithBase, feature.z)
           }
         }
+        if (
+          bp.inventoryID === Pieces.tree10 ||
+          bp.inventoryID === Pieces.tree11 ||
+          bp.inventoryID === Pieces.tree12
+        ) {
+          const point = screenPosOfModel(
+            (object) =>
+              object.userData.evergreenTreeUID === uid &&
+              object.userData.evergreenTreePart === 'tree',
+          )
+          if (point) return point
+        }
+        if (bp.inventoryID === Pieces.palm14) {
+          const point = screenPosOfModel(
+            (object) => object.userData.superfrogJungleUID === uid,
+          )
+          if (point) return point
+        }
+        if (bp.inventoryID === Pieces.castleWallStraight) {
+          const point = screenPosOfModel((object) => {
+            let ancestor: Object3D | null = object
+            while (ancestor) {
+              if (ancestor.userData.fortressUID === uid) return true
+              ancestor = ancestor.parent
+            }
+            return false
+          })
+          if (point) return point
+        }
+        if (bp.inventoryID === Pieces.glacier1) {
+          const point = screenPosOfModel(
+            (object) => object.userData.obstacleModelUID === uid,
+          )
+          if (point) return point
+        }
         const anchor = getBoardHex3DCoords({
           ...bp.pieceCoords,
           altitude: bp.altitude + 1,
@@ -664,9 +831,12 @@ function TestBridgeInner() {
             return project(center.x, center.y, center.z)
           }
           const offset = getRoadWallOptions(bp.rotation)
+          const heightOffset = getRoadWallHeightOffset(
+            isPieceSeatedOnFluid(bp, boardHexes, boardPieces),
+          )
           return project(
             anchor.x + offset.xAdd,
-            anchor.y - HEXGRID_HEX_HEIGHT,
+            anchor.y - HEXGRID_HEX_HEIGHT + heightOffset,
             anchor.z + offset.zAdd,
           )
         }

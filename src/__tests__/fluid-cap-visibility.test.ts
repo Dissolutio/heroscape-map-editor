@@ -1,9 +1,8 @@
 /**
  * FLUID CAPS UNDER A SOLID (utils/fluidStacks.ts isFluidCapVisible)
  *
- * A fluid tile is half a level tall. A solid on a whole-level fluid rises a
- * whole level, so half a level of clearance stays above the fluid and its cap
- * shows, e.g. a 2-hex grass on a grass stack that overhangs a water tile.
+ * A fluid tile is half a level tall. Any tile a whole level above leaves half
+ * a level of clearance, so the fluid cap stays visible through the gap.
  * isCap still means "a unit can stand here" and stays false under the solid;
  * only drawing changes. Fluid on fluid, and a solid sitting flush on a
  * half-level fluid, still hide the cap.
@@ -11,6 +10,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { buildupJsonFileMap } from '../data/buildupMap'
+import { piecesSoFar } from '../data/pieces'
+import getPieceTemplateCoords from '../data/rotationTransforms'
 import type { GraphicsTier } from '../local-storage/settings'
 import type { BoardPiece, CubeCoordinate, HexMap } from '../types'
 import { isFluidTerrainHex } from '../utils/board-utils'
@@ -122,11 +123,19 @@ describe('fluid cap visibility', () => {
     expectFluidCap(b, hexAt(b, c, 1.5)?.id ?? '', true)
   })
 
-  it('fluid at +1 hides the lower cap even with a half-level gap', () => {
-    let b = put(table, 'w1', c, 0)
+  it('fluid a whole level above leaves the lower cap visible', () => {
+    const footprint = getPieceTemplateCoords({
+      clickedHex: c,
+      rotation: 0,
+      template: piecesSoFar.w3.template,
+      isVsTile: false,
+    })
+    let b = put(table, 'w1', footprint[0], 0)
+    b = put(b, 'g1', footprint[1], 0)
     b = put(b, 'w3', c, 1)
-    expectFluidCap(b, hexAt(b, c, 1)?.id ?? '', false)
-    expectFluidCap(b, hexAt(b, c, 2)?.id ?? '', true)
+    expect(hexAt(b, footprint[0], 2)?.terrain).toBe('water')
+    expectFluidCap(b, hexAt(b, footprint[0], 1)?.id ?? '', true)
+    expectFluidCap(b, hexAt(b, footprint[0], 2)?.id ?? '', true)
   })
 
   it('a solid a whole level over a half-level water tile shows its cap', () => {

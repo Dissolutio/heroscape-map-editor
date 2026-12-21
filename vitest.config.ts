@@ -1,3 +1,4 @@
+import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
 // Kept separate from vite.config.ts on purpose: the app config loads the React
@@ -5,6 +6,9 @@ import { defineConfig } from 'vitest/config'
 // `development` mode). The tests only exercise pure logic (hex math, placement
 // rules, serialization), so they need neither.
 export default defineConfig({
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],

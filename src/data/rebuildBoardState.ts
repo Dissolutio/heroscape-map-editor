@@ -2,13 +2,24 @@ import { HexTerrain, type MapState } from '../types'
 import { normalizeBoardPieces } from '../utils/map-utils'
 import { addPiece } from './addPiece'
 import { piecesSoFar } from './pieces'
+import { getIsBelowTable } from './hexGrid/pieceCells'
 import { evaluateLaurAddonConflicts } from './laurAddonConflicts'
+import { getPieceIdentityKey } from './duplicatePieces'
+import type { ObjectiveMarker } from './objectiveMarkers'
+import { getOverlayCellConflicts } from './overlayCellConflicts'
 
 /** Just the list of conflicted piece uids from a full replay. */
 export function computeConflictedPieceUIDs(
   boardPieces: MapState['boardPieces'],
+  glyphsFollowLand = true,
+  objectiveMarkers: readonly ObjectiveMarker[] = [],
 ) {
-  const { conflictedPieceUIDs } = rebuildBoardStateFromPieces(boardPieces)
+  const { conflictedPieceUIDs } = rebuildBoardStateFromPieces(
+    boardPieces,
+    {},
+    glyphsFollowLand,
+    objectiveMarkers,
+  )
   return conflictedPieceUIDs
 }
 
@@ -23,6 +34,8 @@ export function computeConflictedPieceUIDs(
  *    it and the piece it displaced are reported as conflicted.
  *  - Pieces whose inventoryID is not registered are skipped (and therefore
  *    absent from the returned boardPieces).
+ *  - A rope ladder that reaches below the table conflicts on its own: the
+ *    table is not a piece.
  *  - Laur add-on edges and verified footprints also contribute conflicts.
  *
  * (Moved verbatim out of store/map-slice.ts so it can be tested without
@@ -31,6 +44,8 @@ export function computeConflictedPieceUIDs(
 export function rebuildBoardStateFromPieces(
   boardPieces: MapState['boardPieces'],
   initialBoardHexes: MapState['boardHexes'] = {},
+  glyphsFollowLand = true,
+  objectiveMarkers: readonly ObjectiveMarker[] = [],
 ) {
   const conflicts = new Set<string>()
   let workingHexes: MapState['boardHexes'] = Object.fromEntries(
@@ -42,10 +57,19 @@ export function rebuildBoardStateFromPieces(
       ]),
   )
   let workingPieces: MapState['boardPieces'] = []
+  const firstPieceByIdentity = new Map<string, string>()
 
   for (const boardPiece of normalizeBoardPieces(boardPieces)) {
     const piece = piecesSoFar[boardPiece.inventoryID]
     if (!piece) continue
+    const identity = getPieceIdentityKey(boardPiece)
+    const earlierUID = firstPieceByIdentity.get(identity)
+    if (earlierUID) {
+      conflicts.add(earlierUID)
+      conflicts.add(boardPiece.uid)
+    } else {
+      firstPieceByIdentity.set(identity, boardPiece.uid)
+    }
 
     const result = addPiece({
       piece,
@@ -57,6 +81,8 @@ export function rebuildBoardStateFromPieces(
       isVsTile: false,
       uid: boardPiece.uid,
       permissive: true,
+      allowDuplicate: true,
+      glyphsFollowLand,
     })
 
     workingHexes = result.newBoardHexes
@@ -65,9 +91,18 @@ export function rebuildBoardStateFromPieces(
       conflicts.add(displacedUID)
       conflicts.add(boardPiece.uid)
     }
+    if (getIsBelowTable(boardPiece)) conflicts.add(boardPiece.uid)
   }
 
   for (const uid of evaluateLaurAddonConflicts(workingPieces, workingHexes)) {
+    conflicts.add(uid)
+  }
+  for (const uid of getOverlayCellConflicts({
+    boardPieces: workingPieces,
+    boardHexes: workingHexes,
+    objectiveMarkers,
+    followLand: glyphsFollowLand,
+  })) {
     conflicts.add(uid)
   }
 

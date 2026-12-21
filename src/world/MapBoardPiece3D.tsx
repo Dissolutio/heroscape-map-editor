@@ -3,6 +3,7 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { Suspense } from 'react'
 import { Vector3 } from 'three'
 import { hasSupportingLaurPillar } from '../data/laurPillarStacking'
+import { isPieceSeatedOnFluid } from '../data/hexGrid/pieceCells'
 import { piecesSoFar } from '../data/pieces'
 import { isVoidMatPieceID } from '../data/voidMat'
 import { isPortPillarID } from '../data/portPieces'
@@ -59,6 +60,7 @@ import Outcrop3 from './models/Outcrop3'
 import Outcrop4 from './models/Outcrop4'
 import Outcrop6 from './models/Outcrop6'
 import { RoadWall } from './models/RoadWall'
+import { getRoadWallHeightOffset } from './roadWallHeight'
 import { RopeLadder } from './models/RopeLadder'
 import Ruins2 from './models/Ruins2'
 import Ruins3 from './models/Ruins3'
@@ -76,6 +78,7 @@ import {
   getVoidMatLayerOffset,
   VoidMat3D,
   VoidMatFallback,
+  VoidMatHitTarget,
   VoidPylon,
 } from './models/VoidAndPylons'
 import JungleBrush from './models/TicallaBrush'
@@ -83,7 +86,6 @@ import TicallaPalm from './models/TicallaPalm'
 import {
   getLadderBattlementOptions,
   getObstaclRotation,
-  getOptionsForPalmHeight,
   getOptionsForTreeHeight,
   getRoadWallOptions,
   getRuinsOptions,
@@ -95,6 +97,7 @@ import {
 
 type MapBoardPiece3DProps = {
   bp: BoardPiece
+  isUnsupported?: boolean
   onPointerUpPaintPiece: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
 }
 
@@ -106,9 +109,7 @@ type MapBoardPiece3DProps = {
  */
 export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
   const { uid, pieceCoords, altitude } = props.bp
-  const isUnsupported = useBoundStore((s) =>
-    s.unsupportedPieceUIDs.includes(uid),
-  )
+  const isUnsupported = props.isUnsupported ?? false
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const rotationPivot = useBoundStore((s) => s.rotationPivot)
@@ -139,6 +140,13 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
   )
   const isVisible =
     altitude + (isVoidMatPieceID(props.bp.inventoryID) ? 0 : 1) <= viewingLevel
+  const { x: matX, z: matZ } = getBoardHex3DCoords({
+    ...pieceCoords,
+    altitude: altitude + 1,
+  })
+  const isRoadWallSeatedOnFluid =
+    props.bp.inventoryID === Pieces.roadWall &&
+    isPieceSeatedOnFluid(props.bp, boardHexes, boardPieces)
   const isPivotVisible = pivotAltitude <= viewingLevel
   const { x, y, z } = getBoardHex3DCoords({
     ...pivotCoords,
@@ -172,47 +180,74 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
     }
   }
   return (
-    <group
-      userData={{
-        boardPieceUID: uid,
-        inventoryID: props.bp.inventoryID,
-      }}
-      onPointerDown={(e: ThreeEvent<PointerEvent>) => pressPieceForDrag(e, uid)}
-      onPointerMove={onPointerMove}
-    >
-      <MapBoardPiece3DModel {...props} />
-      {isUnsupported && altitude + 1 <= viewingLevel && (
-        <PlacementFootprint
-          status="ok"
-          unsupported
-          footprintHexes={[]}
-          hoveredHex={{ ...pieceCoords, altitude }}
-        />
-      )}
-      {isPivot && isVisible && isPivotVisible && (
-        <mesh
-          position={[
-            x,
-            y - HEXGRID_HEX_HEIGHT + HEXGRID_HEXCAP_HEIGHT + 0.03,
-            z,
-          ]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          raycast={() => null}
-          renderOrder={ROTATION_PIVOT_MARKER_RENDER_ORDER}
-        >
-          <ringGeometry
-            args={[
-              HEXGRID_HEX_RADIUS * 0.72,
-              HEXGRID_HEX_RADIUS * 0.82,
-              6,
-              1,
-              Math.PI / 6,
+    <>
+      <group
+        userData={{
+          boardPieceUID: uid,
+          inventoryID: props.bp.inventoryID,
+        }}
+        onPointerDown={(e: ThreeEvent<PointerEvent>) =>
+          pressPieceForDrag(e, uid)
+        }
+        onPointerMove={onPointerMove}
+      >
+        <MapBoardPiece3DModel {...props} />
+        {isPivot && isVisible && isPivotVisible && (
+          <mesh
+            position={[
+              x,
+              y - HEXGRID_HEX_HEIGHT + HEXGRID_HEXCAP_HEIGHT + 0.03,
+              z,
             ]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            raycast={() => null}
+            renderOrder={ROTATION_PIVOT_MARKER_RENDER_ORDER}
+          >
+            <ringGeometry
+              args={[
+                HEXGRID_HEX_RADIUS * 0.72,
+                HEXGRID_HEX_RADIUS * 0.82,
+                6,
+                1,
+                Math.PI / 6,
+              ]}
+            />
+            <meshBasicMaterial {...ROTATION_PIVOT_MARKER_MATERIAL} />
+          </mesh>
+        )}
+      </group>
+      {isVisible && isVoidMatPieceID(props.bp.inventoryID) && (
+        <group
+          position={[
+            matX,
+            VOID_MAT_Y_OFFSET + getVoidMatLayerOffset(uid),
+            matZ,
+          ]}
+          rotation={[0, (props.bp.rotation * -Math.PI) / 3, 0]}
+        >
+          <VoidMatHitTarget
+            uid={uid}
+            isMarker={props.bp.inventoryID === Pieces.voidMarker}
           />
-          <meshBasicMaterial {...ROTATION_PIVOT_MARKER_MATERIAL} />
-        </mesh>
+        </group>
       )}
-    </group>
+      {/* Outside the piece's group: anything that measures the group (the e2e
+          screenPosOfPiece hook) must get the model's bounds, not the marker's. */}
+      {isUnsupported &&
+        !isSolidTerrainHex(piecesSoFar[props.bp.inventoryID]?.terrain) &&
+        !isFluidTerrainHex(piecesSoFar[props.bp.inventoryID]?.terrain) &&
+        altitude + 1 <= viewingLevel && (
+          <PlacementFootprint
+            status="ok"
+            unsupported
+            footprintHexes={[]}
+            hoveredHex={{
+              ...pieceCoords,
+              altitude: altitude - (isRoadWallSeatedOnFluid ? 0.5 : 0),
+            }}
+          />
+        )}
+    </>
   )
 }
 
@@ -234,6 +269,9 @@ const MapBoardPiece3DModel = ({
   const underHexID = genBoardHexID({ ...pieceCoords, altitude })
   const underHexTerrain = boardHexes?.[underHexID]?.terrain ?? HexTerrain.grass
   const isUnderHexFluid = isFluidTerrainHex(underHexTerrain)
+  const isRoadWallSeatedOnFluid =
+    inventoryID === Pieces.roadWall &&
+    isPieceSeatedOnFluid(bp, boardHexes, boardPieces)
   const {
     x: xLaurWall,
     z: zLaurWall,
@@ -438,7 +476,9 @@ const MapBoardPiece3DModel = ({
       <group
         position={[
           x + getRoadWallOptions(rotation).xAdd,
-          y - HEXGRID_HEX_HEIGHT,
+          y -
+            HEXGRID_HEX_HEIGHT +
+            getRoadWallHeightOffset(isRoadWallSeatedOnFluid),
           z + getRoadWallOptions(rotation).zAdd,
         ]}
         rotation={[0, (rotation * -Math.PI) / 3, 0]}
@@ -652,13 +692,8 @@ const MapBoardPiece3DModel = ({
     inventoryID === Pieces.laurPalm14 ||
     inventoryID === Pieces.laurPalm15
   ) {
-    const palmOptions = getOptionsForPalmHeight(inventoryID)
     return (
-      <group
-        scale={[1, palmOptions.scaleY, 1]}
-        position={[x, yBaseCap, z]}
-        rotation={[0, pieceRotation, 0]}
-      >
+      <group position={[x, yBaseCap, z]} rotation={[0, pieceRotation, 0]}>
         <Suspense fallback={<ModelLoader />}>
           <TicallaPalm pid={uid} inventoryID={inventoryID} />
         </Suspense>
