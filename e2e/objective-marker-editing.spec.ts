@@ -296,6 +296,7 @@ test('suggests unit names lazily and keeps them in saved map files', async ({
   await page.evaluate(() => window.__TEST__?.deselectObjectiveMarker())
   await expect(page.getByRole('log')).toBeVisible()
 
+  await page.setViewportSize({ width: 1280, height: 900 })
   await openDrawer(page)
   await page.getByRole('button', { name: 'Download Map File' }).click()
   const downloadPromise = page.waitForEvent('download')
@@ -311,6 +312,7 @@ test('suggests unit names lazily and keeps them in saved map files', async ({
 
   await page.locator('#jsonupload').setInputFiles(downloadPath)
   await waitForAppReady(page)
+  await page.getByRole('button', { name: 'Zoom to map' }).click()
   await clickObjectiveMarker(page, 'objective-ground')
   await expect(
     page.getByRole('combobox', { name: 'Objective marker name' }),
