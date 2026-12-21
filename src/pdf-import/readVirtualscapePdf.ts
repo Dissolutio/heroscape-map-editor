@@ -1344,7 +1344,7 @@ export async function readVirtualscapePdf(data: Uint8Array, filename: string) {
         ? ` (Levels: ${unexplainedLevels.join(', ')}.)`
         : ''
       notes.push(
-        `${recovered.unexplained} shape${recovered.unexplained === 1 ? '' : 's'} in the PDF were not recognized and were left out. Check the map against the original.${levelNote}`,
+        `${recovered.unexplained === 1 ? '1 shape in the PDF was' : `${recovered.unexplained} shapes in the PDF were`} not recognized and were left out. Check the map against the original.${levelNote}`,
       )
     }
     if (markedWarehouses) {
