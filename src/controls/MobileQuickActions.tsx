@@ -37,7 +37,9 @@ export function MobileQuickActions({ actions }: { actions: QuickActions }) {
       >
         <MdRemove />
       </IconButton>
-      <span aria-hidden>{viewingLevel}</span>
+      <span role="status" aria-label="Viewing level">
+        {viewingLevel}
+      </span>
       <IconButton
         aria-label="Level Up"
         className="size-11"

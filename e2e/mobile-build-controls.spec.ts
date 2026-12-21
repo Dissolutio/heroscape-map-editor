@@ -73,12 +73,53 @@ test('mobile controls switch at 600 pixels', async ({ page }) => {
   const dock = buildDock(page)
   const handle = dock.getByRole('button', { name: 'Build picker' })
   await expect(handle).toBeVisible()
+  await expect(
+    dock.getByRole('spinbutton', { name: 'Viewing level' }),
+  ).toBeHidden()
+  await expect(
+    page.getByRole('status', { name: 'Viewing level' }),
+  ).toBeVisible()
   await page.setViewportSize({ width: 600, height: 844 })
   await expect(handle).toBeHidden()
+  await expect(
+    page.getByRole('spinbutton', { name: 'Viewing level' }),
+  ).toBeVisible()
   await expect(dock.getByRole('combobox', { name: 'Pen Mode' })).toBeVisible()
   await expect(
     page.getByRole('toolbar', { name: 'Mobile build actions' }),
   ).toBeHidden()
+})
+
+test('touch screens use large level steppers outside the phone layout', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: 'http://localhost:5173',
+    hasTouch: true,
+    viewport: { width: 800, height: 900 },
+  })
+  const page = await context.newPage()
+  try {
+    await page.goto(FIXTURE_URL)
+    await waitForAppReady(page)
+
+    const stepper = page.getByRole('group', { name: 'Viewing level' })
+    const level = stepper.getByRole('status', { name: 'Viewing level' })
+    const down = stepper.getByRole('button', { name: 'Level Down' })
+    await expect(
+      page.getByRole('spinbutton', { name: 'Viewing level' }),
+    ).toBeHidden()
+    await expect(stepper).toBeVisible()
+    const initialLevel = await level.textContent()
+    await down.click()
+    await expect(level).not.toHaveText(initialLevel ?? '')
+    const bounds = await down.boundingBox()
+    if (!bounds) throw new Error('Level control is not visible')
+    expect(bounds.width).toBeGreaterThanOrEqual(44)
+    expect(bounds.height).toBeGreaterThanOrEqual(44)
+  } finally {
+    await context.close()
+  }
 })
 
 test('mobile quick actions rotate, place, undo, and redo', async ({ page }) => {

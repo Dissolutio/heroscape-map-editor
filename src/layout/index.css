@@ -186,6 +186,9 @@ body > .stats-panel {
 .selected-piece-mobile-details {
   display: none;
 }
+.touch-viewing-level-stepper {
+  display: none;
+}
 @media (width < 1000px) {
   .editor-main {
     flex-direction: column;
@@ -198,6 +201,9 @@ body > .stats-panel {
   }
 }
 @media (width < 600px) {
+  .viewing-level-control {
+    display: none;
+  }
   .desktop-undo-redo {
     display: none;
   }
@@ -293,6 +299,9 @@ body > .stats-panel {
   }
 }
 @media (width > 600px) and (height <= 500px) {
+  .viewing-level-control {
+    display: none;
+  }
   .editor-main {
     flex-direction: column;
   }
@@ -363,6 +372,24 @@ body > .stats-panel {
     padding: 8px;
     color: var(--card-foreground);
     box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
+  }
+}
+@media (pointer: coarse) {
+  .viewing-level-desktop {
+    display: none;
+  }
+  .touch-viewing-level-stepper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+  .touch-viewing-level-stepper button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .viewing-level-input {
+    max-width: none;
   }
 }
 .settings-panel [data-slot="list-item-button"] > span:nth-child(2) {
