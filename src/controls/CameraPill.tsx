@@ -37,7 +37,7 @@ export function CameraPill({
     <div
       role="group"
       aria-label="Camera controls"
-      className="absolute bottom-2 right-2 z-[4] flex rounded-full border bg-card p-0.5 text-card-foreground shadow-md [&_button]:size-11 [&_button[data-active=true]]:bg-accent [&_button[data-active=true]]:text-primary"
+      className="camera-controls-desktop absolute bottom-2 right-2 z-[4] flex rounded-full border bg-card p-0.5 text-card-foreground shadow-md [&_button[data-active=true]]:bg-accent [&_button[data-active=true]]:text-primary"
     >
       <IconButton
         aria-label="Zoom to map"

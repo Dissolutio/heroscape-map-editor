@@ -171,6 +171,41 @@ test('portrait selected-piece readout collapses above quick actions', async ({
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
 })
 
+test('short landscape layout keeps the dock and selected piece visible', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 500 })
+  await page.goto(FIXTURE_URL)
+  await waitForAppReady(page)
+
+  const dock = buildDock(page)
+  const actions = page.getByRole('toolbar', { name: 'Mobile build actions' })
+  await expect(dock).toBeVisible()
+  await expect(actions).toBeVisible()
+  await expect(actions.getByRole('button', { name: /^Undo/ })).toBeVisible()
+  await expect(actions.getByRole('button', { name: /^Redo/ })).toBeVisible()
+  await expect(
+    actions.getByRole('button', { name: 'Level Down' }),
+  ).toBeVisible()
+  await expect(actions.getByRole('button', { name: 'Level Up' })).toBeVisible()
+
+  const camera = page.getByRole('group', { name: 'Camera controls' })
+  const zoomButton = camera.getByRole('button', { name: 'Zoom to map' })
+  const cameraBounds = await zoomButton.boundingBox()
+  if (!cameraBounds) throw new Error('Camera action is not visible')
+  expect(cameraBounds.width).toBeLessThanOrEqual(40)
+
+  const grass = await findPieceUid(page, { inventoryID: 'g1', q: 0, r: 2 })
+  await clickPiece(page, grass)
+  const readout = page.getByTestId('selected-piece-readout')
+  await expect(
+    readout.getByRole('button', { name: 'Selected piece details' }),
+  ).toBeVisible()
+  const readoutBounds = await readout.boundingBox()
+  if (!readoutBounds) throw new Error('Selected piece is not visible')
+  expect(readoutBounds.height).toBeLessThanOrEqual(48)
+})
+
 test('sheet gestures belong to their starting surface', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(FIXTURE_URL)

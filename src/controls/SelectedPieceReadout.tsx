@@ -27,7 +27,7 @@ const SelectedPieceReadout = ({
   const objectiveMarkers = useBoundStore(
     (s) => s.hexMap.objectiveMarkers ?? EMPTY_OBJECTIVE_MARKERS,
   )
-  const { isSmallScreenWidth } = useMuiMediaQuery()
+  const { isSmallScreenWidth, isShortScreen } = useMuiMediaQuery()
   const [expandedSelectionKey, setExpandedSelectionKey] = useState<
     string | null
   >(null)
@@ -44,7 +44,7 @@ const SelectedPieceReadout = ({
   )
 
   if (selectedObjectiveMarker) {
-    if (isSmallScreenWidth) {
+    if (isSmallScreenWidth || isShortScreen) {
       const markerValue = selectedObjectiveMarker.content.value
       const markerLabel =
         selectedObjectiveMarker.name ?? `Objective marker ${markerValue}`
@@ -105,7 +105,7 @@ const SelectedPieceReadout = ({
   const firstBp = boardPieces.find((bp) => selectedPieceIDs.includes(bp.uid))
   if (!firstBp) return null
 
-  if (isSmallScreenWidth) {
+  if (isSmallScreenWidth || isShortScreen) {
     const pieceTitle =
       selectedPieceIDs.length > 1
         ? `${selectedPieceIDs.length} pieces selected`
