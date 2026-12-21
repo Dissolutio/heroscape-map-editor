@@ -41,6 +41,8 @@ checks the resulting piece count and ladder count through the test bridge.
 the development-build note, and closes the dialog.
 `file-drop.spec.ts` drops JSON and VirtualScape fixtures, checks unsupported
 file warnings, and verifies that the feedback dialog handles its own drops.
+`snackbars.spec.ts` checks persistent load summaries, replacement on repeated
+loads, and separation from mobile build controls in portrait and landscape.
 
 `graphics-tier.spec.ts` verifies the lights default at every tier, persistent
 opt-out, and the fixture map's directional shadow-camera fit.

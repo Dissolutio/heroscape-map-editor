@@ -198,6 +198,30 @@ describe('unsupported presentation', () => {
     expect(enqueueSnackbar).not.toHaveBeenCalled()
   })
 
+  it('combines load summaries into one must-read snackbar', () => {
+    const loaded = buildupJsonFileMap([piece('floating', 'g1', 1)], hexMap, [
+      { inventoryID: 'future-terrain', reason: 'unknown' },
+    ])
+    const notify = vi.fn()
+
+    warnAboutLoadedMap(notify, loaded)
+
+    expect(notify).toHaveBeenCalledTimes(1)
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining(
+          'Skipped 1 unknown piece (future-terrain)',
+        ),
+        variant: 'warning',
+        persist: true,
+        preventDuplicate: true,
+      }),
+    )
+    expect(notify.mock.calls[0][0].message).toContain(
+      "1 piece isn't held up. It's marked in amber.",
+    )
+  })
+
   it('simulates support for dragged land and pieces left behind', () => {
     const bottom = piece('bottom', 'g1', 0)
     const top = piece('top', 'g1', 1)

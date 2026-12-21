@@ -46,7 +46,7 @@ const App = () => {
               fontSize: snackbarFontSize,
             }}
             anchorOrigin={{ horizontal: 'center', vertical: 'top' }}
-            maxSnack={6}
+            maxSnack={3}
             autoHideDuration={3000}
           >
             <Switch>

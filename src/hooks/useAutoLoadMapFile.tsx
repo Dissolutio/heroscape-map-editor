@@ -1,5 +1,5 @@
 import { Button, IconButton } from '@/components/ui/button'
-import { type SnackbarKey, closeSnackbar, useSnackbar } from 'notistack'
+import { type SnackbarKey, useSnackbar } from 'notistack'
 import { useEffect, useRef } from 'react'
 import { MdClose } from 'react-icons/md'
 import { useLocation, useSearch } from 'wouter'
@@ -12,6 +12,7 @@ import { safeRemove } from '../local-storage/safeStorage'
 import useBoundStore from '../store/store'
 import { genRandomMapName } from '../utils/genRandomMapName'
 import { normalizeBoardPiecesWithDropped } from '../utils/map-utils'
+import { notifyMustRead } from '../utils/notifyMustRead'
 import {
   getMapShareUrlParams,
   getViewModeFromQueryParam,
@@ -22,7 +23,7 @@ const useAutoLoadMapFile = () => {
   const loadMap = useBoundStore((s) => s.loadMap)
   const toggleIs2DOpen = useBoundStore((s) => s.toggleIs2DOpen)
   const toggleIsPdfOpen = useBoundStore((s) => s.toggleIsPdfOpen)
-  const { enqueueSnackbar } = useSnackbar()
+  const { enqueueSnackbar, closeSnackbar } = useSnackbar()
   const searchString = useSearch()
   const initialized = useRef(false)
 
@@ -101,7 +102,11 @@ const useAutoLoadMapFile = () => {
                   onClick={() => {
                     // load last map instead, close original snackbar, open a new one, remove map from URL bar
                     loadMapWithoutUndo(localMapState, false)
-                    warnAboutLoadedMap(enqueueSnackbar, localMapState)
+                    warnAboutLoadedMap(
+                      enqueueSnackbar,
+                      localMapState,
+                      closeSnackbar,
+                    )
                     closeSnackbar(snackbarId)
                     enqueueSnackbar({
                       message: `Loaded last map instead: ${localMapState.hexMap.name}`,
@@ -134,16 +139,17 @@ const useAutoLoadMapFile = () => {
           })
         }
         loadMapWithoutUndo(jsonMap)
-        warnAboutLoadedMap(enqueueSnackbar, jsonMap)
+        warnAboutLoadedMap(enqueueSnackbar, jsonMap, closeSnackbar)
         return
 
         // biome-ignore lint/suspicious/noExplicitAny: <error could be anything>
       } catch (error: any) {
-        enqueueSnackbar({
-          message: `Error loading map from URL: ${error?.message ?? error}`,
-          variant: 'error',
-          autoHideDuration: 5000,
-        })
+        notifyMustRead(
+          enqueueSnackbar,
+          `Error loading map from URL: ${error?.message ?? error}`,
+          'error',
+          'map-load-error',
+        )
         console.error('🚀 ~ React.useEffect ~ error:', error)
         return
       }
@@ -153,7 +159,7 @@ const useAutoLoadMapFile = () => {
         message: `Loaded last map: ${localMapState.hexMap.name}`,
         variant: 'success',
       })
-      warnAboutLoadedMap(enqueueSnackbar, localMapState)
+      warnAboutLoadedMap(enqueueSnackbar, localMapState, closeSnackbar)
     } else {
       // No url and no prev state? auto load a file
 
@@ -192,7 +198,7 @@ const useAutoLoadMapFile = () => {
           jsonMap.hexMap.name = fileName
         }
         loadMapWithoutUndo(jsonMap)
-        warnAboutLoadedMap(enqueueSnackbar, jsonMap)
+        warnAboutLoadedMap(enqueueSnackbar, jsonMap, closeSnackbar)
         enqueueSnackbar({
           message: 'WELCOME!',
           variant: 'success',

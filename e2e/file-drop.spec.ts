@@ -125,6 +125,9 @@ test('warns for unsupported drops and leaves the current map unchanged', async (
     .poll(() => page.evaluate(() => window.__TEST__?.snapshot()))
     .toEqual(before)
   expect(new URL(page.url()).pathname).toBe('/hs')
+  await expect(
+    page.getByText('Drop one map file: .json, .gz, .hsc or .pdf'),
+  ).toBeHidden()
 })
 
 test('keeps the feedback dialog drop handler in control', async ({ page }) => {

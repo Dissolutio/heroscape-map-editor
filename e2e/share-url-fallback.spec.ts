@@ -16,6 +16,16 @@ test('copies a reduced link and leaves the editor map unchanged', async ({
   )
   await waitForAppReady(page)
 
+  const sizeSummary = page.getByRole('alert').filter({
+    hasText: 'Hexoscape has adjusted your map dimensions to fit all pieces',
+    has: page.getByRole('button', { name: 'Dismiss', exact: true }),
+  })
+  await expect(sizeSummary).toBeVisible()
+  await sizeSummary
+    .getByRole('button', { name: 'Dismiss', exact: true })
+    .click()
+  await expect(sizeSummary).toHaveCount(0)
+
   const originalPieces = await page.evaluate(() =>
     window.__TEST__?.listPieces(),
   )
