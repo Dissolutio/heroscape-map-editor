@@ -38,6 +38,35 @@ test('unknown-piece load summaries persist until dismissed', async ({
   await expect(
     summary.getByRole('button', { name: 'Dismiss', exact: true }),
   ).toBeVisible()
+  await expect
+    .poll(() =>
+      summary.evaluate((notice) => {
+        const container = notice.closest('.notistack-SnackbarContainer')
+        const wrapper = notice.closest('.notistack-CollapseWrapper')
+        return [
+          container && getComputedStyle(container).pointerEvents,
+          wrapper && getComputedStyle(wrapper).pointerEvents,
+          getComputedStyle(notice).pointerEvents,
+        ]
+      }),
+    )
+    .toEqual(['none', 'none', 'auto'])
+  await expect
+    .poll(async () => {
+      const [noticeBounds, headerBounds, workspaceBounds] = await Promise.all([
+        summary.boundingBox(),
+        page.locator('header').boundingBox(),
+        page.locator('.editor-workspace').boundingBox(),
+      ])
+      return (
+        !!noticeBounds &&
+        !!headerBounds &&
+        !!workspaceBounds &&
+        noticeBounds.y >= headerBounds.y + headerBounds.height &&
+        noticeBounds.y + noticeBounds.height <= workspaceBounds.y
+      )
+    })
+    .toBe(true)
 
   const loadedNotice = page.getByRole('alert').filter({
     hasText: 'Loaded map:',

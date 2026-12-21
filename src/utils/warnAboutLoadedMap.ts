@@ -18,52 +18,52 @@ export function warnAboutLoadedMap(
   dismissSnackbar?: ProviderContext['closeSnackbar'],
 ) {
   const summaryMessages: string[] = []
-  let hasWarning = false
+  let hasMustReadContent = false
   if (map.dimensionsAdjusted) {
     const close = dismissSnackbar ?? closeSnackbar
     if (typeof close === 'function') close('map-dimensions-adjusted')
     summaryMessages.push(
       'Hexoscape has adjusted your map dimensions to fit all pieces',
     )
+    hasMustReadContent = true
   }
   if (map.mergedSeatedBaseCount > 0) {
     summaryMessages.push(
       `Merged ${map.mergedSeatedBaseCount} hand-placed bases into the outcrops, glaciers or hives sitting on them.`,
     )
+    hasMustReadContent = true
   }
   const droppedMessage = getDroppedPiecesWarning(map.droppedPieces)
   if (droppedMessage) {
     console.warn('Dropped pieces on load', map.droppedPieces)
     summaryMessages.push(droppedMessage)
-    hasWarning = true
+    hasMustReadContent = true
   }
   if (map.droppedObjectiveMarkers?.length) {
     summaryMessages.push(
       `Skipped ${map.droppedObjectiveMarkers.length} objective marker${map.droppedObjectiveMarkers.length === 1 ? '' : 's'} too far from the map.`,
     )
-    hasWarning = true
+    hasMustReadContent = true
   }
   const unsupportedCount = getUnsupportedPieceUIDs(map).length
   if (unsupportedCount > 0) {
     summaryMessages.push(
       `${unsupportedCount} piece${unsupportedCount === 1 ? '' : 's'} ${unsupportedCount === 1 ? "isn't" : "aren't"} held up. ${unsupportedCount === 1 ? "It's" : "They're"} marked in amber.`,
     )
-    hasWarning = true
   }
   const fluidStackMessage = getFluidStackWarning(
     getTallestFluidStack(map.boardHexes),
   )
   if (fluidStackMessage) {
     summaryMessages.push(fluidStackMessage)
-    hasWarning = true
   }
   if (summaryMessages.length) {
-    notifyMustRead(
-      enqueueSnackbar,
-      summaryMessages.join(' '),
-      hasWarning ? 'warning' : 'info',
-      'map-load-summary',
-    )
+    const message = summaryMessages.join(' ')
+    if (hasMustReadContent) {
+      notifyMustRead(enqueueSnackbar, message, 'warning', 'map-load-summary')
+    } else {
+      enqueueSnackbar(message, { variant: 'info' })
+    }
   }
 }
 
@@ -74,5 +74,5 @@ export function warnIfTallFluidStack(
 ) {
   const message = getFluidStackWarning(runLength)
   if (!message) return
-  notifyMustRead(enqueueSnackbar, message, 'warning', 'tall-fluid-stack')
+  enqueueSnackbar(message, { variant: 'warning' })
 }

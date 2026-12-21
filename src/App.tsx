@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/react'
 import { SnackbarProvider } from 'notistack'
 import { Redirect, Route, Switch } from 'wouter'
+import { useState } from 'react'
 
 import { TooltipProvider } from './components/ui/tooltip'
 import { EventProvider } from './hooks/useEvent'
@@ -18,6 +19,7 @@ const RootPage = () => {
 }
 
 const App = () => {
+  const [snackbarRoot, setSnackbarRoot] = useState<HTMLDivElement | null>(null)
   const {
     isSmallScreenWidth,
     isSmallScreenLandscapeOrientation,
@@ -40,6 +42,8 @@ const App = () => {
       <EventProvider>
         <TooltipProvider>
           <SnackbarProvider
+            domRoot={snackbarRoot ?? undefined}
+            classes={{ containerRoot: 'snackbar-container' }}
             dense
             style={{
               maxWidth: '100vw',
@@ -51,7 +55,9 @@ const App = () => {
           >
             <Switch>
               <Route path={ROUTES.root} component={RootPage} />
-              <Route path={`${ROUTES.heroscapeHome}`} component={HomePage} />
+              <Route path={`${ROUTES.heroscapeHome}`}>
+                {() => <HomePage setSnackbarRoot={setSnackbarRoot} />}
+              </Route>
 
               {/* Default route in a switch */}
               <Route>
