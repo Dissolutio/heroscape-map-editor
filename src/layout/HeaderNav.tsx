@@ -45,7 +45,7 @@ export function HeaderNav({
           {name || 'Hexoscape Map Editor'}
         </h1>
       </div>
-      // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
+      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout */}
       <div
         role="group"
         aria-label="Map view"
