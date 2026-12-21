@@ -6,7 +6,7 @@ import {
   undoWithSelectionRestore,
 } from '../utils/undoWithSelectionRestore'
 
-const UndoRedoButtonGroup = () => {
+const UndoRedoButtonGroup = ({ compact = false }: { compact?: boolean }) => {
   // we do things strange in this component to have react pastStates/futureStates and show
   // the user a count of actions in either direction
   // const { undo, redo } = useBoundStore.temporal.getState()
@@ -24,21 +24,29 @@ const UndoRedoButtonGroup = () => {
         aria-label={`Undo (${pastStates.length} undoable actions)`}
         onClick={() => undoWithSelectionRestore()}
         size="sm"
-        className="rounded-r-none border-primary-foreground/20 border-r text-[0.7em]"
+        disabled={compact && pastStates.length === 0}
+        className={
+          compact
+            ? 'min-h-11 min-w-11'
+            : 'rounded-r-none border-primary-foreground/20 border-r text-[0.7em]'
+        }
       >
         <FcUndo size={16} />
-        Undo
+        {!compact && 'Undo'}
       </Button>
       <Button
         variant="default"
         title={`(ctrl/cmd + Y) (${futureStates.length} redoable actions)`}
-        aria-label={`Redo (${pastStates.length} undoable actions)`}
+        aria-label={`Redo (${compact ? futureStates.length : pastStates.length} undoable actions)`}
         onClick={() => redoWithSelectionRestore()}
         size="sm"
-        className="rounded-l-none text-[0.7em]"
+        disabled={compact && futureStates.length === 0}
+        className={
+          compact ? 'min-h-11 min-w-11' : 'rounded-l-none text-[0.7em]'
+        }
       >
         <FcRedo size={16} />
-        Redo
+        {!compact && 'Redo'}
       </Button>
     </div>
   )
