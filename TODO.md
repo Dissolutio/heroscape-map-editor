@@ -20,8 +20,7 @@ Same text as the Project doc `claude/roadmap.md`.
 - Tiles inside a ladder's hex don't render (one owner per hex; KNOWN GAP)
 - PDF import: Laur pillars appear on maps that have none
 - PDF import: castle bases are read as concrete
-- PDF import: a few unknown symbols reject the whole PDF; import the rest
-- Virtualscape export skips named glyphs and Swamp Underbrush
+- Virtualscape export: negative rows land in the wrong place; shift to 0+
 - Snackbars the user must see stay until dismissed (in the v1.1 redesign)
 
 ### Pieces and rules
@@ -42,7 +41,6 @@ Same text as the Project doc `claude/roadmap.md`.
 ### Code and tests
 
 - 👤 `hexColors.ts`: split into presets (Renegade, Virtualscape, custom)
-- `dockyard-svg-walls.test.ts`: replace the full user map with a small one
 - Link previews: edge function shows the map name from share links
 - Lighting: measure frame time on a real phone before heavier lighting
 - Feedback: triage Sentry reports into issues (PM, when asked)
