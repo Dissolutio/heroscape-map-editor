@@ -81,15 +81,15 @@ reusing his textures elsewhere.
 
 ## Jungle models: superfrog and LeafIt
 
-By superfrog (HeroScape community member), with one of the plant models made by
-LeafIt (HeroScape community member). The models are made to resemble Renegade's
+By superfrog (HeroScape community member). LeafIt (HeroScape community member)
+made the large jungle leaf that superfrog added to his underbrush. The models are made to resemble Renegade's
 jungle pieces; HeroScape and its designs belong to their owners (see the
 trademark note at the top). VirtualScape and Project Hexagon already use them,
 and superfrog shared them for Hexoscape.
 
 **Used in Hexoscape with superfrog's permission. No license, so there is no
 license file. Not CC0. Anyone else who wants to use these models, including
-Hexoscape's optimized versions, must ask superfrog, and LeafIt for his plant.**
+Hexoscape's optimized versions, must ask superfrog, and LeafIt for his leaf.**
 
 Hexoscape merged each jungle set into one file, scaled it to the hex, and
 deduplicated and compressed it (meshopt) with
