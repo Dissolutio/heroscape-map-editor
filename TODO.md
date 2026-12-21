@@ -109,9 +109,7 @@ Bigger ideas, with detail in [docs/ideas.md](docs/ideas.md).
 
 ### SVG
 
-- After #615: redraw strokes and text as filled shapes (Hive, Ruins 2/3,
-  Marvel Ruin, battlement, ladder, castle) so they scale and convert to Flat
-  tiles
+- Strokes and text to filled shapes (Hive, ruins, castle etc.), after #615
 
 ### Effects
 
