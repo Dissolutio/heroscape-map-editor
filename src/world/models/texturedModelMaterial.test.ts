@@ -5,6 +5,7 @@ import {
   createUnlitTexturedModelPreviewMaterial,
   getTexturedModelPbrProperties,
   shouldUseTieredModelTexture,
+  shouldUseUnlitModelTextureFallback,
 } from './texturedModelMaterial'
 
 describe('tiered model texture selection', () => {
@@ -16,6 +17,21 @@ describe('tiered model texture selection', () => {
     expect(shouldUseTieredModelTexture('medium', 'loading', true)).toBe(false)
     expect(shouldUseTieredModelTexture('medium', 'error', true)).toBe(false)
     expect(shouldUseTieredModelTexture('medium', 'ready', false)).toBe(false)
+  })
+
+  it('uses unlit texture fallbacks for highlights only when tier textures are active', () => {
+    expect(shouldUseUnlitModelTextureFallback(false, true, false, false)).toBe(
+      true,
+    )
+    expect(shouldUseUnlitModelTextureFallback(false, true, true, false)).toBe(
+      false,
+    )
+    expect(shouldUseUnlitModelTextureFallback(false, true, true, true)).toBe(
+      true,
+    )
+    expect(shouldUseUnlitModelTextureFallback(true, true, false, true)).toBe(
+      false,
+    )
   })
 
   describe('tiered textured-model PBR properties', () => {

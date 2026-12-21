@@ -1,6 +1,10 @@
 import type { Page } from '@playwright/test'
 import { PNG } from 'pngjs'
 import {
+  getObjectiveMarkerFootprint,
+  type ObjectiveMarker,
+} from '../src/data/objectiveMarkers'
+import {
   clickPiece,
   expect,
   findPieceUid,
@@ -99,17 +103,34 @@ async function sampleMarker(
   image: PNG,
   canvas: { x: number; y: number },
   uid: string,
+  sampleHexes?: { q: number; r: number; altitude: number }[],
 ) {
+  if (sampleHexes) {
+    const values = await Promise.all(
+      sampleHexes.map(async (hex) => {
+        const point = await page.evaluate(
+          (target) => window.__TEST__?.screenPosOfHex(target) ?? null,
+          hex,
+        )
+        if (!point)
+          throw new Error(`Hex ${JSON.stringify(hex)} is not on screen`)
+        return sampleLightness(image, canvas.x + point.x, canvas.y + point.y)
+      }),
+    )
+    values.sort((left, right) => left - right)
+    return values[Math.floor(values.length / 2)]
+  }
+
   const point = await page.evaluate(
     (id: string) => window.__TEST__?.screenPosOfObjectiveMarker(id) ?? null,
     uid,
   )
   if (!point) throw new Error(`Objective marker ${uid} is not on screen`)
   const offsets = [
-    [9, 0],
-    [-9, 0],
-    [0, 9],
-    [0, -9],
+    [22, 12],
+    [-22, 12],
+    [22, -12],
+    [-22, -12],
   ] as const
   const values = offsets.map(([x, y]) =>
     sampleLightness(image, canvas.x + point.x + x, canvas.y + point.y + y),
@@ -180,6 +201,14 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
     }
 
     for (const preset of ['Midday', 'Evening (west)'] as const) {
+      if (tier === 'low') {
+        await graphics.click()
+        await pickFromMenu(page, 'Medium (diffuse textures)')
+        await expect(page.getByTestId('graphics-texture-status')).toHaveText(
+          'Textures ready',
+        )
+      }
+
       await page.getByRole('button', { name: '3D look...' }).click()
       const dialog = page.getByRole('dialog', { name: '3D look settings' })
       const presetPicker = dialog.getByRole('combobox', {
@@ -188,6 +217,11 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
       await presetPicker.click()
       await page.getByRole('option', { name: preset }).click()
       await page.getByRole('button', { name: 'Close 3D look settings' }).click()
+
+      if (tier === 'low') {
+        await graphics.click()
+        await pickFromMenu(page, tierLabel)
+      }
 
       const overlayColorsWithLights = new Map<
         string,
@@ -206,13 +240,29 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
         const canvas = page.locator('canvas').first()
         const bounds = await canvas.boundingBox()
         if (!bounds) throw new Error('The WebGL canvas is not visible')
-        const shadowBounds = await canvas.getAttribute(
-          'data-shadow-camera-bounds',
+        await expect
+          .poll(
+            async () =>
+              (await canvas.getAttribute('data-shadow-camera-bounds')) !== null,
+          )
+          .toBe(lightsOn)
+
+        const selectedLandPoint = await page.evaluate(
+          (uid: string) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+          landUID,
         )
-        expect(
-          shadowBounds !== null,
-          'directional shadows follow the toggle',
-        ).toBe(lightsOn)
+        if (!selectedLandPoint) {
+          throw new Error('Selected land piece is not on screen')
+        }
+        await page.mouse.move(
+          bounds.x + selectedLandPoint.x,
+          bounds.y + selectedLandPoint.y,
+        )
+        await expect
+          .poll(() =>
+            page.evaluate(() => window.__TEST__?.snapshot().hoveredPieceID),
+          )
+          .toBe(landUID)
 
         const image = PNG.sync.read(await page.screenshot())
         if (lightsOn && process.env.E2E_EVIDENCE === '1') {
@@ -277,13 +327,6 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
           }
         }
 
-        const selectedLandPoint = await page.evaluate(
-          (uid: string) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
-          landUID,
-        )
-        if (!selectedLandPoint) {
-          throw new Error('Selected land piece is not on screen')
-        }
         const selectedLandColor = sampleColor(
           image,
           bounds.x + selectedLandPoint.x,
@@ -345,6 +388,10 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
           image,
           bounds,
           'objective-ground',
+          getObjectiveMarkerFootprint(
+            OBJECTIVE_MARKERS_FIXTURE_HEX_MAP
+              .objectiveMarkers[0] as ObjectiveMarker,
+          ),
         )
         const whiteMarker = await sampleMarker(
           page,

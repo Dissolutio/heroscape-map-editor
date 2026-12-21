@@ -28,6 +28,19 @@ export function shouldUseTieredModelTexture(
   return tier !== 'low' && textureLoadStatus === 'ready' && hasBaseColorMap
 }
 
+export function shouldUseUnlitModelTextureFallback(
+  isLightsAndShadowsRender: boolean,
+  hasBaseColorMap: boolean,
+  isHighlighted: boolean,
+  hasTierTexture: boolean,
+) {
+  return (
+    !isLightsAndShadowsRender &&
+    hasBaseColorMap &&
+    (!isHighlighted || hasTierTexture)
+  )
+}
+
 export function getTexturedModelPbrProperties(
   tier: GraphicsTier,
   sourceMaterial: Pick<MeshStandardMaterial, 'roughness' | 'roughnessMap'>,
@@ -94,7 +107,12 @@ export function useTexturedModelMaterial({
     Boolean(map),
   )
   const isPreview = pid === undefined
-  const useUnlitTexture = !isLightsAndShadowsRender && Boolean(map)
+  const useUnlitTexture = shouldUseUnlitModelTextureFallback(
+    isLightsAndShadowsRender,
+    Boolean(map),
+    isHighlighted,
+    useTexture,
+  )
   const useModelMaterial = isPreview
     ? useTexture
     : useTexture || useUnlitTexture
