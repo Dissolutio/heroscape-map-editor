@@ -1,5 +1,6 @@
 import { buildDock, openBuildPicker } from './build-tools'
 import { openDrawer } from './drawer'
+import { openSettingsTab } from './settings'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 import {
   OBJECTIVE_MARKERS_FIXTURE_HEX_MAP,
@@ -319,13 +320,13 @@ test('suggests unit names lazily and keeps them in saved map files', async ({
   await expect(
     page.getByRole('option', { name: 'Hrognak (1.0)', exact: true }),
   ).toHaveCount(0)
-  await openDrawer(page)
-  const vcToggle = page.getByRole('checkbox', {
+  const settings = await openSettingsTab(page, 'General')
+  const vcToggle = settings.getByRole('checkbox', {
     name: 'Include VC unit/terrain data',
   })
   await expect(vcToggle).not.toBeChecked()
   await vcToggle.check()
-  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await settings.getByRole('button', { name: 'Close settings' }).click()
   await nameInput.fill('Hro')
   await nameInput.fill('Hrognak')
   await expect(

@@ -24,7 +24,6 @@ import { getCollectionLandSupply } from '../utils/adaptToCollection'
 import { FeedbackDialog } from './FeedbackDialog'
 import { DIALOGS } from './dialogNames'
 import { MdGridView, MdChecklist } from 'react-icons/md'
-import { VCContentSetting } from './VCContentSetting'
 
 type Props = { unread: number; onOpenWhatsNew: () => void }
 
@@ -91,9 +90,6 @@ export function MapMenu({ unread, onOpenWhatsNew }: Props) {
                 is2DOpen={is2DOpen}
                 onAction={() => setOpen(false)}
               />
-              <div className="px-4">
-                <VCContentSetting />
-              </div>
               <h3>Map</h3>
               <Row
                 primary="Edit Map Details"
