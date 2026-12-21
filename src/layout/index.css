@@ -151,7 +151,7 @@ body > .stats-panel {
   pointer-events: auto;
 }
 #resize-shift-panel {
-  width: min(290px, calc(100cqw - 16px));
+  width: min(290px, 100%);
 }
 .build-controls-container {
   display: flex;

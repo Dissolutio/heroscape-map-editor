@@ -16,18 +16,30 @@ import {
   MdSwapHoriz,
 } from 'react-icons/md'
 import { FileControlsTab } from '../controls/FileControlsTab'
+import { ResizeShiftPanel } from '../controls/ResizeShiftPanel'
 import { ControlTabsListItemButton as Row } from '../controls/ControlTabsListItemButton'
 import { AdaptToCollectionDialog } from '../controls/AdaptToCollectionDialog'
 import { ControlsWidthContextProvider } from '../controls/useControlWidth'
 import useBoundStore from '../store/store'
+import type { MapFileState } from '../types'
 import { getCollectionLandSupply } from '../utils/adaptToCollection'
 import { FeedbackDialog } from './FeedbackDialog'
 import { DIALOGS } from './dialogNames'
-import { MdGridView, MdChecklist } from 'react-icons/md'
+import { MdGridView, MdChecklist, MdOpenWith } from 'react-icons/md'
 
-type Props = { unread: number; onOpenWhatsNew: () => void }
+type Props = {
+  unread: number
+  onOpenWhatsNew: () => void
+  isResizing: boolean
+  setIsResizing: (value: boolean) => void
+}
 
-export function MapMenu({ unread, onOpenWhatsNew }: Props) {
+export function MapMenu({
+  unread,
+  onOpenWhatsNew,
+  isResizing,
+  setIsResizing,
+}: Props) {
   const [open, setOpen] = useState(false)
   const [feedback, setFeedback] = useState(false)
   const [adapt, setAdapt] = useState(false)
@@ -43,13 +55,27 @@ export function MapMenu({ unread, onOpenWhatsNew }: Props) {
   const hasConflicts = useBoundStore((s) => s.conflictedPieceUIDs.length > 0)
   const editInventory = useBoundStore((s) => s.toggleIsPieceInventoryDialogOpen)
   const drawerRef = useRef(null)
+  const boardHexes = useBoundStore((s) => s.boardHexes)
+  const boardPieces = useBoundStore((s) => s.boardPieces)
+  const hexMap = useBoundStore((s) => s.hexMap)
   function launch(action: () => void) {
     setOpen(false)
+    setIsResizing(false)
     action()
+  }
+  const logState = () => {
+    console.log('🚀 ~ Controls ~ boardHexes:', boardHexes)
+    console.log({ boardPieces, hexMap } as MapFileState)
   }
   return (
     <>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(value) => {
+          setOpen(value)
+          if (!value) setIsResizing(false)
+        }}
+      >
         <DialogTrigger
           render={
             <IconButton
@@ -88,9 +114,24 @@ export function MapMenu({ unread, onOpenWhatsNew }: Props) {
               <h3>File</h3>
               <FileControlsTab
                 is2DOpen={is2DOpen}
-                onAction={() => setOpen(false)}
+                onAction={() => {
+                  setOpen(false)
+                  setIsResizing(false)
+                }}
               />
               <h3>Map</h3>
+              <Row
+                primary="Resize / Shift"
+                icon={<MdOpenWith />}
+                ariaExpanded={isResizing}
+                ariaControls="resize-shift-panel"
+                onClick={() => setIsResizing(!isResizing)}
+              />
+              {isResizing && (
+                <div className="px-2">
+                  <ResizeShiftPanel />
+                </div>
+              )}
               <Row
                 primary="Edit Map Details"
                 icon={<MdEdit />}
@@ -141,6 +182,13 @@ export function MapMenu({ unread, onOpenWhatsNew }: Props) {
                 icon={<MdFeedback />}
                 onClick={() => launch(() => setFeedback(true))}
               />
+              {import.meta.env.DEV && (
+                <Row
+                  primary="Log state"
+                  icon={<MdOpenWith />}
+                  onClick={logState}
+                />
+              )}
             </ControlsWidthContextProvider>
           </nav>
         </DialogContent>

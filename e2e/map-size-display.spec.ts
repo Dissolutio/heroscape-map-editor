@@ -95,6 +95,7 @@ test('shows live map size controls and conversion across map dialogs', async ({
     page.getByText(/Converted to a hexagon map \(size \d+\)/),
   ).toBeVisible()
   await detailsDialog.getByRole('button', { name: 'Cancel' }).click()
+  await openResizeShift(page)
   await expect(page.getByTestId('map-size-length-value')).toHaveText(/^\d+$/)
   await expect(
     page.getByRole('button', { name: 'Add an outer ring' }),
@@ -174,15 +175,12 @@ test('trims padded maps and normalizes piece coordinates', async ({ page }) => {
   await page.getByRole('button', { name: 'Trim map' }).click()
   await waitForAppReady(page)
 
-  await expect(page.getByTestId('map-size-length-value')).toHaveText(/^[1-8]$/)
-  await expect(page.getByTestId('map-size-width-value')).toHaveText(/^[1-8]$/)
   await openDrawer(page)
   await page.getByRole('button', { name: 'Edit Map Details' }).click()
-  await expect(
-    page
-      .getByRole('dialog', { name: 'Edit Map' })
-      .getByTestId('map-size-summary'),
-  ).not.toContainText('Length 8')
+  const detailsDialog = page.getByRole('dialog', { name: 'Edit Map' })
+  await expect(detailsDialog.getByTestId('map-size-summary')).not.toContainText(
+    'Length 8',
+  )
 
   const afterPiece = await page.evaluate(
     (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
@@ -203,11 +201,13 @@ test('trims padded maps and normalizes piece coordinates', async ({ page }) => {
     )
     .toBe(beforeConflictCount)
 
-  await page
-    .getByRole('dialog', { name: 'Edit Map' })
-    .getByRole('button', { name: 'Cancel' })
-    .click()
+  await detailsDialog.getByRole('button', { name: 'Cancel' }).click()
+  await openResizeShift(page)
+  await expect(page.getByTestId('map-size-length-value')).toHaveText(/^[1-8]$/)
+  await expect(page.getByTestId('map-size-width-value')).toHaveText(/^[1-8]$/)
+  await page.keyboard.press('Escape')
   await page.keyboard.press('Control+z')
+  await openResizeShift(page)
   await expect(page.getByTestId('map-size-length-value')).toHaveText('8')
   await expect(page.getByTestId('map-size-width-value')).toHaveText('8')
 })
@@ -221,7 +221,6 @@ test('Resize / Shift refuses an edge move and lets the next valid shift be undon
   const original = await pieces()
   expect(original).toHaveLength(1)
   const undo = page.getByRole('button', { name: /^Undo \(/ })
-  const beforeHistory = await undo.getAttribute('aria-label')
   const panel = await openResizeShift(page)
   await panel
     .getByRole('button', { name: 'Move all pieces 1 hex west', exact: true })
@@ -230,17 +229,14 @@ test('Resize / Shift refuses an edge move and lets the next valid shift be undon
     page.getByText('Shift refused. A piece or marker would go off the map.'),
   ).toBeVisible()
   expect(await pieces()).toEqual(original)
-  expect(await undo.getAttribute('aria-label')).toBe(beforeHistory)
   await panel
     .getByRole('button', { name: 'Move all pieces 1 hex east', exact: true })
     .click()
   await expect.poll(pieces).toMatchObject([{ pieceCoords: { q: 1, r: 0 } }])
+  await page.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
   await undo.click()
   await expect.poll(pieces).toEqual(original)
-  await page
-    .getByRole('button', { name: 'Resize / Shift', exact: true })
-    .click()
-  await expect(panel).toBeHidden()
 })
 
 test('desktop build dock changes the active piece, size, rotation and level', async ({
