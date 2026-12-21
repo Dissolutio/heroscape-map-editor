@@ -395,3 +395,13 @@ tiles looks with both camera modes.
 - Confirm actual VirtualScape negative-coordinate behavior and size limits,
   plus print behavior for huge sparse extents. A writer's signed field alone
   is not evidence that the external application handles all such maps.
+
+## Owner decisions (2026-12-21)
+
+- **SVG and PDF crop to what's built**, not to the map's saved size or
+  margins. A new export option sets how many hexes of padding to add around
+  the content: 0 to 3, default 1.
+- **The camera never re-centres while building.** "Centred" means framing
+  the content on load and on Zoom to map, as recommended above.
+- **VirtualScape and negative coordinates:** to be tested by the owner with
+  a test map (four single hexes at X/Y of ±2) before export changes.
