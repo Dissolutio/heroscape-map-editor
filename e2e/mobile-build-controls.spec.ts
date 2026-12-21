@@ -137,6 +137,40 @@ test('mobile quick actions rotate, place, undo, and redo', async ({ page }) => {
     .toBe(placed?.rotation)
 })
 
+test('portrait selected-piece readout collapses above quick actions', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(FIXTURE_URL)
+  await waitForAppReady(page)
+
+  const grass = await findPieceUid(page, { inventoryID: 'g1', q: 0, r: 2 })
+  await clickPiece(page, grass)
+
+  const readout = page.getByTestId('selected-piece-readout')
+  const toggle = readout.getByRole('button', {
+    name: 'Selected piece details',
+  })
+  const actions = page.getByRole('toolbar', { name: 'Mobile build actions' })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  const readoutBounds = await readout.boundingBox()
+  const actionsBounds = await actions.boundingBox()
+  if (!readoutBounds || !actionsBounds)
+    throw new Error('Missing selected-piece readout or quick actions')
+  expect(readoutBounds.height).toBeLessThanOrEqual(48)
+  expect(readoutBounds.y + readoutBounds.height).toBeLessThanOrEqual(
+    actionsBounds.y,
+  )
+
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(
+    readout.getByRole('button', { name: 'Use selected piece as pen' }),
+  ).toBeVisible()
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+})
+
 test('sheet gestures belong to their starting surface', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(FIXTURE_URL)

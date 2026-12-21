@@ -175,6 +175,11 @@ body > .stats-panel {
 .mobile-quick-actions {
   display: none;
 }
+.selected-piece-mobile-readout,
+.selected-piece-mobile-chip,
+.selected-piece-mobile-details {
+  display: none;
+}
 @media (width < 1000px) {
   .editor-main {
     flex-direction: column;
@@ -230,6 +235,43 @@ body > .stats-panel {
   }
   .build-picker-rotation {
     display: none;
+  }
+  .selected-piece-readout {
+    display: none;
+  }
+  .selected-piece-mobile-readout {
+    position: absolute;
+    z-index: 5;
+    right: 12px;
+    bottom: 4px;
+    left: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: stretch;
+  }
+  .selected-piece-mobile-chip {
+    display: flex;
+    justify-content: space-between;
+    min-height: 40px;
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--card);
+    padding: 0 12px;
+    color: var(--card-foreground);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
+  }
+  .selected-piece-mobile-details {
+    display: block;
+    max-height: 42dvh;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card);
+    padding: 8px;
+    color: var(--card-foreground);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
   }
   .editor-workspace[data-settings-open="true"] .build-controls-container {
     display: none;

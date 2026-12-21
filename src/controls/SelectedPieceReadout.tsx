@@ -1,7 +1,11 @@
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/misc'
 import type { CameraControls } from '@react-three/drei'
 import type { RefObject } from 'react'
+import { useState } from 'react'
+import { MdExpandLess, MdExpandMore } from 'react-icons/md'
 import type { ObjectiveMarker } from '../data/objectiveMarkers'
+import { piecesSoFar } from '../data/pieces'
 import useBoundStore from '../store/store'
 import ObjectiveMarkerControls from './ObjectiveMarkerControls'
 import { SelectedPieceControls } from './SelectedPieceControls'
@@ -24,11 +28,56 @@ const SelectedPieceReadout = ({
     (s) => s.hexMap.objectiveMarkers ?? EMPTY_OBJECTIVE_MARKERS,
   )
   const { isSmallScreenWidth } = useMuiMediaQuery()
+  const [expandedSelectionKey, setExpandedSelectionKey] = useState<
+    string | null
+  >(null)
+  const selectionKey = selectedObjectiveMarkerUID
+    ? `marker:${selectedObjectiveMarkerUID}`
+    : `pieces:${selectedPieceIDs.join(',')}`
+  const mobileExpanded = expandedSelectionKey === selectionKey
+  const toggleMobileExpanded = () =>
+    setExpandedSelectionKey((current) =>
+      current === selectionKey ? null : selectionKey,
+    )
   const selectedObjectiveMarker = objectiveMarkers.find(
     (marker) => marker.uid === selectedObjectiveMarkerUID,
   )
 
   if (selectedObjectiveMarker) {
+    if (isSmallScreenWidth) {
+      const markerValue = selectedObjectiveMarker.content.value
+      const markerLabel =
+        selectedObjectiveMarker.name ?? `Objective marker ${markerValue}`
+      return (
+        <div
+          data-testid="selected-objective-marker-readout"
+          className="selected-piece-mobile-readout"
+        >
+          {mobileExpanded && (
+            <div
+              id="selected-objective-marker-details"
+              className="selected-piece-mobile-details"
+            >
+              <ObjectiveMarkerControls marker={selectedObjectiveMarker} />
+              <SaveSelectionButton />
+            </div>
+          )}
+          <Button
+            variant="plain"
+            className="selected-piece-mobile-chip"
+            aria-label="Selected piece details"
+            aria-expanded={mobileExpanded}
+            aria-controls="selected-objective-marker-details"
+            onClick={toggleMobileExpanded}
+          >
+            <span className="min-w-0 truncate">
+              {markerLabel} · {selectedObjectiveMarker.size}-hex
+            </span>
+            {mobileExpanded ? <MdExpandLess /> : <MdExpandMore />}
+          </Button>
+        </div>
+      )
+    }
     return (
       <div
         data-testid="selected-objective-marker-readout"
@@ -55,6 +104,46 @@ const SelectedPieceReadout = ({
   }
   const firstBp = boardPieces.find((bp) => selectedPieceIDs.includes(bp.uid))
   if (!firstBp) return null
+
+  if (isSmallScreenWidth) {
+    const pieceTitle =
+      selectedPieceIDs.length > 1
+        ? `${selectedPieceIDs.length} pieces selected`
+        : (piecesSoFar[firstBp.inventoryID]?.title ?? firstBp.inventoryID)
+    return (
+      <div
+        data-testid="selected-piece-readout"
+        className="selected-piece-mobile-readout"
+      >
+        {mobileExpanded && (
+          <div
+            id="selected-piece-details"
+            className="selected-piece-mobile-details"
+          >
+            <Card className="p-0">
+              <div className="p-2">
+                <SelectedPieceControls cameraControlsRef={cameraControlsRef} />
+                <SaveSelectionButton />
+              </div>
+            </Card>
+          </div>
+        )}
+        <Button
+          variant="plain"
+          className="selected-piece-mobile-chip"
+          aria-label="Selected piece details"
+          aria-expanded={mobileExpanded}
+          aria-controls="selected-piece-details"
+          onClick={toggleMobileExpanded}
+        >
+          <span className="min-w-0 truncate">
+            {pieceTitle} · Alt {firstBp.altitude}
+          </span>
+          {mobileExpanded ? <MdExpandLess /> : <MdExpandMore />}
+        </Button>
+      </div>
+    )
+  }
 
   const cardWidth = isSmallScreenWidth ? 160 : 185
 
