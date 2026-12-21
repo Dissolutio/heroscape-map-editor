@@ -20,6 +20,8 @@ export function BuildDock({
   const pieceSize = useBoundStore((s) => s.pieceSize)
   const markerSize = useBoundStore((s) => s.objectiveMarkerDraft.size)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
+  const activeSize =
+    penMode === OBJECTIVE_MARKER_PEN_MODE ? markerSize : pieceSize
   const [expanded, setExpanded] = useState(false)
   const handleRef = useRef<HTMLButtonElement>(null)
   const gesture = useRef<{
@@ -119,7 +121,7 @@ export function BuildDock({
         <span>
           {is2DOpen
             ? `Viewing level ${viewingLevel}`
-            : `${penModeLabel(penMode)} · ${penMode === OBJECTIVE_MARKER_PEN_MODE ? markerSize : pieceSize} hex · Level ${viewingLevel}`}
+            : `${penModeLabel(penMode)}${activeSize ? ` · ${activeSize} hex` : ''} · Level ${viewingLevel}`}
         </span>
       </Button>
       <div id="build-picker-contents" className="build-picker-contents">

@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { FcRedo, FcUndo } from 'react-icons/fc'
+import { MdRedo, MdUndo } from 'react-icons/md'
 import useTemporalStore from '../hooks/useTemporalStore'
 import {
   redoWithSelectionRestore,
@@ -19,7 +20,7 @@ const UndoRedoButtonGroup = ({ compact = false }: { compact?: boolean }) => {
     <div role="group" className="inline-flex">
       {/* <Button onClick={() => useBoundStore.temporal.getState().clear()}>CLEAR</Button> */}
       <Button
-        variant="default"
+        variant={compact ? 'plain' : 'default'}
         title={`(ctrl/cmd + Z) (${pastStates.length} undoable actions)`}
         aria-label={`Undo (${pastStates.length} undoable actions)`}
         onClick={() => undoWithSelectionRestore()}
@@ -31,11 +32,11 @@ const UndoRedoButtonGroup = ({ compact = false }: { compact?: boolean }) => {
             : 'rounded-r-none border-primary-foreground/20 border-r text-[0.7em]'
         }
       >
-        <FcUndo size={16} />
+        {compact ? <MdUndo /> : <FcUndo size={16} />}
         {!compact && 'Undo'}
       </Button>
       <Button
-        variant="default"
+        variant={compact ? 'plain' : 'default'}
         title={`(ctrl/cmd + Y) (${futureStates.length} redoable actions)`}
         aria-label={`Redo (${compact ? futureStates.length : pastStates.length} undoable actions)`}
         onClick={() => redoWithSelectionRestore()}
@@ -45,7 +46,7 @@ const UndoRedoButtonGroup = ({ compact = false }: { compact?: boolean }) => {
           compact ? 'min-h-11 min-w-11' : 'rounded-l-none text-[0.7em]'
         }
       >
-        <FcRedo size={16} />
+        {compact ? <MdRedo /> : <FcRedo size={16} />}
         {!compact && 'Redo'}
       </Button>
     </div>
