@@ -168,6 +168,14 @@ export type E2EPieceSummary = {
  */
 export type E2ETestBridge = {
   snapshot: () => E2ESnapshot
+  birdsEyeLayers: () => Record<
+    'lower' | 'current' | 'ghost',
+    {
+      pieceUIDs: string[]
+      materialOpacities: number[]
+      instanceCount: number
+    } | null
+  >
   /** Whether the requested tier's texture load and renderer switch are done. */
   isGraphicsTierReady: (tier: 'low' | 'medium' | 'high') => boolean
   listPieces: () => E2EPieceSummary[]

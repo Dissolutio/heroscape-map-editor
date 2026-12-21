@@ -11,7 +11,7 @@ import {
   Stats,
   Text,
 } from '@react-three/drei'
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas, events, useThree } from '@react-three/fiber'
 import { Profiler } from 'react'
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
@@ -64,6 +64,7 @@ import {
   WebGLContextCreationError,
 } from './webglContext'
 import { getDragState } from './drag/dragController'
+import { filterBirdsEyeIntersections } from './birdsEyePicking'
 import {
   didLastPointerGestureMove,
   startPointerGestureTracking,
@@ -75,6 +76,14 @@ const BILLBOARD_WARMUP_MS = 4000
 const WEBGL_FAILURE_SESSION_KEY = 'webgl-context-failure-reported'
 let webglFailureReported = false
 let webglFailureDiagnostics: WebGLDiagnostics | null = null
+
+const createWorldEvents: typeof events = (store) => ({
+  ...events(store),
+  filter: (intersections) =>
+    useBoundStore.getState().cameraMode === 'birdsEye'
+      ? filterBirdsEyeIntersections(intersections)
+      : intersections,
+})
 
 const isTauri = () =>
   typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -534,7 +543,7 @@ const World = ({
                 priority: 1,
                 connected: undefined,
               })
-            : undefined
+            : createWorldEvents
         }
         onPointerMissed={(event) => {
           if (isResizing || event.button !== 0) {

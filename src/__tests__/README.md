@@ -10,6 +10,12 @@ Most tests are **pure-logic tests** (hex math, placement rules, serialization,
 load). They run in Node with no browser or three.js rendering. The focused
 export-border test also renders minimal SVG and PDF output.
 
+`birds-eye-visibility.test.ts` covers level visibility classes, half-level
+fluid surfaces, overlays, and attachments.
+`world/birdsEyeAppearance.test.ts` covers private faded materials, late model
+mounts, cleanup, and active-level hit priority.
+`world/birdsEyeTroika.test.ts` protects faded text shaders and outlined labels.
+
 `birds-eye-level-commands.test.ts` covers empty-level navigation, half-levels,
 rigid group moves, and fixed Void Marker refusals.
 

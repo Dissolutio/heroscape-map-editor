@@ -469,6 +469,8 @@ const GenericTerrainColorsForm = () => {
 const ViewPreferencesSwitchForm = () => {
   const cameraMode = useBoundStore((s) => s.cameraMode)
   const setCameraMode = useBoundStore((s) => s.setCameraMode)
+  const isBirdsEyeOnionSkin = useBoundStore((s) => s.isBirdsEyeOnionSkin)
+  const setBirdsEyeOnionSkin = useBoundStore((s) => s.setBirdsEyeOnionSkin)
   const graphicsTier = useBoundStore((s) => s.graphicsTier)
   const effectiveGraphicsTier = useBoundStore((s) => s.effectiveGraphicsTier)
   const setGraphicsTier = useBoundStore((s) => s.setGraphicsTier)
@@ -572,9 +574,23 @@ const ViewPreferencesSwitchForm = () => {
           ]}
         />
         {cameraMode === 'birdsEye' && (
-          <p className="mb-2 text-muted-foreground text-xs">
-            Bird's eye places pieces on the viewing level.
-          </p>
+          <>
+            <p className="mb-2 text-muted-foreground text-xs">
+              Bird's eye places pieces on the viewing level.
+            </p>
+            <ControlLabel
+              control={
+                <Switch
+                  size="sm"
+                  checked={isBirdsEyeOnionSkin}
+                  onChange={(event) =>
+                    setBirdsEyeOnionSkin(event.target.checked)
+                  }
+                />
+              }
+              label="Show higher levels (onion skin)"
+            />
+          </>
         )}
         <div className="flex flex-col gap-1">
           <SimpleTooltip title="Low uses the classic look with no textures. Medium uses diffuse textures. High adds PBR normal and ORM maps, enables lights and shadows, and uses alternate cap images.">

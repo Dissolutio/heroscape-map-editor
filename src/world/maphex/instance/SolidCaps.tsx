@@ -38,7 +38,11 @@ const baseSolidCapCylinderArgs: CylinderGeometryArgs = [
 // Create geometry once at module level to avoid GPU memory leaks
 const basicCapGeometry = new CylinderGeometry(...baseSolidCapCylinderArgs)
 
-const SolidCaps = ({ boardHexArr, onPointerUp }: DreiCapProps) => {
+const SolidCaps = ({
+  boardHexArr,
+  onPointerUp,
+  showAll = false,
+}: DreiCapProps & { showAll?: boolean }) => {
   const ref = React.useRef<InstanceRefType>(null)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const isLightsAndShadowsRender = useBoundStore(
@@ -47,7 +51,9 @@ const SolidCaps = ({ boardHexArr, onPointerUp }: DreiCapProps) => {
   const genericSolidCapColor = useBoundStore((s) => s.genericSolidCapColor)
 
   if (boardHexArr.length === 0) return null
-  const range = boardHexArr.filter((bh) => bh.altitude <= viewingLevel).length
+  const range = showAll
+    ? boardHexArr.length
+    : boardHexArr.filter((bh) => bh.altitude <= viewingLevel).length
   return (
     <Instances
       limit={INSTANCE_LIMIT}

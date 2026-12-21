@@ -95,6 +95,8 @@ export interface UISlice {
   toggleIsShowStartZones: (s: boolean) => void
   isShowGlyphs: boolean
   toggleIsShowGlyphs: (show: boolean) => void
+  isBirdsEyeOnionSkin: boolean
+  setBirdsEyeOnionSkin: (show: boolean) => void
   isShowObjectiveMarkers: boolean
   toggleIsShowObjectiveMarkers: (show: boolean) => void
   isObjectiveMarkerNumbersFaceCamera: boolean
@@ -384,6 +386,8 @@ const createUISlice: StateCreator<
   setRememberedMapAuthor: (name: string) => set({ rememberedMapAuthor: name }),
   isShowStartZones: true,
   isShowGlyphs: true,
+  isBirdsEyeOnionSkin: false,
+  setBirdsEyeOnionSkin: (show) => set({ isBirdsEyeOnionSkin: show }),
   isShowObjectiveMarkers: true,
   toggleIsObjectiveMarkerNumbersFaceCamera: (show) =>
     set({ isObjectiveMarkerNumbersFaceCamera: show }),
