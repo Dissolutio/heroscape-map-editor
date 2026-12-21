@@ -461,6 +461,7 @@ export const useApplyHotkeys = ({
     canDecrementViewingLevel: viewingLevel > 0,
     canRotatePiece:
       isPlacementPenMode(penMode) ||
+      penMode === OBJECTIVE_MARKER_PEN_MODE ||
       selectedPieceIDs.length > 0 ||
       Boolean(selectedObjectiveMarkerUID),
   }

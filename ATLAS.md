@@ -10,7 +10,7 @@ and dependencies are intentionally omitted.
 - **Core Entry Points:** [`src/layout/HomePage.tsx`](./src/layout/HomePage.tsx) composes the editor shell; [`src/ROUTES.ts`](./src/ROUTES.ts) defines the Wouter routes.
 - **Core Entry Points:** [`src/hooks/useEvent.tsx`](./src/hooks/useEvent.tsx) provides the app event context; [`src/controls/useControlWidth.tsx`](./src/controls/useControlWidth.tsx) provides responsive control sizing.
 - **Key Call Sites:** `HomePage` mounts the header, dialogs, build dock, Resize / Shift tools, settings panel, and active 3D / SVG / PDF view.
-- **Core Entry Points:** [`src/controls/BuildDock.tsx`](./src/controls/BuildDock.tsx) provides the desktop build controls and the collapsible mobile picker.
+- **Core Entry Points:** [`src/controls/BuildDock.tsx`](./src/controls/BuildDock.tsx) provides the desktop build controls and collapsible mobile picker; [`src/controls/MobileQuickActions.tsx`](./src/controls/MobileQuickActions.tsx) exposes the shared build commands on phones.
 
 ## 3D Scene & R3F Rendering
 

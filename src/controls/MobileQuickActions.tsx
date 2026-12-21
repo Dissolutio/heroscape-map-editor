@@ -16,18 +16,16 @@ export function MobileQuickActions({ actions }: { actions: QuickActions }) {
       aria-label="Mobile build actions"
       className="mobile-quick-actions"
     >
+      <UndoRedoButtonGroup compact />
       {!is2DOpen && (
-        <>
-          <UndoRedoButtonGroup compact />
-          <IconButton
-            aria-label="Rotate Piece"
-            className="size-11"
-            disabled={!actions.canRotatePiece}
-            onClick={actions.cycleNextPieceRotation}
-          >
-            <MdRotateRight />
-          </IconButton>
-        </>
+        <IconButton
+          aria-label="Rotate Piece"
+          className="size-11"
+          disabled={!actions.canRotatePiece}
+          onClick={actions.cycleNextPieceRotation}
+        >
+          <MdRotateRight />
+        </IconButton>
       )}
       <IconButton
         aria-label="Level Down"

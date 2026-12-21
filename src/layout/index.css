@@ -172,6 +172,9 @@ body > .stats-panel {
 .build-sheet-handle {
   display: none;
 }
+.mobile-quick-actions {
+  display: none;
+}
 @media (width < 1000px) {
   .editor-main {
     flex-direction: column;
@@ -184,6 +187,17 @@ body > .stats-panel {
   }
 }
 @media (width < 600px) {
+  .desktop-undo-redo {
+    display: none;
+  }
+  .mobile-quick-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 2px;
+    padding: 4px;
+  }
   .build-controls-container {
     flex: 0 1 auto;
     max-height: 55dvh;
@@ -199,6 +213,7 @@ body > .stats-panel {
     min-height: 60px;
     white-space: normal;
     text-align: left;
+    touch-action: none;
   }
   .build-sheet-grip {
     align-self: center;
@@ -208,6 +223,12 @@ body > .stats-panel {
     background: var(--muted-foreground);
   }
   .build-controls-container[data-expanded="false"] .build-picker-contents {
+    display: none;
+  }
+  .build-picker-contents button {
+    min-height: 44px;
+  }
+  .build-picker-rotation {
     display: none;
   }
   .editor-workspace[data-settings-open="true"] .build-controls-container {
