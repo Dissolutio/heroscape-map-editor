@@ -18,6 +18,9 @@ test('mobile picker retains its selection through collapse and Settings', async 
   await waitForAppReady(page)
 
   const dock = buildDock(page)
+  await expect(
+    dock.getByRole('heading', { name: 'Build dock', exact: true }),
+  ).toHaveCount(0)
   const handle = dock.getByRole('button', { name: 'Build picker' })
   await expect(handle).toHaveAttribute('aria-expanded', 'false')
   await openBuildPicker(page)
