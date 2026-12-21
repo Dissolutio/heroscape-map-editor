@@ -41,24 +41,24 @@ branches have not been exhaustively characterized. The empty
 | `c3` | 3-hex Concrete | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `c6` | 6-hex Concrete | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `c7` | 7-hex Concrete | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `ca` | Fortress Doorway | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `cab` | Fortress Doorway (No door) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `cbc` | Fortress Wall Base (Corner) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `cbe` | Fortress Wall Base (End) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `cbs` | Fortress Wall Base (Straight) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
+| `ca` | Fortress Doorway | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Castle arch text |
+| `cab` | Fortress Doorway (No door) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Castle arch text |
+| `cbc` | Fortress Wall Base (Corner) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Castle height labels |
+| `cbe` | Fortress Wall Base (End) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Castle height labels |
+| `cbs` | Fortress Wall Base (Straight) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Castle height labels |
 | `cg1` | 1-hex Wall Walk | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `cg7` | 7-hex Wall Walk | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `cg9` | 9-hex Wall Walk | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `cn` | Cannon | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `cwc` | Fortress Wall (Corner) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `cwe` | Fortress Wall (End) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `cws` | Fortress Wall (Straight) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
+| `cwc` | Fortress Wall (Corner) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Castle height labels |
+| `cwe` | Fortress Wall (End) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Castle height labels |
+| `cws` | Fortress Wall (Straight) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Castle height labels |
 | `d1` | 1-hex Dungeon | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `d2` | 2-hex Dungeon | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `d24` | 24-hex Dungeon | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `d3` | 3-hex Dungeon | partial | Terrain decorations, optional labels, and level-specific filtering |
 | `d7` | 7-hex Dungeon | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `fw` | Fortified Wall | none | No flat footprint geometry for this catalogue size |
+| `fw` | Fortified Wall | none | No flat artwork geometry for this catalogue piece |
 | `g1` | 1-hex Grass | full | — |
 | `g2` | 2-hex Grass | full | — |
 | `g24` | 24-hex Grass | full | — |
@@ -161,7 +161,7 @@ branches have not been exhaustively characterized. The empty
 | `tr11` | Evergreen Tree (11) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
 | `tr12` | Evergreen Tree (12) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
 | `tr15` | Large Evergreen Tree (15) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `vc1` | Void Mat | none | No flat footprint geometry for this catalogue size |
+| `vc1` | Void Mat | none | No flat artwork geometry for this catalogue piece |
 | `vc2` | Two-Way Pylon | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
 | `vc3` | Three-Way Pylon | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
 | `vc4` | Deflector Shield | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |

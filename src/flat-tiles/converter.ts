@@ -326,8 +326,18 @@ const createHiveDecorations = (fillColor: string): FlatTileDecoration[] => {
     [49.96326, 98.30132, 23.901474, 8.3252325, SVG_BORDER_WIDTH / 3.6],
   ].flatMap(([cx, cy, rx, ry, svgStrokeWidth]) => {
     const halfWidth = (svgStrokeWidth * scale) / 2
-    const ring = ellipsePoints(cx, cy, rx + halfWidth / scale, ry + halfWidth / scale)
-    const inner = ellipsePoints(cx, cy, rx - halfWidth / scale, ry - halfWidth / scale)
+    const ring = ellipsePoints(
+      cx,
+      cy,
+      rx + halfWidth / scale,
+      ry + halfWidth / scale,
+    )
+    const inner = ellipsePoints(
+      cx,
+      cy,
+      rx - halfWidth / scale,
+      ry - halfWidth / scale,
+    )
     const scaledRing = ring.map((point) => ({
       x: point.x * scale,
       y: point.y * scale,
@@ -444,7 +454,7 @@ const ellipsePoints = (cx: number, cy: number, rx: number, ry: number) => {
       y: cy + ry * Math.sin(angle),
     }
   })
-  return [...points, points[0]]
+  return points
 }
 
 const polygonsToDecorations = (
@@ -495,8 +505,8 @@ const artworkDecorationsForPiece = (
   if (inventoryID === Pieces.battlement) {
     const { corners: outer, fillCorners: inner } =
       getBattlementSvgBorderPolygonPoints(
-      HEXGRID_HEX_RADIUS,
-      width / 2,
+        HEXGRID_HEX_RADIUS,
+        width / 2,
       )
     return [
       ...polygonsToDecorations([outer], svgColors.battlementBorder),
@@ -506,8 +516,8 @@ const artworkDecorationsForPiece = (
   if (inventoryID === Pieces.ladder) {
     const { corners: outer, fillCorners: inner } =
       getLadderSvgBorderPolygonPoints(
-      HEXGRID_HEX_RADIUS,
-      width / 4,
+        HEXGRID_HEX_RADIUS,
+        width / 4,
       )
     return [
       ...polygonsToDecorations([outer], '#000000'),
@@ -573,8 +583,6 @@ const artworkDecorationsForPiece = (
     ]
   }
   return []
-}
-  )
 }
 
 export const svgShapePathToFlatGeometries = (
@@ -644,6 +652,22 @@ const getCoverage = (
   if (inventoryID === Pieces.hive) {
     missing.push('Hive labels and non-path decorative marks')
   }
+  if (
+    inventoryID === Pieces.castleBaseCorner ||
+    inventoryID === Pieces.castleBaseStraight ||
+    inventoryID === Pieces.castleBaseEnd ||
+    inventoryID === Pieces.castleWallCorner ||
+    inventoryID === Pieces.castleWallStraight ||
+    inventoryID === Pieces.castleWallEnd
+  ) {
+    missing.push('Castle height labels')
+  }
+  if (
+    inventoryID === Pieces.castleArch ||
+    inventoryID === Pieces.castleArchNoDoor
+  ) {
+    missing.push('Castle arch text')
+  }
   return { coverage: 'partial' as const, missing }
 }
 
@@ -679,7 +703,10 @@ const makeRecipe = (inventoryID: string): FlatTileRecipe | undefined => {
   const source = outlineSources(
     piece.size,
     piece.terrain === HexTerrain.wallWalk,
-    inventoryID === Pieces.marvel || inventoryID === Pieces.marvelBroken,
+    inventoryID === Pieces.marvel ||
+      inventoryID === Pieces.marvelBroken ||
+      inventoryID === Pieces.marvelNoUpper ||
+      inventoryID === Pieces.marvelNoUpperBroken,
   )
   const fillGeometry = source
     ? geometryForPoints(source.fill.corners)

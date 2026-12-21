@@ -59,6 +59,9 @@ not included in this pixel sweep.
 `flat-preview.spec.ts` opens the unlinked `/flat-preview` route, waits for the
 R3F scene to report rendered meshes, advances its rotation control, and checks
 both browser console errors and uncaught page errors.
+`filled-svg-artwork-parity.spec.ts` renders the original stroke geometry beside
+the filled SVG components for all 17 covered artwork IDs, comparing PNG pixels
+at all six rotations in normal and sublevel views.
 
 ## Running
 
@@ -287,6 +290,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Window typings                                                                                                                                                                                                                       | `src/e2e/e2e-globals.d.ts`                                                          |
 | Tests, fixtures                                                                                                                                                                                                                      | `e2e/`                                                                              |
 | Flat-tile preview route renders meshes, steps rotations, and has no console/page errors                                                                                                                                              | `e2e/flat-preview.spec.ts`                                                          |
+| Original stroke artwork and filled SVG artwork match within pixel tolerance across 17 IDs, six rotations, and normal/sublevel views                                                                                                  | `e2e/filled-svg-artwork-parity.spec.ts`                                              |
 | Viewing-level regression                                                                                                                                                                                                             | `e2e/viewing-level.spec.ts`                                                         |
 | Pen hotkeys, focus after choosing a pen mode, hotkey search/recording, and rebind/export/reset/import                                                                                                                                | `e2e/hotkeys.spec.ts`                                                               |
 | Load-time map fitting                                                                                                                                                                                                                | `e2e/load-fits-map.spec.ts`                                                         |

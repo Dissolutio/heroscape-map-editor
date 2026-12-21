@@ -265,6 +265,19 @@ describe('flat-tile converter', () => {
     },
   )
 
+  it.each([Pieces.marvelNoUpper, Pieces.marvelNoUpperBroken])(
+    'uses the Marvel footprint for %s',
+    (inventoryID) => {
+      const recipe = getFlatTileRecipe(inventoryID)
+      const marvelRecipe = getFlatTileRecipe(Pieces.marvel)
+      expect(
+        Array.from(recipe!.fillGeometry!.getAttribute('position').array),
+      ).toEqual(
+        Array.from(marvelRecipe!.fillGeometry!.getAttribute('position').array),
+      )
+    },
+  )
+
   it('keeps hive artwork available to Node-based converter tests', () => {
     const hive = getFlatTileRecipe(Pieces.hive)
     expect(hive?.decorations.length).toBeGreaterThan(0)
