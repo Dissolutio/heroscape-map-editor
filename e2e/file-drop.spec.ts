@@ -11,6 +11,10 @@ const virtualscapeFixture = new URL(
   '../src/__tests__/fixtures/vs-void-mat-single.hsc',
   import.meta.url,
 )
+const virtualscapePdfFixture = new URL(
+  '../src/__tests__/fixtures/vs-pdf/08-glyphs-and-start-zones.vs-1.0.7.pdf',
+  import.meta.url,
+)
 
 async function dispatchFileDrop(
   page: import('@playwright/test').Page,
@@ -99,6 +103,44 @@ test('loads dropped JSON and VirtualScape maps without opening the file', async 
     .toEqual(['g1', 'vc1'])
   await waitForAppReady(page)
   expect(new URL(page.url()).pathname).toBe('/hs')
+})
+
+test('loads a dropped VirtualScape PDF', async ({ page }) => {
+  const pdfImportRequests: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/pdf-import/loadVirtualscapePdf'))
+      pdfImportRequests.push(request.url())
+  })
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(Math, 'sumPrecise')
+    Reflect.deleteProperty(Map.prototype, 'getOrInsertComputed')
+  })
+  await page.goto(mapUrl(FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS))
+  await waitForAppReady(page)
+  expect(pdfImportRequests).toHaveLength(0)
+
+  const dropResult = await dispatchFileDrop(
+    page,
+    '08-glyphs-and-start-zones.vs-1.0.7.pdf',
+    readFileSync(virtualscapePdfFixture),
+    'application/pdf',
+  )
+  expect(dropResult).toEqual({
+    dragOverPrevented: true,
+    dropPrevented: true,
+  })
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot()?.pieceCount))
+    .toBe(15)
+  expect(pdfImportRequests.length).toBeGreaterThan(0)
+  expect(
+    await page.evaluate(
+      () =>
+        typeof Reflect.get(Math, 'sumPrecise') === 'function' &&
+        typeof Reflect.get(Map.prototype, 'getOrInsertComputed') === 'function',
+    ),
+  ).toBe(true)
+  await waitForAppReady(page)
 })
 
 test('warns for unsupported drops and leaves the current map unchanged', async ({

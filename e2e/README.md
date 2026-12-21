@@ -39,8 +39,9 @@ altitude before and after undo in the snapshot.
 checks the resulting piece count and ladder count through the test bridge.
 `feedback.spec.ts` opens the anonymous feedback dialog, attaches a file, checks
 the development-build note, and closes the dialog.
-`file-drop.spec.ts` drops JSON and VirtualScape fixtures, checks unsupported
-file warnings, and verifies that the feedback dialog handles its own drops.
+`file-drop.spec.ts` drops JSON, VirtualScape, and PDF fixtures, checks
+unsupported-file warnings, and verifies that the feedback dialog handles its
+own drops.
 
 `graphics-tier.spec.ts` verifies the lights default at every tier, persistent
 opt-out, and the fixture map's directional shadow-camera fit.
@@ -60,6 +61,10 @@ not included in this pixel sweep.
 shadow maps, fit/lock, placement and phone pan/pinch gestures.
 `birds-eye-editing.spec.ts` covers exact-level placement, selected-piece
 level commands, fixed-level drag, undo/redo and Free smart placement.
+
+`flat-preview.spec.ts` opens the unlinked `/flat-preview` route, waits for the
+R3F scene to report rendered meshes, advances its rotation control, and checks
+both browser console errors and uncaught page errors.
 
 ## Running
 
@@ -288,6 +293,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Hidden status text                                                                                                                                                                                                                   | `src/e2e/E2EStatus.tsx`                                                             |
 | Window typings                                                                                                                                                                                                                       | `src/e2e/e2e-globals.d.ts`                                                          |
 | Tests, fixtures                                                                                                                                                                                                                      | `e2e/`                                                                              |
+| Flat-tile preview route renders meshes, steps rotations, and has no console/page errors                                                                                                                                              | `e2e/flat-preview.spec.ts`                                                          |
 | Viewing-level regression                                                                                                                                                                                                             | `e2e/viewing-level.spec.ts`                                                         |
 | Pen hotkeys, focus after choosing a pen mode, hotkey search/recording, and rebind/export/reset/import                                                                                                                                | `e2e/hotkeys.spec.ts`                                                               |
 | Load-time map fitting                                                                                                                                                                                                                | `e2e/load-fits-map.spec.ts`                                                         |
