@@ -133,6 +133,14 @@ function createTile(
   }
 }
 
+function validateInt32Coordinate(value: number, axis: 'X' | 'Y') {
+  if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) {
+    throw new RangeError(
+      `VirtualScape tile ${axis} coordinate must be within the signed 32-bit integer range`,
+    )
+  }
+}
+
 export function writeVirtualscapeMap(
   hexMap: HexMap,
   boardPieces: BoardPieces,
@@ -262,6 +270,17 @@ export function writeVirtualscapeMap(
     })
   }
 
+  const minX = tiles.reduce((min, tile) => Math.min(min, tile.posX), 0)
+  const minY = tiles.reduce((min, tile) => Math.min(min, tile.posY), 0)
+  const xShift = -minX
+  const yShift = Math.ceil(-minY / 2) * 2
+  if (xShift || yShift) {
+    for (const tile of tiles) {
+      tile.posX += xShift
+      tile.posY += yShift
+    }
+  }
+
   const writer = new BinaryWriter()
   writer.setFloat64(0.0007)
   writer.writeCString(hexMap.name)
@@ -334,6 +353,8 @@ class BinaryWriter {
   }
 
   writeTile(tile: ExportTile) {
+    validateInt32Coordinate(tile.posX, 'X')
+    validateInt32Coordinate(tile.posY, 'Y')
     this.setInt32(tile.type)
     this.setFloat64(tile.version)
     this.setInt32(tile.rotation)

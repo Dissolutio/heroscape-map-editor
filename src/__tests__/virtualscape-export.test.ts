@@ -18,6 +18,7 @@ import {
 } from '../data/readVirtualscapeMapFile'
 import { getVirtualscapeAnchorOffset } from '../data/rotationTransforms'
 import { piecesSoFar } from '../data/pieces'
+import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
 import { getPortAddonEnds } from '../data/portPieces'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import { virtualscapeTileMetadata } from '../data/virtualscapeTileMetadata'
@@ -69,6 +70,39 @@ function pieceValues(boardPieces: BoardPiece[]) {
     .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
 }
 
+function expectSameLayoutWithTranslation(
+  actual: BoardPiece[],
+  expected: BoardPiece[],
+) {
+  const key = ({ inventoryID, altitude, rotation }: BoardPiece) =>
+    `${inventoryID}:${altitude}:${rotation}`
+  const actualByKey = new Map(actual.map((piece) => [key(piece), piece]))
+  const firstExpected = expected[0]
+  const firstActual = firstExpected
+    ? actualByKey.get(key(firstExpected))
+    : undefined
+
+  expect([...actualByKey.keys()].sort()).toEqual(expected.map(key).sort())
+  expect(firstActual).toBeDefined()
+  if (!firstExpected || !firstActual) return
+
+  const offset = {
+    q: firstActual.pieceCoords.q - firstExpected.pieceCoords.q,
+    r: firstActual.pieceCoords.r - firstExpected.pieceCoords.r,
+    s: firstActual.pieceCoords.s - firstExpected.pieceCoords.s,
+  }
+  for (const piece of expected) {
+    const translated = actualByKey.get(key(piece))
+    expect(translated).toBeDefined()
+    if (!translated) continue
+    expect(translated.pieceCoords).toEqual({
+      q: piece.pieceCoords.q + offset.q,
+      r: piece.pieceCoords.r + offset.r,
+      s: piece.pieceCoords.s + offset.s,
+    })
+  }
+}
+
 const fixtureBytes = (name: string) =>
   Uint8Array.from(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)))
     .buffer
@@ -92,6 +126,167 @@ describe('Virtualscape binary export', () => {
       mapNotes: map.mapNotes,
     })
     expect(pieceValues(loaded.boardPieces)).toEqual(pieceValues([piece]))
+  })
+
+  it('shifts negative rows and columns while preserving the four-hex layout', () => {
+    const positions = [
+      { inventoryID: Pieces.grass1, x: 2, y: 2 },
+      { inventoryID: Pieces.rock1, x: -2, y: 2 },
+      { inventoryID: Pieces.sand1, x: 2, y: -2 },
+      { inventoryID: Pieces.water1, x: -2, y: -2 },
+    ]
+    const pieces = positions.map(({ inventoryID, x, y }) =>
+      makePiece(
+        inventoryID,
+        hexUtilsOddRToCube(x, y),
+        0,
+        0,
+        `${inventoryID}-${x}-${y}`,
+      ),
+    )
+    const { parsed, loaded, skipped } = importWrittenMap(map, pieces)
+
+    expect(skipped).toEqual([])
+    expect(parsed.tiles.map(({ posX, posY }) => [posX, posY])).toEqual([
+      [4, 4],
+      [0, 4],
+      [4, 0],
+      [0, 0],
+    ])
+    expect(parsed.tiles.every(({ posX, posY }) => posX >= 0 && posY >= 0)).toBe(
+      true,
+    )
+    expect(
+      loaded.boardPieces.map(({ inventoryID }) => inventoryID).sort(),
+    ).toEqual(positions.map(({ inventoryID }) => inventoryID).sort())
+
+    const importedByID = new Map(
+      loaded.boardPieces.map((piece) => [piece.inventoryID, piece]),
+    )
+    const offsetPiece = importedByID.get(positions[0].inventoryID)
+    if (!offsetPiece) throw new Error('Grass piece missing after import')
+    const offset = {
+      q: offsetPiece.pieceCoords.q - pieces[0].pieceCoords.q,
+      r: offsetPiece.pieceCoords.r - pieces[0].pieceCoords.r,
+      s: offsetPiece.pieceCoords.s - pieces[0].pieceCoords.s,
+    }
+
+    for (const piece of pieces) {
+      const importedPiece = importedByID.get(piece.inventoryID)
+      expect(importedPiece).toBeDefined()
+      if (!importedPiece) continue
+      expect(importedPiece.pieceCoords).toEqual({
+        q: piece.pieceCoords.q + offset.q,
+        r: piece.pieceCoords.r + offset.r,
+        s: piece.pieceCoords.s + offset.s,
+      })
+    }
+  })
+
+  it('leaves nonnegative coordinates unchanged', () => {
+    const pieces = [
+      makePiece(Pieces.grass1, hexUtilsOddRToCube(0, 0)),
+      makePiece(Pieces.rock1, hexUtilsOddRToCube(4, 2), 0, 0, 'rock'),
+    ]
+    const { buffer } = writeVirtualscapeMap(map, pieces)
+    const { tiles } = processVirtualScapeArrayBuffer(buffer)
+
+    expect(tiles.map(({ posX, posY }) => [posX, posY])).toEqual([
+      [0, 0],
+      [4, 2],
+    ])
+  })
+
+  it('uses an even row shift for odd negative rows', () => {
+    const pieces = [
+      makePiece(Pieces.grass1, hexUtilsOddRToCube(4, -1)),
+      makePiece(Pieces.rock1, hexUtilsOddRToCube(-2, -3), 0, 0, 'rock'),
+    ]
+    const { buffer } = writeVirtualscapeMap(map, pieces)
+    const { tiles } = processVirtualScapeArrayBuffer(buffer)
+
+    expect(tiles.map(({ posX, posY }) => [posX, posY])).toEqual([
+      [6, 3],
+      [0, 1],
+    ])
+  })
+
+  it('preserves multi-hex footprints and rotations after shifting rows', () => {
+    const pieces = [
+      makePiece(
+        Pieces.grass3,
+        hexUtilsOddRToCube(-2, -3),
+        0,
+        1,
+        'negative-grass3',
+      ),
+      makePiece(
+        Pieces.rock3,
+        hexUtilsOddRToCube(4, -1),
+        0,
+        4,
+        'negative-rock3',
+      ),
+    ]
+    const sourceHexes = Object.values(
+      rebuildBoardStateFromPieces(pieces).boardHexes,
+    ).filter(({ boardPieceUID }) => boardPieceUID)
+    const { parsed, loaded, skipped } = importWrittenMap(map, pieces)
+
+    expect(skipped).toEqual([])
+    expect(parsed.tiles.every(({ posX, posY }) => posX >= 0 && posY >= 0)).toBe(
+      true,
+    )
+    expect(loaded.boardPieces).toHaveLength(pieces.length)
+    for (const piece of pieces) {
+      const importedPiece = loaded.boardPieces.find(
+        ({ inventoryID }) => inventoryID === piece.inventoryID,
+      )
+      expect(importedPiece).toMatchObject({
+        inventoryID: piece.inventoryID,
+        rotation: piece.rotation,
+      })
+    }
+
+    const firstLoadedPiece = loaded.boardPieces.find(
+      ({ inventoryID }) => inventoryID === pieces[0].inventoryID,
+    )
+    if (!firstLoadedPiece) throw new Error('Grass piece missing after import')
+    const offset = {
+      q: firstLoadedPiece.pieceCoords.q - pieces[0].pieceCoords.q,
+      r: firstLoadedPiece.pieceCoords.r - pieces[0].pieceCoords.r,
+      s: firstLoadedPiece.pieceCoords.s - pieces[0].pieceCoords.s,
+    }
+    const translatedSourceHexes = sourceHexes
+      .map(({ q, r, s }) => `${q + offset.q},${r + offset.r},${s + offset.s}`)
+      .sort()
+    const importedHexes = Object.values(loaded.boardHexes)
+      .filter(({ boardPieceUID }) => boardPieceUID)
+      .map(({ q, r, s }) => `${q},${r},${s}`)
+      .sort()
+
+    expect(importedHexes).toEqual(translatedSourceHexes)
+  })
+
+  it('rejects coordinates outside the signed 32-bit range', () => {
+    expect(() =>
+      writeVirtualscapeMap(map, [
+        makePiece(Pieces.grass1, {
+          q: 2147483648,
+          r: 0,
+          s: -2147483648,
+        }),
+      ]),
+    ).toThrow(/VirtualScape tile X coordinate.*signed 32-bit integer range/)
+    expect(() =>
+      writeVirtualscapeMap(map, [
+        makePiece(Pieces.grass1, {
+          q: 0,
+          r: 2147483648,
+          s: -2147483648,
+        }),
+      ]),
+    ).toThrow(/VirtualScape tile Y coordinate.*signed 32-bit integer range/)
   })
 
   it('writes CStrings with the FF FE FF marker, like Virtualscape', () => {
@@ -636,9 +831,11 @@ describe('Virtualscape binary export', () => {
     ])
 
     expect(skipped).toEqual([])
-    expect(pieceValues(loaded.boardPieces)).toEqual(
-      pieceValues([...pieces, pillar, addon]),
-    )
+    expectSameLayoutWithTranslation(loaded.boardPieces, [
+      ...pieces,
+      pillar,
+      addon,
+    ])
     for (let rotation = 0; rotation < 6; rotation += 1) {
       expect(getVirtualscapeAnchorOffset(Pieces.voidMat, rotation)).toEqual(
         expect.objectContaining({
@@ -687,10 +884,13 @@ describe('Virtualscape binary export', () => {
       for (let rotation = 0; rotation < 6; rotation += 1) {
         const coords = hexUtilsOddRToCube(x, y)
         const piece = makePiece(Pieces.grass24, coords, 0, rotation)
-        const { loaded, skipped } = importWrittenMap(map, [piece])
+        const { parsed, loaded, skipped } = importWrittenMap(map, [piece])
 
         expect(skipped).toEqual([])
-        expect(pieceValues(loaded.boardPieces)).toEqual(pieceValues([piece]))
+        expect(
+          parsed.tiles.every(({ posX, posY }) => posX >= 0 && posY >= 0),
+        ).toBe(true)
+        expectSameLayoutWithTranslation(loaded.boardPieces, [piece])
       }
     }
   })
