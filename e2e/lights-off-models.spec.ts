@@ -11,6 +11,11 @@ import {
 } from './fixtures'
 import { FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS } from './fixture-map'
 
+// Settings stays open beside the map while these tests sample the canvas.
+// At 1280 px the dock and Settings leave the canvas about 645 px wide; 1600 px
+// gives it roughly the width it had before the redesign.
+test.use({ viewport: { width: 1600, height: 720 } })
+
 const MODEL_FIXTURE_URL = mapUrl(FIXTURE_HEX_MAP, [
   ...FIXTURE_PIECE_IDS,
   '0~0~0~0~tr10',

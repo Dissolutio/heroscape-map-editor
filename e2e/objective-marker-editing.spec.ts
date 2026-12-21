@@ -304,6 +304,9 @@ test('suggests unit names lazily and keeps them in saved map files', async ({
   const download = await downloadPromise
   const downloadPath = await download.path()
   if (!downloadPath) throw new Error('Map-file download was not saved')
+  // The download closes the drawer; let it finish sliding out before the
+  // canvas click below.
+  await expect(page.getByRole('navigation', { name: 'Map menu' })).toBeHidden()
 
   await page.locator('#jsonupload').setInputFiles(downloadPath)
   await waitForAppReady(page)
@@ -516,6 +519,7 @@ test('keeps auto-numbering correct after loading a map and creating a new one', 
   const download = await downloadPromise
   const downloadPath = await download.path()
   if (!downloadPath) throw new Error('Map-file download was not saved')
+  await expect(page.getByRole('navigation', { name: 'Map menu' })).toBeHidden()
 
   await page.locator('#jsonupload').setInputFiles(downloadPath)
   await waitForAppReady(page)

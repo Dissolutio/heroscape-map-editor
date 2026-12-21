@@ -604,6 +604,8 @@ test('renders issue 353 key evidence for fluids, glyphs, and the hive', async ({
   await downloadPdf('issue-353-pdf-piece-key-dark-borders.pdf')
 
   await page.setViewportSize({ width: 1400, height: 1100 })
+  // The Legend SVG download is a 2D action; leave Print first.
+  await page.getByRole('button', { name: 'View 2D Map' }).click()
   await openDrawer(page)
   const svgDownloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download Legend (SVG)' }).click()
