@@ -32,7 +32,7 @@ controls need the same commands and meaningful focus/accessible names.
 
 ## Flat tiles from SVG
 
-The owner intends to build these meshes. Ship Models first and keep it as a
+Generated from the SVG shape code (owner decision 5). Ship Models first and keep it as a
 fully usable look while this work proceeds.
 
 ### First geometry step: scale contract
@@ -236,11 +236,32 @@ can define growth, culling and fit behavior separately; agree on a bounds
 interface before either workstream changes `resolvePlacement` or map
 resizing. Test negative coordinates and map edges in both.
 
-## Short owner questions
+## Owner decisions (2026-12-21)
 
-1. Should north-up be the first release's only orientation, with 60-degree
-   snap controls later, or should snaps be available immediately?
-2. Should a new phone user default to Bird's eye, or opt in initially?
-3. For selected multi-piece groups and fixed/attached pieces, which level
-   action affordance best communicates a move that cannot be made exactly?
-   Exact placement must never silently become smart placement.
+1. **North-up only** in the first release; 60-degree snaps come later.
+2. **New phone users start in Bird's eye.** A saved preference always wins.
+3. **A level move that can't be made exactly** (a group, or a fixed or
+   attached piece) is refused with its reason, shown the same way as a
+   refused placement. Exact placement never silently becomes smart
+   placement.
+4. **Mobile build flow: place first, then adjust** (the way VirtualScape
+   users work with a trackpad or one-button mouse). Phones have no hover,
+   so rotating before placing changes a piece the user can't see. This
+   changes step 3 and the phase 4 dock:
+   - **Tap to place.** Pick a piece in the dock and tap the map: it is
+     placed and selected at once. Phones have no rotate-before-placing.
+   - **The dock switches modes.** With a piece selected, the dock becomes
+     that piece's toolbox: a large preview, then big controls for rotate,
+     Level Up/Down, move (drag on the map), place another (keeping the
+     rotation), delete, and Done. Done returns to picking. On phones the
+     dock replaces the floating selected-piece readout.
+   - **Animation explains it.** The picked thumbnail flies to where the
+     piece lands, and the dock slides between its "pick" and "piece"
+     states, so users see that the two share the space. Respect
+     prefers-reduced-motion.
+   - Desktop keeps hover previews and rotate-before-placing.
+   - **Later:** "Lay out my set" places one of each piece from the user's
+     terrain sets on the map to build from. It needs room, so it waits for
+     the infinite grid.
+5. **Flat tiles come from the SVG code** (see above), not hand-built
+   meshes.

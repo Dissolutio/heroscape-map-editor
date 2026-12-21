@@ -71,6 +71,8 @@ Bigger ideas, with detail in [docs/ideas.md](docs/ideas.md).
 
 - Map inventory always visible
 - Tray of unused pieces by terrain set, drag and drop from it
+- Lay out my set: place one of each piece from my terrain sets (after the
+  infinite grid)
 - Inventory hints in the pen selector
 - Conflict lens (heat map of problem pieces)
 - Command palette, help, tutorial, About
