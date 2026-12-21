@@ -19,14 +19,19 @@ import {
   type PlacementBoard,
   type PlacementEvaluation,
   type PlacementResolution,
+  type PlacementPolicy,
   type ResolvedPlacement,
   evaluatePlacement,
   isPlacementBlocked,
   placementBlockedMessages,
   resolvePlacement,
 } from './placement'
+import { getPieceDisplayedLevel } from './placementLevels'
 import { computeConflictedPieceUIDs } from './rebuildBoardState'
 import getPieceTemplateCoords from './rotationTransforms'
+import { getShipDeckHexIDs } from './shipDeck'
+import { getSeatedGroupUIDs } from './seatedObstacles'
+import { getPieceSupport } from './pieceSupport'
 
 /**
  * Drag-to-move for selected pieces already on the board: the pure parts
@@ -112,6 +117,31 @@ export function getDraggableSelectionGroup(
     }
   }
   return group
+}
+
+/** Include automatically coupled seated bases in exact previews and drops. */
+export function includeExactSeatedDragMembers(
+  board: PlacementBoard,
+  members: BoardPiece[],
+): BoardPiece[] {
+  const expanded = [...members]
+  const seen = new Set(members.map((member) => member.uid))
+  for (let index = 0; index < expanded.length; index++) {
+    for (const uid of getSeatedGroupUIDs(
+      expanded[index].uid,
+      board.boardHexes,
+      board.boardPieces,
+      board.setsUsed,
+    )) {
+      if (seen.has(uid)) continue
+      const piece = board.boardPieces.find((member) => member.uid === uid)
+      if (piece) {
+        expanded.push(piece)
+        seen.add(uid)
+      }
+    }
+  }
+  return expanded
 }
 
 /** The hex (cube coordinates) under a point on the ground plane. */
@@ -220,6 +250,8 @@ export type DragTargetMember = {
   unsupported: boolean
   edgeIndex?: number
   edgeId?: HexEdgeId
+  previewUnderHexes?: (BoardHex | undefined)[]
+  previewIsShipDeckUnder?: boolean
 }
 
 function hasMovingLadderSupport(
@@ -266,12 +298,17 @@ export function evaluateDragTarget(
   grabOffset: CubeCoordinate,
   movingPieces: BoardPiece[] = [bp],
   worldPoint?: { x: number; z: number },
+  policy?: PlacementPolicy,
 ): DragTarget {
   const dropHex = getDropPointerHex(pointerHex, grabOffset, board.boardHexes)
-  const members = [
+  const selectedMembers = [
     bp,
     ...movingPieces.filter((member) => member.uid !== bp.uid),
   ]
+  const members =
+    policy?.mode === 'exact'
+      ? includeExactSeatedDragMembers(board, selectedMembers)
+      : selectedMembers
   const groupEdgeDrag = members.length > 1 && isEdgeDragPiece(piece)
   const groupEdgeTarget = groupEdgeDrag
     ? getEdgeDragTarget(piece, bp, dropHex)
@@ -292,11 +329,12 @@ export function evaluateDragTarget(
       deferOffMapCheck: true,
       worldPoint: groupEdgeDrag ? undefined : worldPoint,
       edgeId: edgeTarget?.edgeId ?? groupEdgeTarget?.edgeId,
+      policy,
     },
   )
   const evaluation = evaluatePlacement(board, resolution, {
     ignoreUID: ignoredUIDs,
-    checkHeightBounds: members.length > 1,
+    checkHeightBounds: members.length > 1 || policy?.mode === 'exact',
   })
   const grabbedCoords = isPlacementBlocked(resolution)
     ? dropHex
@@ -331,13 +369,14 @@ export function evaluateDragTarget(
             member.altitude + altitudeDelta,
             member.rotation,
             ignoredUIDs,
+            policy,
           )
     const memberEvaluation =
       member.uid === bp.uid
         ? evaluation
         : evaluatePlacement(board, memberResolution, {
             ignoreUID: ignoredUIDs,
-            checkHeightBounds: members.length > 1,
+            checkHeightBounds: members.length > 1 || policy?.mode === 'exact',
           })
     const memberEdgeIndex =
       member.uid === bp.uid
@@ -412,7 +451,10 @@ export function evaluateDragTarget(
       member.piece.id === Pieces.shipWall,
   )
   if (
-    (hasLaurWallAddon || hasMovingLadderStack || hasMovingSupportedFamily) &&
+    (policy?.mode === 'exact' ||
+      hasLaurWallAddon ||
+      hasMovingLadderStack ||
+      hasMovingSupportedFamily) &&
     targetMembers.every(
       (member) =>
         !isPlacementBlocked(member.resolution) &&
@@ -439,10 +481,69 @@ export function evaluateDragTarget(
     )
     if (simulated) {
       unsupportedPieceUIDs = simulated.unsupportedPieceUIDs
+      const simulatedDecks =
+        policy?.mode === 'exact'
+          ? getShipDeckHexIDs(simulated.boardPieces)
+          : undefined
       for (const member of targetMembers) {
         const conflicted = simulated.conflictedPieceUIDs.includes(member.uid)
         member.unsupported = simulated.unsupportedPieceUIDs.includes(member.uid)
-        if (hasMovingLadderSupport(member, targetMembers)) {
+        if (policy?.mode === 'exact') {
+          if (
+            !isPlacementBlocked(member.resolution) &&
+            (isSolidTerrainHex(member.piece.terrain) ||
+              isFluidTerrainHex(member.piece.terrain))
+          ) {
+            const target = member.resolution
+            const ids = getPieceTemplateCoords({
+              clickedHex: target.coords,
+              rotation: target.rotation,
+              template: member.piece.template,
+              isVsTile: false,
+            }).map((coords) =>
+              genBoardHexID({ ...coords, altitude: target.altitude }),
+            )
+            member.previewUnderHexes = ids.map((id) => simulated.boardHexes[id])
+            member.previewIsShipDeckUnder = ids.some((id) =>
+              simulatedDecks?.has(id),
+            )
+          }
+          const before = board.boardPieces.find(
+            (item) => item.uid === member.uid,
+          )
+          const after = simulated.boardPieces.find(
+            (item) => item.uid === member.uid,
+          )
+          if (
+            member.piece.isObstaclePiece &&
+            after &&
+            !getPieceSupport(simulated, after).supported
+          ) {
+            member.unsupported = true
+          }
+          if (
+            !before ||
+            !after ||
+            getPieceDisplayedLevel(member.piece, before, board) !==
+              getPieceDisplayedLevel(member.piece, after, simulated)
+          ) {
+            member.evaluation = {
+              ...member.evaluation,
+              status: 'blocked',
+              reason: 'exactLevelUnavailable',
+            }
+          } else if (
+            member.unsupported &&
+            !conflicted &&
+            member.evaluation.reason?.includes('support')
+          ) {
+            member.evaluation = { ...member.evaluation, status: 'ok' }
+          }
+        }
+        if (
+          member.evaluation.status !== 'blocked' &&
+          hasMovingLadderSupport(member, targetMembers)
+        ) {
           member.evaluation = {
             ...member.evaluation,
             status: conflicted ? 'conflict' : 'ok',
@@ -455,6 +556,14 @@ export function evaluateDragTarget(
           hasLaurWallAddon
         ) {
           member.evaluation = { ...member.evaluation, status: 'conflict' }
+        }
+      }
+    } else if (policy?.mode === 'exact') {
+      for (const member of targetMembers) {
+        member.evaluation = {
+          ...member.evaluation,
+          status: 'blocked',
+          reason: 'exactLevelUnavailable',
         }
       }
     }
@@ -710,6 +819,8 @@ export type DragPreviewMember = {
   previewBp: BoardPiece | null
   unsupported: boolean
   edgeIndex?: number
+  previewUnderHexes?: (BoardHex | undefined)[]
+  previewIsShipDeckUnder?: boolean
 }
 
 /** The preview for a drag target (or for no target yet). */
@@ -760,6 +871,12 @@ export function getDragPreview(
       footprintHexes: member.evaluation.footprintHexes,
       previewBp: previewBPFor(member),
       unsupported: member.unsupported,
+      ...(member.previewUnderHexes
+        ? {
+            previewUnderHexes: member.previewUnderHexes,
+            previewIsShipDeckUnder: member.previewIsShipDeckUnder,
+          }
+        : {}),
       ...(member.edgeIndex === undefined
         ? {}
         : { edgeIndex: member.edgeIndex }),
@@ -782,6 +899,7 @@ function resolveRigidMemberPlacement(
   altitude: number,
   rotation: number,
   ignoredUIDs: IgnoredPieceUIDs,
+  policy?: PlacementPolicy,
 ): PlacementResolution {
   if (!isEdgeDragPiece(piece)) {
     return { piece, coords, altitude, rotation, rule: 'default' }
@@ -828,6 +946,9 @@ function resolveRigidMemberPlacement(
     ignoreUID: ignoredUIDs,
     deferOffMapCheck: true,
     edgeId: edgeId ?? undefined,
+    ...(policy?.mode === 'exact'
+      ? { policy: { mode: 'exact' as const, displayedLevel: altitude + 1 } }
+      : {}),
   })
 }
 

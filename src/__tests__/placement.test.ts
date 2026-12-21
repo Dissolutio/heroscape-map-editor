@@ -594,6 +594,8 @@ describe('placementBlockedMessages', () => {
       outOfHeight:
         'Some pieces would end up below the ground or above the highest level.',
       duplicateStartZone: 'A start zone is already on that hex.',
+      exactLevelUnavailable:
+        'This piece cannot be placed exactly on that level.',
     })
     expect(placementBlockedMessages.landTileNotOnHex).toBeUndefined()
     expect(placementBlockedMessages.notAHex).toBeUndefined()

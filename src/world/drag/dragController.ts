@@ -16,6 +16,7 @@ import {
   getDraggableSelectionGroup,
   getGrabOffset,
   initialDragState,
+  includeExactSeatedDragMembers,
   isDraggablePiece,
   shouldSwallowRelease,
   worldToCube,
@@ -33,6 +34,8 @@ import {
   shouldShowWheelHint,
 } from '../../data/dragRotation'
 import { piecesSoFar } from '../../data/pieces'
+import { getPieceDisplayedLevel } from '../../data/placementLevels'
+import { getPlacementPolicy } from '../../data/placement'
 import {
   GLYPHS_HIDDEN_MESSAGE,
   START_ZONES_HIDDEN_MESSAGE,
@@ -363,16 +366,30 @@ export function pressPieceForDrag(
 ) {
   event.stopPropagation()
   if (!uid || event.button !== 0 || state.phase !== 'idle') return
-  const { selectedPieceIDs, boardPieces, isShowStartZones, isShowGlyphs } =
-    useBoundStore.getState()
-  const members = getDraggableSelectionGroup(
+  const {
+    selectedPieceIDs,
+    boardPieces,
+    boardHexes,
+    hexMap,
+    cameraMode,
+    isShowStartZones,
+    isShowGlyphs,
+  } = useBoundStore.getState()
+  const selectedMembers = getDraggableSelectionGroup(
     selectedPieceIDs,
     uid,
     boardPieces,
     isShowStartZones,
     isShowGlyphs,
   )
-  if (!members) return
+  if (!selectedMembers) return
+  const members =
+    cameraMode === 'birdsEye'
+      ? includeExactSeatedDragMembers(
+          { boardHexes, boardPieces, setsUsed: hexMap.setsUsed },
+          selectedMembers,
+        )
+      : selectedMembers
   const bp = members.find((piece) => piece.uid === uid)
   const piece = bp && piecesSoFar[bp.inventoryID]
   if (!bp || !isDraggablePiece(piece)) return
@@ -500,16 +517,27 @@ function setTarget(
       )
     }
   }
+  const store = useBoundStore.getState()
+  const original =
+    store.boardPieces.find((bp) => bp.uid === dragged?.bp.uid) ?? dragged.bp
+  const displayedLevel =
+    store.cameraMode === 'birdsEye'
+      ? getPieceDisplayedLevel(piece, original, {
+          boardHexes: store.boardHexes,
+          boardPieces: store.boardPieces,
+        })
+      : store.viewingLevel
+  const policy = getPlacementPolicy(store.cameraMode, displayedLevel)
   const key = `${getDragTargetKey(
     piece,
     dragged.bp,
     hex,
     worldPoint,
     dragged.members.length > 1,
-  )}:rotation:${rotationSteps}`
+  )}:rotation:${rotationSteps}:${policy.mode}:${displayedLevel}`
   if (key === targetKey) return
   targetKey = key
-  const { boardHexes, boardPieces } = useBoundStore.getState()
+  const { boardHexes, boardPieces, hexMap } = useBoundStore.getState()
   const grabOffset = state.phase === 'dragging' ? state.grabOffset : null
   if (!piece || !grabOffset) return
   const transformed = rotateDragMembers(
@@ -523,13 +551,14 @@ function setTarget(
       ? { ...hex, pieceRotation: transformed.bp.rotation }
       : hex
   dragged.target = evaluateDragTarget(
-    { boardHexes, boardPieces },
+    { boardHexes, boardPieces, setsUsed: hexMap.setsUsed },
     piece,
     transformed.bp,
     resolverPointerHex,
     transformed.grabOffset,
     transformed.members,
     worldPoint,
+    policy,
   )
   setPreview(dragged.target)
 }
@@ -566,7 +595,10 @@ export function commitMoveDecision(
       store.boardPieces.find((piece) => piece.uid === move.uid),
     ),
   )
-  store.movePieces({ moves })
+  store.movePieces({
+    moves,
+    ...(store.cameraMode === 'birdsEye' ? { preserveExactLevels: true } : {}),
+  })
   if (movingStartZone && !store.isShowStartZones) {
     enqueueSnackbar({
       message: START_ZONES_HIDDEN_MESSAGE,

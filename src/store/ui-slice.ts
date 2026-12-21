@@ -37,6 +37,7 @@ import {
   type LightPosition,
   SETTINGS_DEFAULTS,
   loadSettings,
+  saveCameraModePreference,
   resetGenericTerrainColorSettings,
   resetSettings as resetStoredSettings,
 } from '../local-storage/settings'
@@ -981,7 +982,18 @@ const createUISlice: StateCreator<
   setPictureCaptureOptions: (options) =>
     set({ pictureCaptureOptions: options }),
   isCameraDisabled: false,
-  setCameraMode: (cameraMode) => set({ cameraMode }),
+  setCameraMode: (cameraMode) => {
+    const saved = saveCameraModePreference(cameraMode)
+    if (!saved.ok) {
+      enqueueSnackbar({
+        message: 'Your camera preference could not be saved locally.',
+        variant: 'warning',
+        preventDuplicate: true,
+        key: 'settings-storage-error',
+      })
+    }
+    set({ cameraMode })
+  },
   toggleIsCameraDisabled: (b: boolean) =>
     set(
       produce((s) => {

@@ -84,6 +84,7 @@ export function getUnsupportedPieceUIDs(board: {
     pillarPortIndex: buildPillarPortIndex(board.boardPieces),
     shipDeckIndex: buildShipDeckIndex(board.boardPieces),
   }
+
   const attached: BoardPiece[] = []
 
   for (const piece of board.boardPieces) {
@@ -120,4 +121,30 @@ export function getUnsupportedPieceUIDs(board: {
   return board.boardPieces
     .filter((piece) => unsupported.has(piece.uid))
     .map(({ uid }) => uid)
+}
+
+/** Extra Bird's-eye warnings for obstacles; legacy Free diagnostics are unchanged. */
+export function getUnsupportedObstacleUIDs(board: {
+  boardHexes: BoardHexes
+  boardPieces: BoardPieces
+}): string[] {
+  const unsupported = new Set(getUnsupportedPieceUIDs(board))
+  const supportBoard = {
+    boardHexes: Object.fromEntries(
+      Object.entries(board.boardHexes).filter(
+        ([, hex]) => !unsupported.has(hex.boardPieceUID ?? ''),
+      ),
+    ),
+    boardPieces: board.boardPieces.filter(
+      (piece) => !unsupported.has(piece.uid),
+    ),
+  }
+  return board.boardPieces
+    .filter((bp) => {
+      const piece = piecesSoFar[bp.inventoryID]
+      return (
+        piece?.isObstaclePiece && !getPieceSupport(supportBoard, bp).supported
+      )
+    })
+    .map((bp) => bp.uid)
 }
