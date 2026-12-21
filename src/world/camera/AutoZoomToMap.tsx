@@ -50,7 +50,13 @@ export default function AutoZoomToMap({
     const { width, length } = getBoardHexesRectangularMapDimensions(
       useBoundStore.getState().boardHexes,
     )
-    zoomToMap(mapGroupRef, cameraControlsRef, width, length)
+    zoomToMap(
+      mapGroupRef,
+      cameraControlsRef,
+      width,
+      length,
+      useBoundStore.getState().cameraMode === 'birdsEye',
+    )
   })
 
   return null

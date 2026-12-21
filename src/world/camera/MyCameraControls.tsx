@@ -1,9 +1,14 @@
 import { CameraControls } from '@react-three/drei'
+import { useThree } from '@react-three/fiber'
+import CameraControlsImpl from 'camera-controls'
 import type React from 'react'
+import { useEffect, useRef } from 'react'
+import { Vector3 } from 'three'
 import useBoundStore from '../../store/store'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { useHotkeyConfig } from '../../controls/useHotkeyConfig'
 import type { HotkeyAction } from '../../data/hotkeys'
+import { applyCameraPose, BIRDS_EYE_UP, birdsEyePosition } from './birdsEyePose'
 
 export default function MyCameraControls({
   cameraControlsRef,
@@ -15,6 +20,73 @@ export default function MyCameraControls({
   isSelectionMenuOpen: boolean
 }) {
   const isOrthoCam = useBoundStore((s) => s.isOrthoCam)
+  const isBirdsEye = useBoundStore((s) => s.cameraMode === 'birdsEye')
+  const camera = useThree((s) => s.camera)
+  const invalidate = useThree((s) => s.invalidate)
+  const poses = useRef<
+    Partial<
+      Record<
+        'free' | 'birdsEye',
+        { position: Vector3; target: Vector3; zoom: number }
+      >
+    >
+  >({})
+  const appliedMode = useRef<'free' | 'birdsEye' | null>(null)
+
+  useEffect(
+    () =>
+      useBoundStore.subscribe((state, previous) => {
+        if (state.cameraMode === previous.cameraMode) return
+        const controls = cameraControlsRef.current
+        if (!controls) return
+        poses.current[previous.cameraMode] = {
+          position: controls.getPosition(new Vector3()),
+          target: controls.getTarget(new Vector3()),
+          zoom: controls.camera.zoom,
+        }
+        if (previous.cameraMode === 'birdsEye') {
+          controls.camera.up.set(0, 1, 0)
+          controls.updateCameraUp()
+        }
+      }),
+    [cameraControlsRef],
+  )
+
+  useEffect(() => {
+    const controls = cameraControlsRef.current
+    const wantsOrtho = isBirdsEye || isOrthoCam
+    if (!controls || wantsOrtho !== 'isOrthographicCamera' in camera) return
+    const mode = isBirdsEye ? 'birdsEye' : 'free'
+    controls.mouseButtons.left = isBirdsEye
+      ? CameraControlsImpl.ACTION.TRUCK
+      : CameraControlsImpl.ACTION.ROTATE
+    controls.touches.one = isBirdsEye
+      ? CameraControlsImpl.ACTION.TOUCH_TRUCK
+      : CameraControlsImpl.ACTION.TOUCH_ROTATE
+    if (appliedMode.current === mode) return
+    appliedMode.current = mode
+    const target = controls.getTarget(new Vector3())
+    const position = controls.getPosition(new Vector3())
+    if (isBirdsEye) camera.up.set(...BIRDS_EYE_UP)
+    else camera.up.set(0, 1, 0)
+    controls.updateCameraUp()
+    controls.minZoom = isBirdsEye ? 0.1 : 0
+    controls.maxZoom = isBirdsEye ? 200 : Number.POSITIVE_INFINITY
+    const pose = poses.current[mode]
+    if (pose) {
+      applyCameraPose(
+        controls,
+        pose.position,
+        pose.target,
+        'isOrthographicCamera' in camera ? pose.zoom : undefined,
+      )
+    } else if (isBirdsEye) {
+      applyCameraPose(controls, birdsEyePosition(target), target)
+    } else {
+      applyCameraPose(controls, position, target)
+    }
+    invalidate()
+  }, [camera, cameraControlsRef, invalidate, isBirdsEye, isOrthoCam])
   // A piece drag also locks it (see world/drag/dragController.ts, which
   // locks it imperatively first: this prop alone comes too late)
   const isCameraDisabled = useBoundStore(
@@ -28,23 +100,25 @@ export default function MyCameraControls({
     cameraPanLeft: () => cameraControlsRef?.current?.truck(-1, 0, true),
     cameraPanRight: () => cameraControlsRef?.current?.truck(1, 0, true),
     cameraRotateUp: () =>
-      cameraControlsRef.current?.rotate(0, -Math.PI / 180, true),
+      !isBirdsEye && cameraControlsRef.current?.rotate(0, -Math.PI / 180, true),
     cameraRotateDown: () =>
-      cameraControlsRef.current?.rotate(0, Math.PI / 180, true),
+      !isBirdsEye && cameraControlsRef.current?.rotate(0, Math.PI / 180, true),
     cameraRotateLeft: () =>
-      cameraControlsRef.current?.rotate(-Math.PI / 180, 0, true),
+      !isBirdsEye && cameraControlsRef.current?.rotate(-Math.PI / 180, 0, true),
     cameraRotateRight: () =>
-      cameraControlsRef.current?.rotate(Math.PI / 180, 0, true),
+      !isBirdsEye && cameraControlsRef.current?.rotate(Math.PI / 180, 0, true),
     cameraRotateLeftFar: () =>
+      !isBirdsEye &&
       cameraControlsRef.current?.rotate((15 * -Math.PI) / 180, 0, true),
     cameraRotateRightFar: () =>
+      !isBirdsEye &&
       cameraControlsRef.current?.rotate((15 * Math.PI) / 180, 0, true),
     cameraZoomIn: () =>
-      isOrthoCam
+      isOrthoCam || isBirdsEye
         ? cameraControlsRef?.current?.zoom(1, true)
         : cameraControlsRef?.current?.dolly(1, true),
     cameraZoomOut: () =>
-      isOrthoCam
+      isOrthoCam || isBirdsEye
         ? cameraControlsRef?.current?.zoom(-1, true)
         : cameraControlsRef?.current?.dolly(-1, true),
   }
@@ -59,7 +133,7 @@ export default function MyCameraControls({
       if (action) cameraActions[action]?.()
     },
     cameraHotkeyOptions,
-    [hotkeyConfig, isOrthoCam],
+    [hotkeyConfig, isOrthoCam, isBirdsEye],
   )
 
   return (

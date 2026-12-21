@@ -55,6 +55,10 @@ It checks selected-model highlight stability, shadow-rig toggle state,
 glyph/start-zone pixels, and distinct unlit objective-marker colors. Medium is
 not included in this pixel sweep.
 
+`birds-eye-camera.spec.ts`, `birds-eye-projection.spec.ts`, and
+`birds-eye-touch.spec.ts` cover the opt-in camera, Free restoration,
+shadow maps, fit/lock, placement and phone pan/pinch gestures.
+
 ## Running
 
 Evidence screenshots are temporary review aids and are off by default. The
@@ -173,6 +177,7 @@ The canvas is invisible to accessibility snapshots, so read state in text:
   `e2e/fixtures.ts`).
 - `window.__TEST__.cameraPose()`: the camera's `position`, `target` and
   `zoom` (rounded), to check that something did not move the camera.
+- `window.__TEST__.shadowMapEnabled()`: whether the renderer is drawing shadow maps.
 - `window.__TEST__.stats()`: draw calls and triangles.
 - `window.__TEST__.fortressBounds(uid)`: world bounds (`min`, `max`) of a
   castle base, wall, arch, ladder or battlement's drawn 3D model, without the

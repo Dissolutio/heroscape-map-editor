@@ -66,6 +66,7 @@ describe('settings persistence', () => {
       genericFluidCapColor: '#ff96e6',
       genericFluidSideColor: '#c864b4',
     })
+
     expect(LOOK_SETTINGS_VERSION).toBe(1)
     expect(DEFAULT_LOOK_SETTINGS).toEqual({
       toneMapping: 'aces',
@@ -84,6 +85,33 @@ describe('settings persistence', () => {
     })
     expect(getAmbientIntensity(DEFAULT_LOOK_SETTINGS, true)).toBe(0.5)
     expect(getAmbientIntensity(DEFAULT_LOOK_SETTINGS, false)).toBe(2)
+  })
+
+  it('migrates older camera settings to Free and validates the saved mode', () => {
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({ v: 1, values: { isOrthoCam: false } }),
+    )
+    expect(loadSettings()).toMatchObject({
+      cameraMode: 'free',
+      isOrthoCam: false,
+    })
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({
+        v: 1,
+        values: { cameraMode: 'birdsEye', isOrthoCam: false },
+      }),
+    )
+    expect(loadSettings()).toMatchObject({
+      cameraMode: 'birdsEye',
+      isOrthoCam: false,
+    })
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({ v: 1, values: { cameraMode: 'invalid' } }),
+    )
+    expect(loadSettings().cameraMode).toBe('free')
   })
 
   it('migrates legacy lights-off settings once and preserves later opt-outs', () => {
@@ -657,6 +685,37 @@ describe('settings persistence', () => {
     expect(JSON.parse(writes[1] ?? '')).toEqual({
       v: 1,
       values: { isOrthoCam: false },
+    })
+  })
+
+  it('switches camera mode without changing the Free projection or lighting', async () => {
+    const [
+      { default: createMapSlice },
+      { default: createUISlice },
+      { default: createActionLogSlice },
+    ] = await Promise.all([
+      import('../store/map-slice'),
+      import('../store/ui-slice'),
+      import('../store/action-log-slice'),
+    ])
+    const store = createStore<AppState>()((...args) => ({
+      ...createMapSlice(...args),
+      ...createUISlice(...args),
+      ...createActionLogSlice(...args),
+    }))
+    store.getState().toggleIsOrthoCam(false)
+    store.getState().toggleIsLightsAndShadowsRender(false)
+    store.getState().setCameraMode('birdsEye')
+    expect(store.getState()).toMatchObject({
+      cameraMode: 'birdsEye',
+      isOrthoCam: false,
+      isLightsAndShadowsRender: false,
+    })
+    store.getState().setCameraMode('free')
+    expect(store.getState()).toMatchObject({
+      cameraMode: 'free',
+      isOrthoCam: false,
+      isLightsAndShadowsRender: false,
     })
   })
 
