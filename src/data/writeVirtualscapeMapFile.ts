@@ -20,6 +20,7 @@ import {
   virtualscapePieceCodesByID,
 } from './pieceCodes'
 import { virtualscapeTileMetadata } from './virtualscapeTileMetadata'
+import { virtualscapeGlyphsByID } from './virtualscapeGlyphs'
 
 export type SkippedPiece = {
   inventoryID: string
@@ -60,6 +61,9 @@ const startZoneColors = [
 ] as const
 
 function getTileMetadata(inventoryID: string) {
+  const glyph = virtualscapeGlyphsByID.get(inventoryID)
+  if (glyph) return metadataByCode.get(14063)
+  if (inventoryID === Pieces.swampBrush10) return metadataByCode.get(24002)
   const name = virtualscapeNamedPieceNames[inventoryID]
   if (name) {
     const metadata = metadataByName.get(name)
@@ -101,6 +105,7 @@ function createTile(
     startName?: string
     color?: readonly [number, number, number, number]
     virtualscapeName?: string
+    glyphLetter?: number
   } = {},
 ): ExportTile {
   const rotation = options.rotation ?? getExportRotation(piece)
@@ -120,7 +125,7 @@ function createTile(
     posX: x,
     posY: y,
     posZ: options.altitude ?? piece.altitude,
-    glyphLetter: metadata.glyph,
+    glyphLetter: options.glyphLetter ?? metadata.glyph,
     glyphName: '',
     startName: options.startName ?? '',
     color: options.color ?? metadata.color,
@@ -200,7 +205,17 @@ export function writeVirtualscapeMap(
         : isMarvelRuin(piece.inventoryID)
           ? piece.altitude - 1
           : piece.altitude + (isPillar || hasPillarAtSameLevel ? 1 : 0)
-    tiles.push(createTile(metadata, piece, { rotation, altitude }))
+    const glyph = virtualscapeGlyphsByID.get(piece.inventoryID)
+    tiles.push(
+      createTile(metadata, piece, {
+        rotation,
+        altitude,
+        type: glyph?.type,
+        glyphLetter:
+          glyph?.glyphLetter.charCodeAt(0) ??
+          (piece.inventoryID === Pieces.swampBrush10 ? 0 : undefined),
+      }),
+    )
 
     if (isPillar) {
       const baseMetadata = metadataByName.get(virtualscapeLaurPillarBaseName)
