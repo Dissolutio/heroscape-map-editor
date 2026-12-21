@@ -1,18 +1,20 @@
 import { IconButton } from '@/components/ui/button'
 import type { CameraControls } from '@react-three/drei'
+import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import {
   MdCenterFocusStrong,
+  MdExpandLess,
   MdLock,
   MdLockOpen,
   MdRestartAlt,
   MdViewInAr,
 } from 'react-icons/md'
 import type { Group } from 'three'
+import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import useBoundStore from '../store/store'
 import { zoomToMap } from '../utils/camera-utils'
 import { getBoardHexesRectangularMapDimensions } from '../utils/map-utils'
-import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import { useHotkeyConfig } from './useHotkeyConfig'
 
 export function CameraPill({
@@ -28,54 +30,210 @@ export function CameraPill({
   const setOrtho = useBoundStore((s) => s.toggleIsOrthoCam)
   const { hotkeyLookup } = useHotkeyConfig()
   const showHotkeyHints = useHotkeyHintVisibility()
+  const [dialOpen, setDialOpen] = useState(false)
+  const dialRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const firstActionRef = useRef<HTMLButtonElement>(null)
+  const holdTimer = useRef<number | null>(null)
+  const longPressTriggered = useRef(false)
   const lockLabel = locked ? 'Unlock camera' : 'Lock camera'
   const projectionLabel = ortho
     ? 'Use perspective camera'
     : 'Use orthographic camera'
   const title = (label: string, key: string) =>
     showHotkeyHints && key ? `${label} (${key.toUpperCase()})` : label
+
+  const zoom = () => {
+    const { width, length } = getBoardHexesRectangularMapDimensions(
+      useBoundStore.getState().boardHexes,
+    )
+    zoomToMap(mapGroupRef, cameraControlsRef, width, length)
+  }
+  const clearHoldTimer = () => {
+    if (holdTimer.current !== null) {
+      window.clearTimeout(holdTimer.current)
+      holdTimer.current = null
+    }
+  }
+  const openDial = (focusFirstAction = false) => {
+    setDialOpen(true)
+    if (focusFirstAction) {
+      window.requestAnimationFrame(() => firstActionRef.current?.focus())
+    }
+  }
+  const closeDial = () => {
+    setDialOpen(false)
+    triggerRef.current?.focus()
+  }
+  const runDialAction = (action: () => void) => {
+    action()
+    closeDial()
+  }
+
+  useEffect(() => {
+    if (!dialOpen) return
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !dialRef.current?.contains(event.target)
+      ) {
+        setDialOpen(false)
+      }
+    }
+    window.addEventListener('pointerdown', closeOnOutsidePointer)
+    return () =>
+      window.removeEventListener('pointerdown', closeOnOutsidePointer)
+  }, [dialOpen])
+
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
-    <div
-      role="group"
-      aria-label="Camera controls"
-      className="camera-controls-desktop absolute bottom-2 right-2 z-[4] flex rounded-full border bg-card p-0.5 text-card-foreground shadow-md [&_button[data-active=true]]:bg-accent [&_button[data-active=true]]:text-primary"
-    >
-      <IconButton
-        aria-label="Zoom to map"
-        title={title('Zoom to map', hotkeyLookup.zoomToMap)}
-        onClick={() => {
-          const { width, length } = getBoardHexesRectangularMapDimensions(
-            useBoundStore.getState().boardHexes,
-          )
-          zoomToMap(mapGroupRef, cameraControlsRef, width, length)
+    <>
+      {/* biome-ignore lint/a11y/useSemanticElements: camera buttons form a labeled control group */}
+      <div
+        role="group"
+        aria-label="Camera controls"
+        className="camera-controls-desktop absolute bottom-2 right-2 z-[4] flex rounded-full border bg-card p-0.5 text-card-foreground shadow-md [&_button[data-active=true]]:bg-accent [&_button[data-active=true]]:text-primary"
+      >
+        <IconButton
+          aria-label="Zoom to map"
+          title={title('Zoom to map', hotkeyLookup.zoomToMap)}
+          onClick={zoom}
+        >
+          <MdCenterFocusStrong />
+        </IconButton>
+        <IconButton
+          aria-label={lockLabel}
+          data-active={locked}
+          title={title(lockLabel, hotkeyLookup.handleToggleIsCameraDisabled)}
+          onClick={() => lockCamera(!locked)}
+        >
+          {locked ? <MdLock /> : <MdLockOpen />}
+        </IconButton>
+        <IconButton
+          aria-label="Reset camera"
+          title="Reset camera"
+          onClick={() => cameraControlsRef.current?.reset(true)}
+        >
+          <MdRestartAlt />
+        </IconButton>
+        <IconButton
+          aria-label={projectionLabel}
+          data-active={ortho}
+          title={title(projectionLabel, hotkeyLookup.handleToggleIsOrthoCam)}
+          onClick={() => setOrtho(!ortho)}
+        >
+          <MdViewInAr />
+        </IconButton>
+      </div>
+      {/* biome-ignore lint/a11y/useSemanticElements: camera buttons form a labeled control group */}
+      <div
+        ref={dialRef}
+        role="group"
+        aria-label="Camera controls"
+        className="camera-controls-mobile"
+        data-open={dialOpen}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && dialOpen) {
+            event.stopPropagation()
+            closeDial()
+            return
+          }
+          if (
+            event.key === 'ArrowDown' ||
+            event.key === 'Menu' ||
+            event.key === 'ContextMenu' ||
+            (event.key === 'F10' && event.shiftKey)
+          ) {
+            event.preventDefault()
+            openDial(true)
+          }
         }}
       >
-        <MdCenterFocusStrong />
-      </IconButton>
-      <IconButton
-        aria-label={lockLabel}
-        data-active={locked}
-        title={title(lockLabel, hotkeyLookup.handleToggleIsCameraDisabled)}
-        onClick={() => lockCamera(!locked)}
-      >
-        {locked ? <MdLock /> : <MdLockOpen />}
-      </IconButton>
-      <IconButton
-        aria-label="Reset camera"
-        title="Reset camera"
-        onClick={() => cameraControlsRef.current?.reset(true)}
-      >
-        <MdRestartAlt />
-      </IconButton>
-      <IconButton
-        aria-label={projectionLabel}
-        data-active={ortho}
-        title={title(projectionLabel, hotkeyLookup.handleToggleIsOrthoCam)}
-        onClick={() => setOrtho(!ortho)}
-      >
-        <MdViewInAr />
-      </IconButton>
-    </div>
+        <div
+          id="camera-dial-actions"
+          className="camera-dial-actions"
+          aria-hidden={!dialOpen}
+        >
+          <IconButton
+            ref={firstActionRef}
+            aria-label={lockLabel}
+            tabIndex={dialOpen ? 0 : -1}
+            data-active={locked}
+            title={lockLabel}
+            onClick={() => runDialAction(() => lockCamera(!locked))}
+          >
+            {locked ? <MdLock /> : <MdLockOpen />}
+          </IconButton>
+          <IconButton
+            aria-label="Reset camera"
+            tabIndex={dialOpen ? 0 : -1}
+            title="Reset camera"
+            onClick={() =>
+              runDialAction(() => cameraControlsRef.current?.reset(true))
+            }
+          >
+            <MdRestartAlt />
+          </IconButton>
+          <IconButton
+            aria-label={projectionLabel}
+            tabIndex={dialOpen ? 0 : -1}
+            data-active={ortho}
+            title={projectionLabel}
+            onClick={() => runDialAction(() => setOrtho(!ortho))}
+          >
+            <MdViewInAr />
+          </IconButton>
+        </div>
+        <IconButton
+          ref={triggerRef}
+          aria-label="Zoom to map"
+          aria-expanded={dialOpen}
+          aria-controls="camera-dial-actions"
+          title={title('Zoom to map', hotkeyLookup.zoomToMap)}
+          className="camera-dial-trigger"
+          onPointerDown={(event) => {
+            if (event.button !== 0) return
+            longPressTriggered.current = false
+            clearHoldTimer()
+            holdTimer.current = window.setTimeout(() => {
+              longPressTriggered.current = true
+              openDial()
+              if (typeof navigator.vibrate === 'function') {
+                navigator.vibrate(35)
+              }
+            }, 400)
+          }}
+          onPointerUp={clearHoldTimer}
+          onPointerLeave={clearHoldTimer}
+          onPointerCancel={() => {
+            clearHoldTimer()
+            longPressTriggered.current = false
+          }}
+          onContextMenu={(event) => {
+            event.preventDefault()
+            clearHoldTimer()
+            openDial(true)
+          }}
+          onClick={() => {
+            if (longPressTriggered.current) {
+              longPressTriggered.current = false
+              return
+            }
+            zoom()
+          }}
+        >
+          <MdCenterFocusStrong />
+        </IconButton>
+        <IconButton
+          aria-label={dialOpen ? 'Close camera actions' : 'Open camera actions'}
+          className="camera-dial-arrow"
+          onClick={() => {
+            if (dialOpen) closeDial()
+            else openDial(true)
+          }}
+        >
+          <MdExpandLess />
+        </IconButton>
+      </div>
+    </>
   )
 }

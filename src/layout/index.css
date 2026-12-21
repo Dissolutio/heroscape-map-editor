@@ -156,6 +156,74 @@ body > .stats-panel {
   min-width: 44px;
   min-height: 44px;
 }
+.camera-controls-mobile {
+  display: none;
+  position: absolute;
+  z-index: 4;
+  right: 12px;
+  bottom: 12px;
+}
+.camera-dial-actions {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px) scale(0.96);
+  visibility: hidden;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease,
+    visibility 160ms;
+}
+.camera-controls-mobile[data-open="true"] .camera-dial-actions {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+  visibility: visible;
+}
+.camera-dial-actions button {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
+}
+.camera-dial-trigger {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
+}
+.camera-dial-arrow {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--card);
+}
 #resize-shift-panel {
   width: min(290px, 100%);
 }
@@ -201,6 +269,12 @@ body > .stats-panel {
   }
 }
 @media (width < 600px) {
+  .camera-controls-desktop {
+    display: none;
+  }
+  .camera-controls-mobile {
+    display: flex;
+  }
   .viewing-level-control {
     display: none;
   }
@@ -299,6 +373,19 @@ body > .stats-panel {
   }
 }
 @media (width > 600px) and (height <= 500px) {
+  .camera-controls-desktop {
+    display: none;
+  }
+  .camera-controls-mobile {
+    display: flex;
+  }
+  .camera-dial-actions button,
+  .camera-dial-trigger {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
   .viewing-level-control {
     display: none;
   }
@@ -372,6 +459,11 @@ body > .stats-panel {
     padding: 8px;
     color: var(--card-foreground);
     box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .camera-dial-actions {
+    transition: none;
   }
 }
 @media (pointer: coarse) {

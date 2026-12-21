@@ -25,7 +25,16 @@ for (const width of [390, 1280]) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 
     const camera = page.getByRole('group', { name: 'Camera controls' })
+    const openCameraActions = async () => {
+      if (width < 600) {
+        const zoom = camera.getByRole('button', { name: 'Zoom to map' })
+        await zoom.focus()
+        await page.keyboard.press('ArrowDown')
+      }
+    }
+    await openCameraActions()
     await camera.getByRole('button', { name: 'Lock camera' }).click()
+    await openCameraActions()
     await camera.getByRole('button', { name: 'Unlock camera' }).click()
     await panel.getByRole('combobox', { name: 'Theme' }).click()
     await page.getByRole('option', { name: 'Dark', exact: true }).click()
