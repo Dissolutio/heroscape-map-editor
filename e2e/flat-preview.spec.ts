@@ -24,7 +24,8 @@ test('flat preview renders catalogue pieces without console errors', async ({
       0,
   )
   await page.waitForFunction(
-    () => Number(document.querySelector('canvas')?.dataset.previewPathMeshes) > 0,
+    () =>
+      Number(document.querySelector('canvas')?.dataset.previewPathMeshes) > 0,
   )
 
   await expect(page.getByTestId('flat-preview-rotation')).toHaveText('0')

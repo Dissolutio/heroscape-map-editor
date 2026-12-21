@@ -2,10 +2,7 @@ import { Html, MapControls, OrthographicCamera } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DoubleSide } from 'three'
-import {
-  getFlatTileCatalogueCoverage,
-  getFlatTileRecipe,
-} from './converter'
+import { getFlatTileCatalogueCoverage, getFlatTileRecipe } from './converter'
 
 const PREVIEW_COLUMNS = 20
 const PREVIEW_SPACING = 13
@@ -84,7 +81,12 @@ const FlatTile = ({
           </mesh>
         ))}
       </group>
-      <Html center position={[0, 0.025, 0]} distanceFactor={10}>
+      <Html
+        center
+        position={[0, 0.025, 0]}
+        distanceFactor={1}
+        style={{ pointerEvents: 'none' }}
+      >
         <div
           style={{
             color: '#111',
@@ -180,9 +182,7 @@ export default function FlatPreviewPage() {
         data-preview-piece-count={entries.entries.length}
         style={{ display: 'none' }}
       />
-      <Canvas
-        gl={{ antialias: true }}
-      >
+      <Canvas gl={{ antialias: true }}>
         <OrthographicCamera
           makeDefault
           manual

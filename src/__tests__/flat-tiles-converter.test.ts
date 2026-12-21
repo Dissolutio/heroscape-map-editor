@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ShapePath } from 'three'
 import { piecesSoFar } from '../data/pieces'
-import { getPieceTemplateCoords } from '../data/rotationTransforms'
+import getPieceTemplateCoords from '../data/rotationTransforms'
 import { Pieces } from '../types'
 import { cubeToPixel } from '../utils/hex-utils'
 import {
@@ -12,9 +12,9 @@ import {
 import { svgColors } from '../world/maphex/hexColors'
 import {
   convertFlatTile,
-  createStrokeRibbonGeometry,
   flatTilePolygonArea,
   getFlatTileCatalogueCoverage,
+  getFlatTileCoverage,
   getFlatTileRecipe,
   getFlatTileTransform,
   renderFlatTileCoverageMarkdown,
@@ -61,18 +61,19 @@ describe('flat-tile converter', () => {
     expect(averageY).toBeGreaterThan(0.99)
   })
 
-  it('converts an SVG path decoration and open stroke into mesh geometry', () => {
+  it('converts filled SVG paths and omits open stroked paths', () => {
     const path = new ShapePath()
     path.moveTo(0, 0)
     path.bezierCurveTo(20, 0, 80, 0, 100, 50)
     path.lineTo(0, 100)
     path.currentPath?.closePath()
+    path.moveTo(120, 0)
+    path.lineTo(180, 80)
     const decorations = svgShapePathToFlatGeometries(path, {
       scale: 0.01,
       fillColor: '#123456',
-      strokeWidth: 10,
     })
-    expect(decorations.length).toBeGreaterThan(1)
+    expect(decorations).toHaveLength(1)
     const pathGeometry = decorations[0].geometry
     const pathNormals = pathGeometry.getAttribute('normal')
     const pathNormalY =
@@ -80,15 +81,6 @@ describe('flat-tile converter', () => {
         pathNormals.getY(index),
       ).reduce((sum, value) => sum + value, 0) / pathNormals.count
     expect(pathNormalY).toBeGreaterThan(0.99)
-    const ribbon = createStrokeRibbonGeometry(
-      [
-        { x: 0, y: 0 },
-        { x: 100, y: 0 },
-        { x: 100, y: 100 },
-      ],
-      10,
-    )
-    expect(flatTilePolygonArea(ribbon)).toBeGreaterThan(0)
   })
 
   it('rotates every integer footprint with cube-grid handedness', () => {
@@ -128,16 +120,12 @@ describe('flat-tile converter', () => {
         })
         const area =
           Math.abs(
-            (points[1].x - points[0].x) *
-              (points[2].z - points[0].z) -
-              (points[1].z - points[0].z) *
-                (points[2].x - points[0].x),
+            (points[1].x - points[0].x) * (points[2].z - points[0].z) -
+              (points[1].z - points[0].z) * (points[2].x - points[0].x),
           ) / 2
         totalArea += area
-        centroidX +=
-          area * (points[0].x + points[1].x + points[2].x) / 3
-        centroidZ +=
-          area * (points[0].z + points[1].z + points[2].z) / 3
+        centroidX += (area * (points[0].x + points[1].x + points[2].x)) / 3
+        centroidZ += (area * (points[0].z + points[1].z + points[2].z)) / 3
       }
       const localCentroid = {
         x: centroidX / totalArea,
@@ -161,8 +149,7 @@ describe('flat-tile converter', () => {
         expected.z /= cells.length
         const angle = (-rotation * Math.PI) / 3
         closeTo(
-          localCentroid.x * Math.cos(angle) +
-            localCentroid.z * Math.sin(angle),
+          localCentroid.x * Math.cos(angle) + localCentroid.z * Math.sin(angle),
           expected.x,
         )
         closeTo(
@@ -229,5 +216,28 @@ describe('flat-tile converter', () => {
     expect(renderFlatTileCoverageMarkdown()).toContain(
       '`undrawnExportPieces` set is not evidence of full coverage.',
     )
+  })
+
+  it.each([
+    Pieces.hive,
+    Pieces.ruins2,
+    Pieces.ruins3,
+    Pieces.marvel,
+    Pieces.marvelBroken,
+    Pieces.marvelNoUpper,
+    Pieces.marvelNoUpperBroken,
+    Pieces.battlement,
+    Pieces.ladder,
+    Pieces.castleBaseCorner,
+    Pieces.castleBaseStraight,
+    Pieces.castleBaseEnd,
+    Pieces.castleWallCorner,
+    Pieces.castleWallStraight,
+    Pieces.castleWallEnd,
+    Pieces.castleArch,
+    Pieces.castleArchNoDoor,
+  ])('reports %s strokes as pending SVG cleanup', (inventoryID) => {
+    const coverage = getFlatTileCoverage(inventoryID)
+    expect(coverage.missing).toContain('strokes pending SVG cleanup')
   })
 })

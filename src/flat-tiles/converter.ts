@@ -47,10 +47,7 @@ import {
   SVG_BORDER_WIDTH,
 } from '../utils/constants'
 import { getBoardHex3DCoords } from '../utils/map-utils'
-import {
-  svgColors,
-  virtualscapeTileColors,
-} from '../world/maphex/hexColors'
+import { svgColors, virtualscapeTileColors } from '../world/maphex/hexColors'
 
 /**
  * SVGLoader curves are sampled at 24 points per curve. This is roughly an
@@ -63,6 +60,25 @@ const FLAT_TERRAINS = new Set([
   HexTerrain.grass,
   HexTerrain.rock,
   HexTerrain.sand,
+])
+const STROKES_PENDING_SVG_CLEANUP = new Set<string>([
+  Pieces.hive,
+  Pieces.ruins2,
+  Pieces.ruins3,
+  Pieces.marvel,
+  Pieces.marvelBroken,
+  Pieces.marvelNoUpper,
+  Pieces.marvelNoUpperBroken,
+  Pieces.battlement,
+  Pieces.ladder,
+  Pieces.castleBaseCorner,
+  Pieces.castleBaseStraight,
+  Pieces.castleBaseEnd,
+  Pieces.castleWallCorner,
+  Pieces.castleWallStraight,
+  Pieces.castleWallEnd,
+  Pieces.castleArch,
+  Pieces.castleArchNoDoor,
 ])
 
 export type FlatTileCoverage = 'full' | 'partial' | 'none'
@@ -210,10 +226,8 @@ const outlineSources = (
   }
 }
 
-const samePoint = (
-  a: { x: number; y: number },
-  b: { x: number; y: number },
-) => Math.abs(a.x - b.x) < 1e-8 && Math.abs(a.y - b.y) < 1e-8
+const samePoint = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+  Math.abs(a.x - b.x) < 1e-8 && Math.abs(a.y - b.y) < 1e-8
 
 const getClosedLoops = (points: ShapePoints['corners']) => {
   const loops: Array<Array<{ x: number; y: number }>> = []
@@ -251,8 +265,7 @@ const geometryForPoints = (
   const shape = pathFromSvgPoints(outer)
   for (const loop of loops.slice(1)) {
     const interior = loop.filter(
-      (point, index, list) =>
-        index === 0 || !samePoint(point, list[index - 1]),
+      (point, index, list) => index === 0 || !samePoint(point, list[index - 1]),
     )
     if (interior.length >= 3) shape.holes.push(pathFromSvgPoints(interior))
   }
@@ -296,54 +309,6 @@ const reverseGeometryWinding = (geometry: BufferGeometry) => {
 
 const signedArea = (points: Vector2[]) => ShapeUtils.area(points)
 
-/**
- * Turn an open SVG stroke into a flat ribbon. Input points are SVG pixels;
- * the output is centered at y=0 and keeps SVG +y mapped to world +z.
- */
-export const createStrokeRibbonGeometry = (
-  points: Array<{ x: number; y: number }>,
-  strokeWidth: number,
-  scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS,
-) => {
-  if (points.length < 2 || strokeWidth <= 0) return new BufferGeometry()
-  const scaled = points.map(
-    (point) =>
-      new Vector2(point.x * scale, point.y * scale),
-  )
-  const halfWidth = (strokeWidth * scale) / 2
-  const left: Vector2[] = []
-  const right: Vector2[] = []
-  for (let index = 0; index < scaled.length; index += 1) {
-    const previous = scaled[Math.max(index - 1, 0)]
-    const next = scaled[Math.min(index + 1, scaled.length - 1)]
-    const dx = next.x - previous.x
-    const dy = next.y - previous.y
-    const length = Math.hypot(dx, dy) || 1
-    const nx = -dy / length
-    const ny = dx / length
-    left.push(
-      new Vector2(
-        scaled[index].x + nx * halfWidth,
-        scaled[index].y + ny * halfWidth,
-      ),
-    )
-    right.push(
-      new Vector2(
-        scaled[index].x - nx * halfWidth,
-        scaled[index].y - ny * halfWidth,
-      ),
-    )
-  }
-  const ribbon = [...left, ...right.reverse()]
-  const shape = new Shape()
-  shape.moveTo(ribbon[0].x, -ribbon[0].y)
-  for (const point of ribbon.slice(1)) shape.lineTo(point.x, -point.y)
-  shape.closePath()
-  const geometry = new ShapeGeometry(shape, SVG_CURVE_SEGMENTS)
-  geometry.rotateX(-Math.PI / 2)
-  return geometry
-}
-
 const createHiveDecorations = (fillColor: string): FlatTileDecoration[] => {
   // SVGLoader.parse uses the platform DOMParser. The converter stays usable
   // from Node-based catalogue/unit tests; the browser route does the real
@@ -360,7 +325,6 @@ const createHiveDecorations = (fillColor: string): FlatTileDecoration[] => {
       shiftX,
       shiftZ: shiftY,
       fillColor,
-      strokeWidth: SVG_BORDER_WIDTH / 2.4,
     }),
   )
 }
@@ -372,13 +336,11 @@ export const svgShapePathToFlatGeometries = (
     shiftX = 0,
     shiftZ = 0,
     fillColor,
-    strokeWidth,
   }: {
     scale: number
     shiftX?: number
     shiftZ?: number
     fillColor: string
-    strokeWidth: number
   },
 ): FlatTileDecoration[] => {
   const decorations: FlatTileDecoration[] = []
@@ -391,14 +353,6 @@ export const svgShapePathToFlatGeometries = (
     reverseGeometryWinding(geometry)
     geometry.translate(shiftX, 0, shiftZ)
     decorations.push({ geometry, color: fillColor })
-  }
-  for (const subPath of path.subPaths) {
-    const sampled = subPath.getPoints(SVG_CURVE_SEGMENTS)
-    if (sampled.length > 1) {
-      const ribbon = createStrokeRibbonGeometry(sampled, strokeWidth, scale)
-      ribbon.translate(shiftX, 0, shiftZ)
-      decorations.push({ geometry: ribbon, color: '#000000' })
-    }
   }
   return decorations
 }
@@ -424,7 +378,27 @@ const getCoverage = (
   if (!geometryAvailable) {
     return {
       coverage: 'none' as const,
-      missing: ['No flat footprint geometry for this catalogue size'],
+      missing: [
+        'No flat footprint geometry for this catalogue size',
+        ...(STROKES_PENDING_SVG_CLEANUP.has(inventoryID)
+          ? ['strokes pending SVG cleanup']
+          : []),
+      ],
+    }
+  }
+  if (STROKES_PENDING_SVG_CLEANUP.has(inventoryID)) {
+    const missing = piece.isHexTerrainPiece
+      ? ['Terrain decorations, optional labels, and level-specific filtering']
+      : [
+          'Piece symbols/auxiliary SVG, fall-through branches, and export visibility',
+        ]
+    if (inventoryID === Pieces.hive) {
+      missing.push('Hive labels and non-path decorative marks')
+    }
+    missing.push('strokes pending SVG cleanup')
+    return {
+      coverage: 'partial' as const,
+      missing,
     }
   }
   if (
@@ -435,9 +409,7 @@ const getCoverage = (
     return { coverage: 'full' as const, missing: [] }
   }
   const missing = piece.isHexTerrainPiece
-    ? [
-        'Terrain decorations, optional labels, and level-specific filtering',
-      ]
+    ? ['Terrain decorations, optional labels, and level-specific filtering']
     : [
         'Piece symbols/auxiliary SVG, fall-through branches, and export visibility',
       ]
@@ -549,10 +521,7 @@ export const getFlatTileTransform = ({
   // This follows the SVG origin-hex policy where an origin is represented in
   // occupancy. Pieces rendered through separate overlay paths intentionally
   // fall back to their BoardPiece coordinates, matching SvgMapBoardPiece.
-  const resolvedOrigin = getBoardPieceOriginHexes(
-    [decoded],
-    boardHexes,
-  )[0]?.hex
+  const resolvedOrigin = getBoardPieceOriginHexes([decoded], boardHexes)[0]?.hex
   const origin = resolvedOrigin ?? {
     ...pieceCoords,
     altitude: altitude + 1,
@@ -603,12 +572,19 @@ export const flatTilePolygonArea = (geometry: BufferGeometry) => {
           index.getX(triangle + 2),
         ]
       : [triangle, triangle + 1, triangle + 2]
-    const a = new Vector2(positions.getX(indices[0]), positions.getZ(indices[0]))
-    const b = new Vector2(positions.getX(indices[1]), positions.getZ(indices[1]))
-    const c = new Vector2(positions.getX(indices[2]), positions.getZ(indices[2]))
-    area += Math.abs(
-      (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x),
-    ) / 2
+    const a = new Vector2(
+      positions.getX(indices[0]),
+      positions.getZ(indices[0]),
+    )
+    const b = new Vector2(
+      positions.getX(indices[1]),
+      positions.getZ(indices[1]),
+    )
+    const c = new Vector2(
+      positions.getX(indices[2]),
+      positions.getZ(indices[2]),
+    )
+    area += Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) / 2
   }
   return area
 }
@@ -651,6 +627,9 @@ export const renderFlatTileCoverageMarkdown = () => {
     'Partial entries have a footprint recipe but omit the feature(s) listed below;',
     'none entries have no supported flat footprint recipe and must use the later',
     '3D-model fallback.',
+    'Stroked SVG paths are intentionally omitted pending SVG cleanup; no',
+    'stroke-to-ribbon geometry is generated because the current converter',
+    'has no other caller that needs it.',
     '',
     'The catalogue, SVG dispatch branches, origin-hex policy, `undrawnExportPieces`,',
     'auxiliary paths, and per-level filtering are separate sources. SVG fall-through',
@@ -661,7 +640,7 @@ export const renderFlatTileCoverageMarkdown = () => {
     '| --- | --- | --- | --- |',
     ...rows.map(
       (row) =>
-        `| \`${row.inventoryID}\` | ${row.title.replaceAll('|', '\\|')} | ${row.coverage} | ${row.missing.join('; ') || '—'} |`,
+        `| \`${row.inventoryID}\` | ${row.title.replace(/\|/g, '\\|')} | ${row.coverage} | ${row.missing.join('; ') || '—'} |`,
     ),
     '',
   ].join('\n')
@@ -671,8 +650,4 @@ export const renderFlatTileCoverageMarkdown = () => {
 // the solid footprint; ShapeUtils uses the same SVG point convention.
 export const flatTileShapeLoopArea = (
   points: Array<{ x: number; y: number }>,
-) =>
-  Math.abs(
-    signedArea(points.map((point) => new Vector2(point.x, point.y))),
-  )
-
+) => Math.abs(signedArea(points.map((point) => new Vector2(point.x, point.y))))
