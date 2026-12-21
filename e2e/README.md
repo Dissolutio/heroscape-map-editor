@@ -39,8 +39,9 @@ altitude before and after undo in the snapshot.
 checks the resulting piece count and ladder count through the test bridge.
 `feedback.spec.ts` opens the anonymous feedback dialog, attaches a file, checks
 the development-build note, and closes the dialog.
-`file-drop.spec.ts` drops JSON and VirtualScape fixtures, checks unsupported
-file warnings, and verifies that the feedback dialog handles its own drops.
+`file-drop.spec.ts` drops JSON, VirtualScape, and PDF fixtures, checks
+unsupported-file warnings, and verifies that the feedback dialog handles its
+own drops.
 
 `graphics-tier.spec.ts` verifies the lights default at every tier, persistent
 opt-out, and the fixture map's directional shadow-camera fit.
