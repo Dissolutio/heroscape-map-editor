@@ -1,4 +1,4 @@
-import { buildDock, openResizeShift } from './build-tools'
+import { openBuildPicker, openResizeShift } from './build-tools'
 import { openDrawer } from './drawer'
 import {
   expect,
@@ -248,7 +248,7 @@ test('desktop build dock changes the active piece, size, rotation and level', as
 }) => {
   await page.goto(mapUrl(rectangleMap, ['0~0~0~0~g1']))
   await waitForAppReady(page)
-  const dock = buildDock(page)
+  const dock = await openBuildPicker(page)
   await dock.getByRole('combobox', { name: 'Pen Mode' }).click()
   await page.getByRole('option', { name: /^Sand \[/ }).click()
   const size = dock.getByRole('button', {
