@@ -70,6 +70,31 @@ const boardPieces: BoardPiece[] = [
   },
 ]
 
+const infiniteHexMap: HexMap = {
+  ...hexMap,
+  shape: 'infinite',
+  width: 7,
+  length: 5,
+  originQ: 9,
+  originR: -4,
+}
+const infinitePieces: BoardPiece[] = [
+  {
+    uid: 'near-infinite-piece',
+    inventoryID: 'g1',
+    altitude: 0,
+    rotation: 0,
+    pieceCoords: { q: 2, r: 2, s: -4 },
+  },
+  {
+    uid: 'far-infinite-piece',
+    inventoryID: 'g1',
+    altitude: 0,
+    rotation: 0,
+    pieceCoords: { q: 20_000, r: -15_000, s: -5_000 },
+  },
+]
+
 const storageValues = new Map<string, string>()
 const localStorageMock = {
   getItem: vi.fn((key: string) => storageValues.get(key) ?? null),
@@ -412,5 +437,51 @@ describe('map persistence round trips', () => {
     expect(loaded.boardPieces.map((piece) => piece.uid)).not.toEqual(
       boardPieces.map((piece) => piece.uid),
     )
+  })
+
+  it('loads infinite maps from gzip without changing dimensions or dropping far pieces', async () => {
+    const compressed = new Blob([
+      JSON.stringify({ hexMap: infiniteHexMap, boardPieces: infinitePieces }),
+    ])
+      .stream()
+      .pipeThrough(new CompressionStream('gzip'))
+    const decompressed = await new Response(
+      compressed.pipeThrough(new DecompressionStream('gzip')),
+    ).json()
+    const loaded = openJsonMapFile(JSON.stringify(decompressed))
+
+    expect(loaded.hexMap).toEqual(infiniteHexMap)
+    expect(pieceDetails(loaded.boardPieces)).toEqual(
+      pieceDetails(infinitePieces),
+    )
+    expect(loaded.droppedPieces).toEqual([])
+    expect(loaded.dimensionsAdjusted).toBe(false)
+    expect(Object.keys(loaded.boardHexes).length).toBeLessThan(20)
+  })
+
+  it('loads infinite maps from share links without changing dimensions or dropping far pieces', () => {
+    const crushed = getUrlMapString({
+      hexMap: infiniteHexMap,
+      boardPieces: infinitePieces,
+    })
+    const { m } = parseMapShareUrlParams(`https://hexoscape.com/?m=${crushed}`)
+    if (m === null) throw new Error('Expected the infinite share payload')
+    const decoded = parseMapDataArrayFromCrushed(m)
+    const loaded = buildupJsonFileMap(
+      inflateBoardPiecesFromIds(decoded.boardPiecesEncodedArr),
+      decoded.hexMap,
+    )
+
+    expect(loaded.hexMap).toEqual({
+      ...infiniteHexMap,
+      mapNotes: '',
+      mapPortraitBase64: '',
+    })
+    expect(pieceDetails(loaded.boardPieces)).toEqual(
+      pieceDetails(infinitePieces),
+    )
+    expect(loaded.droppedPieces).toEqual([])
+    expect(loaded.dimensionsAdjusted).toBe(false)
+    expect(Object.keys(loaded.boardHexes).length).toBeLessThan(20)
   })
 })

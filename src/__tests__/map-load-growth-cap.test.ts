@@ -103,6 +103,35 @@ describe('map load growth cap', () => {
     },
   )
 
+  it('loads infinite maps without fitting far pieces or generating a table', () => {
+    const hexMap = {
+      ...map('infinite', 5, 7),
+      originQ: 9,
+      originR: -4,
+    }
+    const pieces = [piece('near', 0, 0), piece('far', 20_000, -15_000)]
+    const loaded = buildupJsonFileMap(pieces, hexMap)
+
+    expect(loaded.hexMap).toEqual(hexMap)
+    expect(loaded.boardPieces).toEqual(pieces)
+    expect(loaded.droppedPieces).toEqual([])
+    expect(loaded.dimensionsAdjusted).toBe(false)
+    expect(Object.keys(loaded.boardHexes).length).toBeLessThan(20)
+    expect(
+      Object.values(loaded.boardHexes)
+        .map(({ boardPieceUID }) => boardPieceUID)
+        .filter(Boolean),
+    ).toEqual(expect.arrayContaining(['near', 'far']))
+  })
+
+  it('does not generate table cells for an empty infinite map', () => {
+    const loaded = buildupJsonFileMap([], map('infinite'))
+
+    expect(loaded.boardHexes).toEqual({})
+    expect(loaded.dimensionsAdjusted).toBe(false)
+    expect(loaded.droppedPieces).toEqual([])
+  })
+
   it('accepts a hexagon piece at the fit bound and drops one beyond it', () => {
     const hexMap = map('hexagon', 1)
     const atBound = piece('at-bound', MAX_HEXAGON_FIT_RADIUS * 2, 0)

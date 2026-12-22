@@ -464,6 +464,8 @@ export function fitMapToPieces(
   droppedPieces?: BoardPiece[]
   droppedObjectiveMarkers?: ObjectiveMarker[]
 } {
+  if (hexMap.shape === 'infinite') return { hexMap, changed: false }
+
   const fitting =
     hexMap.shape === 'hexagon'
       ? getFittingHexagonFootprints(hexMap, boardPieces)

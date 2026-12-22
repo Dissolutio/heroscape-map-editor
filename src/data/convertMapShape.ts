@@ -111,7 +111,9 @@ export function normalizeLegacyMapOrigin(
 ): { hexMap: HexMap; boardPieces: BoardPiece[] } {
   const originQ = hexMap.originQ ?? 0
   const originR = hexMap.originR ?? 0
-  if (originQ === 0 && originR === 0) return { hexMap, boardPieces }
+  if (hexMap.shape === 'infinite' || (originQ === 0 && originR === 0)) {
+    return { hexMap, boardPieces }
+  }
 
   const offset =
     hexMap.shape === 'hexagon'
