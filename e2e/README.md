@@ -76,6 +76,10 @@ level commands, fixed-level drag with unchanged store state until release,
 undo/redo, Bird's-eye rotation without a pivot hex and Free smart placement.
 `birds-eye-visibility.spec.ts` checks stacked-level fading, onion-skin
 visibility, picking and placement through ghosts at both land renderers.
+`infinite-map-building.spec.ts` loads an infinite-shaped share map and checks
+far-away placement, selected-piece drag, one-finger pan from empty table, and
+undo at desktop and phone sizes. `infinite-grid-visual.spec.ts` also verifies
+that infinite maps show the fading grid with the preview setting off.
 
 `flat-preview.spec.ts` opens the unlinked `/flat-preview` route, waits for the
 R3F scene to report rendered meshes, advances its rotation control, and checks

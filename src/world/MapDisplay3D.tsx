@@ -375,7 +375,7 @@ export default function MapDisplay3D({
           onClickEmptyHex={onClickEmptyHex}
         />
       )}
-      {isShowInfiniteGrid &&
+      {(hexMap.shape === 'infinite' || isShowInfiniteGrid) &&
         !isHideTableTop &&
         !hideGridForTransparentCapture && <InfiniteGrid />}
       <group ref={mapGroupRef}>
@@ -391,7 +391,9 @@ export default function MapDisplay3D({
           </Suspense>
         )}
         <EmptyHexes
-          boardHexArr={instanceBoardHexes.emptyHexCaps}
+          boardHexArr={
+            hexMap.shape === 'infinite' ? [] : instanceBoardHexes.emptyHexCaps
+          }
           onPointerUp={onPointerUpPaintPiece}
           onClick={onClickEmptyHex}
         />
