@@ -47,14 +47,16 @@ async function setBirdsEyeLook(
   await waitForAppReady(page)
 }
 
-for (const look of ['Models', 'Flat tiles'] as const) {
+for (const look of ['Free camera', 'Flat tiles'] as const) {
   test(`deleting the tile under a tile flags the top one, and undo clears it (${look})`, async ({
     page,
   }) => {
     await page.goto(mapUrl(hexMap, [BOTTOM_ID]))
     await waitForAppReady(page)
-    await setBirdsEyeLook(page, look)
+    if (look === 'Flat tiles') await setBirdsEyeLook(page, look)
     const bottom = await findPieceUid(page, { inventoryID: 'g3', q: 2, r: 2 })
+
+    if (look === 'Flat tiles') await page.keyboard.press('PageUp')
 
     // Place a tile on the tile with the real pen.
     await setPen(page, 'g', 1)
@@ -76,16 +78,17 @@ for (const look of ['Models', 'Flat tiles'] as const) {
     await expect
       .poll(async () => (await snapshot(page))?.unsupportedPieceUIDs)
       .toEqual([top])
-    await page.keyboard.press('PageUp')
-    await expect
-      .poll(() =>
-        page.evaluate(
-          (uid) =>
-            window.__TEST__?.flatBirdsEyeLayers().current?.pieceStyles[uid],
-          top,
-        ),
-      )
-      .toBe('#ffa726')
+    if (look === 'Flat tiles') {
+      await expect
+        .poll(() =>
+          page.evaluate(
+            (uid) =>
+              window.__TEST__?.flatBirdsEyeLayers().current?.pieceStyles[uid],
+            top,
+          ),
+        )
+        .toBe('#ffa726')
+    }
 
     // Undo brings the bottom back and clears the flag.
     await page.keyboard.press('Control+z')

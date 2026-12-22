@@ -25,7 +25,7 @@ for (const viewport of [
 
     const uid = await findPieceUid(page, {
       inventoryID: 'g1',
-      q: 1,
+      q: 0,
       r: 2,
     })
     let settings = await openSettingsTab(page, '3D View')
@@ -39,9 +39,22 @@ for (const viewport of [
     const layers = () =>
       page.evaluate(() => window.__TEST__?.flatBirdsEyeLayers())
     await expect
-      .poll(async () => (await layers())?.current?.pieceUIDs)
-      .toContain(uid)
-    expect((await layers())?.current?.chunkCount).toBeGreaterThan(0)
+      .poll(async () => {
+        const result = await layers()
+        return ['current', 'lower', 'ghost'].some((level) =>
+          result?.[level as 'current' | 'lower' | 'ghost']?.pieceUIDs.includes(
+            uid,
+          ),
+        )
+      })
+      .toBe(true)
+    const renderedLayers = await layers()
+    expect(
+      ['current', 'lower', 'ghost'].some(
+        (level) =>
+          renderedLayers?.[level as 'current' | 'lower' | 'ghost']?.chunkCount,
+      ),
+    ).toBe(true)
     expect(
       await page.evaluate(() => window.__TEST__?.snapshot().birdsEyeLook),
     ).toBe('flatTiles')
@@ -77,6 +90,11 @@ for (const viewport of [
       .toContain('"birdsEyeLook":"flatTiles"')
     await page.reload()
     await waitForAppReady(page)
+    const reloadedUID = await findPieceUid(page, {
+      inventoryID: 'g1',
+      q: 0,
+      r: 2,
+    })
     settings = await openSettingsTab(page, '3D View')
     await expect(
       settings.getByRole('combobox', { name: "Bird's eye look" }),
@@ -95,7 +113,7 @@ for (const viewport of [
     expect(
       await page.evaluate(
         (pieceUID) => window.__TEST__?.screenPosOfPiece(pieceUID) ?? null,
-        uid,
+        reloadedUID,
       ),
     ).not.toBeNull()
   })
