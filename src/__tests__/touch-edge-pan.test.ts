@@ -4,6 +4,7 @@ import {
   TOUCH_DRAG_MAX_SPEED_PX_PER_SECOND,
   advanceTouchEdgePanState,
   createTouchEdgePanState,
+  getTouchEdgePanDistance,
   getTouchEdgePanSpeed,
   limitTouchEdgePanAtBounds,
 } from '../world/drag/touchDragPan'
@@ -81,6 +82,15 @@ describe('touch drag edge panning', () => {
     expect(getTouchEdgePanSpeed(top, viewport).y).toBeCloseTo(
       -TOUCH_DRAG_MAX_SPEED_PX_PER_SECOND / 2,
     )
+
+    const marker = advanceTouchEdgePanState(
+      createTouchEdgePanState({ x: 200, y: 100 }, 0),
+      { x: 200, y: 0 },
+      viewport,
+    )
+    expect(getTouchEdgePanSpeed(marker, viewport).y).toBe(
+      -TOUCH_DRAG_MAX_SPEED_PX_PER_SECOND,
+    )
   })
 
   it('does not pan on press within a zone, and stops on a turn away', () => {
@@ -135,10 +145,9 @@ describe('touch drag edge panning', () => {
     )
     const speed = getTouchEdgePanSpeed(state, viewport).x
     const traveled = (frames: number) =>
-      Array.from({ length: frames }, () => speed / frames).reduce(
-        (total, distance) => total + distance,
-        0,
-      )
+      Array.from({ length: frames }, () =>
+        getTouchEdgePanDistance({ x: speed, y: 0 }, 1 / frames),
+      ).reduce((total, distance) => total + distance.x, 0)
 
     expect(traveled(20)).toBeCloseTo(-TOUCH_DRAG_MAX_SPEED_PX_PER_SECOND)
     expect(traveled(60)).toBeCloseTo(-TOUCH_DRAG_MAX_SPEED_PX_PER_SECOND)

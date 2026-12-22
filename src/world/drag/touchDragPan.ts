@@ -20,6 +20,7 @@ type EdgeState = { active: boolean; furthest: number }
 export type TouchEdgePanState = {
   previous: Point
   current: Point
+  topOffsetPx: number
   edges: Record<Edge, EdgeState>
 }
 
@@ -41,6 +42,7 @@ type ActiveTouchPan = {
   get: () => RootState
   state: TouchEdgePanState
   tableBoundary: TablePoint[]
+  onError: () => void
   frame: number | null
   previousFrameTime: number | null
   style: HTMLStyleElement
@@ -82,13 +84,18 @@ const edgeCoordinate = (edge: Edge, point: Point, offset: number) => {
   return point.x
 }
 
-const isInEdgeZone = (edge: Edge, point: Point, viewport: Viewport) => {
+const isInEdgeZone = (
+  edge: Edge,
+  point: Point,
+  viewport: Viewport,
+  topOffsetPx: number,
+) => {
   if (edge === 'left') return point.x <= TOUCH_DRAG_EDGE_ZONE_PX
   if (edge === 'right') {
     return viewport.width - point.x <= TOUCH_DRAG_EDGE_ZONE_PX
   }
   if (edge === 'top') {
-    return point.y - TOUCH_DRAG_PIECE_OFFSET_PX <= TOUCH_DRAG_EDGE_ZONE_PX
+    return point.y - topOffsetPx <= TOUCH_DRAG_EDGE_ZONE_PX
   }
   return viewport.height - point.y <= TOUCH_DRAG_EDGE_ZONE_PX
 }
@@ -111,11 +118,15 @@ const isMovingInwardPastJitter = (
   return coordinate < furthest - TOUCH_DRAG_EDGE_JITTER_PX
 }
 
-export function createTouchEdgePanState(initial: Point): TouchEdgePanState {
-  const y = initial.y - TOUCH_DRAG_PIECE_OFFSET_PX
+export function createTouchEdgePanState(
+  initial: Point,
+  topOffsetPx = TOUCH_DRAG_PIECE_OFFSET_PX,
+): TouchEdgePanState {
+  const y = initial.y - topOffsetPx
   return {
     previous: initial,
     current: initial,
+    topOffsetPx,
     edges: {
       left: { active: false, furthest: initial.x },
       right: { active: false, furthest: initial.x },
@@ -133,7 +144,7 @@ export function advanceTouchEdgePanState(
   const nextEdges = { ...state.edges }
   for (const edge of edges) {
     const edgeState = nextEdges[edge]
-    const coordinate = edgeCoordinate(edge, current, TOUCH_DRAG_PIECE_OFFSET_PX)
+    const coordinate = edgeCoordinate(edge, current, state.topOffsetPx)
     if (edgeState.active) {
       if (isMovingInwardPastJitter(edge, coordinate, edgeState.furthest)) {
         nextEdges[edge] = { active: false, furthest: coordinate }
@@ -145,7 +156,7 @@ export function advanceTouchEdgePanState(
         nextEdges[edge] = { ...edgeState, furthest: coordinate }
       }
     } else if (
-      isInEdgeZone(edge, current, viewport) &&
+      isInEdgeZone(edge, current, viewport, state.topOffsetPx) &&
       isMovingOutward(edge, state.previous, current)
     ) {
       nextEdges[edge] = { active: true, furthest: coordinate }
@@ -153,7 +164,12 @@ export function advanceTouchEdgePanState(
       nextEdges[edge] = { active: false, furthest: coordinate }
     }
   }
-  return { previous: current, current, edges: nextEdges }
+  return {
+    previous: current,
+    current,
+    topOffsetPx: state.topOffsetPx,
+    edges: nextEdges,
+  }
 }
 
 const smoothEdgeSpeed = (distanceFromEdge: number) => {
@@ -185,12 +201,22 @@ export function getTouchEdgePanSpeed(
     speed.x += smoothEdgeSpeed(viewport.width - current.x)
   }
   if (activeEdges.top.active) {
-    speed.y -= smoothEdgeSpeed(current.y - TOUCH_DRAG_PIECE_OFFSET_PX)
+    speed.y -= smoothEdgeSpeed(current.y - state.topOffsetPx)
   }
   if (activeEdges.bottom.active) {
     speed.y += smoothEdgeSpeed(viewport.height - current.y)
   }
   return speed
+}
+
+export function getTouchEdgePanDistance(
+  speed: TouchEdgePanSpeed,
+  elapsedSeconds: number,
+): Point {
+  return {
+    x: speed.x * elapsedSeconds,
+    y: speed.y * elapsedSeconds,
+  }
 }
 
 export function limitTouchEdgePanAtBounds(
@@ -334,53 +360,60 @@ function requestPanFrame(pan: ActiveTouchPan) {
   pan.frame = window.requestAnimationFrame((time) => {
     pan.frame = null
     if (activePan !== pan) return
-    if (pan.previousFrameTime === null) {
-      pan.previousFrameTime = time
-      requestPanFrame(pan)
-      return
-    }
-    const elapsedSeconds = (time - pan.previousFrameTime) / 1000
-    pan.previousFrameTime = time
-    if (elapsedSeconds <= 0) {
-      requestPanFrame(pan)
-      return
-    }
-    const viewport = { width: window.innerWidth, height: window.innerHeight }
-    let speed = getTouchEdgePanSpeed(pan.state, viewport)
-    if (pan.tableBoundary.length > 0) {
-      const bounds = getMapScreenBounds(pan)
-      if (bounds) {
-        const rect = pan.canvas.getBoundingClientRect()
-        speed = limitTouchEdgePanAtBounds(
-          speed,
-          bounds,
-          { x: rect.width / 2, y: rect.height / 2 },
-          elapsedSeconds,
-        )
-      }
-    }
-    const delta = getTableTranslation(
-      pan,
-      speed.x * elapsedSeconds,
-      speed.y * elapsedSeconds,
-    )
-    if (delta && (delta.x !== 0 || delta.z !== 0)) {
-      panPosition.copy(pan.controls.getPosition(panPosition))
-      panTarget.copy(pan.controls.getTarget(panTarget))
-      void pan.controls.setLookAt(
-        panPosition.x + delta.x,
-        panPosition.y,
-        panPosition.z + delta.z,
-        panTarget.x + delta.x,
-        panTarget.y,
-        panTarget.z + delta.z,
-        false,
-      )
-      pan.get().invalidate()
-      pan.get().events.update?.()
-      requestPanFrame(pan)
+    try {
+      runPanFrame(pan, time)
+    } catch {
+      pan.onError()
+      stopTouchDragPan(pan.pointerId)
     }
   })
+}
+
+function runPanFrame(pan: ActiveTouchPan, time: number) {
+  if (activePan !== pan) return
+  if (pan.previousFrameTime === null) {
+    pan.previousFrameTime = time
+    requestPanFrame(pan)
+    return
+  }
+  const elapsedSeconds = (time - pan.previousFrameTime) / 1000
+  pan.previousFrameTime = time
+  if (elapsedSeconds <= 0) {
+    requestPanFrame(pan)
+    return
+  }
+  const viewport = { width: window.innerWidth, height: window.innerHeight }
+  let speed = getTouchEdgePanSpeed(pan.state, viewport)
+  if (pan.tableBoundary.length > 0) {
+    const bounds = getMapScreenBounds(pan)
+    if (bounds) {
+      const rect = pan.canvas.getBoundingClientRect()
+      speed = limitTouchEdgePanAtBounds(
+        speed,
+        bounds,
+        { x: rect.width / 2, y: rect.height / 2 },
+        elapsedSeconds,
+      )
+    }
+  }
+  const pixelDistance = getTouchEdgePanDistance(speed, elapsedSeconds)
+  const delta = getTableTranslation(pan, pixelDistance.x, pixelDistance.y)
+  if (delta && (delta.x !== 0 || delta.z !== 0)) {
+    panPosition.copy(pan.controls.getPosition(panPosition))
+    panTarget.copy(pan.controls.getTarget(panTarget))
+    void pan.controls.setLookAt(
+      panPosition.x + delta.x,
+      panPosition.y,
+      panPosition.z + delta.z,
+      panTarget.x + delta.x,
+      panTarget.y,
+      panTarget.z + delta.z,
+      false,
+    )
+    pan.get().invalidate()
+    pan.get().events.update?.()
+    requestPanFrame(pan)
+  }
 }
 
 export function startTouchDragPan({
@@ -391,6 +424,8 @@ export function startTouchDragPan({
   controls,
   get,
   getHexMap,
+  onError,
+  topOffsetPx = TOUCH_DRAG_PIECE_OFFSET_PX,
 }: {
   pointerId: number
   origin: Point
@@ -399,15 +434,18 @@ export function startTouchDragPan({
   controls: CameraControls
   get: () => RootState
   getHexMap: () => HexMap
+  onError: () => void
+  topOffsetPx?: number
 }) {
   stopTouchDragPan()
-  const pan = {
+  const pan: ActiveTouchPan = {
     pointerId,
     canvas,
     controls,
     get,
-    state: createTouchEdgePanState(origin),
-    tableBoundary: getTableBoundary(getHexMap()),
+    state: createTouchEdgePanState(origin, topOffsetPx),
+    tableBoundary: [],
+    onError,
     frame: null,
     previousFrameTime: null,
     style: document.createElement('style'),
@@ -415,13 +453,15 @@ export function startTouchDragPan({
     previousOverscrollBehavior: '',
   }
   activePan = pan
-  isolatePage(pan)
   try {
+    pan.tableBoundary = getTableBoundary(getHexMap())
+    isolatePage(pan)
     canvas.setPointerCapture(pointerId)
+    updateTouchDragPan(pointerId, current)
   } catch {
-    // The global pointer listeners still keep the drag alive if capture fails.
+    onError()
+    stopTouchDragPan(pointerId)
   }
-  updateTouchDragPan(pointerId, current)
 }
 
 export function updateTouchDragPan(pointerId: number, point: Point) {

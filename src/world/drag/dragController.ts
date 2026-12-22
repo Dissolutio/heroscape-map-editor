@@ -425,6 +425,7 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
           controls: cameraControlsRef.current,
           get: getR3F,
           getHexMap: () => useBoundStore.getState().hexMap,
+          onError: () => cancel('pointercancel'),
         })
       }
     }

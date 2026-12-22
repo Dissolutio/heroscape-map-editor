@@ -187,6 +187,15 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
         controls: cameraControlsRef.current,
         get: getR3F,
         getHexMap: () => useBoundStore.getState().hexMap,
+        onError: () => {
+          if (!press) return
+          press.cancelled = true
+          press.dragging = false
+          press.target = null
+          clearPreview()
+          restoreCamera()
+        },
+        topOffsetPx: 0,
       })
     }
   }
