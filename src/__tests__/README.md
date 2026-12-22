@@ -15,6 +15,8 @@ Infinite-map regressions extend the existing `table-hex`, `placement`,
 
 `birds-eye-visibility.test.ts` covers level visibility classes, half-level
 fluid surfaces, overlays, and attachments.
+`piece-wheel-rotation.test.ts` covers wheel routing and placement rotation
+eligibility; `settings.test.ts` covers wheel preference persistence and reset.
 `world/birdsEyeAppearance.test.ts` covers private faded materials, invisible
 raycastable hit-test materials, late model mounts, cleanup, and active-level
 hit priority.

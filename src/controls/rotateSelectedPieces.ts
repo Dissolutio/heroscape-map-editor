@@ -2,6 +2,7 @@ import { enqueueSnackbar } from 'notistack'
 import { getGroupRotationBlockedReason } from '../data/evaluateGroupRotation'
 import { piecesSoFar } from '../data/pieces'
 import { rotatePiecesInPlace } from '../data/rotateInPlace'
+import type { BoardPiece } from '../types'
 import {
   type PlacementBlockedReason,
   hangsOffMap,
@@ -16,9 +17,86 @@ import {
 } from '../data/rotationPivot'
 import useBoundStore from '../store/store'
 import {
+  getPossibleRotationsForPenMode,
   getRotationByListStep,
   hasIntegerRotationSteps,
 } from './getPossibleRotationsForPenMode'
+
+function applyMovesToPieces(
+  pieces: readonly BoardPiece[],
+  moves: ReturnType<typeof rotateGroupAroundPivot>,
+) {
+  const movesByUID = new Map(moves.map((move) => [move.uid, move]))
+  return pieces.map((piece) => {
+    const move = movesByUID.get(piece.uid)
+    return move
+      ? {
+          ...piece,
+          pieceCoords: move.newPieceCoords,
+          rotation: move.newRotation ?? piece.rotation,
+        }
+      : piece
+  })
+}
+
+function rotateGroupBySteps(
+  pieces: readonly BoardPiece[],
+  pivot: string | BoardPiece['pieceCoords'],
+  direction: 1 | -1,
+  steps: number,
+) {
+  let rotatedPieces = [...pieces]
+  let lastMoves: ReturnType<typeof rotateGroupAroundPivot> = []
+  for (let index = 0; index < steps; index += 1) {
+    lastMoves = rotateGroupAroundPivot(rotatedPieces, pivot, direction)
+    rotatedPieces = applyMovesToPieces(rotatedPieces, lastMoves)
+  }
+  const lastMovesByUID = new Map(lastMoves.map((move) => [move.uid, move]))
+  return pieces.map((piece) => {
+    const rotated = rotatedPieces.find(({ uid }) => uid === piece.uid)
+    const lastMove = lastMovesByUID.get(piece.uid)
+    return {
+      uid: piece.uid,
+      newPieceCoords: rotated?.pieceCoords ?? piece.pieceCoords,
+      newRotation: rotated?.rotation ?? piece.rotation,
+      ...(lastMove?.newEdgeId === undefined
+        ? {}
+        : { newEdgeId: lastMove.newEdgeId }),
+    }
+  })
+}
+
+function rotateInPlaceBySteps(
+  pieces: readonly BoardPiece[],
+  direction: 1 | -1,
+  steps: number,
+) {
+  let rotatedPieces = [...pieces]
+  let lastMoves: ReturnType<typeof rotatePiecesInPlace> = []
+  for (let index = 0; index < steps; index += 1) {
+    const targetRotations = new Map(
+      rotatedPieces.map((piece) => [
+        piece.uid,
+        getRotationByListStep(piece.inventoryID, piece.rotation, direction),
+      ]),
+    )
+    lastMoves = rotatePiecesInPlace(rotatedPieces, targetRotations, direction)
+    rotatedPieces = applyMovesToPieces(rotatedPieces, lastMoves)
+  }
+  const lastMovesByUID = new Map(lastMoves.map((move) => [move.uid, move]))
+  return pieces.map((piece) => {
+    const rotated = rotatedPieces.find(({ uid }) => uid === piece.uid)
+    const lastMove = lastMovesByUID.get(piece.uid)
+    return {
+      uid: piece.uid,
+      newPieceCoords: rotated?.pieceCoords ?? piece.pieceCoords,
+      newRotation: rotated?.rotation ?? piece.rotation,
+      ...(lastMove?.newEdgeId === undefined
+        ? {}
+        : { newEdgeId: lastMove.newEdgeId }),
+    }
+  })
+}
 
 /**
  * `previewNext` is for the readout's rotate buttons: after rotating it shows a
@@ -27,7 +105,11 @@ import {
  */
 export function rotateSelectedPieces(
   direction: 1 | -1,
-  { previewNext = false }: { previewNext?: boolean } = {},
+  {
+    previewNext = false,
+    steps = 1,
+    showBlocked = true,
+  }: { previewNext?: boolean; steps?: number; showBlocked?: boolean } = {},
 ) {
   const {
     boardPieces,
@@ -50,9 +132,10 @@ export function rotateSelectedPieces(
     storedRotationPivot,
   )
   const firstBp = selectedBoardPieces[0]
-  if (!firstBp) return
+  if (!firstBp) return false
 
   const showBlockedRotation = (reason?: PlacementBlockedReason) => {
+    if (!showBlocked) return
     enqueueSnackbar({
       message: reason
         ? placementBlockedMessages[reason]
@@ -72,17 +155,7 @@ export function rotateSelectedPieces(
     )
 
   if (!isRotationPivotEnabled({ cameraMode, isTouchFirst })) {
-    const targetRotations = new Map(
-      selectedBoardPieces.map((piece) => [
-        piece.uid,
-        getRotationByListStep(piece.inventoryID, piece.rotation, direction),
-      ]),
-    )
-    const moves = rotatePiecesInPlace(
-      selectedBoardPieces,
-      targetRotations,
-      direction,
-    )
+    const moves = rotateInPlaceBySteps(selectedBoardPieces, direction, steps)
     const blockedReason = getGroupRotationBlockedReason(
       { boardHexes, boardPieces, hexMap },
       selectedBoardPieces,
@@ -91,14 +164,14 @@ export function rotateSelectedPieces(
     if (blockedReason) {
       showBlockedRotation(blockedReason)
       setPiecePreviews(null)
-      return
+      return false
     }
     setPiecePreviews(null)
     movePieces({
       moves,
       ...(cameraMode === 'birdsEye' ? { preserveExactLevels: true } : {}),
     })
-    return
+    return true
   }
 
   if (isMulti || hasNonOriginPivot) {
@@ -108,11 +181,12 @@ export function rotateSelectedPieces(
       return
     }
 
-    const moves = rotateGroupAroundPivot(
+    const moves = rotateGroupBySteps(
       selectedBoardPieces,
       groupRotationPivot?.coords ??
         selectedPieceIDs[selectedPieceIDs.length - 1],
       direction,
+      steps,
     )
     const blockedReason = getGroupRotationBlockedReason(
       { boardHexes, boardPieces, hexMap },
@@ -122,11 +196,11 @@ export function rotateSelectedPieces(
     if (blockedReason) {
       showBlockedRotation(blockedReason)
       setPiecePreviews(null)
-      return
+      return false
     }
     setPiecePreviews(null)
     movePieces({ moves, preserveRotationPivot: true })
-    return
+    return true
   }
 
   const moves = selectedBoardPieces.map((piece) => ({
@@ -136,6 +210,7 @@ export function rotateSelectedPieces(
       piece.inventoryID,
       piece.rotation,
       direction,
+      steps,
     ),
   }))
   const singlePiece = piecesSoFar[firstBp.inventoryID]
@@ -153,7 +228,7 @@ export function rotateSelectedPieces(
   ) {
     showBlockedRotation('coordinateLimit')
     setPiecePreviews(null)
-    return
+    return false
   }
   if (
     move &&
@@ -169,11 +244,11 @@ export function rotateSelectedPieces(
   ) {
     showBlockedRotation('offMap')
     setPiecePreviews(null)
-    return
+    return false
   }
   setPiecePreviews(null)
   movePieces({ moves })
-  if (!previewNext) return
+  if (!previewNext) return true
   setPiecePreviews(
     selectedBoardPieces.map((piece) => ({
       ...piece,
@@ -181,8 +256,28 @@ export function rotateSelectedPieces(
         piece.inventoryID,
         piece.rotation,
         direction,
-        2,
+        steps + 1,
       ),
     })),
   )
+  return true
+}
+
+export function rotateSelectedPiecesWithWheel(direction: 1 | -1) {
+  const { boardPieces, selectedPieceIDs } = useBoundStore.getState()
+  const selectedPieces = boardPieces.filter((piece) =>
+    selectedPieceIDs.includes(piece.uid),
+  )
+  const firstPiece = selectedPieces[0]
+  if (!firstPiece) return false
+  const maxSteps =
+    selectedPieces.length > 1
+      ? 6
+      : getPossibleRotationsForPenMode(firstPiece.inventoryID).length
+  for (let steps = 1; steps < maxSteps; steps += 1) {
+    if (rotateSelectedPieces(direction, { steps, showBlocked: false })) {
+      return true
+    }
+  }
+  return false
 }

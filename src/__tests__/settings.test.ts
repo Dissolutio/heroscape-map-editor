@@ -166,6 +166,37 @@ describe('settings persistence', () => {
     expect(loadSettings().isShowBirdsEyeColorBorders).toBe(false)
   })
 
+  it('defaults wheel rotation on and persists/resets the preference', () => {
+    expect(SETTINGS_DEFAULTS.isScrollWheelRotatesPieces).toBe(true)
+    expect(SETTINGS_DEFAULTS.hasDismissedScrollWheelRotationHint).toBe(false)
+    expect(serializeSettings(SETTINGS_DEFAULTS)).toBeNull()
+
+    const changed = {
+      ...SETTINGS_DEFAULTS,
+      isScrollWheelRotatesPieces: false,
+      hasDismissedScrollWheelRotationHint: true,
+    }
+    const serialized = serializeSettings(changed)
+    expect(serialized).toEqual({
+      v: 1,
+      values: {
+        isScrollWheelRotatesPieces: false,
+        hasDismissedScrollWheelRotationHint: true,
+      },
+    })
+
+    storage.setItem(LS_KEYS.settings, JSON.stringify(serialized))
+    expect(loadSettings()).toMatchObject({
+      isScrollWheelRotatesPieces: false,
+      hasDismissedScrollWheelRotationHint: true,
+    })
+    expect(resetSettings()).toBe(true)
+    expect(loadSettings()).toMatchObject({
+      isScrollWheelRotatesPieces: true,
+      hasDismissedScrollWheelRotationHint: false,
+    })
+  })
+
   it('migrates older camera settings to Free and validates the saved mode', () => {
     storage.setItem(
       LS_KEYS.settings,
