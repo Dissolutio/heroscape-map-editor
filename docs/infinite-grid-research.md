@@ -404,8 +404,13 @@ tiles looks with both camera modes.
   the content: 0 to 3, default 1.
 - **The camera never re-centres while building.** "Centred" means framing
   the content on load and on Zoom to map, as recommended above.
-- **VirtualScape and negative coordinates:** to be tested by the owner with
-  a test map (four single hexes at X/Y of ±2) before export changes.
+- **VirtualScape and negative coordinates:** tested by the owner.
+  VirtualScape misplaces negative rows, so the export now shifts the whole
+  map to X/Y of 0 or more, moving rows by an even number (#613).
+- **Old maps keep their edges.** A bounded map stays bounded, with its size,
+  shape, margins, edge refusal, Resize / Shift and Trim, until the user
+  chooses an explicit "Convert to infinite" action. New maps are infinite.
+  Conversion is one undoable step and never moves pieces.
 
 ## SVG and PDF content crop
 
@@ -442,10 +447,10 @@ drawing buffer 985-by-656, and reported `WebKit WebGL`. Each table value is
 run 1 / run 2. These are software-rendered measurements, not a
 production-browser or real-device baseline:
 
-| Configuration | Orbit p50; p95/max (ms) | Pointer p50; p95/max (ms) | Frames, orbit/pointer | Typed arrays | Avg draw calls / triangles |
-|---|---:|---:|---:|---:|---:|
-| Low, lights off | 363.9 / 846.7; 4138.9 / 6223.3 | 1017.3 / 1221.8; 1294.4 / 2258.0 | 3/4; 4/5 | 36,495,556 bytes | 4.86 / 5; 1,333,610 / 1,333,612 |
-| Low, lights on | 237.0 / 4520.1; 8328.7 / 11097.5 | 1074.9 / 365.7; 2242.7 / 12056.6 | 3/4; 5/3 | 36,495,696 bytes | 6 / 5.86; 1,333,614 / 1,333,614 |
+| Configuration   |          Orbit p50; p95/max (ms) |        Pointer p50; p95/max (ms) | Frames, orbit/pointer |     Typed arrays |      Avg draw calls / triangles |
+| --------------- | -------------------------------: | -------------------------------: | --------------------: | ---------------: | ------------------------------: |
+| Low, lights off |   363.9 / 846.7; 4138.9 / 6223.3 | 1017.3 / 1221.8; 1294.4 / 2258.0 |              3/4; 4/5 | 36,495,556 bytes | 4.86 / 5; 1,333,610 / 1,333,612 |
+| Low, lights on  | 237.0 / 4520.1; 8328.7 / 11097.5 | 1074.9 / 365.7; 2242.7 / 12056.6 |              3/4; 5/3 | 36,495,696 bytes | 6 / 5.86; 1,333,614 / 1,333,614 |
 
 The 5,000-piece snapshot arrived in 41,615 ms / 82,938 ms; placing one more
 grass tile through the test bridge took 10,178.8 ms / 19,985.8 ms
