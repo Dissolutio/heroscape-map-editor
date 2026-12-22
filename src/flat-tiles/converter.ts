@@ -1212,7 +1212,7 @@ const artworkLabelsForPiece = (inventoryID: string, rotation = 0) => {
     ]
     const extended = [
       [4 * SVG_HEX_APOTHEM, 0],
-      [SVG_HEX_APOTHEM, 1.5 * SVG_HEX_RADIUS],
+      [-2 * SVG_HEX_APOTHEM, 0],
       [-SVG_HEX_APOTHEM, -1.5 * SVG_HEX_RADIUS],
       [SVG_HEX_APOTHEM, -1.5 * SVG_HEX_RADIUS],
       [-2 * SVG_HEX_APOTHEM, -3 * SVG_HEX_RADIUS],

@@ -413,6 +413,32 @@ describe('flat-tile converter', () => {
     )
   })
 
+  it.each([Pieces.outcrop3, Pieces.glacier3, Pieces.glacier4, Pieces.glacier6])(
+    '%s keeps each height label on its own hex at every rotation',
+    (id) => {
+      const key = (text: string, x: number, z: number) =>
+        `${text}@${(x + 0).toFixed(3)},${(z + 0).toFixed(3)}`.replace(
+          /-0\.000/g,
+          '0.000',
+        )
+      const base = getFlatTileArtworkLabels(id, 0)
+      for (let rotation = 0; rotation < 6; rotation += 1) {
+        const angle = (rotation * Math.PI) / 3
+        const expected = base.map(({ text, position: [x, , z] }) =>
+          key(
+            text,
+            x * Math.cos(angle) - z * Math.sin(angle),
+            x * Math.sin(angle) + z * Math.cos(angle),
+          ),
+        )
+        const actual = getFlatTileArtworkLabels(id, rotation).map(
+          ({ text, position: [x, , z] }) => key(text, x, z),
+        )
+        expect(actual.sort()).toEqual(expected.sort())
+      }
+    },
+  )
+
   it('reports every catalogue entry without equating undrawn pieces with coverage', () => {
     const coverage = getFlatTileCatalogueCoverage()
     expect(coverage).toHaveLength(Object.keys(piecesSoFar).length)
