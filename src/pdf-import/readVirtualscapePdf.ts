@@ -1277,7 +1277,6 @@ function recover(panels: Map<number, Panel>) {
 export async function readVirtualscapePdf(data: Uint8Array, filename: string) {
   const task = getDocument({
     data,
-    isEvalSupported: false,
     useSystemFonts: true,
   })
   try {

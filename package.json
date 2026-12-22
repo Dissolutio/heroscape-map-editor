@@ -41,7 +41,7 @@
     "notistack": "^3.0.1",
     "opentype.js": "^2.0.2",
     "papaparse": "^5.7.2",
-    "pdfjs-dist": "^4.10.38",
+    "pdfjs-dist": "^6.5.438",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-hotkeys-hook": "^5.4.0",

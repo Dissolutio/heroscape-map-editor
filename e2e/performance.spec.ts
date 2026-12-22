@@ -81,6 +81,133 @@ test('benchmarks each renderer in software WebGL', async ({ page }) => {
   expect(reports).toHaveLength(2)
 })
 
+test('captures a compact 5,000-piece software WebGL baseline', async ({
+  page,
+}) => {
+  test.setTimeout(300_000)
+  const width = 80
+  const pieceCount = 5_000
+  const boardPieces = Array.from({ length: pieceCount }, (_, index) => {
+    const r = Math.floor(index / width)
+    const q = (index % width) - Math.floor(r / 2)
+    return {
+      uid: `baseline-${index}`,
+      inventoryID: 'g1',
+      altitude: 0,
+      rotation: 0,
+      pieceCoords: { q, r, s: -q - r },
+    }
+  })
+  const benchmarkMap = {
+    hexMap: {
+      id: 'five-thousand-piece-baseline',
+      name: '5,000 Piece Baseline',
+      author: 'e2e',
+      version: 1,
+      shape: 'rectangle',
+      width,
+      length: width,
+    },
+    boardPieces,
+  }
+  await page.route('**/json-maps/All_Tiles_SVG_Test.json', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(benchmarkMap),
+    }),
+  )
+
+  await page.goto('/hs?e2e=1&perf=1&perfSeconds=2')
+  await waitForAppReady(page)
+  await page.evaluate(() => {
+    const target = window as Window & { __perfResults?: unknown }
+    target.__perfResults = undefined
+    window.addEventListener(
+      'hexoscape-performance-benchmark-complete',
+      (event) => {
+        target.__perfResults = (event as CustomEvent<unknown>).detail
+      },
+      { once: true },
+    )
+  })
+
+  const loadStartedAt = Date.now()
+  await page.getByRole('button', { name: /run .* benchmark/i }).click()
+  await page.waitForFunction(
+    () => window.__TEST__?.snapshot().pieceCount === 5_000,
+    null,
+    { timeout: 180_000 },
+  )
+  const loadMs = Date.now() - loadStartedAt
+  await page.waitForFunction(
+    () =>
+      typeof (window as Window & { __perfResults?: unknown }).__perfResults !==
+      'undefined',
+    null,
+    { timeout: 120_000 },
+  )
+
+  const report = await page.evaluate(
+    () =>
+      (window as Window & { __perfResults?: unknown }).__perfResults as
+        | Array<{
+            camera: {
+              p50Ms: number
+              p95Ms: number
+              maxMs: number
+            }
+            pointer: {
+              p50Ms: number
+              p95Ms: number
+              maxMs: number
+            }
+            resources: {
+              typedArrayBytes: number
+              instanceMeshCount: number
+              topDrawCallSources: unknown[]
+            }
+          }>
+        | undefined,
+  )
+  expect(report).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        camera: expect.objectContaining({
+          p50Ms: expect.any(Number),
+          p95Ms: expect.any(Number),
+          maxMs: expect.any(Number),
+        }),
+        pointer: expect.objectContaining({
+          p50Ms: expect.any(Number),
+          p95Ms: expect.any(Number),
+          maxMs: expect.any(Number),
+        }),
+        resources: expect.objectContaining({
+          typedArrayBytes: expect.any(Number),
+          instanceMeshCount: expect.any(Number),
+          topDrawCallSources: expect.any(Array),
+        }),
+      }),
+    ]),
+  )
+
+  const paint = await page.evaluate(() => {
+    const startedAt = performance.now()
+    const accepted =
+      window.__TEST__?.paintPiece('g1', { q: 40, r: 79, s: -119 }, 0) ?? false
+    return { accepted, durationMs: performance.now() - startedAt }
+  })
+  expect(paint.accepted).toBe(true)
+  console.log(
+    `5,000-piece compact software-WebGL baseline: ${JSON.stringify({
+      loadMs,
+      report,
+      paint,
+    })}`,
+  )
+})
+
 test('isolates pointer costs when the R3F event manager is disabled', async ({
   page,
 }) => {

@@ -39,8 +39,9 @@ altitude before and after undo in the snapshot.
 checks the resulting piece count and ladder count through the test bridge.
 `feedback.spec.ts` opens the anonymous feedback dialog, attaches a file, checks
 the development-build note, and closes the dialog.
-`file-drop.spec.ts` drops JSON and VirtualScape fixtures, checks unsupported
-file warnings, and verifies that the feedback dialog handles its own drops.
+`file-drop.spec.ts` drops JSON, VirtualScape, and PDF fixtures, checks
+unsupported-file warnings, and verifies that the feedback dialog handles its
+own drops.
 
 `graphics-tier.spec.ts` verifies the lights default at every tier, persistent
 opt-out, and the fixture map's directional shadow-camera fit.
@@ -62,6 +63,10 @@ shadow maps, fit/lock, placement and phone pan/pinch gestures.
 level commands, fixed-level drag, undo/redo and Free smart placement.
 `birds-eye-visibility.spec.ts` checks stacked-level fading, onion-skin
 visibility, picking and placement through ghosts at both land renderers.
+
+`flat-preview.spec.ts` opens the unlinked `/flat-preview` route, waits for the
+R3F scene to report rendered meshes, advances its rotation control, and checks
+both browser console errors and uncaught page errors.
 
 ## Running
 
@@ -292,6 +297,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Hidden status text                                                                                                                                                                                                                   | `src/e2e/E2EStatus.tsx`                                                             |
 | Window typings                                                                                                                                                                                                                       | `src/e2e/e2e-globals.d.ts`                                                          |
 | Tests, fixtures                                                                                                                                                                                                                      | `e2e/`                                                                              |
+| Flat-tile preview route renders meshes, steps rotations, and has no console/page errors                                                                                                                                              | `e2e/flat-preview.spec.ts`                                                          |
 | Viewing-level regression                                                                                                                                                                                                             | `e2e/viewing-level.spec.ts`                                                         |
 | Pen hotkeys, focus after choosing a pen mode, hotkey search/recording, and rebind/export/reset/import                                                                                                                                | `e2e/hotkeys.spec.ts`                                                               |
 | Load-time map fitting                                                                                                                                                                                                                | `e2e/load-fits-map.spec.ts`                                                         |
@@ -318,7 +324,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Per-hex land pixels, diffuse textures, tier changes, and lights toggles                                                                                                                                                              | `e2e/per-hex-land.spec.ts`                                                          |
 | Multi-hex fluid cap join vertices and dark-pixel checks at Medium/High                                                                                                                                                               | `e2e/fluid-cap-vertices.spec.ts`                                                    |
 | Hive, jungle palm, evergreen, Snow Evergreen, and Marvel Ruin, Stone Wall, Ruins 2/3 texture maps and selection across Low/Medium/High, transparent placement previews, lazy tier loading, and picture-only High setting restoration | `e2e/graphics-tier.spec.ts`                                                         |
-| Opt-in performance overlay                                                                                                                                                                                                           | `e2e/performance.spec.ts`                                                           |
+| Opt-in performance overlay, repeatable 5,000-piece compact-map software-WebGL baseline, per-phase p50/p95/worst frame times, draw calls/resources, and paint latency                                                                 | `e2e/performance.spec.ts`                                                           |
 
 The map-settle tracker also feeds the app's startup UI in normal runs. The
 window bridge, hidden status element, deterministic rotation, and other
