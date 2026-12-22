@@ -1,0 +1,209 @@
+import { useFrame } from '@react-three/fiber'
+import { useLayoutEffect, useRef } from 'react'
+import {
+  Color,
+  Group,
+  Material,
+  Mesh,
+  type Object3D,
+  type Object3DEventMap,
+} from 'three'
+import type { PropsWithChildren } from 'react'
+import type { BirdsEyeVisibility } from '../data/birdsEyeVisibility'
+
+type MaterialState = {
+  source: Material | Material[]
+  faded: Material | Material[]
+  sourceList: Material[]
+  fadedList: Material[]
+  owned: Material[]
+  versions: number[]
+}
+
+const COLOR_KEYS = ['color', 'emissive'] as const
+
+function materials(value: Material | Material[]) {
+  return Array.isArray(value) ? value : [value]
+}
+
+function fadeMaterial(source: Material, opacity: number) {
+  const faded = source.clone()
+  if (
+    Reflect.get(source, 'isDerivedMaterial') !== true &&
+    faded.onBeforeCompile !== source.onBeforeCompile
+  ) {
+    faded.onBeforeCompile = source.onBeforeCompile
+  }
+  if (faded.customProgramCacheKey() !== source.customProgramCacheKey()) {
+    faded.customProgramCacheKey = () => source.customProgramCacheKey()
+  }
+  faded.opacity = source.opacity * opacity
+  faded.transparent = true
+  faded.depthWrite = false
+  faded.needsUpdate = true
+  return faded
+}
+
+function isTextMaterial(material: Material) {
+  return Reflect.get(material, 'isTroikaTextMaterial') === true
+}
+
+function sameMaterials(
+  first: Material | Material[],
+  second: Material | Material[],
+) {
+  if (first === second) return true
+  return (
+    Array.isArray(first) &&
+    Array.isArray(second) &&
+    first.length === second.length &&
+    first.every((material, index) => material === second[index])
+  )
+}
+
+function assignMaterial(mesh: Mesh, material: Material | Material[]) {
+  if (
+    Array.isArray(material) &&
+    isTextMaterial(material[material.length - 1])
+  ) {
+    mesh.material = material[material.length - 1]
+  } else {
+    mesh.material = material
+  }
+}
+
+function makeState(mesh: Mesh, source: Material | Material[], opacity: number) {
+  const sourceMaterials = materials(source)
+  const textMaterial = sourceMaterials[sourceMaterials.length - 1]
+  const isText = isTextMaterial(textMaterial)
+  const sourceList = isText ? [textMaterial] : sourceMaterials
+  const textBase: unknown = isText
+    ? Reflect.get(textMaterial, 'baseMaterial')
+    : undefined
+  const owned =
+    textBase instanceof Material
+      ? [fadeMaterial(textBase, opacity)]
+      : sourceList.map((material) => fadeMaterial(material, opacity))
+  const assignment = Array.isArray(source) && !isText ? owned : owned[0]
+  mesh.material = assignment
+  const faded = mesh.material
+  return {
+    source,
+    faded,
+    sourceList,
+    fadedList: owned,
+    owned,
+    versions: sourceList.map((material) => material.version),
+  }
+}
+
+function disposeMaterial(material: Material | Material[]) {
+  for (const item of materials(material)) {
+    item.dispose()
+  }
+}
+
+function syncMaterial(source: Material, faded: Material, opacity: number) {
+  faded.opacity = source.opacity * opacity
+  for (const key of COLOR_KEYS) {
+    const sourceColor: unknown = Reflect.get(source, key)
+    const fadedColor: unknown = Reflect.get(faded, key)
+    if (sourceColor instanceof Color && fadedColor instanceof Color)
+      fadedColor.copy(sourceColor)
+  }
+}
+
+/**
+ * Keeps private faded materials on meshes without mutating shared GLTF or
+ * instanced materials. Child events cover models that finish loading later.
+ */
+export function createBirdsEyeAppearance(root: Group, opacity: number) {
+  const meshes = new Map<Mesh, MaterialState>()
+  const objects = new Set<Object3D>()
+  const refresh = () => {
+    for (const [mesh, state] of meshes) {
+      const current = mesh.material
+      let changed = !sameMaterials(current, state.faded)
+      for (
+        let index = 0;
+        !changed && index < state.sourceList.length;
+        index++
+      ) {
+        changed = state.sourceList[index].version !== state.versions[index]
+      }
+      if (!changed) {
+        for (let index = 0; index < state.sourceList.length; index++) {
+          syncMaterial(state.sourceList[index], state.fadedList[index], opacity)
+        }
+        continue
+      }
+      const source = sameMaterials(current, state.faded)
+        ? state.source
+        : current
+      disposeMaterial(state.owned)
+      meshes.set(mesh, makeState(mesh, source, opacity))
+    }
+  }
+  const add = (object: Object3D) => {
+    if (objects.has(object)) return
+    objects.add(object)
+    object.addEventListener('childadded', onChildAdded)
+    object.addEventListener('childremoved', onChildRemoved)
+    if (object instanceof Mesh) {
+      const source = object.material
+      meshes.set(object, makeState(object, source, opacity))
+    }
+    for (const child of object.children) add(child)
+  }
+  const remove = (object: Object3D) => {
+    for (const child of object.children) remove(child)
+    const state = object instanceof Mesh ? meshes.get(object) : undefined
+    if (state && object instanceof Mesh) {
+      if (sameMaterials(object.material, state.faded)) {
+        assignMaterial(object, state.source)
+      }
+      disposeMaterial(state.owned)
+      meshes.delete(object)
+    }
+    object.removeEventListener('childadded', onChildAdded)
+    object.removeEventListener('childremoved', onChildRemoved)
+    objects.delete(object)
+  }
+  const onChildAdded = (event: Object3DEventMap['childadded']) =>
+    add(event.child)
+  const onChildRemoved = (event: Object3DEventMap['childremoved']) =>
+    remove(event.child)
+
+  add(root)
+  return { refresh, dispose: () => remove(root) }
+}
+
+export function BirdsEyeAppearance({
+  visibility,
+  enabled = true,
+  children,
+}: PropsWithChildren<{
+  visibility: Exclude<BirdsEyeVisibility, 'hidden'>
+  enabled?: boolean
+}>) {
+  const group = useRef<Group>(null)
+  const appearance = useRef<ReturnType<typeof createBirdsEyeAppearance>>()
+  useLayoutEffect(() => {
+    if (!group.current || visibility === 'current' || !enabled) return
+    const manager = createBirdsEyeAppearance(
+      group.current,
+      visibility === 'ghost' ? 0.2 : 0.45,
+    )
+    appearance.current = manager
+    return () => {
+      appearance.current = undefined
+      manager.dispose()
+    }
+  }, [visibility, enabled])
+  useFrame(() => appearance.current?.refresh())
+  return (
+    <group ref={group} userData={{ birdsEyeVisibility: visibility }}>
+      {children}
+    </group>
+  )
+}

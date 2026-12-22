@@ -21,6 +21,7 @@ and dependencies are intentionally omitted.
 - **Core Entry Points:** [`src/world/drag/DragContext.tsx`](./src/world/drag/DragContext.tsx) and [`src/world/drag/dragController.ts`](./src/world/drag/dragController.ts) own drag state and operations.
 - **Key Call Sites:** `HomePage` lazy-loads `World`; `World` composes `MapDisplay3D` and camera controls; map clicks use `createMapClickHandler` from [`src/world/mapDisplayClickHandler.tsx`](./src/world/mapDisplayClickHandler.tsx).
 - **Camera modes:** [`src/world/camera/MyCameraControls.tsx`](./src/world/camera/MyCameraControls.tsx) switches between Free and north-up Bird's eye; `SettingsPanel` exposes the camera setting, with Bird's eye the default for new phone users.
+- **Bird's eye levels:** [`src/data/birdsEyeVisibility.ts`](./src/data/birdsEyeVisibility.ts) classifies displayed levels; [`src/world/birdsEyeAppearance.tsx`](./src/world/birdsEyeAppearance.tsx) and [`src/world/birdsEyePicking.ts`](./src/world/birdsEyePicking.ts) apply fading, onion skin, and hit priority. The onion-skin switch is in `SettingsPanel`.
 
 ## Map State & Stores
 

@@ -101,6 +101,7 @@ import {
 type MapBoardPiece3DProps = {
   bp: BoardPiece
   isUnsupported?: boolean
+  forceVisible?: boolean
   onPointerUpPaintPiece: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
 }
 
@@ -142,11 +143,9 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
     pieceCoords,
     pivotCoords,
   )
-  const isVisible = isPlacedPieceVisibleAtLevel(
-    props.bp,
-    viewingLevel,
-    cameraMode,
-  )
+  const isVisible =
+    props.forceVisible ||
+    isPlacedPieceVisibleAtLevel(props.bp, viewingLevel, cameraMode)
   const { x: matX, z: matZ } = getBoardHex3DCoords({
     ...pieceCoords,
     altitude: altitude + 1,
@@ -261,6 +260,7 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
 const MapBoardPiece3DModel = ({
   bp,
   onPointerUpPaintPiece,
+  forceVisible,
 }: MapBoardPiece3DProps) => {
   const { inventoryID, altitude, rotation, pieceCoords, uid } = bp
   const piece = piecesSoFar[inventoryID]
@@ -297,7 +297,8 @@ const MapBoardPiece3DModel = ({
   const cameraMode = useBoundStore((s) => s.cameraMode)
   const isSelected = useBoundStore((s) => s.selectedPieceIDs.includes(uid))
   const isHovered = useBoundStore((s) => s.hoveredPieceID === uid)
-  const isVisible = isPlacedPieceVisibleAtLevel(bp, viewingLevel, cameraMode)
+  const isVisible =
+    forceVisible || isPlacedPieceVisibleAtLevel(bp, viewingLevel, cameraMode)
   const isPowerGlyph = inventoryID === Pieces.glyphPower
   const isTreasureGlyph = inventoryID === Pieces.glyphTreasure
   const isAnyGlyph = inventoryID.startsWith('y')

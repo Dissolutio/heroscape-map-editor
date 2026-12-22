@@ -777,6 +777,7 @@ describe('settings persistence', () => {
       'isCameraDisabled',
       'isShowStartZones',
       'isShowGlyphs',
+      'isBirdsEyeOnionSkin',
       'isShowObjectiveMarkers',
       'is2DOpen',
       'isPdfOpen',

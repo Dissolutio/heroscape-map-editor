@@ -61,6 +61,8 @@ not included in this pixel sweep.
 shadow maps, fit/lock, placement and phone pan/pinch gestures.
 `birds-eye-editing.spec.ts` covers exact-level placement, selected-piece
 level commands, fixed-level drag, undo/redo and Free smart placement.
+`birds-eye-visibility.spec.ts` checks stacked-level fading, onion-skin
+visibility, picking and placement through ghosts at both land renderers.
 
 `flat-preview.spec.ts` opens the unlinked `/flat-preview` route, waits for the
 R3F scene to report rendered meshes, advances its rotation control, and checks
@@ -182,6 +184,8 @@ The canvas is invisible to accessibility snapshots, so read state in text:
   `altitude`, `rotation`, `pieceCoords`). **uids are random on every load**:
   find pieces by `inventoryID` and coordinates (`findPieceUid` in
   `e2e/fixtures.ts`).
+- `window.__TEST__.birdsEyeLayers()`: the mounted level groups, their piece
+  UIDs, material opacities and instanced-mesh counts.
 - `window.__TEST__.cameraPose()`: the camera's `position`, `target` and
   `zoom` (rounded), to check that something did not move the camera.
 - `window.__TEST__.shadowMapEnabled()`: whether the renderer is drawing shadow maps.
