@@ -348,6 +348,31 @@ const renderSvgPair = async (
     },
   )
 
+/**
+ * Whether a pixel's colour also occurs in the other image within one device
+ * pixel (a third of an SVG pixel). Browsers antialias a stroke's edge and a
+ * filled shape's edge differently, which moves an edge by less than that.
+ */
+const isNearby = (source: PNG, other: PNG, x: number, y: number) => {
+  const offset = (y * source.width + x) * 4
+  for (let channel = 0; channel < 3; channel += 1) {
+    let min = 255
+    let max = 0
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        const nx = Math.min(Math.max(x + dx, 0), other.width - 1)
+        const ny = Math.min(Math.max(y + dy, 0), other.height - 1)
+        const value = other.data[(ny * other.width + nx) * 4 + channel]
+        min = Math.min(min, value)
+        max = Math.max(max, value)
+      }
+    }
+    const value = source.data[offset + channel]
+    if (value < min - 16 || value > max + 16) return false
+  }
+  return true
+}
+
 const measurePixelDifference = (
   before: PNG,
   after: PNG,
@@ -375,16 +400,13 @@ const measurePixelDifference = (
         after.data[offset + 2] < 248
       if (!beforeIsArtwork && !afterIsArtwork) continue
       artworkPixels += 1
-      const channelDifference = Math.max(
-        Math.abs(before.data[offset] - after.data[offset]),
-        Math.abs(before.data[offset + 1] - after.data[offset + 1]),
-        Math.abs(before.data[offset + 2] - after.data[offset + 2]),
-      )
       totalChannelDifference +=
         Math.abs(before.data[offset] - after.data[offset]) +
         Math.abs(before.data[offset + 1] - after.data[offset + 1]) +
         Math.abs(before.data[offset + 2] - after.data[offset + 2])
-      if (channelDifference > 16) changedPixels += 1
+      if (!isNearby(before, after, x, y) || !isNearby(after, before, x, y)) {
+        changedPixels += 1
+      }
     }
   }
   return {
