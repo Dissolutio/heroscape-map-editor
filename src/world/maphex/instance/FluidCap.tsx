@@ -40,7 +40,8 @@ const FluidCaps = ({
   boardHexArr,
   onPointerUp,
   showAll = false,
-}: DreiCapProps & { showAll?: boolean }) => {
+  hitTestOnly = false,
+}: DreiCapProps & { showAll?: boolean; hitTestOnly?: boolean }) => {
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
@@ -62,7 +63,9 @@ const FluidCaps = ({
       receiveShadow={isLightsAndShadowsRender}
     >
       <cylinderGeometry args={baseFluidCapCylinderArgs} />
-      {isLightsAndShadowsRender ? (
+      {hitTestOnly ? (
+        <meshBasicMaterial colorWrite={false} depthWrite={false} />
+      ) : isLightsAndShadowsRender ? (
         <meshStandardMaterial
           {...LIT_STANDARD_MATERIAL_DEFAULTS}
           transparent

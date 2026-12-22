@@ -4,6 +4,7 @@ import type React from 'react'
 import { type Group, type Object3DEventMap, Raycaster, Vector2 } from 'three'
 import { worldToCube } from '../data/dragMove.ts'
 import { getInfiniteMapContentBounds } from '../data/infiniteMap.ts'
+import { getFlatTileRecipe } from '../flat-tiles/converter.ts'
 import {
   classifyBirdsEyePieces,
   partitionBirdsEyeGeometry,
@@ -394,6 +395,7 @@ export default function MapDisplay3D({
           boardHexArr={instanceBoardHexes.emptyHexCaps}
           onPointerUp={onPointerUpPaintPiece}
           onClick={onClickEmptyHex}
+          hitTestOnly={isBirdsEye && isFlatBirdsEye}
         />
         {!isBirdsEye && (
           <SolidCaps
@@ -544,19 +546,65 @@ function BirdsEyeMapGeometry({
           >
             <ObjectiveMarkers3D birdsEyeVisibility={visibility} />
             {isFlatLook ? (
-              <Suspense fallback={null}>
-                <FlatBirdsEyeGeometry
-                  boardHexes={hexes}
-                  pieces={pieces}
-                  visibility={visibility}
-                  hiddenPieceUIDs={hiddenPieceUIDs}
-                  unsupportedUIDSet={unsupportedUIDSet}
-                  dragUIDSet={dragUIDSet}
-                  isShowStartZones={isShowStartZones}
-                  isShowGlyphs={isShowGlyphs}
-                  onPointerUpPaintPiece={onPointerUpPaintPiece}
+              <>
+                <Suspense fallback={null}>
+                  <FlatBirdsEyeGeometry
+                    boardHexes={hexes}
+                    pieces={pieces}
+                    visibility={visibility}
+                    hiddenPieceUIDs={hiddenPieceUIDs}
+                    unsupportedUIDSet={unsupportedUIDSet}
+                    dragUIDSet={dragUIDSet}
+                    isShowStartZones={isShowStartZones}
+                    isShowGlyphs={isShowGlyphs}
+                    onPointerUpPaintPiece={onPointerUpPaintPiece}
+                  />
+                </Suspense>
+                <SolidCaps
+                  boardHexArr={instances.solidHexCaps}
+                  onPointerUp={onPointerUpPaintPiece}
+                  showAll
+                  hitTestOnly
                 />
-              </Suspense>
+                <FluidCaps
+                  boardHexArr={instances.fluidHexCaps}
+                  onPointerUp={onPointerUpPaintPiece}
+                  showAll
+                  hitTestOnly
+                />
+                {pieces
+                  .filter((piece) => {
+                    const recipe = getFlatTileRecipe(piece.inventoryID)
+                    return (
+                      !hiddenPieceUIDs.has(piece.uid) &&
+                      recipe !== undefined &&
+                      recipe.coverage !== 'none'
+                    )
+                  })
+                  .map((bp) => (
+                    <MapBoardPiece3D
+                      key={bp.uid}
+                      bp={bp}
+                      forceVisible
+                      hitTestOnly
+                      isUnsupported={
+                        unsupportedUIDSet.has(bp.uid) && !dragUIDSet.has(bp.uid)
+                      }
+                      onPointerUpPaintPiece={onPointerUpPaintPiece}
+                    />
+                  ))}
+                {hexArray
+                  .filter((bh) => !hiddenPieceUIDs.has(bh.boardPieceUID ?? ''))
+                  .map((bh) => (
+                    <MapHex3D
+                      key={bh.id}
+                      boardHex={bh}
+                      forceVisible
+                      hitTestOnly
+                      onPointerUpPaintPiece={onPointerUpPaintPiece}
+                    />
+                  ))}
+              </>
             ) : (
               <>
                 <SolidCaps

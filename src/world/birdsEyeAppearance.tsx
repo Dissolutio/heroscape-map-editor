@@ -26,7 +26,7 @@ function materials(value: Material | Material[]) {
   return Array.isArray(value) ? value : [value]
 }
 
-function fadeMaterial(source: Material, opacity: number) {
+function fadeMaterial(source: Material, opacity: number, hitTestOnly: boolean) {
   const faded = source.clone()
   if (
     Reflect.get(source, 'isDerivedMaterial') !== true &&
@@ -37,8 +37,9 @@ function fadeMaterial(source: Material, opacity: number) {
   if (faded.customProgramCacheKey() !== source.customProgramCacheKey()) {
     faded.customProgramCacheKey = () => source.customProgramCacheKey()
   }
-  faded.opacity = source.opacity * opacity
-  faded.transparent = true
+  faded.opacity = hitTestOnly ? source.opacity : source.opacity * opacity
+  faded.transparent = hitTestOnly ? source.transparent : true
+  faded.colorWrite = hitTestOnly ? false : source.colorWrite
   faded.depthWrite = false
   faded.needsUpdate = true
   return faded
@@ -72,7 +73,12 @@ function assignMaterial(mesh: Mesh, material: Material | Material[]) {
   }
 }
 
-function makeState(mesh: Mesh, source: Material | Material[], opacity: number) {
+function makeState(
+  mesh: Mesh,
+  source: Material | Material[],
+  opacity: number,
+  hitTestOnly: boolean,
+) {
   const sourceMaterials = materials(source)
   const textMaterial = sourceMaterials[sourceMaterials.length - 1]
   const isText = isTextMaterial(textMaterial)
@@ -82,8 +88,10 @@ function makeState(mesh: Mesh, source: Material | Material[], opacity: number) {
     : undefined
   const owned =
     textBase instanceof Material
-      ? [fadeMaterial(textBase, opacity)]
-      : sourceList.map((material) => fadeMaterial(material, opacity))
+      ? [fadeMaterial(textBase, opacity, hitTestOnly)]
+      : sourceList.map((material) =>
+          fadeMaterial(material, opacity, hitTestOnly),
+        )
   const assignment = Array.isArray(source) && !isText ? owned : owned[0]
   mesh.material = assignment
   const faded = mesh.material
@@ -117,7 +125,11 @@ function syncMaterial(source: Material, faded: Material, opacity: number) {
  * Keeps private faded materials on meshes without mutating shared GLTF or
  * instanced materials. Child events cover models that finish loading later.
  */
-export function createBirdsEyeAppearance(root: Group, opacity: number) {
+export function createBirdsEyeAppearance(
+  root: Group,
+  opacity: number,
+  hitTestOnly = false,
+) {
   const meshes = new Map<Mesh, MaterialState>()
   const objects = new Set<Object3D>()
   const refresh = () => {
@@ -141,7 +153,7 @@ export function createBirdsEyeAppearance(root: Group, opacity: number) {
         ? state.source
         : current
       disposeMaterial(state.owned)
-      meshes.set(mesh, makeState(mesh, source, opacity))
+      meshes.set(mesh, makeState(mesh, source, opacity, hitTestOnly))
     }
   }
   const add = (object: Object3D) => {
@@ -151,7 +163,7 @@ export function createBirdsEyeAppearance(root: Group, opacity: number) {
     object.addEventListener('childremoved', onChildRemoved)
     if (object instanceof Mesh) {
       const source = object.material
-      meshes.set(object, makeState(object, source, opacity))
+      meshes.set(object, makeState(object, source, opacity, hitTestOnly))
     }
     for (const child of object.children) add(child)
   }
@@ -176,6 +188,16 @@ export function createBirdsEyeAppearance(root: Group, opacity: number) {
 
   add(root)
   return { refresh, dispose: () => remove(root) }
+}
+
+export function BirdsEyeHitTestOnly({ children }: PropsWithChildren) {
+  const group = useRef<Group>(null)
+  useLayoutEffect(() => {
+    if (!group.current) return
+    const manager = createBirdsEyeAppearance(group.current, 1, true)
+    return () => manager.dispose()
+  }, [])
+  return <group ref={group}>{children}</group>
 }
 
 export function BirdsEyeAppearance({

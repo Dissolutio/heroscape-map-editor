@@ -1,5 +1,5 @@
 import type { ThreeEvent } from '@react-three/fiber'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import {
   BufferGeometry,
@@ -11,6 +11,7 @@ import {
   Texture,
 } from 'three'
 import {
+  updateFlatBirdsEyeColorAttribute,
   getChangedFlatBirdsEyeInstanceUIDs,
   getFlatBirdsEyeLabelYaw,
   getFlatBirdsEyePieceColor,
@@ -18,22 +19,12 @@ import {
   type FlatBirdsEyeInstanceState,
 } from '../data/flatBirdsEye'
 import type { BirdsEyeVisibility } from '../data/birdsEyeVisibility'
-import { worldToCube } from '../data/dragMove'
-import { piecesSoFar } from '../data/pieces'
-import { isPortPillarID } from '../data/portPieces'
 import {
   getFlatTileArtworkLabels,
   getFlatTileRecipe,
   getFlatTileTransform,
 } from '../flat-tiles/converter'
 import type { BoardHex, BoardHexes, BoardPiece } from '../types'
-import { genBoardHexID } from '../utils/map-utils'
-import { reportObjectiveMarkerDragTarget } from './drag/objectiveMarkerDragController'
-import {
-  isDragging,
-  pressPieceForDrag,
-  reportDragTargetHex,
-} from './drag/dragController'
 import useBoundStore from '../store/store'
 import { MapBoardPiece3D } from './MapBoardPiece3D'
 
@@ -77,9 +68,8 @@ type Props = {
 }
 
 type FaceRange = {
-  start: number
-  end: number
   instance: FlatBirdsEyeInstanceState
+  colorSpans: Array<{ start: number; end: number; color: string }>
 }
 
 const transformCache = new WeakMap<
@@ -170,8 +160,8 @@ function buildChunkGeometry(instances: readonly FlatBirdsEyeInstanceState[]) {
   for (const instance of instances) {
     const recipe = getFlatTileRecipe(instance.inventoryID)
     if (!recipe) continue
-    const start = positions.length / 9
     const baseTint = getTint(instance.color)
+    const colorSpans: FaceRange['colorSpans'] = []
     const appendGeometry = (
       geometry: BufferGeometry | undefined,
       baseColor: string,
@@ -179,6 +169,7 @@ function buildChunkGeometry(instances: readonly FlatBirdsEyeInstanceState[]) {
       rotatesWithPiece: boolean,
     ) => {
       if (!geometry) return
+      const start = positions.length / 3
       const position = geometry.getAttribute('position')
       const index = geometry.getIndex()
       const rotationY = rotatesWithPiece ? instance.transform.rotationY : 0
@@ -205,6 +196,8 @@ function buildChunkGeometry(instances: readonly FlatBirdsEyeInstanceState[]) {
           appendVertex(vertex)
         }
       }
+      const end = positions.length / 3
+      if (end > start) colorSpans.push({ start, end, color: baseColor })
     }
 
     appendGeometry(recipe.fillGeometry, recipe.fillColor, 0.006, true)
@@ -217,8 +210,7 @@ function buildChunkGeometry(instances: readonly FlatBirdsEyeInstanceState[]) {
         decoration.rotatesWithPiece !== false,
       )
     }
-    const end = positions.length / 9
-    if (end > start) faceRanges.push({ start, end, instance })
+    if (colorSpans.length > 0) faceRanges.push({ instance, colorSpans })
   }
 
   const geometry = new BufferGeometry()
@@ -228,13 +220,27 @@ function buildChunkGeometry(instances: readonly FlatBirdsEyeInstanceState[]) {
   return { geometry, faceRanges }
 }
 
-function getInstanceForFace(
-  faceIndex: number | null | undefined,
-  ranges: FaceRange[],
+function updateChunkColors(
+  geometry: BufferGeometry,
+  faceRanges: FaceRange[],
+  instances: readonly FlatBirdsEyeInstanceState[],
+  changedUIDs: ReadonlySet<string>,
 ) {
-  if (faceIndex == null) return undefined
-  return ranges.find(({ start, end }) => faceIndex >= start && faceIndex < end)
-    ?.instance
+  if (changedUIDs.size === 0) return
+  const instanceByUID = new Map(
+    instances.map((instance) => [instance.uid, instance]),
+  )
+  const attribute = geometry.getAttribute('color')
+  for (const range of faceRanges) {
+    if (!changedUIDs.has(range.instance.uid)) continue
+    const instance = instanceByUID.get(range.instance.uid)
+    if (!instance) continue
+    updateFlatBirdsEyeColorAttribute(
+      attribute,
+      range.colorSpans,
+      getTint(instance.color),
+    )
+  }
 }
 
 function makeLabelBatch(instances: readonly FlatBirdsEyeInstanceState[]) {
@@ -397,7 +403,7 @@ function FlatTileLabels({
     <mesh
       geometry={labelBatch.geometry}
       material={material}
-      raycast={() => undefined}
+      raycast={() => null}
       frustumCulled={false}
       renderOrder={12}
       userData={{ birdsEyeVisibility: visibility }}
@@ -414,7 +420,6 @@ function FlatTileChunk({
   hoveredUID,
   conflictedUIDs,
   unsupportedUIDSet,
-  onPointerUpPaintPiece,
 }: {
   pieces: BoardPiece[]
   boardHexes: BoardHexes
@@ -423,7 +428,6 @@ function FlatTileChunk({
   hoveredUID: string
   conflictedUIDs: ReadonlySet<string>
   unsupportedUIDSet: ReadonlySet<string>
-  onPointerUpPaintPiece: Props['onPointerUpPaintPiece']
 }) {
   const boardHexesRef = useRef(boardHexes)
   boardHexesRef.current = boardHexes
@@ -445,20 +449,27 @@ function FlatTileChunk({
       })),
     [instances, selectedUIDs, hoveredUID, conflictedUIDs, unsupportedUIDSet],
   )
-  const previous = useRef(styledInstances)
-  const [renderData, setRenderData] = useState(() =>
-    buildChunkGeometry(styledInstances),
+  const previous = useRef<FlatBirdsEyeInstanceState[]>([])
+  const previousGeometry = useRef<BufferGeometry>()
+  const renderData = useMemo(() => buildChunkGeometry(instances), [instances])
+  const stylesByUID = new Map(
+    styledInstances.map((instance) => [instance.uid, instance.color]),
   )
 
   useLayoutEffect(() => {
-    const changed = getChangedFlatBirdsEyeInstanceUIDs(
-      previous.current,
-      styledInstances,
-    )
+    const geometryChanged = previousGeometry.current !== renderData.geometry
+    const changed = geometryChanged
+      ? new Set(styledInstances.map(({ uid }) => uid))
+      : getChangedFlatBirdsEyeInstanceUIDs(previous.current, styledInstances)
     previous.current = styledInstances
-    if (changed.size === 0) return
-    setRenderData(buildChunkGeometry(styledInstances))
-  }, [styledInstances])
+    previousGeometry.current = renderData.geometry
+    updateChunkColors(
+      renderData.geometry,
+      renderData.faceRanges,
+      styledInstances,
+      changed,
+    )
+  }, [renderData, styledInstances])
 
   useLayoutEffect(
     () => () => renderData.geometry.dispose(),
@@ -467,106 +478,12 @@ function FlatTileChunk({
 
   if (renderData.faceRanges.length === 0) return null
 
-  const onPointerDown = (event: ThreeEvent<PointerEvent>) => {
-    const instance = getInstanceForFace(event.faceIndex, renderData.faceRanges)
-    if (instance) pressPieceForDrag(event, instance.uid)
-  }
-  const onPointerMove = (event: ThreeEvent<PointerEvent>) => {
-    if (event.intersections[0]?.eventObject !== event.eventObject) return
-    event.stopPropagation()
-    const instance = getInstanceForFace(event.faceIndex, renderData.faceRanges)
-    if (!instance) return
-    const state = useBoundStore.getState()
-    if (state.hoveredPieceID !== instance.uid) {
-      state.toggleHoveredPieceID(instance.uid)
-    }
-    const { piece } = instance
-    const support = isPortPillarID(piece.inventoryID)
-      ? ({
-          ...piece.pieceCoords,
-          altitude: piece.altitude,
-          boardPieceUID: piece.uid,
-          inventoryID: piece.inventoryID,
-          pieceID: '',
-          pieceRotation: piece.rotation,
-          terrain: piecesSoFar[piece.inventoryID]?.terrain ?? 'unknown',
-        } as BoardHex)
-      : boardHexes[
-          genBoardHexID({ ...piece.pieceCoords, altitude: piece.altitude })
-        ]
-    if (support) {
-      const coords = worldToCube(event.point.x, event.point.z)
-      const targetHex = boardHexes[
-        genBoardHexID({ ...coords, altitude: support.altitude })
-      ] ?? { ...support, ...coords }
-      if (reportObjectiveMarkerDragTarget(targetHex, event)) return
-    }
-    if (isDragging()) {
-      reportDragTargetHex(
-        support,
-        piece.uid,
-        { x: event.point.x, z: event.point.z },
-        { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY },
-      )
-    }
-  }
-  const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
-    const instance = getInstanceForFace(event.faceIndex, renderData.faceRanges)
-    if (!instance) return
-    const coords = worldToCube(event.point.x, event.point.z)
-    const candidates = Object.values(boardHexes).filter(
-      (hex) => hex.q === coords.q && hex.r === coords.r,
-    )
-    const sourceHex =
-      candidates.find((hex) => hex.boardPieceUID === instance.uid) ??
-      candidates[0] ??
-      Object.values(boardHexes).find(
-        (hex) => hex.boardPieceUID === instance.uid,
-      )
-    const hitHex: BoardHex = {
-      ...(sourceHex ?? {
-        altitude: instance.piece.altitude,
-        id: genBoardHexID({
-          ...coords,
-          altitude: instance.piece.altitude,
-        }),
-        pieceID: '',
-        terrain: piecesSoFar[instance.inventoryID]?.terrain ?? 'unknown',
-        pieceRotation: instance.piece.rotation,
-      }),
-      ...coords,
-      id: genBoardHexID({
-        ...coords,
-        altitude: sourceHex?.altitude ?? instance.piece.altitude,
-      }),
-      boardPieceUID: instance.uid,
-      inventoryID: instance.inventoryID,
-      pieceRotation: instance.piece.rotation,
-    }
-    onPointerUpPaintPiece(event, hitHex)
-  }
-  const onPointerOver = (event: ThreeEvent<PointerEvent>) => {
-    if (event.intersections[0]?.eventObject !== event.eventObject) return
-    event.stopPropagation()
-    const instance = getInstanceForFace(event.faceIndex, renderData.faceRanges)
-    if (instance) useBoundStore.getState().toggleHoveredPieceID(instance.uid)
-  }
-  const onPointerOut = () => {
-    const state = useBoundStore.getState()
-    if (
-      renderData.faceRanges.some(
-        ({ instance }) => instance.uid === state.hoveredPieceID,
-      )
-    ) {
-      state.toggleHoveredPieceID('')
-    }
-  }
-
   return (
     <>
       <mesh
         geometry={renderData.geometry}
         material={materials[visibility]}
+        raycast={() => null}
         frustumCulled={false}
         dispose={null}
         userData={{
@@ -576,14 +493,9 @@ function FlatTileChunk({
           ),
           flatTilePieceStyles: renderData.faceRanges.map(({ instance }) => ({
             uid: instance.uid,
-            color: instance.color,
+            color: stylesByUID.get(instance.uid) ?? instance.color,
           })),
         }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerOver={onPointerOver}
-        onPointerOut={onPointerOut}
       />
       <FlatTileLabels instances={instances} visibility={visibility} />
     </>
@@ -669,7 +581,6 @@ export function FlatBirdsEyeGeometry(props: Props) {
           hoveredUID={hoveredPieceID}
           conflictedUIDs={conflictedUIDs}
           unsupportedUIDSet={props.unsupportedUIDSet}
-          onPointerUpPaintPiece={props.onPointerUpPaintPiece}
         />
       ))}
       {partitioned.fallback.map((piece) => (

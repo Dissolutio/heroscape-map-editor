@@ -32,6 +32,22 @@ describe("Bird's eye appearance", () => {
     expect(dispose).toHaveBeenCalledOnce()
   })
 
+  it('keeps hit-test geometry raycastable without writing color or depth', () => {
+    const root = new Group()
+    const original = new MeshBasicMaterial()
+    const mesh = new Mesh(new BoxGeometry(), original)
+    root.add(mesh)
+    const manager = createBirdsEyeAppearance(root, 1, true)
+
+    expect(mesh.material).not.toBe(original)
+    expect(mesh.material.colorWrite).toBe(false)
+    expect(mesh.material.depthWrite).toBe(false)
+    expect(mesh.raycast).toBe(Mesh.prototype.raycast)
+
+    manager.dispose()
+    expect(mesh.material).toBe(original)
+  })
+
   it('handles later model mounts, replacements and removals', () => {
     const root = new Group()
     const manager = createBirdsEyeAppearance(root, 0.45)

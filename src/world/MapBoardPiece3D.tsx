@@ -17,6 +17,7 @@ import {
   isPlacedPieceVisibleAtLevel,
   shouldRenderPlacedPiece,
 } from '../data/startZoneVisibility'
+import { BirdsEyeHitTestOnly } from './birdsEyeAppearance'
 import useBoundStore from '../store/store'
 import { type BoardHex, type BoardPiece, HexTerrain, Pieces } from '../types'
 import {
@@ -103,6 +104,7 @@ type MapBoardPiece3DProps = {
   bp: BoardPiece
   isUnsupported?: boolean
   forceVisible?: boolean
+  hitTestOnly?: boolean
   onPointerUpPaintPiece: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
 }
 
@@ -196,7 +198,7 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
       e.stopPropagation()
     }
   }
-  return (
+  const content = (
     <>
       <group
         userData={{
@@ -265,6 +267,11 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
           />
         )}
     </>
+  )
+  return props.hitTestOnly ? (
+    <BirdsEyeHitTestOnly>{content}</BirdsEyeHitTestOnly>
+  ) : (
+    content
   )
 }
 

@@ -1,7 +1,33 @@
+import {
+  Color,
+  type BufferAttribute,
+  type InterleavedBufferAttribute,
+} from 'three'
 import type { BirdsEyeVisibility } from './birdsEyeVisibility'
 import { getFlatTileRecipe } from '../flat-tiles/converter'
 import type { BoardPiece } from '../types'
 import { shouldRenderPlacedPiece } from './startZoneVisibility'
+
+export type FlatBirdsEyeColorSpan = {
+  start: number
+  end: number
+  color: string
+}
+
+export function updateFlatBirdsEyeColorAttribute(
+  attribute: BufferAttribute | InterleavedBufferAttribute,
+  spans: readonly FlatBirdsEyeColorSpan[],
+  tint?: Color,
+) {
+  for (const span of spans) {
+    const color = new Color(span.color)
+    if (tint) color.lerp(tint, 0.68)
+    for (let index = span.start; index < span.end; index += 1) {
+      attribute.setXYZ(index, color.r, color.g, color.b)
+    }
+  }
+  attribute.needsUpdate = true
+}
 
 export type FlatBirdsEyeBatch = {
   inventoryID: string

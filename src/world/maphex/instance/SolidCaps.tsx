@@ -42,7 +42,8 @@ const SolidCaps = ({
   boardHexArr,
   onPointerUp,
   showAll = false,
-}: DreiCapProps & { showAll?: boolean }) => {
+  hitTestOnly = false,
+}: DreiCapProps & { showAll?: boolean; hitTestOnly?: boolean }) => {
   const ref = React.useRef<InstanceRefType>(null)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const isLightsAndShadowsRender = useBoundStore(
@@ -64,7 +65,9 @@ const SolidCaps = ({
       receiveShadow={isLightsAndShadowsRender}
       castShadow={isLightsAndShadowsRender}
     >
-      {isLightsAndShadowsRender ? (
+      {hitTestOnly ? (
+        <meshBasicMaterial colorWrite={false} depthWrite={false} />
+      ) : isLightsAndShadowsRender ? (
         <meshStandardMaterial
           {...LIT_STANDARD_MATERIAL_DEFAULTS}
           onBeforeCompile={applyUnlitInstanceHighlight}

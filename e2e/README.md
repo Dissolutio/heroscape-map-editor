@@ -74,7 +74,8 @@ drag cancellation, and long-press actions including cancellation and opening
 the menu only after release.
 `birds-eye-editing.spec.ts` covers exact-level placement, selected-piece
 level commands, fixed-level drag with unchanged store state until release,
-undo/redo, Bird's-eye rotation without a pivot hex and Free smart placement.
+undo/redo, and Bird's-eye rotation without a pivot hex in both Models and Flat
+tiles; Free smart placement remains a separate check.
 `birds-eye-flat-look.spec.ts` checks that Flat tiles geometry is mounted and
 pickable at desktop and phone sizes, the look survives reload, and Free remains
 on the Models renderer.

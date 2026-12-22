@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import {
   getChangedFlatBirdsEyeInstanceUIDs,
   getFlatBirdsEyeLabelYaw,
   getFlatBirdsEyePieceColor,
   partitionFlatBirdsEyePieces,
   type FlatBirdsEyeInstanceState,
+  updateFlatBirdsEyeColorAttribute,
 } from '../data/flatBirdsEye'
 import type { BoardPiece } from '../types'
 
@@ -85,6 +87,26 @@ describe('flat Bird’s-eye batches', () => {
         [instance(first), instance(movedSecond, 3)],
       ),
     ).toEqual(new Set(['second']))
+  })
+
+  it('updates hover color without touching geometry positions', () => {
+    const geometry = new BufferGeometry()
+    const positions = new Float32BufferAttribute([0, 1, 2, 3, 4, 5], 3)
+    const colors = new Float32BufferAttribute([1, 1, 1, 1, 1, 1], 3)
+    geometry.setAttribute('position', positions)
+    geometry.setAttribute('color', colors)
+    const before = positions.array.slice()
+
+    updateFlatBirdsEyeColorAttribute(
+      colors,
+      [{ start: 1, end: 2, color: '#ffffff' }],
+      new Color('#fff176'),
+    )
+
+    expect(geometry.getAttribute('position')).toBe(positions)
+    expect(positions.array).toEqual(before)
+    expect(colors.getX(0)).toBe(1)
+    expect(colors.getZ(1)).not.toBe(1)
   })
 
   it('uses the established red, amber, hover, and selected colors', () => {

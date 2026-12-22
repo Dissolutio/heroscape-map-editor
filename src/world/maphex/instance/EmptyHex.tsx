@@ -37,8 +37,10 @@ const EmptyHexes = ({
   boardHexArr,
   onPointerUp,
   onClick,
+  hitTestOnly = false,
 }: DreiCapProps & {
   onClick: (event: ThreeEvent<MouseEvent>, boardHex: BoardHex) => void
+  hitTestOnly?: boolean
 }) => {
   if (boardHexArr.length === 0) return null
   return (
@@ -51,7 +53,12 @@ const EmptyHexes = ({
         receiveShadow={false}
       >
         <cylinderGeometry args={baseEmptyCapCylinderArgs} />
-        <meshBasicMaterial transparent opacity={0.5} />
+        <meshBasicMaterial
+          colorWrite={!hitTestOnly}
+          depthWrite={!hitTestOnly}
+          transparent={!hitTestOnly}
+          opacity={hitTestOnly ? 1 : 0.5}
+        />
         {boardHexArr.map((hex, i) => (
           <EmptyHex
             key={`${hex.id + i}empty`}
