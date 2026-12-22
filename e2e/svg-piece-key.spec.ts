@@ -403,7 +403,7 @@ test('PDF downloads include the piece key with both border modes', async ({
   })
 
   const downloadPdf = async (name: string) => {
-    const link = page.getByRole('link', {
+    const link = page.getByRole('button', {
       name: /Download build instructions \.pdf/,
     })
     await expect(link).toBeVisible()
@@ -519,7 +519,7 @@ test('renders issue 350 key evidence with all tree and Laur variants', async ({
   await page
     .getByRole('button', { name: 'View pdf build instructions' })
     .click()
-  const pdfLink = page.getByRole('link', {
+  const pdfLink = page.getByRole('button', {
     name: /Download build instructions \.pdf/,
   })
   await expect(pdfLink).toBeVisible()
@@ -587,7 +587,7 @@ test('renders issue 353 key evidence for fluids, glyphs, and the hive', async ({
     .getByRole('button', { name: 'View pdf build instructions' })
     .click()
   const downloadPdf = async (name: string) => {
-    const pdfLink = page.getByRole('link', {
+    const pdfLink = page.getByRole('button', {
       name: /Download build instructions \.pdf/,
     })
     await expect(pdfLink).toBeVisible()

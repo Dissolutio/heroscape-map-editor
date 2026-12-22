@@ -2,8 +2,7 @@ import { MdFolderZip } from 'react-icons/md'
 import { useSnackbar } from 'notistack'
 import useBoundStore from '../store/store'
 import type { MapFileState } from '../types'
-import { genRandomMapName } from '../utils/genRandomMapName'
-import { encodeFilename } from '../utils/map-utils'
+import { getMapFilename } from '../utils/mapFilename'
 import { ControlTabsListItemButton } from '../controls/ControlTabsListItemButton'
 import { writeVirtualscapeMap } from '../data/writeVirtualscapeMapFile'
 
@@ -11,7 +10,7 @@ const DownloadMapFileButtons = () => {
   const hexMap = useBoundStore((state) => state.hexMap)
   const boardPieces = useBoundStore((state) => state.boardPieces)
   const { enqueueSnackbar } = useSnackbar()
-  const fileName = `${encodeFilename(hexMap.name) || genRandomMapName()}${hexMap.author ? `_by_${encodeFilename(hexMap.author)}` : ''}`
+  const fileName = getMapFilename(hexMap.name, hexMap.author)
   const handleClickExportGzip = async () => {
     const filename = `${fileName}.gz`
     const hexMapToUse = { ...hexMap, mapPortraitBase64: '' }

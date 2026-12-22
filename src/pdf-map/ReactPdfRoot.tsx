@@ -1,15 +1,6 @@
 import { withoutUndrawnExportPieces } from '../pdf-svg-shared/undrawnExportPieces'
-import { useMediaQuery } from '../hooks/useMediaQuery'
-import {
-  Document,
-  Image,
-  PDFDownloadLink,
-  PDFViewer,
-  Page,
-  Text,
-  View,
-} from '@react-pdf/renderer'
-import { useEffect, useMemo, type PropsWithChildren } from 'react'
+import { Document, Image, Page, Text, View, usePDF } from '@react-pdf/renderer'
+import { useEffect, useMemo } from 'react'
 import { piecesSoFar } from '../data/pieces'
 import { getExportViewport } from '../pdf-svg-shared/exportViewport'
 import {
@@ -29,7 +20,9 @@ import {
 } from '../types'
 import { PDF_RENDER_FORMATS } from '../utils/constants'
 import { getRequiredTerrainText } from '../utils/map-utils'
+import { getMapFilename } from '../utils/mapFilename'
 import { makeBuriedMarksByUID, type BuriedMarksByUID } from '../utils/tileMarks'
+import { PdfCanvasViewer } from './PdfCanvasViewer'
 import { PdfMapLevels6PerPage } from './PdfMap6LevelsPerPage'
 import { PdfSvgHeroscapeLogo } from './PdfSvgHeroscapeLogo'
 import { registerPdfFonts } from './registerPdfFonts'
@@ -75,7 +68,6 @@ function ReactPdfRoot() {
   const is2DOverlayLevelEnabled = useBoundStore(
     (s) => s.is2DOverlayLevelEnabled,
   )
-  const isMobile = useMediaQuery('(max-width:800px)')
   const { enqueueSnackbar } = useSnackbar()
   const markerExportWarning = getObjectiveMarkerExportWarning(
     hexMap.objectiveMarkers ?? [],
@@ -84,49 +76,69 @@ function ReactPdfRoot() {
   )
 
   useEffect(() => {
-    if (!isMobile && markerExportWarning) {
+    if (markerExportWarning) {
       enqueueSnackbar(markerExportWarning, { variant: 'warning' })
     }
-  }, [enqueueSnackbar, isMobile, markerExportWarning])
+  }, [enqueueSnackbar, markerExportWarning])
+
+  const document = useMemo(() => {
+    if ('error' in viewport) return undefined
+    return (
+      <PdfDocument
+        key={`${genericTerrainColorsKey}|${exportPaddingHexes}`}
+        hexMap={hexMap}
+        boardHexes={boardHexes}
+        boardPieces={boardPieces}
+        isPdfColorBorders={isPdfColorBorders}
+        isShowPdfOverlayLayer={isShowPdfOverlayLayer}
+        isShowPdfOverlayOnPlacedLevel={isShowPdfOverlayOnPlacedLevel}
+        isShowPdfGridLinesOverSublevels={isShowPdfGridLinesOverSublevels}
+        isShowPdfLevelLogo={isShowPdfLevelLogo}
+        isShowPdfTileLetters={isShowPdfTileLetters}
+        isShowPdfBuriedMarks={isShowPdfBuriedMarks}
+        isShowPDFInventory={isShowPDFInventory}
+        useLegacyStartZones={useLegacyStartZones}
+        is2DOverlayLevelEnabled={is2DOverlayLevelEnabled}
+        pdfRenderFormat={pdfRenderFormat}
+      />
+    )
+  }, [
+    boardHexes,
+    boardPieces,
+    exportPaddingHexes,
+    genericTerrainColorsKey,
+    hexMap,
+    is2DOverlayLevelEnabled,
+    isPdfColorBorders,
+    isShowPDFInventory,
+    isShowPdfBuriedMarks,
+    isShowPdfGridLinesOverSublevels,
+    isShowPdfLevelLogo,
+    isShowPdfOverlayLayer,
+    isShowPdfOverlayOnPlacedLevel,
+    isShowPdfTileLetters,
+    pdfRenderFormat,
+    useLegacyStartZones,
+    viewport,
+  ])
+  const [pdfInstance, updatePdf] = usePDF()
+
+  useEffect(() => {
+    if (document) updatePdf(document)
+  }, [document, updatePdf])
 
   if ('error' in viewport) return <p role="alert">{viewport.error}</p>
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        width: '100%',
-        height: '100%',
-        padding: 0,
-        margin: 0,
+    <PdfCanvasViewer
+      downloadName={`Download build instructions .pdf for: ${hexMap.name} by ${hexMap.author ?? ''}`}
+      error={pdfInstance.error}
+      filename={`${getMapFilename(hexMap.name, hexMap.author)}.pdf`}
+      loading={pdfInstance.loading}
+      onRetry={() => {
+        if (document) updatePdf(document)
       }}
-    >
-      {isMobile ? (
-        <ReactPdfDownloadLink>
-          Download build instructions .pdf for: {hexMap.name} by {hexMap.author}
-        </ReactPdfDownloadLink>
-      ) : (
-        <PDFViewer width={'100%'} height={'100%'}>
-          <PdfDocument
-            key={`${genericTerrainColorsKey}|${exportPaddingHexes}`}
-            hexMap={hexMap}
-            boardHexes={boardHexes}
-            boardPieces={boardPieces}
-            isPdfColorBorders={isPdfColorBorders}
-            isShowPdfOverlayLayer={isShowPdfOverlayLayer}
-            isShowPdfOverlayOnPlacedLevel={isShowPdfOverlayOnPlacedLevel}
-            isShowPdfGridLinesOverSublevels={isShowPdfGridLinesOverSublevels}
-            isShowPdfLevelLogo={isShowPdfLevelLogo}
-            isShowPdfTileLetters={isShowPdfTileLetters}
-            isShowPdfBuriedMarks={isShowPdfBuriedMarks}
-            isShowPDFInventory={isShowPDFInventory}
-            useLegacyStartZones={useLegacyStartZones}
-            is2DOverlayLevelEnabled={is2DOverlayLevelEnabled}
-            pdfRenderFormat={pdfRenderFormat}
-          />
-        </PDFViewer>
-      )}
-    </div>
+      url={pdfInstance.url}
+    />
   )
 }
 export default ReactPdfRoot
@@ -617,68 +629,6 @@ const PdfDocumentShortHeader = ({
     </Document>
   )
 }
-const ReactPdfDownloadLink = (props: PropsWithChildren) => {
-  const boardHexes = useBoundStore((s) => s.boardHexes)
-  const boardPieces = useBoundStore((s) => s.boardPieces)
-  const hexMap = useBoundStore((s) => s.hexMap)
-  const isPdfColorBorders = useBoundStore((s) => s.isPdfColorBorders)
-  const isShowPdfOverlayLayer = useBoundStore((s) => s.isShowPdfOverlayLayer)
-  const isShowPDFInventory = useBoundStore((s) => s.isShowPDFInventory)
-  const isShowPdfOverlayOnPlacedLevel = useBoundStore(
-    (s) => s.isShowPdfOverlayOnPlacedLevel,
-  )
-  const isShowPdfGridLinesOverSublevels = useBoundStore(
-    (s) => s.isShowPdfGridLinesOverSublevels,
-  )
-  const isShowPdfLevelLogo = useBoundStore((s) => s.isShowPdfLevelLogo)
-  const isShowPdfTileLetters = useBoundStore((s) => s.isShowPdfTileLetters)
-  const isShowPdfBuriedMarks = useBoundStore((s) => s.isShowPdfBuriedMarks)
-  const genericTerrainColorsKey = useBoundStore(
-    (s) =>
-      `${s.genericSolidCapColor}|${s.genericSolidSideColor}|${s.genericFluidCapColor}|${s.genericFluidSideColor}|${s.isShowPdfLadderOverlay}`,
-  )
-  const useLegacyStartZones = useBoundStore((s) => s.useLegacyStartZones)
-  const is2DOverlayLevelEnabled = useBoundStore(
-    (s) => s.is2DOverlayLevelEnabled,
-  )
-  const pdfRenderFormat = useBoundStore((s) => s.pdfRenderFormat)
-  const { enqueueSnackbar } = useSnackbar()
-  return (
-    <PDFDownloadLink
-      document={
-        <PdfDocument
-          key={genericTerrainColorsKey}
-          hexMap={hexMap}
-          boardHexes={boardHexes}
-          boardPieces={boardPieces}
-          isPdfColorBorders={isPdfColorBorders}
-          isShowPdfOverlayLayer={isShowPdfOverlayLayer}
-          isShowPdfOverlayOnPlacedLevel={isShowPdfOverlayOnPlacedLevel}
-          isShowPdfGridLinesOverSublevels={isShowPdfGridLinesOverSublevels}
-          isShowPdfLevelLogo={isShowPdfLevelLogo}
-          isShowPdfTileLetters={isShowPdfTileLetters}
-          isShowPdfBuriedMarks={isShowPdfBuriedMarks}
-          isShowPDFInventory={isShowPDFInventory}
-          useLegacyStartZones={useLegacyStartZones}
-          is2DOverlayLevelEnabled={is2DOverlayLevelEnabled}
-          pdfRenderFormat={pdfRenderFormat}
-        />
-      }
-      fileName={`${hexMap.name}.pdf`}
-      onClick={() => {
-        const warning = getObjectiveMarkerExportWarning(
-          hexMap.objectiveMarkers ?? [],
-          boardPieces,
-          'PDF',
-        )
-        if (warning) enqueueSnackbar(warning, { variant: 'warning' })
-      }}
-    >
-      {props.children}
-    </PDFDownloadLink>
-  )
-}
-
 const MapPortraitHeader = ({
   hexMap,
   mapPortraitBase64,

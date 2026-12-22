@@ -49,6 +49,7 @@ test('camera actions and tooltips follow the active view', async ({ page }) => {
 
 for (const width of [375, 1280]) {
   test(`top bar and drawer at ${width}px`, async ({ page }) => {
+    test.setTimeout(180_000)
     await page.setViewportSize({ width, height: 812 })
     await waitForAppReady(page)
     const modes = page.getByRole('group', { name: 'Map view' })
@@ -60,11 +61,14 @@ for (const width of [375, 1280]) {
     await modes
       .getByRole('button', { name: 'View pdf build instructions' })
       .click()
-    if (width < 600)
-      await expect(
-        page.getByRole('link', { name: /Download build instructions/ }),
-      ).toBeVisible()
-    else await expect(page.locator('iframe')).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: /Download build instructions/ }),
+    ).toBeVisible()
+    await expect(page.getByTestId('pdf-page-canvas')).toHaveAttribute(
+      'data-rendered',
+      'true',
+      { timeout: 120_000 },
+    )
     await modes.getByRole('button', { name: 'View 3D Map' }).click()
     const drawer = await openDrawer(page)
     await expect(
@@ -81,6 +85,7 @@ for (const width of [375, 1280]) {
 }
 
 test('direct view links still open their requested view', async ({ page }) => {
+  test.setTimeout(180_000)
   const fixtureUrl = mapUrl(FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS)
 
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -94,7 +99,11 @@ test('direct view links still open their requested view', async ({ page }) => {
   ).toHaveCount(1)
 
   await page.goto(`${fixtureUrl}&v=a`)
-  await expect(page.locator('iframe')).toBeVisible()
+  await expect(page.getByTestId('pdf-page-canvas')).toHaveAttribute(
+    'data-rendered',
+    'true',
+    { timeout: 120_000 },
+  )
   await expect(page.getByRole('button', { name: 'View 2D Map' })).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'View 3D Map' })).toHaveCount(1)
 })
