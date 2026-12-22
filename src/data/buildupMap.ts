@@ -361,6 +361,7 @@ export function buildupJsonFileMap(
   hexMap: HexMap,
   droppedMalformedPieces: DroppedBoardPiece[] = [],
   savedSelections?: unknown,
+  options: { preserveOrigin?: boolean } = {},
 ): JsonMapLoadResult {
   const shouldMigrateLegacyHexagonMap =
     hexMap.shape === 'hexagon' && (hexMap?.version ?? 0) < 1
@@ -386,10 +387,9 @@ export function buildupJsonFileMap(
         }
       : migratedHexMap
 
-  const originNormalized = normalizeLegacyMapOrigin(
-    mapWithNormalizedMarkers,
-    boardPieces,
-  )
+  const originNormalized = options.preserveOrigin
+    ? { hexMap: mapWithNormalizedMarkers, boardPieces }
+    : normalizeLegacyMapOrigin(mapWithNormalizedMarkers, boardPieces)
 
   // For JSON maps, the map dimensions are free, we do not have to compute them
   let initialBoardHexes: BoardHexes = {}

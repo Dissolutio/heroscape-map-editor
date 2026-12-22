@@ -12,6 +12,7 @@ import { SimpleTooltip } from '@/components/ui/tooltip'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import * as React from 'react'
 import { useSnackbar } from 'notistack'
+import { getContentBounds } from '../data/contentBounds'
 import { terrainSetsByShortID } from '../data/terrainSets'
 import useBoundStore from '../store/store'
 import { clearMapShareUrlParams } from '../utils/mapShareUrl'
@@ -46,6 +47,7 @@ export default function EditMapFormDialog() {
   const authorName = useBoundStore((state) => state.hexMap.author)
   const changeAuthorName = useBoundStore((state) => state.changeAuthorName)
   const hexMap = useBoundStore((state) => state.hexMap)
+  const boardPieces = useBoundStore((state) => state.boardPieces)
   const changeMapNotes = useBoundStore((state) => state.changeMapNotes)
   const mapNotes = hexMap?.mapNotes ?? ''
   const mapPortraitBase64 = hexMap?.mapPortraitBase64 ?? ''
@@ -61,6 +63,16 @@ export default function EditMapFormDialog() {
   const handleClose = () => toggleIsEditMapDialogOpen(false)
   const { enqueueSnackbar } = useSnackbar()
   const convertMap = useConvertMapShape()
+  const contentBounds = React.useMemo(
+    () => getContentBounds(boardPieces, hexMap.objectiveMarkers),
+    [boardPieces, hexMap.objectiveMarkers],
+  )
+  const builtArea = contentBounds.empty
+    ? undefined
+    : {
+        width: contentBounds.rectangle.width,
+        length: contentBounds.rectangle.length,
+      }
   const [newName, setNewName] = React.useState(mapName)
   const [newAuthor, setNewAuthor] = React.useState(authorName)
   const [newNotes, setNewNotes] = React.useState(mapNotes)
@@ -142,23 +154,69 @@ export default function EditMapFormDialog() {
           <div className="px-1 pb-2">
             <MapSizeDisplay
               hexMap={hexMap}
-              hint="Change the map size in Resize / Shift."
+              hint={
+                hexMap.shape === 'infinite'
+                  ? undefined
+                  : 'Change the map size in Resize / Shift.'
+              }
               showDiagram
+              builtArea={builtArea}
             />
             <div className="mt-2 flex items-center justify-between gap-2">
               <span>
-                Shape: {hexMap.shape === 'hexagon' ? 'Hexagon' : 'Rectangle'}
+                Shape:{' '}
+                {hexMap.shape === 'infinite'
+                  ? 'Infinite'
+                  : hexMap.shape === 'hexagon'
+                    ? 'Hexagon'
+                    : 'Rectangle'}
               </span>
-              <SimpleTooltip
-                describeChild
-                title="Changes only the empty table under your map. Pieces stay where they are."
-              >
-                <Button size="sm" onClick={convertMap}>
-                  {hexMap.shape === 'hexagon'
-                    ? 'Convert to rectangle map'
-                    : 'Convert to hexagon map'}
-                </Button>
-              </SimpleTooltip>
+              {hexMap.shape === 'infinite' ? (
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => convertMap('rectangle')}
+                  >
+                    Convert to rectangle map
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => convertMap('hexagon')}
+                  >
+                    Convert to hexagon map
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap justify-end gap-2">
+                  <SimpleTooltip
+                    describeChild
+                    title="Changes only the empty table under your map. Pieces stay where they are."
+                  >
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() =>
+                        convertMap(
+                          hexMap.shape === 'hexagon' ? 'rectangle' : 'hexagon',
+                        )
+                      }
+                    >
+                      {hexMap.shape === 'hexagon'
+                        ? 'Convert to rectangle map'
+                        : 'Convert to hexagon map'}
+                    </Button>
+                  </SimpleTooltip>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => convertMap('infinite')}
+                  >
+                    Convert to infinite
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
 

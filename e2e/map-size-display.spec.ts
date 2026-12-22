@@ -118,6 +118,14 @@ test('shows live map size controls and conversion across map dialogs', async ({
   await openDrawer(page)
   await page.getByRole('button', { name: 'Create New Map' }).click()
   const newMapDialog = page.getByRole('dialog', { name: 'New Map' })
+  const infiniteRadio = newMapDialog.getByRole('radio', { name: 'Infinite' })
+  await expect(infiniteRadio).toBeChecked()
+  await expect(
+    newMapDialog.getByText('Infinite: the grid grows as you build'),
+  ).toBeVisible()
+  await expect(newMapDialog.getByTestId('infinite-map-diagram')).toBeVisible()
+  await expect(newMapDialog.getByRole('slider')).toHaveCount(0)
+  await newMapDialog.getByRole('radio', { name: 'Rectangle' }).click()
   const createSummary = newMapDialog.getByTestId('map-size-summary')
   const diagram = newMapDialog.getByTestId('map-size-diagram')
   await expectLengthLabelWithinDiagram(diagram)
@@ -140,6 +148,36 @@ test('shows live map size controls and conversion across map dialogs', async ({
   )
   await expect.poll(() => diagram.textContent()).not.toBe(initialDiagramText)
   await saveEvidence(page, 'map-size-display-create')
+})
+
+test('keeps the Hexagon size marks readable at 360px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/hs?e2e=1')
+  await waitForAppReady(page)
+  await openDrawer(page)
+  await page.getByRole('button', { name: 'Create New Map' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New Map' })
+  await dialog.getByRole('radio', { name: 'Hexagon' }).click()
+
+  const small = await dialog.getByText('Small', { exact: true }).boundingBox()
+  const medium = await dialog.getByText('Medium', { exact: true }).boundingBox()
+  const large = await dialog.getByText('Large', { exact: true }).boundingBox()
+  expect(small).not.toBeNull()
+  expect(medium).not.toBeNull()
+  expect(large).not.toBeNull()
+  if (!small || !medium || !large) {
+    throw new Error('Hexagon size marks are missing')
+  }
+  const overlaps = (
+    first: NonNullable<typeof small>,
+    second: NonNullable<typeof small>,
+  ) =>
+    first.x < second.x + second.width &&
+    first.x + first.width > second.x &&
+    first.y < second.y + second.height &&
+    first.y + first.height > second.y
+  expect(overlaps(small, medium)).toBe(false)
+  expect(overlaps(medium, large)).toBe(false)
 })
 
 test('trims padded maps and normalizes piece coordinates', async ({ page }) => {

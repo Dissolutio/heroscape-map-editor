@@ -29,6 +29,7 @@ and dependencies are intentionally omitted.
 
 - **Setup / Providers:** [`src/store/store.ts`](./src/store/store.ts) creates the shared Zustand `useBoundStore`, combines slices, adds Zundo temporal history, and starts map autosave.
 - **Core Entry Points:** [`src/store/map-slice.ts`](./src/store/map-slice.ts) owns map mutations such as `paintTile`, `unpaintTile`, `movePieces`, and `loadMap`; `boardPieces` are expanded into derived `boardHexes`.
+- **Shape conversion:** [`src/utils/map-gen.tsx`](./src/utils/map-gen.tsx) creates blank map scenarios; [`src/data/convertMapShape.ts`](./src/data/convertMapShape.ts) fits bounded shapes using full piece and marker footprints.
 - **Core Entry Points:** [`src/store/ui-slice.ts`](./src/store/ui-slice.ts) owns pen mode, selection, dialogs, display mode, graphics tier, and look settings.
 - **Core Entry Points:** [`src/store/action-log-slice.ts`](./src/store/action-log-slice.ts) and [`src/store/action-log.ts`](./src/store/action-log.ts) manage the action history separate from undo/redo.
 - **Key Call Sites:** [`src/world/MapDisplay3D.tsx`](./src/world/MapDisplay3D.tsx) reads map and interaction state; controls in [`src/controls/`](./src/controls/) invoke store actions.
@@ -40,6 +41,7 @@ and dependencies are intentionally omitted.
 
 - **Setup / Providers:** `SnackbarProvider` and `TooltipProvider` are mounted in `App`; `HomePage` mounts app dialogs and `ControlsWidthContextProvider`.
 - **Core Entry Points:** [`src/layout/dialogNames.ts`](./src/layout/dialogNames.ts) names store-controlled dialogs; dialog components live in [`src/layout/`](./src/layout/).
+- **Map shape controls:** [`src/layout/CreateMapFormDialog.tsx`](./src/layout/CreateMapFormDialog.tsx) creates infinite or bounded maps; [`src/layout/InfiniteMapDiagram.tsx`](./src/layout/InfiniteMapDiagram.tsx) illustrates the expanding grid; [`src/layout/EditMapFormDialog.tsx`](./src/layout/EditMapFormDialog.tsx) converts existing maps.
 - **Core Entry Points:** [`src/layout/FeedbackDialog.tsx`](./src/layout/FeedbackDialog.tsx), [`src/layout/CrashFallback.tsx`](./src/layout/CrashFallback.tsx), and [`src/world/ActionLog.tsx`](./src/world/ActionLog.tsx) implement feedback, crash recovery UI, and the in-scene action log.
 - **Core Entry Points:** [`src/hooks/useShipBowDeckJoinNotice.ts`](./src/hooks/useShipBowDeckJoinNotice.ts) reports newly joined land at mismatched real heights beside half-level-low Ship Bow decks.
 - **Key Call Sites:** [`src/layout/HeaderNav.tsx`](./src/layout/HeaderNav.tsx) opens feedback and view controls; [`src/layout/LoadFileHiddenInputs.tsx`](./src/layout/LoadFileHiddenInputs.tsx) reports import outcomes through snackbars.

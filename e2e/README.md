@@ -81,7 +81,8 @@ pickable at desktop and phone sizes, the look survives reload, and Free remains
 on the Models renderer.
 `birds-eye-visibility.spec.ts` checks stacked-level fading, onion-skin
 visibility, picking and placement through ghosts at both land renderers.
-`infinite-map-building.spec.ts` loads an infinite-shaped share map and checks
+`infinite-map-building.spec.ts` creates an infinite map from the New Map dialog,
+checks its default shape, and builds beyond the origin. It also checks
 far-away placement, selected-piece drag, one-finger pan from empty table, and
 undo at desktop and phone sizes. `infinite-grid-visual.spec.ts` also verifies
 that infinite maps show the fading grid with the preview setting off.
@@ -342,8 +343,8 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Pen hotkeys, focus after choosing a pen mode, hotkey search/recording, and rebind/export/reset/import                                                                                                                                | `e2e/hotkeys.spec.ts`                                                               |
 | Load-time map fitting                                                                                                                                                                                                                | `e2e/load-fits-map.spec.ts`                                                         |
 | Opt-in infinite-grid preview and camera/target stability                                                                                                                                                                             | `e2e/infinite-grid-visual.spec.ts`                                                  |
-| Converting between hexagon and rectangle tables without moving pieces                                                                                                                                                                | `e2e/convert-map-shape.spec.ts`                                                     |
-| Live physical-size labels and diagram updates in Edit and New Map controls                                                                                                                                                           | `e2e/map-size-display.spec.ts`                                                      |
+| Converting between bounded and infinite maps without moving content or camera, plus build-and-undo beyond the old edge                                                                                                               | `e2e/convert-map-shape.spec.ts`                                                     |
+| Infinite-by-default New Map dialog, bounded physical-size labels and diagrams, live updates, and readable Hexagon slider marks at phone width                                                                                        | `e2e/map-size-display.spec.ts`                                                      |
 | Group rotation around a clicked footprint hex                                                                                                                                                                                        | `e2e/group-rotate-pivot.spec.ts`                                                    |
 | Single-piece rotation around a clicked footprint hex                                                                                                                                                                                 | `e2e/single-rotate-pivot.spec.ts`                                                   |
 | Deleting unrelated water beside a permissively overlapped Ship Wall and reloading its share link                                                                                                                                     | `e2e/conflicted-delete.spec.ts`                                                     |

@@ -45,6 +45,7 @@ export function MapMenu({
   const [adapt, setAdapt] = useState(false)
   const is2DOpen = useBoundStore((s) => s.is2DOpen && !s.isPdfOpen)
   const mapName = useBoundStore((s) => s.hexMap.name)
+  const mapShape = useBoundStore((s) => s.hexMap.shape)
   const inventory = useBoundStore((s) => s.userPieceInventory)
   const hasInventory = useMemo(
     () => getCollectionLandSupply(inventory).hasAnyPieces,
@@ -120,17 +121,21 @@ export function MapMenu({
                 }}
               />
               <h3>Map</h3>
-              <Row
-                primary="Resize / Shift"
-                icon={<MdOpenWith />}
-                ariaExpanded={isResizing}
-                ariaControls="resize-shift-panel"
-                onClick={() => setIsResizing(!isResizing)}
-              />
-              {isResizing && (
-                <div className="px-2">
-                  <ResizeShiftPanel />
-                </div>
+              {mapShape !== 'infinite' && (
+                <>
+                  <Row
+                    primary="Resize / Shift"
+                    icon={<MdOpenWith />}
+                    ariaExpanded={isResizing}
+                    ariaControls="resize-shift-panel"
+                    onClick={() => setIsResizing(!isResizing)}
+                  />
+                  {isResizing && (
+                    <div className="px-2">
+                      <ResizeShiftPanel />
+                    </div>
+                  )}
+                </>
               )}
               <Row
                 primary="Edit Map Details"
