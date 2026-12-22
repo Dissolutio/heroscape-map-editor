@@ -5,14 +5,18 @@ import getPieceTemplateCoords from '../data/rotationTransforms'
 import { Pieces } from '../types'
 import { cubeToPixel } from '../utils/hex-utils'
 import {
+  HEXGRID_HEX_APOTHEM,
   HEXGRID_HEX_HEIGHT,
   HEXGRID_HEX_RADIUS,
   HEXGRID_SPACING,
+  SVG_HEX_APOTHEM,
+  SVG_HEX_RADIUS,
 } from '../utils/constants'
 import { svgColors } from '../world/maphex/hexColors'
 import {
   convertFlatTile,
   flatTilePolygonArea,
+  getFlatTileArtworkLabels,
   getFlatTileCatalogueCoverage,
   getFlatTileCoverage,
   getFlatTileRecipe,
@@ -27,6 +31,28 @@ const closeTo = (actual: number, expected: number, tolerance = 1e-5) =>
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance)
 
 const artworkPieceIDs = [
+  Pieces.fortifiedWall,
+  Pieces.cannon,
+  Pieces.shipWall,
+  Pieces.shipBow,
+  Pieces.ropeLadder,
+  Pieces.roadWall,
+  Pieces.laurWallSquarePillar,
+  Pieces.laurWallPillarStackable,
+  Pieces.laurWallTrianglePillar,
+  Pieces.laurWallShort,
+  Pieces.laurWallShortStackable,
+  Pieces.laurWallLong,
+  Pieces.laurWallLongStackable,
+  Pieces.laurWallArch,
+  Pieces.laurWallRuin1,
+  Pieces.laurWallRuin2,
+  Pieces.laurWallRuin3,
+  Pieces.deflectorShield,
+  Pieces.voidMat,
+  Pieces.twoWayPylon,
+  Pieces.threeWayPylon,
+  Pieces.voidMarker,
   Pieces.hive,
   Pieces.ruins2,
   Pieces.ruins3,
@@ -51,7 +77,6 @@ describe('flat-tile converter', () => {
     [Pieces.grass1, 1],
     [Pieces.grass3, 3],
     [Pieces.grass24, 24],
-    [Pieces.marvel, 6],
   ] as const)(
     'builds %s with the expected footprint area',
     (inventoryID, size) => {
@@ -224,6 +249,242 @@ describe('flat-tile converter', () => {
     expect(first?.fillColor).toBe(svgColors.grass)
   })
 
+  it.each([
+    Pieces.fortifiedWall,
+    Pieces.hive,
+    Pieces.ruins2,
+    Pieces.ruins3,
+    Pieces.ladder,
+    Pieces.battlement,
+    Pieces.castleArch,
+    Pieces.castleArchNoDoor,
+    Pieces.shipWall,
+    Pieces.shipBow,
+    Pieces.cannon,
+    Pieces.ropeLadder,
+    Pieces.roadWall,
+    Pieces.laurWallShort,
+    Pieces.laurWallLong,
+    Pieces.laurWallArch,
+    Pieces.laurWallRuin1,
+    Pieces.deflectorShield,
+    Pieces.voidMat,
+    Pieces.voidMarker,
+    Pieces.twoWayPylon,
+    Pieces.threeWayPylon,
+  ])('does not add an SVG-absent hex footprint to %s', (inventoryID) => {
+    const recipe = getFlatTileRecipe(inventoryID)
+    expect(recipe?.fillGeometry).toBeUndefined()
+    expect(recipe?.borderGeometry).toBeUndefined()
+  })
+
+  it.each([
+    Pieces.laurWallSquarePillar,
+    Pieces.laurWallPillarStackable,
+    Pieces.laurWallTrianglePillar,
+    Pieces.castleBaseCorner,
+    Pieces.castleBaseStraight,
+    Pieces.castleBaseEnd,
+    Pieces.castleWallCorner,
+    Pieces.castleWallStraight,
+    Pieces.castleWallEnd,
+    Pieces.glyphPower,
+    Pieces.glyphTreasure,
+  ])('keeps the SVG-drawn hex footprint for %s', (inventoryID) => {
+    const recipe = getFlatTileRecipe(inventoryID)
+    expect(recipe?.fillGeometry).toBeDefined()
+    expect(recipe?.borderGeometry).toBeDefined()
+  })
+
+  it('converts every catalogue piece at integer and half-step rotations', () => {
+    for (const piece of Object.values(piecesSoFar)) {
+      for (let halfStep = 0; halfStep < 12; halfStep += 1) {
+        expect(() =>
+          convertFlatTile({
+            inventoryID: piece.id,
+            rotation: halfStep / 2,
+            pieceCoords: { q: 0, r: 0, s: 0 },
+            altitude: 0,
+          }),
+        ).not.toThrow()
+      }
+    }
+  })
+
+  it.each([
+    [Pieces.snow1, 1],
+    [Pieces.ice1, 1],
+    [Pieces.road1, 4],
+    [Pieces.toxic1, 3],
+    [Pieces.toxicWater1, 3],
+    [Pieces.wood2, 6],
+  ] as const)(
+    'converts the %s SVG decoration paths into footprint geometry',
+    (inventoryID, minimumDecorationCount) => {
+      const recipe = getFlatTileRecipe(inventoryID)!
+      expect(recipe.decorations.length).toBeGreaterThanOrEqual(
+        minimumDecorationCount,
+      )
+      expect(
+        convertFlatTile({
+          inventoryID,
+          rotation: 2,
+          pieceCoords: { q: 0, r: 0, s: 0 },
+          altitude: 0,
+        })?.recipe.decorations,
+      ).toBe(recipe.decorations)
+      expect(recipe.coverage).toBe('full')
+    },
+  )
+
+  it('keeps terrain decoration vertices inside their filled footprint', () => {
+    const cross = (
+      first: [number, number],
+      second: [number, number],
+      third: [number, number],
+    ) =>
+      (second[0] - first[0]) * (third[1] - first[1]) -
+      (second[1] - first[1]) * (third[0] - first[0])
+
+    const containsPoint = (
+      geometry: NonNullable<
+        ReturnType<typeof getFlatTileRecipe>
+      >['fillGeometry'],
+      point: [number, number],
+    ) => {
+      if (!geometry) return false
+      const positions = geometry.getAttribute('position')
+      const index = geometry.getIndex()
+      const triangleCount = (index?.count ?? positions.count) / 3
+      for (let triangle = 0; triangle < triangleCount; triangle += 1) {
+        const points = [0, 1, 2].map((corner) => {
+          const vertex = index
+            ? index.getX(triangle * 3 + corner)
+            : triangle * 3 + corner
+          return [positions.getX(vertex), positions.getZ(vertex)] as [
+            number,
+            number,
+          ]
+        })
+        const signs = [
+          cross(points[0], points[1], point),
+          cross(points[1], points[2], point),
+          cross(points[2], points[0], point),
+        ]
+        if (
+          signs.every((value) => value >= -1e-5) ||
+          signs.every((value) => value <= 1e-5)
+        ) {
+          return true
+        }
+      }
+      return false
+    }
+
+    for (const inventoryID of [
+      Pieces.snow1,
+      Pieces.ice1,
+      Pieces.road1,
+      Pieces.toxic1,
+      Pieces.toxicWater1,
+      Pieces.wood2,
+    ]) {
+      const recipe = getFlatTileRecipe(inventoryID)!
+      for (const decoration of recipe.decorations) {
+        const positions = decoration.geometry.getAttribute('position')
+        for (let index = 0; index < positions.count; index += 1) {
+          expect(
+            containsPoint(recipe.fillGeometry, [
+              positions.getX(index),
+              positions.getZ(index),
+            ]),
+          ).toBe(true)
+        }
+      }
+    }
+  })
+
+  it('returns SVG labels as upright text with SVG-matched positions', () => {
+    expect(getFlatTileArtworkLabels(Pieces.glyphPower)).toEqual([
+      { text: '?', position: [0, 0, 0] },
+    ])
+    expect(getFlatTileArtworkLabels(Pieces.tree10)).toEqual([
+      { text: '10', position: [0, 0, 0] },
+    ])
+    const doorPosition = getFlatTileArtworkLabels(Pieces.castleArch, 2).find(
+      ({ text }) => text === 'D O O R',
+    )?.position
+    closeTo(doorPosition![0], (HEXGRID_HEX_RADIUS * Math.sqrt(3)) / 2)
+    closeTo(doorPosition![2], -1.5 * HEXGRID_HEX_RADIUS)
+    const laurArchLabel = getFlatTileArtworkLabels(Pieces.laurWallArch, 0.5)[0]
+    const laurArchX = 0.65 * SVG_HEX_APOTHEM
+    const laurArchY = 0.2 * SVG_HEX_RADIUS
+    const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
+    closeTo(
+      laurArchLabel.position[0],
+      (laurArchX * Math.cos(Math.PI / 6) - laurArchY * Math.sin(Math.PI / 6)) *
+        scale,
+    )
+    closeTo(
+      laurArchLabel.position[2],
+      (laurArchX * Math.sin(Math.PI / 6) + laurArchY * Math.cos(Math.PI / 6)) *
+        scale,
+    )
+    const outcropRing = [
+      [2 * HEXGRID_HEX_APOTHEM, 0],
+      [HEXGRID_HEX_APOTHEM, 1.5 * HEXGRID_HEX_RADIUS],
+      [-HEXGRID_HEX_APOTHEM, 1.5 * HEXGRID_HEX_RADIUS],
+      [-2 * HEXGRID_HEX_APOTHEM, 0],
+      [-HEXGRID_HEX_APOTHEM, -1.5 * HEXGRID_HEX_RADIUS],
+      [HEXGRID_HEX_APOTHEM, -1.5 * HEXGRID_HEX_RADIUS],
+    ]
+    for (let rotation = 0; rotation < 6; rotation += 1) {
+      const outcropLabels = getFlatTileArtworkLabels(Pieces.outcrop3, rotation)
+      expect(outcropLabels.map(({ text }) => text)).toEqual(['5', '9', '7'])
+      closeTo(outcropLabels[1].position[0], outcropRing[rotation][0])
+      closeTo(outcropLabels[1].position[2], outcropRing[rotation][1])
+      closeTo(outcropLabels[2].position[0], outcropRing[(rotation + 1) % 6][0])
+      closeTo(outcropLabels[2].position[2], outcropRing[(rotation + 1) % 6][1])
+    }
+    expect(
+      getFlatTileArtworkLabels(Pieces.glacier4, 3).map(({ text }) => text),
+    ).toEqual(['7', '11', '11', '9'])
+    expect(
+      getFlatTileArtworkLabels(Pieces.glacier6, 5).map(({ text }) => text),
+    ).toEqual(['9', '17', '17', '9', '17', '17'])
+    expect(
+      getFlatTileArtworkLabels(Pieces.shroudshroom13, 0)[0].position,
+    ).not.toEqual(
+      getFlatTileArtworkLabels(Pieces.shroudshroom13, 1)[0].position,
+    )
+  })
+
+  it.each([Pieces.outcrop3, Pieces.glacier3, Pieces.glacier4, Pieces.glacier6])(
+    '%s keeps each height label on its own hex at every rotation',
+    (id) => {
+      const key = (text: string, x: number, z: number) =>
+        `${text}@${(x + 0).toFixed(3)},${(z + 0).toFixed(3)}`.replace(
+          /-0\.000/g,
+          '0.000',
+        )
+      const base = getFlatTileArtworkLabels(id, 0)
+      for (let rotation = 0; rotation < 6; rotation += 1) {
+        const angle = (rotation * Math.PI) / 3
+        const expected = base.map(({ text, position: [x, , z] }) =>
+          key(
+            text,
+            x * Math.cos(angle) - z * Math.sin(angle),
+            x * Math.sin(angle) + z * Math.cos(angle),
+          ),
+        )
+        const actual = getFlatTileArtworkLabels(id, rotation).map(
+          ({ text, position: [x, , z] }) => key(text, x, z),
+        )
+        expect(actual.sort()).toEqual(expected.sort())
+      }
+    },
+  )
+
   it('reports every catalogue entry without equating undrawn pieces with coverage', () => {
     const coverage = getFlatTileCatalogueCoverage()
     expect(coverage).toHaveLength(Object.keys(piecesSoFar).length)
@@ -232,9 +493,19 @@ describe('flat-tile converter', () => {
         .map((piece) => piece.id)
         .sort((a, b) => a.localeCompare(b)),
     )
-    expect(coverage.some((piece) => piece.coverage === 'none')).toBe(true)
+    expect(coverage.some((piece) => piece.coverage === 'none')).toBe(false)
+    expect(getFlatTileCoverage(Pieces.startZone1).missing).toEqual([
+      'Legacy start-zone concentric circles are not represented',
+    ])
+    expect(getFlatTileCoverage(Pieces.voidMat).missing).toEqual([
+      'Void Mat cell-grid strokes are not represented',
+    ])
+    expect(getFlatTileCoverage(Pieces.twoWayPylon).missing).toEqual([
+      'Thin black outlines on pylon panels are not represented',
+    ])
+    expect(renderFlatTileCoverageMarkdown()).toContain('`undrawnExportPieces`')
     expect(renderFlatTileCoverageMarkdown()).toContain(
-      '`undrawnExportPieces` set is not evidence of full coverage.',
+      'set do not determine artwork coverage.',
     )
   })
 
@@ -265,18 +536,17 @@ describe('flat-tile converter', () => {
     },
   )
 
-  it.each([Pieces.marvelNoUpper, Pieces.marvelNoUpperBroken])(
-    'uses the Marvel footprint for %s',
-    (inventoryID) => {
-      const recipe = getFlatTileRecipe(inventoryID)
-      const marvelRecipe = getFlatTileRecipe(Pieces.marvel)
-      expect(
-        Array.from(recipe!.fillGeometry!.getAttribute('position').array),
-      ).toEqual(
-        Array.from(marvelRecipe!.fillGeometry!.getAttribute('position').array),
-      )
-    },
-  )
+  it.each([
+    Pieces.marvel,
+    Pieces.marvelBroken,
+    Pieces.marvelNoUpper,
+    Pieces.marvelNoUpperBroken,
+  ])('does not add an SVG-absent footprint to %s', (inventoryID) => {
+    const recipe = getFlatTileRecipe(inventoryID)
+    expect(recipe?.fillGeometry).toBeUndefined()
+    expect(recipe?.borderGeometry).toBeUndefined()
+    expect(recipe?.decorations.length).toBeGreaterThan(0)
+  })
 
   it('keeps hive artwork available to Node-based converter tests', () => {
     const hive = getFlatTileRecipe(Pieces.hive)

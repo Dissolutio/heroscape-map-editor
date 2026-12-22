@@ -4,249 +4,244 @@ Generated from `piecesSoFar` (226 catalogue entries).
 
 | Status | Count |
 | --- | ---: |
-| Full | 15 |
-| Partial | 209 |
-| None | 2 |
+| Full | 215 |
+| Partial | 11 |
+| None | 0 |
 
-“Full” means the converter reproduces the simple grass, rock, or sand
-footprint fill and border only. It does not claim whole-SVG or export parity.
-Partial entries have a footprint recipe but omit the feature(s) listed below;
-none entries have no supported flat footprint recipe and must use the later
-3D-model fallback.
-The listed ruin, hive, ladder, battlement, and castle artwork is drawn
-with authored filled geometry in the flat preview. This is not whole-SVG
-or export parity.
+“Full” means the converter represents the piece’s flat SVG artwork at its
+own level, including decorations, piece symbols, and separate upright labels.
+It does not claim sublevel, overlay, or export-mode parity. Partial entries
+list the exact SVG feature not represented; none entries have no geometry.
 
-The catalogue, SVG dispatch branches, origin-hex policy, `undrawnExportPieces`,
-auxiliary paths, and per-level filtering are separate sources. SVG fall-through
-branches have not been exhaustively characterized. The empty
-`undrawnExportPieces` set is not evidence of full coverage.
+Coverage is based on the catalogue SVG branches and flat-preview output.
+Per-level filtering, overlay visibility, and the empty `undrawnExportPieces`
+set do not determine artwork coverage.
 
 | Piece ID | Catalogue name | Status | Missing / caveat |
 | --- | --- | --- | --- |
-| `a1` | 1-hex Asphalt | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `a2` | 2-hex Asphalt | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `a24` | 24-hex Asphalt | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `a3` | 3-hex Asphalt | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `a7` | 7-hex Asphalt | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `at1` | 1-hex Ancient Terrain | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `at2` | 2-hex Ancient Terrain | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `at24` | 24-hex Ancient Terrain | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `at3` | 3-hex Ancient Terrain | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `at7` | 7-hex Ancient Terrain | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `bt` | Battlement | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `c1` | 1-hex Concrete | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `c2` | 2-hex Concrete | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `c24` | 24-hex Concrete | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `c3` | 3-hex Concrete | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `c6` | 6-hex Concrete | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `c7` | 7-hex Concrete | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `ca` | Fortress Doorway | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Castle arch text |
-| `cab` | Fortress Doorway (No door) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Castle arch text |
-| `cbc` | Fortress Wall Base (Corner) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Castle height labels |
-| `cbe` | Fortress Wall Base (End) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Castle height labels |
-| `cbs` | Fortress Wall Base (Straight) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Castle height labels |
-| `cg1` | 1-hex Wall Walk | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `cg7` | 7-hex Wall Walk | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `cg9` | 9-hex Wall Walk | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `cn` | Cannon | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `cwc` | Fortress Wall (Corner) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Castle height labels |
-| `cwe` | Fortress Wall (End) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Castle height labels |
-| `cws` | Fortress Wall (Straight) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Castle height labels |
-| `d1` | 1-hex Dungeon | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `d2` | 2-hex Dungeon | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `d24` | 24-hex Dungeon | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `d3` | 3-hex Dungeon | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `d7` | 7-hex Dungeon | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `fw` | Fortified Wall | none | No flat artwork geometry for this catalogue piece |
+| `a1` | 1-hex Asphalt | full | — |
+| `a2` | 2-hex Asphalt | full | — |
+| `a24` | 24-hex Asphalt | full | — |
+| `a3` | 3-hex Asphalt | full | — |
+| `a7` | 7-hex Asphalt | full | — |
+| `at1` | 1-hex Ancient Terrain | full | — |
+| `at2` | 2-hex Ancient Terrain | full | — |
+| `at24` | 24-hex Ancient Terrain | full | — |
+| `at3` | 3-hex Ancient Terrain | full | — |
+| `at7` | 7-hex Ancient Terrain | full | — |
+| `bt` | Battlement | full | — |
+| `c1` | 1-hex Concrete | full | — |
+| `c2` | 2-hex Concrete | full | — |
+| `c24` | 24-hex Concrete | full | — |
+| `c3` | 3-hex Concrete | full | — |
+| `c6` | 6-hex Concrete | full | — |
+| `c7` | 7-hex Concrete | full | — |
+| `ca` | Fortress Doorway | full | — |
+| `cab` | Fortress Doorway (No door) | full | — |
+| `cbc` | Fortress Wall Base (Corner) | full | — |
+| `cbe` | Fortress Wall Base (End) | full | — |
+| `cbs` | Fortress Wall Base (Straight) | full | — |
+| `cg1` | 1-hex Wall Walk | full | — |
+| `cg7` | 7-hex Wall Walk | full | — |
+| `cg9` | 9-hex Wall Walk | full | — |
+| `cn` | Cannon | full | — |
+| `cwc` | Fortress Wall (Corner) | full | — |
+| `cwe` | Fortress Wall (End) | full | — |
+| `cws` | Fortress Wall (Straight) | full | — |
+| `d1` | 1-hex Dungeon | full | — |
+| `d2` | 2-hex Dungeon | full | — |
+| `d24` | 24-hex Dungeon | full | — |
+| `d3` | 3-hex Dungeon | full | — |
+| `d7` | 7-hex Dungeon | full | — |
+| `fw` | Fortified Wall | full | — |
 | `g1` | 1-hex Grass | full | — |
 | `g2` | 2-hex Grass | full | — |
 | `g24` | 24-hex Grass | full | — |
 | `g3` | 3-hex Grass | full | — |
 | `g7` | 7-hex Grass | full | — |
-| `gf1` | Generic 1-hex (fluid) | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `gf2` | Generic 2-hex (fluid) | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `gf24` | Generic 24-hex (fluid) | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `gf3` | Generic 3-hex (fluid) | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `gf7` | Generic 7-hex (fluid) | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `gn1` | Generic 1-hex | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `gn2` | Generic 2-hex | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `gn24` | Generic 24-hex | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `gn3` | Generic 3-hex | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `gn7` | Generic 7-hex | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `h` | Marro Hive | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility; Hive labels and non-path decorative marks |
-| `i1` | 1-hex Ice | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `i3` | 3-hex Ice | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `i4` | 4-hex Ice | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `i6` | 6-hex Ice | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `l1` | 1-hex Molten Lava | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `l3` | 3-hex Molten Lava | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `lb10` | Laur Underbrush  | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `ld` | Ladder | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `lf1` | 1-hex Lava Field | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `lf2` | 2-hex Lava Field | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `lf24` | 24-hex Lava Field | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `lf3` | 3-hex Lava Field | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `lf7` | 7-hex Lava Field | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `lp13` | Laur Jungle Tree (13) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `lp14` | Laur Jungle Tree (14) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `lp15` | Laur Jungle Tree (15) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `lwa` | Laur Wall Arch | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `lwl` | Laur Wall (Long) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `lwl2` | Laur Wall (Long) (Stackable) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `lwp` | Laur Pillar | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `lwp2` | Laur Pillar (Stackable) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `lwr` | Laur Wall Ruin | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `lwr2` | Laur Wall Ruin (style 2) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `lwr3` | Laur Wall Ruin (style 3) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `lws` | Laur Wall (Short) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `lws2` | Laur Wall (Short) (Stackable) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `lwt` | Laur Triangle Pillar | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `m10` | Shroudshroom (10) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `m13` | Shroudshroom (13) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `m7` | Shroudshroom (7) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `o1` | Rock Outcrop (1) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `o3` | Rock Outcrop (3) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `og1` | Glacier (1) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `og3` | Glacier (3) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `og4` | Glacier (4) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `og6` | Glacier (6) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `ol1` | Lava Rock Outcrop (1) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `ol3` | Lava Rock Outcrop (3) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `ot1` | Toxic Rock Outcrop (1) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `ot3` | Toxic Rock Outcrop (3) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
+| `gf1` | Generic 1-hex (fluid) | full | — |
+| `gf2` | Generic 2-hex (fluid) | full | — |
+| `gf24` | Generic 24-hex (fluid) | full | — |
+| `gf3` | Generic 3-hex (fluid) | full | — |
+| `gf7` | Generic 7-hex (fluid) | full | — |
+| `gn1` | Generic 1-hex | full | — |
+| `gn2` | Generic 2-hex | full | — |
+| `gn24` | Generic 24-hex | full | — |
+| `gn3` | Generic 3-hex | full | — |
+| `gn7` | Generic 7-hex | full | — |
+| `h` | Marro Hive | full | — |
+| `i1` | 1-hex Ice | full | — |
+| `i3` | 3-hex Ice | full | — |
+| `i4` | 4-hex Ice | full | — |
+| `i6` | 6-hex Ice | full | — |
+| `l1` | 1-hex Molten Lava | full | — |
+| `l3` | 3-hex Molten Lava | full | — |
+| `lb10` | Laur Underbrush  | full | — |
+| `ld` | Ladder | full | — |
+| `lf1` | 1-hex Lava Field | full | — |
+| `lf2` | 2-hex Lava Field | full | — |
+| `lf24` | 24-hex Lava Field | full | — |
+| `lf3` | 3-hex Lava Field | full | — |
+| `lf7` | 7-hex Lava Field | full | — |
+| `lp13` | Laur Jungle Tree (13) | full | — |
+| `lp14` | Laur Jungle Tree (14) | full | — |
+| `lp15` | Laur Jungle Tree (15) | full | — |
+| `lwa` | Laur Wall Arch | full | — |
+| `lwl` | Laur Wall (Long) | full | — |
+| `lwl2` | Laur Wall (Long) (Stackable) | full | — |
+| `lwp` | Laur Pillar | full | — |
+| `lwp2` | Laur Pillar (Stackable) | full | — |
+| `lwr` | Laur Wall Ruin | full | — |
+| `lwr2` | Laur Wall Ruin (style 2) | full | — |
+| `lwr3` | Laur Wall Ruin (style 3) | full | — |
+| `lws` | Laur Wall (Short) | full | — |
+| `lws2` | Laur Wall (Short) (Stackable) | full | — |
+| `lwt` | Laur Triangle Pillar | full | — |
+| `m10` | Shroudshroom (10) | full | — |
+| `m13` | Shroudshroom (13) | full | — |
+| `m7` | Shroudshroom (7) | full | — |
+| `o1` | Rock Outcrop (1) | full | — |
+| `o3` | Rock Outcrop (3) | full | — |
+| `og1` | Glacier (1) | full | — |
+| `og3` | Glacier (3) | full | — |
+| `og4` | Glacier (4) | full | — |
+| `og6` | Glacier (6) | full | — |
+| `ol1` | Lava Rock Outcrop (1) | full | — |
+| `ol3` | Lava Rock Outcrop (3) | full | — |
+| `ot1` | Toxic Rock Outcrop (1) | full | — |
+| `ot3` | Toxic Rock Outcrop (3) | full | — |
 | `r1` | 1-hex Rock | full | — |
 | `r2` | 2-hex Rock | full | — |
 | `r24` | 24-hex Rock | full | — |
 | `r3` | 3-hex Rock | full | — |
 | `r7` | 7-hex Rock | full | — |
-| `rd1` | 1-hex Road | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `rd2` | 2-hex Road | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `rd5` | 5-hex Road | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `rl` | Rope Ladder | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `rm` | Warehouse Ruin | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `rmb` | Warehouse Ruin - No Wall | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `rmn` | Warehouse Ruin - No Upper Floor | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `rmnb` | Warehouse Ruin- No Upper Floor / No Wall | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `rs2` | Ruins (2) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `rs3` | Ruins (3) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `rw` | Stone Wall | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
+| `rd1` | 1-hex Road | full | — |
+| `rd2` | 2-hex Road | full | — |
+| `rd5` | 5-hex Road | full | — |
+| `rl` | Rope Ladder | full | — |
+| `rm` | Warehouse Ruin | full | — |
+| `rmb` | Warehouse Ruin - No Wall | full | — |
+| `rmn` | Warehouse Ruin - No Upper Floor | full | — |
+| `rmnb` | Warehouse Ruin- No Upper Floor / No Wall | full | — |
+| `rs2` | Ruins (2) | full | — |
+| `rs3` | Ruins (3) | full | — |
+| `rw` | Stone Wall | full | — |
 | `s1` | 1-hex Sand | full | — |
 | `s2` | 2-hex Sand | full | — |
 | `s24` | 24-hex Sand | full | — |
 | `s3` | 3-hex Sand | full | — |
 | `s7` | 7-hex Sand | full | — |
-| `sb` | Ship Bow | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `sb10` | Swamp Underbrush | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `sh1` | 1-hex Shadow | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `sh3` | 3-hex Shadow | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `sl` | Ship Wall | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `sn1` | 1-hex Snow | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `sn2` | 2-hex Snow | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `sn24` | 24-hex Snow | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `sn3` | 3-hex Snow | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `sn7` | 7-hex Snow | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `str10` | Snow Covered Evergreen Tree (10) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `str12` | Snow Covered Evergreen Tree (12) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `sw1` | 1-hex Swamp | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `sw2` | 2-hex Swamp | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `sw24` | 24-hex Swamp | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `sw3` | 3-hex Swamp | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `sw7` | 7-hex Swamp | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `tb9` | Ticalla Underbrush | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `tp14` | Ticalla Jungle Palm (14) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `tp15` | Ticalla Jungle Palm (15) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `tp16` | Ticalla Jungle Palm (16) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `tr10` | Evergreen Tree (10) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `tr11` | Evergreen Tree (11) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `tr12` | Evergreen Tree (12) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `tr15` | Large Evergreen Tree (15) | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `vc1` | Void Mat | none | No flat artwork geometry for this catalogue piece |
-| `vc2` | Two-Way Pylon | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `vc3` | Three-Way Pylon | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `vc4` | Deflector Shield | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `vc5` | Void Marker | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `w1` | 1-hex Water | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `w3` | 3-hex Water | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `wd2` | 2-hex Wood | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `ws1` | 1-hex Swamp Water | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `ws3` | 3-hex Swamp Water | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `ws6` | 6-hex Swamp Water | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `ww1` | 1-hex WellspringWater | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `x1` | 1-hex Toxic | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `x3` | 3-hex Toxic | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `xw1` | 1-hex Toxic Water | partial | Terrain decorations, optional labels, and level-specific filtering |
-| `y0` | Power Glyph | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y1` | Treasure Glyph | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y10` | Nilrend | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y11` | Xenithrax Vines | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y12` | Oreld | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y13` | Astrid | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y14` | Gerda | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y15` | Valda | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y16` | Ivor | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y17` | Dagmar | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y18` | Jalgard | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y19` | Lodin | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y2` | Haukeland | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y20` | Rannveig | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y21` | Crevcor | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y22` | Thorian | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y23` | Proftaka | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y24` | Ulaniva | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y25` | Wannok | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y26` | Yadulkia | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y27` | Zipline | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y28` | Object of Power | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y29` | Mysterious Item | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y3` | Quillivon | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y30` | Heroic Rune | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y31` | Talisman of Defense | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y32` | Brandar's Chest | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y33` | Holy Symbol of Pelor | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y34` | Brooch of Shielding | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y35` | Oceanstrider Amulet | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y36` | Giant Hunter Stone | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y37` | Nanotoxin Coating | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y38` | Nanite Shielding | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y39` | Jump Pack | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y4` | Felaron | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y40` | Potion of Healing | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y41` | Whetstone of Venom | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y42` | Ring of Protection | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y43` | Elixir of Speed | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y44` | Bracers of Teleportation | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y45` | Cloak of Invisibility | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y46` | Belt of Giant Strength | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y47` | Scarab of Invulnerability | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y48` | Bolt of the Witherwood | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y49` | Revenant's Tome | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y5` | Brandar | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y50` | Frosa | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y51` | Holdir | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y52` | Lorja Ivor | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y53` | Xipta | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y54` | Yngvild | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y55` | Zawit | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y56` | Gem of Lava Resistance | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y57` | Searing Amulet | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y58` | Lorja Valda | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y59` | Quathiel | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y6` | Erland | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y60` | Kasfa | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y61` | Manig Lodin | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y62` | Dualig Lodin | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y63` | Nifl | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y64` | Sola Astrid | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y65` | Sola Gerda | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y7` | Kelda | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y8` | Mitonsoul | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `y9` | Sturla | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `z1` | Start Zone: Player 1 | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `z2` | Start Zone: Player 2 | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `z3` | Start Zone: Player 3 | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `z4` | Start Zone: Player 4 | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `z5` | Start Zone: Player 5 | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `z6` | Start Zone: Player 6 | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `z7` | Start Zone: Player 7 | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
-| `z8` | Start Zone: Player 8 | partial | Piece symbols/auxiliary SVG, fall-through branches, and export visibility |
+| `sb` | Ship Bow | full | — |
+| `sb10` | Swamp Underbrush | full | — |
+| `sh1` | 1-hex Shadow | full | — |
+| `sh3` | 3-hex Shadow | full | — |
+| `sl` | Ship Wall | full | — |
+| `sn1` | 1-hex Snow | full | — |
+| `sn2` | 2-hex Snow | full | — |
+| `sn24` | 24-hex Snow | full | — |
+| `sn3` | 3-hex Snow | full | — |
+| `sn7` | 7-hex Snow | full | — |
+| `str10` | Snow Covered Evergreen Tree (10) | full | — |
+| `str12` | Snow Covered Evergreen Tree (12) | full | — |
+| `sw1` | 1-hex Swamp | full | — |
+| `sw2` | 2-hex Swamp | full | — |
+| `sw24` | 24-hex Swamp | full | — |
+| `sw3` | 3-hex Swamp | full | — |
+| `sw7` | 7-hex Swamp | full | — |
+| `tb9` | Ticalla Underbrush | full | — |
+| `tp14` | Ticalla Jungle Palm (14) | full | — |
+| `tp15` | Ticalla Jungle Palm (15) | full | — |
+| `tp16` | Ticalla Jungle Palm (16) | full | — |
+| `tr10` | Evergreen Tree (10) | full | — |
+| `tr11` | Evergreen Tree (11) | full | — |
+| `tr12` | Evergreen Tree (12) | full | — |
+| `tr15` | Large Evergreen Tree (15) | full | — |
+| `vc1` | Void Mat | partial | Void Mat cell-grid strokes are not represented |
+| `vc2` | Two-Way Pylon | partial | Thin black outlines on pylon panels are not represented |
+| `vc3` | Three-Way Pylon | partial | Thin black outlines on pylon panels are not represented |
+| `vc4` | Deflector Shield | full | — |
+| `vc5` | Void Marker | full | — |
+| `w1` | 1-hex Water | full | — |
+| `w3` | 3-hex Water | full | — |
+| `wd2` | 2-hex Wood | full | — |
+| `ws1` | 1-hex Swamp Water | full | — |
+| `ws3` | 3-hex Swamp Water | full | — |
+| `ws6` | 6-hex Swamp Water | full | — |
+| `ww1` | 1-hex WellspringWater | full | — |
+| `x1` | 1-hex Toxic | full | — |
+| `x3` | 3-hex Toxic | full | — |
+| `xw1` | 1-hex Toxic Water | full | — |
+| `y0` | Power Glyph | full | — |
+| `y1` | Treasure Glyph | full | — |
+| `y10` | Nilrend | full | — |
+| `y11` | Xenithrax Vines | full | — |
+| `y12` | Oreld | full | — |
+| `y13` | Astrid | full | — |
+| `y14` | Gerda | full | — |
+| `y15` | Valda | full | — |
+| `y16` | Ivor | full | — |
+| `y17` | Dagmar | full | — |
+| `y18` | Jalgard | full | — |
+| `y19` | Lodin | full | — |
+| `y2` | Haukeland | full | — |
+| `y20` | Rannveig | full | — |
+| `y21` | Crevcor | full | — |
+| `y22` | Thorian | full | — |
+| `y23` | Proftaka | full | — |
+| `y24` | Ulaniva | full | — |
+| `y25` | Wannok | full | — |
+| `y26` | Yadulkia | full | — |
+| `y27` | Zipline | full | — |
+| `y28` | Object of Power | full | — |
+| `y29` | Mysterious Item | full | — |
+| `y3` | Quillivon | full | — |
+| `y30` | Heroic Rune | full | — |
+| `y31` | Talisman of Defense | full | — |
+| `y32` | Brandar's Chest | full | — |
+| `y33` | Holy Symbol of Pelor | full | — |
+| `y34` | Brooch of Shielding | full | — |
+| `y35` | Oceanstrider Amulet | full | — |
+| `y36` | Giant Hunter Stone | full | — |
+| `y37` | Nanotoxin Coating | full | — |
+| `y38` | Nanite Shielding | full | — |
+| `y39` | Jump Pack | full | — |
+| `y4` | Felaron | full | — |
+| `y40` | Potion of Healing | full | — |
+| `y41` | Whetstone of Venom | full | — |
+| `y42` | Ring of Protection | full | — |
+| `y43` | Elixir of Speed | full | — |
+| `y44` | Bracers of Teleportation | full | — |
+| `y45` | Cloak of Invisibility | full | — |
+| `y46` | Belt of Giant Strength | full | — |
+| `y47` | Scarab of Invulnerability | full | — |
+| `y48` | Bolt of the Witherwood | full | — |
+| `y49` | Revenant's Tome | full | — |
+| `y5` | Brandar | full | — |
+| `y50` | Frosa | full | — |
+| `y51` | Holdir | full | — |
+| `y52` | Lorja Ivor | full | — |
+| `y53` | Xipta | full | — |
+| `y54` | Yngvild | full | — |
+| `y55` | Zawit | full | — |
+| `y56` | Gem of Lava Resistance | full | — |
+| `y57` | Searing Amulet | full | — |
+| `y58` | Lorja Valda | full | — |
+| `y59` | Quathiel | full | — |
+| `y6` | Erland | full | — |
+| `y60` | Kasfa | full | — |
+| `y61` | Manig Lodin | full | — |
+| `y62` | Dualig Lodin | full | — |
+| `y63` | Nifl | full | — |
+| `y64` | Sola Astrid | full | — |
+| `y65` | Sola Gerda | full | — |
+| `y7` | Kelda | full | — |
+| `y8` | Mitonsoul | full | — |
+| `y9` | Sturla | full | — |
+| `z1` | Start Zone: Player 1 | partial | Legacy start-zone concentric circles are not represented |
+| `z2` | Start Zone: Player 2 | partial | Legacy start-zone concentric circles are not represented |
+| `z3` | Start Zone: Player 3 | partial | Legacy start-zone concentric circles are not represented |
+| `z4` | Start Zone: Player 4 | partial | Legacy start-zone concentric circles are not represented |
+| `z5` | Start Zone: Player 5 | partial | Legacy start-zone concentric circles are not represented |
+| `z6` | Start Zone: Player 6 | partial | Legacy start-zone concentric circles are not represented |
+| `z7` | Start Zone: Player 7 | partial | Legacy start-zone concentric circles are not represented |
+| `z8` | Start Zone: Player 8 | partial | Legacy start-zone concentric circles are not represented |

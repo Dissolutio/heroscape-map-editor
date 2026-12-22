@@ -1,4 +1,3 @@
-import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js'
 import {
   BufferGeometry,
   Shape,
@@ -7,7 +6,8 @@ import {
   ShapeUtils,
   Vector2,
 } from 'three'
-import { piecesSoFar } from '../data/pieces'
+import { getPieceGameHeight, piecesSoFar } from '../data/pieces'
+import getPieceTemplateCoords from '../data/rotationTransforms'
 import { getBoardPieceOriginHexes } from '../pdf-svg-shared/boardPieceOriginHexes'
 import {
   get1HexOutlineSvgPolygonPoints,
@@ -35,9 +35,22 @@ import {
   get9HexWallWalkSvgPolygonPointsAt00,
   get24HexOutlineSvgPolygonPoints,
   get24HexSvgPolygonPointsAt00,
+  genWoodPlankPath1,
+  genWoodPlankPath2,
+  genWoodPlankPath3,
+  generateArrowPath,
   getHexagonSvgPolygonPointsAt00,
   getLadderSvgPolygonPoints,
   getLadderSvgStrokePolygons,
+  getFortifiedWallSvgPolygonPoints,
+  getJungleTriangleShape,
+  getLaurLongWallSvgPolygonPoints,
+  getLaurPillarShape,
+  getLaurShortWallPolygonPoints,
+  getLaurWallRuinSvgPolygonPoints,
+  getRoadWallSvgPolygonPoints,
+  getShipBowSvgPolygonPoints,
+  getShipWallSvgPolygonPoints,
   getHiveBlobSvgStrokePolygons,
   getMarvel6HexOutlineSvgPolygonPoints,
   getMarvel6HexSvgPolygonPointsAt00,
@@ -47,6 +60,29 @@ import {
 } from '../pdf-svg-shared/hexPolygonPoints'
 import { svgHiveBlobD } from '../svg-map/svg-hive'
 import {
+  getSvgHexBorderColor,
+  getSvgHexFillColor,
+} from '../svg-map/getSvgHexColors'
+import {
+  roadCobblestonePaths,
+  snowIceFlakePath,
+  toxicNuclearPaths,
+} from './svgDecorationPaths'
+import { getVoidMatExportGeometry } from '../pdf-svg-shared/voidMatExportGeometry'
+import {
+  getVoidPylonExportShapes,
+  getVoidPylonExportTransform,
+} from '../pdf-svg-shared/voidPylonExportSymbol'
+import {
+  SHROUDSHROOM13_ORIGIN_LINE_COLOR,
+  SHROUDSHROOM13_ORIGIN_LINE_WIDTH,
+  getShroudshroom13OriginLine,
+} from '../pdf-svg-shared/shroudshroom13OriginLine'
+import {
+  xTransformForMultiHex3Rotation,
+  yTransformForMultiHex3Rotation,
+} from '../pdf-svg-shared/textRotations'
+import {
   type BoardHexes,
   type CubeCoordinate,
   HexTerrain,
@@ -55,11 +91,17 @@ import {
 import { hexUtilsRotateAroundOrigin_000 } from '../utils/hex-utils'
 import {
   HEXGRID_HEX_RADIUS,
+  SVG_HEX_APOTHEM,
   SVG_HEX_RADIUS,
   SVG_BORDER_WIDTH,
+  SVG_TREE_JUNGLE_OUTCROP_BORDER_WIDTH,
 } from '../utils/constants'
-import { getBoardHex3DCoords } from '../utils/map-utils'
-import { svgColors, virtualscapeTileColors } from '../world/maphex/hexColors'
+import { getBoardHex3DCoords, hexUtilsHexToPixel } from '../utils/map-utils'
+import {
+  svgColors,
+  virtualscapeTileColors,
+  voidAndPylonsExportColors,
+} from '../world/maphex/hexColors'
 
 /**
  * SVGLoader curves are sampled at 24 points per curve. This is roughly an
@@ -68,11 +110,6 @@ import { svgColors, virtualscapeTileColors } from '../world/maphex/hexColors'
  */
 export const SVG_CURVE_SEGMENTS = 24
 const BORDER_WIDTH = (SVG_BORDER_WIDTH / SVG_HEX_RADIUS) * HEXGRID_HEX_RADIUS
-const FLAT_TERRAINS = new Set([
-  HexTerrain.grass,
-  HexTerrain.rock,
-  HexTerrain.sand,
-])
 export type FlatTileCoverage = 'full' | 'partial' | 'none'
 
 export type FlatTileLabel = {
@@ -89,12 +126,14 @@ export type FlatTileRecipe = {
   fillGeometry?: BufferGeometry
   borderGeometry?: BufferGeometry
   decorations: FlatTileDecoration[]
+  labels: FlatTileLabel[]
   label: FlatTileLabel
 }
 
 export type FlatTileDecoration = {
   geometry: BufferGeometry
   color: string
+  rotatesWithPiece?: boolean
 }
 
 export type FlatTileInput = {
@@ -123,6 +162,7 @@ const outlineSources = (
   size: number,
   isWallWalk: boolean,
   isMarvel: boolean,
+  borderWidth = BORDER_WIDTH,
 ): FootprintGeometrySource | undefined => {
   switch (size) {
     case 1:
@@ -130,7 +170,7 @@ const outlineSources = (
         fill: getHexagonSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS),
         outline: get1HexOutlineSvgPolygonPoints(
           HEXGRID_HEX_RADIUS,
-          BORDER_WIDTH,
+          borderWidth,
         ),
       }
     case 2:
@@ -138,7 +178,7 @@ const outlineSources = (
         fill: get2HexSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS),
         outline: get2HexOutlineSvgPolygonPoints(
           HEXGRID_HEX_RADIUS,
-          BORDER_WIDTH,
+          borderWidth,
         ),
       }
     case 3:
@@ -146,7 +186,7 @@ const outlineSources = (
         fill: get3HexSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS),
         outline: get3HexOutlineSvgPolygonPoints(
           HEXGRID_HEX_RADIUS,
-          BORDER_WIDTH,
+          borderWidth,
         ),
       }
     case 4:
@@ -154,7 +194,7 @@ const outlineSources = (
         fill: get4HexSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS),
         outline: get4HexOutlineSvgPolygonPoints(
           HEXGRID_HEX_RADIUS,
-          BORDER_WIDTH,
+          borderWidth,
         ),
       }
     case 5:
@@ -162,7 +202,7 @@ const outlineSources = (
         fill: get5HexStraightSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS),
         outline: get5HexOutlineSvgPolygonPoints(
           HEXGRID_HEX_RADIUS,
-          BORDER_WIDTH,
+          borderWidth,
         ),
       }
     case 6:
@@ -171,14 +211,14 @@ const outlineSources = (
             fill: getMarvel6HexSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS),
             outline: getMarvel6HexOutlineSvgPolygonPoints(
               HEXGRID_HEX_RADIUS,
-              BORDER_WIDTH,
+              borderWidth,
             ),
           }
         : {
             fill: get6HexSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS),
             outline: get6HexOutlineSvgPolygonPoints(
               HEXGRID_HEX_RADIUS,
-              BORDER_WIDTH,
+              borderWidth,
             ),
           }
     case 7:
@@ -187,14 +227,14 @@ const outlineSources = (
             fill: get7HexWallWalkSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS),
             outline: get7HexWallWalkOutlineSvgPolygonPoints(
               HEXGRID_HEX_RADIUS,
-              BORDER_WIDTH,
+              borderWidth,
             ),
           }
         : {
             fill: get7HexSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS),
             outline: get7HexOutlineSvgPolygonPoints(
               HEXGRID_HEX_RADIUS,
-              BORDER_WIDTH,
+              borderWidth,
             ),
           }
     case 9:
@@ -202,7 +242,7 @@ const outlineSources = (
         fill: get9HexWallWalkSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS),
         outline: get9HexWallWalkOutlineSvgPolygonPoints(
           HEXGRID_HEX_RADIUS,
-          BORDER_WIDTH,
+          borderWidth,
         ),
       }
     case 24:
@@ -210,7 +250,7 @@ const outlineSources = (
         fill: get24HexSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS),
         outline: get24HexOutlineSvgPolygonPoints(
           HEXGRID_HEX_RADIUS,
-          BORDER_WIDTH,
+          borderWidth,
         ),
       }
     default:
@@ -268,6 +308,249 @@ const geometryForPoints = (
   return geometry
 }
 
+type SvgTransform = [number, number, number, number, number, number]
+
+const IDENTITY_TRANSFORM: SvgTransform = [1, 0, 0, 1, 0, 0]
+
+const multiplySvgTransforms = (
+  left: SvgTransform,
+  right: SvgTransform,
+): SvgTransform => [
+  left[0] * right[0] + left[2] * right[1],
+  left[1] * right[0] + left[3] * right[1],
+  left[0] * right[2] + left[2] * right[3],
+  left[1] * right[2] + left[3] * right[3],
+  left[0] * right[4] + left[2] * right[5] + left[4],
+  left[1] * right[4] + left[3] * right[5] + left[5],
+]
+
+const svgTransformFor = (value: string | undefined): SvgTransform => {
+  if (!value) return IDENTITY_TRANSFORM
+  const operations = value.matchAll(/([a-z]+)\(([^)]*)\)/gi)
+  let transform = IDENTITY_TRANSFORM
+  for (const [, name, rawArguments] of operations) {
+    const args = rawArguments
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number)
+    let operation = IDENTITY_TRANSFORM
+    if (name.toLowerCase() === 'translate') {
+      operation = [1, 0, 0, 1, args[0] ?? 0, args[1] ?? 0]
+    } else if (name.toLowerCase() === 'scale') {
+      operation = [args[0] ?? 1, 0, 0, args[1] ?? args[0] ?? 1, 0, 0]
+    } else if (name.toLowerCase() === 'rotate') {
+      const radians = ((args[0] ?? 0) * Math.PI) / 180
+      const cosine = Math.cos(radians)
+      const sine = Math.sin(radians)
+      const rotation: SvgTransform = [cosine, sine, -sine, cosine, 0, 0]
+      const centerX = args[1] ?? 0
+      const centerY = args[2] ?? 0
+      operation = multiplySvgTransforms(
+        multiplySvgTransforms([1, 0, 0, 1, centerX, centerY], rotation),
+        [1, 0, 0, 1, -centerX, -centerY],
+      )
+    }
+    transform = multiplySvgTransforms(transform, operation)
+  }
+  return transform
+}
+
+const transformSvgPoint = (transform: SvgTransform, x: number, y: number) => ({
+  x: transform[0] * x + transform[2] * y + transform[4],
+  y: transform[1] * x + transform[3] * y + transform[5],
+})
+
+const flatGeometryFromSvgPath = (
+  pathData: string,
+  transform: SvgTransform,
+  fillColor: string,
+): FlatTileDecoration[] => {
+  const tokens =
+    pathData.match(/[a-zA-Z]|[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/gi) ??
+    []
+  const path = new ShapePath()
+  let index = 0
+  let command = ''
+  let x = 0
+  let y = 0
+  let startX = 0
+  let startY = 0
+
+  const nextPoint = (relative: boolean) => {
+    const nextX = Number(tokens[index++])
+    const nextY = Number(tokens[index++])
+    return transformSvgPoint(
+      transform,
+      relative ? x + nextX : nextX,
+      relative ? y + nextY : nextY,
+    )
+  }
+
+  while (index < tokens.length) {
+    if (/^[a-z]$/i.test(tokens[index])) command = tokens[index++]
+    if (!command) throw new Error('Unsupported SVG decoration path')
+    const relative = command === command.toLowerCase()
+    switch (command.toUpperCase()) {
+      case 'M': {
+        const point = nextPoint(relative)
+        path.moveTo(point.x, point.y)
+        x = Number(tokens[index - 2]) + (relative ? x : 0)
+        y = Number(tokens[index - 1]) + (relative ? y : 0)
+        startX = x
+        startY = y
+        command = relative ? 'l' : 'L'
+        break
+      }
+      case 'L': {
+        const point = nextPoint(relative)
+        path.lineTo(point.x, point.y)
+        x = Number(tokens[index - 2]) + (relative ? x : 0)
+        y = Number(tokens[index - 1]) + (relative ? y : 0)
+        break
+      }
+      case 'H': {
+        const nextX = Number(tokens[index++])
+        x = relative ? x + nextX : nextX
+        const point = transformSvgPoint(transform, x, y)
+        path.lineTo(point.x, point.y)
+        break
+      }
+      case 'V': {
+        const nextY = Number(tokens[index++])
+        y = relative ? y + nextY : nextY
+        const point = transformSvgPoint(transform, x, y)
+        path.lineTo(point.x, point.y)
+        break
+      }
+      case 'C': {
+        const values = tokens.slice(index, index + 6).map(Number)
+        index += 6
+        const points = [
+          transformSvgPoint(
+            transform,
+            relative ? x + values[0] : values[0],
+            relative ? y + values[1] : values[1],
+          ),
+          transformSvgPoint(
+            transform,
+            relative ? x + values[2] : values[2],
+            relative ? y + values[3] : values[3],
+          ),
+          transformSvgPoint(
+            transform,
+            relative ? x + values[4] : values[4],
+            relative ? y + values[5] : values[5],
+          ),
+        ]
+        path.bezierCurveTo(
+          points[0].x,
+          points[0].y,
+          points[1].x,
+          points[1].y,
+          points[2].x,
+          points[2].y,
+        )
+        x = relative ? x + values[4] : values[4]
+        y = relative ? y + values[5] : values[5]
+        break
+      }
+      case 'Z': {
+        path.currentPath?.closePath()
+        x = startX
+        y = startY
+        command = ''
+        break
+      }
+      default:
+        throw new Error(`Unsupported SVG decoration path command: ${command}`)
+    }
+  }
+
+  return svgShapePathToFlatGeometries(path, {
+    scale: HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS,
+    fillColor,
+  })
+}
+
+const terrainDecorationsForPiece = (
+  inventoryID: string,
+): FlatTileDecoration[] => {
+  const piece = piecesSoFar[inventoryID]
+  if (!piece || !isDecoratedTerrain(piece.terrain)) return []
+
+  let hexes: CubeCoordinate[]
+  try {
+    hexes = getPieceTemplateCoords({
+      clickedHex: { q: 0, r: 0, s: 0 },
+      rotation: 0,
+      template: piece.template,
+      isVsTile: false,
+    })
+  } catch {
+    hexes = [{ q: 0, r: 0, s: 0 }]
+  }
+  const uniqueHexes = new Map(
+    hexes.map((hex) => [`${hex.q},${hex.r},${hex.s}`, hex]),
+  )
+  const decorations: FlatTileDecoration[] = []
+  const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
+  for (const hex of uniqueHexes.values()) {
+    const isAuxiliary = hex.q !== 0 || hex.r !== 0 || hex.s !== 0
+    const paths =
+      piece.terrain === HexTerrain.snow || piece.terrain === HexTerrain.ice
+        ? [
+            {
+              d: snowIceFlakePath,
+              transform: `scale(${0.105 * SVG_HEX_RADIUS}) translate(-28.7, -1074.2)`,
+              color:
+                piece.terrain === HexTerrain.snow
+                  ? svgColors.snowDecor
+                  : svgColors.iceDecor,
+            },
+          ]
+        : piece.terrain === HexTerrain.road ||
+            piece.terrain === HexTerrain.wallWalk
+          ? roadCobblestonePaths.map((d) => ({
+              d,
+              transform: `translate(${-28.812 * 11}, ${-2038.11 * 11}) scale(11)`,
+              color: svgColors.roadDecor,
+            }))
+          : piece.terrain === HexTerrain.toxic ||
+              piece.terrain === HexTerrain.toxicWater
+            ? toxicNuclearPaths.map((d) => ({
+                d,
+                transform: `translate(${-28.73 * 11}, ${-1556.155 * 11}) scale(11)`,
+                color:
+                  piece.terrain === HexTerrain.toxic
+                    ? svgColors.toxicLandDecor
+                    : svgColors.toxicWaterDecor,
+              }))
+            : [
+                genWoodPlankPath1(SVG_HEX_RADIUS, SVG_BORDER_WIDTH),
+                genWoodPlankPath2(SVG_HEX_RADIUS, SVG_BORDER_WIDTH),
+                genWoodPlankPath3(SVG_HEX_RADIUS, SVG_BORDER_WIDTH),
+              ].map(({ path }) => ({
+                d: path,
+                transform: isAuxiliary ? 'rotate(180)' : undefined,
+                color: svgColors.cannon,
+              }))
+    const pixel = hexUtilsHexToPixel(hex)
+    for (const { d, transform, color } of paths) {
+      const cellDecorations = flatGeometryFromSvgPath(
+        d,
+        svgTransformFor(transform),
+        color,
+      )
+      for (const decoration of cellDecorations) {
+        if (piece.size === 1) decoration.rotatesWithPiece = false
+        decoration.geometry.translate(pixel.x * scale, 0, pixel.y * scale)
+      }
+      decorations.push(...cellDecorations)
+    }
+  }
+  return decorations
+}
+
 const reverseGeometryWinding = (geometry: BufferGeometry) => {
   const index = geometry.getIndex()
   if (index) {
@@ -306,6 +589,11 @@ const createHiveDecorations = (fillColor: string): FlatTileDecoration[] => {
   const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
   const shiftX = -2 * ((Math.sqrt(3) / 2) * SVG_HEX_RADIUS) * scale
   const shiftY = -SVG_HEX_RADIUS * scale
+  const { corners: footprint } = get6HexSvgPolygonPointsAt00(SVG_HEX_RADIUS)
+  const { corners: outline } = get6HexOutlineSvgPolygonPoints(
+    SVG_HEX_RADIUS,
+    SVG_TREE_JUNGLE_OUTCROP_BORDER_WIDTH,
+  )
   const blobFill = svgShapePathToFlatGeometries(path, {
     scale,
     shiftX,
@@ -365,7 +653,16 @@ const createHiveDecorations = (fillColor: string): FlatTileDecoration[] => {
     ]
   })
 
-  return [...blobFill, ...blobStroke, ...ellipseDecorations]
+  return [
+    ...polygonsToDecorations([svgPointsToWorld(footprint)], fillColor),
+    ...polygonsToDecorations(
+      [svgPointsToWorld(outline)],
+      borderColorFor(Pieces.hive, HexTerrain.hive),
+    ),
+    ...blobFill,
+    ...blobStroke,
+    ...ellipseDecorations,
+  ]
 }
 
 const parseHiveBlobPath = () => {
@@ -435,6 +732,53 @@ const polygonsToDecorations = (
     return geometry ? [{ geometry, color }] : []
   })
 
+const svgPointListToWorld = (value: string) => {
+  const coordinates =
+    value.match(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/gi) ?? []
+  const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
+  const points = []
+  for (let index = 0; index + 1 < coordinates.length; index += 2) {
+    points.push({
+      x: Number(coordinates[index]) * scale,
+      y: Number(coordinates[index + 1]) * scale,
+    })
+  }
+  return points
+}
+
+const svgPointsToWorld = (points: Array<{ x: number; y: number }>) => {
+  const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
+  return points.map((point) => ({
+    x: point.x * scale,
+    y: point.y * scale,
+  }))
+}
+
+const capsulePoints = (
+  start: { x: number; y: number },
+  end: { x: number; y: number },
+  width: number,
+) => {
+  const angle = Math.atan2(end.y - start.y, end.x - start.x)
+  const radius = width / 2
+  const points = []
+  for (let index = 0; index <= 8; index += 1) {
+    const theta = angle - Math.PI / 2 + (Math.PI * index) / 8
+    points.push({
+      x: end.x + radius * Math.cos(theta),
+      y: end.y + radius * Math.sin(theta),
+    })
+  }
+  for (let index = 0; index <= 8; index += 1) {
+    const theta = angle + Math.PI / 2 + (Math.PI * index) / 8
+    points.push({
+      x: start.x + radius * Math.cos(theta),
+      y: start.y + radius * Math.sin(theta),
+    })
+  }
+  return points
+}
+
 const strokePolygonsToDecorations = (
   polygons: Array<Array<{ x: number; y: number }>>,
   color: string,
@@ -450,6 +794,216 @@ const artworkDecorationsForPiece = (
 ): FlatTileDecoration[] => {
   const width = (SVG_BORDER_WIDTH / SVG_HEX_RADIUS) * HEXGRID_HEX_RADIUS
   const castleColor = svgColors.castleInterior
+  const svgWidth = SVG_BORDER_WIDTH
+  if (inventoryID === Pieces.shroudshroom13) {
+    const line = getShroudshroom13OriginLine(
+      0,
+      SVG_HEX_RADIUS,
+      SVG_BORDER_WIDTH,
+    )
+    return polygonsToDecorations(
+      [
+        svgPointsToWorld(
+          capsulePoints(
+            { x: line.x1, y: line.y1 },
+            { x: line.x2, y: line.y2 },
+            SHROUDSHROOM13_ORIGIN_LINE_WIDTH,
+          ),
+        ),
+      ],
+      SHROUDSHROOM13_ORIGIN_LINE_COLOR,
+    )
+  }
+  if (inventoryID === Pieces.fortifiedWall) {
+    return polygonsToDecorations(
+      [
+        svgPointListToWorld(
+          getFortifiedWallSvgPolygonPoints(SVG_HEX_RADIUS, svgWidth).points,
+        ),
+      ],
+      fillColor,
+    )
+  }
+  if (inventoryID === Pieces.roadWall) {
+    return polygonsToDecorations(
+      [
+        svgPointsToWorld(
+          getRoadWallSvgPolygonPoints(SVG_HEX_RADIUS, 0).corners,
+        ),
+      ],
+      fillColor,
+    )
+  }
+  if (inventoryID === Pieces.shipWall || inventoryID === Pieces.shipBow) {
+    const corners =
+      inventoryID === Pieces.shipWall
+        ? getShipWallSvgPolygonPoints(SVG_HEX_RADIUS, 0).corners
+        : getShipBowSvgPolygonPoints(SVG_HEX_RADIUS, 0).corners
+    return polygonsToDecorations([svgPointsToWorld(corners)], fillColor)
+  }
+  if (
+    inventoryID === Pieces.laurWallSquarePillar ||
+    inventoryID === Pieces.laurWallPillarStackable ||
+    inventoryID === Pieces.laurWallTrianglePillar
+  ) {
+    const { squarePoints, trianglePoints } = getLaurPillarShape(
+      SVG_HEX_RADIUS,
+      svgWidth,
+    )
+    const points =
+      inventoryID === Pieces.laurWallTrianglePillar
+        ? trianglePoints
+        : squarePoints
+    return polygonsToDecorations(
+      [svgPointListToWorld(points)],
+      borderColorFor(inventoryID, piecesSoFar[inventoryID].terrain),
+    )
+  }
+  if (
+    inventoryID === Pieces.laurWallShort ||
+    inventoryID === Pieces.laurWallShortStackable
+  ) {
+    return polygonsToDecorations(
+      [
+        svgPointsToWorld(
+          getLaurShortWallPolygonPoints(SVG_HEX_RADIUS, 0.5).corners,
+        ),
+      ],
+      fillColor,
+    )
+  }
+  if (
+    inventoryID === Pieces.laurWallLong ||
+    inventoryID === Pieces.laurWallLongStackable ||
+    inventoryID === Pieces.laurWallArch
+  ) {
+    return polygonsToDecorations(
+      [
+        svgPointsToWorld(
+          getLaurLongWallSvgPolygonPoints(SVG_HEX_RADIUS).corners,
+        ),
+      ],
+      fillColor,
+    )
+  }
+  if (
+    inventoryID === Pieces.laurWallRuin1 ||
+    inventoryID === Pieces.laurWallRuin2 ||
+    inventoryID === Pieces.laurWallRuin3
+  ) {
+    return polygonsToDecorations(
+      [
+        svgPointsToWorld(
+          getLaurWallRuinSvgPolygonPoints(SVG_HEX_RADIUS).corners,
+        ),
+      ],
+      fillColor,
+    )
+  }
+  if (inventoryID === Pieces.deflectorShield) {
+    return polygonsToDecorations(
+      [
+        svgPointsToWorld(
+          getLaurLongWallSvgPolygonPoints(SVG_HEX_RADIUS).corners,
+        ),
+      ],
+      svgColors.deflectorShield,
+    )
+  }
+  if (inventoryID === Pieces.voidMat || inventoryID === Pieces.voidMarker) {
+    const { outline } = getVoidMatExportGeometry({
+      inventoryID,
+      pieceCoords: { q: 0, r: 0, s: 0 },
+      rotation: 0,
+    })
+    return polygonsToDecorations(
+      [svgPointsToWorld(outline)],
+      voidAndPylonsExportColors.voidMat,
+    )
+  }
+  const pylonShapes = getVoidPylonExportShapes(inventoryID)
+  if (pylonShapes) {
+    const transform = svgTransformFor(
+      getVoidPylonExportTransform(SVG_HEX_RADIUS),
+    )
+    const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
+    return pylonShapes.flatMap((shape) => {
+      const color =
+        shape.fill === 'black'
+          ? voidAndPylonsExportColors.voidPylonBlack
+          : shape.fill === 'lightGray'
+            ? voidAndPylonsExportColors.voidPylonLightGray
+            : voidAndPylonsExportColors.voidPylonGray
+      if (shape.type === 'path') {
+        return flatGeometryFromSvgPath(
+          shape.d.endsWith('Z') || shape.d.endsWith('z')
+            ? shape.d
+            : `${shape.d} Z`,
+          transform,
+          color,
+        )
+      }
+      const points = ellipsePoints(shape.cx, shape.cy, shape.rx, shape.ry).map(
+        (point) => {
+          const transformed = transformSvgPoint(transform, point.x, point.y)
+          return { x: transformed.x * scale, y: transformed.y * scale }
+        },
+      )
+      return polygonsToDecorations([points], color)
+    })
+  }
+  if (inventoryID === Pieces.cannon) {
+    const radius = SVG_HEX_RADIUS * 0.5
+    const arrowWidth = (radius * 2 * 12) / 17.46
+    return [
+      ...polygonsToDecorations(
+        [svgPointsToWorld(ellipsePoints(0, 0, radius, radius))],
+        fillColor,
+      ),
+      ...flatGeometryFromSvgPath(
+        generateArrowPath(arrowWidth),
+        IDENTITY_TRANSFORM,
+        '#FFFFFF',
+      ),
+    ]
+  }
+  if (inventoryID === Pieces.ropeLadder) {
+    const radius = SVG_HEX_RADIUS * 0.4
+    const diameter = radius * 2
+    const apothem = SVG_HEX_APOTHEM
+    const arrowWidth = diameter / 1.3
+    const rectangle = [
+      { x: apothem - diameter / 2, y: -diameter / 2 },
+      { x: apothem + diameter / 2, y: -diameter / 2 },
+      { x: apothem + diameter / 2, y: diameter / 2 },
+      { x: apothem - diameter / 2, y: diameter / 2 },
+    ]
+    return [
+      ...polygonsToDecorations([svgPointsToWorld(rectangle)], fillColor),
+      ...flatGeometryFromSvgPath(
+        generateArrowPath(arrowWidth),
+        svgTransformFor(`translate(${apothem}, -17)`),
+        '#FFFFFF',
+      ),
+      ...flatGeometryFromSvgPath(
+        generateArrowPath(arrowWidth),
+        svgTransformFor(`translate(${apothem}, 15) rotate(180)`),
+        '#FFFFFF',
+      ),
+    ]
+  }
+  if (
+    piecesSoFar[inventoryID].terrain === HexTerrain.palm ||
+    piecesSoFar[inventoryID].terrain === HexTerrain.brush
+  ) {
+    const triangle = getJungleTriangleShape(SVG_HEX_RADIUS, svgWidth).points
+    return [
+      ...polygonsToDecorations(
+        [svgPointListToWorld(triangle)],
+        borderColorFor(inventoryID, piecesSoFar[inventoryID].terrain),
+      ),
+    ]
+  }
   if (inventoryID === Pieces.hive) return createHiveDecorations(fillColor)
   if (inventoryID === Pieces.ruins2) {
     return strokePolygonsToDecorations(
@@ -545,6 +1099,204 @@ const artworkDecorationsForPiece = (
   return []
 }
 
+const artworkLabelsForPiece = (inventoryID: string, rotation = 0) => {
+  const piece = piecesSoFar[inventoryID]
+  if (!piece) return []
+
+  const labels: FlatTileLabel[] = []
+  const center: [number, number, number] = [0, 0, 0]
+  const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
+  const offsetLabel = (text: string, x: number, y: number) => {
+    labels.push({ text, position: [x * scale, 0, y * scale] })
+  }
+  const normalizedRotation = ((rotation % 6) + 6) % 6
+  const height = getPieceGameHeight(inventoryID)
+  const glyphLetter = piece.glyphLetter
+  const terrain = piece.terrain
+  if (
+    terrain === HexTerrain.glyphPower ||
+    terrain === HexTerrain.glyphTreasure
+  ) {
+    labels.push({ text: glyphLetter ?? '?', position: center })
+  } else if (
+    (terrain === HexTerrain.tree ||
+      terrain === HexTerrain.snowTree ||
+      terrain === HexTerrain.palm ||
+      terrain === HexTerrain.brush ||
+      terrain === HexTerrain.outcrop ||
+      terrain === HexTerrain.lavaRockOutcrop ||
+      terrain === HexTerrain.toxicOutcrop ||
+      terrain === HexTerrain.glacier) &&
+    ![
+      Pieces.tree415,
+      Pieces.outcrop3,
+      Pieces.lavaRockOutcrop3,
+      Pieces.toxicOutcrop3,
+      Pieces.glacier3,
+      Pieces.glacier4,
+      Pieces.glacier6,
+    ].includes(inventoryID)
+  ) {
+    if (height != null) labels.push({ text: `${height}`, position: center })
+  } else if (terrain === HexTerrain.shroudshroom) {
+    const text =
+      inventoryID === Pieces.shroudshroom7
+        ? 'Y'
+        : inventoryID === Pieces.shroudshroom10
+          ? 'M'
+          : 'A'
+    if (inventoryID === Pieces.shroudshroom13) {
+      offsetLabel(
+        text,
+        xTransformForMultiHex3Rotation[normalizedRotation] ?? 0,
+        yTransformForMultiHex3Rotation[normalizedRotation] ?? 0,
+      )
+    } else {
+      labels.push({ text, position: center })
+    }
+  } else if (inventoryID === Pieces.tree415) {
+    const treePositions = [
+      [0.9 * SVG_HEX_APOTHEM, SVG_HEX_RADIUS],
+      [-0.6 * SVG_HEX_APOTHEM, 1.7 * SVG_HEX_RADIUS],
+      [-2.1 * SVG_HEX_APOTHEM, SVG_HEX_RADIUS],
+      [-2 * SVG_HEX_APOTHEM, -0.5 * SVG_HEX_RADIUS],
+      [-0.6 * SVG_HEX_APOTHEM, -1.3 * SVG_HEX_RADIUS],
+      [0.9 * SVG_HEX_APOTHEM, -0.4 * SVG_HEX_RADIUS],
+    ]
+    const [x, y] = treePositions[normalizedRotation] ?? [0, 0]
+    if (height != null) offsetLabel(`${height}`, x, y)
+  } else if (
+    inventoryID === Pieces.outcrop3 ||
+    inventoryID === Pieces.lavaRockOutcrop3 ||
+    inventoryID === Pieces.toxicOutcrop3 ||
+    inventoryID === Pieces.glacier3
+  ) {
+    const ring = [
+      [2 * SVG_HEX_APOTHEM, 0],
+      [SVG_HEX_APOTHEM, 1.5 * SVG_HEX_RADIUS],
+      [-SVG_HEX_APOTHEM, 1.5 * SVG_HEX_RADIUS],
+      [-2 * SVG_HEX_APOTHEM, 0],
+      [-SVG_HEX_APOTHEM, -1.5 * SVG_HEX_RADIUS],
+      [SVG_HEX_APOTHEM, -1.5 * SVG_HEX_RADIUS],
+    ]
+    const index = Math.floor(normalizedRotation)
+    offsetLabel('5', 0, 0)
+    for (const [label, point] of [
+      ['9', ring[index]],
+      ['7', ring[(index + 1) % ring.length]],
+    ] as const) {
+      if (point) offsetLabel(label, point[0], point[1])
+    }
+  } else if (inventoryID === Pieces.glacier4) {
+    const ring = [
+      [2 * SVG_HEX_APOTHEM, 0],
+      [SVG_HEX_APOTHEM, 1.5 * SVG_HEX_RADIUS],
+      [-SVG_HEX_APOTHEM, 1.5 * SVG_HEX_RADIUS],
+      [-2 * SVG_HEX_APOTHEM, 0],
+      [-SVG_HEX_APOTHEM, -1.5 * SVG_HEX_RADIUS],
+      [SVG_HEX_APOTHEM, -1.5 * SVG_HEX_RADIUS],
+    ]
+    const outer = [
+      [3 * SVG_HEX_APOTHEM, 1.5 * SVG_HEX_RADIUS],
+      [0, 3 * SVG_HEX_RADIUS],
+      [-3 * SVG_HEX_APOTHEM, 1.5 * SVG_HEX_RADIUS],
+      [-3 * SVG_HEX_APOTHEM, -1.5 * SVG_HEX_RADIUS],
+      [0, -3 * SVG_HEX_RADIUS],
+      [3 * SVG_HEX_APOTHEM, -1.5 * SVG_HEX_RADIUS],
+    ]
+    const index = Math.floor(normalizedRotation)
+    offsetLabel('7', 0, 0)
+    const points = [ring[index], ring[(index + 1) % 6], outer[index]]
+    for (const [label, point] of [
+      ['11', points[0]],
+      ['11', points[1]],
+      ['9', points[2]],
+    ] as const) {
+      if (point) offsetLabel(label, point[0], point[1])
+    }
+  } else if (inventoryID === Pieces.glacier6) {
+    const ring = [
+      [2 * SVG_HEX_APOTHEM, 0],
+      [SVG_HEX_APOTHEM, 1.5 * SVG_HEX_RADIUS],
+      [-SVG_HEX_APOTHEM, 1.5 * SVG_HEX_RADIUS],
+      [-2 * SVG_HEX_APOTHEM, 0],
+      [-SVG_HEX_APOTHEM, -1.5 * SVG_HEX_RADIUS],
+      [SVG_HEX_APOTHEM, -1.5 * SVG_HEX_RADIUS],
+    ]
+    const outer = [
+      [3 * SVG_HEX_APOTHEM, 1.5 * SVG_HEX_RADIUS],
+      [0, 3 * SVG_HEX_RADIUS],
+      [-3 * SVG_HEX_APOTHEM, 1.5 * SVG_HEX_RADIUS],
+      [-3 * SVG_HEX_APOTHEM, -1.5 * SVG_HEX_RADIUS],
+      [0, -3 * SVG_HEX_RADIUS],
+      [3 * SVG_HEX_APOTHEM, -1.5 * SVG_HEX_RADIUS],
+    ]
+    const extended = [
+      [4 * SVG_HEX_APOTHEM, 0],
+      [-2 * SVG_HEX_APOTHEM, 0],
+      [-SVG_HEX_APOTHEM, -1.5 * SVG_HEX_RADIUS],
+      [SVG_HEX_APOTHEM, -1.5 * SVG_HEX_RADIUS],
+      [-2 * SVG_HEX_APOTHEM, -3 * SVG_HEX_RADIUS],
+      [2 * SVG_HEX_APOTHEM, -3 * SVG_HEX_RADIUS],
+    ]
+    const secondExtended = [
+      [-SVG_HEX_APOTHEM, 1.5 * SVG_HEX_RADIUS],
+      [2 * SVG_HEX_APOTHEM, 3 * SVG_HEX_RADIUS],
+      [-2 * SVG_HEX_APOTHEM, 3 * SVG_HEX_RADIUS],
+      [-4 * SVG_HEX_APOTHEM, 0],
+      [2 * SVG_HEX_APOTHEM, 0],
+      [SVG_HEX_APOTHEM, 1.5 * SVG_HEX_RADIUS],
+    ]
+    const index = Math.floor(normalizedRotation)
+    const positions = [
+      ring[index],
+      ring[(index + 1) % 6],
+      outer[index],
+      extended[index],
+      secondExtended[index],
+    ]
+    offsetLabel('9', 0, 0)
+    const texts = ['17', '17', '9', '17', '17']
+    positions.forEach((point, positionIndex) => {
+      if (point) offsetLabel(texts[positionIndex], point[0], point[1])
+    })
+  } else if (
+    terrain === HexTerrain.castleBase ||
+    terrain === HexTerrain.castleWall
+  ) {
+    if (height != null && height > 0) {
+      labels.push({ text: `${height}`, position: center })
+    }
+    if (
+      inventoryID === Pieces.castleArch ||
+      inventoryID === Pieces.castleArchNoDoor
+    ) {
+      const flipped = [2, 3, 4].includes(((rotation % 6) + 6) % 6)
+      const x = (flipped ? -2 : 2) * SVG_HEX_APOTHEM
+      const angle = (rotation * Math.PI) / 3
+      labels.push({
+        text: 'D O O R',
+        position: [x * Math.cos(angle) * scale, 0, x * Math.sin(angle) * scale],
+      })
+    }
+  } else if (inventoryID === Pieces.laurWallArch) {
+    const pieceRotation = (((rotation % 6) + 6) % 6) * 60
+    const flipped = pieceRotation === 150 || pieceRotation === 210
+    const svgX = flipped ? -2.75 * SVG_HEX_APOTHEM : 0.65 * SVG_HEX_APOTHEM
+    const svgY = (flipped ? -0.2 : 0.2) * SVG_HEX_RADIUS
+    const angle = (rotation * Math.PI) / 3
+    labels.push({
+      text: 'ARCH',
+      position: [
+        (svgX * Math.cos(angle) - svgY * Math.sin(angle)) * scale,
+        0,
+        (svgX * Math.sin(angle) + svgY * Math.cos(angle)) * scale,
+      ],
+    })
+  }
+  return labels
+}
+
 export const svgShapePathToFlatGeometries = (
   path: ShapePath,
   {
@@ -560,7 +1312,7 @@ export const svgShapePathToFlatGeometries = (
   },
 ): FlatTileDecoration[] => {
   const decorations: FlatTileDecoration[] = []
-  for (const shape of SVGLoader.createShapes(path)) {
+  for (const shape of path.toShapes(false)) {
     const geometry = new ShapeGeometry(shape, SVG_CURVE_SEGMENTS)
     geometry.scale(scale, -scale, 1)
     // SVG y-down becomes world +Z. The reflection reverses triangle
@@ -594,101 +1346,249 @@ const getCoverage = (
   if (!geometryAvailable) {
     return {
       coverage: 'none' as const,
-      missing: ['No flat artwork geometry for this catalogue piece'],
+      missing: [`${piece.title} has no flat geometry recipe`],
+    }
+  }
+  if (piece.terrain === HexTerrain.startZone) {
+    return {
+      coverage: 'partial' as const,
+      missing: ['Legacy start-zone concentric circles are not represented'],
+    }
+  }
+  if (inventoryID === Pieces.voidMat) {
+    return {
+      coverage: 'partial' as const,
+      missing: ['Void Mat cell-grid strokes are not represented'],
     }
   }
   if (
-    piece.isHexTerrainPiece &&
-    FLAT_TERRAINS.has(piece.terrain as HexTerrain) &&
-    !isDecoratedTerrain(piece.terrain)
+    inventoryID === Pieces.twoWayPylon ||
+    inventoryID === Pieces.threeWayPylon
+  ) {
+    return {
+      coverage: 'partial' as const,
+      missing: ['Thin black outlines on pylon panels are not represented'],
+    }
+  }
+  if (
+    piece.isHexTerrainPiece ||
+    [
+      HexTerrain.tree,
+      HexTerrain.snowTree,
+      HexTerrain.palm,
+      HexTerrain.brush,
+      HexTerrain.outcrop,
+      HexTerrain.lavaRockOutcrop,
+      HexTerrain.toxicOutcrop,
+      HexTerrain.glacier,
+      HexTerrain.shroudshroom,
+      HexTerrain.glyphPower,
+      HexTerrain.glyphTreasure,
+    ].includes(piece.terrain as HexTerrain) ||
+    [
+      Pieces.fortifiedWall,
+      Pieces.hive,
+      Pieces.ruins2,
+      Pieces.ruins3,
+      Pieces.marvel,
+      Pieces.marvelBroken,
+      Pieces.marvelNoUpper,
+      Pieces.marvelNoUpperBroken,
+      Pieces.battlement,
+      Pieces.ladder,
+      Pieces.castleBaseCorner,
+      Pieces.castleBaseStraight,
+      Pieces.castleBaseEnd,
+      Pieces.castleWallCorner,
+      Pieces.castleWallStraight,
+      Pieces.castleWallEnd,
+      Pieces.castleArch,
+      Pieces.castleArchNoDoor,
+      Pieces.shipWall,
+      Pieces.shipBow,
+      Pieces.cannon,
+      Pieces.ropeLadder,
+      Pieces.roadWall,
+      Pieces.laurWallSquarePillar,
+      Pieces.laurWallPillarStackable,
+      Pieces.laurWallTrianglePillar,
+      Pieces.laurWallShort,
+      Pieces.laurWallShortStackable,
+      Pieces.laurWallLong,
+      Pieces.laurWallLongStackable,
+      Pieces.laurWallArch,
+      Pieces.laurWallRuin1,
+      Pieces.laurWallRuin2,
+      Pieces.laurWallRuin3,
+      Pieces.deflectorShield,
+      Pieces.voidMarker,
+    ].includes(inventoryID)
   ) {
     return { coverage: 'full' as const, missing: [] }
   }
-  const missing = piece.isHexTerrainPiece
-    ? ['Terrain decorations, optional labels, and level-specific filtering']
-    : [
-        'Piece symbols/auxiliary SVG, fall-through branches, and export visibility',
-      ]
-  if (inventoryID === Pieces.hive) {
-    missing.push('Hive labels and non-path decorative marks')
+  return {
+    coverage: 'partial' as const,
+    missing: [
+      `${piece.title} SVG symbol is not represented beyond its footprint`,
+    ],
   }
-  if (
-    inventoryID === Pieces.castleBaseCorner ||
-    inventoryID === Pieces.castleBaseStraight ||
-    inventoryID === Pieces.castleBaseEnd ||
-    inventoryID === Pieces.castleWallCorner ||
-    inventoryID === Pieces.castleWallStraight ||
-    inventoryID === Pieces.castleWallEnd
-  ) {
-    missing.push('Castle height labels')
-  }
-  if (
-    inventoryID === Pieces.castleArch ||
-    inventoryID === Pieces.castleArchNoDoor
-  ) {
-    missing.push('Castle arch text')
-  }
-  return { coverage: 'partial' as const, missing }
 }
 
-const fillColorFor = (inventoryID: string, terrain: string) =>
-  svgColors[inventoryID] ??
-  svgColors[terrain] ??
-  virtualscapeTileColors[terrain] ??
-  '#808080'
+const svgColorHex = (inventoryID: string, terrain: string) => ({
+  inventoryID,
+  terrain,
+  altitude: 0,
+  rotation: 0,
+  boardHexID: '',
+  boardPieceID: '',
+  pieceCoords: { q: 0, r: 0, s: 0 },
+})
 
-const borderColorFor = (size: number, terrain: string) => {
-  if (
-    terrain === HexTerrain.water ||
-    terrain === HexTerrain.wellspringWater ||
-    terrain === HexTerrain.toxicWater ||
-    terrain === HexTerrain.swampWater ||
-    terrain === HexTerrain.lava ||
-    terrain === HexTerrain.ice ||
-    terrain === HexTerrain.shadow
-  ) {
-    return svgColors.outlineWater
-  }
+const fillColorFor = (inventoryID: string, terrain: string) => {
+  const svgColor = getSvgHexFillColor(svgColorHex(inventoryID, terrain))
   return (
-    svgColors[`outline${size}`] ??
-    (terrain === HexTerrain.road ? svgColors.outlineRoad5 : undefined) ??
-    '#202020'
+    (svgColor !== 'transparent' && svgColor) ||
+    svgColors[inventoryID] ||
+    svgColors[terrain] ||
+    virtualscapeTileColors[terrain] ||
+    '#808080'
   )
 }
+
+const borderColorFor = (inventoryID: string, terrain: string) =>
+  getSvgHexBorderColor(svgColorHex(inventoryID, terrain))
+
+const piecesWithSvgHexFootprints = new Set([
+  Pieces.castleBaseCorner,
+  Pieces.castleBaseStraight,
+  Pieces.castleBaseEnd,
+  Pieces.castleWallCorner,
+  Pieces.castleWallStraight,
+  Pieces.castleWallEnd,
+  Pieces.laurWallSquarePillar,
+  Pieces.laurWallPillarStackable,
+  Pieces.laurWallTrianglePillar,
+  Pieces.shroudshroom7,
+  Pieces.shroudshroom10,
+  Pieces.shroudshroom13,
+])
+
+const piecesWithoutSvgHexFootprints = new Set([
+  Pieces.fortifiedWall,
+  Pieces.hive,
+  Pieces.ruins2,
+  Pieces.ruins3,
+  Pieces.battlement,
+  Pieces.ladder,
+  Pieces.castleArch,
+  Pieces.castleArchNoDoor,
+  Pieces.shipWall,
+  Pieces.shipBow,
+  Pieces.cannon,
+  Pieces.ropeLadder,
+  Pieces.roadWall,
+  Pieces.laurWallShort,
+  Pieces.laurWallShortStackable,
+  Pieces.laurWallLong,
+  Pieces.laurWallLongStackable,
+  Pieces.laurWallArch,
+  Pieces.laurWallRuin1,
+  Pieces.laurWallRuin2,
+  Pieces.laurWallRuin3,
+  Pieces.deflectorShield,
+  Pieces.voidMat,
+  Pieces.voidMarker,
+  Pieces.twoWayPylon,
+  Pieces.threeWayPylon,
+])
+
+const terrainsWithSvgHexFootprints = new Set([
+  HexTerrain.tree,
+  HexTerrain.snowTree,
+  HexTerrain.palm,
+  HexTerrain.brush,
+  HexTerrain.outcrop,
+  HexTerrain.lavaRockOutcrop,
+  HexTerrain.toxicOutcrop,
+  HexTerrain.glacier,
+  HexTerrain.shroudshroom,
+])
+
+const hasSvgHexFootprint = (
+  inventoryID: string,
+  piece: (typeof piecesSoFar)[string],
+) =>
+  !piecesWithoutSvgHexFootprints.has(inventoryID) &&
+  (piece.isHexTerrainPiece ||
+    piecesWithSvgHexFootprints.has(inventoryID) ||
+    terrainsWithSvgHexFootprints.has(piece.terrain as HexTerrain) ||
+    piece.terrain === HexTerrain.glyphPower ||
+    piece.terrain === HexTerrain.glyphTreasure ||
+    piece.terrain === HexTerrain.startZone)
 
 const makeRecipe = (inventoryID: string): FlatTileRecipe | undefined => {
   const piece = piecesSoFar[inventoryID]
   if (!piece) return undefined
   const fillColor = fillColorFor(inventoryID, piece.terrain)
-  const source = outlineSources(
-    piece.size,
-    piece.terrain === HexTerrain.wallWalk,
-    inventoryID === Pieces.marvel ||
-      inventoryID === Pieces.marvelBroken ||
-      inventoryID === Pieces.marvelNoUpper ||
-      inventoryID === Pieces.marvelNoUpperBroken,
-  )
+  const treeBorderTerrain = [
+    HexTerrain.tree,
+    HexTerrain.snowTree,
+    HexTerrain.palm,
+    HexTerrain.brush,
+    HexTerrain.outcrop,
+    HexTerrain.lavaRockOutcrop,
+    HexTerrain.toxicOutcrop,
+    HexTerrain.glacier,
+    HexTerrain.glyphPower,
+    HexTerrain.glyphTreasure,
+  ].includes(piece.terrain as HexTerrain)
+  const treeBorderPiece =
+    treeBorderTerrain ||
+    inventoryID === Pieces.hive ||
+    inventoryID === Pieces.laurWallSquarePillar ||
+    inventoryID === Pieces.laurWallPillarStackable ||
+    inventoryID === Pieces.laurWallTrianglePillar ||
+    inventoryID === Pieces.shroudshroom7 ||
+    inventoryID === Pieces.shroudshroom10
+  const outlineWidth = treeBorderPiece
+    ? (SVG_TREE_JUNGLE_OUTCROP_BORDER_WIDTH / SVG_HEX_RADIUS) *
+      HEXGRID_HEX_RADIUS
+    : BORDER_WIDTH
+  const source = hasSvgHexFootprint(inventoryID, piece)
+    ? outlineSources(
+        piece.size,
+        piece.terrain === HexTerrain.wallWalk,
+        piece.template === Pieces.marvel,
+        outlineWidth,
+      )
+    : undefined
   const fillGeometry = source
     ? geometryForPoints(source.fill.corners)
     : undefined
-  const borderGeometry = source
-    ? geometryForPoints(source.outline.corners, true)
-    : undefined
-  const decorations = artworkDecorationsForPiece(inventoryID, fillColor)
+  const borderGeometry =
+    source && piece.terrain !== HexTerrain.startZone
+      ? geometryForPoints(source.outline.corners, true)
+      : undefined
+  const decorations = [
+    ...artworkDecorationsForPiece(inventoryID, fillColor),
+    ...terrainDecorationsForPiece(inventoryID),
+  ]
+  const labels = artworkLabelsForPiece(inventoryID)
   const { coverage, missing } = getCoverage(
     inventoryID,
     piece,
-    (!!fillGeometry && !!borderGeometry) || decorations.length > 0,
+    !!fillGeometry || !!borderGeometry || decorations.length > 0,
   )
   return {
     inventoryID,
     coverage,
     missing,
     fillColor,
-    borderColor: borderColorFor(piece.size, piece.terrain),
+    borderColor: borderColorFor(inventoryID, piece.terrain),
     fillGeometry,
     borderGeometry,
     decorations,
+    labels,
     label: {
       text: `${piece.title} (${inventoryID})`,
       position: [0, 0, 0],
@@ -707,6 +1607,9 @@ export const getFlatTileRecipe = (inventoryID: string) => {
   }
   return geometryCache.get(inventoryID)
 }
+
+export const getFlatTileArtworkLabels = (inventoryID: string, rotation = 0) =>
+  artworkLabelsForPiece(inventoryID, rotation)
 
 export const getFlatTileCoverage = (inventoryID: string) => {
   const recipe = getFlatTileRecipe(inventoryID)
@@ -757,9 +1660,22 @@ export const convertFlatTile = (input: FlatTileInput) => {
   const recipe = getFlatTileRecipe(input.inventoryID)
   if (!recipe) return undefined
   const transform = getFlatTileTransform(input)
+  const labels = artworkLabelsForPiece(input.inventoryID, input.rotation).map(
+    (label) => {
+      return {
+        ...label,
+        position: [
+          transform.position[0] + label.position[0],
+          transform.position[1] + label.position[1],
+          transform.position[2] + label.position[2],
+        ] as [number, number, number],
+      }
+    },
+  )
   return {
     recipe,
     transform,
+    labels,
     // Kept as world-space metadata, outside the rotated geometry group.
     label: {
       ...recipe.label,
@@ -836,19 +1752,14 @@ export const renderFlatTileCoverageMarkdown = () => {
     `| Partial | ${totals.partial} |`,
     `| None | ${totals.none} |`,
     '',
-    '“Full” means the converter reproduces the simple grass, rock, or sand',
-    'footprint fill and border only. It does not claim whole-SVG or export parity.',
-    'Partial entries have a footprint recipe but omit the feature(s) listed below;',
-    'none entries have no supported flat footprint recipe and must use the later',
-    '3D-model fallback.',
-    'The listed ruin, hive, ladder, battlement, and castle artwork is drawn',
-    'with authored filled geometry in the flat preview. This is not whole-SVG',
-    'or export parity.',
+    '“Full” means the converter represents the piece’s flat SVG artwork at its',
+    'own level, including decorations, piece symbols, and separate upright labels.',
+    'It does not claim sublevel, overlay, or export-mode parity. Partial entries',
+    'list the exact SVG feature not represented; none entries have no geometry.',
     '',
-    'The catalogue, SVG dispatch branches, origin-hex policy, `undrawnExportPieces`,',
-    'auxiliary paths, and per-level filtering are separate sources. SVG fall-through',
-    'branches have not been exhaustively characterized. The empty',
-    '`undrawnExportPieces` set is not evidence of full coverage.',
+    'Coverage is based on the catalogue SVG branches and flat-preview output.',
+    'Per-level filtering, overlay visibility, and the empty `undrawnExportPieces`',
+    'set do not determine artwork coverage.',
     '',
     '| Piece ID | Catalogue name | Status | Missing / caveat |',
     '| --- | --- | --- | --- |',
