@@ -250,6 +250,53 @@ describe('flat-tile converter', () => {
     expect(first?.fillColor).toBe(svgColors.grass)
   })
 
+  it.each([
+    Pieces.fortifiedWall,
+    Pieces.hive,
+    Pieces.ruins2,
+    Pieces.ruins3,
+    Pieces.ladder,
+    Pieces.battlement,
+    Pieces.castleArch,
+    Pieces.castleArchNoDoor,
+    Pieces.shipWall,
+    Pieces.shipBow,
+    Pieces.cannon,
+    Pieces.ropeLadder,
+    Pieces.roadWall,
+    Pieces.laurWallShort,
+    Pieces.laurWallLong,
+    Pieces.laurWallArch,
+    Pieces.laurWallRuin1,
+    Pieces.deflectorShield,
+    Pieces.voidMat,
+    Pieces.voidMarker,
+    Pieces.twoWayPylon,
+    Pieces.threeWayPylon,
+  ])('does not add an SVG-absent hex footprint to %s', (inventoryID) => {
+    const recipe = getFlatTileRecipe(inventoryID)
+    expect(recipe?.fillGeometry).toBeUndefined()
+    expect(recipe?.borderGeometry).toBeUndefined()
+  })
+
+  it.each([
+    Pieces.laurWallSquarePillar,
+    Pieces.laurWallPillarStackable,
+    Pieces.laurWallTrianglePillar,
+    Pieces.castleBaseCorner,
+    Pieces.castleBaseStraight,
+    Pieces.castleBaseEnd,
+    Pieces.castleWallCorner,
+    Pieces.castleWallStraight,
+    Pieces.castleWallEnd,
+    Pieces.glyphPower,
+    Pieces.glyphTreasure,
+  ])('keeps the SVG-drawn hex footprint for %s', (inventoryID) => {
+    const recipe = getFlatTileRecipe(inventoryID)
+    expect(recipe?.fillGeometry).toBeDefined()
+    expect(recipe?.borderGeometry).toBeDefined()
+  })
+
   it('converts every catalogue piece at integer and half-step rotations', () => {
     for (const piece of Object.values(piecesSoFar)) {
       for (let halfStep = 0; halfStep < 12; halfStep += 1) {

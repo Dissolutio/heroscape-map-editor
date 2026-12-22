@@ -1438,6 +1438,78 @@ const borderColorFor = (size: number, terrain: string) => {
   )
 }
 
+const piecesWithSvgHexFootprints = new Set([
+  Pieces.marvel,
+  Pieces.marvelBroken,
+  Pieces.marvelNoUpper,
+  Pieces.marvelNoUpperBroken,
+  Pieces.castleBaseCorner,
+  Pieces.castleBaseStraight,
+  Pieces.castleBaseEnd,
+  Pieces.castleWallCorner,
+  Pieces.castleWallStraight,
+  Pieces.castleWallEnd,
+  Pieces.laurWallSquarePillar,
+  Pieces.laurWallPillarStackable,
+  Pieces.laurWallTrianglePillar,
+  Pieces.shroudshroom7,
+  Pieces.shroudshroom10,
+  Pieces.shroudshroom13,
+])
+
+const piecesWithoutSvgHexFootprints = new Set([
+  Pieces.fortifiedWall,
+  Pieces.hive,
+  Pieces.ruins2,
+  Pieces.ruins3,
+  Pieces.battlement,
+  Pieces.ladder,
+  Pieces.castleArch,
+  Pieces.castleArchNoDoor,
+  Pieces.shipWall,
+  Pieces.shipBow,
+  Pieces.cannon,
+  Pieces.ropeLadder,
+  Pieces.roadWall,
+  Pieces.laurWallShort,
+  Pieces.laurWallShortStackable,
+  Pieces.laurWallLong,
+  Pieces.laurWallLongStackable,
+  Pieces.laurWallArch,
+  Pieces.laurWallRuin1,
+  Pieces.laurWallRuin2,
+  Pieces.laurWallRuin3,
+  Pieces.deflectorShield,
+  Pieces.voidMat,
+  Pieces.voidMarker,
+  Pieces.twoWayPylon,
+  Pieces.threeWayPylon,
+])
+
+const terrainsWithSvgHexFootprints = new Set([
+  HexTerrain.tree,
+  HexTerrain.snowTree,
+  HexTerrain.palm,
+  HexTerrain.brush,
+  HexTerrain.outcrop,
+  HexTerrain.lavaRockOutcrop,
+  HexTerrain.toxicOutcrop,
+  HexTerrain.glacier,
+  HexTerrain.shroudshroom,
+])
+
+const hasSvgHexFootprint = (
+  inventoryID: string,
+  piece: (typeof piecesSoFar)[string],
+) =>
+  !piecesWithoutSvgHexFootprints.has(inventoryID) &&
+  (piece.isHexTerrainPiece ||
+    piecesWithSvgHexFootprints.has(inventoryID) ||
+    terrainsWithSvgHexFootprints.has(piece.terrain as HexTerrain) ||
+    piece.terrain === HexTerrain.glyphPower ||
+    piece.terrain === HexTerrain.glyphTreasure ||
+    piece.terrain === HexTerrain.startZone)
+
 const makeRecipe = (inventoryID: string): FlatTileRecipe | undefined => {
   const piece = piecesSoFar[inventoryID]
   if (!piece) return undefined
@@ -1466,15 +1538,17 @@ const makeRecipe = (inventoryID: string): FlatTileRecipe | undefined => {
     ? (SVG_TREE_JUNGLE_OUTCROP_BORDER_WIDTH / SVG_HEX_RADIUS) *
       HEXGRID_HEX_RADIUS
     : BORDER_WIDTH
-  const source = outlineSources(
-    piece.size,
-    piece.terrain === HexTerrain.wallWalk,
-    inventoryID === Pieces.marvel ||
-      inventoryID === Pieces.marvelBroken ||
-      inventoryID === Pieces.marvelNoUpper ||
-      inventoryID === Pieces.marvelNoUpperBroken,
-    outlineWidth,
-  )
+  const source = hasSvgHexFootprint(inventoryID, piece)
+    ? outlineSources(
+        piece.size,
+        piece.terrain === HexTerrain.wallWalk,
+        inventoryID === Pieces.marvel ||
+          inventoryID === Pieces.marvelBroken ||
+          inventoryID === Pieces.marvelNoUpper ||
+          inventoryID === Pieces.marvelNoUpperBroken,
+        outlineWidth,
+      )
+    : undefined
   const fillGeometry = source
     ? geometryForPoints(source.fill.corners)
     : undefined
