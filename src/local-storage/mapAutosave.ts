@@ -3,6 +3,7 @@ import type { StoreApi } from 'zustand/vanilla'
 import type { AppState } from '../store/store'
 import type { BoardPiece, HexMap, MapFileState } from '../types'
 import { getMapPortraitStorageFallback } from '../utils/mapPortrait'
+import { notifyMustRead } from '../utils/notifyMustRead'
 import { readMapFromLocalStorage } from './get-local-item'
 import { LS_KEYS } from './keys'
 import {
@@ -159,14 +160,14 @@ export function createMapAutosaveWriter(
 
 function notifyMapStorageError({ quota }: MapAutosaveFailure) {
   if (typeof enqueueSnackbar !== 'function') return
-  enqueueSnackbar({
-    message: quota
+  notifyMustRead(
+    enqueueSnackbar,
+    quota
       ? 'Storage is full. Your map could not be saved locally. Download the map to keep a copy.'
       : 'Your map could not be saved locally. Download the map to keep a copy.',
-    variant: 'warning',
-    preventDuplicate: true,
-    key: 'map-storage-error',
-  })
+    'warning',
+    'map-save-error',
+  )
 }
 
 function snapshot(

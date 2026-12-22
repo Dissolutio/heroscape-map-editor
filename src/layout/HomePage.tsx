@@ -43,7 +43,11 @@ import { useApplyHotkeys } from '../controls/useApplyHotkeys'
 import { useHotkeyConfig } from '../controls/useHotkeyConfig'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 
-export default function HomePage() {
+export default function HomePage({
+  setSnackbarRoot,
+}: {
+  setSnackbarRoot: (root: HTMLDivElement | null) => void
+}) {
   const showHotkeyHints = useHotkeyHintVisibility()
   // Keep the persisted personal inventory mirrored into zustand so terrain
   // constraints can use it even before the inventory dialog is opened.
@@ -205,6 +209,7 @@ export default function HomePage() {
           isResizing={isResizing}
           setIsResizing={setIsResizing}
         />
+        <div ref={setSnackbarRoot} className="snackbar-lane" />
         <div className="editor-workspace" data-settings-open={settingsOpen}>
           <div className="editor-main">
             <div className="editor-canvas">

@@ -29,7 +29,7 @@ import { DIALOGS } from './dialogNames'
 export default function LoadMapFromUrlDialog() {
   const fullScreen = useMediaQuery('(max-width:900px)')
   const [, navigate] = useLocation()
-  const { enqueueSnackbar } = useSnackbar()
+  const { enqueueSnackbar, closeSnackbar } = useSnackbar()
   const [pastedUrl, setPastedUrl] = React.useState('')
   const [errorMessage, setErrorMessage] = React.useState('')
 
@@ -79,7 +79,7 @@ export default function LoadMapFromUrlDialog() {
         message: `Loaded map from URL: ${jsonMap.hexMap.name}`,
         variant: 'success',
       })
-      warnAboutLoadedMap(enqueueSnackbar, jsonMap)
+      warnAboutLoadedMap(enqueueSnackbar, jsonMap, closeSnackbar)
       handleClose()
       // biome-ignore lint/suspicious/noExplicitAny: <error could be anything>
     } catch (error: any) {

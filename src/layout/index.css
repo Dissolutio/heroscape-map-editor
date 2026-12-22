@@ -44,8 +44,43 @@ html {
   /* color: var(--white); */
 }
 
-.notistack-SnackbarContainer {
-  margin-top: 50px;
+#root .snackbar-lane .notistack-SnackbarContainer.snackbar-container {
+  position: static;
+  width: min(24rem, calc(100vw - 24px));
+  max-width: 100%;
+  margin: 0;
+  transform: none;
+  pointer-events: none;
+}
+
+.snackbar-lane {
+  position: fixed;
+  z-index: 1090;
+  top: calc(3.5rem + 4px);
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+@media (width >= 600px) {
+  .snackbar-lane {
+    top: calc(4rem + 4px);
+  }
+}
+
+.snackbar-lane:empty {
+  display: none;
+}
+
+#root .snackbar-lane .notistack-SnackbarContainer > * {
+  pointer-events: none !important;
+}
+
+#root .snackbar-lane .notistack-SnackbarContainer > * button,
+#root .snackbar-lane .notistack-SnackbarContainer > * a {
+  pointer-events: auto !important;
 }
 
 @keyframes fade-in {

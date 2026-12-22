@@ -15,9 +15,14 @@ test('loads, grows, and share-round-trips a map with an overhanging piece', asyn
   page,
 }) => {
   await page.goto(mapUrl(hexMap, pieceIds))
-  await expect(page.getByRole('alert')).toContainText(
+  const sizeSummary = page.getByRole('alert').filter({
+    hasText: 'Hexoscape has adjusted your map dimensions to fit all pieces',
+    has: page.getByRole('button', { name: 'Dismiss', exact: true }),
+  })
+  await expect(sizeSummary).toContainText(
     'Hexoscape has adjusted your map dimensions to fit all pieces',
   )
+  await expect(page.getByRole('alert')).toHaveCount(1)
   await waitForAppReady(page)
   let snapshot = await page.evaluate(() => window.__TEST__?.snapshot())
   expect(snapshot?.mapWidth).toBe(7)
@@ -29,6 +34,11 @@ test('loads, grows, and share-round-trips a map with an overhanging piece', asyn
       pieceCoords: { q: 4, r: 2, s: -6 },
     }),
   ])
+
+  await sizeSummary
+    .getByRole('button', { name: 'Dismiss', exact: true })
+    .click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
 
   await page.goto(mapUrl({ ...hexMap, width: 7 }, pieceIds))
   await waitForAppReady(page)
