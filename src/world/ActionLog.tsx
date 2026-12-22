@@ -20,6 +20,7 @@ import {
   type ActionLogEntry,
   type ActionLogKind,
 } from '../store/action-log'
+import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import './ActionLog.css'
 
 const ROW_HEIGHT = 22
@@ -156,12 +157,16 @@ export default function ActionLog() {
   const savedSelections = useBoundStore((state) => state.savedSelections)
   const isDraggingPiece = useBoundStore((state) => state.isDraggingPiece)
   const [isExpanded, setIsExpanded] = useState(false)
+  const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const [scrollTop, setScrollTop] = useState(0)
   const [expiredEntryIDs, setExpiredEntryIDs] = useState<Set<string>>(
     () => new Set(),
   )
   const listRef = useRef<HTMLDivElement>(null)
   const previousLength = useRef(entries.length)
+  const latestEntryID = entries[entries.length - 1]?.id
+  const previousLatestEntryID = useRef(latestEntryID)
+  const [hasNewAction, setHasNewAction] = useState(false)
   const previousShiftLength = useRef(entries.length)
   const [isListSettling, setIsListSettling] = useState(false)
   const expireEntry = useCallback((id: string) => {
@@ -170,6 +175,16 @@ export default function ActionLog() {
       return new Set(expired).add(id)
     })
   }, [])
+
+  useEffect(() => {
+    if (!latestEntryID || latestEntryID === previousLatestEntryID.current) {
+      return
+    }
+    previousLatestEntryID.current = latestEntryID
+    setHasNewAction(true)
+    const timeout = window.setTimeout(() => setHasNewAction(false), 1400)
+    return () => window.clearTimeout(timeout)
+  }, [latestEntryID])
 
   useEffect(() => {
     if (isExpanded && entries.length > previousLength.current) {
@@ -222,13 +237,21 @@ export default function ActionLog() {
       ]
         .filter(Boolean)
         .join(' ')}
-      onMouseEnter={() => setIsExpanded(true)}
-      onFocusCapture={() => setIsExpanded(true)}
+      onMouseEnter={() => {
+        if (!isTouchFirst) setIsExpanded(true)
+      }}
+      onFocusCapture={() => {
+        if (!isTouchFirst) setIsExpanded(true)
+      }}
       onMouseLeave={(event) => {
-        if (!hasFocusWithin(event.currentTarget)) setIsExpanded(false)
+        if (!isTouchFirst && !hasFocusWithin(event.currentTarget)) {
+          setIsExpanded(false)
+        }
       }}
       onBlur={(event) => {
-        if (!hasFocusWithin(event.currentTarget)) setIsExpanded(false)
+        if (!isTouchFirst && !hasFocusWithin(event.currentTarget)) {
+          setIsExpanded(false)
+        }
       }}
     >
       <SavedSelections />
@@ -278,14 +301,25 @@ export default function ActionLog() {
             aria-controls="action-log-entries"
             aria-expanded={isExpanded}
             aria-label={
-              isExpanded ? 'Collapse action log' : 'Expand action log'
+              isTouchFirst
+                ? 'Action log'
+                : isExpanded
+                  ? 'Collapse action log'
+                  : 'Expand action log'
             }
-            className="action-log__toggle"
+            className={[
+              'action-log__toggle',
+              hasNewAction && !isExpanded && 'action-log__toggle--pulse',
+            ]
+              .filter(Boolean)
+              .join(' ')}
             onClick={() => setIsExpanded((expanded) => !expanded)}
-            onFocus={() => setIsExpanded(true)}
+            onFocus={() => {
+              if (!isTouchFirst) setIsExpanded(true)
+            }}
             type="button"
           >
-            <span>Recent actions</span>
+            <span>{isTouchFirst ? 'Action log' : 'Recent actions'}</span>
             {isExpanded ? <MdExpandLess /> : <MdExpandMore />}
           </button>
         </>
