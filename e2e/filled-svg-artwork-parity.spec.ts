@@ -42,21 +42,15 @@ const renderSvgPair = async (
       columns,
     }) => {
       const load = (path: string) => import(/* @vite-ignore */ path)
-      const [
-        shapes,
-        geometry,
-        constants,
-        colors,
-        hexColors,
-        hiveArtwork,
-      ] = await Promise.all([
-        load('/src/svg-map/SvgMapShapes.tsx'),
-        load('/src/pdf-svg-shared/hexPolygonPoints.tsx'),
-        load('/src/utils/constants.ts'),
-        load('/src/world/maphex/hexColors.ts'),
-        load('/src/svg-map/getSvgHexColors.ts'),
-        load('/src/svg-map/svg-hive.ts'),
-      ])
+      const [shapes, geometry, constants, colors, hexColors, hiveArtwork] =
+        await Promise.all([
+          load('/src/svg-map/SvgMapShapes.tsx'),
+          load('/src/pdf-svg-shared/hexPolygonPoints.tsx'),
+          load('/src/utils/constants.ts'),
+          load('/src/world/maphex/hexColors.ts'),
+          load('/src/svg-map/getSvgHexColors.ts'),
+          load('/src/svg-map/svg-hive.ts'),
+        ])
       const { SVG_BORDER_WIDTH, SVG_HEX_RADIUS, OPACITY_SUBLEVEL } = constants
       const SVG_WIDTH = panelWidth * columns
       const SVG_HEIGHT = panelHeight * Math.ceil(pieceIDs.length / columns)
@@ -172,9 +166,9 @@ const renderSvgPair = async (
                     .join(';')
                 : value
             const escaped = `${attributeValue}`
-              .replaceAll('&', '&amp;')
-              .replaceAll('"', '&quot;')
-              .replaceAll('<', '&lt;')
+              .replace(/&/g, '&amp;')
+              .replace(/"/g, '&quot;')
+              .replace(/</g, '&lt;')
             return ` ${attributeName}="${escaped}"`
           })
           .join('')
@@ -201,6 +195,9 @@ const renderSvgPair = async (
       const renderArtwork = (pieceID: string, side: 'before' | 'after') => {
         const terrain = terrainByPiece[pieceID]
         const hex = {
+          // A board-hex-shaped object also needs its encoded piece ID
+          // (altitude~q~r~rotation~inventoryID) for the colour helpers.
+          pieceID: `0~0~0~${rotation}~${pieceID}`,
           inventoryID: pieceID,
           terrain,
           pieceRotation: rotation,
@@ -230,20 +227,19 @@ const renderSvgPair = async (
             [49.96326, 98.30132, 23.901474, 8.3252325, SVG_BORDER_WIDTH / 3.6],
           ]
           markup = `${
-            isSubLevel
-              ? `<polygon points="${points}" fill="white"/>`
-              : ''
+            isSubLevel ? `<polygon points="${points}" fill="white"/>` : ''
           }<polygon points="${points}" fill="${fill}" opacity="${opacity}"/><polygon points="${outlinePoints}" fill="${border}" opacity="${opacity}"/>${
             isSubLevel
               ? `<path d="${blobPath}" fill="white" stroke="white" stroke-width="${SVG_BORDER_WIDTH / 2.4}" transform="${blobTransform}" opacity="${opacity}"/>`
               : ''
           }<path d="${blobPath}" fill="${fill}" stroke="black" stroke-width="${SVG_BORDER_WIDTH / 2.4}" transform="${blobTransform}" opacity="${opacity}"/>${ellipses
             .map(
-              ([cx, cy, rx, ry, strokeWidth]) => `${
-                isSubLevel
-                  ? `<ellipse fill="transparent" stroke="white" stroke-width="${strokeWidth}" opacity="1" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>`
-                  : ''
-              }<ellipse fill="${fill}" stroke="black" stroke-width="${strokeWidth}" opacity="${opacity}" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>`,
+              ([cx, cy, rx, ry, strokeWidth]) =>
+                `${
+                  isSubLevel
+                    ? `<ellipse fill="transparent" stroke="white" stroke-width="${strokeWidth}" opacity="1" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>`
+                    : ''
+                }<ellipse fill="${fill}" stroke="black" stroke-width="${strokeWidth}" opacity="${opacity}" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>`,
             )
             .join('')}`
         } else if (sharedShapeForPiece(pieceID)) {
@@ -322,9 +318,9 @@ const renderSvgPair = async (
         const row = Math.floor(index / columns)
         return `<g transform="translate(${column * CELL_WIDTH + CELL_WIDTH / 2} ${row * CELL_HEIGHT + CELL_HEIGHT / 2})"><g transform="scale(${scale}) translate(${-offset.x} ${-offset.y})">${rotated}</g></g>`
       }
-      document
-        .querySelectorAll('[data-svg-comparison]')
-        .forEach((element) => element.remove())
+      document.querySelectorAll('[data-svg-comparison]').forEach((element) => {
+        element.remove()
+      })
       const before = svgElement(
         'before-artwork',
         pieceIDs.map((pieceID) => renderArtwork(pieceID, 'before')),
@@ -358,16 +354,8 @@ const measurePixelDifference = (
   let artworkPixels = 0
   let changedPixels = 0
   let totalChannelDifference = 0
-  for (
-    let y = row * PANEL_HEIGHT;
-    y < (row + 1) * PANEL_HEIGHT;
-    y += 1
-  ) {
-    for (
-      let x = column * PANEL_WIDTH;
-      x < (column + 1) * PANEL_WIDTH;
-      x += 1
-    ) {
+  for (let y = row * PANEL_HEIGHT; y < (row + 1) * PANEL_HEIGHT; y += 1) {
+    for (let x = column * PANEL_WIDTH; x < (column + 1) * PANEL_WIDTH; x += 1) {
       const offset = (y * before.width + x) * 4
       const beforeIsArtwork =
         before.data[offset] < 248 ||
@@ -409,10 +397,10 @@ test('filled SVG artwork matches the original stroke renderer', async ({
       const before = await page.locator('#before-artwork').screenshot()
       await page
         .locator('#before-artwork')
-        .evaluate((svg) => (svg as SVGElement).style.visibility = 'hidden')
+        .evaluate((svg) => ((svg as SVGElement).style.visibility = 'hidden'))
       await page
         .locator('#after-artwork')
-        .evaluate((svg) => (svg as SVGElement).style.visibility = 'visible')
+        .evaluate((svg) => ((svg as SVGElement).style.visibility = 'visible'))
       const after = await page.locator('#after-artwork').screenshot()
       const beforeImage = PNG.sync.read(before)
       const afterImage = PNG.sync.read(after)
