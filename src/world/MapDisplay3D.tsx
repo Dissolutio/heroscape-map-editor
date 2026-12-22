@@ -3,6 +3,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type React from 'react'
 import { type Group, type Object3DEventMap, Raycaster, Vector2 } from 'three'
 import { worldToCube } from '../data/dragMove.ts'
+import { getInfiniteMapContentBounds } from '../data/infiniteMap.ts'
 import {
   classifyBirdsEyePieces,
   partitionBirdsEyeGeometry,
@@ -208,6 +209,10 @@ export default function MapDisplay3D({
     [dragGhostUIDSet, motionUIDs],
   )
   const hexMap = useBoundStore((s) => s.hexMap)
+  const infiniteContentBounds = useMemo(
+    () => getInfiniteMapContentBounds(hexMap, boardPieces),
+    [hexMap, boardPieces],
+  )
   const boardHexesArr = Object.values(boardHexes).sort(
     (a, b) => a.altitude - b.altitude,
   )
@@ -345,7 +350,11 @@ export default function MapDisplay3D({
           visibilityByUID={visibilityByUID}
         />
       )}
-      <TableSurfaceMesh width={width} length={length} />
+      <TableSurfaceMesh
+        width={width}
+        length={length}
+        contentBounds={infiniteContentBounds}
+      />
       <group ref={mapGroupRef}>
         <PiecePreview />
         <ObjectiveMarkerPlacementPreview />

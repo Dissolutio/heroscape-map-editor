@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { getContentBounds } from './contentBounds'
 import {
   Pieces,
   type BoardHex,
@@ -14,6 +15,7 @@ import { cubeToPixel } from '../utils/hex-utils'
 import {
   DESKTOP_SHADOW_MAP_SIZE,
   getShadowCameraBounds,
+  getShadowCameraBoundsFromContent,
   getShadowMapSize,
   LIGHTING_PRESETS,
   MIDDAY_LIGHTING,
@@ -152,6 +154,39 @@ describe('directional shadow camera bounds', () => {
       }
     },
   )
+
+  it('covers the content and where its shadows land, not the table size', () => {
+    const content = getContentBounds([boardPiece(20, -8)])
+    if (content.empty) throw new Error('Expected piece content bounds')
+    const { min, max } = content.world
+    const [dx, dy, dz] = LIGHTING_PRESETS.morningEast.keyDirection
+    const bounds = getShadowCameraBoundsFromContent(content, [dx, dy, dz])
+    const reach = max.y / dy
+    for (const point of [
+      [min.x, min.y, min.z],
+      [max.x, max.y, max.z],
+      [min.x - dx * reach, 0, min.z - dz * reach],
+      [max.x - dx * reach, 0, max.z - dz * reach],
+    ]) {
+      const along = (axis: readonly number[]) =>
+        point.reduce(
+          (sum, value, i) => sum + (value - bounds.lightPosition[i]) * axis[i],
+          0,
+        )
+      const depth = -along(bounds.towardLight)
+      expect(depth).toBeGreaterThanOrEqual(bounds.near)
+      expect(depth).toBeLessThanOrEqual(bounds.far)
+    }
+    expect(bounds.right - bounds.left).toBeLessThan(12)
+  })
+
+  it('has a finite shadow frustum for an empty map', () => {
+    const bounds = getShadowCameraBoundsFromContent(getContentBounds([]))
+    expect(Number.isFinite(bounds.left)).toBe(true)
+    expect(Number.isFinite(bounds.right)).toBe(true)
+    expect(bounds.right).toBeGreaterThan(bounds.left)
+    expect(bounds.top).toBeGreaterThan(bounds.bottom)
+  })
 
   it('uses a lower shadow resolution on small or low-end devices', () => {
     expect(getShadowMapSize(false)).toBe(DESKTOP_SHADOW_MAP_SIZE)
