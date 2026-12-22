@@ -266,6 +266,55 @@ function TestBridgeInner() {
     }
 
     const bridge: E2ETestBridge = {
+      flatBirdsEyeLayers: () => {
+        const layers: ReturnType<E2ETestBridge['flatBirdsEyeLayers']> = {
+          lower: null,
+          current: null,
+          ghost: null,
+        }
+        get().scene.traverse((object) => {
+          const level: unknown = object.userData.birdsEyeVisibility
+          const pieceUIDs = object.userData.flatTilePieceUIDs
+          if (
+            (level !== 'lower' && level !== 'current' && level !== 'ghost') ||
+            !Array.isArray(pieceUIDs)
+          ) {
+            return
+          }
+          const layer = layers[level] ?? {
+            pieceUIDs: [],
+            pieceStyles: {},
+            chunkCount: 0,
+            materialOpacities: [],
+          }
+          layer.pieceUIDs.push(
+            ...pieceUIDs.filter(
+              (uid): uid is string => typeof uid === 'string',
+            ),
+          )
+          const styles = object.userData.flatTilePieceStyles
+          if (Array.isArray(styles)) {
+            for (const style of styles) {
+              if (
+                typeof style?.uid === 'string' &&
+                typeof style.color === 'string'
+              ) {
+                layer.pieceStyles[style.uid] = style.color
+              }
+            }
+          }
+          layer.chunkCount += 1
+          if (object instanceof Mesh) {
+            for (const material of Array.isArray(object.material)
+              ? object.material
+              : [object.material]) {
+              layer.materialOpacities.push(round4(material.opacity))
+            }
+          }
+          layers[level] = layer
+        })
+        return layers
+      },
       birdsEyeLayers: () => {
         const layers: ReturnType<E2ETestBridge['birdsEyeLayers']> = {
           lower: null,
@@ -568,6 +617,7 @@ function TestBridgeInner() {
           marvelRuinMaterials,
           viewingLevel: s.viewingLevel,
           cameraMode: s.cameraMode,
+          birdsEyeLook: s.birdsEyeLook,
           penMode: s.penMode,
           penPieceID: getPieceIDForPenMode(s.penMode, s.pieceSize),
           selectedPieceIDs: [...s.selectedPieceIDs],

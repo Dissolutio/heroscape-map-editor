@@ -20,7 +20,7 @@ test('Bird’s eye switches cameras, pans, zooms and preserves Free', async ({
   const settings = await openSettingsTab(page, '3D View')
   const camera = settings.getByRole('combobox', { name: 'Camera mode' })
   await camera.click()
-  await page.getByRole('option', { name: "Bird's eye (Models)" }).click()
+  await page.getByRole('option', { name: "Bird's eye" }).click()
   await expect(
     settings.getByText(/places pieces on the viewing level/),
   ).toBeVisible()

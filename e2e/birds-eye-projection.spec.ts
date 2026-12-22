@@ -11,7 +11,7 @@ test('switches the rendered camera while it is locked', async ({ page }) => {
   const settings = await openSettingsTab(page, '3D View')
   const camera = settings.getByRole('combobox', { name: 'Camera mode' })
   await camera.click()
-  await page.getByRole('option', { name: "Bird's eye (Models)" }).click()
+  await page.getByRole('option', { name: "Bird's eye" }).click()
   await expect
     .poll(async () => page.evaluate(() => window.__TEST__?.cameraQuaternion()))
     .not.toEqual(free)
@@ -41,7 +41,7 @@ test('Bird’s eye preserves a perspective Free pose and survives reload', async
   const settings = await openSettingsTab(page, '3D View')
   const camera = settings.getByRole('combobox', { name: 'Camera mode' })
   await camera.click()
-  await page.getByRole('option', { name: "Bird's eye (Models)" }).click()
+  await page.getByRole('option', { name: "Bird's eye" }).click()
   await expect
     .poll(async () => {
       const pose = await page.evaluate(() => window.__TEST__?.cameraPose())
@@ -57,13 +57,13 @@ test('Bird’s eye preserves a perspective Free pose and survives reload', async
     )
     .toEqual(free?.position)
   await camera.click()
-  await page.getByRole('option', { name: "Bird's eye (Models)" }).click()
+  await page.getByRole('option', { name: "Bird's eye" }).click()
   await page.reload()
   await waitForAppReady(page)
   const restored = await openSettingsTab(page, '3D View')
   await expect(
     restored.getByRole('combobox', { name: 'Camera mode' }),
-  ).toContainText("Bird's eye (Models)")
+  ).toContainText("Bird's eye")
   await restored.getByRole('combobox', { name: 'Camera mode' }).click()
   await page.getByRole('option', { name: 'Free camera' }).click()
   await expect

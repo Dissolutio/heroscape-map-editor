@@ -123,6 +123,29 @@ describe('settings persistence', () => {
     ).toEqual({ v: 1, values: { isShowInfiniteGrid: true } })
   })
 
+  it('defaults the Bird’s eye look to Models and persists Flat tiles', () => {
+    expect(SETTINGS_DEFAULTS.birdsEyeLook).toBe('models')
+    expect(
+      serializeSettings({ ...SETTINGS_DEFAULTS, birdsEyeLook: 'flatTiles' }),
+    ).toEqual({ v: 1, values: { birdsEyeLook: 'flatTiles' } })
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({
+        v: 1,
+        values: { birdsEyeLook: 'flatTiles' },
+      }),
+    )
+    expect(loadSettings().birdsEyeLook).toBe('flatTiles')
+
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({ v: 1, values: { birdsEyeLook: 'invalid' } }),
+    )
+    expect(loadSettings().birdsEyeLook).toBe('models')
+    expect(resetSettings()).toBe(true)
+    expect(loadSettings().birdsEyeLook).toBe('models')
+  })
+
   it('migrates older camera settings to Free and validates the saved mode', () => {
     storage.setItem(
       LS_KEYS.settings,

@@ -21,15 +21,18 @@ import HeightRing, { TopOutlineInterlockHex } from './HeightRing'
 import { HexCapHeightTextDisplay } from './HexCapHeightTextDisplay'
 import { hexTerrainColor } from './hexColors'
 import { shouldShowHeightRing } from './heightRing'
+import { BirdsEyeHitTestOnly } from '../birdsEyeAppearance'
 
 export const MapHex3D = ({
   boardHex,
   onPointerUpPaintPiece,
   forceVisible,
+  hitTestOnly,
 }: {
   boardHex: BoardHex
   onPointerUpPaintPiece: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
   forceVisible?: boolean
+  hitTestOnly?: boolean
 }) => {
   const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const isTopOutlinedInterlockHexes = useBoundStore(
@@ -97,7 +100,7 @@ export const MapHex3D = ({
     },
   }
 
-  return (
+  const content = (
     <>
       <HexCapHeightTextDisplay
         boardHex={boardHex}
@@ -197,5 +200,10 @@ export const MapHex3D = ({
         </group>
       )}
     </>
+  )
+  return hitTestOnly ? (
+    <BirdsEyeHitTestOnly>{content}</BirdsEyeHitTestOnly>
+  ) : (
+    content
   )
 }

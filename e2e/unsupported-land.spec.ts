@@ -9,6 +9,7 @@ import {
   waitForAppReady,
   waitForPopupsClosed,
 } from './fixtures'
+import { openSettingsTab } from './settings'
 
 /**
  * Deleting the tile under a stack turns the tile on top amber
@@ -33,41 +34,70 @@ const TOP_AT = { q: 3, r: 2 }
 const snapshot = (page: import('@playwright/test').Page) =>
   page.evaluate(() => window.__TEST__?.snapshot())
 
-test('deleting the tile under a tile flags the top one, and undo clears it', async ({
-  page,
-}) => {
-  await page.goto(mapUrl(hexMap, [BOTTOM_ID]))
+async function setBirdsEyeLook(
+  page: import('@playwright/test').Page,
+  look: 'Models' | 'Flat tiles',
+) {
+  const settings = await openSettingsTab(page, '3D View')
+  await settings.getByRole('combobox', { name: 'Camera mode' }).click()
+  await page.getByRole('option', { name: "Bird's eye" }).click()
+  await settings.getByRole('combobox', { name: "Bird's eye look" }).click()
+  await page.getByRole('option', { name: look }).click()
+  await settings.getByRole('button', { name: 'Close settings' }).click()
   await waitForAppReady(page)
-  const bottom = await findPieceUid(page, { inventoryID: 'g3', q: 2, r: 2 })
+}
 
-  // Place a tile on the tile with the real pen.
-  await setPen(page, 'g', 1)
-  await clickHex(page, { ...TOP_AT, altitude: 1 })
-  await expect.poll(async () => (await snapshot(page))?.pieceCount).toBe(2)
-  const top = await findPieceUid(page, { inventoryID: 'g1', ...TOP_AT })
-  const placed = await page.evaluate(() => window.__TEST__?.listPieces())
-  expect(placed?.find((piece) => piece.uid === top)?.altitude).toBe(1)
-  expect((await snapshot(page))?.unsupportedPieceUIDs).toEqual([])
+for (const look of ['Free camera', 'Flat tiles'] as const) {
+  test(`deleting the tile under a tile flags the top one, and undo clears it (${look})`, async ({
+    page,
+  }) => {
+    await page.goto(mapUrl(hexMap, [BOTTOM_ID]))
+    await waitForAppReady(page)
+    if (look === 'Flat tiles') await setBirdsEyeLook(page, look)
+    const bottom = await findPieceUid(page, { inventoryID: 'g3', q: 2, r: 2 })
 
-  // Select the bottom tile and delete it through the UI.
-  await setPen(page, 'select', 1)
-  await clickPiece(page, bottom)
-  await expect
-    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
-    .toEqual([bottom])
-  await page.getByRole('button', { name: /delete piece/i }).click()
-  await expect.poll(async () => (await snapshot(page))?.pieceCount).toBe(1)
-  await expect
-    .poll(async () => (await snapshot(page))?.unsupportedPieceUIDs)
-    .toEqual([top])
+    if (look === 'Flat tiles') await page.keyboard.press('PageUp')
 
-  // Undo brings the bottom back and clears the flag.
-  await page.keyboard.press('Control+z')
-  await expect.poll(async () => (await snapshot(page))?.pieceCount).toBe(2)
-  await expect
-    .poll(async () => (await snapshot(page))?.unsupportedPieceUIDs)
-    .toEqual([])
-})
+    // Place a tile on the tile with the real pen.
+    await setPen(page, 'g', 1)
+    await clickHex(page, { ...TOP_AT, altitude: 1 })
+    await expect.poll(async () => (await snapshot(page))?.pieceCount).toBe(2)
+    const top = await findPieceUid(page, { inventoryID: 'g1', ...TOP_AT })
+    const placed = await page.evaluate(() => window.__TEST__?.listPieces())
+    expect(placed?.find((piece) => piece.uid === top)?.altitude).toBe(1)
+    expect((await snapshot(page))?.unsupportedPieceUIDs).toEqual([])
+
+    // Select the bottom tile and delete it through the UI.
+    await setPen(page, 'select', 1)
+    await clickPiece(page, bottom)
+    await expect
+      .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+      .toEqual([bottom])
+    await page.getByRole('button', { name: /delete piece/i }).click()
+    await expect.poll(async () => (await snapshot(page))?.pieceCount).toBe(1)
+    await expect
+      .poll(async () => (await snapshot(page))?.unsupportedPieceUIDs)
+      .toEqual([top])
+    if (look === 'Flat tiles') {
+      await expect
+        .poll(() =>
+          page.evaluate(
+            (uid) =>
+              window.__TEST__?.flatBirdsEyeLayers().current?.pieceStyles[uid],
+            top,
+          ),
+        )
+        .toBe('#ffa726')
+    }
+
+    // Undo brings the bottom back and clears the flag.
+    await page.keyboard.press('Control+z')
+    await expect.poll(async () => (await snapshot(page))?.pieceCount).toBe(2)
+    await expect
+      .poll(async () => (await snapshot(page))?.unsupportedPieceUIDs)
+      .toEqual([])
+  })
+}
 
 test('loading a floating tile explains it and selects it from the menu', async ({
   page,

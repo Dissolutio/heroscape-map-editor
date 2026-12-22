@@ -74,7 +74,11 @@ drag cancellation, and long-press actions including cancellation and opening
 the menu only after release.
 `birds-eye-editing.spec.ts` covers exact-level placement, selected-piece
 level commands, fixed-level drag with unchanged store state until release,
-undo/redo, Bird's-eye rotation without a pivot hex and Free smart placement.
+undo/redo, and Bird's-eye rotation without a pivot hex in both Models and Flat
+tiles; Free smart placement remains a separate check.
+`birds-eye-flat-look.spec.ts` checks that Flat tiles geometry is mounted and
+pickable at desktop and phone sizes, the look survives reload, and Free remains
+on the Models renderer.
 `birds-eye-visibility.spec.ts` checks stacked-level fading, onion-skin
 visibility, picking and placement through ghosts at both land renderers.
 
@@ -324,6 +328,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Hidden status text                                                                                                                                                                                                                   | `src/e2e/E2EStatus.tsx`                                                             |
 | Window typings                                                                                                                                                                                                                       | `src/e2e/e2e-globals.d.ts`                                                          |
 | Tests, fixtures                                                                                                                                                                                                                      | `e2e/`                                                                              |
+| Flat tiles Birds-eye batches, visibility, selection, and persisted setting at desktop/phone viewports                                                                                                                                | `e2e/birds-eye-flat-look.spec.ts`                                                   |
 | Flat-tile preview route renders meshes, filters by name and terrain, steps rotations, and has no console/page errors                                                                                                                 | `e2e/flat-preview.spec.ts`                                                          |
 | Snow, ice, road, wall-walk, toxic, toxic-water, and wood flat decorations match their SVG artwork within the raster tolerance                                                                                                        | `e2e/flat-terrain-parity.spec.ts`                                                   |
 | Full catalogue entries match SVG at rotations 0 and 1; reported partials are skipped and the Laur wall-footprint negative control fails                                                                                              | `e2e/flat-catalogue-parity.spec.ts`                                                 |

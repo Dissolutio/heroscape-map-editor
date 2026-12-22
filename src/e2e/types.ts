@@ -101,6 +101,7 @@ export type E2ESnapshot = {
   }>
   viewingLevel: number
   cameraMode: 'free' | 'birdsEye'
+  birdsEyeLook: 'models' | 'flatTiles'
   penMode: string
   penPieceID: string
   selectedPieceIDs: string[]
@@ -169,6 +170,15 @@ export type E2EPieceSummary = {
  */
 export type E2ETestBridge = {
   snapshot: () => E2ESnapshot
+  flatBirdsEyeLayers: () => Record<
+    'lower' | 'current' | 'ghost',
+    {
+      pieceUIDs: string[]
+      pieceStyles: Record<string, string>
+      chunkCount: number
+      materialOpacities: number[]
+    } | null
+  >
   birdsEyeLayers: () => Record<
     'lower' | 'current' | 'ghost',
     {
