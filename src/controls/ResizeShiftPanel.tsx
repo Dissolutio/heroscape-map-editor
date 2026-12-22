@@ -1,6 +1,7 @@
 import { Button, IconButton } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/misc'
 import { SimpleTooltip } from '@/components/ui/tooltip'
+import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { useEffect, useMemo } from 'react'
 import { enqueueSnackbar } from 'notistack'
 import { buildupJsonFileMap } from '../data/buildupMap'
@@ -50,6 +51,8 @@ function MapSizeStepper({
   onAdd: () => void
   onRemove: () => void
 }) {
+  const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
+
   return (
     <>
       <p className="m-0 text-sm">{label}</p>
@@ -89,11 +92,17 @@ function MapSizeStepper({
       <p className="m-0 text-right text-sm [overflow-wrap:anywhere]">
         {measurement}
       </p>
+      {isTouchFirst && removeBlocked && (
+        <p className="col-span-3 m-0 text-muted-foreground text-xs">
+          {removeBlockedTitle}
+        </p>
+      )}
     </>
   )
 }
 
 export const ResizeShiftPanel = () => {
+  const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const hexMap = useBoundStore((s) => s.hexMap)
@@ -328,6 +337,11 @@ export const ResizeShiftPanel = () => {
               </Button>
             </span>
           </SimpleTooltip>
+          {isTouchFirst && trimDisabled && (
+            <p className="m-0 mt-1 text-muted-foreground text-xs">
+              {trimTooltip}
+            </p>
+          )}
         </CardContent>
       </Card>
     </section>

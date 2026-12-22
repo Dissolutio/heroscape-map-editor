@@ -51,6 +51,9 @@ loads, and separation from mobile build controls in portrait and landscape.
 `mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
 the selected-piece toolbox, drag-target support reasons, and condensed
 landscape layout.
+`touch-help.spec.ts` checks touch-only setting and glyph help, popup dismissal,
+settings-row alignment, hotkey hint visibility, and disabled trim reasons on
+phone and desktop viewports.
 `action-log.spec.ts` also checks the phone action-log indicator and tap-to-toggle
 behavior.
 

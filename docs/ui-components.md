@@ -32,6 +32,7 @@ blocks), because icons sit inside text and buttons across the app.
 | Button / icon button | `Button` (variants `default`, `outline`, `ghost`, `plain`, `destructive*`, `warning*`, `info*`), `IconButton` |
 | Dialog | `Dialog`, `DialogContent` (`size`, `fullWidth`, `fullScreen`), `DialogHeader`, `DialogTitle`, `DialogBody` (`dividers`), `DialogFooter` |
 | Tooltip | `SimpleTooltip` (wraps one element), or the `Tooltip*` parts |
+| Touch help | `TouchHelp` adds a touch-only `?` popover beside a setting row |
 | Dropdown | `SelectField` (labelled), or the `Select*` parts |
 | Menu / right-click menu | `Menu`, `MenuTrigger`, `MenuContent` (`anchor`, `anchorAtPoint`), `MenuItem`, `MenuSeparator` |
 | Text input | `TextField` (labelled), `Input`, `Textarea`, `Label` |
@@ -51,6 +52,9 @@ blocks), because icons sit inside text and buttons across the app.
 - Every icon-only button needs an `aria-label`.
 - Don't rely on hover: tooltips don't exist on touch screens. Use a 44 px
   minimum touch target for anything used on phones.
+- Use `TouchHelp` for explanations that otherwise exist only in a hover
+  tooltip. It is hidden on desktop and shares one open popover across all
+  instances; put it beside, never inside, a setting label.
 - Don't add MUI back: `src/__tests__/mui-imports-ratchet.test.ts` fails if any
   file imports `@mui/*`.
 - A component used inside `SimpleTooltip` must forward its ref (React 18).
