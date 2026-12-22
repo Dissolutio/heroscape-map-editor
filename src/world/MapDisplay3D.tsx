@@ -23,6 +23,7 @@ import { OperationPiecePreviews } from './OperationPiecePreviews.tsx'
 import PiecePreview from './PiecePreview.tsx'
 import { TableSurfaceMesh } from './TableSurfaceMesh.tsx'
 import { DragPreview3D } from './drag/DragPreview3D.tsx'
+import { PieceMotionLayer, usePieceMotionUIDs } from './PieceMotionLayer.tsx'
 import { clearLastPointerWorldPoint } from './hoverWorldPoint.ts'
 import { getInstanceBoardHexes } from './instanceBoardHexes.ts'
 import { getLandRendererMode } from './landRendererTier.ts'
@@ -186,6 +187,24 @@ export default function MapDisplay3D({
       ),
     [dragPreview],
   )
+  const dragGhostUIDSet = useMemo(
+    () =>
+      new Set(
+        dragPreview?.members
+          ? dragPreview.members
+              .filter((member) => member.previewBp)
+              .map((member) => member.uid)
+          : dragPreview?.previewBp
+            ? [dragPreview.uid]
+            : [],
+      ),
+    [dragPreview],
+  )
+  const motionUIDs = usePieceMotionUIDs()
+  const hiddenPieceUIDs = useMemo(
+    () => new Set([...dragGhostUIDSet, ...motionUIDs]),
+    [dragGhostUIDSet, motionUIDs],
+  )
   const hexMap = useBoundStore((s) => s.hexMap)
   const contentBounds = useMemo(
     () => getContentBounds(boardPieces, hexMap.objectiveMarkers),
@@ -267,10 +286,22 @@ export default function MapDisplay3D({
     () =>
       new Set(
         isPerHexLand && !isBirdsEye
-          ? getLandHexInstanceIDs(boardHexes, boardPieces, viewingLevel)
+          ? getLandHexInstanceIDs(
+              boardHexes,
+              boardPieces,
+              viewingLevel,
+              hiddenPieceUIDs,
+            )
           : [],
       ),
-    [boardHexes, boardPieces, viewingLevel, isPerHexLand, isBirdsEye],
+    [
+      boardHexes,
+      boardPieces,
+      viewingLevel,
+      isPerHexLand,
+      isBirdsEye,
+      hiddenPieceUIDs,
+    ],
   )
   const instanceBoardHexes = getInstanceBoardHexes(
     boardHexes,
@@ -278,11 +309,17 @@ export default function MapDisplay3D({
     isTakingPicture,
     viewingLevel,
     perHexLandIDs,
+    hiddenPieceUIDs,
   )
   const landSubterrainData =
     isPerHexLand || isBirdsEye
       ? []
-      : getLandSubterrainInstanceData(boardPieces, boardHexes, viewingLevel)
+      : getLandSubterrainInstanceData(
+          boardPieces,
+          boardHexes,
+          viewingLevel,
+          hiddenPieceUIDs,
+        )
 
   const onPointerUpPaintPiece = createMapClickHandler({
     addObjectiveMarker,
@@ -315,6 +352,7 @@ export default function MapDisplay3D({
         <ObjectiveMarkerPlacementPreview />
         <OperationPiecePreviews />
         <DragPreview3D />
+        <PieceMotionLayer />
         <UnsupportedOverlay />
         {WallCellsOverlay && (
           <Suspense fallback={null}>
@@ -347,6 +385,7 @@ export default function MapDisplay3D({
                 boardPieces={boardPieces}
                 viewingLevel={viewingLevel}
                 genericColors={genericColors}
+                hiddenPieceUIDs={hiddenPieceUIDs}
                 onPointerUpPaintPiece={onPointerUpPaintPiece}
               />
             ) : (
@@ -355,8 +394,9 @@ export default function MapDisplay3D({
           </Suspense>
         )}
         {!isBirdsEye &&
-          boardPieces.map((bp) => {
-            return (
+          boardPieces
+            .filter((bp) => !hiddenPieceUIDs.has(bp.uid))
+            .map((bp) => (
               <MapBoardPiece3D
                 key={bp.uid}
                 bp={bp}
@@ -365,18 +405,17 @@ export default function MapDisplay3D({
                 }
                 onPointerUpPaintPiece={onPointerUpPaintPiece}
               />
-            )
-          })}
+            ))}
         {!isBirdsEye &&
-          boardHexesArr.map((bh) => {
-            return (
+          boardHexesArr
+            .filter((bh) => !hiddenPieceUIDs.has(bh.boardPieceUID ?? ''))
+            .map((bh) => (
               <MapHex3D
                 key={bh.id}
                 boardHex={bh}
                 onPointerUpPaintPiece={onPointerUpPaintPiece}
               />
-            )
-          })}
+            ))}
         {visibilityByUID && (
           <BirdsEyeMapGeometry
             boardHexes={boardHexes}
@@ -388,6 +427,7 @@ export default function MapDisplay3D({
             genericColors={genericColors}
             unsupportedUIDSet={unsupportedUIDSet}
             dragUIDSet={dragUIDSet}
+            hiddenPieceUIDs={hiddenPieceUIDs}
             onPointerUpPaintPiece={onPointerUpPaintPiece}
           />
         )}
@@ -406,6 +446,7 @@ function BirdsEyeMapGeometry({
   genericColors,
   unsupportedUIDSet,
   dragUIDSet,
+  hiddenPieceUIDs,
   onPointerUpPaintPiece,
 }: {
   boardHexes: BoardHexes
@@ -417,6 +458,7 @@ function BirdsEyeMapGeometry({
   genericColors: GenericTerrainColorSettings
   unsupportedUIDSet: ReadonlySet<string>
   dragUIDSet: ReadonlySet<string>
+  hiddenPieceUIDs: ReadonlySet<string>
   onPointerUpPaintPiece: React.ComponentProps<
     typeof MapHex3D
   >['onPointerUpPaintPiece']
@@ -434,7 +476,9 @@ function BirdsEyeMapGeometry({
           (a, b) => a.altitude - b.altitude,
         )
         const ids = new Set(
-          isPerHexLand ? getLandHexInstanceIDs(hexes, pieces, Infinity) : [],
+          isPerHexLand
+            ? getLandHexInstanceIDs(hexes, pieces, Infinity, hiddenPieceUIDs)
+            : [],
         )
         const instances = getInstanceBoardHexes(
           hexes,
@@ -442,10 +486,16 @@ function BirdsEyeMapGeometry({
           false,
           Infinity,
           ids,
+          hiddenPieceUIDs,
         )
         const subterrain = isPerHexLand
           ? []
-          : getLandSubterrainInstanceData(pieces, hexes, Infinity)
+          : getLandSubterrainInstanceData(
+              pieces,
+              hexes,
+              Infinity,
+              hiddenPieceUIDs,
+            )
         return (
           <BirdsEyeAppearance
             key={visibility}
@@ -470,31 +520,36 @@ function BirdsEyeMapGeometry({
                   boardPieces={pieces}
                   viewingLevel={Infinity}
                   genericColors={genericColors}
+                  hiddenPieceUIDs={hiddenPieceUIDs}
                   onPointerUpPaintPiece={onPointerUpPaintPiece}
                 />
               ) : (
                 <LandSubterrainInstanced data={subterrain} />
               )}
             </Suspense>
-            {pieces.map((bp) => (
-              <MapBoardPiece3D
-                key={bp.uid}
-                bp={bp}
-                forceVisible
-                isUnsupported={
-                  unsupportedUIDSet.has(bp.uid) && !dragUIDSet.has(bp.uid)
-                }
-                onPointerUpPaintPiece={onPointerUpPaintPiece}
-              />
-            ))}
-            {hexArray.map((bh) => (
-              <MapHex3D
-                key={bh.id}
-                boardHex={bh}
-                forceVisible
-                onPointerUpPaintPiece={onPointerUpPaintPiece}
-              />
-            ))}
+            {pieces
+              .filter((bp) => !hiddenPieceUIDs.has(bp.uid))
+              .map((bp) => (
+                <MapBoardPiece3D
+                  key={bp.uid}
+                  bp={bp}
+                  forceVisible
+                  isUnsupported={
+                    unsupportedUIDSet.has(bp.uid) && !dragUIDSet.has(bp.uid)
+                  }
+                  onPointerUpPaintPiece={onPointerUpPaintPiece}
+                />
+              ))}
+            {hexArray
+              .filter((bh) => !hiddenPieceUIDs.has(bh.boardPieceUID ?? ''))
+              .map((bh) => (
+                <MapHex3D
+                  key={bh.id}
+                  boardHex={bh}
+                  forceVisible
+                  onPointerUpPaintPiece={onPointerUpPaintPiece}
+                />
+              ))}
           </BirdsEyeAppearance>
         )
       })}

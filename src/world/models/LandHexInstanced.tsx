@@ -907,12 +907,14 @@ export default function LandHexInstanced({
   boardPieces,
   viewingLevel,
   genericColors,
+  hiddenPieceUIDs,
   onPointerUpPaintPiece,
 }: {
   boardHexes: BoardHexes
   boardPieces: BoardPiece[]
   viewingLevel: number
   genericColors: GenericTerrainColorSettings
+  hiddenPieceUIDs?: ReadonlySet<string>
   onPointerUpPaintPiece: (
     event: ThreeEvent<PointerEvent>,
     hex: BoardHex,
@@ -957,11 +959,13 @@ export default function LandHexInstanced({
         genericColors,
         textureArrays?.manifest,
         renderTier,
+        hiddenPieceUIDs,
       ),
     [
       boardHexes,
       boardPieces,
       genericColors,
+      hiddenPieceUIDs,
       renderTier,
       textureArrays,
       viewingLevel,

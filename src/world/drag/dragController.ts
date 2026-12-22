@@ -48,6 +48,7 @@ import {
 } from '../../performance/performanceTiming'
 import useBoundStore from '../../store/store'
 import { type BoardHex, type BoardPiece, Pieces } from '../../types'
+import { HEXGRID_HEX_HEIGHT } from '../../utils/constants'
 import { genBoardHexID } from '../../utils/map-utils'
 
 /**
@@ -78,6 +79,8 @@ let cameraControlsRef: React.RefObject<CameraControls> | null = null
 let getR3F: (() => RootState) | null = null
 /** Set by reportDragTargetHex; cleared at the start of each pointermove. */
 let hitThisMove = false
+let dragPointerWorldPoint: { x: number; z: number } | null = null
+let dragPointerLift = 0
 
 /** World.tsx registers the camera controls and the R3F state. */
 export function registerDragContext(
@@ -95,6 +98,8 @@ export function registerDragContext(
 
 /** For window.__TEST__ (read-only). */
 export const getDragState = () => state
+export const getDragPointerWorldPoint = () => dragPointerWorldPoint
+export const getDragPointerLift = () => dragPointerLift
 
 export function setDragRotationHotkeyLabels(labels: {
   previous?: string
@@ -397,6 +402,9 @@ export function pressPieceForDrag(
   lockCamera()
   stopSwallowingClicks()
   dragged = { bp, members, target: null }
+  dragPointerWorldPoint = null
+  dragPointerLift =
+    event.nativeEvent.pointerType === 'touch' ? HEXGRID_HEX_HEIGHT : 0
   targetKey = ''
   rotationSteps = 0
   wheelAccumulator = initialWheelRotationAccumulator
@@ -492,10 +500,15 @@ function setTarget(
   worldPoint?: { x: number; z: number },
 ) {
   if (!dragged) return
+  if (worldPoint) {
+    dragPointerWorldPoint = worldPoint
+    getR3F?.().invalidate()
+  }
   if (!hex) {
     targetKey = ''
     dragged.target = null
     dragged.targetWorldPoint = undefined
+    dragPointerWorldPoint = null
     setPreview(null)
     return
   }
@@ -635,6 +648,8 @@ function cancel(reason: DragCancelReason) {
   // keep listening for the release if it is still to come (Esc, blur), so
   // it can be swallowed; it ends the press as usual
   dragged = null
+  dragPointerWorldPoint = null
+  dragPointerLift = 0
   targetKey = ''
   rotationSteps = 0
   wheelAccumulator = initialWheelRotationAccumulator
@@ -648,6 +663,8 @@ function cancel(reason: DragCancelReason) {
 function end() {
   unlisten()
   dragged = null
+  dragPointerWorldPoint = null
+  dragPointerLift = 0
   targetKey = ''
   rotationSteps = 0
   wheelAccumulator = initialWheelRotationAccumulator
