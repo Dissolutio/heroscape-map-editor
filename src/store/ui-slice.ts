@@ -32,10 +32,12 @@ import { blankPieceInventory } from '../inventory/blankInventory'
 import { DIALOGS } from '../layout/dialogNames'
 import {
   type GraphicsTier,
+  type CameraMode,
   type Theme,
   type LightPosition,
   SETTINGS_DEFAULTS,
   loadSettings,
+  saveCameraModePreference,
   resetGenericTerrainColorSettings,
   resetSettings as resetStoredSettings,
 } from '../local-storage/settings'
@@ -93,6 +95,8 @@ export interface UISlice {
   toggleIsShowStartZones: (s: boolean) => void
   isShowGlyphs: boolean
   toggleIsShowGlyphs: (show: boolean) => void
+  isBirdsEyeOnionSkin: boolean
+  setBirdsEyeOnionSkin: (show: boolean) => void
   isShowObjectiveMarkers: boolean
   toggleIsShowObjectiveMarkers: (show: boolean) => void
   isObjectiveMarkerNumbersFaceCamera: boolean
@@ -202,6 +206,8 @@ export interface UISlice {
   setPictureCaptureOptions: (options: PictureCaptureOptions | null) => void
   isCameraDisabled: boolean
   toggleIsCameraDisabled: (b: boolean) => void
+  cameraMode: CameraMode
+  setCameraMode: (mode: CameraMode) => void
   isOrthoCam: boolean
   toggleIsOrthoCam: (b: boolean) => void
   userPieceInventory: PieceInventory
@@ -276,6 +282,8 @@ export interface UISlice {
     format: 'coversheet' | 'shortHeader' | 'condensedCoversheet',
   ) => void
   // SVG STATE
+  exportPaddingHexes: number
+  setExportPaddingHexes: (padding: number) => void
   is2DOverlayLevelEnabled: boolean
   toggleIs2DOverlayLevelEnabled: (b: boolean) => void
   isShow2DExportLevelLogo: boolean
@@ -380,6 +388,8 @@ const createUISlice: StateCreator<
   setRememberedMapAuthor: (name: string) => set({ rememberedMapAuthor: name }),
   isShowStartZones: true,
   isShowGlyphs: true,
+  isBirdsEyeOnionSkin: false,
+  setBirdsEyeOnionSkin: (show) => set({ isBirdsEyeOnionSkin: show }),
   isShowObjectiveMarkers: true,
   toggleIsObjectiveMarkerNumbersFaceCamera: (show) =>
     set({ isObjectiveMarkerNumbersFaceCamera: show }),
@@ -978,6 +988,18 @@ const createUISlice: StateCreator<
   setPictureCaptureOptions: (options) =>
     set({ pictureCaptureOptions: options }),
   isCameraDisabled: false,
+  setCameraMode: (cameraMode) => {
+    const saved = saveCameraModePreference(cameraMode)
+    if (!saved.ok) {
+      enqueueSnackbar({
+        message: 'Your camera preference could not be saved locally.',
+        variant: 'warning',
+        preventDuplicate: true,
+        key: 'settings-storage-error',
+      })
+    }
+    set({ cameraMode })
+  },
   toggleIsCameraDisabled: (b: boolean) =>
     set(
       produce((s) => {
@@ -1066,6 +1088,11 @@ const createUISlice: StateCreator<
         s.pdfRenderFormat = format
       }),
     ),
+  setExportPaddingHexes: (padding) => {
+    if (Number.isInteger(padding) && padding >= 0 && padding <= 3) {
+      set({ exportPaddingHexes: padding })
+    }
+  },
   toggleIs2DOverlayLevelEnabled: (b: boolean) =>
     set(
       produce((s) => {

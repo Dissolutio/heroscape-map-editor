@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/react'
 import { SnackbarProvider } from 'notistack'
-import { Suspense } from 'react'
+import { Suspense, useState } from 'react'
 import { Redirect, Route, Switch } from 'wouter'
 
 import { TooltipProvider } from './components/ui/tooltip'
@@ -25,6 +25,7 @@ const RootPage = () => {
 }
 
 const App = () => {
+  const [snackbarRoot, setSnackbarRoot] = useState<HTMLDivElement | null>(null)
   const {
     isSmallScreenWidth,
     isSmallScreenLandscapeOrientation,
@@ -47,18 +48,22 @@ const App = () => {
       <EventProvider>
         <TooltipProvider>
           <SnackbarProvider
+            domRoot={snackbarRoot ?? undefined}
+            classes={{ containerRoot: 'snackbar-container' }}
             dense
             style={{
               maxWidth: '100vw',
               fontSize: snackbarFontSize,
             }}
             anchorOrigin={{ horizontal: 'center', vertical: 'top' }}
-            maxSnack={6}
+            maxSnack={3}
             autoHideDuration={3000}
           >
             <Switch>
               <Route path={ROUTES.root} component={RootPage} />
-              <Route path={`${ROUTES.heroscapeHome}`} component={HomePage} />
+              <Route path={`${ROUTES.heroscapeHome}`}>
+                {() => <HomePage setSnackbarRoot={setSnackbarRoot} />}
+              </Route>
               <Route path={ROUTES.flatPreview}>
                 <Suspense fallback={<div>Loading flat-tile preview...</div>}>
                   <FlatPreviewPage />

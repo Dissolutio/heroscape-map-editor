@@ -223,8 +223,10 @@ describe('map autosave state gating', () => {
       expect.objectContaining({
         message:
           'Storage is full. Your map could not be saved locally. Download the map to keep a copy.',
-        key: 'map-storage-error',
         variant: 'warning',
+        persist: true,
+        preventDuplicate: true,
+        key: expect.stringMatching(/^must-read-map-save-error-/),
       }),
     )
 

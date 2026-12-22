@@ -26,6 +26,7 @@ export function CameraPill({
 }) {
   const locked = useBoundStore((s) => s.isCameraDisabled)
   const ortho = useBoundStore((s) => s.isOrthoCam)
+  const isBirdsEye = useBoundStore((s) => s.cameraMode === 'birdsEye')
   const lockCamera = useBoundStore((s) => s.toggleIsCameraDisabled)
   const setOrtho = useBoundStore((s) => s.toggleIsOrthoCam)
   const { hotkeyLookup } = useHotkeyConfig()
@@ -47,7 +48,7 @@ export function CameraPill({
     const { width, length } = getBoardHexesRectangularMapDimensions(
       useBoundStore.getState().boardHexes,
     )
-    zoomToMap(mapGroupRef, cameraControlsRef, width, length)
+    zoomToMap(mapGroupRef, cameraControlsRef, width, length, isBirdsEye)
   }
   const clearHoldTimer = () => {
     if (holdTimer.current !== null) {
@@ -111,12 +112,15 @@ export function CameraPill({
         <IconButton
           aria-label="Reset camera"
           title="Reset camera"
-          onClick={() => cameraControlsRef.current?.reset(true)}
+          onClick={() =>
+            isBirdsEye ? zoom() : cameraControlsRef.current?.reset(true)
+          }
         >
           <MdRestartAlt />
         </IconButton>
         <IconButton
           aria-label={projectionLabel}
+          disabled={isBirdsEye}
           data-active={ortho}
           title={title(projectionLabel, hotkeyLookup.handleToggleIsOrthoCam)}
           onClick={() => setOrtho(!ortho)}
@@ -168,13 +172,16 @@ export function CameraPill({
             tabIndex={dialOpen ? 0 : -1}
             title="Reset camera"
             onClick={() =>
-              runDialAction(() => cameraControlsRef.current?.reset(true))
+              runDialAction(() =>
+                isBirdsEye ? zoom() : cameraControlsRef.current?.reset(true),
+              )
             }
           >
             <MdRestartAlt />
           </IconButton>
           <IconButton
             aria-label={projectionLabel}
+            disabled={isBirdsEye}
             tabIndex={dialOpen ? 0 : -1}
             data-active={ortho}
             title={projectionLabel}

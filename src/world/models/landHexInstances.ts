@@ -670,6 +670,7 @@ export function getLandHexInstanceIDs(
   boardHexes: BoardHexes,
   boardPieces: BoardPiece[],
   viewingLevel: number,
+  hiddenPieceUIDs: ReadonlySet<string> = new Set(),
 ): string[] {
   const piecesByUID = new Map(boardPieces.map((piece) => [piece.uid, piece]))
 
@@ -678,7 +679,7 @@ export function getLandHexInstanceIDs(
       hex,
       piecesByUID.get(hex.boardPieceUID ?? ''),
       viewingLevel,
-    )
+    ) && !hiddenPieceUIDs.has(hex.boardPieceUID ?? '')
       ? [hex.id]
       : []
   })
@@ -691,14 +692,16 @@ export function buildLandHexInstanceData(
   genericColors: GenericTerrainColorSettings,
   manifest?: TerrainTextureManifest,
   tier: GraphicsTier = 'low',
+  hiddenPieceUIDs: ReadonlySet<string> = new Set(),
 ): LandHexInstanceDatum[] {
   const piecesByUID = new Map(boardPieces.map((piece) => [piece.uid, piece]))
-  const renderableHexes = Object.values(boardHexes).filter((hex) =>
-    isLandHexInstanceRenderable(
-      hex,
-      piecesByUID.get(hex.boardPieceUID ?? ''),
-      viewingLevel,
-    ),
+  const renderableHexes = Object.values(boardHexes).filter(
+    (hex) =>
+      isLandHexInstanceRenderable(
+        hex,
+        piecesByUID.get(hex.boardPieceUID ?? ''),
+        viewingLevel,
+      ) && !hiddenPieceUIDs.has(hex.boardPieceUID ?? ''),
   )
   const renderedLandHexIDs = new Set(renderableHexes.map((hex) => hex.id))
 

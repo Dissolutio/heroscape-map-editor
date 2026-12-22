@@ -16,6 +16,7 @@ import { useSnackbar } from 'notistack'
 import 'react-image-crop/dist/ReactCrop.css'
 import { canvasToMapPortrait } from '../utils/mapPortrait'
 import useBoundStore, { saveMapPortraitWithoutUndo } from '../store/store'
+import { notifyMustRead } from '../utils/notifyMustRead'
 import { useMuiMediaQuery } from './useMuiMediaQuery'
 import {
   cropRectToNaturalPixels,
@@ -171,10 +172,12 @@ export default function CropMapPortraitDialog() {
       closeCropDialog()
     } catch (error) {
       console.error('Failed to save map picture crop', error)
-      enqueueSnackbar({
-        message: 'Could not save the map picture. Please try again.',
-        variant: 'error',
-      })
+      notifyMustRead(
+        enqueueSnackbar,
+        'Could not save the map picture. Please try again.',
+        'error',
+        'map-save-error',
+      )
     }
   }
 

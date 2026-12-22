@@ -6,6 +6,17 @@ import { enqueueSnackbar } from 'notistack'
 import type { StateCreator } from 'zustand'
 import { addPiece } from '../data/addPiece'
 import {
+  type PlacementPolicy,
+  evaluatePlacementPlan,
+  isPlacementBlocked,
+  placementBlockedMessages,
+  resolvePlacementPlan,
+} from '../data/placement'
+import {
+  getDisplayedLevelAtPlacement,
+  getPieceDisplayedLevel,
+} from '../data/placementLevels'
+import {
   findIdenticalPiece,
   IDENTICAL_PIECE_MESSAGE,
 } from '../data/duplicatePieces'
@@ -52,6 +63,7 @@ import { HexTerrain, Pieces } from '../types'
 import type {
   AddRemovePieceError,
   BoardPiece,
+  BoardHex,
   CubeCoordinate,
   MapState,
   Piece,
@@ -145,6 +157,8 @@ export interface MapSlice extends MapState {
   movePieces: (args: {
     moves: MovePieceArgs[]
     preserveRotationPivot?: boolean
+    preserveExactLevels?: boolean
+    keepMovedOverlaysAtRequestedLevel?: boolean
   }) => void
   addObjectiveMarker: (marker: NewObjectiveMarker) => string | undefined
   updateObjectiveMarker: (
@@ -180,6 +194,12 @@ type PaintTileArgs = {
   clickedHexCoords: CubeCoordinate
   altitude: number
   rotation: number
+  placementPolicy?: PlacementPolicy
+  placementRequest?: {
+    pointerHex: BoardHex
+    rotation: number
+    worldPoint?: { x: number; z: number }
+  }
   automaticBases?: {
     piece: Piece
     clickedHexCoords: CubeCoordinate
@@ -244,12 +264,68 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
     ),
   paintTile: ({
     piece,
-    clickedHexCoords,
-    altitude,
-    rotation,
-    automaticBases,
+    clickedHexCoords: initialCoords,
+    altitude: initialAltitude,
+    rotation: initialRotation,
+    automaticBases: initialBases,
+    placementPolicy,
+    placementRequest,
   }: PaintTileArgs): AddRemovePieceError => {
     let error: AddRemovePieceError
+    let clickedHexCoords = initialCoords
+    let altitude = initialAltitude
+    let rotation = initialRotation
+    let automaticBases = initialBases
+    if (placementPolicy?.mode === 'exact' && placementRequest) {
+      const state = get()
+      if (
+        state.cameraMode !== 'birdsEye' ||
+        state.viewingLevel !== placementPolicy.displayedLevel
+      ) {
+        return { message: 'The viewing level changed before placement' }
+      }
+      const board = {
+        boardHexes: state.boardHexes,
+        boardPieces: state.boardPieces,
+        setsUsed: state.hexMap.setsUsed,
+      }
+      const plan = resolvePlacementPlan(
+        piece,
+        placementRequest.pointerHex,
+        placementRequest.rotation,
+        board,
+        { policy: placementPolicy, worldPoint: placementRequest.worldPoint },
+      )
+      if (isPlacementBlocked(plan.resolution)) {
+        return {
+          message:
+            placementBlockedMessages[plan.resolution.blocked] ??
+            'This piece cannot be placed on that surface',
+        }
+      }
+      const evaluation = evaluatePlacementPlan(board, plan, {
+        glyphsFollowLand: state.isOverlayPiecesFollowLand,
+      })
+      if (evaluation.status === 'blocked') {
+        return {
+          message:
+            placementBlockedMessages[
+              evaluation.reason as keyof typeof placementBlockedMessages
+            ] ??
+            evaluation.reason ??
+            'This placement is not allowed',
+        }
+      }
+      clickedHexCoords = plan.resolution.coords
+      altitude = plan.resolution.altitude
+      rotation = plan.resolution.rotation
+      automaticBases = plan.automaticBases?.map((base) => ({
+        piece: base.piece,
+        clickedHexCoords: base.coords,
+        altitude: base.altitude,
+        rotation: base.rotation,
+      }))
+    }
     const uid = nanoid(10)
     const automaticBaseUIDs = automaticBases?.map(() => nanoid(10)) ?? []
     get().pushPendingUndoSelectionRestore({
@@ -279,6 +355,25 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           boardHexes = baseResult.newBoardHexes
           boardPieces = baseResult.newBoardPieces
         }
+        if (placementPolicy?.mode === 'exact') {
+          const actualLevel = getDisplayedLevelAtPlacement(
+            piece,
+            clickedHexCoords,
+            rotation,
+            altitude,
+            { boardHexes, boardPieces },
+          )
+          if (
+            state.cameraMode !== 'birdsEye' ||
+            state.viewingLevel !== placementPolicy.displayedLevel ||
+            actualLevel !== placementPolicy.displayedLevel
+          ) {
+            error = {
+              message: 'This piece cannot be placed exactly on that level',
+            }
+            return
+          }
+        }
         const {
           newBoardHexes,
           newBoardPieces,
@@ -300,10 +395,13 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         })
         error = addPieceError
         if (error?.message === IDENTICAL_PIECE_MESSAGE) return
-        draft.viewingLevel = getViewingLevelAfterPlacing(
-          state.viewingLevel,
-          surfaceAltitude,
-        )
+        if (error && placementPolicy?.mode === 'exact') return
+        if (placementPolicy?.mode !== 'exact') {
+          draft.viewingLevel = getViewingLevelAfterPlacing(
+            state.viewingLevel,
+            surfaceAltitude,
+          )
+        }
         draft.boardHexes = newBoardHexes
         let nextBoardPieces = newBoardPieces
         if (draft.isOverlayPiecesFollowLand) {
@@ -312,6 +410,8 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
             boardHexes: newBoardHexes,
             boardPieces: newBoardPieces,
             objectiveMarkers: draft.hexMap.objectiveMarkers,
+            excludePieceUIDs:
+              placementPolicy?.mode === 'exact' ? new Set([uid]) : undefined,
           })
           nextBoardPieces = floating.boardPieces
           if (floating.objectiveMarkers !== draft.hexMap.objectiveMarkers) {
@@ -784,9 +884,13 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
   movePieces: ({
     moves,
     preserveRotationPivot = false,
+    preserveExactLevels = false,
+    keepMovedOverlaysAtRequestedLevel = false,
   }: {
     moves: MovePieceArgs[]
     preserveRotationPivot?: boolean
+    preserveExactLevels?: boolean
+    keepMovedOverlaysAtRequestedLevel?: boolean
   }) => {
     const stateBeforeMove = get()
     const piecesBeforeMove = stateBeforeMove.boardPieces
@@ -898,6 +1002,26 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           draft.isOverlayPiecesFollowLand,
         )
         if (!moved) return
+        if (
+          preserveExactLevels &&
+          effectiveMoves.some((move) => {
+            const before = state.boardPieces.find(
+              (piece) => piece.uid === move.uid,
+            )
+            const after = moved.boardPieces.find(
+              (piece) => piece.uid === move.uid,
+            )
+            const piece = before && piecesSoFar[before.inventoryID]
+            return (
+              !before ||
+              !after ||
+              !piece ||
+              getPieceDisplayedLevel(piece, before, state) !==
+                getPieceDisplayedLevel(piece, after, moved)
+            )
+          })
+        )
+          return
         let nextBoardPieces = moved.boardPieces
         if (draft.isOverlayPiecesFollowLand) {
           const floating = floatOverlaysWithChangedLand({
@@ -905,6 +1029,10 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
             boardHexes: moved.boardHexes,
             boardPieces: moved.boardPieces,
             objectiveMarkers: draft.hexMap.objectiveMarkers,
+            excludePieceUIDs:
+              preserveExactLevels || keepMovedOverlaysAtRequestedLevel
+                ? new Set(effectiveMoves.map((move) => move.uid))
+                : undefined,
           })
           nextBoardPieces = floating.boardPieces
           if (floating.objectiveMarkers !== draft.hexMap.objectiveMarkers) {
@@ -934,10 +1062,12 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         )
         draft.unsupportedPieceUIDs = moved.unsupportedPieceUIDs
         // same as painting: keep a piece moved up into view
-        draft.viewingLevel = getViewingLevelAfterPlacing(
-          state.viewingLevel,
-          moved.highestSurfaceAltitude,
-        )
+        if (state.cameraMode !== 'birdsEye') {
+          draft.viewingLevel = getViewingLevelAfterPlacing(
+            state.viewingLevel,
+            moved.highestSurfaceAltitude,
+          )
+        }
       })
     })
     get().clearPendingUndoSelectionRestore()

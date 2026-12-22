@@ -60,4 +60,18 @@ describe('PointerGestureTracker', () => {
     expect(tracker.didLastReleaseMove(2)).toBe(true)
     expect(tracker.didLastReleaseMove(0)).toBe(false)
   })
+
+  it('suppresses each release in a multi-touch gesture, including a stationary finger', () => {
+    const tracker = new PointerGestureTracker()
+    const first = pointerEvent(0, 10, 20, 1)
+    const second = pointerEvent(0, 30, 20, 2)
+    tracker.pointerDown(first)
+    tracker.pointerDown(second)
+    tracker.pointerUp(first, true)
+    expect(tracker.isMovedReleaseInProgress()).toBe(true)
+    tracker.finishRelease(first)
+    tracker.pointerUp(second, true)
+    expect(tracker.isMovedReleaseInProgress()).toBe(true)
+    expect(tracker.didLastReleaseMove(0)).toBe(true)
+  })
 })

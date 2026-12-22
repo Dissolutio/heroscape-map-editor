@@ -11,7 +11,7 @@ import {
   Stats,
   Text,
 } from '@react-three/drei'
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas, events, useThree } from '@react-three/fiber'
 import { Profiler } from 'react'
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
@@ -64,6 +64,7 @@ import {
   WebGLContextCreationError,
 } from './webglContext'
 import { getDragState } from './drag/dragController'
+import { filterBirdsEyeIntersections } from './birdsEyePicking'
 import {
   didLastPointerGestureMove,
   startPointerGestureTracking,
@@ -75,6 +76,14 @@ const BILLBOARD_WARMUP_MS = 4000
 const WEBGL_FAILURE_SESSION_KEY = 'webgl-context-failure-reported'
 let webglFailureReported = false
 let webglFailureDiagnostics: WebGLDiagnostics | null = null
+
+const createWorldEvents: typeof events = (store) => ({
+  ...events(store),
+  filter: (intersections) =>
+    useBoundStore.getState().cameraMode === 'birdsEye'
+      ? filterBirdsEyeIntersections(intersections)
+      : intersections,
+})
 
 const isTauri = () =>
   typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -321,6 +330,7 @@ const World = ({
   )
   const isDraggingPiece = useBoundStore((s) => s.isDraggingPiece)
   const isOrthoCam = useBoundStore((s) => s.isOrthoCam)
+  const isBirdsEye = useBoundStore((s) => s.cameraMode === 'birdsEye')
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
@@ -363,7 +373,13 @@ const World = ({
     (s) => s.setSelectedObjectiveMarkerUID,
   )
   const closeSelectionMenu = () => setSelectionMenuAnchor(null)
-  useEffect(() => startPointerGestureTracking(), [])
+  useEffect(
+    () =>
+      startPointerGestureTracking(
+        () => useBoundStore.getState().cameraMode === 'birdsEye',
+      ),
+    [],
+  )
   const handleRightClickPiece = (uid: string) => {
     rightClickPieceID.current = uid
   }
@@ -527,7 +543,7 @@ const World = ({
                 priority: 1,
                 connected: undefined,
               })
-            : undefined
+            : createWorldEvents
         }
         onPointerMissed={(event) => {
           if (isResizing || event.button !== 0) {
@@ -547,7 +563,7 @@ const World = ({
           !isTabActive ? 'never' : isFrameloopDemand ? 'demand' : 'always'
         }
         hidden={isHidden}
-        shadows={isLightsAndShadowsRender ? 'percentage' : false}
+        shadows={isLightsAndShadowsRender && !isBirdsEye ? 'percentage' : false}
       >
         {/* <Stars
             radius={100}
@@ -564,7 +580,7 @@ const World = ({
           ref={perspectiveCameraRef}
           position={[10, 10, 10]}
           fov={fov}
-          makeDefault={!isOrthoCam}
+          makeDefault={!isOrthoCam && !isBirdsEye}
         />
         <PerspectiveFovApplier
           cameraControlsRef={cameraControlsRef}
@@ -579,7 +595,7 @@ const World = ({
             far={2000}
           /> */}
         <OrthographicCamera
-          makeDefault={isOrthoCam}
+          makeDefault={isOrthoCam || isBirdsEye}
           position={[100, 1000, 100]}
           zoom={30}
         />

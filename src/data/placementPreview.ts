@@ -1,5 +1,9 @@
 import type { BoardHex, Piece } from '../types'
 import { Pieces } from '../types'
+import { addPiece } from './addPiece'
+import { computeConflictedPieceUIDs } from './rebuildBoardState'
+import { getUnsupportedPieceUIDs } from './unsupportedPieces'
+import { getPieceSupport } from './pieceSupport'
 import { evaluateLaurAddonConflicts } from './laurAddonConflicts'
 import { isLaurAddonSupported } from './laurAddonSupport'
 import { getPortAddon, isPortAddonPieceID } from './portPieces'
@@ -11,6 +15,7 @@ import {
   type PlacementEvaluation,
   type ResolvedPlacement,
   type PlacementResolution,
+  type PlacementPolicy,
   evaluatePlacementPlan,
   resolvePlacementPlan,
 } from './placement'
@@ -30,14 +35,63 @@ export function getPlacementPreviewState(
   board: PlacementBoard,
   worldPoint?: { x: number; z: number },
   glyphsFollowLand = true,
+  policy?: PlacementPolicy,
 ): PlacementPreviewState {
   const plan = resolvePlacementPlan(piece, pointerHex, rotation, board, {
     deferOffMapCheck: true,
     worldPoint,
+    policy,
   })
   const { resolution } = plan
   const evaluation = evaluatePlacementPlan(board, plan, { glyphsFollowLand })
   let unsupported = false
+  if (policy?.mode === 'exact' && !('blocked' in resolution)) {
+    let simulated = board
+    for (const [index, target] of [
+      ...(plan.automaticBases ?? []),
+      resolution,
+    ].entries()) {
+      const placed = addPiece({
+        piece: target.piece,
+        pieceCoords: target.coords,
+        placementAltitude: target.altitude,
+        rotation: target.rotation,
+        boardHexes: simulated.boardHexes,
+        boardPieces: simulated.boardPieces,
+        uid: `exact-preview-${index}`,
+        isVsTile: false,
+        permissive: true,
+        allowUnsupportedGlyph: false,
+        allowDuplicate: false,
+        glyphsFollowLand,
+      })
+      simulated = {
+        ...simulated,
+        boardHexes: placed.newBoardHexes,
+        boardPieces: placed.newBoardPieces,
+      }
+    }
+    const uid = `exact-preview-${plan.automaticBases?.length ?? 0}`
+    const placed = simulated.boardPieces.find((bp) => bp.uid === uid)
+    unsupported =
+      getUnsupportedPieceUIDs(simulated).includes(uid) ||
+      Boolean(
+        piece.isObstaclePiece &&
+          placed &&
+          !getPieceSupport(simulated, placed).supported,
+      )
+    if (
+      unsupported &&
+      evaluation.status === 'conflict' &&
+      evaluation.reason?.includes('support') &&
+      !computeConflictedPieceUIDs(
+        simulated.boardPieces,
+        glyphsFollowLand,
+      ).includes(uid)
+    ) {
+      evaluation.status = 'ok'
+    }
+  }
   if (isPortAddonPieceID(piece.id) && !('blocked' in resolution)) {
     const previewPiece = {
       uid: 'placement-preview-laur-addon',

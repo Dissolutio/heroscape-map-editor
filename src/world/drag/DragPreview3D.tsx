@@ -1,3 +1,6 @@
+import { useFrame } from '@react-three/fiber'
+import { useRef, type ReactNode } from 'react'
+import type { Group } from 'three'
 import type { DragPreviewMember } from '../../data/dragMove'
 import { piecesSoFar } from '../../data/pieces'
 import { isPortAddonPieceID } from '../../data/portPieces'
@@ -5,7 +8,8 @@ import useBoundStore from '../../store/store'
 import type { BoardPiece } from '../../types'
 import { HexTerrain } from '../../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../../utils/board-utils'
-import { genBoardHexID } from '../../utils/map-utils'
+import { genBoardHexID, getBoardHex3DCoords } from '../../utils/map-utils'
+import { getDragPointerLift, getDragPointerWorldPoint } from './dragController'
 import { LandPieceGhost } from '../LandPieceGhost'
 import { getLandPieceGhostSupport } from '../landPieceGhostSupport'
 import { LaurAddonPreview } from '../LaurAddonPreview'
@@ -59,18 +63,22 @@ export function DragPreview3D() {
             rotation,
           })
           return (
-            <LandPieceGhost
-              piece={piece}
-              supportHex={{
-                ...pieceCoords,
-                altitude,
-                terrain: support?.terrain ?? HexTerrain.empty,
-              }}
-              underHexes={ghostSupport.underHexes}
-              isShipDeckUnder={ghostSupport.isShipDeckUnder}
-              rotation={rotation}
-              isRaycastable={false}
-            />
+            <PointerFollower pointerHex={member.pointerHex}>
+              <LandPieceGhost
+                piece={piece}
+                supportHex={{
+                  ...pieceCoords,
+                  altitude,
+                  terrain: support?.terrain ?? HexTerrain.empty,
+                }}
+                underHexes={member.previewUnderHexes ?? ghostSupport.underHexes}
+                isShipDeckUnder={
+                  member.previewIsShipDeckUnder ?? ghostSupport.isShipDeckUnder
+                }
+                rotation={rotation}
+                isRaycastable={false}
+              />
+            </PointerFollower>
           )
         }
         return (
@@ -91,29 +99,54 @@ export function DragPreview3D() {
               piece &&
               isPortAddonPieceID(piece.id) &&
               member.previewBp && (
-                <LaurAddonPreview
-                  piece={piece}
-                  coords={member.previewBp.pieceCoords}
-                  altitude={member.previewBp.altitude}
-                  rotation={member.previewBp.rotation}
-                  unsupported={member.unsupported && member.status === 'ok'}
-                  isRaycastable={false}
-                />
+                <PointerFollower pointerHex={member.pointerHex}>
+                  <LaurAddonPreview
+                    piece={piece}
+                    coords={member.previewBp.pieceCoords}
+                    altitude={member.previewBp.altitude}
+                    rotation={member.previewBp.rotation}
+                    unsupported={member.unsupported && member.status === 'ok'}
+                    isRaycastable={false}
+                  />
+                </PointerFollower>
               )}
             {showGhost &&
               !isLand &&
               !(piece && isPortAddonPieceID(piece.id)) &&
               originalBp &&
               member.previewBp && (
-                <OperationPiecePreviewItem
-                  originalBp={originalBp}
-                  previewBp={member.previewBp}
-                  isRaycastable={false}
-                />
+                <PointerFollower pointerHex={member.pointerHex}>
+                  <OperationPiecePreviewItem
+                    originalBp={originalBp}
+                    previewBp={member.previewBp}
+                    isRaycastable={false}
+                  />
+                </PointerFollower>
               )}
           </group>
         )
       })}
     </>
   )
+}
+
+function PointerFollower({
+  pointerHex,
+  children,
+}: {
+  pointerHex: DragPreviewMember['pointerHex']
+  children: ReactNode
+}) {
+  const ref = useRef<Group>(null)
+  useFrame(() => {
+    const pointer = getDragPointerWorldPoint()
+    if (!pointer || !ref.current) return
+    const center = getBoardHex3DCoords(pointerHex)
+    ref.current.position.set(
+      pointer.x - center.x,
+      getDragPointerLift(),
+      pointer.z - center.z,
+    )
+  })
+  return <group ref={ref}>{children}</group>
 }

@@ -11,8 +11,13 @@ import {
   getOverlayLevel,
 } from '../utils/map-utils'
 import { useHotkeyConfig } from './useHotkeyConfig'
+import type { useApplyHotkeys } from './useApplyHotkeys'
 
-export default function ViewingLevelInput() {
+export default function ViewingLevelInput({
+  actions,
+}: {
+  actions: ReturnType<typeof useApplyHotkeys>
+}) {
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const toggleViewingLevel = useBoundStore((s) => s.toggleViewingLevel)
   const boardPieces = useBoundStore((s) => s.boardPieces)
@@ -20,6 +25,9 @@ export default function ViewingLevelInput() {
   const objectiveMarkers = useBoundStore((s) => s.hexMap.objectiveMarkers)
   const is2DOpen = useBoundStore((s) => s.is2DOpen)
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
+  const isBirdsEye = useBoundStore(
+    (s) => s.cameraMode === 'birdsEye' && !s.is2DOpen && !s.isPdfOpen,
+  )
   const isShowPieceKey = useBoundStore((s) => s.isShowPdfPieceLegend)
   const is2DOverlayLevelEnabled = useBoundStore(
     (s) => s.is2DOverlayLevelEnabled,
@@ -33,21 +41,33 @@ export default function ViewingLevelInput() {
   const canViewLegend =
     is2DOpen && !isPdfOpen && isShowPieceKey && boardPieces.length > 0
   const legendLevel = overlayLevel + overlayPageCount
-  const allowedMaxLevel = canViewLegend
-    ? legendLevel
-    : is2DOverlayLevelEnabled && is2DOpen && !isPdfOpen
-      ? legendLevel - 1
-      : maxLevel
+  const allowedMaxLevel = isBirdsEye
+    ? actions.birdsEyeMaxViewingLevel
+    : canViewLegend
+      ? legendLevel
+      : is2DOverlayLevelEnabled && is2DOpen && !isPdfOpen
+        ? legendLevel - 1
+        : maxLevel
   const cycleableLevels = getCycleableLevels(
     boardPieces,
     boardHexes,
     canViewLegend,
     overlayPageCount,
-  ).filter((level) => level <= allowedMaxLevel)
+  )
+    .filter((level) => level <= allowedMaxLevel)
+    .concat(
+      isBirdsEye && viewingLevel > maxLevel ? [viewingLevel] : [],
+      isBirdsEye ? [allowedMaxLevel] : [],
+    )
+    .filter((level, index, levels) => levels.indexOf(level) === index)
+    .sort((a, b) => a - b)
   const currentLevelIndex = cycleableLevels.indexOf(viewingLevel)
-  const canStepDown = currentLevelIndex > 0
-  const canStepUp =
-    currentLevelIndex >= 0 && currentLevelIndex < cycleableLevels.length - 1
+  const canStepDown = isBirdsEye
+    ? actions.canDecrementViewingLevel
+    : currentLevelIndex > 0
+  const canStepUp = isBirdsEye
+    ? actions.canIncrementViewingLevel
+    : currentLevelIndex >= 0 && currentLevelIndex < cycleableLevels.length - 1
   const isLegendLevel = canViewLegend && viewingLevel === legendLevel
   const { hotkeyLookup } = useHotkeyConfig()
   const showHotkeyHints = useHotkeyHintVisibility()
@@ -58,8 +78,8 @@ export default function ViewingLevelInput() {
     }
   }, [viewingLevel, allowedMaxLevel, toggleViewingLevel])
   const stepLevel = (direction: -1 | 1) => {
-    const nextLevel = cycleableLevels[currentLevelIndex + direction]
-    if (nextLevel !== undefined) toggleViewingLevel(nextLevel)
+    if (direction === 1) actions.incrementViewingLevel()
+    else actions.decrementViewingLevel()
   }
 
   return (

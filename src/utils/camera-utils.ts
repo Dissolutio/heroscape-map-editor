@@ -1,7 +1,7 @@
 import type { CameraControls } from '@react-three/drei'
 import type { RefObject } from 'react'
 import { Box3, Vector3 } from 'three'
-import type { Group, InstancedMesh, Object3DEventMap } from 'three'
+import type { Group, InstancedMesh, Object3D, Object3DEventMap } from 'three'
 import { getLaurAddonFootprint } from '../data/laurAddonFootprints'
 import type { BoardHexes, BoardPieces } from '../types'
 import { HEXGRID_HEX_RADIUS } from './constants'
@@ -31,22 +31,36 @@ export const getMapBoundsSize = (group: Group<Object3DEventMap>) => {
   return box.isEmpty() ? null : box.getSize(new Vector3())
 }
 
+const fitCameraToBox = (
+  controls: CameraControls | null,
+  box: Box3 | Object3D,
+  isBirdsEye: boolean,
+) => {
+  if (!controls) return
+  const immediate = isBirdsEye && controls.enabled === false
+  controls.fitToBox(box, !immediate)
+  if (immediate) controls.update(0)
+}
+
 export const zoomToMap = (
   mapGroupRef: RefObject<Group<Object3DEventMap>>,
   cameraControlsRef: RefObject<CameraControls>,
   width: number,
   length: number,
+  isBirdsEye = false,
 ) => {
   if (mapGroupRef.current) {
     refreshInstancedBounds(mapGroupRef.current)
-    cameraControlsRef.current?.setPosition?.(
-      width,
-      width + length,
-      length,
-      true,
-    )
-    cameraControlsRef.current?.rotateTo?.(0, 0, true)
-    cameraControlsRef.current?.fitToBox?.(mapGroupRef.current, true)
+    if (!isBirdsEye) {
+      cameraControlsRef.current?.setPosition?.(
+        width,
+        width + length,
+        length,
+        true,
+      )
+      cameraControlsRef.current?.rotateTo?.(0, 0, true)
+    }
+    fitCameraToBox(cameraControlsRef.current, mapGroupRef.current, isBirdsEye)
   }
 }
 
@@ -56,6 +70,7 @@ interface ZoomToPieceArgs {
   targetUID: string
   mapWidth: number
   mapLength: number
+  isBirdsEye?: boolean
 }
 
 interface ZoomToPiecesArgs {
@@ -65,6 +80,7 @@ interface ZoomToPiecesArgs {
   targetUIDs: string[]
   mapWidth: number
   mapLength: number
+  isBirdsEye?: boolean
 }
 
 /**
@@ -77,6 +93,7 @@ export const zoomToPiece = ({
   targetUID,
   mapWidth,
   mapLength,
+  isBirdsEye = false,
 }: ZoomToPieceArgs) => {
   const pieceHexes = Object.values(boardHexes).filter(
     (hex) => hex.boardPieceUID === targetUID,
@@ -94,14 +111,16 @@ export const zoomToPiece = ({
   // Give a little breathing room around the piece so the camera doesn't clip it.
   box.expandByScalar(HEXGRID_HEX_RADIUS * 5)
 
-  cameraControlsRef.current?.setPosition?.(
-    mapWidth,
-    mapWidth + mapLength,
-    mapLength,
-    true,
-  )
-  cameraControlsRef.current?.rotateTo?.(0, 0, true)
-  cameraControlsRef.current?.fitToBox?.(box, true)
+  if (!isBirdsEye) {
+    cameraControlsRef.current?.setPosition?.(
+      mapWidth,
+      mapWidth + mapLength,
+      mapLength,
+      true,
+    )
+    cameraControlsRef.current?.rotateTo?.(0, 0, true)
+  }
+  fitCameraToBox(cameraControlsRef.current, box, isBirdsEye)
 }
 
 /**
@@ -114,6 +133,7 @@ export const zoomToPieces = ({
   targetUIDs,
   mapWidth,
   mapLength,
+  isBirdsEye = false,
 }: ZoomToPiecesArgs) => {
   const targetUIDSet = new Set(targetUIDs)
   const pieceHexes = Object.values(boardHexes).filter(
@@ -153,12 +173,14 @@ export const zoomToPieces = ({
 
   box.expandByScalar(HEXGRID_HEX_RADIUS * 5)
 
-  cameraControlsRef.current?.setPosition?.(
-    mapWidth,
-    mapWidth + mapLength,
-    mapLength,
-    true,
-  )
-  cameraControlsRef.current?.rotateTo?.(0, 0, true)
-  cameraControlsRef.current?.fitToBox?.(box, true)
+  if (!isBirdsEye) {
+    cameraControlsRef.current?.setPosition?.(
+      mapWidth,
+      mapWidth + mapLength,
+      mapLength,
+      true,
+    )
+    cameraControlsRef.current?.rotateTo?.(0, 0, true)
+  }
+  fitCameraToBox(cameraControlsRef.current, box, isBirdsEye)
 }

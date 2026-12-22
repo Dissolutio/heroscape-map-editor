@@ -168,6 +168,14 @@ export type E2EPieceSummary = {
  */
 export type E2ETestBridge = {
   snapshot: () => E2ESnapshot
+  birdsEyeLayers: () => Record<
+    'lower' | 'current' | 'ghost',
+    {
+      pieceUIDs: string[]
+      materialOpacities: number[]
+      instanceCount: number
+    } | null
+  >
   /** Whether the requested tier's texture load and renderer switch are done. */
   isGraphicsTierReady: (tier: 'low' | 'medium' | 'high') => boolean
   listPieces: () => E2EPieceSummary[]
@@ -241,6 +249,7 @@ export type E2ETestBridge = {
   ) => Promise<void>
   /** Where the camera is and looks (rounded), to check it did not move. */
   cameraPose: () => E2ECameraPose | null
+  shadowMapEnabled: () => boolean
   /** Set pen controls for test setup only. */
   setPen: (
     penMode: string,

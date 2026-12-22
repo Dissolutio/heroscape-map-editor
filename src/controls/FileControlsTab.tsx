@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { Collapse } from '@/components/ui/misc'
 import { useClickAway } from '../hooks/useClickAway'
-import { type SnackbarAction, type SnackbarKey, useSnackbar } from 'notistack'
+import { useSnackbar } from 'notistack'
 import React from 'react'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { lazyWithRetry } from '../utils/lazyWithRetry'
@@ -15,6 +15,8 @@ import {
 import { getObjectiveMarkerExportWarning } from '../data/objectiveMarkerExportWarning'
 import { piecesSoFar } from '../data/pieces'
 import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
+import { getExportViewport } from '../pdf-svg-shared/exportViewport'
+import { withoutUndrawnExportPieces } from '../pdf-svg-shared/undrawnExportPieces'
 import DownloadMapFileButtons from '../layout/DownloadMapFileButtons'
 import { LoadMapButtons } from '../layout/LoadMapButtons'
 import { DIALOGS } from '../layout/dialogNames'
@@ -31,6 +33,7 @@ import {
   zipSvgExportPages,
 } from '../svg-map/renderSvgExport'
 import { getCycleableLevels, getOverlayLevel } from '../utils/map-utils'
+import { notifyMustRead } from '../utils/notifyMustRead'
 import { ControlTabsListItemButton } from './ControlTabsListItemButton'
 
 const PdfDownload = lazyWithRetry(() =>
@@ -50,6 +53,7 @@ export const FileControlsTab = ({
   const hexMap = useBoundStore((s) => s.hexMap)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const boardHexes = useBoundStore((s) => s.boardHexes)
+  const exportPaddingHexes = useBoundStore((s) => s.exportPaddingHexes)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const isShow2DExportLevelLogo = useBoundStore(
     (s) => s.isShow2DExportLevelLogo,
@@ -64,7 +68,28 @@ export const FileControlsTab = ({
   const openCropMapPortraitDialog = useBoundStore(
     (state) => state.openCropMapPortraitDialog,
   )
-  const { enqueueSnackbar, closeSnackbar } = useSnackbar()
+  const { enqueueSnackbar } = useSnackbar()
+  const checkExportExtent = () => {
+    const { boardPieces: exportPieces } = withoutUndrawnExportPieces(
+      boardHexes,
+      boardPieces,
+    )
+    const viewport = getExportViewport(
+      exportPieces,
+      hexMap.objectiveMarkers ?? [],
+      exportPaddingHexes,
+    )
+    if ('error' in viewport) {
+      notifyMustRead(
+        enqueueSnackbar,
+        viewport.error ?? 'This map is too large to export.',
+        'error',
+        'export-extent',
+      )
+      return false
+    }
+    return true
+  }
   const warnAboutMarkerOverlaps = (format: 'PDF' | 'SVG') => {
     const warning = getObjectiveMarkerExportWarning(
       hexMap.objectiveMarkers ?? [],
@@ -95,6 +120,7 @@ export const FileControlsTab = ({
     setIsDownloadOpen(!isDownloadOpen)
   }
   const handleDownloadCurrent2DSvg = async () => {
+    if (!checkExportExtent()) return
     const svgElement = document.getElementById('2d-svg-view')
     // we place the overlay level as one whole level above the last piece
     const overlayPageIndex = viewingLevel - overlayLevel
@@ -188,6 +214,7 @@ export const FileControlsTab = ({
     return pages
   }
   const handleDownloadLegend = async () => {
+    if (!checkExportExtent()) return
     if (!hexMap || !boardPieces.length) return
     setIsExportingSvg(true)
     try {
@@ -195,15 +222,18 @@ export const FileControlsTab = ({
       downloadSvgString(`${mapFolderName}-legend.svg`, svgContent)
     } catch (err) {
       console.error('Failed to download SVG legend', err)
-      enqueueSnackbar({
-        message: 'Failed to download SVG legend',
-        variant: 'error',
-      })
+      notifyMustRead(
+        enqueueSnackbar,
+        'Failed to download SVG legend',
+        'error',
+        'map-export-error',
+      )
     } finally {
       setIsExportingSvg(false)
     }
   }
   const handleDownloadWholeMapZip = async () => {
+    if (!checkExportExtent()) return
     if (!hexMap) return
     setIsExportingSvg(true)
     try {
@@ -221,15 +251,18 @@ export const FileControlsTab = ({
       warnAboutMarkerOverlaps('SVG')
     } catch (err) {
       console.error('Failed to download whole map SVG ZIP', err)
-      enqueueSnackbar({
-        message: 'Failed to download whole map SVG ZIP',
-        variant: 'error',
-      })
+      notifyMustRead(
+        enqueueSnackbar,
+        'Failed to download whole map SVG ZIP',
+        'error',
+        'map-export-error',
+      )
     } finally {
       setIsExportingSvg(false)
     }
   }
   const handleDownloadWholeMapSvg = async () => {
+    if (!checkExportExtent()) return
     if (!hexMap) return
     setIsExportingSvg(true)
     try {
@@ -239,10 +272,12 @@ export const FileControlsTab = ({
       warnAboutMarkerOverlaps('SVG')
     } catch (err) {
       console.error('Failed to download whole map SVG', err)
-      enqueueSnackbar({
-        message: 'Failed to download whole map SVG',
-        variant: 'error',
-      })
+      notifyMustRead(
+        enqueueSnackbar,
+        'Failed to download whole map SVG',
+        'error',
+        'map-export-error',
+      )
     } finally {
       setIsExportingSvg(false)
     }
@@ -264,10 +299,12 @@ export const FileControlsTab = ({
       link.click()
     } catch (error) {
       console.error('Failed to download map portrait as PNG', error)
-      enqueueSnackbar({
-        message: 'Could not download the map portrait as PNG.',
-        variant: 'error',
-      })
+      notifyMustRead(
+        enqueueSnackbar,
+        'Could not download the map portrait as PNG.',
+        'error',
+        'map-export-error',
+      )
     }
   }
   const handleDownloadJpg = async () => {
@@ -289,10 +326,12 @@ export const FileControlsTab = ({
       link.click()
     } catch (error) {
       console.error('Failed to download map portrait as JPG', error)
-      enqueueSnackbar({
-        message: 'Could not download the map portrait as JPG.',
-        variant: 'error',
-      })
+      notifyMustRead(
+        enqueueSnackbar,
+        'Could not download the map portrait as JPG.',
+        'error',
+        'map-export-error',
+      )
     }
   }
   // const handleClickUploadPersonalInventoryTsv = (e: React.MouseEvent<HTMLElement> | undefined) => {
@@ -310,11 +349,12 @@ export const FileControlsTab = ({
       view: viewMode,
     })
     if ('error' in result) {
-      enqueueSnackbar({
-        message:
-          'Map is too large to be stored in a URL. You can try downloading your map as a file and sharing the file.',
-        variant: 'error',
-      })
+      notifyMustRead(
+        enqueueSnackbar,
+        'Map is too large to be stored in a URL. You can try downloading your map as a file and sharing the file.',
+        'error',
+        'map-export-error',
+      )
       return null
     }
     return result
@@ -340,40 +380,24 @@ export const FileControlsTab = ({
         : labels.length === 2
           ? `${labels[0]} and ${labels[1]}`
           : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`
-    const action: SnackbarAction = (snackbarId: SnackbarKey) => (
-      <Button variant="plain" onClick={() => closeSnackbar(snackbarId)}>
-        Dismiss
-      </Button>
-    )
-    enqueueSnackbar({
-      message: [
+    notifyMustRead(
+      enqueueSnackbar,
+      [
         `Your map was too big for a link, so this link leaves out ${omitted}.`,
         'Download the map file to share everything.',
       ].join(' '),
-      variant: 'warning',
-      persist: true,
-      action,
-    })
+      'warning',
+      'map-share-omitted-content',
+    )
   }
   const handleShareError = (err: unknown) => {
     console.log('Attempted clipboard write, failed:', err)
-    const action: SnackbarAction = (snackbarId: SnackbarKey) => (
-      <>
-        <Button
-          variant="plain"
-          onClick={() => {
-            closeSnackbar(snackbarId)
-          }}
-        >
-          Dismiss
-        </Button>
-      </>
+    notifyMustRead(
+      enqueueSnackbar,
+      'Failed to copy to clipboard',
+      'error',
+      'map-export-error',
     )
-    enqueueSnackbar({
-      message: 'Failed to copy to clipboard',
-      variant: 'error',
-      action: action,
-    })
   }
   const onClickCopy = async () => {
     const share = buildShareUrl()

@@ -20,7 +20,10 @@ import {
   HEXGRID_HEX_HEIGHT,
 } from '../utils/constants'
 import { genBoardHexID, getSurfaceAltitudeByPieceUID } from '../utils/map-utils'
-import { warnAboutLoadedMap } from '../utils/warnAboutLoadedMap'
+import {
+  warnAboutLoadedMap,
+  warnIfTallFluidStack,
+} from '../utils/warnAboutLoadedMap'
 import {
   getUnsupportedMarkerHexes,
   markerWorldPoint,
@@ -175,7 +178,7 @@ describe('unsupported presentation', () => {
     )
   })
 
-  it('warns once on load only when there are unsupported pieces, not on edits', () => {
+  it('shows an informational notice for unsupported pieces, not on edits', () => {
     const floating = buildupJsonFileMap([piece('floating', 'g1', 1)], hexMap)
     const clean = buildupJsonFileMap([piece('ground', 'g1', 0)], hexMap)
     const notify = vi.fn()
@@ -184,10 +187,13 @@ describe('unsupported presentation', () => {
     warnAboutLoadedMap(notify, floating)
     expect(notify).toHaveBeenCalledTimes(1)
     expect(notify).toHaveBeenCalledWith(
+      "1 piece isn't held up. It's marked in amber.",
       expect.objectContaining({
-        message: "1 piece isn't held up. It's marked in amber.",
+        variant: 'info',
+        autoHideDuration: 10000,
       }),
     )
+    expect(notify.mock.calls[0][1]).not.toHaveProperty('persist')
     useBoundStore.getState().loadMap(clean, { holdAutosave: true })
     vi.mocked(enqueueSnackbar).mockClear()
     useBoundStore.getState().movePiece({
@@ -196,6 +202,41 @@ describe('unsupported presentation', () => {
       newAltitude: 1,
     })
     expect(enqueueSnackbar).not.toHaveBeenCalled()
+  })
+
+  it('keeps tall-fluid-stack notices transient', () => {
+    const notify = vi.fn()
+
+    warnIfTallFluidStack(notify, 20)
+
+    expect(notify).toHaveBeenCalledWith(
+      expect.stringContaining('Fluid stacks are modeled at half height'),
+      { variant: 'warning', autoHideDuration: 10000 },
+    )
+  })
+
+  it('combines changed content and unsupported pieces into one must-read snackbar', () => {
+    const loaded = buildupJsonFileMap([piece('floating', 'g1', 1)], hexMap, [
+      { inventoryID: 'future-terrain', reason: 'unknown' },
+    ])
+    const notify = vi.fn()
+
+    warnAboutLoadedMap(notify, loaded)
+
+    expect(notify).toHaveBeenCalledTimes(1)
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining(
+          'Skipped 1 unknown piece (future-terrain)',
+        ),
+        variant: 'warning',
+        persist: true,
+        preventDuplicate: true,
+      }),
+    )
+    expect(notify.mock.calls[0][0].message).toContain(
+      "1 piece isn't held up. It's marked in amber.",
+    )
   })
 
   it('simulates support for dragged land and pieces left behind', () => {

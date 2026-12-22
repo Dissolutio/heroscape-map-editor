@@ -18,6 +18,7 @@ import {
   pickSettings,
   resetSettings,
   resetGenericTerrainColorSettings,
+  saveCameraModePreference,
   serializeSettings,
   SETTINGS_DEFAULTS,
   SETTINGS_KEYS,
@@ -56,6 +57,25 @@ describe('settings persistence', () => {
     vi.unstubAllGlobals()
   })
 
+  it('defaults and validates the shared SVG/PDF padding when loading settings', () => {
+    storage.setItem(LS_KEYS.settings, JSON.stringify({ v: 1, values: {} }))
+    expect(loadSettings().exportPaddingHexes).toBe(1)
+    for (const padding of [0, 1, 3]) {
+      storage.setItem(
+        LS_KEYS.settings,
+        JSON.stringify({ v: 1, values: { exportPaddingHexes: padding } }),
+      )
+      expect(loadSettings().exportPaddingHexes).toBe(padding)
+    }
+    for (const padding of [-1, 4, 1.5, '3', null]) {
+      storage.setItem(
+        LS_KEYS.settings,
+        JSON.stringify({ v: 1, values: { exportPaddingHexes: padding } }),
+      )
+      expect(loadSettings().exportPaddingHexes).toBe(1)
+    }
+  })
+
   it('uses defaults when no settings are stored', () => {
     expect(loadSettings()).toEqual(SETTINGS_DEFAULTS)
     expect(SETTINGS_DEFAULTS.isLightsAndShadowsRender).toBe(true)
@@ -66,6 +86,7 @@ describe('settings persistence', () => {
       genericFluidCapColor: '#ff96e6',
       genericFluidSideColor: '#c864b4',
     })
+
     expect(LOOK_SETTINGS_VERSION).toBe(1)
     expect(DEFAULT_LOOK_SETTINGS).toEqual({
       toneMapping: 'aces',
@@ -84,6 +105,63 @@ describe('settings persistence', () => {
     })
     expect(getAmbientIntensity(DEFAULT_LOOK_SETTINGS, true)).toBe(0.5)
     expect(getAmbientIntensity(DEFAULT_LOOK_SETTINGS, false)).toBe(2)
+  })
+
+  it('migrates older camera settings to Free and validates the saved mode', () => {
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({ v: 1, values: { isOrthoCam: false } }),
+    )
+    expect(loadSettings()).toMatchObject({
+      cameraMode: 'free',
+      isOrthoCam: false,
+    })
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({
+        v: 1,
+        values: { cameraMode: 'birdsEye', isOrthoCam: false },
+      }),
+    )
+    expect(loadSettings()).toMatchObject({
+      cameraMode: 'birdsEye',
+      isOrthoCam: false,
+    })
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({ v: 1, values: { cameraMode: 'invalid' } }),
+    )
+    expect(loadSettings().cameraMode).toBe('free')
+  })
+
+  it('starts new phones in Bird’s eye and preserves an explicit Free choice', () => {
+    vi.stubGlobal('window', {
+      matchMedia: (query: string) => ({
+        matches: query === '(max-width: 599px)',
+      }),
+    })
+    expect(loadSettings().cameraMode).toBe('birdsEye')
+    expect(loadSettings().cameraMode).toBe('birdsEye')
+    saveCameraModePreference('free')
+    expect(loadSettings().cameraMode).toBe('free')
+  })
+
+  it('keeps existing phone users and saved camera preferences unchanged', () => {
+    vi.stubGlobal('window', {
+      matchMedia: () => ({ matches: true }),
+    })
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({ v: 1, values: { isOrthoCam: false } }),
+    )
+    expect(loadSettings().cameraMode).toBe('free')
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({ v: 1, values: { cameraMode: 'birdsEye' } }),
+    )
+    expect(loadSettings().cameraMode).toBe('birdsEye')
+    saveCameraModePreference('free')
+    expect(loadSettings().cameraMode).toBe('free')
   })
 
   it('migrates legacy lights-off settings once and preserves later opt-outs', () => {
@@ -660,6 +738,37 @@ describe('settings persistence', () => {
     })
   })
 
+  it('switches camera mode without changing the Free projection or lighting', async () => {
+    const [
+      { default: createMapSlice },
+      { default: createUISlice },
+      { default: createActionLogSlice },
+    ] = await Promise.all([
+      import('../store/map-slice'),
+      import('../store/ui-slice'),
+      import('../store/action-log-slice'),
+    ])
+    const store = createStore<AppState>()((...args) => ({
+      ...createMapSlice(...args),
+      ...createUISlice(...args),
+      ...createActionLogSlice(...args),
+    }))
+    store.getState().toggleIsOrthoCam(false)
+    store.getState().toggleIsLightsAndShadowsRender(false)
+    store.getState().setCameraMode('birdsEye')
+    expect(store.getState()).toMatchObject({
+      cameraMode: 'birdsEye',
+      isOrthoCam: false,
+      isLightsAndShadowsRender: false,
+    })
+    store.getState().setCameraMode('free')
+    expect(store.getState()).toMatchObject({
+      cameraMode: 'free',
+      isOrthoCam: false,
+      isLightsAndShadowsRender: false,
+    })
+  })
+
   it('classifies every store data key exactly once', async () => {
     const transientKeys = [
       'selectedPieceIDs',
@@ -687,6 +796,7 @@ describe('settings persistence', () => {
       'isCameraDisabled',
       'isShowStartZones',
       'isShowGlyphs',
+      'isBirdsEyeOnionSkin',
       'isShowObjectiveMarkers',
       'is2DOpen',
       'isPdfOpen',

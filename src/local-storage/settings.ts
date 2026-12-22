@@ -22,10 +22,12 @@ export type PdfRenderFormat =
   'coversheet' | 'shortHeader' | 'condensedCoversheet'
 
 export type Theme = 'system' | 'light' | 'dark'
+export type CameraMode = 'free' | 'birdsEye'
 
 export type SettingsValues = {
   theme: Theme
   graphicsTier: GraphicsTier
+  cameraMode: CameraMode
   isOrthoCam: boolean
   isLightsAndShadowsRender: boolean
   isShowLightControls: boolean
@@ -54,6 +56,7 @@ export type SettingsValues = {
   isShow2DExportLevelLogoLiveText: boolean
   isShow2DExportTileLetters: boolean
   isShow2DExportBuriedMarks: boolean
+  exportPaddingHexes: number
   lastPenMode: string
   lastPenSize: number
   lightPositions: Record<string, LightPosition>
@@ -72,6 +75,7 @@ export type SettingsValues = {
 export const SETTINGS_DEFAULTS: SettingsValues = {
   theme: 'system',
   graphicsTier: 'low',
+  cameraMode: 'free',
   isOrthoCam: true,
   isLightsAndShadowsRender: true,
   isShowLightControls: true,
@@ -100,6 +104,7 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   isShow2DExportLevelLogoLiveText: false,
   isShow2DExportTileLetters: true,
   isShow2DExportBuriedMarks: false,
+  exportPaddingHexes: 1,
   lastPenMode: 'g',
   lastPenSize: 1,
   lightPositions: {},
@@ -213,6 +218,13 @@ const validSettingValue = (
   }
 
   switch (key) {
+    case 'exportPaddingHexes':
+      return typeof value === 'number' &&
+        Number.isInteger(value) &&
+        value >= 0 &&
+        value <= 3
+        ? value
+        : undefined
     case 'theme':
       return value === 'light' || value === 'dark' || value === 'system'
         ? value
@@ -221,6 +233,8 @@ const validSettingValue = (
       return value === 'low' || value === 'medium' || value === 'high'
         ? value
         : undefined
+    case 'cameraMode':
+      return value === 'free' || value === 'birdsEye' ? value : undefined
     case 'pdfRenderFormat':
       return isPdfRenderFormat(value) ? value : undefined
     case 'terrainConstraintSource':
@@ -305,11 +319,33 @@ export function serializeSettings(values: SettingsValues): SettingsBlob | null {
   return Object.keys(differences).length ? { v: 1, values: differences } : null
 }
 
+export function saveCameraModePreference(cameraMode: CameraMode) {
+  return safeSetItem(LS_KEYS.cameraModePreference, JSON.stringify(cameraMode))
+}
+
 export function loadSettings(): SettingsValues {
+  const savedCameraMode = validSettingValue(
+    'cameraMode',
+    safeGetJSON(LS_KEYS.cameraModePreference),
+  ) as CameraMode | undefined
+  const isNewPhone =
+    savedCameraMode === undefined &&
+    safeHasItem(LS_KEYS.settings) === false &&
+    safeHasItem(LS_KEYS.lastMap) === false &&
+    safeHasItem(LS_KEYS.lightingStep1Migration) === false &&
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(max-width: 599px)').matches
+  if (isNewPhone) saveCameraModePreference('birdsEye')
   const applyLightingMigration = (
     settings: SettingsValues,
     persistSettings = false,
   ) => {
+    settings = {
+      ...settings,
+      cameraMode:
+        savedCameraMode ?? (isNewPhone ? 'birdsEye' : settings.cameraMode),
+    }
     if (safeHasItem(LS_KEYS.lightingStep1Migration) === true) return settings
 
     const shouldSaveMigratedSettings =
@@ -349,7 +385,9 @@ export function loadSettings(): SettingsValues {
 }
 
 export function resetSettings(): boolean {
-  return safeRemove(LS_KEYS.settings)
+  const settingsRemoved = safeRemove(LS_KEYS.settings)
+  const cameraRemoved = safeRemove(LS_KEYS.cameraModePreference)
+  return settingsRemoved && cameraRemoved
 }
 
 export function createSettingsWriter(storage: SettingsStorage, delay = 300) {

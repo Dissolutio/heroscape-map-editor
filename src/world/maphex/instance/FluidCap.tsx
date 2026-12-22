@@ -36,7 +36,11 @@ const baseFluidCapCylinderArgs: CylinderGeometryArgs = [
   undefined,
 ]
 export const FLUID_CAP_OPACITY = 0.85
-const FluidCaps = ({ boardHexArr, onPointerUp }: DreiCapProps) => {
+const FluidCaps = ({
+  boardHexArr,
+  onPointerUp,
+  showAll = false,
+}: DreiCapProps & { showAll?: boolean }) => {
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
@@ -45,7 +49,9 @@ const FluidCaps = ({ boardHexArr, onPointerUp }: DreiCapProps) => {
   const genericFluidCapColor = useBoundStore((s) => s.genericFluidCapColor)
 
   if (boardHexArr.length === 0) return null
-  const range = boardHexArr.filter((bh) => bh.altitude <= viewingLevel).length
+  const range = showAll
+    ? boardHexArr.length
+    : boardHexArr.filter((bh) => bh.altitude <= viewingLevel).length
   return (
     <Instances
       limit={INSTANCE_LIMIT}

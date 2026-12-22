@@ -1,13 +1,14 @@
 import { Button, IconButton } from '@/components/ui/button'
-import { MdAdd, MdRemove, MdScreenRotationAlt } from 'react-icons/md'
+import { MdAdd, MdRemove } from 'react-icons/md'
 import useBoundStore from '../store/store'
 import type { useApplyHotkeys } from './useApplyHotkeys'
 import UndoRedoButtonGroup from './UndoRedoButtonGroup'
 
-type QuickActions = ReturnType<typeof useApplyHotkeys>
-
-export function MobileQuickActions({ actions }: { actions: QuickActions }) {
-  const is2DOpen = useBoundStore((s) => s.is2DOpen)
+export function MobileQuickActions({
+  actions,
+}: {
+  actions: ReturnType<typeof useApplyHotkeys>
+}) {
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
 
   return (
@@ -17,18 +18,6 @@ export function MobileQuickActions({ actions }: { actions: QuickActions }) {
       className="mobile-quick-actions"
     >
       <UndoRedoButtonGroup compact />
-      {!is2DOpen && (
-        <Button
-          variant="plain"
-          aria-label="Rotate Piece"
-          className="min-h-11 gap-1 px-2"
-          disabled={!actions.canRotatePiece}
-          onClick={actions.cycleNextPieceRotation}
-        >
-          <MdScreenRotationAlt aria-hidden />
-          <span>Rotate</span>
-        </Button>
-      )}
       <IconButton
         aria-label="Level Down"
         className="size-11"

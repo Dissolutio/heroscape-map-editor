@@ -22,9 +22,14 @@ export function getInstanceBoardHexes(
   isTakingPicture: boolean,
   viewingLevel: number,
   perHexLandIDs: Set<string>,
+  hiddenPieceUIDs: ReadonlySet<string> = new Set(),
 ) {
   return boardHexesArr
-    .filter((bh) => bh.altitude <= viewingLevel)
+    .filter(
+      (bh) =>
+        bh.altitude <= viewingLevel &&
+        !hiddenPieceUIDs.has(bh.boardPieceUID ?? ''),
+    )
     .reduce(
       (result: InstanceBoardHexes, current) => {
         const isEmptyCap =

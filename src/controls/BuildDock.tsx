@@ -1,8 +1,13 @@
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkers'
 import { Button } from '@/components/ui/button'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import useBoundStore from '../store/store'
+import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { MobileQuickActions } from './MobileQuickActions'
+import {
+  PieceFootprintPreview,
+  SelectedPieceToolbox,
+} from './SelectedPieceToolbox'
 import PenModeControls, { penModeLabel } from './PenModeControls'
 import PieceSizeSelect from './PieceSizeSelect'
 import RotationSelect from './RotationSelect'
@@ -15,6 +20,7 @@ export function BuildDock({
 }: {
   actions: ReturnType<typeof useApplyHotkeys>
 }) {
+  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const penMode = useBoundStore((s) => s.penMode)
   const is2DOpen = useBoundStore((s) => s.is2DOpen)
   const pieceSize = useBoundStore((s) => s.pieceSize)
@@ -22,7 +28,17 @@ export function BuildDock({
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const activeSize =
     penMode === OBJECTIVE_MARKER_PEN_MODE ? markerSize : pieceSize
+  const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const [expanded, setExpanded] = useState(false)
+  const [flight, setFlight] = useState<{
+    x: number
+    y: number
+    dx: number
+    dy: number
+    inventoryID: string
+    rotation: number
+  } | null>(null)
+  const dockRef = useRef<HTMLElement>(null)
   const handleRef = useRef<HTMLButtonElement>(null)
   const gesture = useRef<{
     id: number
@@ -31,6 +47,37 @@ export function BuildDock({
   } | null>(null)
   const cancelledPointer = useRef<number | null>(null)
   const suppressClick = useRef(false)
+
+  useEffect(() => {
+    if (isTouchFirst && selectedPieceIDs.length) setExpanded(true)
+  }, [isTouchFirst, selectedPieceIDs])
+
+  useEffect(() => {
+    const handlePiecePlaced = (event: Event) => {
+      if (!isTouchFirst) return
+      const { x, y, inventoryID, rotation } = (
+        event as CustomEvent<{
+          x: number
+          y: number
+          inventoryID: string
+          rotation: number
+        }>
+      ).detail
+      const bounds = dockRef.current?.getBoundingClientRect()
+      if (!bounds) return
+      setFlight({
+        x: bounds.left + bounds.width / 2,
+        y: bounds.top + bounds.height / 2,
+        dx: x - (bounds.left + bounds.width / 2),
+        dy: y - (bounds.top + bounds.height / 2),
+        inventoryID,
+        rotation,
+      })
+    }
+    window.addEventListener('hexoscape:piece-placed', handlePiecePlaced)
+    return () =>
+      window.removeEventListener('hexoscape:piece-placed', handlePiecePlaced)
+  }, [isTouchFirst])
 
   useEffect(() => {
     const pointerDown = (event: PointerEvent) => {
@@ -81,8 +128,10 @@ export function BuildDock({
     <section
       aria-label="Build dock"
       tabIndex={-1}
+      ref={dockRef}
       className="build-controls-container"
       data-expanded={expanded}
+      data-piece-selected={isTouchFirst && selectedPieceIDs.length > 0}
       onKeyDown={(event) => {
         if (
           expanded &&
@@ -125,7 +174,11 @@ export function BuildDock({
         </span>
       </Button>
       <div id="build-picker-contents" className="build-picker-contents">
-        {!is2DOpen && (
+        {isTouchFirst && selectedPieceIDs.length > 0 ? (
+          <SelectedPieceToolbox
+            onDone={() => useBoundStore.getState().setSelectedPieceIDs([])}
+          />
+        ) : !is2DOpen ? (
           <>
             <PenModeControls />
             {penMode === OBJECTIVE_MARKER_PEN_MODE ? (
@@ -137,9 +190,31 @@ export function BuildDock({
               <RotationSelect />
             </div>
           </>
+        ) : null}
+        {!(isTouchFirst && selectedPieceIDs.length > 0) && (
+          <ViewingLevelInput actions={actions} />
         )}
-        <ViewingLevelInput />
       </div>
+      {flight && (
+        <span
+          aria-hidden="true"
+          className="build-piece-flight"
+          onAnimationEnd={() => setFlight(null)}
+          style={
+            {
+              left: flight.x,
+              top: flight.y,
+              '--flight-x': `${flight.dx}px`,
+              '--flight-y': `${flight.dy}px`,
+            } as CSSProperties
+          }
+        >
+          <PieceFootprintPreview
+            inventoryID={flight.inventoryID}
+            rotation={flight.rotation}
+          />
+        </span>
+      )}
     </section>
   )
 }

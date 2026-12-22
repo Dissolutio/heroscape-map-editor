@@ -34,6 +34,8 @@ the UI, checks their saved levels in the snapshot, and selects the fluid-seated
 wall through its rendered-model click target.
 `floating-overlays.spec.ts` places a glyph, paints land under it, and checks its
 altitude before and after undo in the snapshot.
+`export-padding.spec.ts` checks that SVG and PDF share persisted crop padding
+without moving the map's pieces.
 
 `duplicate-pieces.spec.ts` clicks the same spot beside a ladder four times and
 checks the resulting piece count and ladder count through the test bridge.
@@ -42,6 +44,12 @@ the development-build note, and closes the dialog.
 `file-drop.spec.ts` drops JSON, VirtualScape, and PDF fixtures, checks
 unsupported-file warnings, and verifies that the feedback dialog handles its
 own drops.
+`snackbars.spec.ts` checks persistent load summaries, replacement on repeated
+loads, and separation from mobile build controls in portrait and landscape.
+`mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
+the selected-piece toolbox, and condensed landscape layout.
+`action-log.spec.ts` also checks the phone action-log indicator and tap-to-toggle
+behavior.
 
 `graphics-tier.spec.ts` verifies the lights default at every tier, persistent
 opt-out, and the fixture map's directional shadow-camera fit.
@@ -55,6 +63,15 @@ castle wall, and other model surfaces at Low and High under Midday and Evening.
 It checks selected-model highlight stability, shadow-rig toggle state,
 glyph/start-zone pixels, and distinct unlit objective-marker colors. Medium is
 not included in this pixel sweep.
+
+`birds-eye-camera.spec.ts`, `birds-eye-projection.spec.ts`, and
+`birds-eye-touch.spec.ts` cover the opt-in camera, Free restoration,
+shadow maps, fit/lock, placement and phone pan/pinch gestures.
+`birds-eye-editing.spec.ts` covers exact-level placement, selected-piece
+level commands, fixed-level drag with unchanged store state until release,
+undo/redo and Free smart placement.
+`birds-eye-visibility.spec.ts` checks stacked-level fading, onion-skin
+visibility, picking and placement through ghosts at both land renderers.
 
 `flat-preview.spec.ts` opens the unlinked `/flat-preview` route, waits for the
 R3F scene to report rendered meshes, advances its rotation control, and checks
@@ -179,8 +196,11 @@ The canvas is invisible to accessibility snapshots, so read state in text:
   `altitude`, `rotation`, `pieceCoords`). **uids are random on every load**:
   find pieces by `inventoryID` and coordinates (`findPieceUid` in
   `e2e/fixtures.ts`).
+- `window.__TEST__.birdsEyeLayers()`: the mounted level groups, their piece
+  UIDs, material opacities and instanced-mesh counts.
 - `window.__TEST__.cameraPose()`: the camera's `position`, `target` and
   `zoom` (rounded), to check that something did not move the camera.
+- `window.__TEST__.shadowMapEnabled()`: whether the renderer is drawing shadow maps.
 - `window.__TEST__.stats()`: draw calls and triangles.
 - `window.__TEST__.fortressBounds(uid)`: world bounds (`min`, `max`) of a
   castle base, wall, arch, ladder or battlement's drawn 3D model, without the
@@ -317,7 +337,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Per-hex land pixels, diffuse textures, tier changes, and lights toggles                                                                                                                                                              | `e2e/per-hex-land.spec.ts`                                                          |
 | Multi-hex fluid cap join vertices and dark-pixel checks at Medium/High                                                                                                                                                               | `e2e/fluid-cap-vertices.spec.ts`                                                    |
 | Hive, jungle palm, evergreen, Snow Evergreen, and Marvel Ruin, Stone Wall, Ruins 2/3 texture maps and selection across Low/Medium/High, transparent placement previews, lazy tier loading, and picture-only High setting restoration | `e2e/graphics-tier.spec.ts`                                                         |
-| Opt-in performance overlay                                                                                                                                                                                                           | `e2e/performance.spec.ts`                                                           |
+| Opt-in performance overlay, repeatable 5,000-piece compact-map software-WebGL baseline, per-phase p50/p95/worst frame times, draw calls/resources, and paint latency                                                                 | `e2e/performance.spec.ts`                                                           |
 
 The map-settle tracker also feeds the app's startup UI in normal runs. The
 window bridge, hidden status element, deterministic rotation, and other

@@ -3,6 +3,10 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { useMemo } from 'react'
 import { Path, Shape } from 'three'
 import { shouldRenderObjectiveMarker } from '../../data/objectiveMarkerVisibility'
+import {
+  classifyBirdsEyeLevel,
+  type BirdsEyeVisibility,
+} from '../../data/birdsEyeVisibility'
 import type { ObjectiveMarker } from '../../data/objectiveMarkers'
 import useBoundStore from '../../store/store'
 import { PICK_PEN_MODE, SELECT_PEN_MODE } from '../../types'
@@ -79,7 +83,11 @@ function makeSelectionRingShape(markerSize: ObjectiveMarker['size']) {
   return outer
 }
 
-export default function ObjectiveMarkers3D() {
+export default function ObjectiveMarkers3D({
+  birdsEyeVisibility,
+}: {
+  birdsEyeVisibility?: Exclude<BirdsEyeVisibility, 'hidden'>
+}) {
   const markers = useBoundStore((state) => state.hexMap.objectiveMarkers)
   const boardHexes = useBoundStore((state) => state.boardHexes)
   const boardPieces = useBoundStore((state) => state.boardPieces)
@@ -98,7 +106,15 @@ export default function ObjectiveMarkers3D() {
     <>
       {shouldRenderObjectiveMarker(isShowObjectiveMarkers) &&
         (markers ?? EMPTY_MARKERS).map((marker) => {
-          if (!isObjectiveMarkerVisibleAtLevel(marker, viewingLevel)) {
+          if (
+            birdsEyeVisibility
+              ? classifyBirdsEyeLevel(
+                  marker.anchor.altitude,
+                  viewingLevel,
+                  true,
+                ) !== birdsEyeVisibility
+              : !isObjectiveMarkerVisibleAtLevel(marker, viewingLevel)
+          ) {
             return null
           }
           const position = getObjectiveMarker3DPosition(

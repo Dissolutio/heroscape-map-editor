@@ -1,5 +1,6 @@
 import { HexTerrain, type BoardPiece } from '../types'
 import { piecesSoFar } from './pieces'
+import { isVoidMatPieceID } from './voidMat'
 
 export const START_ZONES_HIDDEN_MESSAGE =
   'Start zones are hidden in 3D. Turn them on in Settings → 3D View.'
@@ -19,6 +20,19 @@ export function isGlyphBoardPiece(
   return (
     terrain === HexTerrain.glyphPower || terrain === HexTerrain.glyphTreasure
   )
+}
+
+/** Preserve Free visibility while showing exact overlays on their anchor level. */
+export function isPlacedPieceVisibleAtLevel(
+  piece: Pick<BoardPiece, 'inventoryID' | 'altitude'>,
+  viewingLevel: number,
+  cameraMode: string,
+) {
+  const anchorLevel =
+    isVoidMatPieceID(piece.inventoryID) ||
+    (cameraMode === 'birdsEye' &&
+      (isStartZoneBoardPiece(piece) || isGlyphBoardPiece(piece)))
+  return piece.altitude + (anchorLevel ? 0 : 1) <= viewingLevel
 }
 
 export function shouldRenderPlacedPiece(

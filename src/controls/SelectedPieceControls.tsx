@@ -587,6 +587,7 @@ export function SelectedPieceControls({
       targetUIDs: selectedPieceIDs,
       mapWidth,
       mapLength,
+      isBirdsEye: useBoundStore.getState().cameraMode === 'birdsEye',
     })
   }
 

@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 import {
   Box3,
   DirectionalLight,
+  InstancedMesh,
   Mesh,
   PerspectiveCamera,
   Quaternion,
@@ -262,6 +263,39 @@ function TestBridgeInner() {
     }
 
     const bridge: E2ETestBridge = {
+      birdsEyeLayers: () => {
+        const layers: ReturnType<E2ETestBridge['birdsEyeLayers']> = {
+          lower: null,
+          current: null,
+          ghost: null,
+        }
+        get().scene.traverse((object) => {
+          const level: unknown = object.userData.birdsEyeVisibility
+          if (level !== 'lower' && level !== 'current' && level !== 'ghost')
+            return
+          const layer = {
+            pieceUIDs: [] as string[],
+            materialOpacities: [] as number[],
+            instanceCount: 0,
+          }
+          object.traverse((child) => {
+            if (typeof child.userData.boardPieceUID === 'string') {
+              layer.pieceUIDs.push(child.userData.boardPieceUID)
+            }
+            if (!(child instanceof Mesh)) return
+            for (const material of Array.isArray(child.material)
+              ? child.material
+              : [child.material]) {
+              layer.materialOpacities.push(round4(material.opacity))
+            }
+            if (child instanceof InstancedMesh) {
+              layer.instanceCount += child.count
+            }
+          })
+          layers[level] = layer
+        })
+        return layers
+      },
       snapshot: () => {
         const s = useBoundStore.getState()
         const camera = get().camera
@@ -907,6 +941,7 @@ function TestBridgeInner() {
           zoom: round4(camera.zoom),
         }
       },
+      shadowMapEnabled: () => get().gl.shadowMap.enabled,
       setPen: (penMode, size, rotation, preserveSelection) => {
         const store = useBoundStore.getState()
         store.togglePenMode(penMode, { preserveSelection })

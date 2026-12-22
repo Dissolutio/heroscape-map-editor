@@ -2,6 +2,7 @@ import { Billboard, Text } from '@react-three/drei'
 import { useMemo } from 'react'
 import { mapTableHexes } from '../data/fitMapToPieces'
 import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement'
+import { getOverlayTargetLevel, getPlacementPolicy } from '../data/placement'
 import {
   OBJECTIVE_MARKER_PEN_MODE,
   getObjectiveMarkerDraftContent,
@@ -22,6 +23,8 @@ const EMPTY_OBJECTIVE_MARKERS: ObjectiveMarker[] = []
 export default function ObjectiveMarkerPlacementPreview() {
   const penMode = useBoundStore((state) => state.penMode)
   const hoveredHex = useBoundStore((state) => state.hoveredHex)
+  const cameraMode = useBoundStore((state) => state.cameraMode)
+  const viewingLevel = useBoundStore((state) => state.viewingLevel)
   const boardHexes = useBoundStore((state) => state.boardHexes)
   const boardPieces = useBoundStore((state) => state.boardPieces)
   const followLand = useBoundStore((state) => state.isOverlayPiecesFollowLand)
@@ -50,7 +53,10 @@ export default function ObjectiveMarkerPlacementPreview() {
             q: hoveredHex.q,
             r: hoveredHex.r,
             s: hoveredHex.s,
-            altitude: hoveredHex.altitude,
+            altitude: getOverlayTargetLevel(
+              getPlacementPolicy(cameraMode, viewingLevel),
+              hoveredHex.altitude,
+            ),
           },
           size: draft.size,
           style: draft.style,

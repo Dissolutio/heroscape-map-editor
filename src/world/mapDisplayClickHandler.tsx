@@ -19,7 +19,11 @@ import { findVoidMatAtTableHex } from '../data/voidMat.ts'
 import {
   LAUR_STACKABLE_VARIANT_UNAVAILABLE_MESSAGE,
   type ResolvedPlacement,
+  type PlacementPolicy,
   isPlacementBlocked,
+  evaluatePlacementPlan,
+  getPlacementPolicy,
+  getOverlayTargetLevel,
   placementBlockedMessages,
   resolvePlacement,
   resolvePlacementPlan,
@@ -53,6 +57,7 @@ import {
   getEffectiveTerrainConstraintInventory,
   hasActiveTerrainConstraints,
 } from '../utils/terrain-constraints.ts'
+import { TOUCH_FIRST_MEDIA_QUERY } from '../hooks/useMediaQuery.ts'
 import { undoWithSelectionRestore } from '../utils/undoWithSelectionRestore.ts'
 import { warnIfTallFluidStack } from '../utils/warnAboutLoadedMap.ts'
 import {
@@ -141,17 +146,68 @@ function getAvailableLaurStackableInventory(): PieceInventory | undefined {
   )
 }
 
+function finishPiecePlacement(
+  pieceID: string,
+  previousPieceUIDs: Set<string>,
+  pointerType?: string,
+  screenPoint?: { x: number; y: number },
+) {
+  const isTouchFirst =
+    pointerType === 'touch' ||
+    (typeof window !== 'undefined' &&
+      window.matchMedia(TOUCH_FIRST_MEDIA_QUERY).matches)
+  const state = useBoundStore.getState()
+  const placedPiece = isTouchFirst
+    ? state.boardPieces.find(
+        (boardPiece) =>
+          !previousPieceUIDs.has(boardPiece.uid) &&
+          boardPiece.inventoryID === pieceID,
+      )
+    : undefined
+
+  if (!placedPiece) {
+    state.toggleSelectedPieceID('')
+    return
+  }
+
+  state.setSelectedPieceIDs([placedPiece.uid])
+  if (screenPoint && typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('hexoscape:piece-placed', {
+        detail: {
+          ...screenPoint,
+          inventoryID: placedPiece.inventoryID,
+          rotation: placedPiece.rotation,
+        },
+      }),
+    )
+  }
+}
+
 function placeStackableLaurVariant(
   piece: Piece,
   placement: Pick<ResolvedPlacement, 'coords' | 'altitude' | 'rotation'>,
+  placementPolicy?: PlacementPolicy,
+  placementRequest?: {
+    pointerHex: BoardHex
+    rotation: number
+    worldPoint?: { x: number; z: number }
+  },
+  pointerType?: string,
+  screenPoint?: { x: number; y: number },
 ) {
   const state = useBoundStore.getState()
+  const previousPieceUIDs = new Set(
+    state.boardPieces.map((boardPiece) => boardPiece.uid),
+  )
   state.togglePenMode(piece.id)
   const error = state.paintTile({
     piece,
     clickedHexCoords: placement.coords,
     altitude: placement.altitude,
     rotation: placement.rotation,
+    placementPolicy,
+    placementRequest,
   })
   if (error?.message === IDENTICAL_PIECE_MESSAGE) return
   if (error) {
@@ -163,7 +219,7 @@ function placeStackableLaurVariant(
     return
   }
 
-  state.toggleSelectedPieceID('')
+  finishPiecePlacement(piece.id, previousPieceUIDs, pointerType, screenPoint)
   enqueueSnackbar({
     message: 'Placed the stackable version',
     variant: 'success',
@@ -239,7 +295,10 @@ export function createMapClickHandler({
           q: hex.q,
           r: hex.r,
           s: hex.s,
-          altitude: hex.altitude,
+          altitude: getOverlayTargetLevel(
+            getPlacementPolicy(state.cameraMode, state.viewingLevel),
+            hex.altitude,
+          ),
         },
         size: draft.size,
         style: draft.style,
@@ -285,28 +344,67 @@ export function createMapClickHandler({
     if (!piece) {
       return
     }
+    const currentState = useBoundStore.getState()
+    const policy = getPlacementPolicy(
+      currentState.cameraMode,
+      currentState.viewingLevel,
+    )
+    const placementBoard = {
+      boardHexes: currentState.boardHexes,
+      boardPieces: currentState.boardPieces,
+      setsUsed: currentState.hexMap.setsUsed,
+    }
+    const previousPieceUIDs = new Set(
+      currentState.boardPieces.map((boardPiece) => boardPiece.uid),
+    )
     const placementPlan = resolvePlacementPlan(
       piece,
       hex,
       penModeRotation,
-      {
-        boardHexes,
-        boardPieces,
-        setsUsed: useBoundStore.getState().hexMap.setsUsed,
-      },
+      placementBoard,
       {
         worldPoint: event.point
           ? { x: event.point.x, z: event.point.z }
           : undefined,
+        policy,
       },
     )
     const placement = placementPlan.resolution
+    const placementRequest = {
+      pointerHex: hex,
+      rotation: penModeRotation,
+      worldPoint: event.point
+        ? { x: event.point.x, z: event.point.z }
+        : undefined,
+    }
     if (isPlacementBlocked(placement)) {
-      const message = placementBlockedMessages[placement.blocked]
+      const message =
+        placementBlockedMessages[placement.blocked] ??
+        (policy.mode === 'exact'
+          ? 'This piece cannot be placed on that surface.'
+          : undefined)
       if (message) {
         enqueueSnackbar({ message, variant: 'warning', autoHideDuration: 5000 })
       }
       return
+    }
+    if (policy.mode === 'exact') {
+      const evaluation = evaluatePlacementPlan(placementBoard, placementPlan, {
+        glyphsFollowLand: currentState.isOverlayPiecesFollowLand,
+      })
+      if (evaluation.status === 'blocked') {
+        enqueueSnackbar({
+          message:
+            placementBlockedMessages[
+              evaluation.reason as keyof typeof placementBlockedMessages
+            ] ??
+            evaluation.reason ??
+            'This placement is not allowed.',
+          variant: 'warning',
+          autoHideDuration: 5000,
+        })
+        return
+      }
     }
 
     const stackableID = getLaurStackableVariantID(piece.id)
@@ -329,6 +427,7 @@ export function createMapClickHandler({
           worldPoint: event.point
             ? { x: event.point.x, z: event.point.z }
             : undefined,
+          policy,
         },
       )
       if (!isPlacementBlocked(stackablePlacement)) {
@@ -356,7 +455,14 @@ export function createMapClickHandler({
                 variant="plain"
                 onClick={() => {
                   closeSnackbar(snackbarId)
-                  placeStackableLaurVariant(stackablePiece, stackablePlacement)
+                  placeStackableLaurVariant(
+                    stackablePiece,
+                    stackablePlacement,
+                    policy,
+                    placementRequest,
+                    event.pointerType,
+                    { x: event.clientX, y: event.clientY },
+                  )
                 }}
               >
                 Switch anyway
@@ -367,7 +473,14 @@ export function createMapClickHandler({
           return
         }
         if (decision.kind === 'place-as' && decision.pieceID !== piece.id) {
-          placeStackableLaurVariant(stackablePiece, stackablePlacement)
+          placeStackableLaurVariant(
+            stackablePiece,
+            stackablePlacement,
+            policy,
+            placementRequest,
+            event.pointerType,
+            { x: event.clientX, y: event.clientY },
+          )
           return
         }
       }
@@ -379,6 +492,8 @@ export function createMapClickHandler({
       clickedHexCoords: coords,
       altitude,
       rotation,
+      placementPolicy: policy,
+      placementRequest,
       automaticBases: placementPlan.automaticBases?.map(
         ({ piece, coords, altitude, rotation }) => ({
           piece,
@@ -453,7 +568,10 @@ export function createMapClickHandler({
           variant: 'info',
         })
       }
-      toggleSelectedPieceID('')
+      finishPiecePlacement(piece.id, previousPieceUIDs, event.pointerType, {
+        x: event.clientX,
+        y: event.clientY,
+      })
     }
   }
 }

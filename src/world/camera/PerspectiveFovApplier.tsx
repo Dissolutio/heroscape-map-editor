@@ -25,7 +25,11 @@ export default function PerspectiveFovApplier({
     camera.fov = fov
     camera.updateProjectionMatrix()
 
-    if (oldFov !== fov && !isOrthoCam) {
+    if (
+      oldFov !== fov &&
+      !isOrthoCam &&
+      useBoundStore.getState().cameraMode !== 'birdsEye'
+    ) {
       const controls = cameraControlsRef.current
       if (controls) {
         const position = controls.getPosition(new Vector3())
