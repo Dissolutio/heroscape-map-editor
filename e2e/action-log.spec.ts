@@ -32,6 +32,35 @@ test.beforeEach(async ({ page }) => {
   await waitForAppReady(page)
 })
 
+test('phone action log collapses, pulses on actions, and toggles by tap', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(() => window.__TEST__?.seedActionLog(1))
+
+  const indicator = page.getByRole('button', { name: 'Action log' })
+  await expect(indicator).toHaveAttribute('aria-expanded', 'false')
+  await expect(indicator).toHaveClass(/action-log__toggle--pulse/)
+  await expect(page.getByRole('log')).toBeHidden()
+  await indicator.click()
+  await expect(indicator).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByRole('log')).toBeVisible()
+  await indicator.click()
+  await expect(indicator).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('log')).toBeHidden()
+
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.evaluate(() => window.__TEST__?.seedActionLog(1))
+  await expect(indicator).toHaveAttribute('aria-expanded', 'false')
+  await expect(indicator).toHaveClass(/action-log__toggle--pulse/)
+  await expect(page.getByRole('log')).toBeHidden()
+  await indicator.click()
+  await expect(indicator).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByRole('log')).toBeVisible()
+  await indicator.click()
+  await expect(indicator).toHaveAttribute('aria-expanded', 'false')
+})
+
 test('logs placement, drag, and undo without blocking the editor', async ({
   page,
 }) => {
@@ -43,6 +72,11 @@ test('logs placement, drag, and undo without blocking the editor', async ({
     q: 3,
     r: 2,
   })
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
+    )
+    .toEqual([])
   const log = page.getByRole('log')
   await expect(log).toContainText('Placed 1-hex Grass')
   await expect(page.locator('.action-log')).toHaveCSS('pointer-events', 'none')

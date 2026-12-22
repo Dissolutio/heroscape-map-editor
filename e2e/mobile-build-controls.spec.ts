@@ -1,10 +1,12 @@
 import { buildDock, openBuildPicker } from './build-tools'
 import {
   clickPiece,
+  clickHex,
   expect,
   findPieceUid,
   FIXTURE_URL,
   pickFromMenu,
+  setPen,
   test,
   waitForAppReady,
 } from './fixtures'
@@ -156,63 +158,121 @@ test('touch screens hide hotkey hints until keyboard use', async ({
   }
 })
 
-test('mobile quick actions rotate, place, undo, and redo', async ({ page }) => {
+test('mobile places first, then adjusts, repeats, deletes, and finishes', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
   const dock = await openBuildPicker(page)
   const actions = page.getByRole('toolbar', { name: 'Mobile build actions' })
-  const rotate = actions.getByRole('button', { name: 'Rotate Piece' })
-  await expect(rotate).toBeDisabled()
   await dock.getByRole('combobox', { name: 'Pen Mode' }).click()
   await pickFromMenu(page, /^Sand \[/)
   await dock.getByRole('button', { name: 'Build picker' }).click()
-  await expect(rotate).toBeEnabled()
-  await expect(rotate).toContainText('Rotate')
-  await rotate.click()
-  const level = await page.evaluate(
-    () => window.__TEST__?.snapshot().viewingLevel,
-  )
-  await actions.getByRole('button', { name: 'Level Down' }).click()
-  await expect
-    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().viewingLevel))
-    .toBeLessThan(level ?? 0)
-  await actions.getByRole('button', { name: 'Level Up' }).click()
-  await expect
-    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().viewingLevel))
-    .toBe(level)
-
-  const grass = await findPieceUid(page, { inventoryID: 'g1', q: 0, r: 2 })
   const beforePieces = await page.evaluate(() => window.__TEST__?.listPieces())
-  const before = beforePieces?.length ?? 0
-  await clickPiece(page, grass)
+  await clickHex(page, { q: 3, r: 2, altitude: 0 })
   await expect
-    .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
-    .toBe(before + 1)
+    .poll(() =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs.length),
+    )
+    .toBe(1)
   const afterPieces = await page.evaluate(() => window.__TEST__?.listPieces())
   const placed = afterPieces?.find(
     (piece) =>
       !beforePieces?.some((beforePiece) => beforePiece.uid === piece.uid),
   )
-  expect(placed?.rotation).toBe(1)
-  await actions.getByRole('button', { name: /^Undo/ }).click()
+  if (!placed) throw new Error('First piece was not placed')
+  expect(placed.rotation).toBe(0)
+  const toolbox = page.getByTestId('selected-piece-toolbox')
+  await expect(toolbox).toBeVisible()
+  await expect(
+    actions.getByRole('button', { name: 'Rotate Piece' }),
+  ).toHaveCount(0)
+
+  const initialAltitude = placed?.altitude ?? 0
+  await toolbox.getByRole('button', { name: 'Level Up' }).click()
   await expect
-    .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
-    .toBe(before)
-  await actions.getByRole('button', { name: /^Redo/ }).click()
+    .poll(() =>
+      page.evaluate(
+        (uid) =>
+          window.__TEST__?.listPieces().find((piece) => piece.uid === uid)
+            ?.altitude,
+        placed.uid,
+      ),
+    )
+    .toBe(initialAltitude + 1)
+  await toolbox.getByRole('button', { name: 'Level Down' }).click()
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (uid) =>
+          window.__TEST__?.listPieces().find((piece) => piece.uid === uid)
+            ?.altitude,
+        placed.uid,
+      ),
+    )
+    .toBe(initialAltitude)
+  await toolbox.getByRole('button', { name: 'Rotate piece' }).click()
   await expect
     .poll(() =>
       page.evaluate(
         (uid) =>
           window.__TEST__?.listPieces().find((piece) => piece.uid === uid)
             ?.rotation,
-        placed?.uid,
+        placed.uid,
       ),
     )
-    .toBe(placed?.rotation)
+    .toBe(1)
+
+  await toolbox.getByRole('button', { name: 'Place another' }).click()
+  await clickHex(page, { q: 4, r: 3, altitude: 0 })
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
+    .toBe((beforePieces?.length ?? 0) + 2)
+  const afterSecondPlacement = await page.evaluate(() =>
+    window.__TEST__?.listPieces(),
+  )
+  const secondPlaced = afterSecondPlacement?.find(
+    (piece) =>
+      !beforePieces?.some((beforePiece) => beforePiece.uid === piece.uid) &&
+      piece.uid !== placed.uid,
+  )
+  expect(secondPlaced?.rotation).toBe(1)
+  await expect(
+    page.getByTestId('selected-piece-toolbox').getByRole('button', {
+      name: 'Delete',
+    }),
+  ).toBeVisible()
+  await page
+    .getByTestId('selected-piece-toolbox')
+    .getByRole('button', {
+      name: 'Delete',
+    })
+    .click()
+  await actions.getByRole('button', { name: /^Undo/ }).click()
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
+    .toBe((beforePieces?.length ?? 0) + 2)
+  await actions.getByRole('button', { name: /^Redo/ }).click()
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
+    .toBe((beforePieces?.length ?? 0) + 1)
+
+  await setPen(page, 'select', 0)
+  await clickPiece(page, placed.uid)
+  const doneToolbox = page.getByTestId('selected-piece-toolbox')
+  await expect(doneToolbox).toBeVisible()
+  await doneToolbox.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByTestId('selected-piece-toolbox')).toHaveCount(0)
+  await expect(dock.getByRole('combobox', { name: 'Pen Mode' })).toBeVisible()
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
+    )
+    .toEqual([])
 })
 
-test('portrait selected-piece readout collapses above quick actions', async ({
+test('portrait selected-piece toolbox replaces the floating readout', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -222,28 +282,20 @@ test('portrait selected-piece readout collapses above quick actions', async ({
   const grass = await findPieceUid(page, { inventoryID: 'g1', q: 0, r: 2 })
   await clickPiece(page, grass)
 
-  const readout = page.getByTestId('selected-piece-readout')
-  const toggle = readout.getByRole('button', {
-    name: 'Selected piece details',
-  })
-  const actions = page.getByRole('toolbar', { name: 'Mobile build actions' })
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  const readoutBounds = await readout.boundingBox()
-  const actionsBounds = await actions.boundingBox()
-  if (!readoutBounds || !actionsBounds)
-    throw new Error('Missing selected-piece readout or quick actions')
-  expect(readoutBounds.height).toBeLessThanOrEqual(48)
-  expect(readoutBounds.y + readoutBounds.height).toBeLessThanOrEqual(
-    actionsBounds.y,
-  )
-
-  await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-  await expect(
-    readout.getByRole('button', { name: 'Use selected piece as pen' }),
-  ).toBeVisible()
-  await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByTestId('selected-piece-readout')).toHaveCount(0)
+  const toolbox = page.getByTestId('selected-piece-toolbox')
+  await expect(toolbox).toBeVisible()
+  await expect(toolbox).toContainText('Drag the piece on the map')
+  for (const name of [
+    'Rotate piece',
+    'Level Up',
+    'Level Down',
+    'Place another',
+    'Delete',
+    'Done',
+  ]) {
+    await expect(toolbox.getByRole('button', { name })).toBeVisible()
+  }
 })
 
 test('short landscape layout keeps the dock and selected piece visible', async ({
@@ -270,15 +322,24 @@ test('short landscape layout keeps the dock and selected piece visible', async (
   if (!cameraBounds) throw new Error('Camera action is not visible')
   expect(cameraBounds.width).toBeLessThanOrEqual(40)
 
-  const grass = await findPieceUid(page, { inventoryID: 'g1', q: 0, r: 2 })
-  await clickPiece(page, grass)
-  const readout = page.getByTestId('selected-piece-readout')
-  await expect(
-    readout.getByRole('button', { name: 'Selected piece details' }),
-  ).toBeVisible()
-  const readoutBounds = await readout.boundingBox()
-  if (!readoutBounds) throw new Error('Selected piece is not visible')
-  expect(readoutBounds.height).toBeLessThanOrEqual(48)
+  await dock.getByRole('combobox', { name: 'Pen Mode' }).click()
+  await pickFromMenu(page, /^Sand \[/)
+  await clickHex(page, { q: 3, r: 2, altitude: 0 })
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs.length),
+    )
+    .toBe(1)
+  await expect(page.getByTestId('selected-piece-readout')).toHaveCount(0)
+  const toolbox = page.getByTestId('selected-piece-toolbox')
+  await expect(toolbox).toBeVisible()
+  const toolboxBounds = await toolbox.boundingBox()
+  const dockBounds = await dock.boundingBox()
+  if (!toolboxBounds || !dockBounds)
+    throw new Error('Selected piece toolbox is not visible')
+  expect(toolboxBounds.y + toolboxBounds.height).toBeLessThanOrEqual(
+    dockBounds.y + dockBounds.height,
+  )
 })
 
 test('sheet gestures belong to their starting surface', async ({ page }) => {

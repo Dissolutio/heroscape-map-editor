@@ -57,6 +57,7 @@ import {
   getEffectiveTerrainConstraintInventory,
   hasActiveTerrainConstraints,
 } from '../utils/terrain-constraints.ts'
+import { TOUCH_FIRST_MEDIA_QUERY } from '../hooks/useMediaQuery.ts'
 import { undoWithSelectionRestore } from '../utils/undoWithSelectionRestore.ts'
 import { warnIfTallFluidStack } from '../utils/warnAboutLoadedMap.ts'
 import {
@@ -145,6 +146,44 @@ function getAvailableLaurStackableInventory(): PieceInventory | undefined {
   )
 }
 
+function finishPiecePlacement(
+  pieceID: string,
+  previousPieceUIDs: Set<string>,
+  pointerType?: string,
+  screenPoint?: { x: number; y: number },
+) {
+  const isTouchFirst =
+    pointerType === 'touch' ||
+    (typeof window !== 'undefined' &&
+      window.matchMedia(TOUCH_FIRST_MEDIA_QUERY).matches)
+  const state = useBoundStore.getState()
+  const placedPiece = isTouchFirst
+    ? state.boardPieces.find(
+        (boardPiece) =>
+          !previousPieceUIDs.has(boardPiece.uid) &&
+          boardPiece.inventoryID === pieceID,
+      )
+    : undefined
+
+  if (!placedPiece) {
+    state.toggleSelectedPieceID('')
+    return
+  }
+
+  state.setSelectedPieceIDs([placedPiece.uid])
+  if (screenPoint && typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('hexoscape:piece-placed', {
+        detail: {
+          ...screenPoint,
+          inventoryID: placedPiece.inventoryID,
+          rotation: placedPiece.rotation,
+        },
+      }),
+    )
+  }
+}
+
 function placeStackableLaurVariant(
   piece: Piece,
   placement: Pick<ResolvedPlacement, 'coords' | 'altitude' | 'rotation'>,
@@ -154,8 +193,13 @@ function placeStackableLaurVariant(
     rotation: number
     worldPoint?: { x: number; z: number }
   },
+  pointerType?: string,
+  screenPoint?: { x: number; y: number },
 ) {
   const state = useBoundStore.getState()
+  const previousPieceUIDs = new Set(
+    state.boardPieces.map((boardPiece) => boardPiece.uid),
+  )
   state.togglePenMode(piece.id)
   const error = state.paintTile({
     piece,
@@ -175,7 +219,7 @@ function placeStackableLaurVariant(
     return
   }
 
-  state.toggleSelectedPieceID('')
+  finishPiecePlacement(piece.id, previousPieceUIDs, pointerType, screenPoint)
   enqueueSnackbar({
     message: 'Placed the stackable version',
     variant: 'success',
@@ -310,6 +354,9 @@ export function createMapClickHandler({
       boardPieces: currentState.boardPieces,
       setsUsed: currentState.hexMap.setsUsed,
     }
+    const previousPieceUIDs = new Set(
+      currentState.boardPieces.map((boardPiece) => boardPiece.uid),
+    )
     const placementPlan = resolvePlacementPlan(
       piece,
       hex,
@@ -413,6 +460,8 @@ export function createMapClickHandler({
                     stackablePlacement,
                     policy,
                     placementRequest,
+                    event.pointerType,
+                    { x: event.clientX, y: event.clientY },
                   )
                 }}
               >
@@ -429,6 +478,8 @@ export function createMapClickHandler({
             stackablePlacement,
             policy,
             placementRequest,
+            event.pointerType,
+            { x: event.clientX, y: event.clientY },
           )
           return
         }
@@ -517,7 +568,10 @@ export function createMapClickHandler({
           variant: 'info',
         })
       }
-      toggleSelectedPieceID('')
+      finishPiecePlacement(piece.id, previousPieceUIDs, event.pointerType, {
+        x: event.clientX,
+        y: event.clientY,
+      })
     }
   }
 }

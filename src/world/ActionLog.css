@@ -276,6 +276,13 @@
   }
 }
 
+@keyframes action-log-indicator-pulse {
+  50% {
+    background: color-mix(in srgb, var(--primary) 24%, var(--card));
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 18%, transparent);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .action-log__list {
     transition: none;
@@ -289,6 +296,10 @@
   .action-log__row--idle {
     animation: none;
     opacity: 0;
+  }
+
+  .action-log__toggle--pulse {
+    animation: none;
   }
 
   @keyframes action-log-reduced-fade {
@@ -309,5 +320,63 @@
 
   .action-log:has(~ .selected-piece-readout) {
     max-width: calc(100% - 220px);
+  }
+}
+
+@media (pointer: coarse), (hover: none), (max-width: 600px),
+  (min-width: 601px) and (max-height: 500px) {
+  .action-log__list,
+  .action-log__saved {
+    display: none;
+  }
+
+  .action-log__toggle {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+    border-radius: 9999px;
+    background: var(--card);
+    color: var(--card-foreground);
+    text-shadow: none;
+    opacity: 1;
+  }
+
+  .action-log__toggle--pulse {
+    animation: action-log-indicator-pulse 650ms ease-in-out 2;
+  }
+
+  .action-log__toggle > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  .action-log--expanded {
+    width: min(360px, calc(100% - 24px));
+    background: var(--card);
+    color: var(--card-foreground);
+    text-shadow: none;
+  }
+
+  .action-log--expanded .action-log__list {
+    display: block;
+  }
+
+  .action-log--expanded .action-log__saved {
+    display: flex;
+  }
+
+  .action-log--expanded .action-log__toggle > span {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
   }
 }

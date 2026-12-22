@@ -11,6 +11,7 @@ import ObjectiveMarkerControls from './ObjectiveMarkerControls'
 import { SelectedPieceControls } from './SelectedPieceControls'
 import { useMuiMediaQuery } from '../layout/useMuiMediaQuery'
 import SaveSelectionButton from './SaveSelectionButton'
+import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 
 const EMPTY_OBJECTIVE_MARKERS: ObjectiveMarker[] = []
 
@@ -28,6 +29,7 @@ const SelectedPieceReadout = ({
     (s) => s.hexMap.objectiveMarkers ?? EMPTY_OBJECTIVE_MARKERS,
   )
   const { isSmallScreenWidth, isShortScreen } = useMuiMediaQuery()
+  const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const [expandedSelectionKey, setExpandedSelectionKey] = useState<
     string | null
   >(null)
@@ -102,6 +104,7 @@ const SelectedPieceReadout = ({
   if (!selectedPieceIDs.length) {
     return null
   }
+  if (isTouchFirst) return null
   const firstBp = boardPieces.find((bp) => selectedPieceIDs.includes(bp.uid))
   if (!firstBp) return null
 
