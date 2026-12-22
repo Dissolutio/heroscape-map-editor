@@ -57,6 +57,11 @@ import type { GenericTerrainColorSettings } from './maphex/genericTerrainColors.
 const WallCellsOverlay = isCellsOverlay
   ? lazyWithRetry(() => import('./debug/WallCellsOverlay.tsx'))
   : null
+const FlatBirdsEyeGeometry = lazyWithRetry(() =>
+  import('./FlatBirdsEyeGeometry.tsx').then((module) => ({
+    default: module.FlatBirdsEyeGeometry,
+  })),
+)
 
 function RightClickPieceCapture({
   boardHexes,
@@ -165,7 +170,11 @@ export default function MapDisplay3D({
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const unsupportedPieceUIDs = useBoundStore((s) => s.unsupportedPieceUIDs)
   const isBirdsEye = useBoundStore((s) => s.cameraMode === 'birdsEye')
+  const birdsEyeLook = useBoundStore((s) => s.birdsEyeLook)
+  const isFlatBirdsEye = isBirdsEye && birdsEyeLook === 'flatTiles'
   const onionSkin = useBoundStore((s) => s.isBirdsEyeOnionSkin)
+  const isShowStartZones = useBoundStore((s) => s.isShowStartZones)
+  const isShowGlyphs = useBoundStore((s) => s.isShowGlyphs)
   const dragPreview = useBoundStore((s) => s.dragPreview)
   const unsupportedUIDSet = useMemo(
     () =>
@@ -446,10 +455,13 @@ export default function MapDisplay3D({
             onionSkin={onionSkin}
             suspendAppearance={ghostOtherPieces}
             isPerHexLand={isPerHexLand}
+            isFlatLook={isFlatBirdsEye}
             genericColors={genericColors}
             unsupportedUIDSet={unsupportedUIDSet}
             dragUIDSet={dragUIDSet}
             hiddenPieceUIDs={hiddenPieceUIDs}
+            isShowStartZones={isShowStartZones}
+            isShowGlyphs={isShowGlyphs}
             onPointerUpPaintPiece={onPointerUpPaintPiece}
           />
         )}
@@ -465,10 +477,13 @@ function BirdsEyeMapGeometry({
   onionSkin,
   suspendAppearance,
   isPerHexLand,
+  isFlatLook,
   genericColors,
   unsupportedUIDSet,
   dragUIDSet,
   hiddenPieceUIDs,
+  isShowStartZones,
+  isShowGlyphs,
   onPointerUpPaintPiece,
 }: {
   boardHexes: BoardHexes
@@ -477,10 +492,13 @@ function BirdsEyeMapGeometry({
   onionSkin: boolean
   suspendAppearance: boolean
   isPerHexLand: boolean
+  isFlatLook: boolean
   genericColors: GenericTerrainColorSettings
   unsupportedUIDSet: ReadonlySet<string>
   dragUIDSet: ReadonlySet<string>
   hiddenPieceUIDs: ReadonlySet<string>
+  isShowStartZones: boolean
+  isShowGlyphs: boolean
   onPointerUpPaintPiece: React.ComponentProps<
     typeof MapHex3D
   >['onPointerUpPaintPiece']
@@ -524,54 +542,72 @@ function BirdsEyeMapGeometry({
             visibility={visibility}
             enabled={!suspendAppearance}
           >
-            <SolidCaps
-              boardHexArr={instances.solidHexCaps}
-              onPointerUp={onPointerUpPaintPiece}
-              showAll
-            />
-            <FluidCaps
-              boardHexArr={instances.fluidHexCaps}
-              onPointerUp={onPointerUpPaintPiece}
-              showAll
-            />
             <ObjectiveMarkers3D birdsEyeVisibility={visibility} />
-            <Suspense fallback={null}>
-              {isPerHexLand ? (
-                <LandHexInstanced
+            {isFlatLook ? (
+              <Suspense fallback={null}>
+                <FlatBirdsEyeGeometry
                   boardHexes={hexes}
-                  boardPieces={pieces}
-                  viewingLevel={Infinity}
-                  genericColors={genericColors}
+                  pieces={pieces}
+                  visibility={visibility}
                   hiddenPieceUIDs={hiddenPieceUIDs}
+                  unsupportedUIDSet={unsupportedUIDSet}
+                  dragUIDSet={dragUIDSet}
+                  isShowStartZones={isShowStartZones}
+                  isShowGlyphs={isShowGlyphs}
                   onPointerUpPaintPiece={onPointerUpPaintPiece}
                 />
-              ) : (
-                <LandSubterrainInstanced data={subterrain} />
-              )}
-            </Suspense>
-            {pieces
-              .filter((bp) => !hiddenPieceUIDs.has(bp.uid))
-              .map((bp) => (
-                <MapBoardPiece3D
-                  key={bp.uid}
-                  bp={bp}
-                  forceVisible
-                  isUnsupported={
-                    unsupportedUIDSet.has(bp.uid) && !dragUIDSet.has(bp.uid)
-                  }
-                  onPointerUpPaintPiece={onPointerUpPaintPiece}
+              </Suspense>
+            ) : (
+              <>
+                <SolidCaps
+                  boardHexArr={instances.solidHexCaps}
+                  onPointerUp={onPointerUpPaintPiece}
+                  showAll
                 />
-              ))}
-            {hexArray
-              .filter((bh) => !hiddenPieceUIDs.has(bh.boardPieceUID ?? ''))
-              .map((bh) => (
-                <MapHex3D
-                  key={bh.id}
-                  boardHex={bh}
-                  forceVisible
-                  onPointerUpPaintPiece={onPointerUpPaintPiece}
+                <FluidCaps
+                  boardHexArr={instances.fluidHexCaps}
+                  onPointerUp={onPointerUpPaintPiece}
+                  showAll
                 />
-              ))}
+                <Suspense fallback={null}>
+                  {isPerHexLand ? (
+                    <LandHexInstanced
+                      boardHexes={hexes}
+                      boardPieces={pieces}
+                      viewingLevel={Infinity}
+                      genericColors={genericColors}
+                      hiddenPieceUIDs={hiddenPieceUIDs}
+                      onPointerUpPaintPiece={onPointerUpPaintPiece}
+                    />
+                  ) : (
+                    <LandSubterrainInstanced data={subterrain} />
+                  )}
+                </Suspense>
+                {pieces
+                  .filter((bp) => !hiddenPieceUIDs.has(bp.uid))
+                  .map((bp) => (
+                    <MapBoardPiece3D
+                      key={bp.uid}
+                      bp={bp}
+                      forceVisible
+                      isUnsupported={
+                        unsupportedUIDSet.has(bp.uid) && !dragUIDSet.has(bp.uid)
+                      }
+                      onPointerUpPaintPiece={onPointerUpPaintPiece}
+                    />
+                  ))}
+                {hexArray
+                  .filter((bh) => !hiddenPieceUIDs.has(bh.boardPieceUID ?? ''))
+                  .map((bh) => (
+                    <MapHex3D
+                      key={bh.id}
+                      boardHex={bh}
+                      forceVisible
+                      onPointerUpPaintPiece={onPointerUpPaintPiece}
+                    />
+                  ))}
+              </>
+            )}
           </BirdsEyeAppearance>
         )
       })}

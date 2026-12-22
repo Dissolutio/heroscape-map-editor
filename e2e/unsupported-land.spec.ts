@@ -9,6 +9,7 @@ import {
   waitForAppReady,
   waitForPopupsClosed,
 } from './fixtures'
+import { openSettingsTab } from './settings'
 
 /**
  * Deleting the tile under a stack turns the tile on top amber
@@ -38,6 +39,13 @@ test('deleting the tile under a tile flags the top one, and undo clears it', asy
 }) => {
   await page.goto(mapUrl(hexMap, [BOTTOM_ID]))
   await waitForAppReady(page)
+  const settings = await openSettingsTab(page, '3D View')
+  await settings.getByRole('combobox', { name: 'Camera mode' }).click()
+  await page.getByRole('option', { name: "Bird's eye" }).click()
+  await settings.getByRole('combobox', { name: "Bird's eye look" }).click()
+  await page.getByRole('option', { name: 'Flat tiles' }).click()
+  await settings.getByRole('button', { name: 'Close settings' }).click()
+  await waitForAppReady(page)
   const bottom = await findPieceUid(page, { inventoryID: 'g3', q: 2, r: 2 })
 
   // Place a tile on the tile with the real pen.
@@ -60,6 +68,16 @@ test('deleting the tile under a tile flags the top one, and undo clears it', asy
   await expect
     .poll(async () => (await snapshot(page))?.unsupportedPieceUIDs)
     .toEqual([top])
+  await page.keyboard.press('PageUp')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (uid) =>
+          window.__TEST__?.flatBirdsEyeLayers().current?.pieceStyles[uid],
+        top,
+      ),
+    )
+    .toBe('#ffa726')
 
   // Undo brings the bottom back and clears the flag.
   await page.keyboard.press('Control+z')

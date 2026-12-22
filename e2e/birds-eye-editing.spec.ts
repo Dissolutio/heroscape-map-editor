@@ -18,7 +18,9 @@ test('exact placement, level moves and fixed-level dragging preserve undo', asyn
   await waitForAppReady(page)
   const settings = await openSettingsTab(page, '3D View')
   await settings.getByRole('combobox', { name: 'Camera mode' }).click()
-  await page.getByRole('option', { name: "Bird's eye (Models)" }).click()
+  await page.getByRole('option', { name: "Bird's eye" }).click()
+  await settings.getByRole('combobox', { name: "Bird's eye look" }).click()
+  await page.getByRole('option', { name: 'Flat tiles' }).click()
   await settings.getByRole('button', { name: 'Close settings' }).click()
   await waitForAppReady(page)
   expect(
@@ -99,7 +101,7 @@ test('Bird’s-eye rotation turns selected pieces without a pivot hex', async ({
   await waitForAppReady(page)
   const settings = await openSettingsTab(page, '3D View')
   await settings.getByRole('combobox', { name: 'Camera mode' }).click()
-  await page.getByRole('option', { name: "Bird's eye (Models)" }).click()
+  await page.getByRole('option', { name: "Bird's eye" }).click()
   await settings.getByRole('button', { name: 'Close settings' }).click()
   await waitForAppReady(page)
   expect(
@@ -174,7 +176,7 @@ test('a fixed Void Marker refuses placement above the table', async ({
   await waitForAppReady(page)
   const settings = await openSettingsTab(page, '3D View')
   await settings.getByRole('combobox', { name: 'Camera mode' }).click()
-  await page.getByRole('option', { name: "Bird's eye (Models)" }).click()
+  await page.getByRole('option', { name: "Bird's eye" }).click()
   await settings.getByRole('button', { name: 'Close settings' }).click()
   await waitForAppReady(page)
   const before = await page.evaluate(
