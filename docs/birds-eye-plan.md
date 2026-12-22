@@ -265,3 +265,29 @@ resizing. Test negative coordinates and map edges in both.
      the infinite grid.
 5. **Flat tiles come from the SVG code** (see above), not hand-built
    meshes.
+
+## Owner decisions (2026-12-21, after the first phone test)
+
+6. **Pieces move smoothly; they never jump.** This is a must for Bird's eye,
+   and wanted for Free 3D too.
+   - **Dragging:** the dragged piece follows the finger or pointer
+     continuously, drawn slightly above the finger on touch so it stays
+     visible. A footprint outline on the grid shows where it would land.
+     The store changes only on drop.
+   - **Dropping:** the piece glides into its snapped place (about 100–150
+     ms) and the move is one undo step.
+   - **Rotate, Level Up/Down, Move all, undo and redo:** the store changes
+     at once, and the picture tweens from the old pose to the new one
+     instead of teleporting.
+   - Animation is presentation only; never animate stored state. Respect
+     prefers-reduced-motion (snap instantly).
+7. **No pivot hex in Bird's eye or on phones.** Rotating spins the piece in
+   place around its visual centre, then snaps it to the nearest valid fit
+   (stored rotation and origin hex are worked out from that). Users spin a
+   piece and slide it where it goes. Free 3D on desktop may keep today's
+   behaviour.
+8. **Flat tiles look like the SVG view:** bold fills, borders, no 3D caps or
+   sides, text always upright on screen. Bird's eye with Models stays
+   available, but Flat tiles is the look Bird's eye is built for.
+9. **Action log on phones:** collapsed by default to a small indicator that
+   pulses faintly in colour when an action happens. Tap it to expand.
