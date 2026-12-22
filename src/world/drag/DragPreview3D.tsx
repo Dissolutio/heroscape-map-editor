@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useRef, type ReactNode } from 'react'
 import type { Group } from 'three'
 import type { DragPreviewMember } from '../../data/dragMove'
+import { getMostImportantPlacementPreviewProblem } from '../../data/placementPreview'
 import { piecesSoFar } from '../../data/pieces'
 import { isPortAddonPieceID } from '../../data/portPieces'
 import useBoundStore from '../../store/store'
@@ -15,6 +16,7 @@ import { getLandPieceGhostSupport } from '../landPieceGhostSupport'
 import { LaurAddonPreview } from '../LaurAddonPreview'
 import { OperationPiecePreviewItem } from '../OperationPiecePreviews'
 import { PlacementFootprint } from '../PlacementFootprint'
+import { PlacementPreviewReason } from '../PlacementPreviewReason'
 
 /**
  * What a drag shows: each member's footprint where it would land, coloured
@@ -27,6 +29,7 @@ export function DragPreview3D() {
   const dragPreview = useBoundStore((s) => s.dragPreview)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const boardHexes = useBoundStore((s) => s.boardHexes)
+  const cameraMode = useBoundStore((s) => s.cameraMode)
   if (!dragPreview?.status || !dragPreview.pointerHex) return null
   const members: DragPreviewMember[] = dragPreview.members ?? [
     {
@@ -39,9 +42,24 @@ export function DragPreview3D() {
       unsupported: false,
     },
   ]
+  const diagnostic = getMostImportantPlacementPreviewProblem(
+    members,
+    cameraMode === 'birdsEye' ? 'exact' : 'smart',
+  )
+  const diagnosticAnchor = diagnostic
+    ? getBoardHex3DCoords(diagnostic.diagnostic.pointerHex)
+    : undefined
 
   return (
     <>
+      {diagnostic?.problem && diagnosticAnchor && (
+        <PlacementPreviewReason
+          anchor={diagnosticAnchor}
+          fallbackHex={diagnostic.diagnostic.pointerHex}
+          footprintHexes={diagnostic.diagnostic.footprintHexes}
+          problem={diagnostic.problem}
+        />
+      )}
       {members.map((member) => {
         const originalBp = boardPieces.find((bp) => bp.uid === member.uid)
         const piece = piecesSoFar[originalBp?.inventoryID ?? '']

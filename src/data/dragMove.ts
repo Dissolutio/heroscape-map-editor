@@ -32,6 +32,8 @@ import getPieceTemplateCoords from './rotationTransforms'
 import { getShipDeckHexIDs } from './shipDeck'
 import { getSeatedGroupUIDs } from './seatedObstacles'
 import { getPieceSupport } from './pieceSupport'
+import { getUnsupportedReasonText } from './supportReasonText'
+import { isAttachedPieceID } from './attachedPieceSupport'
 
 /**
  * Drag-to-move for selected pieces already on the board: the pure parts
@@ -248,10 +250,57 @@ export type DragTargetMember = {
   evaluation: PlacementEvaluation
   previewHex: CubeCoordinate & { altitude: number }
   unsupported: boolean
+  unsupportedReason?: string
   edgeIndex?: number
   edgeId?: HexEdgeId
   previewUnderHexes?: (BoardHex | undefined)[]
   previewIsShipDeckUnder?: boolean
+}
+
+const dragUnsupportedReasonCache = new WeakMap<
+  object,
+  WeakMap<object, Map<string, string>>
+>()
+
+function getCachedDragUnsupportedReason(
+  board: PlacementBoard,
+  members: DragTargetMember[],
+  simulated: NonNullable<ReturnType<typeof applyPieceMoves>>,
+  piece: BoardPiece,
+  unsupportedUIDs: ReadonlySet<string>,
+  policy?: PlacementPolicy,
+) {
+  const key = [
+    policy?.mode ?? 'free',
+    piece.uid,
+    ...[...unsupportedUIDs].sort(),
+    ...members
+      .map((member) => {
+        if (isPlacementBlocked(member.resolution)) return member.uid
+        const { coords, altitude, rotation } = member.resolution
+        return `${member.uid}:${coords.q}:${coords.r}:${coords.s}:${altitude}:${rotation}`
+      })
+      .sort(),
+  ].join('|')
+  let byHexes = dragUnsupportedReasonCache.get(board.boardPieces)
+  if (!byHexes) {
+    byHexes = new WeakMap()
+    dragUnsupportedReasonCache.set(board.boardPieces, byHexes)
+  }
+  let cache = byHexes.get(board.boardHexes)
+  if (!cache) {
+    cache = new Map()
+    byHexes.set(board.boardHexes, cache)
+  }
+  const cached = cache.get(key)
+  if (cached) return cached
+  const reason = getUnsupportedReasonText(simulated, piece, unsupportedUIDs)
+  if (cache.size >= 256) {
+    const oldestKey = cache.keys().next().value
+    if (oldestKey !== undefined) cache.delete(oldestKey)
+  }
+  cache.set(key, reason)
+  return reason
 }
 
 function hasMovingLadderSupport(
@@ -446,6 +495,7 @@ export function evaluateDragTarget(
   )
   const hasMovingSupportedFamily = targetMembers.some(
     (member) =>
+      isAttachedPieceID(member.bp.inventoryID) ||
       isSolidTerrainHex(member.piece.terrain) ||
       isFluidTerrainHex(member.piece.terrain) ||
       member.piece.id === Pieces.shipWall,
@@ -485,9 +535,23 @@ export function evaluateDragTarget(
         policy?.mode === 'exact'
           ? getShipDeckHexIDs(simulated.boardPieces)
           : undefined
+      const simulatedUnsupported = new Set(simulated.unsupportedPieceUIDs)
       for (const member of targetMembers) {
         const conflicted = simulated.conflictedPieceUIDs.includes(member.uid)
         member.unsupported = simulated.unsupportedPieceUIDs.includes(member.uid)
+        const simulatedPiece = simulated.boardPieces.find(
+          (piece) => piece.uid === member.uid,
+        )
+        if (member.unsupported && simulatedPiece) {
+          member.unsupportedReason = getCachedDragUnsupportedReason(
+            board,
+            targetMembers,
+            simulated,
+            simulatedPiece,
+            simulatedUnsupported,
+            policy,
+          )
+        }
         if (policy?.mode === 'exact') {
           if (
             !isPlacementBlocked(member.resolution) &&
@@ -826,6 +890,7 @@ export type DragPreviewMember = {
   footprintHexes: PlacementEvaluation['footprintHexes']
   previewBp: BoardPiece | null
   unsupported: boolean
+  unsupportedReason?: string
   edgeIndex?: number
   previewUnderHexes?: (BoardHex | undefined)[]
   previewIsShipDeckUnder?: boolean
@@ -879,6 +944,9 @@ export function getDragPreview(
       footprintHexes: member.evaluation.footprintHexes,
       previewBp: previewBPFor(member),
       unsupported: member.unsupported,
+      ...(member.unsupportedReason
+        ? { unsupportedReason: member.unsupportedReason }
+        : {}),
       ...(member.previewUnderHexes
         ? {
             previewUnderHexes: member.previewUnderHexes,
