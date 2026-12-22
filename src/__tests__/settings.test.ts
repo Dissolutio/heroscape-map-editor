@@ -79,6 +79,7 @@ describe('settings persistence', () => {
   it('uses defaults when no settings are stored', () => {
     expect(loadSettings()).toEqual(SETTINGS_DEFAULTS)
     expect(SETTINGS_DEFAULTS.isLightsAndShadowsRender).toBe(true)
+    expect(SETTINGS_DEFAULTS.isShowInfiniteGrid).toBe(false)
     expect(SETTINGS_DEFAULTS).toMatchObject({
       isShow2DExportLevelLogoLiveText: false,
       genericSolidCapColor: '#e63cc8',
@@ -105,6 +106,21 @@ describe('settings persistence', () => {
     })
     expect(getAmbientIntensity(DEFAULT_LOOK_SETTINGS, true)).toBe(0.5)
     expect(getAmbientIntensity(DEFAULT_LOOK_SETTINGS, false)).toBe(2)
+  })
+
+  it('loads and persists the infinite-grid preview preference', () => {
+    expect(loadSettings().isShowInfiniteGrid).toBe(false)
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({
+        v: 1,
+        values: { isShowInfiniteGrid: true },
+      }),
+    )
+    expect(loadSettings().isShowInfiniteGrid).toBe(true)
+    expect(
+      serializeSettings({ ...SETTINGS_DEFAULTS, isShowInfiniteGrid: true }),
+    ).toEqual({ v: 1, values: { isShowInfiniteGrid: true } })
   })
 
   it('migrates older camera settings to Free and validates the saved mode', () => {

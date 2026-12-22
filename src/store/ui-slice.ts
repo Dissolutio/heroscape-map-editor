@@ -199,6 +199,8 @@ export interface UISlice {
   toggleIsDisplayCapHeights: (b: boolean) => void
   isHideTableTop: boolean
   toggleIsHideTableTop: (b: boolean) => void
+  isShowInfiniteGrid: boolean
+  toggleIsShowInfiniteGrid: (show: boolean) => void
   isTopOutlinedInterlockHexes: boolean
   toggleIsTopOutlinedInterlockHexes: (b: boolean) => void
   isFrameloopDemand: boolean
@@ -1250,6 +1252,7 @@ const createUISlice: StateCreator<
         s.isHideTableTop = b
       }),
     ),
+  toggleIsShowInfiniteGrid: (show) => set({ isShowInfiniteGrid: show }),
   toggleIsTopOutlinedInterlockHexes: (b: boolean) =>
     set(
       produce((s) => {

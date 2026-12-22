@@ -474,3 +474,19 @@ outliers dropped. Existing maps larger than those caps remain loadable, as in
 the 80-by-80 benchmark. The cap tests in
 `src/__tests__/map-load-growth-cap.test.ts` also pin behavior for outliers up
 to 100,000 hexes away.
+
+### Step 4 preview comparison
+
+One preview-enabled run used the same headless Chromium/SwiftShader setup,
+viewport, and 5,000-piece fixture:
+
+| Configuration            | Orbit p50 / p95 / max (ms) | Pointer p50 / p95 / max (ms) | Frames, orbit / pointer |
+| ------------------------ | -------------------------: | ---------------------------: | ----------------------: |
+| Low, lights off, grid on | 482.5 / 5182.9 / 5182.9     | 973.3 / 1821 / 1821            | 3 / 5                   |
+| Low, lights on, grid on  | 4032.9 / 10381.2 / 10381.2  | 1644 / 2965.6 / 2965.6         | 3 / 4                   |
+
+Load to the 5,000-piece snapshot took 61,112 ms; the test-bridge paint took
+20,503.4 ms. Frame-time samples fall within the broad variation of the two
+grid-off runs above. Paint was slightly slower than the previous 19,985.8 ms
+maximum. This single, low-frame-count run is too noisy to attribute differences
+to the grid or establish a performance claim.

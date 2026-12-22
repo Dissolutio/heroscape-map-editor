@@ -516,6 +516,10 @@ const ViewPreferencesSwitchForm = () => {
   }
   const isHideTableTop = useBoundStore((s) => s.isHideTableTop)
   const toggleIsHideTableTop = useBoundStore((s) => s.toggleIsHideTableTop)
+  const isShowInfiniteGrid = useBoundStore((s) => s.isShowInfiniteGrid)
+  const toggleIsShowInfiniteGrid = useBoundStore(
+    (s) => s.toggleIsShowInfiniteGrid,
+  )
   const handleChangeHideTableTop = (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
@@ -698,6 +702,19 @@ const ViewPreferencesSwitchForm = () => {
             label="Hide TableTop"
           />
         )}
+        <ControlLabel
+          control={
+            <Switch
+              size="sm"
+              checked={isShowInfiniteGrid}
+              onChange={(event) =>
+                toggleIsShowInfiniteGrid(event.target.checked)
+              }
+            />
+          }
+          title="Preview the world-aligned infinite hex grid in the 3D view"
+          label="Show infinite grid"
+        />
         <ControlLabel
           control={
             <Switch

@@ -81,7 +81,7 @@ test('benchmarks each renderer in software WebGL', async ({ page }) => {
   expect(reports).toHaveLength(2)
 })
 
-test('captures a compact 5,000-piece software WebGL baseline', async ({
+test('measures a compact 5,000-piece map with the infinite-grid preview', async ({
   page,
 }) => {
   test.setTimeout(300_000)
@@ -110,6 +110,12 @@ test('captures a compact 5,000-piece software WebGL baseline', async ({
     },
     boardPieces,
   }
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'settings',
+      JSON.stringify({ v: 1, values: { isShowInfiniteGrid: true } }),
+    )
+  })
   await page.route('**/json-maps/All_Tiles_SVG_Test.json', (route) =>
     route.fulfill({
       status: 200,
@@ -200,11 +206,13 @@ test('captures a compact 5,000-piece software WebGL baseline', async ({
   })
   expect(paint.accepted).toBe(true)
   console.log(
-    `5,000-piece compact software-WebGL baseline: ${JSON.stringify({
-      loadMs,
-      report,
-      paint,
-    })}`,
+    `5,000-piece compact software-WebGL measurement with infinite-grid preview: ${JSON.stringify(
+      {
+        loadMs,
+        report,
+        paint,
+      },
+    )}`,
   )
 })
 

@@ -37,6 +37,7 @@ export type SettingsValues = {
   useHighQualityForPicture: boolean
   isDisplayCapHeights: boolean
   isHideTableTop: boolean
+  isShowInfiniteGrid: boolean
   useLegacyStartZones: boolean
   isOverlayPiecesFollowLand: boolean
   isShowActionLog: boolean
@@ -85,6 +86,7 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   useHighQualityForPicture: false,
   isDisplayCapHeights: false,
   isHideTableTop: false,
+  isShowInfiniteGrid: false,
   useLegacyStartZones: false,
   isOverlayPiecesFollowLand: true,
   isShowActionLog: true,
@@ -194,6 +196,7 @@ const validSettingValue = (
       'useHighQualityForPicture',
       'isDisplayCapHeights',
       'isHideTableTop',
+      'isShowInfiniteGrid',
       'useLegacyStartZones',
       'isOverlayPiecesFollowLand',
       'isShowActionLog',

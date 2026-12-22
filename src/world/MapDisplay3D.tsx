@@ -25,6 +25,7 @@ import ObjectiveMarkerPlacementPreview from './ObjectiveMarkerPlacementPreview.t
 import { OperationPiecePreviews } from './OperationPiecePreviews.tsx'
 import PiecePreview from './PiecePreview.tsx'
 import { TableSurfaceMesh } from './TableSurfaceMesh.tsx'
+import InfiniteGrid from './InfiniteGrid.tsx'
 import { DragPreview3D } from './drag/DragPreview3D.tsx'
 import { PieceMotionLayer, usePieceMotionUIDs } from './PieceMotionLayer.tsx'
 import { clearLastPointerWorldPoint } from './hoverWorldPoint.ts'
@@ -246,6 +247,16 @@ export default function MapDisplay3D({
     [hexMap],
   )
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
+  const isShowInfiniteGrid = useBoundStore((s) => s.isShowInfiniteGrid)
+  const isHideTableTop = useBoundStore((s) => s.isHideTableTop)
+  const pictureCaptureOptions = useBoundStore((s) => s.pictureCaptureOptions)
+  const transparentPictureBackground = useBoundStore(
+    (s) => s.lookSettings.transparentPictureBackground,
+  )
+  const hideGridForTransparentCapture =
+    isTakingPicture &&
+    (pictureCaptureOptions?.transparentBackground ??
+      transparentPictureBackground)
   const dragPreviewUID = useBoundStore((s) => s.dragPreview?.uid)
   const ghostOtherPieces = isVoidMatDragging() && !!dragPreviewUID
   const landRendererMode = getLandRendererMode(
@@ -355,6 +366,9 @@ export default function MapDisplay3D({
         length={length}
         contentBounds={infiniteContentBounds}
       />
+      {isShowInfiniteGrid &&
+        !isHideTableTop &&
+        !hideGridForTransparentCapture && <InfiniteGrid />}
       <group ref={mapGroupRef}>
         <PiecePreview />
         <ObjectiveMarkerPlacementPreview />
