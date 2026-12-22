@@ -405,3 +405,35 @@ test('sheet gestures belong to their starting surface', async ({ page }) => {
   )
   await expect(handle).toHaveAttribute('aria-expanded', 'false')
 })
+
+test("the phone toolbox moves pieces to exact levels in Bird's eye and says why they are amber", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(FIXTURE_URL)
+  await waitForAppReady(page)
+  const settings = await openSettingsTab(page, '3D View')
+  await settings.getByRole('combobox', { name: 'Camera mode' }).click()
+  await pickFromMenu(page, /Bird's eye/)
+  await page.getByRole('button', { name: 'Close settings' }).click()
+  const grass = await findPieceUid(page, { inventoryID: 'g1', q: 0, r: 2 })
+  await clickPiece(page, grass)
+  const toolbox = page.getByTestId('selected-piece-toolbox')
+  const read = () =>
+    page.evaluate((uid) => {
+      const piece = window.__TEST__
+        ?.listPieces()
+        .find((candidate) => candidate.uid === uid)
+      return {
+        altitude: piece?.altitude,
+        viewingLevel: window.__TEST__?.snapshot().viewingLevel,
+      }
+    }, grass)
+  await expect(toolbox).not.toContainText('Unsupported')
+  await toolbox.getByRole('button', { name: 'Level Up' }).click()
+  await expect.poll(read).toEqual({ altitude: 1, viewingLevel: 2 })
+  await expect(toolbox).toContainText('Unsupported: Nothing under it')
+  await toolbox.getByRole('button', { name: 'Level Down' }).click()
+  await expect.poll(read).toEqual({ altitude: 0, viewingLevel: 1 })
+  await expect(toolbox).not.toContainText('Unsupported')
+})

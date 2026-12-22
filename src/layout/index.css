@@ -331,6 +331,14 @@ body > .stats-panel {
   color: var(--muted-foreground);
   font-size: 0.75rem;
 }
+.build-toolbox-preview .build-toolbox-conflicted {
+  color: var(--destructive);
+  font-weight: 700;
+}
+.build-toolbox-preview .build-toolbox-unsupported {
+  color: var(--warning);
+  font-weight: 700;
+}
 .build-toolbox-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

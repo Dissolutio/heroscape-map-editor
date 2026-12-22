@@ -12,6 +12,8 @@ import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode'
 import useBoundStore from '../store/store'
 import { SELECT_PEN_MODE } from '../types'
 import { rotateSelectedPieces } from './rotateSelectedPieces'
+import { stepBirdsEyeLevel } from './birdsEyeLevelCommands'
+import { getSelectedPieceProblem } from '../data/selectedPieceProblem'
 
 export function PieceFootprintPreview({
   inventoryID,
@@ -71,13 +73,32 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
   const selectedPieces = boardPieces.filter((piece) =>
     selectedPieceIDs.includes(piece.uid),
   )
+  const boardHexes = useBoundStore((state) => state.boardHexes)
+  const conflictedPieceUIDs = useBoundStore(
+    (state) => state.conflictedPieceUIDs,
+  )
+  const unsupportedPieceUIDs = useBoundStore(
+    (state) => state.unsupportedPieceUIDs,
+  )
   const firstPiece = selectedPieces[0]
   if (!firstPiece) return null
 
   const piece = piecesSoFar[firstPiece.inventoryID]
   const title = piece?.title ?? firstPiece.inventoryID
+  const problem = getSelectedPieceProblem(
+    { boardHexes, boardPieces },
+    selectedPieces,
+    conflictedPieceUIDs,
+    unsupportedPieceUIDs,
+  )
   const canMoveDown = selectedPieces.some((selected) => selected.altitude > 0)
   const moveLevel = (delta: 1 | -1) => {
+    // Bird's eye moves pieces to exact levels, explains refusals and keeps
+    // the piece's level in view.
+    if (useBoundStore.getState().cameraMode === 'birdsEye') {
+      stepBirdsEyeLevel(delta)
+      return
+    }
     movePieces({
       moves: selectedPieces
         .filter((selected) => selected.altitude + delta >= 0)
@@ -111,6 +132,17 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
             {piece?.size ?? 1}-hex · Alt {firstPiece.altitude} · Rotation{' '}
             {firstPiece.rotation}
           </span>
+          {problem && (
+            <span
+              className={
+                problem.kind === 'conflicted'
+                  ? 'build-toolbox-conflicted'
+                  : 'build-toolbox-unsupported'
+              }
+            >
+              {problem.text}
+            </span>
+          )}
         </div>
       </div>
       <div className="build-toolbox-actions">
