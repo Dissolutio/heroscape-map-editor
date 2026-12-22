@@ -235,7 +235,9 @@ test('Flat tiles draw readable, upright labels', async ({ page }) => {
     counts.share = (counts.top + counts.bottom) / (image.width * image.height)
     return counts
   }
-  await expect.poll(async () => (await darkPixels()).share).toBeGreaterThan(0.04)
+  await expect
+    .poll(async () => (await darkPixels()).share)
+    .toBeGreaterThan(0.04)
   const { top, bottom } = await darkPixels()
   expect(top).toBeGreaterThan(bottom * 1.2)
 })
