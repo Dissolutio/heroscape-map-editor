@@ -22,6 +22,7 @@ import {
   type RotationPivot,
   createRotationPivot,
   getClosestOwnedPieceHex,
+  isRotationPivotEnabled,
   shouldSetRotationPivotOnClick,
 } from '../data/rotationPivot'
 import {
@@ -169,6 +170,8 @@ export interface UISlice {
     pointerPoint?: { x: number; z: number },
     clickedHex?: BoardHex,
   ) => void
+  isTouchFirst: boolean
+  setIsTouchFirst: (value: boolean) => void
   setSelectedPieceIDs: (ids: readonly string[]) => void
   rotationPivot: RotationPivot | null
   setRotationPivot: (pivot: RotationPivot | null) => void
@@ -488,6 +491,15 @@ const createUISlice: StateCreator<
   setObjectiveMarkerDragPreview: (preview) =>
     set({ objectiveMarkerDragPreview: preview }),
   rotationPivot: null,
+  isTouchFirst:
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse) and (hover: none)').matches,
+  setIsTouchFirst: (value) =>
+    set((state) => ({
+      isTouchFirst: value,
+      ...(value && !state.isTouchFirst ? { rotationPivot: null } : {}),
+    })),
   toggleSelectedPieceID: (
     pieceID: string,
     multiSelect?: boolean,
@@ -529,7 +541,9 @@ const createUISlice: StateCreator<
             ? getClosestOwnedPieceHex(state.boardHexes, pieceID, pointerPoint)
             : undefined) ??
           (clickedHex?.boardPieceUID === pieceID ? clickedHex : undefined)
+        const canSetRotationPivot = isRotationPivotEnabled(state)
         if (
+          canSetRotationPivot &&
           pieceID &&
           hitHex &&
           shouldSetRotationPivotOnClick(
@@ -593,6 +607,7 @@ const createUISlice: StateCreator<
         }
 
         if (
+          canSetRotationPivot &&
           pieceID &&
           !wasSelected &&
           state.selectedPieceIDs.includes(pieceID) &&
@@ -604,6 +619,7 @@ const createUISlice: StateCreator<
           const pivot = piece && createRotationPivot(piece, hitHex)
           if (pivot) state.rotationPivot = pivot
         }
+        if (!canSetRotationPivot) state.rotationPivot = null
       }),
     )
   },
@@ -623,7 +639,7 @@ const createUISlice: StateCreator<
   setRotationPivot: (pivot: RotationPivot | null) =>
     set(
       produce((state) => {
-        state.rotationPivot = pivot
+        state.rotationPivot = isRotationPivotEnabled(state) ? pivot : null
       }),
     ),
   hoveredPieceID: '',
@@ -998,7 +1014,10 @@ const createUISlice: StateCreator<
         key: 'settings-storage-error',
       })
     }
-    set({ cameraMode })
+    set({
+      cameraMode,
+      ...(cameraMode === 'birdsEye' ? { rotationPivot: null } : {}),
+    })
   },
   toggleIsCameraDisabled: (b: boolean) =>
     set(

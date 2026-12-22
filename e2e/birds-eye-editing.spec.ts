@@ -21,6 +21,9 @@ test('exact placement, level moves and fixed-level dragging preserve undo', asyn
   await page.getByRole('option', { name: "Bird's eye (Models)" }).click()
   await settings.getByRole('button', { name: 'Close settings' }).click()
   await waitForAppReady(page)
+  expect(
+    await page.evaluate(() => window.__TEST__?.snapshot().cameraMode),
+  ).toBe('birdsEye')
 
   await page.keyboard.press('PageUp')
   await expect
@@ -87,6 +90,60 @@ test('exact placement, level moves and fixed-level dragging preserve undo', asyn
   await expect
     .poll(async () => (await readPiece())?.pieceCoords)
     .toEqual({ q: 2, r: 2, s: -4 })
+})
+
+test('Bird’s-eye rotation turns selected pieces without a pivot hex', async ({
+  page,
+}) => {
+  await page.goto(FIXTURE_URL)
+  await waitForAppReady(page)
+  const settings = await openSettingsTab(page, '3D View')
+  await settings.getByRole('combobox', { name: 'Camera mode' }).click()
+  await page.getByRole('option', { name: "Bird's eye (Models)" }).click()
+  await settings.getByRole('button', { name: 'Close settings' }).click()
+  await waitForAppReady(page)
+  expect(
+    await page.evaluate(() => window.__TEST__?.snapshot().cameraMode),
+  ).toBe('birdsEye')
+
+  const uid = await page.evaluate(
+    () =>
+      window.__TEST__?.listPieces().find((piece) => piece.inventoryID === 'g1')
+        ?.uid,
+  )
+  if (!uid) throw new Error('Fixture grass tile not found')
+  await setPen(page, 'select', 0)
+  await clickPiece(page, uid)
+  const before = await page.evaluate(
+    (pieceUID) =>
+      window.__TEST__?.listPieces().find((piece) => piece.uid === pieceUID),
+    uid,
+  )
+  expect(
+    await page.evaluate(() => window.__TEST__?.snapshot().rotationPivot),
+  ).toBeNull()
+  await page.keyboard.press('q')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (pieceUID) =>
+          window.__TEST__?.listPieces().find((piece) => piece.uid === pieceUID)
+            ?.rotation,
+        uid,
+      ),
+    )
+    .toBe(1)
+  expect(
+    await page.evaluate(
+      (pieceUID) =>
+        window.__TEST__?.listPieces().find((piece) => piece.uid === pieceUID)
+          ?.pieceCoords,
+      uid,
+    ),
+  ).toEqual(before?.pieceCoords)
+  expect(
+    await page.evaluate(() => window.__TEST__?.snapshot().rotationPivot),
+  ).toBeNull()
 })
 
 test('Free camera retains smart placement', async ({ page }) => {

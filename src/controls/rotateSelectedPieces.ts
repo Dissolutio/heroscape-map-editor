@@ -1,6 +1,7 @@
 import { enqueueSnackbar } from 'notistack'
 import { getGroupRotationBlockedReason } from '../data/evaluateGroupRotation'
 import { piecesSoFar } from '../data/pieces'
+import { rotatePiecesInPlace } from '../data/rotateInPlace'
 import {
   type PlacementBlockedReason,
   hangsOffMap,
@@ -9,6 +10,7 @@ import {
 import { rotateGroupAroundPivot } from '../data/rotateGroup'
 import {
   isRotationPivotAtPieceOrigin,
+  isRotationPivotEnabled,
   resolveRotationPivot,
 } from '../data/rotationPivot'
 import useBoundStore from '../store/store'
@@ -30,6 +32,8 @@ export function rotateSelectedPieces(
     boardPieces,
     boardHexes,
     selectedPieceIDs,
+    cameraMode,
+    isTouchFirst,
     rotationPivot: storedRotationPivot,
     movePieces,
     setPiecePreviews,
@@ -64,6 +68,36 @@ export function rotateSelectedPieces(
       firstBp.pieceCoords,
       groupRotationPivot.coords,
     )
+
+  if (!isRotationPivotEnabled({ cameraMode, isTouchFirst })) {
+    const targetRotations = new Map(
+      selectedBoardPieces.map((piece) => [
+        piece.uid,
+        getRotationByListStep(piece.inventoryID, piece.rotation, direction),
+      ]),
+    )
+    const moves = rotatePiecesInPlace(
+      selectedBoardPieces,
+      targetRotations,
+      direction,
+    )
+    const blockedReason = getGroupRotationBlockedReason(
+      { boardHexes, boardPieces },
+      selectedBoardPieces,
+      moves,
+    )
+    if (blockedReason) {
+      showBlockedRotation(blockedReason)
+      setPiecePreviews(null)
+      return
+    }
+    setPiecePreviews(null)
+    movePieces({
+      moves,
+      ...(cameraMode === 'birdsEye' ? { preserveExactLevels: true } : {}),
+    })
+    return
+  }
 
   if (isMulti || hasNonOriginPivot) {
     if (hasNonOriginPivot && !hasIntegerRotationSteps(firstBp.inventoryID)) {

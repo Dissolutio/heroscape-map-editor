@@ -33,6 +33,7 @@ and dependencies are intentionally omitted.
 - **Key Call Sites:** [`src/world/MapDisplay3D.tsx`](./src/world/MapDisplay3D.tsx) reads map and interaction state; controls in [`src/controls/`](./src/controls/) invoke store actions.
 - **Key Call Sites:** [`src/utils/undoWithSelectionRestore.ts`](./src/utils/undoWithSelectionRestore.ts) coordinates undo/redo with selection restoration; [`src/controls/useApplyHotkeys.tsx`](./src/controls/useApplyHotkeys.tsx) wires keyboard actions.
 - **Exact-level commands:** [`src/data/placementLevels.ts`](./src/data/placementLevels.ts) converts displayed levels to placement altitudes; [`src/data/birdsEyeLevelCommands.ts`](./src/data/birdsEyeLevelCommands.ts) plans selected-piece level moves, invoked by [`src/controls/birdsEyeLevelCommands.ts`](./src/controls/birdsEyeLevelCommands.ts).
+- **Rotation in place:** [`src/data/rotateInPlace.ts`](./src/data/rotateInPlace.ts) derives snapped piece origins that preserve the selected footprint group's visual centre for Bird's-eye and phone rotation.
 
 ## UI Feedback, Dialogs & Settings
 

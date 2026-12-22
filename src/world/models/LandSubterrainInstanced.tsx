@@ -322,10 +322,15 @@ function SubterrainInstance({
       onPointerMove={(e: ThreeEvent<PointerEvent>) =>
         // a tile's side stands for its top in that column
         isDragging() &&
-        reportDragTargetHex(findPieceHexAt(item.uid, e.point), item.uid, {
-          x: e.point.x,
-          z: e.point.z,
-        }) &&
+        reportDragTargetHex(
+          findPieceHexAt(item.uid, e.point),
+          item.uid,
+          {
+            x: e.point.x,
+            z: e.point.z,
+          },
+          { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
+        ) &&
         e.stopPropagation()
       }
       frustumCulled={false}

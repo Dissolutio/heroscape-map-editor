@@ -1,4 +1,11 @@
-import { expect, FIXTURE_URL, setPen, test, waitForAppReady } from './fixtures'
+import {
+  expect,
+  findPieceUid,
+  FIXTURE_URL,
+  setPen,
+  test,
+  waitForAppReady,
+} from './fixtures'
 import { openSettingsTab } from './settings'
 
 test('phone touch pans and pinches without placing a piece', async ({
@@ -10,6 +17,7 @@ test('phone touch pans and pinches without placing a piece', async ({
     isMobile: true,
     viewport: { width: 390, height: 844 },
   })
+
   const page = await context.newPage()
   try {
     await page.goto(FIXTURE_URL)
@@ -99,6 +107,54 @@ test('phone touch pans and pinches without placing a piece', async ({
     expect(
       await page.evaluate(() => window.__TEST__?.snapshot().pieceCount),
     ).toBe(before.count)
+  } finally {
+    await context.close()
+  }
+})
+
+test('long-pressing a piece opens its selection actions', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: 'http://localhost:5173',
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await context.newPage()
+  try {
+    await page.goto(FIXTURE_URL)
+    await waitForAppReady(page)
+    await setPen(page, 'select', 0)
+    const uid = await findPieceUid(page, {
+      inventoryID: 'g1',
+      q: 0,
+      r: 2,
+    })
+    const point = await page.evaluate(
+      (pieceUID) => window.__TEST__?.screenPosOfPiece(pieceUID) ?? null,
+      uid,
+    )
+    const bounds = await page.locator('canvas').first().boundingBox()
+    if (!point || !bounds) throw new Error('Touch target unavailable')
+    const cdp = await context.newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: bounds.x + point.x, y: bounds.y + point.y, id: 1 }],
+    })
+    await expect(
+      page.getByRole('menu', { name: 'Piece selection actions' }),
+    ).toBeVisible()
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    })
+    await expect(
+      page.getByRole('menu', { name: 'Piece selection actions' }),
+    ).toBeVisible()
+    expect(
+      await page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
+    ).toContain(uid)
   } finally {
     await context.close()
   }
