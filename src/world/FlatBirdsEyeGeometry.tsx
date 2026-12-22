@@ -1,33 +1,29 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
 import {
   BufferGeometry,
   Color,
   DoubleSide,
   Float32BufferAttribute,
   MeshBasicMaterial,
-  SRGBColorSpace,
-  Texture,
 } from 'three'
 import {
   updateFlatBirdsEyeColorAttribute,
   getChangedFlatBirdsEyeInstanceUIDs,
-  getFlatBirdsEyeLabelFontSize,
-  getFlatBirdsEyeLabelYaw,
   getFlatBirdsEyePieceColor,
   partitionFlatBirdsEyePieces,
   type FlatBirdsEyeInstanceState,
 } from '../data/flatBirdsEye'
 import type { BirdsEyeVisibility } from '../data/birdsEyeVisibility'
 import {
+  type FlatTileLabel,
   getFlatTileArtworkLabels,
   getFlatTileRecipe,
   getFlatTileTransform,
 } from '../flat-tiles/converter'
 import type { BoardHex, BoardHexes, BoardPiece } from '../types'
 import useBoundStore from '../store/store'
-import { HEXGRID_HEX_RADIUS } from '../utils/constants'
+import { FlatLabelMesh } from './FlatLabelMesh'
 import { MapBoardPiece3D } from './MapBoardPiece3D'
 
 const FLAT_GEOMETRY_CHUNK_SIZE = 128
@@ -245,109 +241,6 @@ function updateChunkColors(
   }
 }
 
-function makeLabelBatch(instances: readonly FlatBirdsEyeInstanceState[]) {
-  if (typeof document === 'undefined') return undefined
-  const labels = instances.flatMap(({ piece, transform }) => {
-    return getFlatTileArtworkLabels(piece.inventoryID, piece.rotation).map(
-      (label) => ({
-        text: label.text,
-        fontSize:
-          getFlatBirdsEyeLabelFontSize(piece.inventoryID, label.text) *
-          HEXGRID_HEX_RADIUS,
-        position: [
-          transform.position[0] + label.position[0],
-          transform.position[1] + label.position[1] + 0.035,
-          transform.position[2] + label.position[2],
-        ] as const,
-      }),
-    )
-  })
-  if (labels.length === 0) return undefined
-
-  const texts = [...new Set(labels.map(({ text }) => text))]
-  const fontPixels = 64
-  const cellWidth = 288
-  const cellHeight = 96
-  const columns = 5
-  const rows = Math.ceil(texts.length / columns)
-  const canvas = document.createElement('canvas')
-  canvas.width = columns * cellWidth
-  canvas.height = rows * cellHeight
-  const context = canvas.getContext('2d')
-  if (!context) return undefined
-  context.font = `600 ${fontPixels}px Inter, Arial, Helvetica, sans-serif`
-  context.textAlign = 'center'
-  context.textBaseline = 'middle'
-  const atlas = new Map<string, number>()
-  texts.forEach((text, index) => {
-    atlas.set(text, index)
-    const x = (index % columns) * cellWidth
-    const y = Math.floor(index / columns) * cellHeight
-    context.lineWidth = 10
-    context.lineJoin = 'round'
-    context.strokeStyle = '#ffffff'
-    context.fillStyle = '#111111'
-    context.strokeText(
-      text,
-      x + cellWidth / 2,
-      y + cellHeight / 2,
-      cellWidth - 8,
-    )
-    context.fillText(text, x + cellWidth / 2, y + cellHeight / 2, cellWidth - 8)
-  })
-  const texture = new Texture(canvas)
-  // The label coordinates below count rows from the top of the canvas.
-  texture.flipY = false
-  texture.colorSpace = SRGBColorSpace
-  texture.needsUpdate = true
-
-  const positions: number[] = []
-  const uvs: number[] = []
-  const centers: number[] = []
-  for (const label of labels) {
-    const index = atlas.get(label.text) ?? 0
-    const column = index % columns
-    const row = Math.floor(index / columns)
-    const u0 = (column * cellWidth) / canvas.width
-    const u1 = ((column + 1) * cellWidth) / canvas.width
-    const v0 = (row * cellHeight) / canvas.height
-    const v1 = ((row + 1) * cellHeight) / canvas.height
-    const width = (label.fontSize * cellWidth) / fontPixels
-    const height = (label.fontSize * cellHeight) / fontPixels
-    const [x, y, z] = label.position
-    centers.push(x, y, z, x, y, z, x, y, z, x, y, z, x, y, z, x, y, z)
-    positions.push(
-      x - width / 2,
-      y,
-      z - height / 2,
-      x + width / 2,
-      y,
-      z - height / 2,
-      x + width / 2,
-      y,
-      z + height / 2,
-      x - width / 2,
-      y,
-      z - height / 2,
-      x + width / 2,
-      y,
-      z + height / 2,
-      x - width / 2,
-      y,
-      z + height / 2,
-    )
-    uvs.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1)
-  }
-  const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2))
-  geometry.setAttribute(
-    'flatLabelCenter',
-    new Float32BufferAttribute(centers, 3),
-  )
-  return { geometry, texture }
-}
-
 function FlatTileLabels({
   instances,
   visibility,
@@ -355,68 +248,26 @@ function FlatTileLabels({
   instances: readonly FlatBirdsEyeInstanceState[]
   visibility: Exclude<BirdsEyeVisibility, 'hidden'>
 }) {
-  const labelBatch = useMemo(() => makeLabelBatch(instances), [instances])
-  const labelYaw = useRef({ value: 0 })
-  const material = useMemo(() => {
-    if (!labelBatch) return undefined
-    const nextMaterial = new MeshBasicMaterial({
-      map: labelBatch.texture,
-      transparent: true,
-      depthWrite: false,
-      side: DoubleSide,
-      toneMapped: false,
-    })
-    nextMaterial.onBeforeCompile = (shader) => {
-      shader.uniforms.uFlatLabelYaw = labelYaw.current
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          '#include <common>',
-          '#include <common>\nattribute vec3 flatLabelCenter;\nuniform float uFlatLabelYaw;',
-        )
-        .replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-              vec3 flatLabelOffset = transformed - flatLabelCenter;
-              float flatLabelCos = cos(uFlatLabelYaw);
-              float flatLabelSin = sin(uFlatLabelYaw);
-              transformed = flatLabelCenter + vec3(
-                flatLabelOffset.x * flatLabelCos + flatLabelOffset.z * flatLabelSin,
-                flatLabelOffset.y,
-                -flatLabelOffset.x * flatLabelSin + flatLabelOffset.z * flatLabelCos
-              );`,
-        )
-    }
-    nextMaterial.customProgramCacheKey = () =>
-      'flat-birds-eye-label-screen-upright'
-    return nextMaterial
-  }, [labelBatch])
-
-  useFrame(({ camera }) => {
-    const cameraRight = camera.matrixWorld.elements
-    labelYaw.current.value = getFlatBirdsEyeLabelYaw(
-      cameraRight[0],
-      cameraRight[2],
-    )
-  })
-
-  useLayoutEffect(
-    () => () => {
-      labelBatch?.geometry.dispose()
-      labelBatch?.texture.dispose()
-      material?.dispose()
-    },
-    [labelBatch, material],
+  const labels = useMemo(
+    () =>
+      instances.flatMap(({ piece, transform }) =>
+        getFlatTileArtworkLabels(piece.inventoryID, piece.rotation).map(
+          (label): FlatTileLabel => ({
+            ...label,
+            position: [
+              transform.position[0] + label.position[0],
+              transform.position[1] + label.position[1] + 0.035,
+              transform.position[2] + label.position[2],
+            ],
+          }),
+        ),
+      ),
+    [instances],
   )
-  if (!labelBatch || !material) return null
   return (
-    <mesh
-      geometry={labelBatch.geometry}
-      material={material}
-      raycast={() => null}
-      frustumCulled={false}
-      renderOrder={12}
+    <FlatLabelMesh
+      labels={labels}
       userData={{ birdsEyeVisibility: visibility }}
-      dispose={null}
     />
   )
 }

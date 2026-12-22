@@ -5,10 +5,7 @@ import {
 } from 'three'
 import type { BirdsEyeVisibility } from './birdsEyeVisibility'
 import { getFlatTileRecipe } from '../flat-tiles/converter'
-import { hexTextStyle } from '../svg-map/svgText'
-import { type BoardPiece, HexTerrain } from '../types'
-import { SVG_HEX_RADIUS } from '../utils/constants'
-import { piecesSoFar } from './pieces'
+import type { BoardPiece } from '../types'
 import { shouldRenderPlacedPiece } from './startZoneVisibility'
 
 export type FlatBirdsEyeColorSpan = {
@@ -106,21 +103,20 @@ export function getFlatBirdsEyePieceColor(
   return '#ffffff'
 }
 
-/** A label's font size in hex radii, the same as the SVG view draws it. */
-export function getFlatBirdsEyeLabelFontSize(
-  inventoryID: string,
-  text: string,
+/**
+ * The angle a label is drawn at, in radians from +X toward +Z. Most text is
+ * upright on screen. Words along a wall follow it, turned around when they
+ * would be upside down on screen. The label shader does the same sum.
+ */
+export function getFlatLabelAngle(
+  wallAngle: number | undefined,
+  cameraYaw: number,
 ) {
-  const terrain = piecesSoFar[inventoryID]?.terrain
-  if (
-    terrain === HexTerrain.glyphPower ||
-    terrain === HexTerrain.glyphTreasure
-  ) {
-    if (text === '?') return 0.9
-    return text.length >= 3 ? 0.6 : 0.7
-  }
-  // Words along a wall ("ARCH", "D O O R") are smaller than heights.
-  return text.length >= 4 ? 0.55 : hexTextStyle.fontSize / SVG_HEX_RADIUS
+  const upright = -cameraYaw
+  if (wallAngle === undefined) return upright
+  return Math.cos(wallAngle - upright) < -0.001
+    ? wallAngle + Math.PI
+    : wallAngle
 }
 
 export function getFlatBirdsEyeLabelYaw(

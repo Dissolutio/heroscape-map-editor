@@ -62,6 +62,7 @@ import { svgHiveBlobD } from '../svg-map/svg-hive'
 import {
   getSvgHexBorderColor,
   getSvgHexFillColor,
+  getOutcropTextColor,
 } from '../svg-map/getSvgHexColors'
 import {
   roadCobblestonePaths,
@@ -114,8 +115,31 @@ export type FlatTileCoverage = 'full' | 'partial' | 'none'
 
 export type FlatTileLabel = {
   text: string
+  /** The middle of the printed letters, not a baseline or a text start. */
   position: [number, number, number]
+  /** Size in world units, like SVG font sizes. */
+  fontSize: number
+  /** Wider text is made smaller until it fits. */
+  maxWidth: number
+  /** The SVG view's text color for this piece. */
+  color: string
+  /**
+   * Set for words written along a wall: the wall's direction on the board, in
+   * radians from +X toward +Z. Without it, the text is upright on screen.
+   */
+  wallAngle?: number
 }
+
+/**
+ * Every size for flat label text, in hex radii. Change these to tune how the
+ * labels look; positions come from the piece's shape.
+ */
+export const FLAT_LABEL_SIZES = {
+  height: { fontSize: 0.8, maxWidth: 0.9 },
+  glyph: { fontSize: 0.7, maxWidth: 0.9 },
+  castleDoor: { fontSize: 0.7, maxWidth: 2.2 },
+  laurArch: { fontSize: 0.5, maxWidth: 2.2 },
+} as const
 
 export type FlatTileRecipe = {
   inventoryID: string
@@ -127,7 +151,7 @@ export type FlatTileRecipe = {
   borderGeometry?: BufferGeometry
   decorations: FlatTileDecoration[]
   labels: FlatTileLabel[]
-  label: FlatTileLabel
+  label: Pick<FlatTileLabel, 'text' | 'position'>
 }
 
 export type FlatTileDecoration = {
@@ -1099,15 +1123,67 @@ const artworkDecorationsForPiece = (
   return []
 }
 
+/** The same text colors as SvgMapHex and SvgMapBoardPiece. */
+const labelColorFor = (inventoryID: string, terrain: string) => {
+  switch (terrain) {
+    case HexTerrain.glyphPower:
+    case HexTerrain.glyphTreasure:
+      return svgColors.glyphText
+    case HexTerrain.shroudshroom:
+      return svgColors.shroudshroomText
+    case HexTerrain.outcrop:
+    case HexTerrain.lavaRockOutcrop:
+    case HexTerrain.toxicOutcrop:
+    case HexTerrain.glacier:
+      return getOutcropTextColor(terrain, false)
+    case HexTerrain.tree:
+    case HexTerrain.snowTree:
+      return svgColors.evergreenText
+    default:
+      return inventoryID === Pieces.laurWallArch
+        ? svgColors.evergreenText
+        : svgColors.jungleText
+  }
+}
+
 const artworkLabelsForPiece = (inventoryID: string, rotation = 0) => {
   const piece = piecesSoFar[inventoryID]
   if (!piece) return []
 
   const labels: FlatTileLabel[] = []
-  const center: [number, number, number] = [0, 0, 0]
   const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
-  const offsetLabel = (text: string, x: number, y: number) => {
-    labels.push({ text, position: [x * scale, 0, y * scale] })
+  const addLabel = (
+    text: string,
+    x: number,
+    y: number,
+    size: { fontSize: number; maxWidth: number } = FLAT_LABEL_SIZES.height,
+    wallAngle?: number,
+  ) => {
+    labels.push({
+      text,
+      position: [x * scale, 0, y * scale],
+      fontSize: size.fontSize * HEXGRID_HEX_RADIUS,
+      maxWidth: size.maxWidth * HEXGRID_HEX_RADIUS,
+      color: labelColorFor(inventoryID, piece.terrain),
+      ...(wallAngle === undefined ? {} : { wallAngle }),
+    })
+  }
+  const offsetLabel = (text: string, x: number, y: number) =>
+    addLabel(text, x, y)
+  /** A word in the middle of a wall that runs along the piece's own +X. */
+  const wallLabel = (
+    text: string,
+    distance: number,
+    size: { fontSize: number; maxWidth: number },
+  ) => {
+    const angle = (rotation * Math.PI) / 3
+    addLabel(
+      text,
+      distance * Math.cos(angle),
+      distance * Math.sin(angle),
+      size,
+      angle,
+    )
   }
   const normalizedRotation = ((rotation % 6) + 6) % 6
   const height = getPieceGameHeight(inventoryID)
@@ -1117,7 +1193,7 @@ const artworkLabelsForPiece = (inventoryID: string, rotation = 0) => {
     terrain === HexTerrain.glyphPower ||
     terrain === HexTerrain.glyphTreasure
   ) {
-    labels.push({ text: glyphLetter ?? '?', position: center })
+    addLabel(glyphLetter ?? '?', 0, 0, FLAT_LABEL_SIZES.glyph)
   } else if (
     (terrain === HexTerrain.tree ||
       terrain === HexTerrain.snowTree ||
@@ -1137,7 +1213,7 @@ const artworkLabelsForPiece = (inventoryID: string, rotation = 0) => {
       Pieces.glacier6,
     ].includes(inventoryID)
   ) {
-    if (height != null) labels.push({ text: `${height}`, position: center })
+    if (height != null) addLabel(`${height}`, 0, 0)
   } else if (terrain === HexTerrain.shroudshroom) {
     const text =
       inventoryID === Pieces.shroudshroom7
@@ -1152,19 +1228,21 @@ const artworkLabelsForPiece = (inventoryID: string, rotation = 0) => {
         yTransformForMultiHex3Rotation[normalizedRotation] ?? 0,
       )
     } else {
-      labels.push({ text, position: center })
+      addLabel(text, 0, 0)
     }
   } else if (inventoryID === Pieces.tree415) {
-    const treePositions = [
-      [0.9 * SVG_HEX_APOTHEM, SVG_HEX_RADIUS],
-      [-0.6 * SVG_HEX_APOTHEM, 1.7 * SVG_HEX_RADIUS],
-      [-2.1 * SVG_HEX_APOTHEM, SVG_HEX_RADIUS],
-      [-2 * SVG_HEX_APOTHEM, -0.5 * SVG_HEX_RADIUS],
-      [-0.6 * SVG_HEX_APOTHEM, -1.3 * SVG_HEX_RADIUS],
-      [0.9 * SVG_HEX_APOTHEM, -0.4 * SVG_HEX_RADIUS],
-    ]
-    const [x, y] = treePositions[normalizedRotation] ?? [0, 0]
-    if (height != null) offsetLabel(`${height}`, x, y)
+    // The middle of the four hexes. The SVG's own numbers for this piece are
+    // where its text starts, not its middle.
+    const angle = (rotation * Math.PI) / 3
+    const x = 1.5 * SVG_HEX_APOTHEM
+    const y = 0.75 * SVG_HEX_RADIUS
+    if (height != null) {
+      addLabel(
+        `${height}`,
+        x * Math.cos(angle) - y * Math.sin(angle),
+        x * Math.sin(angle) + y * Math.cos(angle),
+      )
+    }
   } else if (
     inventoryID === Pieces.outcrop3 ||
     inventoryID === Pieces.lavaRockOutcrop3 ||
@@ -1264,35 +1342,23 @@ const artworkLabelsForPiece = (inventoryID: string, rotation = 0) => {
     terrain === HexTerrain.castleBase ||
     terrain === HexTerrain.castleWall
   ) {
-    if (height != null && height > 0) {
-      labels.push({ text: `${height}`, position: center })
-    }
     if (
       inventoryID === Pieces.castleArch ||
       inventoryID === Pieces.castleArchNoDoor
     ) {
-      const flipped = [2, 3, 4].includes(((rotation % 6) + 6) % 6)
-      const x = (flipped ? -2 : 2) * SVG_HEX_APOTHEM
-      const angle = (rotation * Math.PI) / 3
-      labels.push({
-        text: 'D O O R',
-        position: [x * Math.cos(angle) * scale, 0, x * Math.sin(angle) * scale],
-      })
+      // Like the 2D view: the word on the middle hex, and no height.
+      wallLabel('D O O R', 2 * SVG_HEX_APOTHEM, FLAT_LABEL_SIZES.castleDoor)
+    } else if (height != null && height > 0) {
+      addLabel(`${height}`, 0, 0)
     }
   } else if (inventoryID === Pieces.laurWallArch) {
-    const pieceRotation = (((rotation % 6) + 6) % 6) * 60
-    const flipped = pieceRotation === 150 || pieceRotation === 210
-    const svgX = flipped ? -2.75 * SVG_HEX_APOTHEM : 0.65 * SVG_HEX_APOTHEM
-    const svgY = (flipped ? -0.2 : 0.2) * SVG_HEX_RADIUS
-    const angle = (rotation * Math.PI) / 3
-    labels.push({
-      text: 'ARCH',
-      position: [
-        (svgX * Math.cos(angle) - svgY * Math.sin(angle)) * scale,
-        0,
-        (svgX * Math.sin(angle) + svgY * Math.cos(angle)) * scale,
-      ],
-    })
+    const { corners } = getLaurLongWallSvgPolygonPoints(SVG_HEX_RADIUS)
+    const xs = corners.map(({ x }) => x)
+    wallLabel(
+      'ARCH',
+      (Math.min(...xs) + Math.max(...xs)) / 2,
+      FLAT_LABEL_SIZES.laurArch,
+    )
   }
   return labels
 }

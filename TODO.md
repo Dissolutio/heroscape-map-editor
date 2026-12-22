@@ -68,7 +68,7 @@ Bigger ideas, with detail in [docs/ideas.md](docs/ideas.md).
 
 ### UI
 
-- Map inventory always visible
+- Quick inventory: pieces left, always easy to scan, without another dock
 - Tray of unused pieces by terrain set, drag and drop from it
 - Lay out my set: place one of each piece from my terrain sets (after the
   infinite grid)

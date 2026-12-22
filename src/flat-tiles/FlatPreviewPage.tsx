@@ -3,7 +3,9 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DoubleSide } from 'three'
 import { piecesSoFar } from '../data/pieces'
+import { FlatLabelMesh } from '../world/FlatLabelMesh'
 import {
+  type FlatTileLabel,
   getFlatTileArtworkLabels,
   getFlatTileCatalogueCoverage,
   getFlatTileRecipe,
@@ -67,7 +69,6 @@ const FlatTile = ({
   rotation,
 }: PreviewEntry & { rotation: number }) => {
   const recipe = getFlatTileRecipe(inventoryID)
-  const labels = getFlatTileArtworkLabels(inventoryID, rotation)
   if (
     !recipe ||
     ((!recipe.fillGeometry || !recipe.borderGeometry) &&
@@ -137,27 +138,6 @@ const FlatTile = ({
           )}
         </div>
       </Html>
-      {labels.map((label, index) => (
-        <Html
-          key={`${inventoryID}-label-${index}`}
-          center
-          position={[label.position[0], 0.03, label.position[2]]}
-          style={{ pointerEvents: 'none' }}
-        >
-          <strong
-            style={{
-              color: '#111',
-              fontSize: 10,
-              lineHeight: 1,
-              whiteSpace: 'nowrap',
-              textShadow: '0 0 2px white, 0 0 4px white',
-              pointerEvents: 'none',
-            }}
-          >
-            {label.text}
-          </strong>
-        </Html>
-      ))}
     </group>
   )
 }
@@ -208,6 +188,18 @@ export default function FlatPreviewPage() {
       })),
     }
   }, [nameFilter, terrainFilter])
+  const labels = useMemo(
+    () =>
+      entries.entries.flatMap(({ inventoryID, x, z }) =>
+        getFlatTileArtworkLabels(inventoryID, rotation).map(
+          (label): FlatTileLabel => ({
+            ...label,
+            position: [x + label.position[0], 0.03, z + label.position[2]],
+          }),
+        ),
+      ),
+    [entries, rotation],
+  )
 
   return (
     <main
@@ -293,6 +285,7 @@ export default function FlatPreviewPage() {
         {entries.entries.map((entry) => (
           <FlatTile key={entry.inventoryID} {...entry} rotation={rotation} />
         ))}
+        <FlatLabelMesh labels={labels} />
         <MapControls enableRotate={false} enableDamping={false} />
       </Canvas>
     </main>

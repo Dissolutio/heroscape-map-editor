@@ -17,7 +17,7 @@ and dependencies are intentionally omitted.
 
 - **Setup / Providers:** [`src/world/World.tsx`](./src/world/World.tsx) owns the R3F `Canvas`, scene lighting, camera, drag context, and scene-level overlays.
 - **Core Entry Points:** [`src/world/MapDisplay3D.tsx`](./src/world/MapDisplay3D.tsx) renders board pieces, hexes, previews, and selection/placement interactions.
-- **Core Entry Points:** [`src/world/FlatBirdsEyeGeometry.tsx`](./src/world/FlatBirdsEyeGeometry.tsx) batches cached SVG-derived recipes for the optional Flat tiles Bird’s-eye look.
+- **Core Entry Points:** [`src/world/FlatBirdsEyeGeometry.tsx`](./src/world/FlatBirdsEyeGeometry.tsx) batches cached SVG-derived recipes for the optional Flat tiles Bird’s-eye look. [`src/world/FlatLabelMesh.tsx`](./src/world/FlatLabelMesh.tsx) draws all their text, here and on `/flat-preview`.
 - **Core Entry Points:** [`src/world/MapBoardPiece3D.tsx`](./src/world/MapBoardPiece3D.tsx), [`src/world/maphex/MapHex3D.tsx`](./src/world/maphex/MapHex3D.tsx), and [`src/world/models/`](./src/world/models/) implement placed-piece, hex, and model rendering.
 - **Core Entry Points:** [`src/world/PieceMotionLayer.tsx`](./src/world/PieceMotionLayer.tsx) presents transient pose tweens while [`src/data/pieceMotion.ts`](./src/data/pieceMotion.ts) interpolates changed piece poses without mutating stored map state.
 - **Core Entry Points:** [`src/world/drag/DragContext.tsx`](./src/world/drag/DragContext.tsx) and [`src/world/drag/dragController.ts`](./src/world/drag/dragController.ts) own drag state and operations.
