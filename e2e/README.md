@@ -85,6 +85,11 @@ and terrain filters.
 toxic-water, and wood SVG decorations with their flat geometry. It allows at
 most 6% changed pixels after matching colors within one device pixel, ignoring
 minor rasterization and antialiasing differences.
+`flat-catalogue-parity.spec.ts` compares each full-coverage piece's own SVG
+artwork with its flat geometry at rotations 0 and 1, using the same 6%
+changed-pixel tolerance. Partial pieces are skipped only when the coverage
+report gives a specific missing-artwork reason; the Laur wall negative control
+confirms an invented footprint exceeds the tolerance.
 `filled-svg-artwork-parity.spec.ts` renders the original stroke geometry beside
 the filled SVG components for all 17 covered artwork IDs, comparing PNG pixels
 at all six rotations in normal and sublevel views.
@@ -320,6 +325,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Tests, fixtures                                                                                                                                                                                                                      | `e2e/`                                                                              |
 | Flat-tile preview route renders meshes, filters by name and terrain, steps rotations, and has no console/page errors                                                                                                                 | `e2e/flat-preview.spec.ts`                                                          |
 | Snow, ice, road, wall-walk, toxic, toxic-water, and wood flat decorations match their SVG artwork within the raster tolerance                                                                                                        | `e2e/flat-terrain-parity.spec.ts`                                                   |
+| Full catalogue entries match SVG at rotations 0 and 1; reported partials are skipped and the Laur wall-footprint negative control fails                                                                                              | `e2e/flat-catalogue-parity.spec.ts`                                                 |
 | Original stroke artwork and filled SVG artwork match within pixel tolerance across 17 IDs, six rotations, and normal/sublevel views                                                                                                  | `e2e/filled-svg-artwork-parity.spec.ts`                                             |
 | Viewing-level regression                                                                                                                                                                                                             | `e2e/viewing-level.spec.ts`                                                         |
 | Pen hotkeys, focus after choosing a pen mode, hotkey search/recording, and rebind/export/reset/import                                                                                                                                | `e2e/hotkeys.spec.ts`                                                               |
