@@ -133,6 +133,8 @@ export type E2ESnapshot = {
   ghostingOtherLevels: boolean
   /** A piece press or drag in progress (drag-to-move), or null. */
   drag: E2EDragSnapshot | null
+  /** Why the last press ended without a drop, or null. */
+  dragCancelReason: string | null
 }
 
 export type E2EDragSnapshot = {

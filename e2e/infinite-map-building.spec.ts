@@ -171,8 +171,16 @@ async function dispatchTouchDrag(
   }
   await Promise.all(events)
   await expect
-    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().drag?.state))
-    .toBe('dragging')
+    .poll(() =>
+      page.evaluate(() => {
+        const state = window.__TEST__?.snapshot()
+        return {
+          state: state?.drag?.state ?? null,
+          cancelled: state?.dragCancelReason ?? null,
+        }
+      }),
+    )
+    .toEqual({ state: 'dragging', cancelled: null })
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchEnd',
     touchPoints: [],

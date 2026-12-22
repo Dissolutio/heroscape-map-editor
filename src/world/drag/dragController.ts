@@ -70,6 +70,8 @@ let dragged: {
   target: DragTarget | null
   targetWorldPoint?: { x: number; z: number }
 } | null = null
+/** Why the last press ended without a drop; null after a fresh press. */
+let lastCancelReason: DragCancelReason | null = null
 let targetKey = ''
 let rotationSteps = 0
 let wheelAccumulator = initialWheelRotationAccumulator
@@ -285,6 +287,7 @@ export function registerTouchContextMenuHandler(
 
 /** For window.__TEST__ (read-only). */
 export const getDragState = () => state
+export const getLastDragCancelReason = () => lastCancelReason
 export const getDragPointerWorldPoint = () => dragPointerWorldPoint
 export const getDragPointerLift = () => dragPointerLift
 
@@ -644,6 +647,7 @@ export function pressPieceForDrag(
   activePointerId = event.nativeEvent.pointerId
   activePointerType = event.nativeEvent.pointerType
   dragged = { bp, members, target: null }
+  lastCancelReason = null
   dragPointerWorldPoint = null
   dragPointerLift = 0
   targetKey = ''
@@ -980,6 +984,7 @@ function drop(target: DragTarget | null) {
 
 function cancel(reason: DragCancelReason) {
   if (state.phase === 'idle') return
+  lastCancelReason = reason
   dispatch({ type: 'cancel', reason })
   // keep listening for the release if it is still to come (Esc, blur), so
   // it can be swallowed; it ends the press as usual
