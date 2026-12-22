@@ -8,6 +8,7 @@ import {
   waitForAppReady,
 } from './fixtures'
 import { openBuildPicker } from './build-tools'
+import { openDrawer } from './drawer'
 import { openSettingsTab } from './settings'
 import { openResizeShift } from './build-tools'
 import { FIXTURE_HEX_MAP } from './fixture-map'
@@ -160,6 +161,31 @@ test.describe('touch help on phones', () => {
       expect(await rightEdge(name)).toBeCloseTo(expected, 0)
     }
     await saveLocatorEvidence(panel, 'touch-help-3d-view')
+  })
+
+  test('explains the Infinite shape without moving the other choices', async ({
+    page,
+  }) => {
+    await openDrawer(page)
+    await page.getByRole('button', { name: 'Create New Map' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New Map' })
+    const help = dialog.getByRole('button', { name: 'Help: Infinite' })
+    await dialog.getByRole('radio', { name: 'Rectangle' }).tap()
+    await help.tap()
+    await expect(
+      page.getByRole('dialog', { name: 'Help: Infinite' }),
+    ).toContainText('The grid expands as needed while you build.')
+    await expect(dialog.getByRole('radio', { name: 'Rectangle' })).toBeChecked()
+
+    const lefts = await Promise.all(
+      ['Infinite', 'Rectangle', 'Hexagon'].map(async (name) => {
+        const bounds = await dialog.getByRole('radio', { name }).boundingBox()
+        if (!bounds) throw new Error(`Missing radio bounds: ${name}`)
+        return bounds.x
+      }),
+    )
+    expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThanOrEqual(1)
+    await saveEvidence(page, 'touch-help-new-map')
   })
 
   test('shows the current glyph description beside the picker', async ({

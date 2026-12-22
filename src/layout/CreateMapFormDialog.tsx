@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog'
 import { Slider } from '@/components/ui/slider'
 import { SimpleTooltip } from '@/components/ui/tooltip'
+import { TouchHelp } from '@/components/ui/touch-help'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useSnackbar } from 'notistack'
 import * as React from 'react'
@@ -50,6 +51,11 @@ import {
 } from './MapAuthorNotesFields'
 import { MapNameField } from './MapNameField'
 
+const INFINITE_MAP_HELP = 'The grid expands as needed while you build.'
+
+// One line lower, so it never runs into its neighbors on a phone
+const LOWERED_MEDIUM_LABEL = <span className="relative top-5">Medium</span>
+
 const hexagonMarks = [
   {
     value: 8,
@@ -57,7 +63,7 @@ const hexagonMarks = [
   },
   {
     value: 10,
-    label: <span className="relative top-5">Medium</span>,
+    label: LOWERED_MEDIUM_LABEL,
   },
   {
     value: 14,
@@ -71,7 +77,7 @@ const rectangleMarks = [
   },
   {
     value: 20,
-    label: 'Medium',
+    label: LOWERED_MEDIUM_LABEL,
   },
   {
     value: 25,
@@ -82,6 +88,8 @@ const rectangleMarks = [
 export default function CreateMapFormDialog() {
   const [, navigate] = useLocation()
   const fullScreen = useMediaQuery('(max-width:900px)')
+  // Too narrow for the three shapes and the help icon on one line
+  const isPhoneWidth = useMediaQuery('(max-width:480px)')
   // new map form state
   const [mapName, setMapName] = React.useState(() => genRandomMapName())
   const [mapShape, setMapShape] = React.useState<
@@ -241,7 +249,11 @@ export default function CreateMapFormDialog() {
         </DialogHeader>
         <DialogBody>
           <MapNameField value={mapName} onChange={setMapName} />
-          <ChoiceGroup label="Map Shape" labelId="map-shape-label" row>
+          <ChoiceGroup
+            label="Map Shape"
+            labelId="map-shape-label"
+            row={!isPhoneWidth}
+          >
             {(['infinite', 'rectangle', 'hexagon'] as const).map((shape) => {
               const control = (
                 <ControlLabel
@@ -265,13 +277,18 @@ export default function CreateMapFormDialog() {
                 />
               )
               return shape === 'infinite' ? (
-                <SimpleTooltip
+                <TouchHelp
                   key={shape}
-                  title="The grid expands as needed while you build."
-                  describeChild
+                  label="Infinite"
+                  text={INFINITE_MAP_HELP}
+                  className={
+                    isPhoneWidth ? undefined : 'w-auto grid-cols-[auto_2.75rem]'
+                  }
                 >
-                  {control}
-                </SimpleTooltip>
+                  <SimpleTooltip title={INFINITE_MAP_HELP} describeChild>
+                    {control}
+                  </SimpleTooltip>
+                </TouchHelp>
               ) : (
                 <React.Fragment key={shape}>{control}</React.Fragment>
               )
@@ -291,6 +308,7 @@ export default function CreateMapFormDialog() {
                         <div>Map length: </div>
                         <Slider
                           aria-label="Map length"
+                          className="pb-12"
                           min={1}
                           max={MAX_RECTANGLE_MAP_DIMENSION}
                           value={mapLength}
@@ -304,6 +322,7 @@ export default function CreateMapFormDialog() {
                         <div>Map width: </div>
                         <Slider
                           aria-label="Map width"
+                          className="pb-12"
                           min={1}
                           max={MAX_RECTANGLE_MAP_DIMENSION}
                           value={mapWidth}

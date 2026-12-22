@@ -17,7 +17,8 @@ const BUILT_HEXES = new Set([
   '-1,1',
   '2,-1',
 ])
-const LINE = '#ffffff'
+/** The text color, so it shows in light and dark themes. */
+const LINE = 'currentColor'
 
 type DiagramHex = { key: string; points: string; opacity: number }
 
