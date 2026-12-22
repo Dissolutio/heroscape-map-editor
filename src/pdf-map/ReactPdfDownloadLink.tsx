@@ -7,6 +7,7 @@ import useBoundStore from '../store/store'
 import { withoutUndrawnExportPieces } from '../pdf-svg-shared/undrawnExportPieces'
 import { getExportViewport } from '../pdf-svg-shared/exportViewport'
 import { makeBuriedMarksByUID } from '../utils/tileMarks'
+import { getMapFilename } from '../utils/mapFilename'
 import { PdfMapLevels6PerPage } from './PdfMap6LevelsPerPage'
 import { registerPdfFonts } from './registerPdfFonts'
 
@@ -87,7 +88,7 @@ export const ReactPdfDownloadLink = (props: PropsWithChildren) => {
           />
         </Document>
       }
-      fileName={`${hexMap.name}.pdf`}
+      fileName={`${getMapFilename(hexMap.name, hexMap.author)}.pdf`}
       onClick={warnAboutMarkerOverlaps}
     >
       {props.children}

@@ -56,7 +56,7 @@ test('downloads a PDF with a buried Generic tile and its marks', async ({
   await page
     .getByRole('button', { name: 'View pdf build instructions' })
     .click()
-  const downloadLink = page.getByRole('link', {
+  const downloadLink = page.getByRole('button', {
     name: /Download build instructions/,
   })
   await expect

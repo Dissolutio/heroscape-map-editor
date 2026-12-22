@@ -36,6 +36,8 @@ wall through its rendered-model click target.
 altitude before and after undo in the snapshot.
 `export-padding.spec.ts` checks that SVG and PDF share persisted crop padding
 without moving the map's pieces.
+`pdf-viewer.spec.ts` verifies the generated PDF canvas, paging, keyboard
+navigation, responsive controls, setting updates, and named downloads.
 
 `duplicate-pieces.spec.ts` clicks the same spot beside a ladder four times and
 checks the resulting piece count and ladder count through the test bridge.
