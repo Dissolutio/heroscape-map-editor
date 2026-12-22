@@ -6,7 +6,6 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ## In progress
 
-- Bird's eye: Flat tiles look, #655 ([plan](docs/birds-eye-plan.md))
 - 👤 Infinite maps: #649 needs a touch-drag test on a real phone
 - Licenses: LeafIt wording in, awaiting their go-ahead; Didier hasn't replied
 - Renegade: may other fan apps use their models? (asked Dec 7)
@@ -31,6 +30,7 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ### Bird's eye ([plan](docs/birds-eye-plan.md))
 
+- 👤 Flat tiles look: try it on a phone; make it the default?
 - 👤 One switch: Bird's eye, Free or Print (owner is designing it)
 - Flat tiles: the 11 pieces still [partial](docs/flat-tiles-coverage.md)
 
