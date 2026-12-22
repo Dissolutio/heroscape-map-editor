@@ -15,6 +15,7 @@ import { SELECT_PEN_MODE } from '../types'
 import { rotateSelectedPieces } from './rotateSelectedPieces'
 import { stepBirdsEyeLevel } from './birdsEyeLevelCommands'
 import { getSelectedPieceProblem } from '../data/selectedPieceProblem'
+import { getMostImportantPlacementPreviewProblem } from '../data/placementPreview'
 
 export function PieceFootprintPreview({
   inventoryID,
@@ -81,6 +82,10 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
   const unsupportedPieceUIDs = useBoundStore(
     (state) => state.unsupportedPieceUIDs,
   )
+  const dragPreview = useBoundStore((state) => state.dragPreview)
+  const isDraggingPiece = useBoundStore((state) => state.isDraggingPiece)
+  const isTouchFirst = useBoundStore((state) => state.isTouchFirst)
+  const cameraMode = useBoundStore((state) => state.cameraMode)
   const firstPiece = selectedPieces[0]
   if (!firstPiece) return null
 
@@ -95,6 +100,32 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
     conflictedPieceUIDs,
     unsupportedPieceUIDs,
   )
+  const isPhoneDrag = isTouchFirst && isDraggingPiece
+  const dragDiagnostics =
+    dragPreview?.members?.map(
+      ({ status, reason, unsupported, unsupportedReason }) => ({
+        status,
+        reason,
+        unsupported,
+        unsupportedReason,
+      }),
+    ) ??
+    (dragPreview?.status
+      ? [
+          {
+            status: dragPreview.status,
+            reason: dragPreview.reason,
+            unsupported: false,
+            unsupportedReason: undefined,
+          },
+        ]
+      : [])
+  const dragProblem =
+    getMostImportantPlacementPreviewProblem(
+      dragDiagnostics,
+      cameraMode === 'birdsEye' ? 'exact' : 'smart',
+    )?.problem ?? null
+  const visibleProblem = isPhoneDrag ? dragProblem : problem
   const canMoveDown = selectedPieces.some((selected) => selected.altitude > 0)
   const moveLevel = (delta: 1 | -1) => {
     // Bird's eye moves pieces to exact levels, explains refusals and keeps
@@ -130,15 +161,15 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
         />
         <div>
           <strong>{title}</strong>
-          {problem ? (
+          {visibleProblem ? (
             <span
               className={
-                problem.kind === 'conflicted'
+                visibleProblem.kind !== 'unsupported'
                   ? 'build-toolbox-conflicted'
                   : 'build-toolbox-unsupported'
               }
             >
-              {problem.text}
+              {visibleProblem.text}
             </span>
           ) : (
             <span>Alt {firstPiece.altitude} · Drag the piece on the map</span>

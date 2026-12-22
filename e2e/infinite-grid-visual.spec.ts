@@ -21,9 +21,23 @@ test('enables the visual infinite-grid preview without moving the camera', async
   await page.getByRole('tab', { name: '3D View' }).click()
   await waitForAppReady(page)
   const poseBefore = await page.evaluate(() => window.__TEST__?.cameraPose())
-  const hexBefore = await page.evaluate(
-    () => window.__TEST__?.screenPosOfHex({ q: 0, r: 2, altitude: 0 }) ?? null,
-  )
+  const hexScreenPos = () =>
+    page.evaluate(
+      () =>
+        window.__TEST__?.screenPosOfHex({ q: 0, r: 2, altitude: 0 }) ?? null,
+    )
+  // The settings panel slides in and moves the canvas; wait until it stops.
+  let hexBefore = await hexScreenPos()
+  await expect
+    .poll(
+      async () => {
+        const previous = hexBefore
+        hexBefore = await hexScreenPos()
+        return JSON.stringify(previous) === JSON.stringify(hexBefore)
+      },
+      { intervals: [300] },
+    )
+    .toBe(true)
   const gridSwitch = page.getByRole('checkbox', {
     name: 'Show infinite grid',
   })

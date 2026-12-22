@@ -49,7 +49,8 @@ own drops.
 `snackbars.spec.ts` checks persistent load summaries, replacement on repeated
 loads, and separation from mobile build controls in portrait and landscape.
 `mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
-the selected-piece toolbox, and condensed landscape layout.
+the selected-piece toolbox, drag-target support reasons, and condensed
+landscape layout.
 `action-log.spec.ts` also checks the phone action-log indicator and tap-to-toggle
 behavior.
 
@@ -329,6 +330,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Single-piece rotation around a clicked footprint hex                                                                                                                                                                                 | `e2e/single-rotate-pivot.spec.ts`                                                   |
 | Deleting unrelated water beside a permissively overlapped Ship Wall and reloading its share link                                                                                                                                     | `e2e/conflicted-delete.spec.ts`                                                     |
 | Deleting support and undoing, plus load warning, selected readout, and right-click selection for unsupported land                                                                                                                    | `e2e/unsupported-land.spec.ts`                                                      |
+| Attached-piece preview support reasons, clearing amber beside land, refusal text, and desktop label bounds/hit testing                                                                                                               | `e2e/placement-preview.spec.ts`                                                     |
 | Copying an oversized map as a reduced share link without changing the editor map                                                                                                                                                     | `e2e/share-url-fallback.spec.ts`                                                    |
 | Ship Wall symbols remain in the 2D view after a water tile takes their origin hex                                                                                                                                                    | `e2e/origin-symbol-overlap.spec.ts`                                                 |
 | Empty-hex deselection, pen placement, moved camera releases over pieces, and selection safety                                                                                                                                        | `e2e/empty-hex-selection.spec.ts`                                                   |

@@ -25,6 +25,57 @@ const SHIP_LADDER_PIECES = [
   '1~0~1~0~g1',
 ]
 
+test('an attached-piece preview shows its support reason until land holds it', async ({
+  page,
+}) => {
+  await page.goto(mapUrl(SHIP_LADDER_MAP, []))
+  await waitForAppReady(page)
+  await setPen(page, 'g', 1)
+  await hoverHex(page, { q: 2, r: 3, altitude: 0 })
+  await expect(page.getByTestId('placement-preview-reason')).toHaveCount(0)
+
+  await setPen(page, 'ld', 0)
+  await expect(page.getByTestId('placement-preview-reason')).toHaveText(
+    'Unsupported: No land beside the ladder to hold it',
+  )
+  const reason = page.getByTestId('placement-preview-reason')
+  await expect(reason).toHaveCSS('pointer-events', 'none')
+  // The wrapper around the label must not take the pointer either.
+  await expect(reason.locator('..')).toHaveCSS('pointer-events', 'none')
+  const labelBounds = await reason.boundingBox()
+  const canvasBounds = await page.locator('canvas').first().boundingBox()
+  if (!labelBounds || !canvasBounds) throw new Error('Preview label is missing')
+  expect(labelBounds.x).toBeGreaterThanOrEqual(canvasBounds.x)
+  expect(labelBounds.y).toBeGreaterThanOrEqual(canvasBounds.y)
+  expect(labelBounds.x + labelBounds.width).toBeLessThanOrEqual(
+    canvasBounds.x + canvasBounds.width,
+  )
+  expect(labelBounds.y + labelBounds.height).toBeLessThanOrEqual(
+    canvasBounds.y + canvasBounds.height,
+  )
+
+  await setPen(page, 'g', 1)
+  await clickHex(page, { q: 3, r: 3, altitude: 0 })
+  await setPen(page, 'ld', 0)
+  await hoverHex(page, { q: 2, r: 3, altitude: 0 })
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () => window.__TEST__?.snapshot().placementPreview?.unsupported,
+      ),
+    )
+    .toBe(false)
+  await expect(page.getByTestId('placement-preview-reason')).toHaveCount(0)
+
+  await page.goto(mapUrl({ ...SHIP_LADDER_MAP, width: 6, length: 6 }, []))
+  await waitForAppReady(page)
+  await setPen(page, 'g', 2, 3)
+  await hoverHex(page, { q: 0, r: 0, altitude: 0 })
+  await expect(page.getByTestId('placement-preview-reason')).toHaveText(
+    'That piece would hang off the edge of the map.',
+  )
+})
+
 test('a Ship Wall with no land beside it previews amber (unsupported)', async ({
   page,
 }) => {

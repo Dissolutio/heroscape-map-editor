@@ -117,7 +117,8 @@ async function dispatchTouchDrag(
   }
   const cdp = await context.newCDPSession(page)
   const from = { x: bounds.x + points.from.x, y: bounds.y + points.from.y }
-  const to = { x: bounds.x + points.to.x, y: bounds.y + points.to.y }
+  // A touch drag aims 64 px above the finger, so the piece stays visible.
+  const to = { x: bounds.x + points.to.x, y: bounds.y + points.to.y + 64 }
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchStart',
     touchPoints: [{ ...from, id: 1 }],
@@ -264,7 +265,7 @@ async function buildOnInfiniteMap(page: Page, touchContext?: BrowserContext) {
     .toBe(true)
   expect(await page.evaluate(() => window.__TEST__?.cameraPose())).toEqual(pose)
 
-  await setPen(page, 'g1', 1)
+  await setPen(page, 'g', 1)
   if (touchContext) {
     await dispatchTouchTap(touchContext, page, PLACE_TARGET)
   } else {
