@@ -6,7 +6,8 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ## In progress
 
-- 👤 Infinite maps: #649 needs a touch-drag test on a real phone
+- Phones: tap-to-open "?" help; no keyboard or mouse hints there (#661)
+- 👤 Glyph sticker art: Renegade's OK before the next release
 - Licenses: LeafIt wording in, awaiting their go-ahead; Didier hasn't replied
 - Renegade: may other fan apps use their models? (asked Dec 7)
 - 👤 Tell Project Hexagon what they may reuse (per ASSETS.md)
@@ -26,7 +27,7 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ### Infinite grid ([research](docs/infinite-grid-research.md))
 
-- Infinite as the default map size, and "Convert to infinite" (after #649)
+- Infinite as the default map size, and "Convert to infinite"
 
 ### Bird's eye ([plan](docs/birds-eye-plan.md))
 
