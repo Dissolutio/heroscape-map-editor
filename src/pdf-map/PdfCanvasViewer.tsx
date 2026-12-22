@@ -1,5 +1,14 @@
-import { Button } from '@/components/ui/button'
+import { Button, IconButton } from '@/components/ui/button'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  MdChevronLeft,
+  MdChevronRight,
+  MdDownload,
+  MdFitScreen,
+  MdOpenInNew,
+  MdZoomIn,
+  MdZoomOut,
+} from 'react-icons/md'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { configurePdfWorker } from '../pdf-import/pdfWorker'
 import { isDesktop } from '../platform'
@@ -209,14 +218,14 @@ export function PdfCanvasViewer({
         className="flex shrink-0 flex-wrap items-center justify-center gap-1 border-b border-border bg-background px-2 py-1"
         role="toolbar"
       >
-        <Button
+        <IconButton
+          aria-label="Previous page"
           disabled={pageNumber <= 1}
           onClick={() => setPageNumber((currentPage) => currentPage - 1)}
-          className="min-h-11 px-3"
-          variant="outline"
+          className="size-11"
         >
-          Previous page
-        </Button>
+          <MdChevronLeft />
+        </IconButton>
         <span
           aria-live="polite"
           className="min-w-[5.5rem] text-center text-sm tabular-nums"
@@ -224,51 +233,50 @@ export function PdfCanvasViewer({
         >
           Page {pageNumber} of {pageCount || '…'}
         </span>
-        <Button
+        <IconButton
+          aria-label="Next page"
           disabled={!pageCount || pageNumber >= pageCount}
           onClick={() => setPageNumber((currentPage) => currentPage + 1)}
-          className="min-h-11 px-3"
-          variant="outline"
+          className="size-11"
         >
-          Next page
-        </Button>
-        <Button
+          <MdChevronRight />
+        </IconButton>
+        <IconButton
           aria-label="Zoom out"
           disabled={zoomFactor <= 0.25}
           onClick={() =>
             setZoomFactor((currentZoom) => Math.max(0.25, currentZoom / 1.25))
           }
-          className="min-h-11 px-3"
-          variant="outline"
+          className="size-11"
         >
-          Zoom out
-        </Button>
-        <Button
+          <MdZoomOut />
+        </IconButton>
+        <IconButton
           aria-label="Zoom in"
           disabled={zoomFactor >= 4}
           onClick={() =>
             setZoomFactor((currentZoom) => Math.min(4, currentZoom * 1.25))
           }
-          className="min-h-11 px-3"
-          variant="outline"
+          className="size-11"
         >
-          Zoom in
-        </Button>
-        <Button
+          <MdZoomIn />
+        </IconButton>
+        <IconButton
+          aria-label="Fit"
           onClick={() => setZoomFactor(1)}
-          className="min-h-11 px-3"
-          variant="outline"
+          className="size-11"
         >
-          Fit
-        </Button>
+          <MdFitScreen />
+        </IconButton>
         <Button
+          aria-label={downloadName}
           disabled={!canDownload}
           onClick={downloadPdf}
           className="min-h-11 px-3"
           variant="default"
-          aria-label={downloadName}
         >
-          Download PDF
+          <MdDownload aria-hidden="true" />
+          {isDesktopScreen && 'Download PDF'}
         </Button>
         {isDesktopScreen && !isDesktop && (
           <Button
@@ -277,6 +285,7 @@ export function PdfCanvasViewer({
             className="min-h-11 px-3"
             variant="outline"
           >
+            <MdOpenInNew aria-hidden="true" />
             Open in new tab
           </Button>
         )}
