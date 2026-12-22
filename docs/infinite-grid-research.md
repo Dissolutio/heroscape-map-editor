@@ -407,6 +407,15 @@ tiles looks with both camera modes.
 - **VirtualScape and negative coordinates:** to be tested by the owner with
   a test map (four single hexes at X/Y of ±2) before export changes.
 
+## SVG and PDF content crop
+
+SVG and PDF use the same footprint-aware content rectangle with a shared
+0–3-hex padding setting (default 1), independent of the saved map shape and
+dimensions. An empty map uses one hex at the origin before padding;
+marker-only maps use the markers' footprints. Exports reject rectangles over
+200 hexes on either side or 10,000 hexes in total rather than allocating an
+oversized grid. The crop is temporary and never moves saved coordinates.
+
 ## Step 1 characterization and local measurements (2026-12-21)
 
 No map, placement, export, or camera behavior changed in this step. The new

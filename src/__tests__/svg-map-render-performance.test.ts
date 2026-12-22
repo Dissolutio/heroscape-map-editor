@@ -98,7 +98,8 @@ describe('SVG map render performance', () => {
     )
     const markup = renderToStaticMarkup(createElement(SvgMapDisplay))
 
-    expect(markup.match(/<polygon/g)).toHaveLength(1800)
+    // The content crop adds five empty padding cells to this synthetic board.
+    expect(markup.match(/<polygon/g)).toHaveLength(1810)
     expect(surfaceAltitudeLookup).toHaveBeenCalledTimes(1)
   })
 })

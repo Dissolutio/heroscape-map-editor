@@ -11,6 +11,7 @@ import {
 } from '@react-pdf/renderer'
 import { useEffect, useMemo, type PropsWithChildren } from 'react'
 import { piecesSoFar } from '../data/pieces'
+import { getExportViewport } from '../pdf-svg-shared/exportViewport'
 import {
   countPiecesUsedOnMap,
   getCombinedInventory,
@@ -43,6 +44,16 @@ function ReactPdfRoot() {
     [storeBoardHexes, storeBoardPieces],
   )
   const hexMap = useBoundStore((s) => s.hexMap)
+  const exportPaddingHexes = useBoundStore((s) => s.exportPaddingHexes)
+  const viewport = useMemo(
+    () =>
+      getExportViewport(
+        boardPieces,
+        hexMap.objectiveMarkers ?? [],
+        exportPaddingHexes,
+      ),
+    [boardPieces, hexMap.objectiveMarkers, exportPaddingHexes],
+  )
   const isShowPDFInventory = useBoundStore((s) => s.isShowPDFInventory)
   const isPdfColorBorders = useBoundStore((s) => s.isPdfColorBorders)
   const isShowPdfOverlayLayer = useBoundStore((s) => s.isShowPdfOverlayLayer)
@@ -78,6 +89,7 @@ function ReactPdfRoot() {
     }
   }, [enqueueSnackbar, isMobile, markerExportWarning])
 
+  if ('error' in viewport) return <p role="alert">{viewport.error}</p>
   return (
     <div
       style={{
@@ -96,7 +108,7 @@ function ReactPdfRoot() {
       ) : (
         <PDFViewer width={'100%'} height={'100%'}>
           <PdfDocument
-            key={genericTerrainColorsKey}
+            key={`${genericTerrainColorsKey}|${exportPaddingHexes}`}
             hexMap={hexMap}
             boardHexes={boardHexes}
             boardPieces={boardPieces}

@@ -13,6 +13,10 @@ import {
 } from '../pdf-svg-shared/levelLogoLayout'
 import { getLadderOverlayLevels } from '../pdf-svg-shared/ladderStack'
 import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
+import {
+  getExportBoardHexes,
+  getExportViewport,
+} from '../pdf-svg-shared/exportViewport'
 import { getPdfLegendObjectiveMarkers } from '../pdf-svg-shared/objectiveMarkerExport'
 import useBoundStore from '../store/store'
 import {
@@ -22,11 +26,7 @@ import {
   Pieces,
 } from '../types'
 import { getBoardHexObstacleOriginsAndHexesAndEmpties } from '../utils/board-utils'
-import {
-  boardPieceToDecodedPieceID,
-  getBoardHexesSvgMapDimensions,
-  getOverlayLevel,
-} from '../utils/map-utils'
+import { boardPieceToDecodedPieceID, getOverlayLevel } from '../utils/map-utils'
 import {
   BURIED_MARKS_KEY,
   type BuriedMarksByUID,
@@ -37,7 +37,7 @@ import { PdfObjectiveMarkerLegend } from './PdfObjectiveMarkers'
 import { PdfPieceLegend } from './PdfPieceLegend'
 import { ReactPdfSvgMapDisplay } from './ReactPdfSvgMapDisplay'
 export const PdfMapLevels6PerPage = ({
-  boardHexes,
+  boardHexes: sourceBoardHexes,
   boardPieces,
   isPdfColorBorders,
   isShowPdfOverlayLayer,
@@ -67,10 +67,17 @@ export const PdfMapLevels6PerPage = ({
   objectiveMarkers: ObjectiveMarker[]
 }>) => {
   // Not a hook: @react-pdf/renderer's tree has no React dispatcher.
-  const { isShowPdfPieceLegend, isShowPdfLadderOverlay } =
+  const { isShowPdfPieceLegend, isShowPdfLadderOverlay, exportPaddingHexes } =
     useBoundStore.getState()
+  const viewport = getExportViewport(
+    boardPieces,
+    objectiveMarkers,
+    exportPaddingHexes,
+  )
+  if ('error' in viewport) throw new Error(viewport.error)
+  const boardHexes = getExportBoardHexes(sourceBoardHexes, viewport)
   const boardHexesArr = Object.values(boardHexes)
-  const { width, length } = getBoardHexesSvgMapDimensions(boardHexes)
+  const { width, height: length } = viewport
   const overlayLevel = getOverlayLevel(boardPieces, boardHexes)
   const boardHexesWithoutEmpties = keyBy(
     Object.values(boardHexes).filter((hex) => hex.terrain !== 'empty'),
@@ -83,6 +90,7 @@ export const PdfMapLevels6PerPage = ({
     isShowPdfOverlayLayer,
     isShowPdfLadderOverlay,
     overlayPages,
+    isShowPdfOverlayOnPlacedLevel ? objectiveMarkers : [],
   )
   const decodedBoardPiecesArr = boardPieces
     .map((bp) => boardPieceToDecodedPieceID(bp))
@@ -133,6 +141,7 @@ export const PdfMapLevels6PerPage = ({
                       boardHexesArr={boardHexesArr}
                       width={width}
                       length={length}
+                      viewport={viewport}
                       viewingLevel={group.altitude}
                       overlayLevel={overlayLevel}
                       isPdfColorBorders={isPdfColorBorders}
@@ -177,6 +186,7 @@ export const PdfMapLevels6PerPage = ({
                       boardHexesArr={boardHexesArr}
                       width={width}
                       length={length}
+                      viewport={viewport}
                       viewingLevel={group.altitude}
                       overlayLevel={overlayLevel}
                       isPdfColorBorders={isPdfColorBorders}
@@ -232,6 +242,7 @@ const get6LevelChunk = (
   isShowPdfOverlayLayer: boolean,
   isShowPdfLadderOverlay = false,
   overlayPages: ReturnType<typeof getOverlayPageLayers>,
+  placedMarkers: ObjectiveMarker[],
 ): PdfMapAltitudeChunk[][] => {
   const filteredBoardHexes = Object.values(
     getBoardHexObstacleOriginsAndHexesAndEmpties(boardHexes),
@@ -280,6 +291,20 @@ const get6LevelChunk = (
     boardPieces.some((piece) => isVoidMatPieceID(piece.inventoryID)) &&
     !combinedGroups.some((group) => group.altitude === 0)
   ) {
+    combinedGroups.push({ altitude: 0, hexes: [], pieces: [] })
+  }
+  for (const marker of placedMarkers) {
+    if (
+      !combinedGroups.some((group) => group.altitude === marker.anchor.altitude)
+    ) {
+      combinedGroups.push({
+        altitude: marker.anchor.altitude,
+        hexes: [],
+        pieces: [],
+      })
+    }
+  }
+  if (!combinedGroups.length && !isShowPdfOverlayLayer) {
     combinedGroups.push({ altitude: 0, hexes: [], pieces: [] })
   }
 

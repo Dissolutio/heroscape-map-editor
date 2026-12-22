@@ -57,6 +57,25 @@ describe('settings persistence', () => {
     vi.unstubAllGlobals()
   })
 
+  it('defaults and validates the shared SVG/PDF padding when loading settings', () => {
+    storage.setItem(LS_KEYS.settings, JSON.stringify({ v: 1, values: {} }))
+    expect(loadSettings().exportPaddingHexes).toBe(1)
+    for (const padding of [0, 1, 3]) {
+      storage.setItem(
+        LS_KEYS.settings,
+        JSON.stringify({ v: 1, values: { exportPaddingHexes: padding } }),
+      )
+      expect(loadSettings().exportPaddingHexes).toBe(padding)
+    }
+    for (const padding of [-1, 4, 1.5, '3', null]) {
+      storage.setItem(
+        LS_KEYS.settings,
+        JSON.stringify({ v: 1, values: { exportPaddingHexes: padding } }),
+      )
+      expect(loadSettings().exportPaddingHexes).toBe(1)
+    }
+  })
+
   it('uses defaults when no settings are stored', () => {
     expect(loadSettings()).toEqual(SETTINGS_DEFAULTS)
     expect(SETTINGS_DEFAULTS.isLightsAndShadowsRender).toBe(true)
