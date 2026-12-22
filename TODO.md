@@ -6,9 +6,8 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ## In progress
 
-- Bird's eye editing, steps 1, 2 and 4 ([plan](docs/birds-eye-plan.md))
-- Infinite grid, steps 1 and 2, plus SVG/PDF crop
-  ([research](docs/infinite-grid-research.md))
+- Bird's eye: Flat tiles look, #655 ([plan](docs/birds-eye-plan.md))
+- 👤 Infinite maps: #649 needs a touch-drag test on a real phone
 - Licenses: LeafIt wording in, awaiting their go-ahead; Didier hasn't replied
 - Renegade: may other fan apps use their models? (asked Dec 7)
 - 👤 Tell Project Hexagon what they may reuse (per ASSETS.md)
@@ -19,16 +18,21 @@ Same text as the Project doc `claude/roadmap.md`.
 ### Bugs
 
 - Tiles inside a ladder's hex don't render (one owner per hex; KNOWN GAP)
-- Snackbars the user must see stay until dismissed
 
 ### Pieces and rules
 
-- Placing or dragging ladders, battlements etc.: show amber in the preview
-- Previews: show the reason text, not only red or amber
-- Ship Bow: warn when deck-side land joins land half a level off
 - Fortress Banner piece: 7 tall, on a battlement (convert Virtualscape GLB)
 - 👤 Check Ruins 2/3 cells with `?cells=1` (some may be 1 level off)
 - 👤 Laur Wall Ruins 1–3: better 3D models, closer to the real pieces
+
+### Infinite grid ([research](docs/infinite-grid-research.md))
+
+- Infinite as the default map size, and "Convert to infinite" (after #649)
+
+### Bird's eye ([plan](docs/birds-eye-plan.md))
+
+- 👤 One switch: Bird's eye, Free or Print (owner is designing it)
+- Flat tiles: the 11 pieces still [partial](docs/flat-tiles-coverage.md)
 
 ### Edges and nodes ([design](docs/edges-and-nodes-design.md))
 
@@ -50,7 +54,6 @@ Same text as the Project doc `claude/roadmap.md`.
 - TypeScript 7 (native compiler)
 - Vitest 5
 - three and @types/three, together
-- pdfjs-dist 6: switch the PDF import to its legacy build first
 
 ## Later
 
@@ -106,10 +109,6 @@ Bigger ideas, with detail in [docs/ideas.md](docs/ideas.md).
 
 - Custom pieces: upload a model, set colors, mark the cells it blocks
 - SVG editor for custom pieces, reused in the build instructions
-
-### SVG
-
-- Strokes and text to filled shapes (Hive, ruins, castle etc.), after #615
 
 ### Effects
 
