@@ -1,10 +1,10 @@
 import {
   clickHex,
   clickPiece,
-  dragPiece,
   expect,
   FIXTURE_URL,
   setPen,
+  startDrag,
   test,
   waitForAppReady,
 } from './fixtures'
@@ -58,7 +58,17 @@ test('exact placement, level moves and fixed-level dragging preserve undo', asyn
     .toBe(4)
   await page.keyboard.press('PageDown')
   await expect.poll(async () => (await readPiece())?.altitude).toBe(2)
-  await dragPiece(page, added, { q: 2, r: 2, altitude: 1 })
+  const piecesBeforeDrag = await page.evaluate(() =>
+    window.__TEST__?.listPieces(),
+  )
+  await startDrag(page, added, { q: 2, r: 2, altitude: 1 })
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().drag?.state))
+    .toBe('dragging')
+  expect(await page.evaluate(() => window.__TEST__?.listPieces())).toEqual(
+    piecesBeforeDrag,
+  )
+  await page.mouse.up()
   await expect
     .poll(async () => (await readPiece())?.pieceCoords)
     .toEqual({ q: 2, r: 2, s: -4 })

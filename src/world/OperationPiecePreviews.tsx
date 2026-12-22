@@ -154,11 +154,15 @@ export function OperationPiecePreviewItem({
   originalBp,
   previewBp,
   isRaycastable = true,
+  showArrow = true,
+  opacity = OPERATION_PREVIEW_OPACITY,
 }: {
   originalBp: BoardPiece
   previewBp: BoardPiece
   /** false: the pointer passes through the ghost (a drag ghost sits under it) */
   isRaycastable?: boolean
+  showArrow?: boolean
+  opacity?: number
 }) {
   const groupRef = useRef<Group>(null)
   // The ghost's models use the same cached materials as the real pieces, so
@@ -189,9 +193,9 @@ export function OperationPiecePreviewItem({
         ? mesh.material
         : [mesh.material]
       for (const mat of mats) {
-        if (!mat.transparent || mat.opacity !== OPERATION_PREVIEW_OPACITY) {
+        if (!mat.transparent || mat.opacity !== opacity) {
           mat.transparent = true
-          mat.opacity = OPERATION_PREVIEW_OPACITY
+          mat.opacity = opacity
           mat.needsUpdate = true
         }
       }
@@ -207,7 +211,9 @@ export function OperationPiecePreviewItem({
       <group ref={groupRef}>
         <MapBoardPiece3D bp={previewBp} onPointerUpPaintPiece={noop} />
       </group>
-      <PreviewArrow originalBp={originalBp} previewBp={previewBp} />
+      {showArrow && (
+        <PreviewArrow originalBp={originalBp} previewBp={previewBp} />
+      )}
     </>
   )
 }

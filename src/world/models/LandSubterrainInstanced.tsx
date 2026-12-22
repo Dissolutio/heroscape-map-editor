@@ -100,12 +100,14 @@ export function getLandSubterrainInstanceData(
   boardPieces: BoardPiece[],
   boardHexes: BoardHexes,
   viewingLevel: number,
+  hiddenPieceUIDs: ReadonlySet<string> = new Set(),
 ): LandSubterrainInstanceDatum[] {
   const data: LandSubterrainInstanceDatum[] = []
   // Real surface altitude per piece uid (correctly half-level for fluid-on-fluid stacks),
   // instead of assuming every land piece rises exactly one whole level from its support.
   const surfaceByUID = getSurfaceAltitudeByPieceUID(boardHexes)
   for (const bp of boardPieces) {
+    if (hiddenPieceUIDs.has(bp.uid)) continue
     const surfaceAltitude = surfaceByUID.get(bp.uid) ?? bp.altitude + 1
     if (surfaceAltitude > viewingLevel) continue
     if (NON_INSTANCED_SUBTERRAIN_PIECES.has(bp.inventoryID)) continue
