@@ -420,6 +420,10 @@ tiles looks with both camera modes.
   - Rectangle or Hexagon to Infinite: "Convert to infinite", one undo step.
   - Old files and share links keep their saved shape and size. Bounded
     maps keep edge refusal, Resize / Shift and Trim.
+- **Safe infinite coordinates:** a cell is table only when each cube axis
+  satisfies `|q|`, `|r|`, and `|s| <= 100,000`. Placements, shifts, marker
+  moves, and loaded footprints outside this limit are refused or skipped with
+  a clear warning; the saved `length` and `width` metadata remain unchanged.
 
 ## SVG and PDF content crop
 

@@ -33,7 +33,7 @@ let cameraControlsRef: React.RefObject<CameraControls> | null = null
 let getR3F: (() => RootState) | null = null
 let hitThisMove = false
 let cachedHexMap: object | null = null
-let cachedMapHexIDs = new Set<string>()
+let cachedMapHexIDs: ReadonlySet<string> = new Set()
 
 export function registerObjectiveMarkerDragContext(
   controlsRef: React.RefObject<CameraControls>,
@@ -116,6 +116,7 @@ export function reportObjectiveMarkerDragTarget(
     marker: candidate,
     boardHexes: state.boardHexes,
     mapHexIDs: cachedMapHexIDs,
+    hexMap: state.hexMap,
     markers: state.hexMap.objectiveMarkers ?? [],
     boardPieces: state.boardPieces,
     followLand: state.isOverlayPiecesFollowLand,
@@ -209,9 +210,11 @@ function onWindowPointerUpCapture(event: PointerEvent) {
     ) {
       enqueueSnackbar({
         message:
-          current.target.placement.reason === 'outOfBounds'
-            ? 'That marker would hang off the edge of the map.'
-            : 'Markers must fit on a supported space at this level.',
+          current.target.placement.reason === 'coordinateLimit'
+            ? 'That marker is beyond the safe coordinate limit for infinite maps.'
+            : current.target.placement.reason === 'outOfBounds'
+              ? 'That marker would hang off the edge of the map.'
+              : 'Markers must fit on a supported space at this level.',
         variant: 'warning',
         autoHideDuration: 2500,
       })

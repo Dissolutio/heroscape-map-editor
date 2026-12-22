@@ -3,6 +3,7 @@ import {
   type BoardHexes,
   type BoardPieces,
   type CubeCoordinate,
+  type HexMap,
   type Piece,
 } from '../types'
 import type { HexEdgeId } from './hexGrid/edgesAndNodes'
@@ -25,6 +26,7 @@ type MoveBoard = {
   boardHexes: BoardHexes
   boardPieces: BoardPieces
   conflictedPieceUIDs: string[]
+  hexMap?: Pick<HexMap, 'shape'>
 }
 
 export type MovedBoard = MoveBoard & {
@@ -108,6 +110,7 @@ export function applyPieceMoves(
       piece: conflictedPiece,
       boardHexes: removed.newBoardHexes,
       boardPieces: removed.newBoardPieces,
+      hexMap: board.hexMap,
       pieceCoords: conflictedBP.pieceCoords,
       placementAltitude: conflictedBP.altitude,
       rotation: conflictedBP.rotation,
@@ -130,6 +133,7 @@ export function applyPieceMoves(
       piece: move.piece,
       boardHexes: workingHexes,
       boardPieces: workingPieces,
+      hexMap: board.hexMap,
       pieceCoords: move.coords,
       placementAltitude: move.altitude,
       rotation: move.rotation,
@@ -172,9 +176,11 @@ export function applyPieceMoves(
     boardHexes: rebuilt.boardHexes,
     boardPieces: rebuilt.boardPieces,
     conflictedPieceUIDs: rebuilt.conflictedPieceUIDs,
+    hexMap: board.hexMap,
     unsupportedPieceUIDs: getUnsupportedPieceUIDs({
       boardPieces: rebuilt.boardPieces,
       boardHexes: rebuilt.boardHexes,
+      hexMap: board.hexMap,
     }),
     highestSurfaceAltitude,
   }

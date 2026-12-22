@@ -8,6 +8,7 @@ import {
   type BoardPiece,
   type BoardPieces,
   type CubeCoordinate,
+  type HexMap,
   HexTerrain,
   type Piece,
   PiecePrefixes,
@@ -50,6 +51,7 @@ export function addPiece({
   // state to mutate and return
   boardHexes,
   boardPieces,
+  hexMap,
   // input
   piece,
   pieceCoords,
@@ -67,6 +69,7 @@ export function addPiece({
   piece: Piece
   boardHexes: BoardHexes
   boardPieces: BoardPieces
+  hexMap?: Pick<HexMap, 'shape'>
   pieceCoords: CubeCoordinate
   placementAltitude: number
   rotation: number
@@ -138,7 +141,7 @@ export function addPiece({
   })
   const originOfTile = isVsTile ? piecePlaneCoords[0] : pieceCoords // vs moves it around per rotation, our app will probably not
   const pieceSupport = getPieceSupport(
-    { boardHexes, boardPieces },
+    { boardHexes, boardPieces, hexMap },
     {
       inventoryID: piece.id,
       pieceCoords: originOfTile,

@@ -5,6 +5,7 @@ import { rotatePiecesInPlace } from '../data/rotateInPlace'
 import {
   type PlacementBlockedReason,
   hangsOffMap,
+  isOutsideInfiniteMapCoordinateLimit,
   placementBlockedMessages,
 } from '../data/placement'
 import { rotateGroupAroundPivot } from '../data/rotateGroup'
@@ -31,6 +32,7 @@ export function rotateSelectedPieces(
   const {
     boardPieces,
     boardHexes,
+    hexMap,
     selectedPieceIDs,
     cameraMode,
     isTouchFirst,
@@ -82,7 +84,7 @@ export function rotateSelectedPieces(
       direction,
     )
     const blockedReason = getGroupRotationBlockedReason(
-      { boardHexes, boardPieces },
+      { boardHexes, boardPieces, hexMap },
       selectedBoardPieces,
       moves,
     )
@@ -113,7 +115,7 @@ export function rotateSelectedPieces(
       direction,
     )
     const blockedReason = getGroupRotationBlockedReason(
-      { boardHexes, boardPieces },
+      { boardHexes, boardPieces, hexMap },
       selectedBoardPieces,
       moves,
     )
@@ -143,11 +145,27 @@ export function rotateSelectedPieces(
   const move = moves[0]
   if (
     move &&
-    hangsOffMap(boardHexes, {
+    isOutsideInfiniteMapCoordinateLimit(hexMap, {
       piece: singlePiece,
       coords: move.newPieceCoords,
       rotation: move.newRotation ?? firstBp.rotation,
     })
+  ) {
+    showBlockedRotation('coordinateLimit')
+    setPiecePreviews(null)
+    return
+  }
+  if (
+    move &&
+    hangsOffMap(
+      boardHexes,
+      {
+        piece: singlePiece,
+        coords: move.newPieceCoords,
+        rotation: move.newRotation ?? firstBp.rotation,
+      },
+      hexMap,
+    )
   ) {
     showBlockedRotation('offMap')
     setPiecePreviews(null)

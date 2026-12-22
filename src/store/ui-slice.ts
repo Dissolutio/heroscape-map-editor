@@ -160,7 +160,7 @@ export interface UISlice {
   objectiveMarkerDragPreview: {
     marker: ObjectiveMarker
     status: 'ok' | 'conflict' | 'blocked'
-    reason?: 'outOfBounds' | 'unsupported' | 'overlap'
+    reason?: 'outOfBounds' | 'coordinateLimit' | 'unsupported' | 'overlap'
   } | null
   setObjectiveMarkerDragPreview: (
     preview: UISlice['objectiveMarkerDragPreview'],

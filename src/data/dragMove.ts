@@ -32,6 +32,7 @@ import getPieceTemplateCoords from './rotationTransforms'
 import { getShipDeckHexIDs } from './shipDeck'
 import { getSeatedGroupUIDs } from './seatedObstacles'
 import { getPieceSupport } from './pieceSupport'
+import { getTableHex } from './tableHex'
 import { getUnsupportedReasonText } from './supportReasonText'
 import { isAttachedPieceID } from './attachedPieceSupport'
 
@@ -561,15 +562,22 @@ export function evaluateDragTarget(
               isFluidTerrainHex(member.piece.terrain))
           ) {
             const target = member.resolution
-            const ids = getPieceTemplateCoords({
+            const footprintCoords = getPieceTemplateCoords({
               clickedHex: target.coords,
               rotation: target.rotation,
               template: member.piece.template,
               isVsTile: false,
-            }).map((coords) =>
+            })
+            const ids = footprintCoords.map((coords) =>
               genBoardHexID({ ...coords, altitude: target.altitude }),
             )
-            member.previewUnderHexes = ids.map((id) => simulated.boardHexes[id])
+            member.previewUnderHexes = footprintCoords.map(
+              (coords, index) =>
+                simulated.boardHexes[ids[index]] ??
+                (target.altitude === 0 && board.hexMap
+                  ? getTableHex(board.hexMap, simulated.boardHexes, coords)
+                  : undefined),
+            )
             member.previewIsShipDeckUnder = ids.some((id) =>
               simulatedDecks?.has(id),
             )
@@ -1037,7 +1045,10 @@ function resolveRigidMemberPlacement(
       }) ?? coords)
     : getEdgeSupportCoords(piece, coords, rotation)
   if (piece.id === Pieces.battlement || piece.id === Pieces.roadWall) {
-    if (!board.boardHexes[genBoardHexID({ ...supportCoords, altitude: 0 })]) {
+    const hasTableHex = board.hexMap
+      ? getTableHex(board.hexMap, board.boardHexes, supportCoords)
+      : board.boardHexes[genBoardHexID({ ...supportCoords, altitude: 0 })]
+    if (!hasTableHex) {
       return { blocked: 'offMap' }
     }
   }
@@ -1046,7 +1057,15 @@ function resolveRigidMemberPlacement(
     ...supportCoords,
     altitude: altitude + 1,
   })
-  const existingSupport = board.boardHexes[supportID]
+  const tableSupport =
+    altitude === 0 && board.hexMap
+      ? getTableHex(board.hexMap, board.boardHexes, supportCoords)
+      : undefined
+  const existingSupport =
+    board.boardHexes[supportID] ??
+    (tableSupport
+      ? { ...tableSupport, id: supportID, altitude: altitude + 1 }
+      : undefined)
   const ignored = toIgnoredPieceUIDSet(ignoredUIDs)
   const support =
     existingSupport && !ignored.has(existingSupport.boardPieceUID ?? '')

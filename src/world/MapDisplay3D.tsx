@@ -21,6 +21,7 @@ import {
   getBoardHexesRectangularMapDimensions,
 } from '../utils/map-utils.ts'
 import { MapBoardPiece3D } from './MapBoardPiece3D.tsx'
+import InfiniteTablePickSurface from './InfiniteTablePickSurface.tsx'
 import { isVoidMatDragging } from './drag/dragController.ts'
 import ObjectiveMarkerPlacementPreview from './ObjectiveMarkerPlacementPreview.tsx'
 import { OperationPiecePreviews } from './OperationPiecePreviews.tsx'
@@ -169,6 +170,7 @@ export default function MapDisplay3D({
 }) {
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
+  const hexMap = useBoundStore((s) => s.hexMap)
   const unsupportedPieceUIDs = useBoundStore((s) => s.unsupportedPieceUIDs)
   const isBirdsEye = useBoundStore((s) => s.cameraMode === 'birdsEye')
   const birdsEyeLook = useBoundStore((s) => s.birdsEyeLook)
@@ -182,12 +184,13 @@ export default function MapDisplay3D({
       new Set([
         ...(dragPreview?.unsupportedPieceUIDs ?? unsupportedPieceUIDs),
         ...(isBirdsEye
-          ? getUnsupportedObstacleUIDs({ boardHexes, boardPieces })
+          ? getUnsupportedObstacleUIDs({ boardHexes, boardPieces, hexMap })
           : []),
       ]),
     [
       boardHexes,
       boardPieces,
+      hexMap,
       dragPreview?.unsupportedPieceUIDs,
       isBirdsEye,
       unsupportedPieceUIDs,
@@ -219,7 +222,6 @@ export default function MapDisplay3D({
     () => new Set([...dragGhostUIDSet, ...motionUIDs]),
     [dragGhostUIDSet, motionUIDs],
   )
-  const hexMap = useBoundStore((s) => s.hexMap)
   const infiniteContentBounds = useMemo(
     () => getInfiniteMapContentBounds(hexMap, boardPieces),
     [hexMap, boardPieces],
@@ -349,6 +351,7 @@ export default function MapDisplay3D({
     addObjectiveMarker,
     boardHexes,
     boardPieces,
+    hexMap,
     objectiveMarkerMapHexIDs,
     paintTile,
     penMode,
@@ -376,7 +379,13 @@ export default function MapDisplay3D({
         length={length}
         contentBounds={infiniteContentBounds}
       />
-      {isShowInfiniteGrid &&
+      {hexMap.shape === 'infinite' && (
+        <InfiniteTablePickSurface
+          onPointerUpPaintPiece={onPointerUpPaintPiece}
+          onClickEmptyHex={onClickEmptyHex}
+        />
+      )}
+      {(hexMap.shape === 'infinite' || isShowInfiniteGrid) &&
         !isHideTableTop &&
         !hideGridForTransparentCapture && <InfiniteGrid />}
       <group ref={mapGroupRef}>
@@ -392,7 +401,9 @@ export default function MapDisplay3D({
           </Suspense>
         )}
         <EmptyHexes
-          boardHexArr={instanceBoardHexes.emptyHexCaps}
+          boardHexArr={
+            hexMap.shape === 'infinite' ? [] : instanceBoardHexes.emptyHexCaps
+          }
           onPointerUp={onPointerUpPaintPiece}
           onClick={onClickEmptyHex}
         />

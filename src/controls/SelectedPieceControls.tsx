@@ -316,6 +316,7 @@ export function SelectedPieceControls({
 }) {
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const boardHexes = useBoundStore((s) => s.boardHexes)
+  const hexMap = useBoundStore((s) => s.hexMap)
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const isShowStartZones = useBoundStore((s) => s.isShowStartZones)
@@ -336,7 +337,7 @@ export function SelectedPieceControls({
     .map(Number)
     .filter(
       (direction) =>
-        !canShiftPieces(direction, selectedBoardPieces, boardHexes),
+        !canShiftPieces(direction, selectedBoardPieces, boardHexes, hexMap),
     )
   const groupRotationPivot = resolveRotationPivot(
     selectedPieceIDs,
@@ -473,7 +474,7 @@ export function SelectedPieceControls({
 
   // --- Preview helpers ---
   const previewMove = (direction: number) => {
-    if (!canShiftPieces(direction, selectedBoardPieces, boardHexes)) {
+    if (!canShiftPieces(direction, selectedBoardPieces, boardHexes, hexMap)) {
       setPiecePreviews(null)
       return
     }
@@ -562,7 +563,8 @@ export function SelectedPieceControls({
 
   // --- Action handlers ---
   const moveSelectedPiece = (direction: number) => {
-    if (!canShiftPieces(direction, selectedBoardPieces, boardHexes)) return
+    if (!canShiftPieces(direction, selectedBoardPieces, boardHexes, hexMap))
+      return
     setPiecePreviews(null)
     // one store update: one undo step, and the pieces move as a group
     movePieces({
@@ -575,7 +577,7 @@ export function SelectedPieceControls({
       ...bp,
       pieceCoords: hexUtilsAdd(bp.pieceCoords, HEX_DIRECTIONS[direction]),
     }))
-    if (!canShiftPieces(direction, movedPieces, boardHexes)) {
+    if (!canShiftPieces(direction, movedPieces, boardHexes, hexMap)) {
       setPiecePreviews(null)
       return
     }

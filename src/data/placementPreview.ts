@@ -241,6 +241,7 @@ export function getPlacementPreviewState(
         rotation: target.rotation,
         boardHexes: simulated.boardHexes,
         boardPieces: simulated.boardPieces,
+        hexMap: board.hexMap,
         uid: `exact-preview-${index}`,
         isVsTile: false,
         permissive: true,

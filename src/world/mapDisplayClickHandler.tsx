@@ -70,13 +70,14 @@ type ClickHandlerDependencies = Pick<
   | 'addObjectiveMarker'
   | 'boardHexes'
   | 'boardPieces'
+  | 'hexMap'
   | 'paintTile'
   | 'penMode'
   | 'penModeRotation'
   | 'pieceSize'
   | 'toggleSelectedPieceID'
 > & {
-  objectiveMarkerMapHexIDs: Set<string>
+  objectiveMarkerMapHexIDs: ReadonlySet<string>
 }
 
 type EmptyHexClickHandlerDependencies = Pick<
@@ -310,6 +311,7 @@ export function createMapClickHandler({
         marker,
         boardHexes: state.boardHexes,
         mapHexIDs: objectiveMarkerMapHexIDs,
+        hexMap: state.hexMap,
         markers: state.hexMap.objectiveMarkers ?? [],
         boardPieces: state.boardPieces,
         followLand: state.isOverlayPiecesFollowLand,
@@ -352,6 +354,7 @@ export function createMapClickHandler({
     const placementBoard = {
       boardHexes: currentState.boardHexes,
       boardPieces: currentState.boardPieces,
+      hexMap: currentState.hexMap,
       setsUsed: currentState.hexMap.setsUsed,
     }
     const previousPieceUIDs = new Set(
@@ -422,7 +425,7 @@ export function createMapClickHandler({
         stackablePiece,
         hex,
         penModeRotation,
-        { boardHexes, boardPieces },
+        { boardHexes, boardPieces, hexMap: currentState.hexMap },
         {
           worldPoint: event.point
             ? { x: event.point.x, z: event.point.z }

@@ -3,6 +3,7 @@ import type {
   BoardHexes,
   BoardPieces,
   CubeCoordinate,
+  HexMap,
   Piece,
 } from '../types'
 import { HexTerrain, PiecePrefixes, Pieces } from '../types'
@@ -18,6 +19,7 @@ import {
   getBattlementClickedHexCoords,
   getRoadWallClickedHexCoords,
 } from '../utils/map-utils'
+import { getTableHex, isWithinInfiniteMapCoordinateLimit } from './tableHex'
 import { addPiece } from './addPiece'
 import { IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 import { GLYPH_SURFACE_MESSAGE } from './overlayCellConflicts'
@@ -60,6 +62,7 @@ import {
 export type PlacementBoard = {
   boardHexes: BoardHexes
   boardPieces: BoardPieces
+  hexMap?: Pick<HexMap, 'shape'>
   setsUsed?: readonly string[]
 }
 
@@ -107,6 +110,7 @@ export type PlacementBlockedReason =
   | 'pillarShapesDiffer' // square and triangle pillars do not stack
   | 'offMap' // part of the footprint is outside the map
   | 'outOfHeight' // group member below ground or above the highest level
+  | 'coordinateLimit'
   | 'landTileNotOnHex' // canPlaceLandTileOnHex said no
   | 'notAHex' // the pointer handed over something that is not a hex
   | 'duplicateStartZone' // one start zone per support hex and altitude
@@ -124,6 +128,8 @@ export const placementBlockedMessages: Partial<
   castleArchNeedsLand: 'A castle arch has its own bases; place it on land.',
   pillarShapesDiffer: 'Triangle and square pillars do not stack.',
   offMap: 'That piece would hang off the edge of the map.',
+  coordinateLimit:
+    'That placement is beyond the safe coordinate limit for infinite maps.',
   outOfHeight:
     'Some pieces would end up below the ground or above the highest level.',
   duplicateStartZone: 'A start zone is already on that hex.',
@@ -209,8 +215,14 @@ export function resolvePlacement(
   )
   if (
     !isPlacementBlocked(resolution) &&
+    isOutsideInfiniteMapCoordinateLimit(board.hexMap, resolution)
+  ) {
+    return { blocked: 'coordinateLimit' }
+  }
+  if (
+    !isPlacementBlocked(resolution) &&
     !options.deferOffMapCheck &&
-    hangsOffMap(board.boardHexes, resolution)
+    hangsOffMap(board.boardHexes, resolution, board.hexMap)
   ) {
     return { blocked: 'offMap' }
   }
@@ -244,7 +256,11 @@ function resolveExactPlacement(
   if (initialAltitude === null) return { blocked: 'exactLevelUnavailable' }
   const supportLevel = edgePiece ? level : initialAltitude
   const supportID = genBoardHexID({ ...pointerHex, altitude: supportLevel })
-  const support = board.boardHexes[supportID]
+  const support =
+    board.boardHexes[supportID] ??
+    (supportLevel === 0 && board.hexMap
+      ? getTableHex(board.hexMap, board.boardHexes, pointerHex)
+      : undefined)
   const ignored = toIgnoredPieceUIDSet(options.ignoreUID)
   const canUseSupport =
     support &&
@@ -309,7 +325,13 @@ function resolveExactPlacement(
     })
   )
     return { blocked: 'outOfHeight' }
-  if (!options.deferOffMapCheck && hangsOffMap(board.boardHexes, exact)) {
+  if (isOutsideInfiniteMapCoordinateLimit(board.hexMap, exact)) {
+    return { blocked: 'coordinateLimit' }
+  }
+  if (
+    !options.deferOffMapCheck &&
+    hangsOffMap(board.boardHexes, exact, board.hexMap)
+  ) {
     return { blocked: 'offMap' }
   }
   if (
@@ -466,6 +488,7 @@ export function resolvePlacementPlan(
       piece: automaticBase.piece,
       boardHexes: simulatedHexes,
       boardPieces: simulatedPieces,
+      hexMap: board.hexMap,
       pieceCoords: automaticBase.coords,
       placementAltitude: automaticBase.altitude,
       rotation: automaticBase.rotation,
@@ -538,14 +561,38 @@ export function hangsOffMap(
     coords,
     rotation,
   }: Pick<ResolvedPlacement, 'piece' | 'coords' | 'rotation'>,
+  hexMap?: Pick<HexMap, 'shape'>,
 ) {
   if (piece.id === Pieces.battlement || piece.id === Pieces.roadWall) {
     return false
   }
   return isFootprintOffMap(
-    (hex) => Boolean(boardHexes[genBoardHexID({ ...hex, altitude: 0 })]),
+    (hex) =>
+      hexMap
+        ? Boolean(getTableHex(hexMap, boardHexes, hex))
+        : Boolean(boardHexes[genBoardHexID({ ...hex, altitude: 0 })]),
     { piece, coords, rotation },
   )
+}
+
+export function isOutsideInfiniteMapCoordinateLimit(
+  hexMap: Pick<HexMap, 'shape'> | undefined,
+  {
+    piece,
+    coords,
+    rotation,
+  }: Pick<ResolvedPlacement, 'piece' | 'coords' | 'rotation'>,
+) {
+  if (hexMap?.shape !== 'infinite') return false
+  if (piece.id === Pieces.battlement || piece.id === Pieces.roadWall) {
+    return !isWithinInfiniteMapCoordinateLimit(coords)
+  }
+  return getPieceTemplateCoords({
+    clickedHex: coords,
+    rotation,
+    template: piece.template,
+    isVsTile: false,
+  }).some((hex) => !isWithinInfiniteMapCoordinateLimit(hex))
 }
 
 export function isFootprintOffMap(
@@ -569,7 +616,7 @@ function resolveByRule(
   piece: Piece,
   pointerHex: BoardHex,
   rotation: number,
-  { boardHexes, boardPieces }: PlacementBoard,
+  { boardHexes, boardPieces, hexMap }: PlacementBoard,
   {
     ignoreUID,
     worldPoint,
@@ -620,6 +667,7 @@ function resolveByRule(
     getSmartPlacementAltitude({
       boardHexes,
       boardPieces,
+      hexMap,
       piece,
       pieceCoords: coords,
       altitude: clickedAltitude,
@@ -784,7 +832,15 @@ export function evaluatePlacement(
     isVsTile: false,
   })
   const footprintHexes = footprint.map((hex) => ({ ...hex, altitude }))
-  if (hangsOffMap(board.boardHexes, resolution)) {
+  if (isOutsideInfiniteMapCoordinateLimit(board.hexMap, resolution)) {
+    return {
+      status: 'blocked',
+      displacedUIDs: [],
+      footprintHexes,
+      reason: 'coordinateLimit',
+    }
+  }
+  if (hangsOffMap(board.boardHexes, resolution, board.hexMap)) {
     return {
       status: 'blocked',
       displacedUIDs: [],
@@ -880,6 +936,7 @@ export function evaluatePlacement(
     uid: PROBE_UID,
     conflictBoardHexes: board.boardHexes,
     conflictBoardPieces: board.boardPieces,
+    hexMap: board.hexMap,
     glyphsFollowLand,
   }
   const strict = addPiece({ ...args, boardHexes: localHexes })
@@ -994,6 +1051,7 @@ export function evaluatePlacementPlan(
       piece: automaticBase.piece,
       boardHexes: workingBoard.boardHexes,
       boardPieces: workingBoard.boardPieces,
+      hexMap: workingBoard.hexMap,
       pieceCoords: automaticBase.coords,
       placementAltitude: automaticBase.altitude,
       rotation: automaticBase.rotation,

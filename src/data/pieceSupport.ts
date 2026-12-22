@@ -4,6 +4,7 @@ import type {
   BoardPieces,
   BoardPiece,
   CubeCoordinate,
+  HexMap,
 } from '../types'
 import { HexTerrain, PiecePrefixes, Pieces } from '../types'
 import {
@@ -14,6 +15,7 @@ import {
   isWholeLevelAltitude,
 } from '../utils/board-utils'
 import { genBoardHexID } from '../utils/map-utils'
+import { getTableHex } from './tableHex'
 import { piecesSoFar } from './pieces'
 import getPieceTemplateCoords from './rotationTransforms'
 import {
@@ -100,6 +102,7 @@ export type PieceSupport =
 export type PieceSupportBoard = {
   boardHexes: BoardHexes
   boardPieces: BoardPieces
+  hexMap?: Pick<HexMap, 'shape'>
 }
 
 /**
@@ -198,12 +201,18 @@ export function getPieceSupport(
     template: piece.template,
     isVsTile: false,
   })
-  const underHexes = footprintCoords.map(
-    (coords) =>
+  const underHexes = footprintCoords.map((coords) => {
+    const hex =
       board.boardHexes[
         genBoardHexID({ ...coords, altitude: candidate.altitude })
-      ],
-  )
+      ]
+    return (
+      hex ??
+      (candidate.altitude === 0 && board.hexMap
+        ? getTableHex(board.hexMap, board.boardHexes, coords)
+        : undefined)
+    )
+  })
   // Computed on demand: most branches need only one or two of these.
   const isPlacingOnTable = () =>
     underHexes.every((hex) => hex?.terrain === HexTerrain.empty)

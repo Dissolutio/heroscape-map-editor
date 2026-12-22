@@ -28,13 +28,15 @@ import {
 import { getPlacementPreviewState } from '../data/placementPreview'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import { getSmartPlacementAltitude } from '../data/smartPlacement'
+import { getTableHex, INFINITE_MAP_COORDINATE_LIMIT } from '../data/tableHex'
 import {
   getPickedPenMode,
   getPickedPenModeSettings,
 } from '../hooks/useMiddleClickPickPenMode'
-import type { BoardHex, CubeCoordinate } from '../types'
+import type { BoardHex, CubeCoordinate, HexMap } from '../types'
 import { HexTerrain, Pieces } from '../types'
 import { makeHexagonScenario, makeRectangleScenario } from '../utils/map-gen'
+import { createEmptyBoardHex } from '../utils/hex-gen'
 import {
   type Board,
   cloneBoard,
@@ -72,6 +74,59 @@ function add(
 
 const topHex = (board: Board, at = c, altitude = 1) =>
   hexAt(board, at, altitude) as BoardHex
+
+describe('infinite table placement', () => {
+  it('places and supports land on an on-demand table cell far from the origin', () => {
+    const hexMap: Pick<HexMap, 'shape'> = { shape: 'infinite' }
+    const coords = { q: -30_000, r: 12_000, s: 18_000 }
+    const board = { boardHexes: {}, boardPieces: [], hexMap }
+    const pointerHex = getTableHex(hexMap, board.boardHexes, coords)
+
+    expect(pointerHex).toBeDefined()
+    if (!pointerHex) return
+
+    const resolution = resolvePlacement(
+      piecesSoFar[Pieces.grass1],
+      pointerHex,
+      0,
+      board,
+    )
+    expect(isPlacementBlocked(resolution)).toBe(false)
+    if (isPlacementBlocked(resolution)) return
+    expect(resolution.coords).toEqual(coords)
+
+    expect(evaluatePlacement(board, resolution).status).toBe('ok')
+    const added = addPiece({
+      piece: piecesSoFar[Pieces.grass1],
+      boardHexes: board.boardHexes,
+      boardPieces: board.boardPieces,
+      hexMap,
+      pieceCoords: resolution.coords,
+      placementAltitude: resolution.altitude,
+      rotation: resolution.rotation,
+      isVsTile: false,
+    })
+    expect(added.error).toBeUndefined()
+    expect(added.newBoardPieces).toHaveLength(1)
+  })
+
+  it('refuses placements beyond the infinite coordinate limit', () => {
+    const hexMap: Pick<HexMap, 'shape'> = { shape: 'infinite' }
+    const coords = {
+      q: INFINITE_MAP_COORDINATE_LIMIT + 1,
+      r: 0,
+      s: -(INFINITE_MAP_COORDINATE_LIMIT + 1),
+    }
+    const resolution = resolvePlacement(
+      piecesSoFar[Pieces.grass1],
+      createEmptyBoardHex(coords),
+      0,
+      { boardHexes: {}, boardPieces: [], hexMap },
+    )
+
+    expect(resolution).toEqual({ blocked: 'coordinateLimit' })
+  })
+})
 
 function resolve(
   board: Board,
@@ -591,6 +646,8 @@ describe('placementBlockedMessages', () => {
       castleArchNeedsLand: 'A castle arch has its own bases; place it on land.',
       pillarShapesDiffer: 'Triangle and square pillars do not stack.',
       offMap: 'That piece would hang off the edge of the map.',
+      coordinateLimit:
+        'That placement is beyond the safe coordinate limit for infinite maps.',
       outOfHeight:
         'Some pieces would end up below the ground or above the highest level.',
       duplicateStartZone: 'A start zone is already on that hex.',

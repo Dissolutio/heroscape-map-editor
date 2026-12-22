@@ -1,6 +1,7 @@
 import type { BoardHex, BoardPiece, CubeCoordinate, Piece } from '../types'
 import { HexTerrain, Pieces } from '../types'
 import { genBoardHexID } from '../utils/map-utils'
+import { getTableHex } from './tableHex'
 import type { HexEdgeId } from './hexGrid/edgesAndNodes'
 import { getPieceEdgeAnchor, getPieceEdgeId } from './hexGrid/pieceFeatures'
 import type { MovePieceArgs } from './movePieces'
@@ -29,7 +30,10 @@ function getTargetHex(
     const hex =
       board.boardHexes[
         genBoardHexID({ ...coords, altitude: candidateAltitude })
-      ]
+      ] ??
+      (candidateAltitude === 0 && board.hexMap
+        ? getTableHex(board.hexMap, board.boardHexes, coords)
+        : undefined)
     if (!hex) continue
     if (!movingUIDs.has(hex.boardPieceUID ?? '')) return hex
   }
@@ -115,7 +119,9 @@ export function getGroupRotationBlockedReason(
       altitude,
       rotation,
     }
-    if (hangsOffMap(board.boardHexes, resolution)) return 'offMap'
+    if (hangsOffMap(board.boardHexes, resolution, board.hexMap)) {
+      return 'offMap'
+    }
 
     const evaluation = evaluatePlacement(board, resolution, {
       ignoreUID: ignoredUIDs,

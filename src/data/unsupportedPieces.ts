@@ -1,4 +1,4 @@
-import type { BoardHexes, BoardPiece, BoardPieces } from '../types'
+import type { BoardHexes, BoardPiece, BoardPieces, HexMap } from '../types'
 import { Pieces } from '../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
 import {
@@ -78,6 +78,7 @@ function settlingSteps(boardPieces: BoardPieces): BoardPiece[][] {
 export function getUnsupportedPieceUIDs(board: {
   boardHexes: BoardHexes
   boardPieces: BoardPieces
+  hexMap?: Pick<HexMap, 'shape'>
 }): string[] {
   const unsupported = new Set<string>()
   const options: PieceSupportOptions = {
@@ -127,6 +128,7 @@ export function getUnsupportedPieceUIDs(board: {
 export function getUnsupportedObstacleUIDs(board: {
   boardHexes: BoardHexes
   boardPieces: BoardPieces
+  hexMap?: Pick<HexMap, 'shape'>
 }): string[] {
   const unsupported = new Set(getUnsupportedPieceUIDs(board))
   const supportBoard = {
@@ -138,6 +140,7 @@ export function getUnsupportedObstacleUIDs(board: {
     boardPieces: board.boardPieces.filter(
       (piece) => !unsupported.has(piece.uid),
     ),
+    hexMap: board.hexMap,
   }
   return board.boardPieces
     .filter((bp) => {

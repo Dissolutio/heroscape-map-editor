@@ -41,7 +41,9 @@ export function warnAboutLoadedMap(
   }
   if (map.droppedObjectiveMarkers?.length) {
     summaryMessages.push(
-      `Skipped ${map.droppedObjectiveMarkers.length} objective marker${map.droppedObjectiveMarkers.length === 1 ? '' : 's'} too far from the map.`,
+      map.hexMap.shape === 'infinite'
+        ? `Skipped ${map.droppedObjectiveMarkers.length} objective marker${map.droppedObjectiveMarkers.length === 1 ? '' : 's'} beyond the safe coordinate limit for infinite maps.`
+        : `Skipped ${map.droppedObjectiveMarkers.length} objective marker${map.droppedObjectiveMarkers.length === 1 ? '' : 's'} too far from the map.`,
     )
     hasMustReadContent = true
   }

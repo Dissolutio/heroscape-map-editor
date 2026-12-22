@@ -35,7 +35,11 @@ import {
 } from '../utils/constants'
 import { cubeToPixel, hexUtilsGetNeighborForRotation } from '../utils/hex-utils'
 import { getBoardHex3DCoords } from '../utils/map-utils'
-import { getDragState, isVoidMatDragging } from '../world/drag/dragController'
+import {
+  getDragState,
+  getLastDragCancelReason,
+  isVoidMatDragging,
+} from '../world/drag/dragController'
 import { getLandRendererMode } from '../world/landRendererTier'
 import { getLandSubterrainInstanceData } from '../world/models/LandSubterrainInstanced'
 import { buildLandHexInstanceData } from '../world/models/landHexInstances'
@@ -649,6 +653,7 @@ function TestBridgeInner() {
           placementPreview: getPlacementPreview(),
           placementGhosts,
           drag: getDragSnapshot(get().scene),
+          dragCancelReason: getLastDragCancelReason(),
           ghostingOtherLevels: isVoidMatDragging(),
         }
       },

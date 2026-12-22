@@ -97,6 +97,7 @@ export default function PiecePreview() {
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const setsUsed = useBoundStore((s) => s.hexMap.setsUsed)
+  const shape = useBoundStore((s) => s.hexMap.shape)
   const penMode = useBoundStore((s) => s.penMode)
   const penModeSize = useBoundStore((s) => s.pieceSize)
   const penModeRotation = useBoundStore((s) => s.penModeRotation)
@@ -120,8 +121,8 @@ export default function PiecePreview() {
     [hoveredAddon, hoveredHex],
   )
   const placementBoard = useMemo(
-    () => ({ boardHexes, boardPieces, setsUsed }),
-    [boardHexes, boardPieces, setsUsed],
+    () => ({ boardHexes, boardPieces, hexMap: { shape }, setsUsed }),
+    [boardHexes, boardPieces, shape, setsUsed],
   )
   const previewState = useMemo(() => {
     if (

@@ -21,6 +21,7 @@ import {
   place,
   withGrassFloor,
 } from './helpers/board'
+import { createEmptyBoardHex } from '../utils/hex-gen'
 import { makeRectangleScenario } from '../utils/map-gen'
 
 const table = withGrassFloor(makeTable(9))
@@ -71,6 +72,37 @@ function preview(
 }
 
 describe('placement preview state', () => {
+  it.each([undefined, { mode: 'exact' as const, displayedLevel: 1 }])(
+    'previews on empty infinite table like on a fixed table (%o)',
+    (policy) => {
+      const coords = { q: -40, r: 7, s: 33 }
+      const infinite = {
+        boardHexes: {},
+        boardPieces: [],
+        hexMap: { shape: 'infinite' as const },
+      }
+      const onTable = (
+        board: typeof infinite | Omit<typeof infinite, 'hexMap'>,
+      ) =>
+        getPlacementPreviewState(
+          piecesSoFar[Pieces.grass3],
+          createEmptyBoardHex(coords),
+          2,
+          board,
+          undefined,
+          true,
+          policy,
+        )
+      const state = onTable(infinite)
+      expect(state.evaluation.status).toBe('ok')
+      expect(state.unsupported).toBe(false)
+      expect(state.evaluation.footprintHexes).toHaveLength(3)
+      // Without the infinite shape there is no table there.
+      const { hexMap: _shape, ...fixed } = infinite
+      expect(onTable(fixed).evaluation.reason).toBe('offMap')
+    },
+  )
+
   it.each(
     [
       Pieces.ladder,

@@ -448,7 +448,7 @@ type NormalizableBoardPiece = Omit<BoardPiece, 'uid'> & { uid?: unknown }
 export type DroppedBoardPiece = {
   uid?: string
   inventoryID?: string
-  reason: 'unknown' | 'malformed' | 'too-far' | 'duplicate'
+  reason: 'unknown' | 'malformed' | 'too-far' | 'coordinate-limit' | 'duplicate'
 }
 
 export type NormalizedBoardPieces = {
@@ -639,6 +639,9 @@ export function getDroppedPiecesWarning(
   const tooFarCount = droppedPieces.filter(
     (piece) => piece.reason === 'too-far',
   ).length
+  const coordinateLimitCount = droppedPieces.filter(
+    (piece) => piece.reason === 'coordinate-limit',
+  ).length
   const duplicateCount = droppedPieces.filter(
     (piece) => piece.reason === 'duplicate',
   ).length
@@ -672,7 +675,15 @@ export function getDroppedPiecesWarning(
   const duplicateMessage = duplicateCount
     ? `Removed ${duplicateCount} duplicate piece${duplicateCount === 1 ? '' : 's'} stacked on top of others.`
     : ''
-  return [droppedMessage, duplicateMessage, tooFarMessage]
+  const coordinateLimitMessage = coordinateLimitCount
+    ? `Skipped ${coordinateLimitCount} piece${coordinateLimitCount === 1 ? '' : 's'} beyond the safe coordinate limit for infinite maps.`
+    : ''
+  return [
+    droppedMessage,
+    duplicateMessage,
+    tooFarMessage,
+    coordinateLimitMessage,
+  ]
     .filter(Boolean)
     .join(' ')
     .trim()
