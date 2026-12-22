@@ -5,7 +5,10 @@ import {
 } from 'three'
 import type { BirdsEyeVisibility } from './birdsEyeVisibility'
 import { getFlatTileRecipe } from '../flat-tiles/converter'
-import type { BoardPiece } from '../types'
+import { hexTextStyle } from '../svg-map/svgText'
+import { type BoardPiece, HexTerrain } from '../types'
+import { SVG_HEX_RADIUS } from '../utils/constants'
+import { piecesSoFar } from './pieces'
 import { shouldRenderPlacedPiece } from './startZoneVisibility'
 
 export type FlatBirdsEyeColorSpan = {
@@ -101,6 +104,23 @@ export function getFlatBirdsEyePieceColor(
   if (hoveredUID === uid) return '#fff176'
   if (selectedUIDs.has(uid)) return '#fff59d'
   return '#ffffff'
+}
+
+/** A label's font size in hex radii, the same as the SVG view draws it. */
+export function getFlatBirdsEyeLabelFontSize(
+  inventoryID: string,
+  text: string,
+) {
+  const terrain = piecesSoFar[inventoryID]?.terrain
+  if (
+    terrain === HexTerrain.glyphPower ||
+    terrain === HexTerrain.glyphTreasure
+  ) {
+    if (text === '?') return 0.9
+    return text.length >= 3 ? 0.6 : 0.7
+  }
+  // Words along a wall ("ARCH", "D O O R") are smaller than heights.
+  return text.length >= 4 ? 0.55 : hexTextStyle.fontSize / SVG_HEX_RADIUS
 }
 
 export function getFlatBirdsEyeLabelYaw(

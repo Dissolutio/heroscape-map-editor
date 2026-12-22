@@ -13,6 +13,7 @@ import {
 import {
   updateFlatBirdsEyeColorAttribute,
   getChangedFlatBirdsEyeInstanceUIDs,
+  getFlatBirdsEyeLabelFontSize,
   getFlatBirdsEyeLabelYaw,
   getFlatBirdsEyePieceColor,
   partitionFlatBirdsEyePieces,
@@ -26,6 +27,7 @@ import {
 } from '../flat-tiles/converter'
 import type { BoardHex, BoardHexes, BoardPiece } from '../types'
 import useBoundStore from '../store/store'
+import { HEXGRID_HEX_RADIUS } from '../utils/constants'
 import { MapBoardPiece3D } from './MapBoardPiece3D'
 
 const FLAT_GEOMETRY_CHUNK_SIZE = 128
@@ -249,6 +251,9 @@ function makeLabelBatch(instances: readonly FlatBirdsEyeInstanceState[]) {
     return getFlatTileArtworkLabels(piece.inventoryID, piece.rotation).map(
       (label) => ({
         text: label.text,
+        fontSize:
+          getFlatBirdsEyeLabelFontSize(piece.inventoryID, label.text) *
+          HEXGRID_HEX_RADIUS,
         position: [
           transform.position[0] + label.position[0],
           transform.position[1] + label.position[1] + 0.035,
@@ -260,16 +265,17 @@ function makeLabelBatch(instances: readonly FlatBirdsEyeInstanceState[]) {
   if (labels.length === 0) return undefined
 
   const texts = [...new Set(labels.map(({ text }) => text))]
-  const cellWidth = 128
-  const cellHeight = 48
-  const columns = 8
+  const fontPixels = 64
+  const cellWidth = 288
+  const cellHeight = 96
+  const columns = 5
   const rows = Math.ceil(texts.length / columns)
   const canvas = document.createElement('canvas')
   canvas.width = columns * cellWidth
   canvas.height = rows * cellHeight
   const context = canvas.getContext('2d')
   if (!context) return undefined
-  context.font = 'bold 24px sans-serif'
+  context.font = `600 ${fontPixels}px Inter, Arial, Helvetica, sans-serif`
   context.textAlign = 'center'
   context.textBaseline = 'middle'
   const atlas = new Map<string, number>()
@@ -277,7 +283,8 @@ function makeLabelBatch(instances: readonly FlatBirdsEyeInstanceState[]) {
     atlas.set(text, index)
     const x = (index % columns) * cellWidth
     const y = Math.floor(index / columns) * cellHeight
-    context.lineWidth = 6
+    context.lineWidth = 10
+    context.lineJoin = 'round'
     context.strokeStyle = '#ffffff'
     context.fillStyle = '#111111'
     context.strokeText(
@@ -289,6 +296,8 @@ function makeLabelBatch(instances: readonly FlatBirdsEyeInstanceState[]) {
     context.fillText(text, x + cellWidth / 2, y + cellHeight / 2, cellWidth - 8)
   })
   const texture = new Texture(canvas)
+  // The label coordinates below count rows from the top of the canvas.
+  texture.flipY = false
   texture.colorSpace = SRGBColorSpace
   texture.needsUpdate = true
 
@@ -303,8 +312,8 @@ function makeLabelBatch(instances: readonly FlatBirdsEyeInstanceState[]) {
     const u1 = ((column + 1) * cellWidth) / canvas.width
     const v0 = (row * cellHeight) / canvas.height
     const v1 = ((row + 1) * cellHeight) / canvas.height
-    const width = Math.min(1.1, Math.max(0.2, label.text.length * 0.105))
-    const height = 0.14
+    const width = (label.fontSize * cellWidth) / fontPixels
+    const height = (label.fontSize * cellHeight) / fontPixels
     const [x, y, z] = label.position
     centers.push(x, y, z, x, y, z, x, y, z, x, y, z, x, y, z, x, y, z)
     positions.push(

@@ -395,7 +395,6 @@ export default function MapDisplay3D({
           boardHexArr={instanceBoardHexes.emptyHexCaps}
           onPointerUp={onPointerUpPaintPiece}
           onClick={onClickEmptyHex}
-          hitTestOnly={isBirdsEye && isFlatBirdsEye}
         />
         {!isBirdsEye && (
           <SolidCaps

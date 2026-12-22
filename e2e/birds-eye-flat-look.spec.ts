@@ -1,8 +1,11 @@
+import { PNG } from 'pngjs'
+import { FIXTURE_HEX_MAP } from './fixture-map'
 import {
   clickPiece,
   expect,
   findPieceUid,
   FIXTURE_URL,
+  mapUrl,
   setPen,
   test,
   waitForAppReady,
@@ -176,4 +179,63 @@ test('Flat tiles keep level visibility and prioritize the active level for picki
       page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
     )
     .toContain(grass)
+})
+
+test('Flat tiles draw readable, upright labels', async ({ page }) => {
+  // Thorian's glyph shows a "T": its bar makes the upper half darker.
+  await page.goto(mapUrl(FIXTURE_HEX_MAP, ['0~2~2~0~g1', '1~2~2~0~y22']))
+  await waitForAppReady(page)
+  const settings = await openSettingsTab(page, '3D View')
+  await settings.getByRole('combobox', { name: 'Camera mode' }).click()
+  await page.getByRole('option', { name: "Bird's eye" }).click()
+  await settings.getByRole('combobox', { name: "Bird's eye look" }).click()
+  await page.getByRole('option', { name: 'Flat tiles' }).click()
+  await settings.getByRole('button', { name: 'Close settings' }).click()
+  await waitForAppReady(page)
+  await page.mouse.move(0, 0)
+  // The glyph belongs to level 1; at level 2 it would be faded.
+  await page.keyboard.press('PageDown')
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().viewingLevel))
+    .toBe(1)
+
+  const darkPixels = async () => {
+    const hexPoint = (r: number) =>
+      page.evaluate(
+        (row) =>
+          window.__TEST__?.screenPosOfHex({ q: 2, r: row, altitude: 1 }) ??
+          null,
+        r,
+      )
+    const center = await hexPoint(2)
+    const next = await hexPoint(3)
+    const bounds = await page.locator('canvas').first().boundingBox()
+    if (!center || !next || !bounds) throw new Error('Glyph is not on screen')
+    // Neighboring rows are 1.5 hex radii apart on screen.
+    const radius = Math.abs(next.y - center.y) / 1.5
+    const half = radius * 0.4
+    const image = PNG.sync.read(
+      await page.screenshot({
+        clip: {
+          x: bounds.x + center.x - half,
+          y: bounds.y + center.y - half,
+          width: half * 2,
+          height: half * 2,
+        },
+      }),
+    )
+    const counts = { top: 0, bottom: 0, share: 0 }
+    for (let y = 0; y < image.height; y += 1) {
+      for (let x = 0; x < image.width; x += 1) {
+        const offset = (y * image.width + x) * 4
+        const isDark = [0, 1, 2].every((i) => image.data[offset + i] < 80)
+        if (isDark) counts[y < image.height / 2 ? 'top' : 'bottom'] += 1
+      }
+    }
+    counts.share = (counts.top + counts.bottom) / (image.width * image.height)
+    return counts
+  }
+  await expect.poll(async () => (await darkPixels()).share).toBeGreaterThan(0.1)
+  const { top, bottom } = await darkPixels()
+  expect(top).toBeGreaterThan(bottom * 1.2)
 })

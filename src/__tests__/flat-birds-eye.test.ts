@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import {
   getChangedFlatBirdsEyeInstanceUIDs,
+  getFlatBirdsEyeLabelFontSize,
   getFlatBirdsEyeLabelYaw,
   getFlatBirdsEyePieceColor,
   partitionFlatBirdsEyePieces,
@@ -159,4 +160,15 @@ describe('flat Bird’s-eye batches', () => {
       ).toBeCloseTo(wrappedYaw)
     },
   )
+
+  it.each([
+    ['tr10', '10', 0.93],
+    ['og6', '17', 0.93],
+    ['y0', '?', 0.9],
+    ['y22', 'T', 0.7],
+    ['y27', 'ZIP', 0.6],
+    ['lwa', 'ARCH', 0.55],
+  ])('draws %s label %s at the SVG size', (inventoryID, text, size) => {
+    expect(getFlatBirdsEyeLabelFontSize(inventoryID, text)).toBeCloseTo(size)
+  })
 })
