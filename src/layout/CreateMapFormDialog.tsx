@@ -279,13 +279,8 @@ export default function CreateMapFormDialog() {
           </ChoiceGroup>
           <div className="flex flex-col gap-4">
             {mapShape === 'infinite' ? (
-              <div className="flex flex-col gap-1">
-                <p className="m-0 text-sm">
-                  Infinite: the grid grows as you build
-                </p>
-                <div className="flex w-full justify-center">
-                  <InfiniteMapDiagram ariaLabel="Infinite map diagram" />
-                </div>
+              <div className="flex w-full justify-center">
+                <InfiniteMapDiagram ariaLabel="Infinite map showing a small built area on an expanding grid" />
               </div>
             ) : (
               <>
@@ -321,9 +316,9 @@ export default function CreateMapFormDialog() {
                     </>
                   ) : (
                     <div className="my-4">
-                      <div>Map radius/side-length: </div>
+                      <div>Hexes per side: </div>
                       <Slider
-                        aria-label="Map radius"
+                        aria-label="Hexes per side"
                         className="pb-12"
                         min={1}
                         max={MAX_HEXAGON_MAP_DIMENSION}

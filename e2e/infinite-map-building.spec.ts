@@ -374,8 +374,11 @@ test('creates an infinite map by default and builds beyond the origin', async ({
   await expect(dialog.getByRole('radio', { name: 'Infinite' })).toBeChecked()
   await expect(
     dialog.getByText('Infinite: the grid grows as you build'),
-  ).toBeVisible()
-  await expect(dialog.getByTestId('infinite-map-diagram')).toBeVisible()
+  ).toHaveCount(0)
+  await expect(dialog.getByTestId('infinite-map-diagram')).toHaveAttribute(
+    'aria-label',
+    'Infinite map showing a small built area on an expanding grid',
+  )
   await expect(dialog.getByRole('slider')).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Create' }).click()
   await waitForAppReady(page)

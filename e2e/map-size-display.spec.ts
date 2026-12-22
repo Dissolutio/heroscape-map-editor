@@ -122,8 +122,13 @@ test('shows live map size controls and conversion across map dialogs', async ({
   await expect(infiniteRadio).toBeChecked()
   await expect(
     newMapDialog.getByText('Infinite: the grid grows as you build'),
-  ).toBeVisible()
-  await expect(newMapDialog.getByTestId('infinite-map-diagram')).toBeVisible()
+  ).toHaveCount(0)
+  const infiniteDiagram = newMapDialog.getByTestId('infinite-map-diagram')
+  await expect(infiniteDiagram).toBeVisible()
+  await expect(infiniteDiagram).toHaveAttribute(
+    'aria-label',
+    'Infinite map showing a small built area on an expanding grid',
+  )
   await expect(newMapDialog.getByRole('slider')).toHaveCount(0)
   await newMapDialog.getByRole('radio', { name: 'Rectangle' }).click()
   const createSummary = newMapDialog.getByTestId('map-size-summary')
@@ -148,6 +153,12 @@ test('shows live map size controls and conversion across map dialogs', async ({
   )
   await expect.poll(() => diagram.textContent()).not.toBe(initialDiagramText)
   await saveEvidence(page, 'map-size-display-create')
+
+  await newMapDialog.getByRole('radio', { name: 'Hexagon' }).click()
+  await expect(newMapDialog.getByText('Hexes per side:')).toBeVisible()
+  await expect(
+    newMapDialog.getByRole('slider', { name: 'Hexes per side' }),
+  ).toBeVisible()
 })
 
 test('keeps the Hexagon size marks readable at 360px', async ({ page }) => {
