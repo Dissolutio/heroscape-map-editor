@@ -636,6 +636,22 @@ describe('objective marker map integration', () => {
     ).toBe(true)
   })
 
+  it('preserves padding on a marker-only map when loading', () => {
+    const savedMarker = marker('marker-only', 5, 4)
+    const paddedMap = {
+      ...hexMap,
+      width: 12,
+      length: 10,
+      objectiveMarkers: [savedMarker],
+    }
+    const loaded = buildupJsonFileMap([], paddedMap)
+
+    expect(loaded.boardPieces).toEqual([])
+    expect(loaded.hexMap).toEqual(paddedMap)
+    expect(loaded.hexMap.objectiveMarkers).toEqual([savedMarker])
+    expect(mapTableHexes(loaded.hexMap).size).toBe(120)
+  })
+
   it('drops markers that exceed the bounded map-growth limit', () => {
     const tooFar = marker('too-far', 100, 0)
     const loaded = buildupJsonFileMap([], {

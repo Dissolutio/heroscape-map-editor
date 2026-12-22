@@ -18,6 +18,7 @@ import {
   pickSettings,
   resetSettings,
   resetGenericTerrainColorSettings,
+  saveCameraModePreference,
   serializeSettings,
   SETTINGS_DEFAULTS,
   SETTINGS_KEYS,
@@ -54,6 +55,25 @@ describe('settings persistence', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+  })
+
+  it('defaults and validates the shared SVG/PDF padding when loading settings', () => {
+    storage.setItem(LS_KEYS.settings, JSON.stringify({ v: 1, values: {} }))
+    expect(loadSettings().exportPaddingHexes).toBe(1)
+    for (const padding of [0, 1, 3]) {
+      storage.setItem(
+        LS_KEYS.settings,
+        JSON.stringify({ v: 1, values: { exportPaddingHexes: padding } }),
+      )
+      expect(loadSettings().exportPaddingHexes).toBe(padding)
+    }
+    for (const padding of [-1, 4, 1.5, '3', null]) {
+      storage.setItem(
+        LS_KEYS.settings,
+        JSON.stringify({ v: 1, values: { exportPaddingHexes: padding } }),
+      )
+      expect(loadSettings().exportPaddingHexes).toBe(1)
+    }
   })
 
   it('uses defaults when no settings are stored', () => {
@@ -111,6 +131,36 @@ describe('settings persistence', () => {
       LS_KEYS.settings,
       JSON.stringify({ v: 1, values: { cameraMode: 'invalid' } }),
     )
+    expect(loadSettings().cameraMode).toBe('free')
+  })
+
+  it('starts new phones in Bird’s eye and preserves an explicit Free choice', () => {
+    vi.stubGlobal('window', {
+      matchMedia: (query: string) => ({
+        matches: query === '(max-width: 599px)',
+      }),
+    })
+    expect(loadSettings().cameraMode).toBe('birdsEye')
+    expect(loadSettings().cameraMode).toBe('birdsEye')
+    saveCameraModePreference('free')
+    expect(loadSettings().cameraMode).toBe('free')
+  })
+
+  it('keeps existing phone users and saved camera preferences unchanged', () => {
+    vi.stubGlobal('window', {
+      matchMedia: () => ({ matches: true }),
+    })
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({ v: 1, values: { isOrthoCam: false } }),
+    )
+    expect(loadSettings().cameraMode).toBe('free')
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({ v: 1, values: { cameraMode: 'birdsEye' } }),
+    )
+    expect(loadSettings().cameraMode).toBe('birdsEye')
+    saveCameraModePreference('free')
     expect(loadSettings().cameraMode).toBe('free')
   })
 
@@ -746,6 +796,7 @@ describe('settings persistence', () => {
       'isCameraDisabled',
       'isShowStartZones',
       'isShowGlyphs',
+      'isBirdsEyeOnionSkin',
       'isShowObjectiveMarkers',
       'is2DOpen',
       'isPdfOpen',

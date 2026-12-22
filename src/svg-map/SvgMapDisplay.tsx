@@ -1,5 +1,5 @@
 import { withoutUndrawnExportPieces } from '../pdf-svg-shared/undrawnExportPieces'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { piecesSoFar } from '../data/pieces'
 import type { ObjectiveMarker } from '../data/objectiveMarkers'
 import {
@@ -10,18 +10,17 @@ import {
 } from '../pdf-svg-shared/objectiveMarkerExport'
 import { getBoardPieceOriginHexes } from '../pdf-svg-shared/boardPieceOriginHexes'
 import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
+import {
+  getExportBoardHexes,
+  getExportViewport,
+} from '../pdf-svg-shared/exportViewport'
 import { isVoidMatPieceID } from '../data/voidMat'
 import {
   type PieceKeyModel,
   getPieceKeyModel,
 } from '../pdf-svg-shared/pieceKey'
 import useBoundStore from '../store/store'
-import { SVG_HEX_APOTHEM, SVG_HEX_RADIUS } from '../utils/constants'
-import {
-  boardPieceToDecodedPieceID,
-  getBoardHexesSvgMapDimensions,
-  getOverlayLevel,
-} from '../utils/map-utils'
+import { boardPieceToDecodedPieceID, getOverlayLevel } from '../utils/map-utils'
 import {
   BURIED_MARKS_KEY,
   getBuriedMarksForHex,
@@ -44,8 +43,6 @@ import {
   getSvgPieceKeyWidth,
 } from './SvgPieceKey'
 
-const adjustXForNew00Centers = -1 * SVG_HEX_APOTHEM
-const adjustYForNew00Centers = -1 * SVG_HEX_RADIUS
 const NO_OBJECTIVE_MARKERS: ObjectiveMarker[] = []
 
 const SvgMapDisplay = ({
@@ -59,7 +56,7 @@ const SvgMapDisplay = ({
 }) => {
   const storeBoardHexes = useBoundStore((state) => state.boardHexes)
   const storeBoardPieces = useBoundStore((s) => s.boardPieces)
-  const { boardHexes, boardPieces } = useMemo(
+  const { boardHexes: filteredBoardHexes, boardPieces } = useMemo(
     () => withoutUndrawnExportPieces(storeBoardHexes, storeBoardPieces),
     [storeBoardHexes, storeBoardPieces],
   )
@@ -69,12 +66,24 @@ const SvgMapDisplay = ({
   const isShow2DExportBuriedMarks = useBoundStore(
     (s) => s.isShow2DExportBuriedMarks,
   )
+  const hexMap = useBoundStore((state) => state.hexMap)
+  const objectiveMarkers = hexMap.objectiveMarkers ?? NO_OBJECTIVE_MARKERS
+  const exportPaddingHexes = useBoundStore((s) => s.exportPaddingHexes)
+  const viewport = useMemo(
+    () => getExportViewport(boardPieces, objectiveMarkers, exportPaddingHexes),
+    [boardPieces, objectiveMarkers, exportPaddingHexes],
+  )
+  const boardHexes = useMemo(
+    () =>
+      'error' in viewport
+        ? filteredBoardHexes
+        : getExportBoardHexes(filteredBoardHexes, viewport),
+    [filteredBoardHexes, viewport],
+  )
   const buriedMarksByUID = useMemo(
     () => makeBuriedMarksByUID(boardHexes, boardPieces),
     [boardHexes, boardPieces],
   )
-  const hexMap = useBoundStore((state) => state.hexMap)
-  const objectiveMarkers = hexMap.objectiveMarkers ?? NO_OBJECTIVE_MARKERS
   const overlayLevel = useMemo(
     () => getOverlayLevel(boardPieces, boardHexes),
     [boardPieces, boardHexes],
@@ -136,10 +145,10 @@ const SvgMapDisplay = ({
       ),
     [pieceOriginHexes],
   )
-  const mapDimensions = useMemo(
-    () => getBoardHexesSvgMapDimensions(boardHexes),
-    [boardHexes],
-  )
+  const mapDimensions =
+    'error' in viewport
+      ? { width: 1, length: 1 }
+      : { width: viewport.width, length: viewport.height }
   const boardHexesArr = useMemo(
     () => Object.values(boardHexes).sort((a, b) => a.altitude - b.altitude),
     [boardHexes],
@@ -215,13 +224,33 @@ const SvgMapDisplay = ({
     [visibleObjectiveMarkers],
   )
 
-  const [viewBox, setViewBox] = useState({
-    x: adjustXForNew00Centers,
-    y: adjustYForNew00Centers,
-    width: mapDimensions.width,
-    height: mapDimensions.length - adjustYForNew00Centers,
-  })
+  const viewBox =
+    'error' in viewport ? { x: 0, y: 0, width: 1, height: 1 } : viewport
   const keyFontSize = getSvgObjectiveMarkerKeyFontSize(viewBox.width)
+  const allNamedMarkers = objectiveMarkers.filter((marker) =>
+    marker.name?.trim(),
+  )
+  const allMarkerLegendLayout = getObjectiveMarkerLegendLayout(
+    allNamedMarkers,
+    keyFontSize,
+  )
+  const markerFooterWidth = allNamedMarkers.length
+    ? allMarkerLegendLayout.padding +
+      allMarkerLegendLayout.swatchWidth +
+      keyFontSize * 0.75 +
+      Math.max(
+        ...allNamedMarkers.map((marker) => [...(marker.name ?? '')].length),
+      ) *
+        keyFontSize *
+        2
+    : 0
+  const footerWidth = Math.max(
+    viewBox.width,
+    markerFooterWidth,
+    isShow2DExportBuriedMarks
+      ? [...BURIED_MARKS_KEY].length * keyFontSize * 2
+      : 0,
+  )
   const objectiveLegendRowHeight = getObjectiveMarkerLegendLayout(
     namedObjectiveMarkers,
     keyFontSize,
@@ -253,7 +282,7 @@ const SvgMapDisplay = ({
     : 0
   const viewboxStr = isLegendOnly
     ? `0 0 ${legendWidth} ${legendHeight}`
-    : `${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height + keyFooterHeight}`
+    : `${viewBox.x} ${viewBox.y} ${footerWidth} ${viewBox.height + keyFooterHeight}`
   const objectiveLegendY = viewBox.y + viewBox.height + keyFontSize * 1.1
   const buriedMarksY =
     objectiveLegendHeight > 0
@@ -261,16 +290,7 @@ const SvgMapDisplay = ({
       : viewBox.y + viewBox.height + keyFontSize * 1.1
   // const isPointerDown = useRef(false)
 
-  // Effect to update the viewBox when map dimensions change
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
-  useEffect(() => {
-    setViewBox({
-      x: adjustXForNew00Centers,
-      y: adjustYForNew00Centers,
-      width: getBoardHexesSvgMapDimensions(boardHexes).width,
-      height: getBoardHexesSvgMapDimensions(boardHexes).length,
-    })
-  }, [boardHexes, hexMap.id])
+  if ('error' in viewport) return <p role="alert">{viewport.error}</p>
 
   return (
     <SvgMapShapeSettingsContext.Provider value={shapeSettings}>
@@ -405,25 +425,3 @@ const SvgMapDisplay = ({
   )
 }
 export default SvgMapDisplay
-// const AxesHelper = ({ width, length }: { width: number; length: number }) => {
-//   return (
-//     <>
-//       <line
-//         x1={adjustXForNew00Centers}
-//         y1={adjustYForNew00Centers}
-//         x2={adjustXForNew00Centers}
-//         y2={length}
-//         stroke="red"
-//         strokeWidth={0.5}
-//       />
-//       <line
-//         x1={adjustXForNew00Centers}
-//         y1={adjustYForNew00Centers}
-//         x2={width}
-//         y2={adjustYForNew00Centers}
-//         stroke="blue"
-//         strokeWidth={0.5}
-//       />
-//     </>
-//   )
-// }

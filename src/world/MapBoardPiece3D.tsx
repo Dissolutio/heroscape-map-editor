@@ -12,7 +12,10 @@ import {
   shouldShowRotationPivotMarker,
 } from '../data/rotationPivot'
 import { worldToCube } from '../data/dragMove'
-import { shouldRenderPlacedPiece } from '../data/startZoneVisibility'
+import {
+  isPlacedPieceVisibleAtLevel,
+  shouldRenderPlacedPiece,
+} from '../data/startZoneVisibility'
 import useBoundStore from '../store/store'
 import { type BoardHex, type BoardPiece, HexTerrain, Pieces } from '../types'
 import {
@@ -98,6 +101,7 @@ import {
 type MapBoardPiece3DProps = {
   bp: BoardPiece
   isUnsupported?: boolean
+  forceVisible?: boolean
   onPointerUpPaintPiece: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
 }
 
@@ -111,6 +115,7 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
   const { uid, pieceCoords, altitude } = props.bp
   const isUnsupported = props.isUnsupported ?? false
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
+  const cameraMode = useBoundStore((s) => s.cameraMode)
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const rotationPivot = useBoundStore((s) => s.rotationPivot)
   const boardPieces = useBoundStore((s) => s.boardPieces)
@@ -139,7 +144,8 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
     pivotCoords,
   )
   const isVisible =
-    altitude + (isVoidMatPieceID(props.bp.inventoryID) ? 0 : 1) <= viewingLevel
+    props.forceVisible ||
+    isPlacedPieceVisibleAtLevel(props.bp, viewingLevel, cameraMode)
   const { x: matX, z: matZ } = getBoardHex3DCoords({
     ...pieceCoords,
     altitude: altitude + 1,
@@ -254,6 +260,7 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
 const MapBoardPiece3DModel = ({
   bp,
   onPointerUpPaintPiece,
+  forceVisible,
 }: MapBoardPiece3DProps) => {
   const { inventoryID, altitude, rotation, pieceCoords, uid } = bp
   const piece = piecesSoFar[inventoryID]
@@ -287,10 +294,11 @@ const MapBoardPiece3DModel = ({
     ? yWithBase - HEXGRID_HEX_HEIGHT + HEXGRID_HEXCAP_FLUID_HEIGHT
     : yWithBase - pillarStackYOffset
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
+  const cameraMode = useBoundStore((s) => s.cameraMode)
   const isSelected = useBoundStore((s) => s.selectedPieceIDs.includes(uid))
   const isHovered = useBoundStore((s) => s.hoveredPieceID === uid)
   const isVisible =
-    altitude + (isVoidMatPieceID(inventoryID) ? 0 : 1) <= viewingLevel
+    forceVisible || isPlacedPieceVisibleAtLevel(bp, viewingLevel, cameraMode)
   const isPowerGlyph = inventoryID === Pieces.glyphPower
   const isTreasureGlyph = inventoryID === Pieces.glyphTreasure
   const isAnyGlyph = inventoryID.startsWith('y')

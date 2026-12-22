@@ -25,9 +25,11 @@ import { shouldShowHeightRing } from './heightRing'
 export const MapHex3D = ({
   boardHex,
   onPointerUpPaintPiece,
+  forceVisible,
 }: {
   boardHex: BoardHex
   onPointerUpPaintPiece: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
+  forceVisible?: boolean
 }) => {
   const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const isTopOutlinedInterlockHexes = useBoundStore(
@@ -35,7 +37,9 @@ export const MapHex3D = ({
   )
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const isVisible =
-    boardHex.isVerticalClearanceHex || boardHex.altitude <= viewingLevel
+    forceVisible ||
+    boardHex.isVerticalClearanceHex ||
+    boardHex.altitude <= viewingLevel
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const { x, y, z, yBase, yBaseCap } = getBoardHex3DCoords(boardHex)

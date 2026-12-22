@@ -20,7 +20,8 @@ and dependencies are intentionally omitted.
 - **Core Entry Points:** [`src/world/MapBoardPiece3D.tsx`](./src/world/MapBoardPiece3D.tsx), [`src/world/maphex/MapHex3D.tsx`](./src/world/maphex/MapHex3D.tsx), and [`src/world/models/`](./src/world/models/) implement placed-piece, hex, and model rendering.
 - **Core Entry Points:** [`src/world/drag/DragContext.tsx`](./src/world/drag/DragContext.tsx) and [`src/world/drag/dragController.ts`](./src/world/drag/dragController.ts) own drag state and operations.
 - **Key Call Sites:** `HomePage` lazy-loads `World`; `World` composes `MapDisplay3D` and camera controls; map clicks use `createMapClickHandler` from [`src/world/mapDisplayClickHandler.tsx`](./src/world/mapDisplayClickHandler.tsx).
-- **Camera modes:** [`src/world/camera/MyCameraControls.tsx`](./src/world/camera/MyCameraControls.tsx) switches between Free and north-up Bird's eye; `SettingsPanel` exposes the opt-in camera setting.
+- **Camera modes:** [`src/world/camera/MyCameraControls.tsx`](./src/world/camera/MyCameraControls.tsx) switches between Free and north-up Bird's eye; `SettingsPanel` exposes the camera setting, with Bird's eye the default for new phone users.
+- **Bird's eye levels:** [`src/data/birdsEyeVisibility.ts`](./src/data/birdsEyeVisibility.ts) classifies displayed levels; [`src/world/birdsEyeAppearance.tsx`](./src/world/birdsEyeAppearance.tsx) and [`src/world/birdsEyePicking.ts`](./src/world/birdsEyePicking.ts) apply fading, onion skin, and hit priority. The onion-skin switch is in `SettingsPanel`.
 
 ## Map State & Stores
 
@@ -30,6 +31,7 @@ and dependencies are intentionally omitted.
 - **Core Entry Points:** [`src/store/action-log-slice.ts`](./src/store/action-log-slice.ts) and [`src/store/action-log.ts`](./src/store/action-log.ts) manage the action history separate from undo/redo.
 - **Key Call Sites:** [`src/world/MapDisplay3D.tsx`](./src/world/MapDisplay3D.tsx) reads map and interaction state; controls in [`src/controls/`](./src/controls/) invoke store actions.
 - **Key Call Sites:** [`src/utils/undoWithSelectionRestore.ts`](./src/utils/undoWithSelectionRestore.ts) coordinates undo/redo with selection restoration; [`src/controls/useApplyHotkeys.tsx`](./src/controls/useApplyHotkeys.tsx) wires keyboard actions.
+- **Exact-level commands:** [`src/data/placementLevels.ts`](./src/data/placementLevels.ts) converts displayed levels to placement altitudes; [`src/data/birdsEyeLevelCommands.ts`](./src/data/birdsEyeLevelCommands.ts) plans selected-piece level moves, invoked by [`src/controls/birdsEyeLevelCommands.ts`](./src/controls/birdsEyeLevelCommands.ts).
 
 ## UI Feedback, Dialogs & Settings
 

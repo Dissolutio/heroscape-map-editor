@@ -45,6 +45,7 @@ import {
   getSeatedObstacleDefinition,
 } from './seatedObstacles'
 import { getSmartPlacementAltitude } from './smartPlacement'
+import { getPlacementAltitudeForDisplayedLevel } from './placementLevels'
 import { getTemplateTopLevel } from './vertical-obstruction-templates'
 import { type HexEdgeId, edgeIdFromHex } from './hexGrid/edgesAndNodes'
 import {
@@ -60,6 +61,31 @@ export type PlacementBoard = {
   boardHexes: BoardHexes
   boardPieces: BoardPieces
   setsUsed?: readonly string[]
+}
+
+export type PlacementPolicy =
+  { mode: 'smart' } | { mode: 'exact'; displayedLevel: number }
+
+export const getPlacementPolicy = (
+  cameraMode: string,
+  viewingLevel: number,
+): PlacementPolicy =>
+  cameraMode === 'birdsEye'
+    ? { mode: 'exact', displayedLevel: viewingLevel }
+    : { mode: 'smart' }
+
+/** Marker anchors are already displayed levels; unlike land they need no offset. */
+export const getOverlayTargetLevel = (
+  policy: PlacementPolicy,
+  hitLevel: number,
+): number => (policy.mode === 'exact' ? policy.displayedLevel : hitLevel)
+
+type PlacementOptions = {
+  ignoreUID?: IgnoredPieceUIDs
+  deferOffMapCheck?: boolean
+  worldPoint?: { x: number; z: number }
+  edgeId?: HexEdgeId
+  policy?: PlacementPolicy
 }
 
 /** Which of the click rules picked the placement, tried in this order. */
@@ -85,6 +111,7 @@ export type PlacementBlockedReason =
   | 'notAHex' // the pointer handed over something that is not a hex
   | 'duplicateStartZone' // one start zone per support hex and altitude
   | 'duplicatePiece'
+  | 'exactLevelUnavailable'
 
 /** What a refusal tells the user; a reason missing here is silent. */
 export const LAUR_STACKABLE_VARIANT_UNAVAILABLE_MESSAGE =
@@ -100,6 +127,7 @@ export const placementBlockedMessages: Partial<
   outOfHeight:
     'Some pieces would end up below the ground or above the highest level.',
   duplicateStartZone: 'A start zone is already on that hex.',
+  exactLevelUnavailable: 'This piece cannot be placed exactly on that level.',
 }
 
 /**
@@ -152,15 +180,13 @@ export function resolvePlacement(
   pointerHex: BoardHex,
   rotation: number,
   board: PlacementBoard,
-  options: {
-    ignoreUID?: IgnoredPieceUIDs
-    deferOffMapCheck?: boolean
-    worldPoint?: { x: number; z: number }
-    edgeId?: HexEdgeId
-  } = {},
+  options: PlacementOptions = {},
 ): PlacementResolution {
   // e.g. ShipBow used to hand over `{}`; there is nothing to place on
   if (typeof pointerHex?.pieceID !== 'string') return { blocked: 'notAHex' }
+  if (options.policy?.mode === 'exact') {
+    return resolveExactPlacement(piece, pointerHex, rotation, board, options)
+  }
   const isEdgePiece =
     piece.id === Pieces.battlement ||
     piece.id === Pieces.roadWall ||
@@ -191,19 +217,166 @@ export function resolvePlacement(
   return resolution
 }
 
+function resolveExactPlacement(
+  piece: Piece,
+  pointerHex: BoardHex,
+  rotation: number,
+  board: PlacementBoard,
+  options: PlacementOptions,
+): PlacementResolution {
+  if (options.policy?.mode !== 'exact')
+    return { blocked: 'exactLevelUnavailable' }
+  const level = options.policy.displayedLevel
+  const edgePiece =
+    piece.id === Pieces.battlement ||
+    piece.id === Pieces.roadWall ||
+    piece.id === Pieces.ropeLadder
+  // Edge rules use the support hex on the displayed level, while ordinary
+  // pieces use the level of their base. Never use the raycast hit's height.
+  const initialAltitude = getPlacementAltitudeForDisplayedLevel(
+    piece,
+    pointerHex,
+    rotation,
+    level,
+    board,
+    options.ignoreUID,
+  )
+  if (initialAltitude === null) return { blocked: 'exactLevelUnavailable' }
+  const supportLevel = edgePiece ? level : initialAltitude
+  const supportID = genBoardHexID({ ...pointerHex, altitude: supportLevel })
+  const support = board.boardHexes[supportID]
+  const ignored = toIgnoredPieceUIDSet(options.ignoreUID)
+  const canUseSupport =
+    support &&
+    !ignored.has(support.boardPieceUID ?? '') &&
+    (edgePiece ||
+      isPortAddonPieceID(piece.id) ||
+      (!support.isObstacleOrigin &&
+        !support.isObstacleAuxiliary &&
+        !support.isVerticalClearanceHex &&
+        !support.isObstacleSecondary) ||
+      isSolidTerrainHex(support.terrain) ||
+      isFluidTerrainHex(support.terrain))
+  const hex: BoardHex =
+    canUseSupport && support
+      ? support
+      : {
+          ...pointerHex,
+          id: supportID,
+          altitude: supportLevel,
+          terrain: HexTerrain.empty,
+          pieceID: '',
+          inventoryID: '',
+          boardPieceUID: undefined,
+          isObstacleOrigin: false,
+          isObstacleSecondary: false,
+          isObstacleAuxiliary: false,
+          isVerticalClearanceHex: false,
+          obstacleHeight: undefined,
+        }
+  const edgeId = edgePiece
+    ? (options.edgeId ?? edgeIdFromHex(hex, rotation))
+    : undefined
+  const edgeIndex = edgeId
+    ? Array.from({ length: 6 }, (_, index) => index).find(
+        (index) => edgeIdFromHex(hex, index) === edgeId,
+      )
+    : undefined
+  if (edgeId && edgeIndex === undefined) return { blocked: 'notAHex' }
+  const resolved = resolveByRule(piece, hex, edgeIndex ?? rotation, board, {
+    ...options,
+    edgeId,
+  })
+  if (isPlacementBlocked(resolved)) return resolved
+  const altitude = getPlacementAltitudeForDisplayedLevel(
+    piece,
+    resolved.coords,
+    resolved.rotation,
+    level,
+    board,
+    options.ignoreUID,
+  )
+  if (altitude === null) return { blocked: 'exactLevelUnavailable' }
+  // A port or stack rule can change rotation or anchor, but must never
+  // relocate the piece vertically to the hovered attachment.
+  const exact = { ...resolved, altitude }
+  if (
+    getIsBelowTable({
+      inventoryID: piece.id,
+      pieceCoords: exact.coords,
+      rotation: exact.rotation,
+      altitude,
+    })
+  )
+    return { blocked: 'outOfHeight' }
+  if (!options.deferOffMapCheck && hangsOffMap(board.boardHexes, exact)) {
+    return { blocked: 'offMap' }
+  }
+  if (
+    altitude + Math.max(piece.height, getTemplateTopLevel(piece.id)) >
+    HEXGRID_MAX_ALTITUDE
+  )
+    return { blocked: 'outOfHeight' }
+  return exact
+}
+
 export function resolvePlacementPlan(
   piece: Piece,
   pointerHex: BoardHex,
   rotation: number,
   board: PlacementBoard,
-  options: {
-    ignoreUID?: IgnoredPieceUIDs
-    deferOffMapCheck?: boolean
-    worldPoint?: { x: number; z: number }
-    edgeId?: HexEdgeId
-  } = {},
+  options: PlacementOptions = {},
 ): PlacementPlan {
   const definition = getSeatedObstacleDefinition(piece.id, board.setsUsed)
+  if (options.policy?.mode === 'exact' && definition?.baseMode === 'separate') {
+    const resolution = resolvePlacement(
+      piece,
+      pointerHex,
+      rotation,
+      board,
+      options,
+    )
+    if (isPlacementBlocked(resolution)) return { resolution }
+    const layouts = getDefaultSeatedBasePlacements(
+      piece.id,
+      resolution.coords,
+      resolution.rotation,
+      board.setsUsed,
+    )
+    const existing = getExistingSeatedBases(
+      piece.id,
+      resolution.coords,
+      resolution.rotation,
+      board.boardHexes,
+      board.boardPieces,
+      board.setsUsed,
+    ).filter((base) => base.surfaceAltitude === resolution.altitude)
+    const automaticBases: ResolvedPlacement[] = []
+    for (const layout of layouts) {
+      if (
+        existing.some(
+          ({ boardPiece }) =>
+            definition.baseFootprint !== 'one-per-hex' ||
+            (boardPiece.pieceCoords.q === layout.coords.q &&
+              boardPiece.pieceCoords.r === layout.coords.r &&
+              boardPiece.pieceCoords.s === layout.coords.s),
+        )
+      )
+        continue
+      const altitude = getPlacementAltitudeForDisplayedLevel(
+        layout.piece,
+        layout.coords,
+        layout.rotation,
+        resolution.altitude,
+        board,
+        options.ignoreUID,
+      )
+      if (altitude === null)
+        return { resolution: { blocked: 'exactLevelUnavailable' } }
+      automaticBases.push({ ...layout, altitude, rule: 'land' })
+    }
+    return { resolution, ...(automaticBases.length ? { automaticBases } : {}) }
+  }
   if (definition?.baseMode !== 'separate') {
     return {
       resolution: resolvePlacement(piece, pointerHex, rotation, board, options),

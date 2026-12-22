@@ -469,6 +469,8 @@ const GenericTerrainColorsForm = () => {
 const ViewPreferencesSwitchForm = () => {
   const cameraMode = useBoundStore((s) => s.cameraMode)
   const setCameraMode = useBoundStore((s) => s.setCameraMode)
+  const isBirdsEyeOnionSkin = useBoundStore((s) => s.isBirdsEyeOnionSkin)
+  const setBirdsEyeOnionSkin = useBoundStore((s) => s.setBirdsEyeOnionSkin)
   const graphicsTier = useBoundStore((s) => s.graphicsTier)
   const effectiveGraphicsTier = useBoundStore((s) => s.effectiveGraphicsTier)
   const setGraphicsTier = useBoundStore((s) => s.setGraphicsTier)
@@ -572,9 +574,23 @@ const ViewPreferencesSwitchForm = () => {
           ]}
         />
         {cameraMode === 'birdsEye' && (
-          <p className="mb-2 text-muted-foreground text-xs">
-            Bird's eye currently uses smart placement, not exact levels.
-          </p>
+          <>
+            <p className="mb-2 text-muted-foreground text-xs">
+              Bird's eye places pieces on the viewing level.
+            </p>
+            <ControlLabel
+              control={
+                <Switch
+                  size="sm"
+                  checked={isBirdsEyeOnionSkin}
+                  onChange={(event) =>
+                    setBirdsEyeOnionSkin(event.target.checked)
+                  }
+                />
+              }
+              label="Show higher levels (onion skin)"
+            />
+          </>
         )}
         <div className="flex flex-col gap-1">
           <SimpleTooltip title="Low uses the classic look with no textures. Medium uses diffuse textures. High adds PBR normal and ORM maps, enables lights and shadows, and uses alternate cap images.">
@@ -872,6 +888,7 @@ const PdfPreferencesSwitchForm = () => {
     <fieldset className="m-0 border-0 p-0">
       <legend className="sr-only">PDF options:</legend>
       <div className="flex flex-col">
+        <ExportPaddingSetting />
         <div title={PDF_FORMAT_DESCRIPTIONS[pdfRenderFormat]} className="mb-2">
           <SelectField
             label="PDF Layout Format"
@@ -1010,6 +1027,23 @@ const PdfPreferencesSwitchForm = () => {
   )
 }
 
+const ExportPaddingSetting = () => {
+  const padding = useBoundStore((s) => s.exportPaddingHexes)
+  const setPadding = useBoundStore((s) => s.setExportPaddingHexes)
+  return (
+    <SelectField
+      label="Padding (hexes)"
+      size="sm"
+      value={String(padding)}
+      onValueChange={(value) => setPadding(Number(value))}
+      options={[0, 1, 2, 3].map((value) => ({
+        value: String(value),
+        label: String(value),
+      }))}
+    />
+  )
+}
+
 const SVGPreferencesSwitchForm = () => {
   const is2DOverlayLevelEnabled = useBoundStore(
     (s) => s.is2DOverlayLevelEnabled,
@@ -1071,6 +1105,7 @@ const SVGPreferencesSwitchForm = () => {
     <fieldset className="m-0 border-0 p-0">
       <legend className="sr-only">2D/SVG options:</legend>
       <div className="flex flex-col">
+        <ExportPaddingSetting />
         <ControlLabel
           control={
             <Switch

@@ -15,6 +15,8 @@ import {
 import { getObjectiveMarkerExportWarning } from '../data/objectiveMarkerExportWarning'
 import { piecesSoFar } from '../data/pieces'
 import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
+import { getExportViewport } from '../pdf-svg-shared/exportViewport'
+import { withoutUndrawnExportPieces } from '../pdf-svg-shared/undrawnExportPieces'
 import DownloadMapFileButtons from '../layout/DownloadMapFileButtons'
 import { LoadMapButtons } from '../layout/LoadMapButtons'
 import { DIALOGS } from '../layout/dialogNames'
@@ -51,6 +53,7 @@ export const FileControlsTab = ({
   const hexMap = useBoundStore((s) => s.hexMap)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const boardHexes = useBoundStore((s) => s.boardHexes)
+  const exportPaddingHexes = useBoundStore((s) => s.exportPaddingHexes)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const isShow2DExportLevelLogo = useBoundStore(
     (s) => s.isShow2DExportLevelLogo,
@@ -66,6 +69,27 @@ export const FileControlsTab = ({
     (state) => state.openCropMapPortraitDialog,
   )
   const { enqueueSnackbar } = useSnackbar()
+  const checkExportExtent = () => {
+    const { boardPieces: exportPieces } = withoutUndrawnExportPieces(
+      boardHexes,
+      boardPieces,
+    )
+    const viewport = getExportViewport(
+      exportPieces,
+      hexMap.objectiveMarkers ?? [],
+      exportPaddingHexes,
+    )
+    if ('error' in viewport) {
+      notifyMustRead(
+        enqueueSnackbar,
+        viewport.error ?? 'This map is too large to export.',
+        'error',
+        'export-extent',
+      )
+      return false
+    }
+    return true
+  }
   const warnAboutMarkerOverlaps = (format: 'PDF' | 'SVG') => {
     const warning = getObjectiveMarkerExportWarning(
       hexMap.objectiveMarkers ?? [],
@@ -96,6 +120,7 @@ export const FileControlsTab = ({
     setIsDownloadOpen(!isDownloadOpen)
   }
   const handleDownloadCurrent2DSvg = async () => {
+    if (!checkExportExtent()) return
     const svgElement = document.getElementById('2d-svg-view')
     // we place the overlay level as one whole level above the last piece
     const overlayPageIndex = viewingLevel - overlayLevel
@@ -189,6 +214,7 @@ export const FileControlsTab = ({
     return pages
   }
   const handleDownloadLegend = async () => {
+    if (!checkExportExtent()) return
     if (!hexMap || !boardPieces.length) return
     setIsExportingSvg(true)
     try {
@@ -207,6 +233,7 @@ export const FileControlsTab = ({
     }
   }
   const handleDownloadWholeMapZip = async () => {
+    if (!checkExportExtent()) return
     if (!hexMap) return
     setIsExportingSvg(true)
     try {
@@ -235,6 +262,7 @@ export const FileControlsTab = ({
     }
   }
   const handleDownloadWholeMapSvg = async () => {
+    if (!checkExportExtent()) return
     if (!hexMap) return
     setIsExportingSvg(true)
     try {
