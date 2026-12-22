@@ -58,6 +58,17 @@ const attachedPreviewSupportCache = new WeakMap<
 >()
 const previewReasonCache = new WeakMap<PlacementBoard, Map<string, string>>()
 const PREVIEW_CACHE_LIMIT = 256
+const boardUnsupportedCache = new WeakMap<PlacementBoard, ReadonlySet<string>>()
+
+/** Checks the whole board, so it runs once per board, not once per hex. */
+function getBoardUnsupportedUIDs(board: PlacementBoard) {
+  let unsupportedUIDs = boardUnsupportedCache.get(board)
+  if (!unsupportedUIDs) {
+    unsupportedUIDs = new Set(getUnsupportedPieceUIDs(board))
+    boardUnsupportedCache.set(board, unsupportedUIDs)
+  }
+  return unsupportedUIDs
+}
 
 function cachePreviewValue<T>(cache: Map<string, T>, key: string, value: T) {
   if (cache.size >= PREVIEW_CACHE_LIMIT) {
@@ -99,7 +110,7 @@ function getAttachedPreviewSupport(
     rotation: resolution.rotation,
     pieceCoords: resolution.coords,
   }
-  const unsupportedUIDs = new Set(getUnsupportedPieceUIDs(board))
+  const unsupportedUIDs = getBoardUnsupportedUIDs(board)
   const support = getAttachedPieceSupport(board, previewPiece, {
     isSupportedProvider: (uid) => !unsupportedUIDs.has(uid),
   })
@@ -316,7 +327,7 @@ export function getPlacementPreviewState(
         board,
         targetKey(piece, resolution, 'laur-addon'),
         () => {
-          const unsupportedUIDs = new Set(getUnsupportedPieceUIDs(board))
+          const unsupportedUIDs = getBoardUnsupportedUIDs(board)
           return getUnsupportedReasonText(board, previewPiece, unsupportedUIDs)
         },
       )
@@ -352,7 +363,7 @@ export function getPlacementPreviewState(
         board,
         targetKey(piece, resolution, 'ship-wall'),
         () => {
-          const unsupportedUIDs = new Set(getUnsupportedPieceUIDs(board))
+          const unsupportedUIDs = getBoardUnsupportedUIDs(board)
           return getUnsupportedReasonText(board, previewPiece, unsupportedUIDs)
         },
       )

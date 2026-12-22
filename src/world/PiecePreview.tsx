@@ -171,6 +171,7 @@ export default function PiecePreview() {
           )
         : null,
     [
+      cameraMode,
       previewState?.evaluation.reason,
       previewState?.evaluation.status,
       previewState?.unsupported,
