@@ -19,7 +19,9 @@ import {
 export type LightPosition = [number, number, number]
 export type GraphicsTier = 'low' | 'medium' | 'high'
 export type PdfRenderFormat =
-  'coversheet' | 'shortHeader' | 'condensedCoversheet'
+  | 'coversheet'
+  | 'shortHeader'
+  | 'condensedCoversheet'
 
 export type Theme = 'system' | 'light' | 'dark'
 export type CameraMode = 'free' | 'birdsEye'
@@ -37,6 +39,7 @@ export type SettingsValues = {
   useHighQualityForPicture: boolean
   isDisplayCapHeights: boolean
   isHideTableTop: boolean
+  isShowInfiniteGrid: boolean
   useLegacyStartZones: boolean
   isOverlayPiecesFollowLand: boolean
   isShowActionLog: boolean
@@ -85,6 +88,7 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   useHighQualityForPicture: false,
   isDisplayCapHeights: false,
   isHideTableTop: false,
+  isShowInfiniteGrid: false,
   useLegacyStartZones: false,
   isOverlayPiecesFollowLand: true,
   isShowActionLog: true,
@@ -194,6 +198,7 @@ const validSettingValue = (
       'useHighQualityForPicture',
       'isDisplayCapHeights',
       'isHideTableTop',
+      'isShowInfiniteGrid',
       'useLegacyStartZones',
       'isOverlayPiecesFollowLand',
       'isShowActionLog',
