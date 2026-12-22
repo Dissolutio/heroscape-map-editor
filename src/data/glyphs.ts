@@ -87,8 +87,9 @@ export const powerGlyphs: HexoscapeGlyph[] = [
     type: 'power',
     terrain: HexTerrain.glyphPower,
     duration: 'temporary',
-    shortDescription: 'Summon figure',
-    description: `When a figure lands on this Glyph, choose any one figure (yours, a teammate's or an opponent's) and to place on an adjacent space.`,
+    shortDescription: 'Summon a figure',
+    description:
+      "When one of your figures stops here, you may 'summon' any other figure (yours or your opponent's) by moving it to a space adjacent to the figure on the Glyph. The summoned figure does not receive a leaving engagement roll if it was engaged. Note: If there is no empty adjacent space, you can't use the Summon power.",
   },
   {
     id: '7',
@@ -99,9 +100,9 @@ export const powerGlyphs: HexoscapeGlyph[] = [
     type: 'power',
     terrain: HexTerrain.glyphPower,
     duration: 'temporary',
-    shortDescription: 'Hero heal all wounds, squad discard',
+    shortDescription: 'Heal all wounds',
     description:
-      'When a Hero you control lands on this Glyph, remove all wound markers from it. If a Squad figure lands here, nothing happens.',
+      'Only figures with one or more Wound Markers may stop on this Glyph. When one of your figures stops here, remove all Wound Markers from its Army Card. This glyph cannot be placed symbol-side up in any scenario you may create.',
   },
   {
     id: '8',
@@ -127,9 +128,10 @@ the figure is safe.`,
     type: 'power',
     terrain: HexTerrain.glyphPower,
     duration: 'temporary',
-    shortDescription: 'Every defeated figure d20, 19/20=revive in start zone',
+    shortDescription:
+      'Every destroyed figure d20, 19-20 = revive in a start zone',
     description:
-      'When a figure lands on this Glyph, both players must roll the 20 sided die for all of their previously destroyed figures. If a 19 or 20 is rolled, than that figure is placed on any starting zone.',
+      "One at a time, roll the 20-sided die for each figure destroyed in this battle (yours, your teammates' and your opponents'). If you roll a 19 or 20, place the figure in any starting zone of your choice. If you roll 1 through 18, the figure remains destroyed.",
   },
   {
     id: '10',
@@ -152,7 +154,7 @@ the figure is safe.`,
     shortDescription: 'Xenithrax Vines',
     type: 'power',
     terrain: HexTerrain.glyphPower,
-    duration: 'temporary',
+    duration: 'permanent',
     description:
       'If a Huge figure moves onto this Glyph, this Glyph is immediately removed from the battlefield and that figure may continue its movement. Figures standing on this Glyph roll 1 fewer attack die and 2 fewer defense dice. When a figure on this Glyph moves off of the Glyph, roll one attack die. If you roll a skull, that figure takes one wound. Remove this Glyph from the battlefield after a figure moves off of it, or at the end of the round if a figure is standing on it.',
   },
@@ -166,7 +168,8 @@ the figure is safe.`,
     terrain: HexTerrain.glyphPower,
     duration: 'temporary',
     shortDescription: 'Intercept Order',
-    description: `When one of your figures stops here, roll the 20-sided die. If you roll a 1 - 9, nothing happens. If your roll a 10 - 20, you may remove one random unrevealed Order Marker from an opponent's Army Card.`,
+    description:
+      "When one of your figures stops here, roll the 20-sided die. If you roll a 1 - 9, nothing happens. If you roll a 10 - 20, you may remove one random unrevealed Order Marker from an opponent's Army Card.",
   },
   // PERMANENT GLYPHS
   {
@@ -180,7 +183,7 @@ the figure is safe.`,
     duration: 'permanent',
     shortDescription: 'Attack +1',
     description:
-      'Add one die to your attack roll when any figure in your army uses a Normal Attack',
+      'Add one die to your attack roll when any figure in your army uses a Normal Attack.',
   },
   {
     id: '14',
@@ -206,7 +209,7 @@ the figure is safe.`,
     duration: 'permanent',
     shortDescription: 'Move +2',
     description:
-      'Add 2 to the Move Number stated on every Army Card in your army.',
+      'Add 2 to the Move Number for figures in your Army. (Do not use this power when moving off the Glyph).',
   },
   {
     id: '16',
@@ -231,8 +234,7 @@ the figure is safe.`,
     terrain: HexTerrain.glyphPower,
     duration: 'permanent',
     shortDescription: 'Initiative +8',
-    description:
-      'Add 8 to your Initiative Roll at the beginning of the next Round.',
+    description: 'When you roll for initiative, add 8 to your die roll.',
   },
   {
     id: '18',
@@ -271,7 +273,7 @@ the figure is safe.`,
     duration: 'permanent',
     shortDescription: 'Wind',
     description:
-      "When a figure is on this Glyph, no figure may use the 'Flying' power. This includes figures in your own army was well as figures on the other player's team.",
+      "When a figure is on this Glyph, no figure may use the 'Flying' power. This includes figures in your own army as well as figures on the other player's team.",
   },
   {
     id: '21',
@@ -295,7 +297,7 @@ the figure is safe.`,
     type: 'power',
     terrain: HexTerrain.glyphPower,
     duration: 'permanent',
-    shortDescription: 'Common Attack +1',
+    shortDescription: 'Range Immunity',
     description:
       "All opponents' figures must be adjacent to your figures to attack your figures with a normal attack.",
   },
@@ -310,7 +312,7 @@ the figure is safe.`,
     duration: 'permanent',
     shortDescription: 'Trapped Figure',
     description:
-      'Your figure is trapped. The trapped figure cannot move from this space. The figure can move off the Proftaka only if a friendly figure occupies an adjacent space.',
+      'Your figure is trapped. The trapped figure cannot move from this space. The figure can move off the Glyph of Proftaka only if a friendly figure occupies an adjacent space.',
   },
   {
     id: '24',
@@ -505,7 +507,7 @@ export const treasureGlyphs: HexoscapeGlyph[] = [
     duration: 'permanent',
     shortDescription: 'Attack +2 vs. Undead',
     description:
-      'This figure adds 2 additional attack dice against Undead figures.',
+      'This figure adds 2 additional attack dice when attacking an Undead figure with a normal attack.',
   },
   {
     id: '34',
@@ -620,9 +622,9 @@ export const treasureGlyphs: HexoscapeGlyph[] = [
     type: 'treasure',
     terrain: HexTerrain.glyphTreasure,
     duration: 'temporary',
-    shortDescription: 'Defense +3, use once after attack dice',
+    shortDescription: 'Defense +3, use after attack dice',
     description:
-      'This figure may choose to use this ring after an attacking figure has rolled attack dice and before rolling defense dice.',
+      'This figure may use this ring after an opponent has rolled attack dice for a normal or special attack against it, and before rolling defense dice. When rolling defense dice against that attack, this figure adds 3 additional dice.',
   },
   {
     id: '43',
@@ -635,7 +637,7 @@ export const treasureGlyphs: HexoscapeGlyph[] = [
     duration: 'temporary',
     shortDescription: 'Move +4 this turn',
     description:
-      'This figure may add 4 spaces to its move value this turn only.',
+      'This figure may drink this elixir before moving. This figure adds 4 to its Move value this turn.',
   },
   {
     id: '44',
@@ -694,7 +696,7 @@ export const treasureGlyphs: HexoscapeGlyph[] = [
   {
     id: '48',
     name: 'Bolt of the Witherwood',
-    shortName: 'Witherwood',
+    shortName: 'Enchanted Shot',
     glyphLetter: 'BW',
     image: 'bolt-of-the-witherwood.webp',
     type: 'treasure',
@@ -991,7 +993,7 @@ export const c3vGlyphs: HexoscapeGlyph[] = [
     duration: 'permanent',
     shortDescription: 'Disengage',
     description:
-      'At the end of the round, you may place the figure on this glyph on any empty space(s) on the battlefield not adjacent to any other figures. If the teleported figure is engaged, it will not take any leaving engagement attacks.',
+      'Figures you control are never attacked when leaving an engagement.',
   },
   {
     id: '55',
@@ -1051,9 +1053,8 @@ export const c3vPlaytestGlyphs: HexoscapeGlyph[] = [
     type: 'power',
     terrain: HexTerrain.glyphPower,
     duration: 'permanent',
-    shortDescription: '+1 normal attack for a Hero, 1x/turn',
-    description:
-      'Once during each turn, a Hero you control may add one extra attack die when attacking normally.',
+    shortDescription: 'Move Order Marker',
+    description: 'You may move an Order Marker after initiative is rolled.',
   },
 ]
 export const customGlyphs: HexoscapeGlyph[] = [

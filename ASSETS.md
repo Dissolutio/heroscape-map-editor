@@ -121,21 +121,28 @@ HeroScape scenario map layouts by Renegade Game Studios (and earlier
 Hasbro/Wizards of the Coast). Not CC0. Included as official scenarios; credit
 the publisher.
 
-## Glyph sticker art and glyph data: heroscapehelper.com and heroscape.org
+## Glyph sticker art: Hasbro and Renegade Game Studios
 
 `public/glyphs/*.webp`: the art from the stickers on the physical glyphs.
-The artwork is © Hasbro (and Renegade Game Studios for the newer glyphs; the
-stickers carry their own © line). The images come from
-[heroscapehelper.com](https://heroscapehelper.com/glyphs), whose maintainers
-gave John permission to reuse their glyph data entry and images in Hexoscape
-(reported 2026-12-22). Hexoscape trimmed each image, resized it to 256 × 222
-and saved it as WebP with ImageMagick. No license, so there is no license
-file. Not CC0. Don't reuse them elsewhere without asking.
+© Hasbro and Renegade Game Studios, who made the original images; each
+sticker carries its own © line. All rights reserved by them. Not CC0.
 
-The glyph names, letters and rules text in `src/data/glyphs.ts` that were
-added in December 2026 come from heroscapehelper.com and
-[heroscape.org](https://heroscape.org/maps/glyphs/), used with both sites'
-permission. Credit both sites.
+Hexoscape copied the images from
+[heroscapehelper.com](https://heroscapehelper.com/glyphs), which also uses
+them, then trimmed each one, resized it to 256 × 222 and saved it as WebP
+with ImageMagick. heroscapehelper.com does not own the art. John is asking
+Renegade Game Studios to confirm that Hexoscape may use these images
+(December 2026). No license, so there is no license file. Don't reuse them
+in other projects.
+
+## Glyph data: heroscapehelper.com and heroscape.org
+
+The glyph names, letters and rules text in `src/data/glyphs.ts` were checked
+against, and the glyphs added in December 2026 were taken from,
+heroscapehelper.com and [heroscape.org](https://heroscape.org/maps/glyphs/).
+Both sites gave John permission to reuse their data entry. The rules text is
+the glyphs' printed text (© Hasbro and Renegade Game Studios). Credit both
+sites.
 
 ## Unit data
 
