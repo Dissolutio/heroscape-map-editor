@@ -7,6 +7,7 @@ import {
   getPieceIDForPenMode,
   isObstacleVariantFamily,
 } from '../data/flatPieceSizes'
+import { getContentBounds } from '../data/contentBounds'
 import { useConvertTerrainAvailability } from './ConvertTerrainQuickSelect'
 import { PEN_MODE_ACTION_TARGETS } from '../data/hotkeys'
 import { getLaurAddonAllowedRotations } from '../data/laurAddonPlacement'
@@ -279,12 +280,14 @@ export const useApplyHotkeys = ({
   }
   const zoomToCurrentMap = () => {
     if (mapGroupRef.current) {
+      const state = useBoundStore.getState()
       zoomToMap(
         mapGroupRef,
         cameraControlsRef,
         width,
         length,
-        useBoundStore.getState().cameraMode === 'birdsEye',
+        state.cameraMode === 'birdsEye',
+        getContentBounds(state.boardPieces, state.hexMap.objectiveMarkers),
       )
     }
   }

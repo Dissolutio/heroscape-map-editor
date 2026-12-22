@@ -22,6 +22,8 @@ test('refreshes shadows for a late piece mount but not for camera orbit', async 
   })
   await page.goto(mapUrl(FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS))
   await waitForAppReady(page)
+  await page.evaluate(() => window.__TEST__?.setCamera([0, 10, 10], [0, 0, 0]))
+  await waitForAppReady(page)
 
   const shadowCount = async () =>
     Number(

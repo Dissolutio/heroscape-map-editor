@@ -2,6 +2,7 @@ import { useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type React from 'react'
 import { type Group, type Object3DEventMap, Raycaster, Vector2 } from 'three'
+import { getContentBounds } from '../data/contentBounds.ts'
 import { worldToCube } from '../data/dragMove.ts'
 import {
   classifyBirdsEyePieces,
@@ -14,10 +15,7 @@ import { isCellsOverlay, isPerHexLandOverride } from '../e2e/isE2E.ts'
 import { useMiddleClickPickPenMode } from '../hooks/useMiddleClickPickPenMode.tsx'
 import useBoundStore from '../store/store.ts'
 import type { BoardHex, BoardHexes, BoardPiece } from '../types.ts'
-import {
-  getBoardHex3DCoords,
-  getBoardHexesRectangularMapDimensions,
-} from '../utils/map-utils.ts'
+import { getBoardHex3DCoords } from '../utils/map-utils.ts'
 import { MapBoardPiece3D } from './MapBoardPiece3D.tsx'
 import { isVoidMatDragging } from './drag/dragController.ts'
 import ObjectiveMarkerPlacementPreview from './ObjectiveMarkerPlacementPreview.tsx'
@@ -189,6 +187,10 @@ export default function MapDisplay3D({
     [dragPreview],
   )
   const hexMap = useBoundStore((s) => s.hexMap)
+  const contentBounds = useMemo(
+    () => getContentBounds(boardPieces, hexMap.objectiveMarkers),
+    [boardPieces, hexMap.objectiveMarkers],
+  )
   const boardHexesArr = Object.values(boardHexes).sort(
     (a, b) => a.altitude - b.altitude,
   )
@@ -298,7 +300,6 @@ export default function MapDisplay3D({
     toggleSelectedPieceID,
   })
 
-  const { length, width } = getBoardHexesRectangularMapDimensions(boardHexes)
   return (
     <>
       {onRightClickPiece && (
@@ -308,7 +309,7 @@ export default function MapDisplay3D({
           visibilityByUID={visibilityByUID}
         />
       )}
-      <TableSurfaceMesh width={width} length={length} />
+      <TableSurfaceMesh contentBounds={contentBounds} />
       <group ref={mapGroupRef}>
         <PiecePreview />
         <ObjectiveMarkerPlacementPreview />

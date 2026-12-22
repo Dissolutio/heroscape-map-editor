@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getContentBounds } from '../data/contentBounds'
+import { getContentBounds, getContentWorldBounds } from '../data/contentBounds'
 import {
   getPieceFootprintCells,
   hexesTouchingCell,
@@ -12,6 +12,7 @@ import getPieceTemplateCoords from '../data/rotationTransforms'
 import { type BoardPiece, type CubeCoordinate, Pieces } from '../types'
 import { HEXGRID_HEX_HEIGHT } from '../utils/constants'
 import { cubeToPixel, hexUtilsCubeToOddR } from '../utils/hex-utils'
+import { getContentBoundsBox } from '../utils/camera-utils'
 
 const piece = (
   inventoryID: string,
@@ -51,6 +52,12 @@ function expectContains(
 describe('content bounds', () => {
   it('distinguishes an empty board from a marker-only board', () => {
     expect(getContentBounds([])).toEqual({ empty: true })
+    const emptyWorldBounds = getContentWorldBounds(getContentBounds([]))
+    expect(emptyWorldBounds.min.x).toBeLessThan(0)
+    expect(emptyWorldBounds.max.x).toBeGreaterThan(0)
+    expect(emptyWorldBounds.min.y).toBeLessThan(0)
+    expect(emptyWorldBounds.max.y).toBeGreaterThan(0)
+    expect(getContentBoundsBox(getContentBounds([])).isEmpty()).toBe(false)
     const bounds = getContentBounds([], [marker])
     if (bounds.empty) throw new Error('Expected marker bounds')
     expect(bounds.rectangle).toEqual({

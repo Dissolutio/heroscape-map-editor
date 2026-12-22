@@ -34,6 +34,30 @@ export type ContentBounds =
       }
     }
 
+export type ContentWorldBounds = {
+  min: { x: number; y: number; z: number }
+  max: { x: number; y: number; z: number }
+}
+
+const EMPTY_CONTENT_WORLD_BOUNDS: ContentWorldBounds = {
+  min: {
+    x: -HEXGRID_HEX_APOTHEM * HEXGRID_SPACING,
+    y: -0.01,
+    z: -HEXGRID_HEX_RADIUS * HEXGRID_SPACING,
+  },
+  max: {
+    x: HEXGRID_HEX_APOTHEM * HEXGRID_SPACING,
+    y: 0.01,
+    z: HEXGRID_HEX_RADIUS * HEXGRID_SPACING,
+  },
+}
+
+export function getContentWorldBounds(
+  bounds: ContentBounds,
+): ContentWorldBounds {
+  return bounds.empty ? EMPTY_CONTENT_WORLD_BOUNDS : bounds.world
+}
+
 /**
  * A conservative envelope of the content's full hex footprints. Edge and node
  * cells contribute every touching hex; no existing table or padding is included.

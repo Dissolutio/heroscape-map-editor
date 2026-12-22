@@ -12,6 +12,7 @@ import {
 } from 'react-icons/md'
 import type { Group } from 'three'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
+import { getContentBounds } from '../data/contentBounds'
 import useBoundStore from '../store/store'
 import { zoomToMap } from '../utils/camera-utils'
 import { getBoardHexesRectangularMapDimensions } from '../utils/map-utils'
@@ -45,10 +46,18 @@ export function CameraPill({
     showHotkeyHints && key ? `${label} (${key.toUpperCase()})` : label
 
   const zoom = () => {
+    const state = useBoundStore.getState()
     const { width, length } = getBoardHexesRectangularMapDimensions(
-      useBoundStore.getState().boardHexes,
+      state.boardHexes,
     )
-    zoomToMap(mapGroupRef, cameraControlsRef, width, length, isBirdsEye)
+    zoomToMap(
+      mapGroupRef,
+      cameraControlsRef,
+      width,
+      length,
+      isBirdsEye,
+      getContentBounds(state.boardPieces, state.hexMap.objectiveMarkers),
+    )
   }
   const clearHoldTimer = () => {
     if (holdTimer.current !== null) {

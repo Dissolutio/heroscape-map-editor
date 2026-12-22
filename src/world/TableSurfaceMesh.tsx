@@ -1,14 +1,15 @@
 import { useSceneColors } from '../hooks/useSceneColors'
 import useBoundStore from '../store/store'
-import { HEXGRID_HEX_APOTHEM, HEXGRID_HEX_RADIUS } from '../utils/constants'
+import {
+  getContentWorldBounds,
+  type ContentBounds,
+} from '../data/contentBounds'
 import { LIT_STANDARD_MATERIAL_DEFAULTS } from './models/materials'
 
 export function TableSurfaceMesh({
-  width,
-  length,
+  contentBounds,
 }: {
-  width: number
-  length: number
+  contentBounds: ContentBounds
 }) {
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
@@ -28,17 +29,14 @@ export function TableSurfaceMesh({
   ) {
     return null
   }
+  const { min, max } = getContentWorldBounds(contentBounds)
   return (
     <mesh
       receiveShadow
       rotation={[-Math.PI / 2, 0, 0]}
-      position={[
-        width ? width / 2 - HEXGRID_HEX_APOTHEM : 0,
-        -0.01,
-        length ? length / 2 - HEXGRID_HEX_RADIUS : 0,
-      ]}
+      position={[(min.x + max.x) / 2, -0.01, (min.z + max.z) / 2]}
     >
-      <planeGeometry args={[2 * width, 2 * length]} />
+      <planeGeometry args={[max.x - min.x, max.z - min.z]} />
       <meshStandardMaterial
         {...LIT_STANDARD_MATERIAL_DEFAULTS}
         color={tableColor}

@@ -2,6 +2,8 @@ import type { CameraControls } from '@react-three/drei'
 import type { RefObject } from 'react'
 import { Box3, Vector3 } from 'three'
 import type { Group, InstancedMesh, Object3D, Object3DEventMap } from 'three'
+import type { ContentBounds } from '../data/contentBounds'
+import { getContentWorldBounds } from '../data/contentBounds'
 import { getLaurAddonFootprint } from '../data/laurAddonFootprints'
 import type { BoardHexes, BoardPieces } from '../types'
 import { HEXGRID_HEX_RADIUS } from './constants'
@@ -42,12 +44,21 @@ const fitCameraToBox = (
   if (immediate) controls.update(0)
 }
 
+export const getContentBoundsBox = (contentBounds: ContentBounds) => {
+  const { min, max } = getContentWorldBounds(contentBounds)
+  return new Box3(
+    new Vector3(min.x, min.y, min.z),
+    new Vector3(max.x, max.y, max.z),
+  )
+}
+
 export const zoomToMap = (
   mapGroupRef: RefObject<Group<Object3DEventMap>>,
   cameraControlsRef: RefObject<CameraControls>,
   width: number,
   length: number,
   isBirdsEye = false,
+  contentBounds?: ContentBounds,
 ) => {
   if (mapGroupRef.current) {
     refreshInstancedBounds(mapGroupRef.current)
@@ -60,7 +71,11 @@ export const zoomToMap = (
       )
       cameraControlsRef.current?.rotateTo?.(0, 0, true)
     }
-    fitCameraToBox(cameraControlsRef.current, mapGroupRef.current, isBirdsEye)
+    fitCameraToBox(
+      cameraControlsRef.current,
+      contentBounds ? getContentBoundsBox(contentBounds) : mapGroupRef.current,
+      isBirdsEye,
+    )
   }
 }
 

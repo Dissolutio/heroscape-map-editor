@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import type React from 'react'
 import { useEffect, useRef } from 'react'
 import type { Group, Object3DEventMap } from 'three'
+import { getContentBounds } from '../../data/contentBounds'
 import useBoundStore from '../../store/store'
 import { getMapBoundsSize, zoomToMap } from '../../utils/camera-utils'
 import { getBoardHexesRectangularMapDimensions } from '../../utils/map-utils'
@@ -47,15 +48,17 @@ export default function AutoZoomToMap({
       return
     }
     pendingRef.current = null
+    const state = useBoundStore.getState()
     const { width, length } = getBoardHexesRectangularMapDimensions(
-      useBoundStore.getState().boardHexes,
+      state.boardHexes,
     )
     zoomToMap(
       mapGroupRef,
       cameraControlsRef,
       width,
       length,
-      useBoundStore.getState().cameraMode === 'birdsEye',
+      state.cameraMode === 'birdsEye',
+      getContentBounds(state.boardPieces, state.hexMap.objectiveMarkers),
     )
   })
 

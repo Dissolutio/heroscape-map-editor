@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { getContentBounds } from './contentBounds'
 import {
   Pieces,
   type BoardHex,
@@ -14,6 +15,7 @@ import { cubeToPixel } from '../utils/hex-utils'
 import {
   DESKTOP_SHADOW_MAP_SIZE,
   getShadowCameraBounds,
+  getShadowCameraBoundsFromContent,
   getShadowMapSize,
   LIGHTING_PRESETS,
   MIDDAY_LIGHTING,
@@ -152,6 +154,24 @@ describe('directional shadow camera bounds', () => {
       }
     },
   )
+
+  it('uses content bounds without the unused table perimeter', () => {
+    const piece = boardPiece(20, -8)
+    const content = getContentBounds([piece])
+    if (content.empty) throw new Error('Expected piece content bounds')
+    const bounds = getShadowCameraBoundsFromContent(content)
+    expect(bounds.center[0]).toBeCloseTo(content.world.center.x)
+    expect(bounds.center[1]).toBeCloseTo(content.world.center.y)
+    expect(bounds.center[2]).toBeCloseTo(content.world.center.z)
+  })
+
+  it('has a finite shadow frustum for an empty map', () => {
+    const bounds = getShadowCameraBoundsFromContent(getContentBounds([]))
+    expect(Number.isFinite(bounds.left)).toBe(true)
+    expect(Number.isFinite(bounds.right)).toBe(true)
+    expect(bounds.right).toBeGreaterThan(bounds.left)
+    expect(bounds.top).toBeGreaterThan(bounds.bottom)
+  })
 
   it('uses a lower shadow resolution on small or low-end devices', () => {
     expect(getShadowMapSize(false)).toBe(DESKTOP_SHADOW_MAP_SIZE)
