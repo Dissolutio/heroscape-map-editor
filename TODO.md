@@ -6,7 +6,8 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ## In progress
 
-- 👤 Infinite maps: #649 needs a touch-drag test on a real phone
+- Phones: tap-to-open "?" help; no keyboard or mouse hints there (#661)
+- 👤 Glyph sticker art: Renegade's OK before the next release
 - Licenses: LeafIt wording in, awaiting their go-ahead; Didier hasn't replied
 - Renegade: may other fan apps use their models? (asked Dec 7)
 - 👤 Tell Project Hexagon what they may reuse (per ASSETS.md)
@@ -26,13 +27,20 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ### Infinite grid ([research](docs/infinite-grid-research.md))
 
-- Infinite as the default map size, and "Convert to infinite" (after #649)
+- Infinite as the default map size, and "Convert to infinite"
 
 ### Bird's eye ([plan](docs/birds-eye-plan.md))
 
 - 👤 Flat tiles look: try it on a phone; make it the default?
 - 👤 One switch: Bird's eye, Free or Print (owner is designing it)
-- Flat tiles: the 11 pieces still [partial](docs/flat-tiles-coverage.md)
+- Flat tiles: plain borders, color setting, last 11 partial pieces
+- Touch drags: pan at the screen edge, other controls paused
+
+### Terrain sets
+
+- Tap-only terrain set picker in New map and Edit map details
+- VC switch wherever VC content is hidden; full set names everywhere
+- 👤 Set pictures in the picker: ask Renegade
 
 ### Edges and nodes ([design](docs/edges-and-nodes-design.md))
 
@@ -43,7 +51,6 @@ Same text as the Project doc `claude/roadmap.md`.
 ### Code and tests
 
 - 👤 `hexColors.ts`: split into presets (Renegade, Virtualscape, custom)
-- Link previews: edge function shows the map name from share links
 - Lighting: measure frame time on a real phone before heavier lighting
 - Feedback: triage Sentry reports into issues (PM, when asked)
 
@@ -92,7 +99,7 @@ Bigger ideas, with detail in [docs/ideas.md](docs/ideas.md).
 - Map search fields worked out at save (sets, levels, start zones, lava)
 - Desktop app sign-in (browser login that hands back to the app)
 - Gallery: privacy policy, upload terms, report button, official map credits
-- Map thumbnails and link preview images ([ideas](docs/ideas.md))
+- Link previews with short links: map name and picture ([ideas](docs/ideas.md))
 - Saved templates, public or private, and a template gallery
 - Collections in the database; tournament view with TOTK kits
 - MCP map search for AI assistants (after the Gallery ships)

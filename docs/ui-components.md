@@ -55,6 +55,9 @@ blocks), because icons sit inside text and buttons across the app.
 - Use `TouchHelp` for explanations that otherwise exist only in a hover
   tooltip. It is hidden on desktop and shares one open popover across all
   instances; put it beside, never inside, a setting label.
+- Community (VC) content is easy to find: wherever it is hidden because the
+  setting is off, let people turn it on right there.
+- Show full terrain set names, never abbreviations such as "AoA".
 - Don't add MUI back: `src/__tests__/mui-imports-ratchet.test.ts` fails if any
   file imports `@mui/*`.
 - A component used inside `SimpleTooltip` must forward its ref (React 18).
