@@ -14,6 +14,10 @@ import {
 } from '../world/hoverWorldPoint'
 import { reportObjectiveMarkerDragTarget } from '../world/drag/objectiveMarkerDragController'
 import { setSelectionMenuHoveredPieceID } from '../selection/selectionMenuPointer'
+import {
+  cancelPieceHoverClear,
+  schedulePieceHoverClear,
+} from './pieceHoverTimer'
 
 export default function usePieceHoverState({
   trackIsHovered = true,
@@ -82,6 +86,7 @@ export default function usePieceHoverState({
     try {
       // the pointer sees through a piece being dragged (no stopPropagation)
       if (isDragPassThrough(boardHex.boardPieceUID)) return
+      cancelPieceHoverClear()
       const state = useBoundStore.getState()
       if (
         !state.isShowGlyphs &&
@@ -126,6 +131,7 @@ export default function usePieceHoverState({
     const startedAt = startPerformanceTiming()
     try {
       if (isDragPassThrough(pid)) return
+      cancelPieceHoverClear()
       const state = useBoundStore.getState()
       if (
         !state.isShowGlyphs &&
@@ -154,6 +160,7 @@ export default function usePieceHoverState({
       e.stopPropagation()
       if (trackIsHovered) setIsHovered(false)
       toggleHoveredHex(undefined)
+      schedulePieceHoverClear()
       cancelHoverWork()
     } finally {
       finishPerformanceTiming('app.pointerHandler', startedAt)

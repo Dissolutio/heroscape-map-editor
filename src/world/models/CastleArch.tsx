@@ -89,14 +89,14 @@ function VsArch({
   )
 }
 
-export function CastleArchPreview({ isDoor }: { isDoor: boolean }) {
-  return (
-    <VsArch
-      isDoor={isDoor}
-      isHighlighted={false}
-      opacity={PIECE_PREVIEW_OPACITY}
-    />
-  )
+export function CastleArchPreview({
+  isDoor,
+  opacity = PIECE_PREVIEW_OPACITY,
+}: {
+  isDoor: boolean
+  opacity?: number
+}) {
+  return <VsArch isDoor={isDoor} isHighlighted={false} opacity={opacity} />
 }
 export function CastleArch({ boardHex, onPointerUp }: Props) {
   // Loaded only for the invisible cap click targets used to paint on arch tops.

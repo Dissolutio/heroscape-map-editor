@@ -125,7 +125,10 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
   const isShowGlyphs = useBoundStore((s) => s.isShowGlyphs)
   // While dragging, DragPreview3D marks the held hex instead.
   const isDragShown = useBoundStore((s) => s.dragPreview !== null)
-  if (!shouldRenderPlacedPiece(props.bp, isShowStartZones, isShowGlyphs)) {
+  if (
+    !props.forceVisible &&
+    !shouldRenderPlacedPiece(props.bp, isShowStartZones, isShowGlyphs)
+  ) {
     return null
   }
   const isLastSelected = selectedPieceIDs[selectedPieceIDs.length - 1] === uid

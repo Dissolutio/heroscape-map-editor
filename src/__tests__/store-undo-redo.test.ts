@@ -9,6 +9,7 @@ import {
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkers'
 import { GLYPH_SURFACE_MESSAGE } from '../data/overlayCellConflicts'
 import { piecesSoFar } from '../data/pieces'
+import { includeCastleBaseWallPairs } from '../data/castleBaseWallPairing'
 import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
 import { getVoidMatHexes } from '../data/voidMat'
 import { LS_KEYS } from '../local-storage/keys'
@@ -73,6 +74,23 @@ function historyLength() {
   return store.temporal.getState().pastStates.length
 }
 
+const castlePair: BoardPiece[] = [
+  {
+    uid: 'castle-base',
+    inventoryID: Pieces.castleBaseCorner,
+    altitude: 0,
+    rotation: 0,
+    pieceCoords: { q: 2, r: 2, s: -4 },
+  },
+  {
+    uid: 'castle-wall',
+    inventoryID: Pieces.castleWallCorner,
+    altitude: 1,
+    rotation: 0,
+    pieceCoords: { q: 2, r: 2, s: -4 },
+  },
+]
+
 beforeEach(async () => {
   storageValues.clear()
   vi.clearAllMocks()
@@ -96,6 +114,67 @@ afterEach(() => {
 })
 
 describe('real store undo and redo', () => {
+  it('moves and rotates an automatically paired castle wall in one undo step', async () => {
+    loadWithoutHistory(loadedMap(castlePair))
+    const before = snapshot()
+    const selected = store
+      .getState()
+      .boardPieces.filter((piece) => piece.uid === 'castle-base')
+    const moving = includeCastleBaseWallPairs(
+      selected,
+      store.getState().boardPieces,
+    )
+    store.setState({ selectedPieceIDs: ['castle-base'] })
+
+    store.getState().movePieces({
+      moves: moving.map((piece) => ({
+        uid: piece.uid,
+        newPieceCoords: { q: 3, r: 2, s: -5 },
+      })),
+    })
+    expect(historyLength()).toBe(1)
+    expect(
+      store.getState().boardPieces.map((piece) => piece.pieceCoords),
+    ).toEqual([
+      { q: 3, r: 2, s: -5 },
+      { q: 3, r: 2, s: -5 },
+    ])
+    store.temporal.getState().undo()
+    expect(snapshot()).toEqual(before)
+
+    const { rotateSelectedPieces } = await import(
+      '../controls/rotateSelectedPieces'
+    )
+    rotateSelectedPieces(1)
+    expect(historyLength()).toBe(1)
+    expect(store.getState().boardPieces.map((piece) => piece.rotation)).toEqual(
+      [1, 1],
+    )
+    store.temporal.getState().undo()
+    expect(snapshot()).toEqual(before)
+  })
+
+  it.each([
+    ['castle-base', 'castle-wall'],
+    ['castle-wall', 'castle-base'],
+  ])(
+    'deleting selected %s leaves its castle counterpart',
+    async (uid, left) => {
+      loadWithoutHistory(loadedMap(castlePair))
+      store.setState({ selectedPieceIDs: [uid] })
+
+      const { deleteSelectedPieces } = await import(
+        '../controls/deleteSelectedPieces'
+      )
+      deleteSelectedPieces()
+
+      expect(store.getState().boardPieces.map((piece) => piece.uid)).toEqual([
+        left,
+      ])
+      expect(historyLength()).toBe(1)
+    },
+  )
+
   it('does not hand-place a glyph on the bare table', () => {
     const glyph = piecesSoFar[Pieces.glyphPower]
     if (!glyph) throw new Error('test setup: glyph is unavailable')

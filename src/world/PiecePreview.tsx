@@ -33,6 +33,7 @@ import {
   HEXGRID_OBSTACLE_BASE_HEIGHT,
   PIECE_PREVIEW_OPACITY,
 } from '../utils/constants'
+import { PieceGhost3D } from './PieceGhost3D'
 import {
   genBoardHexID,
   getBoardHex3DCoords,
@@ -46,9 +47,6 @@ import { PlacementPreviewReason } from './PlacementPreviewReason'
 import { BattlementPreview } from './models/Battlement'
 import BigTree415 from './models/BigTree415'
 import Cannon from './models/Cannon'
-import { CastleArchPreview } from './models/CastleArch'
-import { CastleBasePreview } from './models/CastleBases'
-import { CastleWallPreview } from './models/CastleWalls'
 import ForestTree from './models/ForestTree'
 import { FortifiedWallPreview } from './models/FortifiedWall'
 import { GlyphModelPreview } from './models/Glyph'
@@ -375,6 +373,7 @@ export default function PiecePreview() {
               ? resolution
               : undefined
           }
+          canShowGenericGhost={evaluation.status === 'ok'}
           exactBattlementPlacement={
             cameraMode === 'birdsEye' &&
             !('blocked' in resolution) &&
@@ -393,12 +392,14 @@ function PiecePreviewModel({
   rotationOverride,
   unsupported,
   roadWallPlacement,
+  canShowGenericGhost,
   exactBattlementPlacement,
 }: {
   hoveredHexOverride?: BoardHex
   rotationOverride?: number
   unsupported: boolean
   roadWallPlacement?: Pick<ResolvedPlacement, 'coords' | 'altitude'>
+  canShowGenericGhost: boolean
   exactBattlementPlacement?: Pick<ResolvedPlacement, 'coords' | 'altitude'>
 }) {
   const hoveredHex = useBoundStore((s) => s.hoveredHex)
@@ -606,6 +607,8 @@ function PiecePreviewModel({
   const isCastleCapBeneath =
     hoveredHexForPreview?.terrain === HexTerrain.castleWall &&
     !hoveredHexForPreview.isObstacleOrigin
+  const isCastleBaseBeneath =
+    hoveredHexForPreview?.terrain === HexTerrain.castleBase
   const isSolidBeneath = isSolidTerrainHex(hoveredHexForPreview.terrain)
   const isSolidOrEmptyBeneath = isSolidBeneath || isEmptyBeneath
   const isLandOrEmptyBeneath = isLandBeneath || isEmptyBeneath
@@ -848,9 +851,10 @@ function PiecePreviewModel({
       </group>
     )
   }
-  if (isCannonHex && isLandBeneath) {
+  if (isCannonHex && isLandOrEmptyBeneath) {
     return (
       <group
+        userData={{ penPreviewPieceID: pieceID }}
         position={[
           x,
           y -
@@ -934,33 +938,33 @@ function PiecePreviewModel({
   }
   if (isCastleArch && isSolidOrEmptyBeneath) {
     return (
-      <group
-        position={[x, yBase - 0.005 + HEXGRID_HEX_HEIGHT, z]}
-        rotation={[0, pieceRotation, 0]}
-      >
-        <Suspense fallback={<ModelLoader />}>
-          <CastleArchPreview isDoor={pieceID === Pieces.castleArch} />
-        </Suspense>
-      </group>
+      <PieceGhost3D
+        bp={{
+          uid: 'pen-preview',
+          inventoryID: pieceID,
+          altitude: hoveredHexForPreview.altitude,
+          rotation: resolvedRotation,
+          pieceCoords: hoveredHexForPreview,
+        }}
+        kind="pen"
+      />
     )
   }
   if (
     (isCastleWallCorner || isCastleWallEnd || isCastleWallStraight) &&
-    (isSolidOrEmptyBeneath || isCastleCapBeneath)
+    (isSolidOrEmptyBeneath || isCastleCapBeneath || isCastleBaseBeneath)
   ) {
     return (
-      <group
-        position={[x, yBase - 0.005 + HEXGRID_HEX_HEIGHT, z]}
-        rotation={[0, pieceRotation, 0]}
-      >
-        <Suspense fallback={<ModelLoader />}>
-          <CastleWallPreview
-            isCastleEnd={isCastleWallEnd}
-            isCastleStraight={isCastleWallStraight}
-            isCastleUnder={isCastleCapBeneath}
-          />
-        </Suspense>
-      </group>
+      <PieceGhost3D
+        bp={{
+          uid: 'pen-preview',
+          inventoryID: pieceID,
+          altitude: hoveredHexForPreview.altitude,
+          rotation: resolvedRotation,
+          pieceCoords: hoveredHexForPreview,
+        }}
+        kind="pen"
+      />
     )
   }
   if (
@@ -968,17 +972,16 @@ function PiecePreviewModel({
     isSolidOrEmptyBeneath
   ) {
     return (
-      <group
-        position={[x, yBase + HEXGRID_HEX_HEIGHT, z]}
-        rotation={[0, pieceRotation, 0]}
-      >
-        <Suspense fallback={<ModelLoader />}>
-          <CastleBasePreview
-            isCastleEnd={isCastleBaseEnd}
-            isCastleStraight={isCastleBaseStraight}
-          />
-        </Suspense>
-      </group>
+      <PieceGhost3D
+        bp={{
+          uid: 'pen-preview',
+          inventoryID: pieceID,
+          altitude: hoveredHexForPreview.altitude,
+          rotation: resolvedRotation,
+          pieceCoords: hoveredHexForPreview,
+        }}
+        kind="pen"
+      />
     )
   }
   if (isBigTreeHex && isSolidOrEmptyBeneath) {
@@ -1316,5 +1319,17 @@ function PiecePreviewModel({
       </group>
     )
   }
-  return null
+  if (!canShowGenericGhost) return null
+  return (
+    <PieceGhost3D
+      bp={{
+        uid: 'pen-preview',
+        inventoryID: pieceID,
+        altitude: hoveredHexForPreview.altitude,
+        rotation: resolvedRotation,
+        pieceCoords: hoveredHexForPreview,
+      }}
+      kind="pen"
+    />
+  )
 }

@@ -79,6 +79,74 @@ describe('isDraggablePiece', () => {
     expect(isDraggablePiece(piecesSoFar[id])).toBe(true)
   })
 
+  describe('castle base and wall drag pairing', () => {
+    const at = { q: 1, r: 2, s: -3 }
+    const base: BoardPiece = {
+      uid: 'base',
+      inventoryID: Pieces.castleBaseCorner,
+      altitude: 0,
+      rotation: 0,
+      pieceCoords: at,
+    }
+    const wall: BoardPiece = {
+      uid: 'wall',
+      inventoryID: Pieces.castleWallCorner,
+      altitude: 1,
+      rotation: 0,
+      pieceCoords: at,
+    }
+
+    it('pairs a directly seated base and wall regardless of which is grabbed', () => {
+      expect(
+        getDraggableSelectionGroup(['base'], 'base', [base, wall]),
+      ).toEqual([base, wall])
+      expect(
+        getDraggableSelectionGroup(['wall'], 'wall', [base, wall]),
+      ).toEqual([wall, base])
+    })
+
+    it('does not duplicate a wall that was already selected with its base', () => {
+      expect(
+        getDraggableSelectionGroup(['base', 'wall'], 'wall', [base, wall]),
+      ).toEqual([base, wall])
+    })
+
+    it.each([
+      {
+        name: 'a wall on a wall',
+        pieces: [base, wall, { ...wall, uid: 'upper-wall', altitude: 2 }],
+        selected: 'upper-wall',
+      },
+      {
+        name: 'a wall on land',
+        pieces: [
+          {
+            ...base,
+            uid: 'land',
+            inventoryID: Pieces.grass1,
+            altitude: 0,
+          },
+          wall,
+        ],
+        selected: 'wall',
+      },
+      {
+        name: 'a wall on a different hex',
+        pieces: [base, { ...wall, pieceCoords: { q: 2, r: 2, s: -4 } }],
+        selected: 'base',
+      },
+      {
+        name: 'a wall at a different level',
+        pieces: [base, { ...wall, altitude: 2 }],
+        selected: 'base',
+      },
+    ])('does not pair $name', ({ pieces, selected }) => {
+      expect(getDraggableSelectionGroup([selected], selected, pieces)).toEqual(
+        pieces.filter((piece) => piece.uid === selected),
+      )
+    })
+  })
+
   it('a start zone can be dragged', () => {
     expect(isDraggablePiece(piecesSoFar.z1)).toBe(true)
   })
@@ -402,6 +470,51 @@ function groupBoard(specs: GroupPieceSpec[], size = 8): Board {
 }
 
 describe('multi-selection drag', () => {
+  it('keeps a paired castle wall one level above its base at a table target', () => {
+    const board = groupBoard([
+      { uid: 'BASE', inventoryID: Pieces.castleBaseCorner, q: 2, r: 2 },
+      {
+        uid: 'WALL',
+        inventoryID: Pieces.castleWallCorner,
+        q: 2,
+        r: 2,
+        altitude: 1,
+      },
+    ])
+    const wall = board.boardPieces.find((piece) => piece.uid === 'WALL')
+    const wallPiece = piecesSoFar[Pieces.castleWallCorner]
+    const pointer = hexAt(board, { q: 3, r: 2, s: -5 }, 0)
+    if (!wall || !wallPiece || !pointer) {
+      throw new Error('castle pair fixture is incomplete')
+    }
+    const group = getDraggableSelectionGroup(
+      ['WALL'],
+      'WALL',
+      board.boardPieces,
+    )
+    if (!group) throw new Error('expected paired castle drag group')
+
+    const target = evaluateDragTarget(
+      board,
+      wallPiece,
+      wall,
+      pointer,
+      noOffset,
+      group,
+    )
+    const baseTarget = target.members.find((member) => member.uid === 'BASE')
+    const wallTarget = target.members.find((member) => member.uid === 'WALL')
+    expect(target.evaluation.status).not.toBe('blocked')
+    expect(baseTarget?.resolution).toMatchObject({
+      coords: { q: 3, r: 2, s: -5 },
+      altitude: 0,
+    })
+    expect(wallTarget?.resolution).toMatchObject({
+      coords: { q: 3, r: 2, s: -5 },
+      altitude: 1,
+    })
+  })
+
   it('blocks a group member dragged below altitude zero', () => {
     const board = groupBoard([
       { uid: 'LOW', inventoryID: 'g1', q: 1, r: 3 },

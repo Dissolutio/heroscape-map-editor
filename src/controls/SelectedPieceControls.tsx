@@ -5,6 +5,10 @@ import type { CameraControls } from '@react-three/drei'
 import type { RefObject } from 'react'
 import { getGroupRotationBlockedReason } from '../data/evaluateGroupRotation'
 import {
+  hasCastleBaseWallPair,
+  includeCastleBaseWallPairs,
+} from '../data/castleBaseWallPairing'
+import {
   getIsBelowTable,
   HANGS_INTO_TABLE_MESSAGE,
 } from '../data/hexGrid/pieceCells'
@@ -333,11 +337,20 @@ export function SelectedPieceControls({
   const selectedBoardPieces = boardPieces.filter((bp) =>
     selectedPieceIDs.includes(bp.uid),
   )
+  const selectedTransformPieces = includeCastleBaseWallPairs(
+    selectedBoardPieces,
+    boardPieces,
+  )
+  const hasCastlePair = hasCastleBaseWallPair(
+    selectedTransformPieces,
+    boardPieces,
+  )
+  const isTransformMulti = selectedTransformPieces.length > 1
   const disabledMoveDirections = Object.keys(HEX_DIRECTIONS)
     .map(Number)
     .filter(
       (direction) =>
-        !canShiftPieces(direction, selectedBoardPieces, boardHexes, hexMap),
+        !canShiftPieces(direction, selectedTransformPieces, boardHexes, hexMap),
     )
   const groupRotationPivot = resolveRotationPivot(
     selectedPieceIDs,
@@ -368,7 +381,7 @@ export function SelectedPieceControls({
             ? 'This piece is hidden by a view toggle.'
             : 'This piece is hidden at the current viewing level.'
   const hasNonOriginPivot =
-    !isMulti &&
+    !isTransformMulti &&
     groupRotationPivot !== undefined &&
     !isRotationPivotAtPieceOrigin(
       firstBp.pieceCoords,
@@ -474,12 +487,14 @@ export function SelectedPieceControls({
 
   // --- Preview helpers ---
   const previewMove = (direction: number) => {
-    if (!canShiftPieces(direction, selectedBoardPieces, boardHexes, hexMap)) {
+    if (
+      !canShiftPieces(direction, selectedTransformPieces, boardHexes, hexMap)
+    ) {
       setPiecePreviews(null)
       return
     }
     setPiecePreviews(
-      selectedBoardPieces.map((bp) => ({
+      selectedTransformPieces.map((bp) => ({
         ...bp,
         pieceCoords: hexUtilsAdd(bp.pieceCoords, HEX_DIRECTIONS[direction]),
       })),
@@ -488,18 +503,18 @@ export function SelectedPieceControls({
   const previewRotate = (direction: 1 | -1) => {
     if (!pivotEnabled) {
       const rotations = new Map(
-        selectedBoardPieces.map((piece) => [
+        selectedTransformPieces.map((piece) => [
           piece.uid,
           getRotationByListStep(piece.inventoryID, piece.rotation, direction),
         ]),
       )
       const moves = rotatePiecesInPlace(
-        selectedBoardPieces,
+        selectedTransformPieces,
         rotations,
         direction,
       )
       setPiecePreviews(
-        selectedBoardPieces.map((piece) => {
+        selectedTransformPieces.map((piece) => {
           const move = moves.find((candidate) => candidate.uid === piece.uid)
           if (!move)
             throw new Error(`Missing rotation preview for ${piece.uid}`)
@@ -512,20 +527,20 @@ export function SelectedPieceControls({
       )
       return
     }
-    if (isMulti || hasNonOriginPivot) {
-      if (!isMulti && !hasIntegerRotationSteps(firstBp.inventoryID)) {
+    if (isTransformMulti || hasNonOriginPivot) {
+      if (!isTransformMulti && !hasIntegerRotationSteps(firstBp.inventoryID)) {
         setPiecePreviews(null)
         return
       }
       const moves = rotateGroupAroundPivot(
-        selectedBoardPieces,
+        selectedTransformPieces,
         groupRotationPivot?.coords ??
           selectedPieceIDs[selectedPieceIDs.length - 1],
         direction,
       )
       const movesByUID = new Map(moves.map((move) => [move.uid, move]))
       setPiecePreviews(
-        selectedBoardPieces.map((bp) => {
+        selectedTransformPieces.map((bp) => {
           const move = movesByUID.get(bp.uid)
           if (!move) {
             throw new Error(`Missing rotation preview for ${bp.uid}`)
@@ -540,7 +555,7 @@ export function SelectedPieceControls({
       return
     }
     setPiecePreviews(
-      selectedBoardPieces.map((bp) => {
+      selectedTransformPieces.map((bp) => {
         return {
           ...bp,
           rotation: getRotationByListStep(
@@ -553,8 +568,15 @@ export function SelectedPieceControls({
     )
   }
   const previewAltitude = (delta: number) => {
+    if (
+      hasCastlePair &&
+      selectedTransformPieces.some((bp) => bp.altitude + delta < 0)
+    ) {
+      setPiecePreviews(null)
+      return
+    }
     setPiecePreviews(
-      selectedBoardPieces
+      selectedTransformPieces
         .filter((bp) => bp.altitude + delta >= 0)
         .map((bp) => ({ ...bp, altitude: bp.altitude + delta })),
     )
@@ -563,17 +585,17 @@ export function SelectedPieceControls({
 
   // --- Action handlers ---
   const moveSelectedPiece = (direction: number) => {
-    if (!canShiftPieces(direction, selectedBoardPieces, boardHexes, hexMap))
+    if (!canShiftPieces(direction, selectedTransformPieces, boardHexes, hexMap))
       return
     setPiecePreviews(null)
     // one store update: one undo step, and the pieces move as a group
     movePieces({
-      moves: selectedBoardPieces.map((bp) => ({
+      moves: selectedTransformPieces.map((bp) => ({
         uid: bp.uid,
         newPieceCoords: hexUtilsAdd(bp.pieceCoords, HEX_DIRECTIONS[direction]),
       })),
     })
-    const movedPieces = selectedBoardPieces.map((bp) => ({
+    const movedPieces = selectedTransformPieces.map((bp) => ({
       ...bp,
       pieceCoords: hexUtilsAdd(bp.pieceCoords, HEX_DIRECTIONS[direction]),
     }))
@@ -594,21 +616,27 @@ export function SelectedPieceControls({
   }
 
   const moveSelectedPieceAltitude = (delta: number) => {
+    if (
+      hasCastlePair &&
+      selectedTransformPieces.some((bp) => bp.altitude + delta < 0)
+    ) {
+      setPiecePreviews(null)
+      return
+    }
     setPiecePreviews(null)
     const moves = []
-    for (const bp of selectedBoardPieces) {
+    for (const bp of selectedTransformPieces) {
       const newAltitude = bp.altitude + delta
       if (newAltitude < 0) continue
       moves.push({ uid: bp.uid, newPieceCoords: bp.pieceCoords, newAltitude })
     }
     movePieces({ moves })
-    const movedPieces = selectedBoardPieces
-      .filter((bp) => bp.altitude + delta >= 0)
-      .map((bp) => ({ ...bp, altitude: bp.altitude + delta }))
+    const movedPieces = selectedTransformPieces.map((bp) => ({
+      ...bp,
+      altitude: bp.altitude + delta,
+    }))
     setPiecePreviews(
-      movedPieces
-        .filter((bp) => bp.altitude + delta >= 0)
-        .map((bp) => ({ ...bp, altitude: bp.altitude + delta })),
+      movedPieces.map((bp) => ({ ...bp, altitude: bp.altitude + delta })),
     )
   }
 
@@ -675,7 +703,11 @@ export function SelectedPieceControls({
         selectedPieceIDs={selectedPieceIDs}
         pivotEnabled={pivotEnabled}
         disabledMoveDirections={disabledMoveDirections}
-        canMoveDown={selectedBoardPieces.some((bp) => bp.altitude > 0)}
+        canMoveDown={
+          hasCastlePair
+            ? selectedTransformPieces.every((bp) => bp.altitude > 0)
+            : selectedBoardPieces.some((bp) => bp.altitude > 0)
+        }
         allHalfLevelFluid={allHalfLevelFluid}
         onZoom={handleZoomToSelected}
         onMove={moveSelectedPiece}

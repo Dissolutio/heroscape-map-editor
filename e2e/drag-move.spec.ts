@@ -56,6 +56,10 @@ const LAUR_PIECES = [
   '0~1~4~0~lws',
 ]
 const LAUR_URL = mapUrl(LAUR_MAP, LAUR_PIECES)
+const CASTLE_PAIR_URL = mapUrl(
+  { ...FIXTURE_HEX_MAP, id: 'e2e-castle-pair-drag', name: 'E2E Castle Pair' },
+  ['0~2~2~0~cbc', '1~2~2~0~cwc'],
+)
 
 async function useView(page: Page, perspective: boolean) {
   if (!perspective) return
@@ -255,6 +259,107 @@ for (const { name, perspective } of views) {
     })
   })
 }
+
+test('dragging and rotating a castle wall moves its base as one undoable group', async ({
+  page,
+}) => {
+  await page.goto(CASTLE_PAIR_URL)
+  await waitForAppReady(page)
+
+  const base = await findPieceUid(page, { inventoryID: 'cbc' })
+  const wall = await findPieceUid(page, { inventoryID: 'cwc' })
+  await clickPiece(page, wall)
+  const beforeBase = await piece(page, base)
+  const beforeWall = await piece(page, wall)
+  if (!beforeBase || !beforeWall) {
+    throw new Error('Castle base/wall fixture is incomplete')
+  }
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual([wall])
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (uid) => window.__TEST__?.selectedDragMemberUIDs(uid) ?? [],
+        wall,
+      ),
+    )
+    .toEqual([wall, base])
+  const undos = await undoCount(page)
+
+  await startDrag(page, wall, { q: 2, r: 3, altitude: 0 })
+  await expect
+    .poll(async () => (await snapshot(page))?.drag?.state)
+    .toBe('dragging')
+  await expect
+    .poll(async () => (await snapshot(page))?.drag?.targetHex)
+    .not.toBeNull()
+  const targetHex = (await snapshot(page))?.drag?.targetHex
+  if (!targetHex) throw new Error('Castle pair drag has no target hex')
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__TEST__?.dragPreviewMemberUIDs() ?? []),
+    )
+    .toEqual([wall, base])
+  await expect
+    .poll(async () => (await snapshot(page))?.drag)
+    .toMatchObject({
+      state: 'dragging',
+      ghostOffsets: expect.arrayContaining([
+        expect.any(Number),
+        expect.any(Number),
+      ]),
+    })
+  await page.mouse.wheel(0, 100)
+  await page.waitForTimeout(250)
+  await page.mouse.up()
+
+  await expect
+    .poll(async () => ({
+      base: await piece(page, base),
+      wall: await piece(page, wall),
+    }))
+    .toMatchObject({
+      base: {
+        pieceCoords: {
+          q: targetHex.q,
+          r: targetHex.r,
+          s: targetHex.s,
+        },
+        altitude: 0,
+        rotation: (beforeBase.rotation + 1) % 6,
+      },
+      wall: {
+        pieceCoords: {
+          q: targetHex.q,
+          r: targetHex.r,
+          s: targetHex.s,
+        },
+        altitude: 1,
+        rotation: (beforeWall.rotation + 1) % 6,
+      },
+    })
+  expect(await undoCount(page)).toBe(undos + 1)
+
+  await undoButton(page).click()
+  await expect
+    .poll(async () => ({
+      base: await piece(page, base),
+      wall: await piece(page, wall),
+    }))
+    .toMatchObject({
+      base: {
+        pieceCoords: beforeBase.pieceCoords,
+        altitude: beforeBase.altitude,
+        rotation: beforeBase.rotation,
+      },
+      wall: {
+        pieceCoords: beforeWall.pieceCoords,
+        altitude: beforeWall.altitude,
+        rotation: beforeWall.rotation,
+      },
+    })
+})
 
 test('b. a press and release without moving still toggles the selection', async ({
   page,
