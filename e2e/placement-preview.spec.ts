@@ -40,6 +40,8 @@ test('an attached-piece preview shows its support reason until land holds it', a
   )
   const reason = page.getByTestId('placement-preview-reason')
   await expect(reason).toHaveCSS('pointer-events', 'none')
+  // The wrapper around the label must not take the pointer either.
+  await expect(reason.locator('..')).toHaveCSS('pointer-events', 'none')
   const labelBounds = await reason.boundingBox()
   const canvasBounds = await page.locator('canvas').first().boundingBox()
   if (!labelBounds || !canvasBounds) throw new Error('Preview label is missing')

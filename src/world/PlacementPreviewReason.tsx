@@ -112,7 +112,9 @@ export function PlacementPreviewReason({
   return (
     <Html
       calculatePosition={calculatePosition}
-      pointerEvents="none"
+      // Not the `pointerEvents` prop: drei only applies that in transform mode,
+      // and a wrapper that takes the pointer cancels drags and blocks clicks.
+      style={{ pointerEvents: 'none' }}
       position={[anchor.x, position.y, anchor.z]}
       zIndexRange={[100, 100]}
     >
