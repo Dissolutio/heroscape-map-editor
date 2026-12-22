@@ -56,6 +56,7 @@ export type SettingsValues = {
   isShow2DExportLevelLogoLiveText: boolean
   isShow2DExportTileLetters: boolean
   isShow2DExportBuriedMarks: boolean
+  exportPaddingHexes: number
   lastPenMode: string
   lastPenSize: number
   lightPositions: Record<string, LightPosition>
@@ -103,6 +104,7 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   isShow2DExportLevelLogoLiveText: false,
   isShow2DExportTileLetters: true,
   isShow2DExportBuriedMarks: false,
+  exportPaddingHexes: 1,
   lastPenMode: 'g',
   lastPenSize: 1,
   lightPositions: {},
@@ -216,6 +218,13 @@ const validSettingValue = (
   }
 
   switch (key) {
+    case 'exportPaddingHexes':
+      return typeof value === 'number' &&
+        Number.isInteger(value) &&
+        value >= 0 &&
+        value <= 3
+        ? value
+        : undefined
     case 'theme':
       return value === 'light' || value === 'dark' || value === 'system'
         ? value

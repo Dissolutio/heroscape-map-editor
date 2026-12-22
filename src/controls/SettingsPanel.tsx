@@ -872,6 +872,7 @@ const PdfPreferencesSwitchForm = () => {
     <fieldset className="m-0 border-0 p-0">
       <legend className="sr-only">PDF options:</legend>
       <div className="flex flex-col">
+        <ExportPaddingSetting />
         <div title={PDF_FORMAT_DESCRIPTIONS[pdfRenderFormat]} className="mb-2">
           <SelectField
             label="PDF Layout Format"
@@ -1010,6 +1011,23 @@ const PdfPreferencesSwitchForm = () => {
   )
 }
 
+const ExportPaddingSetting = () => {
+  const padding = useBoundStore((s) => s.exportPaddingHexes)
+  const setPadding = useBoundStore((s) => s.setExportPaddingHexes)
+  return (
+    <SelectField
+      label="Padding (hexes)"
+      size="sm"
+      value={String(padding)}
+      onValueChange={(value) => setPadding(Number(value))}
+      options={[0, 1, 2, 3].map((value) => ({
+        value: String(value),
+        label: String(value),
+      }))}
+    />
+  )
+}
+
 const SVGPreferencesSwitchForm = () => {
   const is2DOverlayLevelEnabled = useBoundStore(
     (s) => s.is2DOverlayLevelEnabled,
@@ -1071,6 +1089,7 @@ const SVGPreferencesSwitchForm = () => {
     <fieldset className="m-0 border-0 p-0">
       <legend className="sr-only">2D/SVG options:</legend>
       <div className="flex flex-col">
+        <ExportPaddingSetting />
         <ControlLabel
           control={
             <Switch

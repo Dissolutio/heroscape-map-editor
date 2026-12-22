@@ -34,6 +34,8 @@ the UI, checks their saved levels in the snapshot, and selects the fluid-seated
 wall through its rendered-model click target.
 `floating-overlays.spec.ts` places a glyph, paints land under it, and checks its
 altitude before and after undo in the snapshot.
+`export-padding.spec.ts` checks that SVG and PDF share persisted crop padding
+without moving the map's pieces.
 
 `duplicate-pieces.spec.ts` clicks the same spot beside a ladder four times and
 checks the resulting piece count and ladder count through the test bridge.

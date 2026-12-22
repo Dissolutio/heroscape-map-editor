@@ -280,6 +280,8 @@ export interface UISlice {
     format: 'coversheet' | 'shortHeader' | 'condensedCoversheet',
   ) => void
   // SVG STATE
+  exportPaddingHexes: number
+  setExportPaddingHexes: (padding: number) => void
   is2DOverlayLevelEnabled: boolean
   toggleIs2DOverlayLevelEnabled: (b: boolean) => void
   isShow2DExportLevelLogo: boolean
@@ -1082,6 +1084,11 @@ const createUISlice: StateCreator<
         s.pdfRenderFormat = format
       }),
     ),
+  setExportPaddingHexes: (padding) => {
+    if (Number.isInteger(padding) && padding >= 0 && padding <= 3) {
+      set({ exportPaddingHexes: padding })
+    }
+  },
   toggleIs2DOverlayLevelEnabled: (b: boolean) =>
     set(
       produce((s) => {
