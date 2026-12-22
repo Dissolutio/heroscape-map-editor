@@ -1,5 +1,7 @@
 import type { Point } from '../types'
+import { svgHiveBlobD } from '../svg-map/svg-hive'
 import { cosDegrees, sinDegrees } from '../utils/hex-utils'
+import { SVG_HEX_RADIUS } from '../utils/constants'
 
 // Identical in both the SVG (2D) and PDF render branches.
 export function getRoadWallSvgPolygonPoints(
@@ -367,6 +369,278 @@ export function getLadderSvgPolygonPoints(
   ]
   const points = corners.map((point) => `${point.x},${point.y}`).join(' ')
   return { points, corners }
+}
+
+const polygonArea = (corners: Point[]) =>
+  corners.reduce((area, point, index) => {
+    const next = corners[(index + 1) % corners.length]
+    return area + point.x * next.y - next.x * point.y
+  }, 0)
+
+const counterClockwise = (corners: Point[]) =>
+  polygonArea(corners) < 0 ? [...corners].reverse() : corners
+
+const getPolylineStrokePolygons = (
+  sourcePoints: Point[],
+  strokeWidth: number,
+  closed: boolean,
+) => {
+  const points = sourcePoints.filter(
+    (point, index) =>
+      index === 0 ||
+      Math.hypot(
+        point.x - sourcePoints[index - 1].x,
+        point.y - sourcePoints[index - 1].y,
+      ) > 1e-8,
+  )
+  if (
+    closed &&
+    points.length > 1 &&
+    Math.hypot(
+      points[0].x - points[points.length - 1].x,
+      points[0].y - points[points.length - 1].y,
+    ) < 1e-8
+  ) {
+    points.pop()
+  }
+  if (points.length < 2) return []
+
+  const halfWidth = strokeWidth / 2
+  const segmentCount = closed ? points.length : points.length - 1
+  const segments = Array.from({ length: segmentCount }, (_, index) => {
+    const start = points[index]
+    const end = points[(index + 1) % points.length]
+    const dx = end.x - start.x
+    const dy = end.y - start.y
+    const length = Math.hypot(dx, dy)
+    return {
+      start,
+      end,
+      length,
+      normal: { x: -dy / length, y: dx / length },
+    }
+  })
+  const offsetBoundary = (distance: number) => {
+    const first = closed ? 0 : 1
+    const last = closed ? points.length - 1 : points.length - 2
+    const boundary: Point[] = []
+    if (!closed) {
+      const normal = segments[0].normal
+      boundary.push({
+        x: points[0].x + normal.x * distance,
+        y: points[0].y + normal.y * distance,
+      })
+    }
+    for (let index = first; index <= last; index += 1) {
+      const previous = segments[(index + segmentCount - 1) % segmentCount]
+      const next = segments[index % segmentCount]
+      const normalDot =
+        previous.normal.x * next.normal.x + previous.normal.y * next.normal.y
+      const denominator = 1 + normalDot
+      const vertex = points[index]
+      if (denominator < 1e-8) {
+        boundary.push(
+          {
+            x: vertex.x + previous.normal.x * distance,
+            y: vertex.y + previous.normal.y * distance,
+          },
+          {
+            x: vertex.x + next.normal.x * distance,
+            y: vertex.y + next.normal.y * distance,
+          },
+        )
+        continue
+      }
+
+      const miterLength =
+        (Math.abs(distance) * Math.SQRT2) / Math.sqrt(denominator)
+      if (miterLength > strokeWidth * 2) {
+        boundary.push(
+          {
+            x: vertex.x + previous.normal.x * distance,
+            y: vertex.y + previous.normal.y * distance,
+          },
+          {
+            x: vertex.x + next.normal.x * distance,
+            y: vertex.y + next.normal.y * distance,
+          },
+        )
+        continue
+      }
+      boundary.push({
+        x:
+          vertex.x +
+          (previous.normal.x + next.normal.x) * (distance / denominator),
+        y:
+          vertex.y +
+          (previous.normal.y + next.normal.y) * (distance / denominator),
+      })
+    }
+    if (!closed) {
+      const normal = segments[segmentCount - 1].normal
+      boundary.push({
+        x: points[points.length - 1].x + normal.x * distance,
+        y: points[points.length - 1].y + normal.y * distance,
+      })
+    }
+    return boundary
+  }
+
+  if (!closed) {
+    return [
+      counterClockwise([
+        ...offsetBoundary(halfWidth),
+        ...offsetBoundary(-halfWidth).reverse(),
+      ]),
+    ]
+  }
+
+  const outerDistance = polygonArea(points) > 0 ? -halfWidth : halfWidth
+  return [offsetBoundary(outerDistance), offsetBoundary(-outerDistance)]
+}
+
+const flattenHiveBlob = (radius: number): Point[] => {
+  const tokens =
+    svgHiveBlobD.match(
+      /[a-zA-Z]|[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/gi,
+    ) ?? []
+  const scale = radius / SVG_HEX_RADIUS
+  const points: Point[] = []
+  let index = 0
+  let command = ''
+  let x = 0
+  let y = 0
+  while (index < tokens.length) {
+    if (/^[a-zA-Z]$/.test(tokens[index])) {
+      command = tokens[index]
+      index += 1
+      if (command.toLowerCase() === 'z') break
+    }
+    const relative = command === command.toLowerCase()
+    const upperCommand = command.toUpperCase()
+    if (upperCommand === 'M') {
+      const nextX = Number(tokens[index])
+      const nextY = Number(tokens[index + 1])
+      x = relative ? x + nextX : nextX
+      y = relative ? y + nextY : nextY
+      points.push({ x: x * scale, y: y * scale })
+      index += 2
+      command = relative ? 'l' : 'L'
+      continue
+    }
+    if (upperCommand !== 'C') break
+
+    while (index < tokens.length && !/^[a-zA-Z]$/.test(tokens[index])) {
+      const values = tokens.slice(index, index + 6).map(Number)
+      const baseX = x
+      const baseY = y
+      const [x1, y1, x2, y2, endX, endY] = values
+      const control1X = relative ? baseX + x1 : x1
+      const control1Y = relative ? baseY + y1 : y1
+      const control2X = relative ? baseX + x2 : x2
+      const control2Y = relative ? baseY + y2 : y2
+      const targetX = relative ? baseX + endX : endX
+      const targetY = relative ? baseY + endY : endY
+      for (let step = 1; step <= 32; step += 1) {
+        const t = step / 32
+        const inverse = 1 - t
+        points.push({
+          x:
+            (inverse ** 3 * baseX +
+              3 * inverse ** 2 * t * control1X +
+              3 * inverse * t ** 2 * control2X +
+              t ** 3 * targetX) *
+            scale,
+          y:
+            (inverse ** 3 * baseY +
+              3 * inverse ** 2 * t * control1Y +
+              3 * inverse * t ** 2 * control2Y +
+              t ** 3 * targetY) *
+            scale,
+        })
+      }
+      x = targetX
+      y = targetY
+      index += 6
+    }
+  }
+  return points
+}
+
+export function getHiveBlobSvgStrokePolygons(
+  radius: number,
+  strokeWidth: number,
+) {
+  return getPolylineStrokePolygons(flattenHiveBlob(radius), strokeWidth, true)
+}
+
+/**
+ * Filled segments used by the SVG ruin renderer. Each wall segment is authored
+ * explicitly so the PDF path/stroke implementation below remains unchanged.
+ */
+export function getRuins2SvgFilledPolygons(
+  radius: number,
+  strokeWidth: number,
+) {
+  const { corners } = getRuins2SvgPolygonPoints(radius, 0)
+  return getPolylineStrokePolygons(corners, strokeWidth, false)
+}
+
+/**
+ * Filled segments used by the SVG three-hex ruin renderer; the matching PDF
+ * renderer intentionally continues to use its original stroked path.
+ */
+export function getRuins3SvgFilledPolygons(
+  radius: number,
+  strokeWidth: number,
+) {
+  const { corners } = getRuins3SvgPolygonPoints(radius, 0)
+  return getPolylineStrokePolygons(corners, strokeWidth, false)
+}
+
+/** Filled two-segment warehouse-ruin walls for the SVG map and flat preview. */
+export function getMarvelRuinsSvgFilledPolygons(
+  radius: number,
+  strokeWidth: number,
+) {
+  const { corners } = getMarvelRuinsShapeSvgPath(radius)
+  return getPolylineStrokePolygons(corners, strokeWidth, false)
+}
+
+export function getBattlementSvgStrokePolygons(
+  radius: number,
+  strokeWidth: number,
+) {
+  const { corners } = getBattlementSvgPolygonPoints(radius, 0)
+  return getPolylineStrokePolygons(corners, strokeWidth, true)
+}
+
+export function getLadderSvgStrokePolygons(
+  radius: number,
+  strokeWidth: number,
+  offsetX = 0,
+) {
+  const { corners } = getLadderSvgPolygonPoints(radius, 0, offsetX)
+  return [
+    ...getPolylineStrokePolygons(corners.slice(0, 4), strokeWidth, true),
+    ...getPolylineStrokePolygons(corners.slice(5, 9), strokeWidth, false),
+    ...getPolylineStrokePolygons(corners.slice(9), strokeWidth, false),
+  ]
+}
+
+/** Filled silhouette including the SVG castle-arch's same-color outline. */
+export function getCastleArchSvgFilledSilhouettePoints(
+  radius: number,
+  borderWidth: number,
+  strokeWidth: number,
+) {
+  const { corners } = getCastleArchShapeSvgPolygonPoints(radius, borderWidth)
+  const [points] = getPolylineStrokePolygons(corners, strokeWidth, true)
+  const silhouette = points ?? corners
+  return {
+    points: silhouette.map((point) => `${point.x},${point.y}`).join(' '),
+    corners: silhouette,
+  }
 }
 // Identical in both the SVG (2D) and PDF render branches.
 export function getCastleArchShapeSvgPolygonPoints(
@@ -844,7 +1118,7 @@ export function getMarvelRuinsShapeSvgPath(radius: number) {
   L ${corners[1].x},${corners[1].y}
   L ${corners[2].x},${corners[2].y}
   `
-  return { path }
+  return { path, corners }
 }
 // SVG (2D): square/triangle sized by fixed ratios of radiusInner.
 export function getLaurPillarShape(radius: number, borderWidth: number) {
