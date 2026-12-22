@@ -34,23 +34,19 @@ varying vec2 vGridPosition;
 out vec4 gridFragmentColor;
 #define gl_FragColor gridFragmentColor
 
-float lineDistance(float coordinate) {
-  return abs(fract(coordinate) - 0.5);
+// Distance to the nearest edge of the pointy-top hexagon under a point. The
+// grid origin is a hex centre.
+float hexEdgeDistance(vec2 point) {
+  vec2 cell = vec2(1.7320508, 3.0);
+  vec2 a = mod(point + 0.5 * cell, cell) - 0.5 * cell;
+  vec2 b = mod(point, cell) - 0.5 * cell;
+  vec2 local = abs(dot(a, a) < dot(b, b) ? a : b);
+  return 0.8660254 - max(local.x, 0.5 * local.x + 0.8660254 * local.y);
 }
 
 void main() {
-  float rootThree = 1.7320508;
-  float a = vGridPosition.x / (rootThree * uHexRadius);
-  float b =
-    vGridPosition.x / (2.0 * rootThree * uHexRadius) +
-    vGridPosition.y / (2.0 * uHexRadius);
-  float c =
-    -vGridPosition.x / (2.0 * rootThree * uHexRadius) +
-    vGridPosition.y / (2.0 * uHexRadius);
   float distanceToLine =
-    min(lineDistance(a), min(lineDistance(b), lineDistance(c))) *
-    rootThree *
-    uHexRadius;
+    hexEdgeDistance(vGridPosition / uHexRadius) * uHexRadius;
   float antialias = max(fwidth(distanceToLine), 0.002);
   float line =
     1.0 -

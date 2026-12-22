@@ -165,7 +165,21 @@ export function getShadowCameraBoundsFromContent(
       [min.z, max.z].map((z): Vector3Tuple => [x, y, z]),
     ),
   )
-  return getShadowCameraBoundsFromPoints(points, direction, margin)
+  // Shadows of tall pieces land on the table beyond the content, so reach
+  // those spots too.
+  const [dx, dy, dz] = direction
+  const landings =
+    dy > 0
+      ? points.map(([x, y, z]): Vector3Tuple => {
+          const reach = Math.max(0, y) / dy
+          return [x - dx * reach, Math.min(0, y), z - dz * reach]
+        })
+      : []
+  return getShadowCameraBoundsFromPoints(
+    [...points, ...landings],
+    direction,
+    margin,
+  )
 }
 
 function getShadowCameraBoundsFromPoints(

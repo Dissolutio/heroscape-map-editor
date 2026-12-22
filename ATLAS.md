@@ -18,6 +18,7 @@ and dependencies are intentionally omitted.
 - **Setup / Providers:** [`src/world/World.tsx`](./src/world/World.tsx) owns the R3F `Canvas`, scene lighting, camera, drag context, and scene-level overlays.
 - **Core Entry Points:** [`src/world/MapDisplay3D.tsx`](./src/world/MapDisplay3D.tsx) renders board pieces, hexes, previews, and selection/placement interactions.
 - **Core Entry Points:** [`src/world/MapBoardPiece3D.tsx`](./src/world/MapBoardPiece3D.tsx), [`src/world/maphex/MapHex3D.tsx`](./src/world/maphex/MapHex3D.tsx), and [`src/world/models/`](./src/world/models/) implement placed-piece, hex, and model rendering.
+- **Core Entry Points:** [`src/world/PieceMotionLayer.tsx`](./src/world/PieceMotionLayer.tsx) presents transient pose tweens while [`src/data/pieceMotion.ts`](./src/data/pieceMotion.ts) interpolates changed piece poses without mutating stored map state.
 - **Core Entry Points:** [`src/world/drag/DragContext.tsx`](./src/world/drag/DragContext.tsx) and [`src/world/drag/dragController.ts`](./src/world/drag/dragController.ts) own drag state and operations.
 - **Key Call Sites:** `HomePage` lazy-loads `World`; `World` composes `MapDisplay3D` and camera controls; map clicks use `createMapClickHandler` from [`src/world/mapDisplayClickHandler.tsx`](./src/world/mapDisplayClickHandler.tsx).
 - **Camera modes:** [`src/world/camera/MyCameraControls.tsx`](./src/world/camera/MyCameraControls.tsx) switches between Free and north-up Bird's eye; `SettingsPanel` exposes the camera setting, with Bird's eye the default for new phone users.

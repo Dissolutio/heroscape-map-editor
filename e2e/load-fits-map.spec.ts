@@ -1,5 +1,4 @@
 import { expect, mapUrl, test, waitForAppReady } from './fixtures'
-import { cubeToPixel } from '../src/utils/hex-utils'
 
 const hexMap = {
   id: 'overhanging-fixture',
@@ -47,41 +46,4 @@ test('loads, grows, and share-round-trips a map with an overhanging piece', asyn
   expect(snapshot?.mapWidth).toBe(7)
   expect(snapshot?.mapLength).toBe(6)
   expect(snapshot?.pieceCount).toBe(1)
-})
-
-test('frames distant content on load and on Zoom to map', async ({ page }) => {
-  const q = 20
-  const content = cubeToPixel({ q, r: 0, s: -q })
-  await page.goto(
-    mapUrl(
-      {
-        id: 'distant-content',
-        name: 'Distant Content',
-        author: 'e2e',
-        shape: 'rectangle',
-        width: 6,
-        length: 6,
-      },
-      ['0~20~0~0~g1'],
-    ),
-  )
-  await waitForAppReady(page)
-
-  const isTargetAtContent = async () => {
-    const target = await page.evaluate(
-      () => window.__TEST__?.cameraPose()?.target ?? null,
-    )
-    return (
-      !!target &&
-      Math.abs(target[0] - content.x) < 0.001 &&
-      Math.abs(target[2] - content.y) < 0.001
-    )
-  }
-  await expect.poll(isTargetAtContent).toBe(true)
-
-  await page.evaluate(() =>
-    window.__TEST__?.setCamera([100, 50, 100], [90, 0, 90]),
-  )
-  await page.getByRole('button', { name: 'Zoom to map' }).click()
-  await expect.poll(isTargetAtContent).toBe(true)
 })

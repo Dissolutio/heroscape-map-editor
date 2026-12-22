@@ -411,6 +411,15 @@ tiles looks with both camera modes.
   shape, margins, edge refusal, Resize / Shift and Trim, until the user
   chooses an explicit "Convert to infinite" action. New maps are infinite.
   Conversion is one undoable step and never moves pieces.
+- **Infinite is a map size, and the default (owner, 2026-12-21).** Shape
+  choices are Infinite (default), Rectangle and Hexagon; users who want a
+  fixed size pick one up front.
+  - Infinite to Rectangle or Hexagon, later, in Edit map details: the
+    dimensions come from what's built (the smallest shape that fits the
+    content bounds), then the user can adjust them. Pieces never move.
+  - Rectangle or Hexagon to Infinite: "Convert to infinite", one undo step.
+  - Old files and share links keep their saved shape and size. Bounded
+    maps keep edge refusal, Resize / Shift and Trim.
 
 ## SVG and PDF content crop
 
