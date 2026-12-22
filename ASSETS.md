@@ -121,6 +121,22 @@ HeroScape scenario map layouts by Renegade Game Studios (and earlier
 Hasbro/Wizards of the Coast). Not CC0. Included as official scenarios; credit
 the publisher.
 
+## Glyph sticker art and glyph data: heroscapehelper.com and heroscape.org
+
+`public/glyphs/*.webp`: the art from the stickers on the physical glyphs.
+The artwork is © Hasbro (and Renegade Game Studios for the newer glyphs; the
+stickers carry their own © line). The images come from
+[heroscapehelper.com](https://heroscapehelper.com/glyphs), whose maintainers
+gave John permission to reuse their glyph data entry and images in Hexoscape
+(reported 2026-12-22). Hexoscape trimmed each image, resized it to 256 × 222
+and saved it as WebP with ImageMagick. No license, so there is no license
+file. Not CC0. Don't reuse them elsewhere without asking.
+
+The glyph names, letters and rules text in `src/data/glyphs.ts` that were
+added in December 2026 come from heroscapehelper.com and
+[heroscape.org](https://heroscape.org/maps/glyphs/), used with both sites'
+permission. Credit both sites.
+
 ## Unit data
 
 The unit data snapshot (`scripts/sync-units.mjs`) comes from
