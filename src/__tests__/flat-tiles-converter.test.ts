@@ -257,9 +257,9 @@ describe('flat-tile converter', () => {
       }
 
       for (const decoration of recipe!.decorations) {
-        expect(decoration.geometry.getAttribute('position').count).toBeGreaterThan(
-          0,
-        )
+        expect(
+          decoration.geometry.getAttribute('position').count,
+        ).toBeGreaterThan(0)
         expect(flatTilePolygonArea(decoration.geometry)).toBeGreaterThan(0)
       }
     },
@@ -284,8 +284,8 @@ describe('flat-tile converter', () => {
     expect(hive?.decorations.some(({ color }) => color === '#000000')).toBe(
       true,
     )
-    expect(hive?.decorations.some(({ color }) => color === hive?.fillColor)).toBe(
-      true,
-    )
+    expect(
+      hive?.decorations.some(({ color }) => color === hive?.fillColor),
+    ).toBe(true)
   })
 })
