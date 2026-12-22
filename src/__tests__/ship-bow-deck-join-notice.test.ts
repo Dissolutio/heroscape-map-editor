@@ -189,4 +189,60 @@ describe('Ship Bow deck join notices', () => {
 
     unsubscribe()
   })
+
+  it("follows the app's real store, undo history and map loads", async () => {
+    const store = useBoundStore
+    const initial = store.getState()
+    const joined = fixtureBoard(true)
+    const withoutLink = joined.boardPieces.filter(
+      ({ uid }) => uid !== 'joined-land',
+    )
+    const load = (boardPieces: BoardPieces) => {
+      const board = rebuildBoardStateFromPieces(boardPieces, table.boardHexes)
+      store.getState().loadMap({ ...board, hexMap: initial.hexMap })
+      store.temporal.getState().clear()
+    }
+    const place = () => {
+      const link = joined.boardPieces.find(({ uid }) => uid === 'joined-land')
+      if (!link) throw new Error('Missing the joining land')
+      store.setState(
+        rebuildBoardStateFromPieces(
+          [...store.getState().boardPieces, link],
+          table.boardHexes,
+        ),
+      )
+    }
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+    const notify = vi.fn()
+    load(withoutLink)
+    const unsubscribe = subscribeToShipBowDeckJoinNotices(store, notify)
+    try {
+      place()
+      await settle()
+      expect(notify).toHaveBeenCalledTimes(1)
+      store.temporal.getState().undo()
+      await settle()
+      expect(store.getState().boardPieces).toHaveLength(withoutLink.length)
+      store.temporal.getState().redo()
+      await settle()
+      expect(store.getState().boardPieces).toHaveLength(
+        joined.boardPieces.length,
+      )
+      expect(notify).toHaveBeenCalledTimes(1)
+      store.temporal.getState().undo()
+      await settle()
+      place()
+      await settle()
+      expect(notify).toHaveBeenCalledTimes(2)
+      load(withoutLink)
+      await settle()
+      load(joined.boardPieces)
+      await settle()
+      expect(notify).toHaveBeenCalledTimes(2)
+    } finally {
+      unsubscribe()
+      store.setState(initial, true)
+      store.temporal.getState().clear()
+    }
+  })
 })

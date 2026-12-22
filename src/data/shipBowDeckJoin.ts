@@ -60,16 +60,17 @@ function getConnectedLand(
     }
 
     const uid = hex.boardPieceUID
-    if (!uid || visitedPieces.has(uid)) continue
-    const piece = getPieceByUID(uid)
+    const piece = uid ? getPieceByUID(uid) : undefined
     if (!piece || !isSolidLand(piece) || piece.altitude !== landAltitude) {
       continue
     }
-    visitedPieces.add(uid)
-
-    for (const cell of getFootprint(piece)) {
-      queue.push({ ...cell, altitude: surfaceAltitude })
+    if (!visitedPieces.has(piece.uid)) {
+      visitedPieces.add(piece.uid)
+      for (const cell of getFootprint(piece)) {
+        queue.push({ ...cell, altitude: surfaceAltitude })
+      }
     }
+    // Every hex of a tile leads on to its own neighbors.
     for (const direction of Object.values(HEX_DIRECTIONS)) {
       const neighbor = hexUtilsAdd(coords, direction)
       queue.push({ ...neighbor, altitude: surfaceAltitude })
@@ -166,15 +167,10 @@ export function getShipBowDeckJoins(board: ShipBowDeckJoinBoard): BoardPiece[] {
     return result
   }
 
-  return bows.filter((bow) => {
-    const land = getConnectedLand(board, bow, getPieceByUID)
-    let hasBowSupportedLand = false
-    let hasNormallySupportedLand = false
-    for (const piece of land) {
-      if (hasNormalSupport(piece)) hasNormallySupportedLand = true
-      else hasBowSupportedLand = true
-      if (hasBowSupportedLand && hasNormallySupportedLand) return true
-    }
-    return false
-  })
+  // The search starts on the deck, so any land it finds includes a half-level
+  // low side. Land held at its normal height anywhere in it makes the join,
+  // even when it is the same tile that rests on the deck.
+  return bows.filter((bow) =>
+    getConnectedLand(board, bow, getPieceByUID).some(hasNormalSupport),
+  )
 }

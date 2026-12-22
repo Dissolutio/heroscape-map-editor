@@ -247,4 +247,94 @@ describe('getShipBowDeckJoins', () => {
     )
     expect(getShipBowDeckJoins(board)).toHaveLength(1)
   })
+
+  const bowOnWater = () => {
+    const bow = bp('bow', Pieces.shipBow, center, 1)
+    const template = bowTemplateCoords(center, 0)
+    const water = template
+      .filter((_, index) => !isHexBaseLevelOpen(Pieces.shipBow, index))
+      .map((coords, index) => bp(`water-${index}`, 'w1', coords, 0))
+    const deck = getShipDeckHexes(bow).forward
+    const deckKeys = new Set(
+      Object.values(getShipDeckHexes(bow)).map(({ q, r }) => `${q}~${r}`),
+    )
+    const shipKeys = new Set(template.map(({ q, r }) => `${q}~${r}`))
+    const isClear = ({ q, r }: CubeCoordinate) =>
+      !shipKeys.has(`${q}~${r}`) && !deckKeys.has(`${q}~${r}`)
+    const column = (at: CubeCoordinate) =>
+      Array.from({ length: deck.altitude }, (_, altitude) =>
+        bp(`column-${altitude}`, 'g1', at, altitude),
+      )
+    return { bow, water, deck, isClear, column }
+  }
+  const neighbors = (at: CubeCoordinate) =>
+    Object.values(HEX_DIRECTIONS).map((direction) => hexUtilsAdd(at, direction))
+  const isNextTo = (a: CubeCoordinate, b: CubeCoordinate) =>
+    neighbors(a).some(({ q, r }) => q === b.q && r === b.r)
+
+  it('reports one tile that rests on both the deck and other land', () => {
+    const { bow, water, deck, isClear, column } = bowOnWater()
+    const rotation = [0, 1, 2, 3, 4, 5].find((turn) =>
+      isClear(
+        getPieceTemplateCoords({
+          clickedHex: deck,
+          rotation: turn,
+          template: piecesSoFar.g2.template,
+          isVsTile: false,
+        })[1],
+      ),
+    )
+    if (rotation === undefined) throw new Error('No clear hex beside the deck')
+    const far = getPieceTemplateCoords({
+      clickedHex: deck,
+      rotation,
+      template: piecesSoFar.g2.template,
+      isVsTile: false,
+    })[1]
+    const board = rebuildBoardStateFromPieces(
+      [
+        ...water,
+        bow,
+        ...column(far),
+        bp('bridge', 'g2', deck, deck.altitude, rotation),
+      ],
+      table.boardHexes,
+    )
+    expect(getShipBowDeckJoins(board)).toEqual([bow])
+  })
+
+  it('follows land past the far hex of a multi-hex tile', () => {
+    const { bow, water, deck, isClear, column } = bowOnWater()
+    for (const near of neighbors(deck).filter(isClear)) {
+      for (let rotation = 0; rotation < 6; rotation += 1) {
+        const far = getPieceTemplateCoords({
+          clickedHex: near,
+          rotation,
+          template: piecesSoFar.g2.template,
+          isVsTile: false,
+        })[1]
+        const beyond = neighbors(far).find(
+          (coords) =>
+            isClear(coords) &&
+            !isNextTo(coords, deck) &&
+            !isNextTo(coords, near),
+        )
+        if (!isClear(far) || isNextTo(far, deck) || !beyond) continue
+        const board = rebuildBoardStateFromPieces(
+          [
+            ...water,
+            bow,
+            bp('deck-land', 'g1', deck, deck.altitude),
+            bp('middle', 'g2', near, deck.altitude, rotation),
+            ...column(beyond),
+            bp('beyond', 'g1', beyond, deck.altitude),
+          ],
+          table.boardHexes,
+        )
+        expect(getShipBowDeckJoins(board)).toEqual([bow])
+        return
+      }
+    }
+    throw new Error('No path past a multi-hex tile found')
+  })
 })
