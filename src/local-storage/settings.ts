@@ -23,11 +23,13 @@ export type PdfRenderFormat =
 
 export type Theme = 'system' | 'light' | 'dark'
 export type CameraMode = 'free' | 'birdsEye'
+export type BirdsEyeLook = 'models' | 'flatTiles'
 
 export type SettingsValues = {
   theme: Theme
   graphicsTier: GraphicsTier
   cameraMode: CameraMode
+  birdsEyeLook: BirdsEyeLook
   isOrthoCam: boolean
   isLightsAndShadowsRender: boolean
   isShowLightControls: boolean
@@ -77,6 +79,7 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   theme: 'system',
   graphicsTier: 'low',
   cameraMode: 'free',
+  birdsEyeLook: 'models',
   isOrthoCam: true,
   isLightsAndShadowsRender: true,
   isShowLightControls: true,
@@ -238,6 +241,8 @@ const validSettingValue = (
         : undefined
     case 'cameraMode':
       return value === 'free' || value === 'birdsEye' ? value : undefined
+    case 'birdsEyeLook':
+      return value === 'models' || value === 'flatTiles' ? value : undefined
     case 'pdfRenderFormat':
       return isPdfRenderFormat(value) ? value : undefined
     case 'terrainConstraintSource':
