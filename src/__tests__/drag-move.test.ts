@@ -14,6 +14,7 @@ import {
   decideDrop,
   dragReducer,
   evaluateDragTarget,
+  getDragGhostOffset,
   getDragPreview,
   getDraggableSelectionGroup,
   getDragTargetKey,
@@ -31,12 +32,14 @@ import { piecesSoFar } from '../data/pieces'
 import { getTableHex } from '../data/tableHex'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import { getTemplateTopLevel } from '../data/vertical-obstruction-templates'
+import { rotateDragMembers } from '../data/dragRotation'
 import { getViewingLevelAfterPlacing } from '../store/map-slice'
 import useBoundStore from '../store/store'
 import type { BoardHex, BoardPiece, CubeCoordinate } from '../types'
 import { PiecePrefixes, Pieces } from '../types'
 import {
   CLICK_DRAG_TOLERANCE_PX,
+  HEXGRID_HEX_RADIUS,
   HEXGRID_MAX_ALTITUDE,
 } from '../utils/constants'
 import { cubeToPixel } from '../utils/hex-utils'
@@ -1935,5 +1938,74 @@ describe('land ghost mesh', () => {
             : `${piece.size}`
       expect(getSubterrainSize(piece.id), piece.id).toBe(penKey)
     }
+  })
+})
+
+describe('what a drag shows, whichever hex is held', () => {
+  const at = (q: number, r: number): CubeCoordinate => ({ q, r, s: -q - r })
+
+  it.each(['g1', 'g3', 'g7', 'g24', 'tr15'])(
+    '%s: the start hex stays, and the held hex stays under the pointer',
+    (inventoryID) => {
+      const table = makeTable(24)
+      const piece = piecesSoFar[inventoryID]
+      const bp: BoardPiece = {
+        uid: 'held',
+        inventoryID,
+        altitude: 0,
+        rotation: 0,
+        pieceCoords: at(4, 6),
+      }
+      const board = { ...table, boardPieces: [bp] }
+      const pointer = hexAt(table, at(5, 12), 0)
+      if (!pointer) throw new Error('No table hex under the pointer')
+      for (const held of getPieceTemplateCoords({
+        clickedHex: bp.pieceCoords,
+        rotation: bp.rotation,
+        template: piece.template,
+        isVsTile: false,
+      })) {
+        const { x, y } = cubeToPixel(held)
+        const grabOffset = getGrabOffset(piece, bp, { x, z: y })
+        for (let steps = 0; steps < 6; steps += 1) {
+          const turned = rotateDragMembers([bp], bp.uid, grabOffset, steps)
+          const target = evaluateDragTarget(
+            board,
+            piece,
+            turned.bp,
+            pointer,
+            turned.grabOffset,
+            turned.members,
+          )
+          const preview = getDragPreview(bp, target, grabOffset)
+          expect(preview.startHex).toMatchObject(held)
+          expect(preview.grabbedHex).toMatchObject(at(5, 12))
+          expect(preview.pointerHex).toMatchObject(at(5, 12))
+        }
+      }
+    },
+  )
+
+  it('draws the ghost where the pointer is inside the held hex', () => {
+    const center = cubeToPixel(at(5, 12))
+    const offset = getDragGhostOffset(
+      { x: center.x + 0.3, z: center.y - 0.2 },
+      at(5, 12),
+    )
+    expect(offset.x).toBeCloseTo(0.3)
+    expect(offset.z).toBeCloseTo(-0.2)
+    expect(getDragGhostOffset({ x: center.x, z: center.y }, at(5, 12))).toEqual(
+      { x: 0, z: 0 },
+    )
+  })
+
+  it('keeps the ghost within one hex of its footprint', () => {
+    const center = cubeToPixel(at(5, 12))
+    const { x, z } = getDragGhostOffset(
+      { x: center.x + 6, z: center.y + 8 },
+      at(5, 12),
+    )
+    expect(Math.hypot(x, z)).toBeCloseTo(HEXGRID_HEX_RADIUS)
+    expect(z / x).toBeCloseTo(8 / 6)
   })
 })

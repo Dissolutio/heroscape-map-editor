@@ -235,6 +235,8 @@ export function getDropPointerHex(
 }
 
 export type DragTarget = {
+  /** The held hex of the piece where it would land; null when blocked. */
+  grabbedHex: (CubeCoordinate & { altitude: number }) | null
   /** The hex under the pointer (not shifted by the grab offset). */
   pointerHex: BoardHex
   resolution: PlacementResolution
@@ -667,6 +669,14 @@ export function evaluateDragTarget(
   }
   return {
     pointerHex,
+    grabbedHex: isPlacementBlocked(resolution)
+      ? null
+      : {
+          q: resolution.coords.q + grabOffset.q,
+          r: resolution.coords.r + grabOffset.r,
+          s: resolution.coords.s + grabOffset.s,
+          altitude: resolution.altitude,
+        },
     resolution,
     evaluation: combinedEvaluation,
     members: targetMembers,
@@ -875,9 +885,31 @@ export function dragReducer(
 export const shouldSwallowRelease = (state: DragState) =>
   state.phase === 'dragging' || (state.phase === 'idle' && state.swallowRelease)
 
+/**
+ * How far to draw a dragged ghost from its footprint, so it slides with the
+ * pointer between hexes. The pointer holds `pointerHex`, which can be any hex
+ * of the piece, so measure from that hex and not from the piece's origin.
+ * Never more than one hex: over a tall model the pointer can be far from the
+ * hex it stands for, and the ghost must stay with its footprint.
+ */
+export function getDragGhostOffset(
+  pointer: { x: number; z: number },
+  pointerHex: CubeCoordinate,
+) {
+  const center = cubeToPixel(pointerHex)
+  const x = pointer.x - center.x
+  const z = pointer.z - center.y
+  const scale = Math.min(1, HEXGRID_HEX_RADIUS / (Math.hypot(x, z) || 1))
+  return { x: x * scale, z: z * scale }
+}
+
 /** What the scene draws while a piece is dragged (transient store state). */
 export type DragPreview = {
   uid: string
+  /** The hex of the piece that was grabbed, where the drag started. */
+  startHex: CubeCoordinate & { altitude: number }
+  /** That same hex of the piece where it would land, or null if it can't. */
+  grabbedHex: (CubeCoordinate & { altitude: number }) | null
   /** The hex under the pointer, or null before the pointer reaches a hex. */
   pointerHex: (CubeCoordinate & { altitude: number }) | null
   status: PlacementEvaluation['status'] | null
@@ -908,10 +940,19 @@ export type DragPreviewMember = {
 export function getDragPreview(
   bp: BoardPiece,
   target: DragTarget | null,
+  grabOffset: CubeCoordinate = { q: 0, r: 0, s: 0 },
 ): DragPreview {
+  const startHex = {
+    q: bp.pieceCoords.q + grabOffset.q,
+    r: bp.pieceCoords.r + grabOffset.r,
+    s: bp.pieceCoords.s + grabOffset.s,
+    altitude: bp.altitude,
+  }
   if (!target) {
     return {
       uid: bp.uid,
+      startHex,
+      grabbedHex: null,
       pointerHex: null,
       status: null,
       reason: null,
@@ -932,6 +973,8 @@ export function getDragPreview(
         }
   return {
     uid: bp.uid,
+    startHex,
+    grabbedHex: target.grabbedHex,
     pointerHex: { q, r, s, altitude },
     status: evaluation.status,
     reason: evaluation.reason ?? null,

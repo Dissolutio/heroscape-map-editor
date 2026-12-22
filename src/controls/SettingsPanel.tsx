@@ -469,6 +469,8 @@ const GenericTerrainColorsForm = () => {
 const ViewPreferencesSwitchForm = () => {
   const cameraMode = useBoundStore((s) => s.cameraMode)
   const setCameraMode = useBoundStore((s) => s.setCameraMode)
+  const birdsEyeLook = useBoundStore((s) => s.birdsEyeLook)
+  const setBirdsEyeLook = useBoundStore((s) => s.setBirdsEyeLook)
   const isBirdsEyeOnionSkin = useBoundStore((s) => s.isBirdsEyeOnionSkin)
   const setBirdsEyeOnionSkin = useBoundStore((s) => s.setBirdsEyeOnionSkin)
   const graphicsTier = useBoundStore((s) => s.graphicsTier)
@@ -574,9 +576,20 @@ const ViewPreferencesSwitchForm = () => {
           onValueChange={setCameraMode}
           options={[
             { value: 'free', label: 'Free camera' },
-            { value: 'birdsEye', label: "Bird's eye (Models)" },
+            { value: 'birdsEye', label: "Bird's eye" },
           ]}
         />
+        {cameraMode === 'birdsEye' && (
+          <SelectField
+            label="Bird's eye look"
+            value={birdsEyeLook}
+            onValueChange={setBirdsEyeLook}
+            options={[
+              { value: 'models', label: 'Models' },
+              { value: 'flatTiles', label: 'Flat tiles' },
+            ]}
+          />
+        )}
         {cameraMode === 'birdsEye' && (
           <>
             <p className="mb-2 text-muted-foreground text-xs">

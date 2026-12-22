@@ -12,7 +12,7 @@ import {
 import type { Mesh as ThreeMesh } from 'three'
 import useBoundStore from '../store/store'
 import type { BoardPiece } from '../types'
-import type { BoardHex } from '../types'
+import type { BoardHex, CubeCoordinate } from '../types'
 import { HEXGRID_HEX_HEIGHT } from '../utils/constants'
 import { getBoardHex3DCoords } from '../utils/map-utils'
 import { createMaterialCloner } from '../utils/materialClones'
@@ -34,31 +34,34 @@ const arrowMaterialCache = new MeshBasicMaterial({
   depthTest: false,
 })
 
-// Draws a thick cylinder+cone arrow from the original piece to the preview position.
+type ArrowEnd = CubeCoordinate & { altitude: number }
+
+// Draws a thick cylinder+cone arrow from one hex to another (altitudes are the
+// piece's own, below its surface).
 // Uses depthTest:false so it always renders on top of geometry.
 // Only renders when there is an actual positional difference (skips rotation-only changes).
-function PreviewArrow({
-  originalBp,
-  previewBp,
+export function PreviewArrow({
+  start,
+  end,
 }: {
-  originalBp: BoardPiece
-  previewBp: BoardPiece
+  start: ArrowEnd
+  end: ArrowEnd
 }) {
   const {
     x: ox,
     z: oz,
     yBaseCap: oyBase,
   } = getBoardHex3DCoords({
-    ...originalBp.pieceCoords,
-    altitude: originalBp.altitude + 1,
+    ...start,
+    altitude: start.altitude + 1,
   })
   const {
     x: px,
     z: pz,
     yBaseCap: pyBase,
   } = getBoardHex3DCoords({
-    ...previewBp.pieceCoords,
-    altitude: previewBp.altitude + 1,
+    ...end,
+    altitude: end.altitude + 1,
   })
 
   // Float above the top surface so the arrow clears the piece geometry
@@ -212,7 +215,10 @@ export function OperationPiecePreviewItem({
         <MapBoardPiece3D bp={previewBp} onPointerUpPaintPiece={noop} />
       </group>
       {showArrow && (
-        <PreviewArrow originalBp={originalBp} previewBp={previewBp} />
+        <PreviewArrow
+          start={{ ...originalBp.pieceCoords, altitude: originalBp.altitude }}
+          end={{ ...previewBp.pieceCoords, altitude: previewBp.altitude }}
+        />
       )}
     </>
   )

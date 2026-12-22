@@ -101,6 +101,7 @@ export type E2ESnapshot = {
   }>
   viewingLevel: number
   cameraMode: 'free' | 'birdsEye'
+  birdsEyeLook: 'models' | 'flatTiles'
   penMode: string
   penPieceID: string
   selectedPieceIDs: string[]
@@ -146,6 +147,12 @@ export type E2EDragSnapshot = {
   footprintCount: number
   /** The hex under the pointer (the dragged piece itself is see-through). */
   targetHex: { q: number; r: number; s: number; altitude: number } | null
+  /** The grabbed hex, where the blue ring and the arrow start. */
+  startHex: { q: number; r: number; s: number; altitude: number } | null
+  /** That hex of the piece where it would land, where the arrow ends. */
+  grabbedHex: { q: number; r: number; s: number; altitude: number } | null
+  /** How far each drawn ghost is from its footprint, in hex radii. */
+  ghostOffsets: number[]
 }
 
 export type E2ECameraPose = {
@@ -169,6 +176,15 @@ export type E2EPieceSummary = {
  */
 export type E2ETestBridge = {
   snapshot: () => E2ESnapshot
+  flatBirdsEyeLayers: () => Record<
+    'lower' | 'current' | 'ghost',
+    {
+      pieceUIDs: string[]
+      pieceStyles: Record<string, string>
+      chunkCount: number
+      materialOpacities: number[]
+    } | null
+  >
   birdsEyeLayers: () => Record<
     'lower' | 'current' | 'ghost',
     {

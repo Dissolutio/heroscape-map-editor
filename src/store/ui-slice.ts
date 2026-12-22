@@ -34,6 +34,7 @@ import { DIALOGS } from '../layout/dialogNames'
 import {
   type GraphicsTier,
   type CameraMode,
+  type BirdsEyeLook,
   type Theme,
   type LightPosition,
   SETTINGS_DEFAULTS,
@@ -213,6 +214,8 @@ export interface UISlice {
   toggleIsCameraDisabled: (b: boolean) => void
   cameraMode: CameraMode
   setCameraMode: (mode: CameraMode) => void
+  birdsEyeLook: BirdsEyeLook
+  setBirdsEyeLook: (look: BirdsEyeLook) => void
   isOrthoCam: boolean
   toggleIsOrthoCam: (b: boolean) => void
   userPieceInventory: PieceInventory
@@ -1021,6 +1024,7 @@ const createUISlice: StateCreator<
       ...(cameraMode === 'birdsEye' ? { rotationPivot: null } : {}),
     })
   },
+  setBirdsEyeLook: (birdsEyeLook) => set({ birdsEyeLook }),
   toggleIsCameraDisabled: (b: boolean) =>
     set(
       produce((s) => {

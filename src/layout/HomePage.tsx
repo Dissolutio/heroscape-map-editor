@@ -11,6 +11,7 @@ import { isE2E, isWhatsNewE2EOptIn } from '../e2e/isE2E'
 import { useAppReady } from '../e2e/useAppReady'
 import useAppUpdater from '../hooks/useAppUpdater'
 import useAutoLoadMapFile from '../hooks/useAutoLoadMapFile'
+import useShipBowDeckJoinNotice from '../hooks/useShipBowDeckJoinNotice'
 import { EditPieceInventoryDialog } from '../inventory/EditPieceInventoryDialog'
 import ViewMapInventoryDialog from '../inventory/ViewMapInventoryDialog'
 import { LS_KEYS } from '../local-storage/keys'
@@ -52,6 +53,7 @@ export default function HomePage({
   // Keep the persisted personal inventory mirrored into zustand so terrain
   // constraints can use it even before the inventory dialog is opened.
   useLocalPieceInventory()
+  useShipBowDeckJoinNotice()
   const cameraControlsRef = React.useRef<CameraControls>(null)
   const hexMap = useBoundStore((s) => s.hexMap)
   const boardHexes = useBoundStore((s) => s.boardHexes)

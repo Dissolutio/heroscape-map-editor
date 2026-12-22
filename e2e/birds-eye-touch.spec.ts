@@ -25,7 +25,7 @@ test('phone touch pans and pinches without placing a piece', async ({
     const settings = await openSettingsTab(page, '3D View')
     await expect(
       settings.getByRole('combobox', { name: 'Camera mode' }),
-    ).toContainText("Bird's eye (Models)")
+    ).toContainText("Bird's eye")
     await settings.getByRole('combobox', { name: 'Camera mode' }).click()
     await page.getByRole('option', { name: 'Free camera' }).click()
     await page.reload()
@@ -37,7 +37,7 @@ test('phone touch pans and pinches without placing a piece', async ({
     await restoredSettings
       .getByRole('combobox', { name: 'Camera mode' })
       .click()
-    await page.getByRole('option', { name: "Bird's eye (Models)" }).click()
+    await page.getByRole('option', { name: "Bird's eye" }).click()
     await restoredSettings
       .getByRole('button', { name: 'Close settings' })
       .click()
