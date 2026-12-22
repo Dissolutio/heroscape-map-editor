@@ -60,6 +60,10 @@ import {
 } from '../pdf-svg-shared/hexPolygonPoints'
 import { svgHiveBlobD } from '../svg-map/svg-hive'
 import {
+  getSvgHexBorderColor,
+  getSvgHexFillColor,
+} from '../svg-map/getSvgHexColors'
+import {
   roadCobblestonePaths,
   snowIceFlakePath,
   toxicNuclearPaths,
@@ -129,6 +133,7 @@ export type FlatTileRecipe = {
 export type FlatTileDecoration = {
   geometry: BufferGeometry
   color: string
+  rotatesWithPiece?: boolean
 }
 
 export type FlatTileInput = {
@@ -537,6 +542,7 @@ const terrainDecorationsForPiece = (
         color,
       )
       for (const decoration of cellDecorations) {
+        if (piece.size === 1) decoration.rotatesWithPiece = false
         decoration.geometry.translate(pixel.x * scale, 0, pixel.y * scale)
       }
       decorations.push(...cellDecorations)
@@ -583,6 +589,11 @@ const createHiveDecorations = (fillColor: string): FlatTileDecoration[] => {
   const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
   const shiftX = -2 * ((Math.sqrt(3) / 2) * SVG_HEX_RADIUS) * scale
   const shiftY = -SVG_HEX_RADIUS * scale
+  const { corners: footprint } = get6HexSvgPolygonPointsAt00(SVG_HEX_RADIUS)
+  const { corners: outline } = get6HexOutlineSvgPolygonPoints(
+    SVG_HEX_RADIUS,
+    SVG_TREE_JUNGLE_OUTCROP_BORDER_WIDTH,
+  )
   const blobFill = svgShapePathToFlatGeometries(path, {
     scale,
     shiftX,
@@ -642,7 +653,16 @@ const createHiveDecorations = (fillColor: string): FlatTileDecoration[] => {
     ]
   })
 
-  return [...blobFill, ...blobStroke, ...ellipseDecorations]
+  return [
+    ...polygonsToDecorations([svgPointsToWorld(footprint)], fillColor),
+    ...polygonsToDecorations(
+      [svgPointsToWorld(outline)],
+      borderColorFor(Pieces.hive, HexTerrain.hive),
+    ),
+    ...blobFill,
+    ...blobStroke,
+    ...ellipseDecorations,
+  ]
 }
 
 const parseHiveBlobPath = () => {
@@ -836,7 +856,7 @@ const artworkDecorationsForPiece = (
         : squarePoints
     return polygonsToDecorations(
       [svgPointListToWorld(points)],
-      borderColorFor(1, piecesSoFar[inventoryID].terrain),
+      borderColorFor(inventoryID, piecesSoFar[inventoryID].terrain),
     )
   }
   if (
@@ -951,6 +971,7 @@ const artworkDecorationsForPiece = (
     const radius = SVG_HEX_RADIUS * 0.4
     const diameter = radius * 2
     const apothem = SVG_HEX_APOTHEM
+    const arrowWidth = diameter / 1.3
     const rectangle = [
       { x: apothem - diameter / 2, y: -diameter / 2 },
       { x: apothem + diameter / 2, y: -diameter / 2 },
@@ -960,12 +981,12 @@ const artworkDecorationsForPiece = (
     return [
       ...polygonsToDecorations([svgPointsToWorld(rectangle)], fillColor),
       ...flatGeometryFromSvgPath(
-        generateArrowPath((diameter * 2) / 1.3),
+        generateArrowPath(arrowWidth),
         svgTransformFor(`translate(${apothem}, -17)`),
         '#FFFFFF',
       ),
       ...flatGeometryFromSvgPath(
-        generateArrowPath((diameter * 2) / 1.3),
+        generateArrowPath(arrowWidth),
         svgTransformFor(`translate(${apothem}, 15) rotate(180)`),
         '#FFFFFF',
       ),
@@ -979,7 +1000,7 @@ const artworkDecorationsForPiece = (
     return [
       ...polygonsToDecorations(
         [svgPointListToWorld(triangle)],
-        borderColorFor(1, piecesSoFar[inventoryID].terrain),
+        borderColorFor(inventoryID, piecesSoFar[inventoryID].terrain),
       ),
     ]
   }
@@ -1413,36 +1434,31 @@ const getCoverage = (
   }
 }
 
-const fillColorFor = (inventoryID: string, terrain: string) =>
-  svgColors[inventoryID] ??
-  svgColors[terrain] ??
-  virtualscapeTileColors[terrain] ??
-  '#808080'
+const svgColorHex = (inventoryID: string, terrain: string) => ({
+  inventoryID,
+  terrain,
+  altitude: 0,
+  rotation: 0,
+  boardHexID: '',
+  boardPieceID: '',
+  pieceCoords: { q: 0, r: 0, s: 0 },
+})
 
-const borderColorFor = (size: number, terrain: string) => {
-  if (
-    terrain === HexTerrain.water ||
-    terrain === HexTerrain.wellspringWater ||
-    terrain === HexTerrain.toxicWater ||
-    terrain === HexTerrain.swampWater ||
-    terrain === HexTerrain.lava ||
-    terrain === HexTerrain.ice ||
-    terrain === HexTerrain.shadow
-  ) {
-    return svgColors.outlineWater
-  }
+const fillColorFor = (inventoryID: string, terrain: string) => {
+  const svgColor = getSvgHexFillColor(svgColorHex(inventoryID, terrain))
   return (
-    svgColors[`outline${size}`] ??
-    (terrain === HexTerrain.road ? svgColors.outlineRoad5 : undefined) ??
-    '#202020'
+    (svgColor !== 'transparent' && svgColor) ||
+    svgColors[inventoryID] ||
+    svgColors[terrain] ||
+    virtualscapeTileColors[terrain] ||
+    '#808080'
   )
 }
 
+const borderColorFor = (inventoryID: string, terrain: string) =>
+  getSvgHexBorderColor(svgColorHex(inventoryID, terrain))
+
 const piecesWithSvgHexFootprints = new Set([
-  Pieces.marvel,
-  Pieces.marvelBroken,
-  Pieces.marvelNoUpper,
-  Pieces.marvelNoUpperBroken,
   Pieces.castleBaseCorner,
   Pieces.castleBaseStraight,
   Pieces.castleBaseEnd,
@@ -1542,10 +1558,7 @@ const makeRecipe = (inventoryID: string): FlatTileRecipe | undefined => {
     ? outlineSources(
         piece.size,
         piece.terrain === HexTerrain.wallWalk,
-        inventoryID === Pieces.marvel ||
-          inventoryID === Pieces.marvelBroken ||
-          inventoryID === Pieces.marvelNoUpper ||
-          inventoryID === Pieces.marvelNoUpperBroken,
+        piece.template === Pieces.marvel,
         outlineWidth,
       )
     : undefined
@@ -1571,7 +1584,7 @@ const makeRecipe = (inventoryID: string): FlatTileRecipe | undefined => {
     coverage,
     missing,
     fillColor,
-    borderColor: borderColorFor(piece.size, piece.terrain),
+    borderColor: borderColorFor(inventoryID, piece.terrain),
     fillGeometry,
     borderGeometry,
     decorations,

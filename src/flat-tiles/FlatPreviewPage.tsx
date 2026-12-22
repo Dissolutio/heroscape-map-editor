@@ -89,9 +89,24 @@ const FlatTile = ({
             <meshBasicMaterial color={recipe.borderColor} side={DoubleSide} />
           </mesh>
         )}
-        {recipe.decorations.map((geometry, index) => (
+        {recipe.decorations
+          .filter(({ rotatesWithPiece }) => rotatesWithPiece !== false)
+          .map((geometry, index) => (
+            <mesh
+              key={`${inventoryID}-decoration-${index}`}
+              geometry={geometry.geometry}
+              position={[0, 0.01, 0]}
+              userData={{ flatTileDecoration: true }}
+            >
+              <meshBasicMaterial color={geometry.color} side={DoubleSide} />
+            </mesh>
+          ))}
+      </group>
+      {recipe.decorations
+        .filter(({ rotatesWithPiece }) => rotatesWithPiece === false)
+        .map((geometry, index) => (
           <mesh
-            key={`${inventoryID}-decoration-${index}`}
+            key={`${inventoryID}-stationary-decoration-${index}`}
             geometry={geometry.geometry}
             position={[0, 0.01, 0]}
             userData={{ flatTileDecoration: true }}
@@ -99,7 +114,6 @@ const FlatTile = ({
             <meshBasicMaterial color={geometry.color} side={DoubleSide} />
           </mesh>
         ))}
-      </group>
       <Html
         center
         position={[0, 0.025, PREVIEW_SPACING * 0.42]}

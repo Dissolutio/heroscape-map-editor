@@ -35,7 +35,6 @@ type RenderModules = {
   converter: any
   mapUtils: any
   constants: any
-  portSymbols: any
   hexShapes: any
   SvgMapHex: any
   SvgMapBoardPiece: any
@@ -79,7 +78,6 @@ test.beforeAll(async () => {
     converter,
     mapUtils,
     constants,
-    portSymbols,
     hexShapes,
     mapHex,
     boardPieceView,
@@ -90,7 +88,6 @@ test.beforeAll(async () => {
     server.ssrLoadModule('/src/flat-tiles/converter.ts'),
     server.ssrLoadModule('/src/utils/map-utils.ts'),
     server.ssrLoadModule('/src/utils/constants.ts'),
-    server.ssrLoadModule('/src/pdf-svg-shared/laurAddonExportSymbol.ts'),
     server.ssrLoadModule('/src/pdf-svg-shared/hexPolygonPoints.tsx'),
     server.ssrLoadModule('/src/svg-map/SvgMapHex.tsx'),
     server.ssrLoadModule('/src/svg-map/SvgMapBoardPiece.tsx'),
@@ -102,7 +99,6 @@ test.beforeAll(async () => {
     converter,
     mapUtils,
     constants,
-    portSymbols,
     hexShapes,
     SvgMapHex: mapHex.SvgMapHex,
     SvgMapBoardPiece: boardPieceView.SvgMapBoardPiece,
@@ -121,7 +117,6 @@ const renderPairs = (inventoryIDs: string[]): RenderedPair[] => {
     converter,
     mapUtils,
     constants,
-    portSymbols,
     hexShapes,
     SvgMapHex,
     SvgMapBoardPiece,
@@ -197,11 +192,14 @@ const renderPairs = (inventoryIDs: string[]): RenderedPair[] => {
     return `<path d="${paths.join('')}" fill="${color}" fill-rule="evenodd"/>`
   }
 
-  const makeSource = (inventoryID: string, cells: any[], boardPiece: any) => {
-    const isLaurAddon = Boolean(
-      portSymbols.getLaurAddonExportSymbol(inventoryID),
-    )
-    const isPieceKeyPreview = !isLaurAddon
+  const makeSource = (
+    inventoryID: string,
+    cells: any[],
+    boardPiece: any,
+    genericCapColor: string,
+  ) => {
+    const isPieceKeyPreview =
+      inventoryID === Pieces.voidMat || inventoryID === Pieces.voidMarker
     const piece = pieces.piecesSoFar[inventoryID]
     const isGlyph =
       piece?.terrain === HexTerrain.glyphPower ||
@@ -259,8 +257,8 @@ const renderPairs = (inventoryIDs: string[]): RenderedPair[] => {
             React.createElement(SvgMapBoardPiece, {
               key: inventoryID,
               piece: mapUtils.boardPieceToDecodedPieceID(boardPiece),
-              viewingLevel: isLaurAddon ? 1 : 100,
-              overlayLevel: isLaurAddon ? 1 : 100,
+              viewingLevel: 1,
+              overlayLevel: 1,
               isPieceKeyPreview,
               useTerrainBorderColor: true,
             }),
@@ -270,8 +268,8 @@ const renderPairs = (inventoryIDs: string[]): RenderedPair[] => {
         SvgMapShapeSettingsContext.Provider,
         {
           value: {
-            genericSolidCapColor: '#b8c2c8',
-            genericFluidCapColor: '#b8c2c8',
+            genericSolidCapColor: genericCapColor,
+            genericFluidCapColor: genericCapColor,
             useLegacyStartZones: false,
           },
         },
@@ -324,17 +322,25 @@ const renderPairs = (inventoryIDs: string[]): RenderedPair[] => {
         rotation,
         pieceCoords: { q: 0, r: 0, s: 0 },
       }
-      const sourceArt = makeSource(inventoryID, cells as any[], boardPiece)
-      const flatParts = [
+      const sourceArt = makeSource(
+        inventoryID,
+        cells as any[],
+        boardPiece,
+        recipe.fillColor,
+      )
+      const rotatingFlatParts = [
         recipe.fillGeometry &&
           geometryMarkup(recipe.fillGeometry, recipe.fillColor),
         recipe.borderGeometry &&
           geometryMarkup(recipe.borderGeometry, recipe.borderColor),
-        ...recipe.decorations.map(({ geometry, color }: any) =>
-          geometryMarkup(geometry, color),
-        ),
+        ...recipe.decorations
+          .filter(({ rotatesWithPiece }: any) => rotatesWithPiece !== false)
+          .map(({ geometry, color }: any) => geometryMarkup(geometry, color)),
       ].filter(Boolean)
-      const flatArt = `<g transform="rotate(${rotation * 60})">${flatParts.join('')}</g>`
+      const stationaryFlatParts = recipe.decorations
+        .filter(({ rotatesWithPiece }: any) => rotatesWithPiece === false)
+        .map(({ geometry, color }: any) => geometryMarkup(geometry, color))
+      const flatArt = `<g transform="rotate(${rotation * 60})">${rotatingFlatParts.join('')}</g>${stationaryFlatParts.join('')}`
       const genericHex = hexShapes.getHexagonSvgPolygonPointsAt00(
         constants.SVG_HEX_RADIUS,
       )
@@ -434,12 +440,15 @@ test('every full catalogue piece matches its real SVG artwork at rotations 0 and
   page,
 }) => {
   test.setTimeout(300_000)
-  await page.goto('/flat-preview')
+  await page.goto('/svg-artwork-parity')
   await expect(page.locator('#root')).not.toBeEmpty()
   await page.goto('about:blank')
-  const inventoryIDs = Object.keys(modules.pieces.piecesSoFar).sort((a, b) =>
-    a.localeCompare(b),
-  )
+  const requestedIDs = process.env.FLAT_CATALOGUE_PARITY_IDS?.split(',')
+    .map((inventoryID) => inventoryID.trim())
+    .filter(Boolean)
+  const inventoryIDs = requestedIDs?.length
+    ? requestedIDs
+    : Object.keys(modules.pieces.piecesSoFar).sort((a, b) => a.localeCompare(b))
   const coverage = modules.converter.getFlatTileCatalogueCoverage()
   const coverageByID = new Map<
     string,
@@ -482,7 +491,9 @@ test('every full catalogue piece matches its real SVG artwork at rotations 0 and
       container.innerHTML = markup
       document.body.append(container)
     }, makeAtlas(fullPairs))
-    const screenshot = await page.locator('#flat-catalogue-parity').screenshot()
+    const screenshot = await page
+      .locator('#flat-catalogue-parity')
+      .screenshot({ path: `/tmp/flat-catalogue-parity-${start}.png` })
     const atlas = PNG.sync.read(screenshot)
 
     for (const pair of fullPairs) {
@@ -517,7 +528,7 @@ test('every full catalogue piece matches its real SVG artwork at rotations 0 and
 test('the catalogue parity comparison rejects a restored Laur wall footprint', async ({
   page,
 }) => {
-  await page.goto('/flat-preview')
+  await page.goto('/svg-artwork-parity')
   const pair = renderPairs([Pieces.laurWallShort])
   await page.evaluate(
     (markup) => {

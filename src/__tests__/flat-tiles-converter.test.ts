@@ -77,7 +77,6 @@ describe('flat-tile converter', () => {
     [Pieces.grass1, 1],
     [Pieces.grass3, 3],
     [Pieces.grass24, 24],
-    [Pieces.marvel, 6],
   ] as const)(
     'builds %s with the expected footprint area',
     (inventoryID, size) => {
@@ -537,18 +536,17 @@ describe('flat-tile converter', () => {
     },
   )
 
-  it.each([Pieces.marvelNoUpper, Pieces.marvelNoUpperBroken])(
-    'uses the Marvel footprint for %s',
-    (inventoryID) => {
-      const recipe = getFlatTileRecipe(inventoryID)
-      const marvelRecipe = getFlatTileRecipe(Pieces.marvel)
-      expect(
-        Array.from(recipe!.fillGeometry!.getAttribute('position').array),
-      ).toEqual(
-        Array.from(marvelRecipe!.fillGeometry!.getAttribute('position').array),
-      )
-    },
-  )
+  it.each([
+    Pieces.marvel,
+    Pieces.marvelBroken,
+    Pieces.marvelNoUpper,
+    Pieces.marvelNoUpperBroken,
+  ])('does not add an SVG-absent footprint to %s', (inventoryID) => {
+    const recipe = getFlatTileRecipe(inventoryID)
+    expect(recipe?.fillGeometry).toBeUndefined()
+    expect(recipe?.borderGeometry).toBeUndefined()
+    expect(recipe?.decorations.length).toBeGreaterThan(0)
+  })
 
   it('keeps hive artwork available to Node-based converter tests', () => {
     const hive = getFlatTileRecipe(Pieces.hive)
