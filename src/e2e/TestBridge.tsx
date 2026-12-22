@@ -28,7 +28,11 @@ import useBoundStore from '../store/store'
 import { type BoardHex, type BoardPiece, Pieces } from '../types'
 import { getPortAddonEnds } from '../data/portPieces'
 import { isLaurWallAddonPieceID } from '../utils/board-utils'
-import { HEXGRID_HEXCAP_HEIGHT, HEXGRID_HEX_HEIGHT } from '../utils/constants'
+import {
+  HEXGRID_HEXCAP_HEIGHT,
+  HEXGRID_HEX_HEIGHT,
+  HEXGRID_HEX_RADIUS,
+} from '../utils/constants'
 import { cubeToPixel, hexUtilsGetNeighborForRotation } from '../utils/hex-utils'
 import { getBoardHex3DCoords } from '../utils/map-utils'
 import { getDragState, isVoidMatDragging } from '../world/drag/dragController'
@@ -62,13 +66,19 @@ const round4Vector = (v: Vector3): [number, number, number] => [
   round4(v.z),
 ]
 
-const getDragSnapshot = (): E2EDragSnapshot | null => {
+const getDragSnapshot = (scene: Object3D): E2EDragSnapshot | null => {
   const dragState = getDragState()
   if (dragState.phase === 'idle') return null
   const preview = useBoundStore.getState().dragPreview
   const draggedMember = preview?.members?.find(
     (member) => member.uid === dragState.uid,
   )
+  const ghostOffsets: number[] = []
+  scene.traverse((object) => {
+    if (!object.userData.dragGhost) return
+    const { x, z } = object.position
+    ghostOffsets.push(round4(Math.hypot(x, z) / HEXGRID_HEX_RADIUS))
+  })
   return {
     state: dragState.phase,
     targetStatus: preview?.status ?? null,
@@ -76,6 +86,9 @@ const getDragSnapshot = (): E2EDragSnapshot | null => {
     unsupported: draggedMember?.unsupported ?? false,
     footprintCount: preview?.footprintHexes.length ?? 0,
     targetHex: preview?.pointerHex ? { ...preview.pointerHex } : null,
+    startHex: preview?.startHex ? { ...preview.startHex } : null,
+    grabbedHex: preview?.grabbedHex ? { ...preview.grabbedHex } : null,
+    ghostOffsets,
   }
 }
 
@@ -635,7 +648,7 @@ function TestBridgeInner() {
           lighting: getLightingSnapshot(),
           placementPreview: getPlacementPreview(),
           placementGhosts,
-          drag: getDragSnapshot(),
+          drag: getDragSnapshot(get().scene),
           ghostingOtherLevels: isVoidMatDragging(),
         }
       },

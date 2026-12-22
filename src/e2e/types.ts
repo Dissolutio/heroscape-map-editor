@@ -147,6 +147,12 @@ export type E2EDragSnapshot = {
   footprintCount: number
   /** The hex under the pointer (the dragged piece itself is see-through). */
   targetHex: { q: number; r: number; s: number; altitude: number } | null
+  /** The grabbed hex, where the blue ring and the arrow start. */
+  startHex: { q: number; r: number; s: number; altitude: number } | null
+  /** That hex of the piece where it would land, where the arrow ends. */
+  grabbedHex: { q: number; r: number; s: number; altitude: number } | null
+  /** How far each drawn ghost is from its footprint, in hex radii. */
+  ghostOffsets: number[]
 }
 
 export type E2ECameraPose = {

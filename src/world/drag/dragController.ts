@@ -909,7 +909,14 @@ function setPreview(target: DragTarget | null) {
   if (!dragged) return
   useBoundStore
     .getState()
-    .setDragState(true, getDragPreview(dragged.bp, target))
+    .setDragState(
+      true,
+      getDragPreview(
+        dragged.bp,
+        target,
+        state.phase === 'dragging' ? state.grabOffset : undefined,
+      ),
+    )
 }
 
 export function commitMoveDecision(
@@ -1012,7 +1019,8 @@ function end() {
 }
 
 function showWheelHint() {
-  if (!dragged) return
+  // A finger can't scroll a wheel or press a key while it drags.
+  if (!dragged || activePointerType === 'touch') return
   const piece = piecesSoFar[dragged.bp.inventoryID]
   if (
     !piece ||
