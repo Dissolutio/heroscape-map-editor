@@ -91,14 +91,14 @@ async function dispatchTouchTap(
   const bounds = await page.locator('canvas').first().boundingBox()
   if (!point || !bounds) throw new Error('Infinite table target unavailable')
   const cdp = await context.newCDPSession(page)
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [{ x: bounds.x + point.x, y: bounds.y + point.y, id: 1 }],
-  })
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchEnd',
-    touchPoints: [],
-  })
+  // Sent together, so a slow renderer can't turn the tap into a long press.
+  await Promise.all([
+    cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: bounds.x + point.x, y: bounds.y + point.y, id: 1 }],
+    }),
+    cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
+  ])
   await cdp.detach()
 }
 
@@ -114,14 +114,14 @@ async function dispatchTouchPieceTap(
   const bounds = await page.locator('canvas').first().boundingBox()
   if (!point || !bounds) throw new Error('Infinite piece target unavailable')
   const cdp = await context.newCDPSession(page)
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [{ x: bounds.x + point.x, y: bounds.y + point.y, id: 1 }],
-  })
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchEnd',
-    touchPoints: [],
-  })
+  // Sent together, so a slow renderer can't turn the tap into a long press.
+  await Promise.all([
+    cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: bounds.x + point.x, y: bounds.y + point.y, id: 1 }],
+    }),
+    cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
+  ])
   await cdp.detach()
 }
 
@@ -142,6 +142,9 @@ async function dispatchTouchDrag(
   if (!points.from || !points.to || !bounds) {
     throw new Error('Infinite drag target unavailable')
   }
+  const poseAtPress = JSON.stringify(
+    await page.evaluate(() => window.__TEST__?.cameraPose()),
+  )
   const cdp = await context.newCDPSession(page)
   const from = { x: bounds.x + points.from.x, y: bounds.y + points.from.y }
   // A touch drag aims 64 px above the finger, so the piece stays visible.
@@ -170,7 +173,7 @@ async function dispatchTouchDrag(
     )
   }
   await Promise.all(events)
-  // `missedBy` and `touched` say why a press found no piece.
+  // `missedBy`, `pose` and `touched` say why a press found no piece.
   await expect
     .poll(() =>
       page.evaluate(
@@ -184,6 +187,7 @@ async function dispatchTouchDrag(
             state: state?.drag?.state ?? null,
             cancelled: state?.dragCancelReason ?? null,
             touched: touched === canvas ? 'canvas' : touched?.outerHTML,
+            pose: JSON.stringify(window.__TEST__?.cameraPose()),
             missedBy:
               now && box
                 ? Math.round(
@@ -202,6 +206,7 @@ async function dispatchTouchDrag(
       state: 'dragging',
       cancelled: null,
       touched: 'canvas',
+      pose: poseAtPress,
       missedBy: 0,
     })
   await cdp.send('Input.dispatchTouchEvent', {
@@ -228,18 +233,18 @@ async function panFromEmptyTable(context: BrowserContext, page: Page) {
   if (!before || pieceCount === undefined)
     throw new Error('Camera pose unavailable')
   const cdp = await context.newCDPSession(page)
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [{ x, y, id: 1 }],
+  // Sent together, so a slow renderer can't turn the tap into a long press.
+  await Promise.all([
+    cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x, y, id: 1 }],
   })
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchMove',
     touchPoints: [{ x: x + 45, y: y + 30, id: 1 }],
-  })
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchEnd',
-    touchPoints: [],
-  })
+    }),
+    cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
+  ])
   await cdp.detach()
   await expect
     .poll(
@@ -270,9 +275,11 @@ async function pinchFromEmptyTable(context: BrowserContext, page: Page) {
   const x = bounds.x + point.x
   const y = bounds.y + point.y
   const cdp = await context.newCDPSession(page)
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [
+  // Sent together, so a slow renderer can't turn the tap into a long press.
+  await Promise.all([
+    cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [
       { x: x - 20, y, id: 1 },
       { x: x + 20, y, id: 2 },
     ],
@@ -283,11 +290,9 @@ async function pinchFromEmptyTable(context: BrowserContext, page: Page) {
       { x: x - 55, y, id: 1 },
       { x: x + 55, y, id: 2 },
     ],
-  })
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchEnd',
-    touchPoints: [],
-  })
+    }),
+    cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
+  ])
   await cdp.detach()
   await expect
     .poll(() => page.evaluate(() => window.__TEST__?.cameraPose()?.zoom))
