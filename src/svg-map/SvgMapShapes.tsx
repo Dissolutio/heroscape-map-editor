@@ -28,6 +28,7 @@ import {
   get24HexSvgPolygonPointsAt00,
   getBattlementSvgPolygonPoints,
   getBattlementSvgStrokePolygons,
+  getCastleArchShapeSvgPolygonPoints,
   getCastleArchSvgFilledSilhouettePoints,
   getCastleCornerShapeSvgPolygonPoints,
   getCastleEndShapeSvgPolygonPoints,
@@ -1280,6 +1281,12 @@ export const SvgCastleArch = ({
     SVG_BORDER_WIDTH,
     SVG_BORDER_WIDTH / 4,
   )
+  // The backing stays inside the outline, so on faded levels the outline shows
+  // as a thin darker edge over the hexes under it.
+  const { points: backingPoints } = getCastleArchShapeSvgPolygonPoints(
+    SVG_HEX_RADIUS,
+    SVG_BORDER_WIDTH,
+  )
   const archText = 'D O O R'
   const textColor = isSubLevel
     ? svgSubLevelColors.jungleText
@@ -1291,7 +1298,7 @@ export const SvgCastleArch = ({
       <SvgCastleArchStraight3 hex={hex} isSubLevel={isSubLevel} />
       {isSubLevel && (
         <SvgSubLevelWhiteBackerPolygon
-          points={points}
+          points={backingPoints}
           borderWidth={SVG_BORDER_WIDTH / 4}
         />
       )}

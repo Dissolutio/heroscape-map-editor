@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { PNG } from 'pngjs'
 import { Pieces } from '../src/types'
-import { test, waitForAppReady } from './fixtures'
+import { test } from './fixtures'
 
 const artworkPieceIDs = [
   Pieces.hive,
@@ -26,6 +26,12 @@ const artworkPieceIDs = [
 const PANEL_WIDTH = 360
 const PANEL_HEIGHT = 320
 const GRID_COLUMNS = 4
+// Edge antialiasing differs slightly between a stroke and a filled shape, and
+// covers a large share of a thin piece's pixels. Comparing at 3x makes real
+// shape differences stand out from it.
+const PIXEL_SCALE = 3
+
+test.use({ deviceScaleFactor: PIXEL_SCALE })
 
 const renderSvgPair = async (
   page: Page,
@@ -351,11 +357,13 @@ const measurePixelDifference = (
   expect(after.width).toBe(before.width)
   expect(after.height).toBe(before.height)
 
+  const panelWidth = PANEL_WIDTH * PIXEL_SCALE
+  const panelHeight = PANEL_HEIGHT * PIXEL_SCALE
   let artworkPixels = 0
   let changedPixels = 0
   let totalChannelDifference = 0
-  for (let y = row * PANEL_HEIGHT; y < (row + 1) * PANEL_HEIGHT; y += 1) {
-    for (let x = column * PANEL_WIDTH; x < (column + 1) * PANEL_WIDTH; x += 1) {
+  for (let y = row * panelHeight; y < (row + 1) * panelHeight; y += 1) {
+    for (let x = column * panelWidth; x < (column + 1) * panelWidth; x += 1) {
       const offset = (y * before.width + x) * 4
       const beforeIsArtwork =
         before.data[offset] < 248 ||
@@ -388,8 +396,11 @@ const measurePixelDifference = (
 test('filled SVG artwork matches the original stroke renderer', async ({
   page,
 }) => {
-  await page.goto('/hs?e2e=1')
-  await waitForAppReady(page)
+  test.setTimeout(180_000)
+  // The comparison only needs the app's modules. An unknown route serves them
+  // without the 3D map redrawing behind every screenshot.
+  await page.goto('/svg-artwork-parity')
+  await expect(page.locator('#root')).not.toBeEmpty()
 
   for (const isSubLevel of [false, true]) {
     for (let rotation = 0; rotation < 6; rotation += 1) {
