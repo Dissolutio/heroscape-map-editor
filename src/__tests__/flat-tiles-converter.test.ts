@@ -9,11 +9,11 @@ import {
   HEXGRID_HEX_HEIGHT,
   HEXGRID_HEX_RADIUS,
   HEXGRID_SPACING,
-  SVG_HEX_APOTHEM,
   SVG_HEX_RADIUS,
 } from '../utils/constants'
 import { svgColors } from '../world/maphex/hexColors'
 import {
+  FLAT_LABEL_SIZES,
   convertFlatTile,
   flatTilePolygonArea,
   getFlatTileArtworkLabels,
@@ -405,31 +405,34 @@ describe('flat-tile converter', () => {
   })
 
   it('returns SVG labels as upright text with SVG-matched positions', () => {
+    // Upright text has no wall angle, and the SVG view's own color.
     expect(getFlatTileArtworkLabels(Pieces.glyphPower)).toEqual([
-      { text: '?', position: [0, 0, 0] },
+      {
+        text: '?',
+        position: [0, 0, 0],
+        ...FLAT_LABEL_SIZES.glyph,
+        color: svgColors.glyphText,
+      },
     ])
     expect(getFlatTileArtworkLabels(Pieces.tree10)).toEqual([
-      { text: '10', position: [0, 0, 0] },
+      {
+        text: '10',
+        position: [0, 0, 0],
+        ...FLAT_LABEL_SIZES.height,
+        color: svgColors.evergreenText,
+      },
     ])
     const doorPosition = getFlatTileArtworkLabels(Pieces.castleArch, 2).find(
       ({ text }) => text === 'D O O R',
     )?.position
-    closeTo(doorPosition![0], (HEXGRID_HEX_RADIUS * Math.sqrt(3)) / 2)
-    closeTo(doorPosition![2], -1.5 * HEXGRID_HEX_RADIUS)
+    // On the door's middle hex. The SVG turns the word around here, not its place.
+    closeTo(doorPosition![0], (-HEXGRID_HEX_RADIUS * Math.sqrt(3)) / 2)
+    closeTo(doorPosition![2], 1.5 * HEXGRID_HEX_RADIUS)
     const laurArchLabel = getFlatTileArtworkLabels(Pieces.laurWallArch, 0.5)[0]
-    const laurArchX = 0.65 * SVG_HEX_APOTHEM
-    const laurArchY = 0.2 * SVG_HEX_RADIUS
-    const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
-    closeTo(
-      laurArchLabel.position[0],
-      (laurArchX * Math.cos(Math.PI / 6) - laurArchY * Math.sin(Math.PI / 6)) *
-        scale,
-    )
-    closeTo(
-      laurArchLabel.position[2],
-      (laurArchX * Math.sin(Math.PI / 6) + laurArchY * Math.cos(Math.PI / 6)) *
-        scale,
-    )
+    // The middle of the wall, which runs from 0.25 to 3 hex radii.
+    const laurArchX = 1.625 * HEXGRID_HEX_RADIUS
+    closeTo(laurArchLabel.position[0], laurArchX * Math.cos(Math.PI / 6))
+    closeTo(laurArchLabel.position[2], laurArchX * Math.sin(Math.PI / 6))
     const outcropRing = [
       [2 * HEXGRID_HEX_APOTHEM, 0],
       [HEXGRID_HEX_APOTHEM, 1.5 * HEXGRID_HEX_RADIUS],
@@ -484,6 +487,52 @@ describe('flat-tile converter', () => {
       }
     },
   )
+
+  it.each([Pieces.castleArch, Pieces.castleArchNoDoor, Pieces.laurWallArch])(
+    '%s has one word, in the middle of its wall at every rotation',
+    (id) => {
+      const recipe = getFlatTileRecipe(id)
+      const wall = recipe?.decorations.slice(-1)[0]?.geometry
+      wall?.computeBoundingBox()
+      const box = wall?.boundingBox
+      if (!box) throw new Error(`${id} has no wall`)
+      const middle = (box.min.x + box.max.x) / 2
+      for (let rotation = 0; rotation < 6; rotation += 0.5) {
+        const angle = (rotation * Math.PI) / 3
+        const labels = getFlatTileArtworkLabels(id, rotation)
+        // No height: the 2D view doesn't show one here either.
+        expect(labels.map(({ text }) => text)).toEqual([
+          id === Pieces.laurWallArch ? 'ARCH' : 'D O O R',
+        ])
+        const [{ position, wallAngle, maxWidth }] = labels
+        expect(wallAngle).toBeCloseTo(angle)
+        expect(position[0]).toBeCloseTo(middle * Math.cos(angle), 4)
+        expect(position[2]).toBeCloseTo(middle * Math.sin(angle), 4)
+        expect(maxWidth).toBeLessThan(box.max.x - box.min.x)
+      }
+    },
+  )
+
+  it('puts the height of tree 415 in the middle of its four hexes', () => {
+    const fill = getFlatTileRecipe(Pieces.tree415)?.fillGeometry
+    fill?.computeBoundingBox()
+    const box = fill?.boundingBox
+    if (!box) throw new Error('Tree 415 has no shape')
+    const x = (box.min.x + box.max.x) / 2
+    const z = (box.min.z + box.max.z) / 2
+    for (let rotation = 0; rotation < 6; rotation += 1) {
+      const angle = (rotation * Math.PI) / 3
+      const [label] = getFlatTileArtworkLabels(Pieces.tree415, rotation)
+      expect(label.position[0]).toBeCloseTo(
+        x * Math.cos(angle) - z * Math.sin(angle),
+        4,
+      )
+      expect(label.position[2]).toBeCloseTo(
+        x * Math.sin(angle) + z * Math.cos(angle),
+        4,
+      )
+    }
+  })
 
   it('reports every catalogue entry without equating undrawn pieces with coverage', () => {
     const coverage = getFlatTileCatalogueCoverage()
