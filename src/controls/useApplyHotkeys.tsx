@@ -7,7 +7,7 @@ import {
   getPieceIDForPenMode,
   isObstacleVariantFamily,
 } from '../data/flatPieceSizes'
-import { getContentBounds } from '../data/contentBounds'
+import { getInfiniteMapContentBounds } from '../data/infiniteMap'
 import { useConvertTerrainAvailability } from './ConvertTerrainQuickSelect'
 import { PEN_MODE_ACTION_TARGETS } from '../data/hotkeys'
 import { getLaurAddonAllowedRotations } from '../data/laurAddonPlacement'
@@ -287,7 +287,7 @@ export const useApplyHotkeys = ({
         width,
         length,
         state.cameraMode === 'birdsEye',
-        getContentBounds(state.boardPieces, state.hexMap.objectiveMarkers),
+        getInfiniteMapContentBounds(state.hexMap, state.boardPieces),
       )
     }
   }

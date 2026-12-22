@@ -73,7 +73,7 @@ const zoomAndGetBounds = (
 }
 
 describe('zoomToMap', () => {
-  it('pads compact content bounds before fitting the camera', () => {
+  it('frames padded content on an infinite map', () => {
     const group = new Group()
     const controls = {
       fitToBox: vi.fn(),
@@ -105,7 +105,7 @@ describe('zoomToMap', () => {
     expect(fittedBox.max).toEqual(expected.max)
   })
 
-  it('fits the rendered map group when the content is empty', () => {
+  it('fits the rendered map group on a map with a fixed size', () => {
     const group = new Group()
     const controls = {
       fitToBox: vi.fn(),
@@ -119,7 +119,6 @@ describe('zoomToMap', () => {
       6,
       6,
       false,
-      getContentBounds([]),
     )
 
     expect(controls.fitToBox).toHaveBeenCalledWith(group, true)

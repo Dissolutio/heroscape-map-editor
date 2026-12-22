@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { getContentBounds, getContentWorldBounds } from '../data/contentBounds'
+import { getInfiniteMapContentBounds } from '../data/infiniteMap'
 import {
   getPieceFootprintCells,
   hexesTouchingCell,
@@ -243,6 +244,19 @@ describe('content bounds', () => {
         expect(box.containsPoint(new Vector3(x, y, z))).toBe(true)
       }
     }
+  })
+
+  it('frames by content only on infinite maps; fixed sizes keep their own', () => {
+    const pieces = [piece(Pieces.grass1, 20, 0)]
+    for (const shape of ['rectangle', 'hexagon']) {
+      expect(getInfiniteMapContentBounds({ shape }, pieces)).toBeUndefined()
+    }
+    expect(getInfiniteMapContentBounds({ shape: 'infinite' }, pieces)).toEqual(
+      getContentBounds(pieces),
+    )
+    expect(getInfiniteMapContentBounds({ shape: 'infinite' }, [])).toEqual({
+      empty: true,
+    })
   })
 
   it('includes rim edges and distant Laur ends, not only their anchors', () => {

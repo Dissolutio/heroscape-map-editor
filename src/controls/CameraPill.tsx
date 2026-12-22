@@ -12,7 +12,7 @@ import {
 } from 'react-icons/md'
 import type { Group } from 'three'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
-import { getContentBounds } from '../data/contentBounds'
+import { getInfiniteMapContentBounds } from '../data/infiniteMap'
 import useBoundStore from '../store/store'
 import { zoomToMap } from '../utils/camera-utils'
 import { getBoardHexesRectangularMapDimensions } from '../utils/map-utils'
@@ -56,7 +56,7 @@ export function CameraPill({
       width,
       length,
       isBirdsEye,
-      getContentBounds(state.boardPieces, state.hexMap.objectiveMarkers),
+      getInfiniteMapContentBounds(state.hexMap, state.boardPieces),
     )
   }
   const clearHoldTimer = () => {

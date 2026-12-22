@@ -155,14 +155,29 @@ describe('directional shadow camera bounds', () => {
     },
   )
 
-  it('uses content bounds without the unused table perimeter', () => {
-    const piece = boardPiece(20, -8)
-    const content = getContentBounds([piece])
+  it('covers the content and where its shadows land, not the table size', () => {
+    const content = getContentBounds([boardPiece(20, -8)])
     if (content.empty) throw new Error('Expected piece content bounds')
-    const bounds = getShadowCameraBoundsFromContent(content)
-    expect(bounds.center[0]).toBeCloseTo(content.world.center.x)
-    expect(bounds.center[1]).toBeCloseTo(content.world.center.y)
-    expect(bounds.center[2]).toBeCloseTo(content.world.center.z)
+    const { min, max } = content.world
+    const [dx, dy, dz] = LIGHTING_PRESETS.morningEast.keyDirection
+    const bounds = getShadowCameraBoundsFromContent(content, [dx, dy, dz])
+    const reach = max.y / dy
+    for (const point of [
+      [min.x, min.y, min.z],
+      [max.x, max.y, max.z],
+      [min.x - dx * reach, 0, min.z - dz * reach],
+      [max.x - dx * reach, 0, max.z - dz * reach],
+    ]) {
+      const along = (axis: readonly number[]) =>
+        point.reduce(
+          (sum, value, i) => sum + (value - bounds.lightPosition[i]) * axis[i],
+          0,
+        )
+      const depth = -along(bounds.towardLight)
+      expect(depth).toBeGreaterThanOrEqual(bounds.near)
+      expect(depth).toBeLessThanOrEqual(bounds.far)
+    }
+    expect(bounds.right - bounds.left).toBeLessThan(12)
   })
 
   it('has a finite shadow frustum for an empty map', () => {

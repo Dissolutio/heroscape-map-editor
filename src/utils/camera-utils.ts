@@ -71,12 +71,12 @@ export const zoomToMap = (
       )
       cameraControlsRef.current?.rotateTo?.(0, 0, true)
     }
-    const fitBox =
-      contentBounds && !contentBounds.empty
-        ? getContentBoundsBox(contentBounds).expandByScalar(
-            HEXGRID_HEX_RADIUS * 6,
-          )
-        : mapGroupRef.current
+    // Infinite maps have no table edge to frame, so leave room to build.
+    const fitBox = contentBounds
+      ? getContentBoundsBox(contentBounds).expandByScalar(
+          HEXGRID_HEX_RADIUS * 6,
+        )
+      : mapGroupRef.current
     fitCameraToBox(cameraControlsRef.current, fitBox, isBirdsEye)
   }
 }

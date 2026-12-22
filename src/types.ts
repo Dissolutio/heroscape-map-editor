@@ -16,7 +16,7 @@ export type HexMap = {
   author: string
   version?: number
   // sets: string
-  shape: string // 'hexagon' | 'rectangle'
+  shape: string // 'hexagon' | 'rectangle' | 'infinite'
   length: number // for hexagon shaped maps width=length=size
   width: number // for hexagon shaped maps width=length=size
   originQ?: number
