@@ -90,11 +90,20 @@ let touchContextMenuHandler:
   | null = null
 let pendingLongPress: {
   pointerId: number
+  uid: string
   x: number
   y: number
   timeout: number
 } | null = null
 let longPressPointerId: number | null = null
+let longPressMenu: {
+  uid: string
+  x: number
+  y: number
+  openOnRelease: boolean
+  previousHoveredPieceID: string
+} | null = null
+let clickSuppressionTimeout: number | null = null
 const touchRaycaster = new Raycaster()
 const touchPointerNdc = new Vector2()
 const touchPlane = new Plane()
@@ -116,29 +125,70 @@ function clearPendingLongPress() {
   pendingLongPress = null
 }
 
+function clearLongPressHighlight() {
+  if (!longPressMenu) return
+  const { hoveredPieceID, toggleHoveredPieceID } = useBoundStore.getState()
+  if (hoveredPieceID === longPressMenu.uid) {
+    toggleHoveredPieceID(longPressMenu.previousHoveredPieceID)
+  }
+}
+
+function cancelLongPressMenu() {
+  if (!longPressMenu?.openOnRelease) return
+  longPressMenu.openOnRelease = false
+  clearLongPressHighlight()
+}
+
+function cancelLongPressForPointer(pointerId: number) {
+  if (pendingLongPress?.pointerId === pointerId) {
+    clearPendingLongPress()
+    stopLongPressTracking()
+  }
+  if (longPressPointerId === pointerId) cancelLongPressMenu()
+}
+
 function onLongPressPointerMove(event: PointerEvent) {
   const pending = pendingLongPress
-  if (!pending || event.pointerId !== pending.pointerId) return
   if (
+    pending?.pointerId === event.pointerId &&
     Math.hypot(event.clientX - pending.x, event.clientY - pending.y) >
-    CLICK_DRAG_TOLERANCE_PX
+      CLICK_DRAG_TOLERANCE_PX
   ) {
     clearPendingLongPress()
     stopLongPressTracking()
+    return
+  }
+  if (longPressPointerId !== event.pointerId || !longPressMenu) return
+  if (
+    Math.hypot(
+      event.clientX - longPressMenu.x,
+      event.clientY - longPressMenu.y,
+    ) > CLICK_DRAG_TOLERANCE_PX
+  ) {
+    cancelLongPressMenu()
   }
 }
 
 function onLongPressPointerUp(event: PointerEvent) {
   if (longPressPointerId === event.pointerId) {
+    const menu = longPressMenu
     event.preventDefault()
     event.stopImmediatePropagation()
     longPressPointerId = null
+    clearLongPressHighlight()
+    longPressMenu = null
     stopLongPressTracking()
     if (activePointerId === event.pointerId) {
       dispatch({ type: 'release' })
       end()
     }
     swallowNextClick()
+    if (menu?.openOnRelease) {
+      window.setTimeout(
+        () => touchContextMenuHandler?.(menu.uid, { x: menu.x, y: menu.y }),
+        0,
+      )
+    }
   }
   if (pendingLongPress?.pointerId === event.pointerId) {
     clearPendingLongPress()
@@ -149,6 +199,8 @@ function onLongPressPointerUp(event: PointerEvent) {
 function onLongPressPointerCancel(event: PointerEvent) {
   if (longPressPointerId === event.pointerId) {
     longPressPointerId = null
+    clearLongPressHighlight()
+    longPressMenu = null
     stopLongPressTracking()
     return
   }
@@ -163,16 +215,21 @@ function onLongPressPointerDown(event: PointerEvent) {
     clearPendingLongPress()
     stopLongPressTracking()
   }
+  if (longPressPointerId !== null && event.pointerId !== longPressPointerId) {
+    cancelLongPressMenu()
+  }
 }
 
 function onLongPressBlur() {
   clearPendingLongPress()
   longPressPointerId = null
+  clearLongPressHighlight()
+  longPressMenu = null
   stopLongPressTracking()
 }
 
 function startLongPress(event: PointerEvent, uid: string | undefined) {
-  if (event.pointerType !== 'touch' || !uid) return
+  if (event.pointerType !== 'touch' || !event.isPrimary || !uid) return
   clearPendingLongPress()
   longPressPointerId = null
   const { pointerId, clientX: x, clientY: y } = event
@@ -181,12 +238,21 @@ function startLongPress(event: PointerEvent, uid: string | undefined) {
     if (!pending || pending.pointerId !== pointerId) return
     pendingLongPress = null
     longPressPointerId = pointerId
+    const { hoveredPieceID, toggleHoveredPieceID } = useBoundStore.getState()
+    longPressMenu = {
+      uid,
+      x,
+      y,
+      openOnRelease: true,
+      previousHoveredPieceID: hoveredPieceID,
+    }
+    toggleHoveredPieceID(uid)
+    if (typeof navigator.vibrate === 'function') navigator.vibrate(35)
     if (activePointerId === pointerId && state.phase !== 'idle') {
       cancel('longpress')
     }
-    touchContextMenuHandler?.(uid, { x, y })
   }, 500)
-  pendingLongPress = { pointerId, x, y, timeout }
+  pendingLongPress = { pointerId, uid, x, y, timeout }
   window.addEventListener('pointermove', onLongPressPointerMove, true)
   window.addEventListener('pointerup', onLongPressPointerUp, true)
   window.addEventListener('pointercancel', onLongPressPointerCancel, true)
@@ -235,6 +301,8 @@ export const hasDragRotationPress = () => state.phase !== 'idle'
 export function cancelDragForModeChange() {
   clearPendingLongPress()
   longPressPointerId = null
+  clearLongPressHighlight()
+  longPressMenu = null
   stopLongPressTracking()
   cancel('modechange')
 }
@@ -374,11 +442,13 @@ function onWindowPointerCancel(event: PointerEvent) {
 
 function onCanvasPointerLeave(event: PointerEvent) {
   if (event.pointerId !== activePointerId) return
+  cancelLongPressForPointer(event.pointerId)
   cancel('canvasleave')
 }
 
 function onCanvasLostPointerCapture(event: PointerEvent) {
   if (event.pointerId !== activePointerId) return
+  cancelLongPressForPointer(event.pointerId)
   cancel('lostcapture')
 }
 
@@ -427,6 +497,7 @@ function onWindowKeyDownCapture(event: KeyboardEvent) {
 }
 
 function onWindowBlur() {
+  onLongPressBlur()
   cancel('blur')
 }
 
@@ -465,14 +536,20 @@ function onWindowClickCapture(event: MouseEvent) {
 }
 
 function swallowNextClick() {
+  stopSwallowingClicks()
   window.addEventListener('click', onWindowClickCapture, true)
   // a release outside the page sends no click: the next press clears it
   window.addEventListener('pointerdown', stopSwallowingClicks, true)
+  clickSuppressionTimeout = window.setTimeout(stopSwallowingClicks, 400)
 }
 
 function stopSwallowingClicks() {
   window.removeEventListener('click', onWindowClickCapture, true)
   window.removeEventListener('pointerdown', stopSwallowingClicks, true)
+  if (clickSuppressionTimeout !== null) {
+    window.clearTimeout(clickSuppressionTimeout)
+    clickSuppressionTimeout = null
+  }
 }
 
 function listen() {
@@ -917,6 +994,8 @@ function end() {
   dragged = null
   clearPendingLongPress()
   longPressPointerId = null
+  clearLongPressHighlight()
+  longPressMenu = null
   stopLongPressTracking()
   activePointerId = null
   activePointerType = ''

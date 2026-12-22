@@ -62,8 +62,9 @@ not included in this pixel sweep.
 
 `birds-eye-camera.spec.ts`, `birds-eye-projection.spec.ts`, and
 `birds-eye-touch.spec.ts` cover the opt-in camera, Free restoration,
-shadow maps, fit/lock, placement, phone pan/pinch gestures and long-press
-selection actions.
+shadow maps, fit/lock, placement, phone tap/pan/pinch gestures, selected-piece
+drag cancellation, and long-press actions including cancellation and opening
+the menu only after release.
 `birds-eye-editing.spec.ts` covers exact-level placement, selected-piece
 level commands, fixed-level drag with unchanged store state until release,
 undo/redo, Bird's-eye rotation without a pivot hex and Free smart placement.
