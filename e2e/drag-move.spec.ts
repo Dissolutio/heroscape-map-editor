@@ -563,7 +563,9 @@ test('g. a drop that would hang off the map is refused with the message', async 
     })
   await page.mouse.up()
   await expect(
-    page.getByText('That piece would hang off the edge of the map.'),
+    page
+      .getByRole('alert')
+      .filter({ hasText: 'That piece would hang off the edge of the map.' }),
   ).toBeVisible()
   expect((await piece(page, g2))?.pieceCoords).toEqual({ q: 2, r: 2, s: -4 })
   expect((await snapshot(page))?.drag).toBeNull()

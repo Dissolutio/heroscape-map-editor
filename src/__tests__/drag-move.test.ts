@@ -1119,6 +1119,35 @@ describe('drag target and drop decision', () => {
     expect(decideDrop('ADDON', target).type).toBe('move')
   })
 
+  it('an attached-piece drag carries the placed support reason', () => {
+    const board = groupBoard([
+      { uid: 'LADDER', inventoryID: Pieces.ladder, q: 1, r: 3 },
+    ])
+    const ladder = board.boardPieces[0]
+    const destination = { q: 4, r: 3, s: -7 }
+    const targetHex = hexAt(board, destination, 0)
+    if (!targetHex) throw new Error('empty destination is missing')
+    const target = evaluateDragTarget(
+      board,
+      piecesSoFar[Pieces.ladder],
+      ladder,
+      targetHex,
+      noOffset,
+      [ladder],
+      worldPointAt(destination),
+    )
+    const preview = getDragPreview(ladder, target)
+
+    expect(target.members[0]).toMatchObject({
+      unsupported: true,
+      unsupportedReason: 'No land beside the ladder to hold it',
+    })
+    expect(preview.members?.[0]).toMatchObject({
+      unsupported: true,
+      unsupportedReason: 'No land beside the ladder to hold it',
+    })
+  })
+
   it('an add-on lands on land unsupported without a conflict', () => {
     const board = groupBoard([
       { uid: 'ADDON', inventoryID: 'lws', q: 1, r: 3 },

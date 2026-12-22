@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { piecesSoFar } from '../data/pieces'
+import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
+import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
+import { getUnsupportedReasonText } from '../data/supportReasonText'
 import { evaluatePlacement, evaluatePlacementPlan } from '../data/placement'
-import { getPlacementPreviewState } from '../data/placementPreview'
-import type { PlacementStatus } from '../data/placement'
+import {
+  getMostImportantPlacementPreviewProblem,
+  getPlacementPreviewProblem,
+  getPlacementPreviewState,
+} from '../data/placementPreview'
+import type { PlacementPolicy, PlacementStatus } from '../data/placement'
 import type { BoardHex, CubeCoordinate } from '../types'
 import { Pieces } from '../types'
 import { getPlacementPreviewStyle } from '../world/placementPreviewStyle'
@@ -18,6 +25,20 @@ import { makeRectangleScenario } from '../utils/map-gen'
 
 const table = withGrassFloor(makeTable(9))
 const center = table.center
+const attachedSupportTable = (() => {
+  let board: Board = withGrassFloor(makeTable(9))
+  for (const base of [...board.boardPieces]) {
+    if (base.inventoryID !== Pieces.grass1) continue
+    board = place({
+      board,
+      pieceID: Pieces.grass1,
+      at: base.pieceCoords,
+      altitude: 1,
+      permissive: true,
+    }).board
+  }
+  return board
+})()
 
 function requiredHex(
   board: Board,
@@ -34,6 +55,7 @@ function preview(
   pieceID: string,
   pointerHex?: BoardHex,
   rotation = 0,
+  policy?: PlacementPolicy,
 ) {
   const piece = piecesSoFar[pieceID]
   if (!piece) throw new Error(`missing piece ${pieceID}`)
@@ -42,10 +64,252 @@ function preview(
     pointerHex ?? requiredHex(board, center, 1),
     rotation,
     board,
+    undefined,
+    true,
+    policy,
   )
 }
 
 describe('placement preview state', () => {
+  it.each(
+    [
+      Pieces.ladder,
+      Pieces.ropeLadder,
+      Pieces.battlement,
+      Pieces.roadWall,
+    ].flatMap((pieceID) =>
+      Array.from({ length: 6 }, (_, rotation) => [pieceID, rotation] as const),
+    ),
+  )('%s rotation %s matches placed support and reason', (pieceID, rotation) => {
+    const empty = makeTable(9)
+    const pointerHex = requiredHex(empty, center, 0)
+    const unsupportedPreview = preview(empty, pieceID, pointerHex, rotation)
+    if ('blocked' in unsupportedPreview.resolution) {
+      throw new Error(`${pieceID} was unexpectedly blocked`)
+    }
+    const unsupportedPlaced = place({
+      board: cloneBoard(empty),
+      pieceID,
+      at: unsupportedPreview.resolution.coords,
+      altitude: unsupportedPreview.resolution.altitude,
+      rotation: unsupportedPreview.resolution.rotation,
+      uid: 'preview',
+      permissive: true,
+    }).board
+    const unsupportedUIDs = new Set(getUnsupportedPieceUIDs(unsupportedPlaced))
+    const unsupportedPiece = unsupportedPlaced.boardPieces.find(
+      ({ uid }) => uid === 'preview',
+    )
+    if (!unsupportedPiece) throw new Error('Missing placed preview piece')
+    expect(unsupportedPreview.unsupported).toBe(true)
+    expect(unsupportedPreview.unsupported).toBe(unsupportedUIDs.has('preview'))
+    expect(unsupportedPreview.unsupportedReason).toBe(
+      getUnsupportedReasonText(
+        unsupportedPlaced,
+        unsupportedPiece,
+        unsupportedUIDs,
+      ),
+    )
+
+    const supported = attachedSupportTable
+    const supportedPreview = preview(
+      supported,
+      pieceID,
+      requiredHex(supported, center, 1),
+      rotation,
+    )
+    if ('blocked' in supportedPreview.resolution) {
+      throw new Error(`${pieceID} was unexpectedly blocked`)
+    }
+    const supportedPlaced = place({
+      board: cloneBoard(supported),
+      pieceID,
+      at: supportedPreview.resolution.coords,
+      altitude: supportedPreview.resolution.altitude,
+      rotation: supportedPreview.resolution.rotation,
+      uid: 'preview',
+      permissive: true,
+    }).board
+    expect(supportedPreview.unsupported).toBe(false)
+    expect(supportedPreview.unsupported).toBe(
+      getUnsupportedPieceUIDs(supportedPlaced).includes('preview'),
+    )
+
+    const footprint = supportedPreview.evaluation.footprintHexes[0]
+    if (!footprint) throw new Error('Missing attached-piece footprint')
+    const conflictBoard = place({
+      board: cloneBoard(supported),
+      pieceID: 'tr10',
+      at: footprint,
+      altitude: footprint.altitude,
+      permissive: true,
+    }).board
+    const conflictedPreview = preview(
+      conflictBoard,
+      pieceID,
+      requiredHex(conflictBoard, center, 1),
+      rotation,
+    )
+    expect(conflictedPreview.evaluation.status).toBe('conflict')
+    if ('blocked' in conflictedPreview.resolution) {
+      throw new Error(`${pieceID} was unexpectedly blocked`)
+    }
+    const conflictedPlaced = place({
+      board: conflictBoard,
+      pieceID,
+      at: conflictedPreview.resolution.coords,
+      altitude: conflictedPreview.resolution.altitude,
+      rotation: conflictedPreview.resolution.rotation,
+      uid: 'preview',
+      permissive: true,
+    }).board
+    expect(computeConflictedPieceUIDs(conflictedPlaced.boardPieces)).toContain(
+      'preview',
+    )
+  })
+
+  it.each(
+    [Pieces.ladder, Pieces.battlement, Pieces.roadWall].flatMap((pieceID) =>
+      Array.from({ length: 6 }, (_, rotation) => [pieceID, rotation] as const),
+    ),
+  )(
+    '%s rotation %s matches placed support and reason at an exact level',
+    (pieceID, rotation) => {
+      const exactPolicy = { mode: 'exact' as const, displayedLevel: 2 }
+      const scenarios = [
+        {
+          board: makeTable(9),
+          supported: false,
+        },
+        {
+          board: attachedSupportTable,
+          supported: true,
+        },
+      ]
+
+      for (const { board, supported } of scenarios) {
+        const pointerHex = requiredHex(board, center, 0)
+        const exactPreview = preview(
+          board,
+          pieceID,
+          pointerHex,
+          rotation,
+          exactPolicy,
+        )
+        if ('blocked' in exactPreview.resolution) {
+          throw new Error(
+            `${pieceID} was unexpectedly blocked: ${exactPreview.resolution.blocked}`,
+          )
+        }
+        const placed = place({
+          board: cloneBoard(board),
+          pieceID,
+          at: exactPreview.resolution.coords,
+          altitude: exactPreview.resolution.altitude,
+          rotation: exactPreview.resolution.rotation,
+          uid: 'preview',
+          permissive: true,
+        }).board
+        const unsupportedUIDs = new Set(getUnsupportedPieceUIDs(placed))
+        const previewPiece = placed.boardPieces.find(
+          ({ uid }) => uid === 'preview',
+        )
+        if (!previewPiece) throw new Error('Missing placed preview piece')
+        expect(exactPreview.unsupported).toBe(!supported)
+        expect(exactPreview.unsupported).toBe(unsupportedUIDs.has('preview'))
+        expect(exactPreview.unsupportedReason).toBe(
+          exactPreview.unsupported
+            ? getUnsupportedReasonText(placed, previewPiece, unsupportedUIDs)
+            : undefined,
+        )
+      }
+    },
+  )
+
+  it('explains refusals and conflicts, but stays quiet for a clear preview', () => {
+    expect(getPlacementPreviewProblem('blocked', 'offMap', false)).toEqual({
+      kind: 'refused',
+      text: 'That piece would hang off the edge of the map.',
+    })
+    expect(
+      getPlacementPreviewProblem(
+        'conflict',
+        'Overlaps other pieces',
+        true,
+        'No land beside the ladder to hold it',
+      ),
+    ).toEqual({
+      kind: 'conflicted',
+      text: 'Conflicted: Overlaps other pieces',
+    })
+    expect(
+      getPlacementPreviewProblem(
+        'ok',
+        undefined,
+        true,
+        'No land beside the ladder to hold it',
+      ),
+    ).toEqual({
+      kind: 'unsupported',
+      text: 'Unsupported: No land beside the ladder to hold it',
+    })
+    expect(getPlacementPreviewProblem('ok', undefined, false)).toBeNull()
+    expect(
+      getPlacementPreviewProblem(
+        'blocked',
+        'landTileNotOnHex',
+        false,
+        undefined,
+        'exact',
+      ),
+    ).toEqual({
+      kind: 'refused',
+      text: 'This piece cannot be placed on that surface.',
+    })
+  })
+
+  it('chooses a refused or conflicted problem before unsupported group members', () => {
+    const unsupported = {
+      status: 'ok' as const,
+      reason: null,
+      unsupported: true,
+      unsupportedReason: 'Nothing under it',
+    }
+    const conflicted = {
+      status: 'conflict' as const,
+      reason: 'Overlaps other pieces',
+      unsupported: false,
+    }
+    const refused = {
+      status: 'blocked' as const,
+      reason: 'offMap',
+      unsupported: false,
+    }
+
+    expect(
+      getMostImportantPlacementPreviewProblem([unsupported, conflicted]),
+    ).toMatchObject({
+      diagnostic: conflicted,
+      problem: {
+        kind: 'conflicted',
+        text: 'Conflicted: Overlaps other pieces',
+      },
+    })
+    expect(
+      getMostImportantPlacementPreviewProblem([
+        unsupported,
+        conflicted,
+        refused,
+      ]),
+    ).toMatchObject({
+      diagnostic: refused,
+      problem: {
+        kind: 'refused',
+        text: 'That piece would hang off the edge of the map.',
+      },
+    })
+  })
+
   it('previews the Hive at its built-in-base altitude', () => {
     let fixture: Board = makeRectangleScenario({
       width: 6,

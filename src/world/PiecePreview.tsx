@@ -7,7 +7,10 @@ import {
 } from '../data/laurPillarStacking'
 import { piecesSoFar } from '../data/pieces'
 import { isPortAddonPieceID } from '../data/portPieces'
-import { getPlacementPreviewState } from '../data/placementPreview'
+import {
+  getPlacementPreviewProblem,
+  getPlacementPreviewState,
+} from '../data/placementPreview'
 import { isPieceSeatedOnFluid } from '../data/hexGrid/pieceCells'
 import { getPlacementPolicy, type ResolvedPlacement } from '../data/placement'
 import { getSeatedObstacleDefinition } from '../data/seatedObstacles'
@@ -39,6 +42,7 @@ import { LandPieceGhost } from './LandPieceGhost'
 import { getLandPieceGhostSupport } from './landPieceGhostSupport'
 import { LaurAddonPreview } from './LaurAddonPreview'
 import { PlacementFootprint } from './PlacementFootprint'
+import { PlacementPreviewReason } from './PlacementPreviewReason'
 import { BattlementPreview } from './models/Battlement'
 import BigTree415 from './models/BigTree415'
 import Cannon from './models/Cannon'
@@ -115,6 +119,10 @@ export default function PiecePreview() {
     () => (hoveredAddon ? getLaurAddonHitHex(hoveredAddon) : hoveredHex),
     [hoveredAddon, hoveredHex],
   )
+  const placementBoard = useMemo(
+    () => ({ boardHexes, boardPieces, setsUsed }),
+    [boardHexes, boardPieces, setsUsed],
+  )
   const previewState = useMemo(() => {
     if (
       !placementPointerHex ||
@@ -129,7 +137,7 @@ export default function PiecePreview() {
       piece,
       placementPointerHex,
       penModeRotation,
-      { boardHexes, boardPieces, setsUsed },
+      placementBoard,
       hoveredAddon ? undefined : hoveredWorldPoint,
       isOverlayPiecesFollowLand,
       getPlacementPolicy(cameraMode, viewingLevel),
@@ -149,7 +157,27 @@ export default function PiecePreview() {
     penMode,
     penModeRotation,
     piece,
+    placementBoard,
   ])
+  const previewProblem = useMemo(
+    () =>
+      previewState
+        ? getPlacementPreviewProblem(
+            previewState.evaluation.status,
+            previewState.evaluation.reason,
+            previewState.unsupported,
+            previewState.unsupportedReason,
+            cameraMode === 'birdsEye' ? 'exact' : 'smart',
+          )
+        : null,
+    [
+      cameraMode,
+      previewState?.evaluation.reason,
+      previewState?.evaluation.status,
+      previewState?.unsupported,
+      previewState?.unsupportedReason,
+    ],
+  )
 
   useEffect(() => {
     if (!isE2E) return
@@ -176,6 +204,8 @@ export default function PiecePreview() {
   if (!placementPointerHex || !piece || !previewState) return null
 
   const { evaluation, resolution } = previewState
+  const reasonAnchor =
+    hoveredWorldPoint ?? getBoardHex3DCoords(placementPointerHex)
   const hoveredSurfaceHex =
     placementPointerHex.obstacleHeight &&
     (placementPointerHex.pieceID.includes(PiecePrefixes.castleWall) ||
@@ -305,6 +335,14 @@ export default function PiecePreview() {
         footprintHexes={evaluation.footprintHexes}
         hoveredHex={hoveredSurfaceHex}
       />
+      {previewProblem && (
+        <PlacementPreviewReason
+          anchor={reasonAnchor}
+          fallbackHex={placementPointerHex}
+          footprintHexes={evaluation.footprintHexes}
+          problem={previewProblem}
+        />
+      )}
       {evaluation.status !== 'blocked' &&
         previewState.automaticBases?.map((automaticBase, index) => {
           const ghostSupport = automaticBaseGhostSupports?.[index]
