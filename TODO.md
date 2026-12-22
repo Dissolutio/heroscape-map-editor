@@ -33,7 +33,8 @@ Same text as the Project doc `claude/roadmap.md`.
 
 - 👤 Flat tiles look: try it on a phone; make it the default?
 - 👤 One switch: Bird's eye, Free or Print (owner is designing it)
-- Flat tiles: the 11 pieces still [partial](docs/flat-tiles-coverage.md)
+- Flat tiles: plain borders, color setting, last 11 partial pieces
+- Touch drags: pan at the screen edge, other controls paused
 
 ### Edges and nodes ([design](docs/edges-and-nodes-design.md))
 
@@ -44,7 +45,6 @@ Same text as the Project doc `claude/roadmap.md`.
 ### Code and tests
 
 - 👤 `hexColors.ts`: split into presets (Renegade, Virtualscape, custom)
-- Link previews: edge function shows the map name from share links
 - Lighting: measure frame time on a real phone before heavier lighting
 - Feedback: triage Sentry reports into issues (PM, when asked)
 
@@ -93,7 +93,7 @@ Bigger ideas, with detail in [docs/ideas.md](docs/ideas.md).
 - Map search fields worked out at save (sets, levels, start zones, lava)
 - Desktop app sign-in (browser login that hands back to the app)
 - Gallery: privacy policy, upload terms, report button, official map credits
-- Map thumbnails and link preview images ([ideas](docs/ideas.md))
+- Link previews with short links: map name and picture ([ideas](docs/ideas.md))
 - Saved templates, public or private, and a template gallery
 - Collections in the database; tournament view with TOTK kits
 - MCP map search for AI assistants (after the Gallery ships)
