@@ -122,6 +122,89 @@ for (const viewport of [
   })
 }
 
+test('Birds Eye Color Borders update Flat tiles without a reload', async ({
+  page,
+}) => {
+  await page.goto(FIXTURE_URL)
+  await waitForAppReady(page)
+  const uid = await findPieceUid(page, {
+    inventoryID: 'g1',
+    q: 0,
+    r: 2,
+  })
+  let settings = await openSettingsTab(page, '3D View')
+  await settings.getByRole('combobox', { name: 'Camera mode' }).click()
+  await page.getByRole('option', { name: "Bird's eye" }).click()
+  await settings.getByRole('combobox', { name: "Bird's eye look" }).click()
+  await page.getByRole('option', { name: 'Flat tiles' }).click()
+  await settings.getByRole('button', { name: 'Close settings' }).click()
+  await waitForAppReady(page)
+  await page.mouse.move(0, 0)
+
+  const canvas = page.locator('canvas').first()
+  const capturePiece = async () => {
+    const point = await page.evaluate(
+      (pieceUID) => window.__TEST__?.screenPosOfPiece(pieceUID) ?? null,
+      uid,
+    )
+    const bounds = await canvas.boundingBox()
+    if (!point || !bounds) throw new Error('Flat tile is not on screen')
+    const half = 42
+    const image = PNG.sync.read(
+      await page.screenshot({
+        clip: {
+          x: Math.round(bounds.x + point.x - half),
+          y: Math.round(bounds.y + point.y - half),
+          width: half * 2,
+          height: half * 2,
+        },
+      }),
+    )
+    return image
+  }
+  const changedPixels = (first: PNG, second: PNG) => {
+    let changed = 0
+    for (let offset = 0; offset < first.data.length; offset += 4) {
+      const difference =
+        Math.abs(first.data[offset] - second.data[offset]) +
+        Math.abs(first.data[offset + 1] - second.data[offset + 1]) +
+        Math.abs(first.data[offset + 2] - second.data[offset + 2])
+      if (difference > 24) changed += 1
+    }
+    return changed
+  }
+
+  const plainBorders = await capturePiece()
+  settings = await openSettingsTab(page, '3D View')
+  const colorBorders = settings.getByRole('checkbox', {
+    name: 'Show Birds Eye Color Borders',
+  })
+  await expect(colorBorders).not.toBeChecked()
+  await colorBorders.check()
+  await settings.getByRole('button', { name: 'Close settings' }).click()
+  await waitForAppReady(page)
+  await page.mouse.move(0, 0)
+  await expect
+    .poll(async () => changedPixels(plainBorders, await capturePiece()))
+    .toBeGreaterThan(20)
+  const coloredBorders = await capturePiece()
+
+  settings = await openSettingsTab(page, '3D View')
+  await settings
+    .getByRole('checkbox', { name: 'Show Birds Eye Color Borders' })
+    .uncheck()
+  await expect(
+    settings.getByRole('checkbox', { name: 'Show Birds Eye Color Borders' }),
+  ).not.toBeChecked()
+  await settings.getByRole('button', { name: 'Close settings' }).click()
+  await waitForAppReady(page)
+  await page.mouse.move(0, 0)
+  const restoredPlainBorders = await capturePiece()
+  expect(changedPixels(coloredBorders, restoredPlainBorders)).toBeGreaterThan(
+    20,
+  )
+})
+
 test('Flat tiles keep level visibility and prioritize the active level for picking', async ({
   page,
 }) => {

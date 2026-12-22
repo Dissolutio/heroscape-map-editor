@@ -9,6 +9,7 @@ import {
 import { getPieceGameHeight, piecesSoFar } from '../data/pieces'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import { getBoardPieceOriginHexes } from '../pdf-svg-shared/boardPieceOriginHexes'
+import { getExportBorderColor } from '../pdf-svg-shared/exportBorderColor'
 import {
   get1HexOutlineSvgPolygonPoints,
   get2HexOutlineSvgPolygonPoints,
@@ -97,6 +98,7 @@ import {
   SVG_BORDER_WIDTH,
   SVG_TREE_JUNGLE_OUTCROP_BORDER_WIDTH,
 } from '../utils/constants'
+import { isFluidTerrainHex } from '../utils/board-utils'
 import { getBoardHex3DCoords, hexUtilsHexToPixel } from '../utils/map-utils'
 import {
   svgColors,
@@ -608,7 +610,10 @@ const reverseGeometryWinding = (geometry: BufferGeometry) => {
 
 const signedArea = (points: Vector2[]) => ShapeUtils.area(points)
 
-const createHiveDecorations = (fillColor: string): FlatTileDecoration[] => {
+const createHiveDecorations = (
+  fillColor: string,
+  showColorBorders: boolean,
+): FlatTileDecoration[] => {
   const path = parseHiveBlobPath()
   const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
   const shiftX = -2 * ((Math.sqrt(3) / 2) * SVG_HEX_RADIUS) * scale
@@ -681,7 +686,7 @@ const createHiveDecorations = (fillColor: string): FlatTileDecoration[] => {
     ...polygonsToDecorations([svgPointsToWorld(footprint)], fillColor),
     ...polygonsToDecorations(
       [svgPointsToWorld(outline)],
-      borderColorFor(Pieces.hive, HexTerrain.hive),
+      borderColorFor(Pieces.hive, HexTerrain.hive, showColorBorders),
     ),
     ...blobFill,
     ...blobStroke,
@@ -815,6 +820,7 @@ const strokePolygonsToDecorations = (
 const artworkDecorationsForPiece = (
   inventoryID: string,
   fillColor: string,
+  showColorBorders: boolean,
 ): FlatTileDecoration[] => {
   const width = (SVG_BORDER_WIDTH / SVG_HEX_RADIUS) * HEXGRID_HEX_RADIUS
   const castleColor = svgColors.castleInterior
@@ -880,7 +886,11 @@ const artworkDecorationsForPiece = (
         : squarePoints
     return polygonsToDecorations(
       [svgPointListToWorld(points)],
-      borderColorFor(inventoryID, piecesSoFar[inventoryID].terrain),
+      borderColorFor(
+        inventoryID,
+        piecesSoFar[inventoryID].terrain,
+        showColorBorders,
+      ),
     )
   }
   if (
@@ -1024,11 +1034,16 @@ const artworkDecorationsForPiece = (
     return [
       ...polygonsToDecorations(
         [svgPointListToWorld(triangle)],
-        borderColorFor(inventoryID, piecesSoFar[inventoryID].terrain),
+        borderColorFor(
+          inventoryID,
+          piecesSoFar[inventoryID].terrain,
+          showColorBorders,
+        ),
       ),
     ]
   }
-  if (inventoryID === Pieces.hive) return createHiveDecorations(fillColor)
+  if (inventoryID === Pieces.hive)
+    return createHiveDecorations(fillColor, showColorBorders)
   if (inventoryID === Pieces.ruins2) {
     return strokePolygonsToDecorations(
       getRuins2SvgFilledPolygons(HEXGRID_HEX_RADIUS, HEXGRID_HEX_RADIUS / 5),
@@ -1521,8 +1536,23 @@ const fillColorFor = (inventoryID: string, terrain: string) => {
   )
 }
 
-const borderColorFor = (inventoryID: string, terrain: string) =>
-  getSvgHexBorderColor(svgColorHex(inventoryID, terrain))
+const borderColorFor = (
+  inventoryID: string,
+  terrain: string,
+  showColorBorders = true,
+) => {
+  const hex = svgColorHex(inventoryID, terrain)
+  const colorBorder = getSvgHexBorderColor(hex)
+  if (terrain === HexTerrain.toxicOutcrop) return colorBorder
+  return getExportBorderColor({
+    terrain,
+    isFluid: isFluidTerrainHex(terrain),
+    isSubLevel: false,
+    useTerrainBorderColor: showColorBorders,
+    colorBorder,
+    defaultBorderColor: svgColors.glacierText,
+  })
+}
 
 const piecesWithSvgHexFootprints = new Set([
   Pieces.castleBaseCorner,
@@ -1592,7 +1622,10 @@ const hasSvgHexFootprint = (
     piece.terrain === HexTerrain.glyphTreasure ||
     piece.terrain === HexTerrain.startZone)
 
-const makeRecipe = (inventoryID: string): FlatTileRecipe | undefined => {
+const makeRecipe = (
+  inventoryID: string,
+  showColorBorders: boolean,
+): FlatTileRecipe | undefined => {
   const piece = piecesSoFar[inventoryID]
   if (!piece) return undefined
   const fillColor = fillColorFor(inventoryID, piece.terrain)
@@ -1636,7 +1669,7 @@ const makeRecipe = (inventoryID: string): FlatTileRecipe | undefined => {
       ? geometryForPoints(source.outline.corners, true)
       : undefined
   const decorations = [
-    ...artworkDecorationsForPiece(inventoryID, fillColor),
+    ...artworkDecorationsForPiece(inventoryID, fillColor, showColorBorders),
     ...terrainDecorationsForPiece(inventoryID),
   ]
   const labels = artworkLabelsForPiece(inventoryID)
@@ -1650,7 +1683,7 @@ const makeRecipe = (inventoryID: string): FlatTileRecipe | undefined => {
     coverage,
     missing,
     fillColor,
-    borderColor: borderColorFor(inventoryID, piece.terrain),
+    borderColor: borderColorFor(inventoryID, piece.terrain, showColorBorders),
     fillGeometry,
     borderGeometry,
     decorations,
@@ -1663,15 +1696,19 @@ const makeRecipe = (inventoryID: string): FlatTileRecipe | undefined => {
 }
 
 /**
- * Geometry is cached by catalogue identity (including variants), never by
- * instance rotation or coordinates. Consumers share these immutable meshes.
+ * Recipes are cached by catalogue identity (including variants) and border
+ * style, never by instance rotation or coordinates.
  */
-export const getFlatTileRecipe = (inventoryID: string) => {
-  if (!geometryCache.has(inventoryID)) {
-    const recipe = makeRecipe(inventoryID)
-    if (recipe) geometryCache.set(inventoryID, recipe)
+export const getFlatTileRecipe = (
+  inventoryID: string,
+  showColorBorders = true,
+) => {
+  const cacheKey = `${inventoryID}\u0000${showColorBorders ? 'color' : 'plain'}`
+  if (!geometryCache.has(cacheKey)) {
+    const recipe = makeRecipe(inventoryID, showColorBorders)
+    if (recipe) geometryCache.set(cacheKey, recipe)
   }
-  return geometryCache.get(inventoryID)
+  return geometryCache.get(cacheKey)
 }
 
 export const getFlatTileArtworkLabels = (inventoryID: string, rotation = 0) =>

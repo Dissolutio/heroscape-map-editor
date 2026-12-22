@@ -30,6 +30,7 @@ export type SettingsValues = {
   graphicsTier: GraphicsTier
   cameraMode: CameraMode
   birdsEyeLook: BirdsEyeLook
+  isShowBirdsEyeColorBorders: boolean
   isOrthoCam: boolean
   isLightsAndShadowsRender: boolean
   isShowLightControls: boolean
@@ -80,6 +81,7 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   graphicsTier: 'low',
   cameraMode: 'free',
   birdsEyeLook: 'models',
+  isShowBirdsEyeColorBorders: false,
   isOrthoCam: true,
   isLightsAndShadowsRender: true,
   isShowLightControls: true,
@@ -195,6 +197,7 @@ const validSettingValue = (
       'isShowLightControls',
       'isTopOutlinedInterlockHexes',
       'isObjectiveMarkerNumbersFaceCamera',
+      'isShowBirdsEyeColorBorders',
       'includeVCContent',
       'useHighQualityForPicture',
       'isDisplayCapHeights',

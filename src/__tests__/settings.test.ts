@@ -146,6 +146,26 @@ describe('settings persistence', () => {
     expect(loadSettings().birdsEyeLook).toBe('models')
   })
 
+  it('defaults Bird’s eye color borders off and persists/resets the preference', () => {
+    expect(SETTINGS_DEFAULTS.isShowBirdsEyeColorBorders).toBe(false)
+    expect(serializeSettings(SETTINGS_DEFAULTS)).toBeNull()
+
+    const changed = {
+      ...SETTINGS_DEFAULTS,
+      isShowBirdsEyeColorBorders: true,
+    }
+    const serialized = serializeSettings(changed)
+    expect(serialized).toEqual({
+      v: 1,
+      values: { isShowBirdsEyeColorBorders: true },
+    })
+
+    storage.setItem(LS_KEYS.settings, JSON.stringify(serialized))
+    expect(loadSettings().isShowBirdsEyeColorBorders).toBe(true)
+    expect(resetSettings()).toBe(true)
+    expect(loadSettings().isShowBirdsEyeColorBorders).toBe(false)
+  })
+
   it('migrates older camera settings to Free and validates the saved mode', () => {
     storage.setItem(
       LS_KEYS.settings,

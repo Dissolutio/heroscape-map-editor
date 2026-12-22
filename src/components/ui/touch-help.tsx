@@ -87,7 +87,8 @@ export function TouchHelp({
   className,
 }: {
   label: string
-  text: string
+  /** Without text there is no button, but the child keeps its place. */
+  text?: string
   children: React.ReactElement
   className?: string
 }) {
@@ -99,14 +100,15 @@ export function TouchHelp({
   return (
     <div
       className={cn(
-        'grid w-full min-w-0 grid-cols-[minmax(0,1fr)_2.75rem] items-stretch',
+        'grid w-full min-w-0 items-stretch',
+        text ? 'grid-cols-[minmax(0,1fr)_2.75rem]' : 'grid-cols-1',
         className,
       )}
     >
       <div className="min-w-0 [&_[data-slot=control-label]]:w-full [&_[data-slot=control-label]]:min-w-0">
         {children}
       </div>
-      <TouchHelpButton id={id} label={label} text={text} />
+      {text && <TouchHelpButton id={id} label={label} text={text} />}
     </div>
   )
 }
