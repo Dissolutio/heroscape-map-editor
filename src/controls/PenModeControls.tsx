@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { TouchHelp } from '@/components/ui/touch-help'
 import { BsHexagonHalf } from 'react-icons/bs'
 import { FaMountainCity } from 'react-icons/fa6'
 import {
@@ -68,6 +69,7 @@ import {
 } from '../data/glyphs'
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkers'
 import { piecesSoFar } from '../data/pieces'
+import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import { isPieceOfferedForVC } from '../data/vcContent'
 import useBoundStore from '../store/store'
 import {
@@ -204,6 +206,8 @@ const StartZoneIcon = ({
 
 export default function PenModeControls() {
   const penMode = useBoundStore((state) => state.penMode)
+  const showHotkeyHints = useHotkeyHintVisibility()
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const lastPenMode = useBoundStore((state) => state.lastPenMode)
   const lastPenSize = useBoundStore((state) => state.lastPenSize)
   const setsUsed = useBoundStore((state) => state.hexMap.setsUsed)
@@ -234,6 +238,24 @@ export default function PenModeControls() {
     const hotkey = hotkeyLookup[action]
     return hotkey ? <HotkeyText text={hotkey} /> : null
   }
+  const currentGlyph = penMode.startsWith(PiecePrefixes.glyph)
+    ? allGlyphs.find(
+        (glyph) => glyph.id === penMode.slice(PiecePrefixes.glyph.length),
+      )
+    : undefined
+  const penModeTrigger = (
+    <SelectTrigger
+      ref={triggerRef}
+      id="pen-terrain-select"
+      aria-labelledby="pen-terrain-select-label"
+      className="rounded-b-none border-0 border-muted-foreground border-b bg-white/[0.09] hover:bg-white/[0.13]"
+    >
+      <SelectValue>{(value: string) => penModeLabel(value ?? '')}</SelectValue>
+    </SelectTrigger>
+  )
+  const pickTooltip = showHotkeyHints
+    ? 'Click a piece to make it the pen mode (middle-click does this in any pen mode)'
+    : 'Tap a piece to make it the pen mode'
   const getGlyphColor = (g: HexoscapeGlyph) => {
     return g.type === 'power'
       ? hexTerrainColor.glyphPower
@@ -351,7 +373,6 @@ export default function PenModeControls() {
     return isPieceAvailable(value)
   }
   const { hotkeyLookup } = useHotkeyConfig()
-  const triggerRef = useRef<HTMLButtonElement>(null)
   const closedByChoiceRef = useRef(false)
   // After a choice, keep focus off the trigger: a closed Select reads letters
   // as type-to-search and arrows as "open", so it would act on the app's
@@ -381,16 +402,16 @@ export default function PenModeControls() {
           >
             Pen Mode
           </span>
-          <SelectTrigger
-            ref={triggerRef}
-            id="pen-terrain-select"
-            aria-labelledby="pen-terrain-select-label"
-            className="rounded-b-none border-0 border-muted-foreground border-b bg-white/[0.09] hover:bg-white/[0.13]"
+          {/* Always wrapped, so choosing a glyph doesn't rebuild the trigger */}
+          <TouchHelp
+            label={currentGlyph ? `Glyph of ${currentGlyph.name}` : 'Pen Mode'}
+            text={
+              currentGlyph &&
+              `Glyph of ${currentGlyph.name}: ${currentGlyph.description}`
+            }
           >
-            <SelectValue>
-              {(value: string) => penModeLabel(value ?? '')}
-            </SelectValue>
-          </SelectTrigger>
+            {penModeTrigger}
+          </TouchHelp>
           <SelectContent
             alignItemWithTrigger={false}
             finalFocus={getFinalFocus}
@@ -403,10 +424,7 @@ export default function PenModeControls() {
               <HotkeyText text={hotkeyLookup.togglePenModeSelect} />
             </MenuItem>
 
-            <MenuItem
-              value={PICK_PEN_MODE}
-              title="Click a piece to make it the pen mode (middle-click does this in any pen mode)"
-            >
+            <MenuItem value={PICK_PEN_MODE} title={pickTooltip}>
               <ListItemIcon>
                 <TbColorPicker />
               </ListItemIcon>
@@ -427,7 +445,13 @@ export default function PenModeControls() {
               <ListItemIcon>
                 <TbHexagonNumber1Filled />
               </ListItemIcon>
-              <span title="M selects black markers; Shift+M selects white markers.">
+              <span
+                title={
+                  showHotkeyHints
+                    ? 'M selects black markers; Shift+M selects white markers.'
+                    : undefined
+                }
+              >
                 Objective Marker
               </span>
               <HotkeyText text="m / shift+m" />

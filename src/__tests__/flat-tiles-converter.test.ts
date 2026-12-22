@@ -11,6 +11,9 @@ import {
   HEXGRID_SPACING,
   SVG_HEX_RADIUS,
 } from '../utils/constants'
+import { getExportBorderColor } from '../pdf-svg-shared/exportBorderColor'
+import { getSvgHexBorderColor } from '../svg-map/getSvgHexColors'
+import { isFluidTerrainHex } from '../utils/board-utils'
 import { svgColors } from '../world/maphex/hexColors'
 import {
   FLAT_LABEL_SIZES,
@@ -247,6 +250,95 @@ describe('flat-tile converter', () => {
     expect(second).toBe(first)
     expect(second?.fillGeometry).toBe(first?.fillGeometry)
     expect(first?.fillColor).toBe(svgColors.grass)
+  })
+
+  it.each([
+    Pieces.grass1,
+    Pieces.asphalt1,
+    Pieces.toxic1,
+    Pieces.water1,
+    Pieces.tree415,
+  ])('uses the shared export border policy for %s', (inventoryID) => {
+    const piece = piecesSoFar[inventoryID]
+    const hex = {
+      inventoryID,
+      terrain: piece.terrain,
+      altitude: 0,
+      rotation: 0,
+      boardHexID: '',
+      boardPieceID: '',
+      pieceCoords: { q: 0, r: 0, s: 0 },
+    }
+    const colorBorder = getSvgHexBorderColor(hex)
+    const expected = (showColorBorders: boolean) =>
+      getExportBorderColor({
+        terrain: piece.terrain,
+        isFluid: isFluidTerrainHex(piece.terrain),
+        isSubLevel: false,
+        useTerrainBorderColor: showColorBorders,
+        colorBorder,
+        defaultBorderColor: svgColors.glacierText,
+      })
+
+    expect(getFlatTileRecipe(inventoryID, false)?.borderColor).toBe(
+      expected(false),
+    )
+    expect(getFlatTileRecipe(inventoryID, true)?.borderColor).toBe(
+      expected(true),
+    )
+  })
+
+  it('keeps the PDF toxic-outcrop border when color borders are off', () => {
+    const inventoryID = Pieces.toxicOutcrop1
+    const piece = piecesSoFar[inventoryID]
+    const hex = {
+      inventoryID,
+      terrain: piece.terrain,
+      altitude: 0,
+      rotation: 0,
+      boardHexID: '',
+      boardPieceID: '',
+      pieceCoords: { q: 0, r: 0, s: 0 },
+    }
+
+    expect(getFlatTileRecipe(inventoryID, false)?.borderColor).toBe(
+      getSvgHexBorderColor(hex),
+    )
+  })
+
+  it('applies the border style to artwork decorations as well as footprints', () => {
+    const inventoryID = Pieces.palm14
+    const piece = piecesSoFar[inventoryID]
+    const hex = {
+      inventoryID,
+      terrain: piece.terrain,
+      altitude: 0,
+      rotation: 0,
+      boardHexID: '',
+      boardPieceID: '',
+      pieceCoords: { q: 0, r: 0, s: 0 },
+    }
+
+    expect(
+      getFlatTileRecipe(inventoryID, false)?.decorations.map(
+        ({ color }) => color,
+      ),
+    ).toContain(svgColors.glacierText)
+    expect(
+      getFlatTileRecipe(inventoryID, true)?.decorations.map(
+        ({ color }) => color,
+      ),
+    ).toContain(getSvgHexBorderColor(hex))
+  })
+
+  it('keeps color and plain recipes in separate cache entries', () => {
+    const colored = getFlatTileRecipe(Pieces.grass1, true)
+    const plain = getFlatTileRecipe(Pieces.grass1, false)
+
+    expect(plain).not.toBe(colored)
+    expect(plain?.borderGeometry).not.toBe(colored?.borderGeometry)
+    expect(plain?.borderColor).toBe(svgColors.glacierText)
+    expect(colored?.borderColor).toBe(svgColors.outline1)
   })
 
   it.each([

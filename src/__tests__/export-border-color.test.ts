@@ -43,6 +43,8 @@ import { svgColors, svgSubLevelColors } from '../world/maphex/hexColors'
 
 const originalColorBorder = '#abcdef'
 const initialColorOutlines = useBoundStore.getState().isPdfColorBorders
+const initialBirdsEyeColorBorders =
+  useBoundStore.getState().isShowBirdsEyeColorBorders
 
 const pdfColorOperator = (color: string) =>
   color
@@ -52,7 +54,10 @@ const pdfColorOperator = (color: string) =>
     .join(' ') ?? ''
 
 afterEach(() => {
-  useBoundStore.setState({ isPdfColorBorders: initialColorOutlines })
+  useBoundStore.setState({
+    isPdfColorBorders: initialColorOutlines,
+    isShowBirdsEyeColorBorders: initialBirdsEyeColorBorders,
+  })
 })
 
 describe('SVG/PDF export border color decision', () => {
@@ -134,8 +139,14 @@ describe('SVG/PDF export border color decision', () => {
       ComponentType<{ hex: BoardHex; isSubLevel?: boolean }>,
       boolean,
     ][]
-    const renderSvgMap = (isPdfColorBorders: boolean) => {
-      useBoundStore.setState({ isPdfColorBorders })
+    const renderSvgMap = (
+      isPdfColorBorders: boolean,
+      isShowBirdsEyeColorBorders = false,
+    ) => {
+      useBoundStore.setState({
+        isPdfColorBorders,
+        isShowBirdsEyeColorBorders,
+      })
       return renderToStaticMarkup(
         createElement(
           'svg',
@@ -168,8 +179,10 @@ describe('SVG/PDF export border color decision', () => {
 
     const markupWithColorSettingOn = renderSvgMap(true)
     const markupWithColorSettingOff = renderSvgMap(false)
+    const markupWithBirdsEyeColorBordersOn = renderSvgMap(false, true)
 
     expect(markupWithColorSettingOff).toBe(markupWithColorSettingOn)
+    expect(markupWithBirdsEyeColorBordersOn).toBe(markupWithColorSettingOff)
     expect(markupWithColorSettingOff).toContain(`fill="${svgColors.outline1}"`)
     expect(markupWithColorSettingOff).toContain(`fill="${svgColors.outline2}"`)
     expect(markupWithColorSettingOff).toContain(`fill="${svgColors.outline3}"`)
@@ -192,8 +205,12 @@ describe('SVG/PDF export border color decision', () => {
       [Pieces.asphalt24, PdfMultiHex24, svgColors.outline24, false],
       [Pieces.asphalt1, PdfMultiHex1, svgSubLevelColors.outline1, true],
     ] as const
-    const renderPdf = async (useTerrainBorderColor: boolean) =>
-      renderToBuffer(
+    const renderPdf = async (
+      useTerrainBorderColor: boolean,
+      isShowBirdsEyeColorBorders = false,
+    ) => {
+      useBoundStore.setState({ isShowBirdsEyeColorBorders })
+      return renderToBuffer(
         createElement(
           Document,
           null,
@@ -230,10 +247,10 @@ describe('SVG/PDF export border color decision', () => {
           ),
         ),
       )
-    const [coloredPdf, grayscalePdf] = await Promise.all([
-      renderPdf(true),
-      renderPdf(false),
-    ])
+    }
+    const coloredPdf = await renderPdf(true)
+    const grayscalePdf = await renderPdf(false)
+    const birdEyeColorBordersPdf = await renderPdf(false, true)
     const getPdfContent = (pdf: Buffer) =>
       [
         ...pdf
@@ -253,6 +270,7 @@ describe('SVG/PDF export border color decision', () => {
 
     const coloredContent = getPdfContent(coloredPdf)
     const grayscaleContent = getPdfContent(grayscalePdf)
+    const birdEyeColorBordersContent = getPdfContent(birdEyeColorBordersPdf)
     const coloredStrokes = pdfShapes.map(
       ([, , borderColor]) => `${pdfColorOperator(borderColor)} SCN`,
     )
@@ -269,6 +287,7 @@ describe('SVG/PDF export border color decision', () => {
     expect(grayscaleContent).toContain(
       `${pdfColorOperator(ASPHALT_SUBLEVEL_BORDER_COLOR)} SCN`,
     )
+    expect(birdEyeColorBordersContent).toBe(grayscaleContent)
     expect(normalizedGrayscaleContent).toBe(coloredContent)
   })
 
