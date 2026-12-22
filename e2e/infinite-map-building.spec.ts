@@ -12,6 +12,7 @@ import {
   waitForAppReady,
 } from './fixtures'
 import { openDrawer } from './drawer'
+import { openSettingsTab } from './settings'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 
 const INFINITE_MAP = {
@@ -86,6 +87,36 @@ async function waitForStillCanvas(
       }),
     hex,
   )
+}
+
+async function waitForStillCamera(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<ReturnType<NonNullable<Window['__TEST__']>['cameraPose']>>(
+        (resolve) => {
+          let previous = ''
+          let stillFrames = 0
+          const check = () => {
+            const pose = window.__TEST__?.cameraPose() ?? null
+            const current = JSON.stringify(pose)
+            stillFrames = current === previous ? stillFrames + 1 : 0
+            previous = current
+            if (stillFrames >= 10) resolve(pose)
+            else requestAnimationFrame(check)
+          }
+          requestAnimationFrame(check)
+        },
+      ),
+  )
+}
+
+async function setCameraMode(page: Page, mode: "Bird's eye" | 'Free camera') {
+  const settings = await openSettingsTab(page, '3D View')
+  const cameraMode = settings.getByRole('combobox', { name: 'Camera mode' })
+  await cameraMode.click()
+  await page.getByRole('option', { name: mode }).click()
+  await settings.getByRole('button', { name: 'Close settings' }).click()
+  await waitForAppReady(page)
 }
 
 async function dispatchTouchTap(
@@ -441,6 +472,254 @@ test('touch builds, pans from empty infinite table, and undoes', async ({
     expect(
       await page.evaluate(() => window.__TEST__?.cameraPose()),
     ).not.toEqual(pose)
+  } finally {
+    await context.close()
+  }
+})
+
+for (const mode of ["Bird's eye", 'Free camera'] as const) {
+  test(`${mode}: a held touch drag edge-pans and drops at its footprint`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      baseURL: 'http://localhost:5173',
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 390, height: 844 },
+    })
+    const page = await context.newPage()
+    try {
+      await page.goto(URL)
+      await waitForAppReady(page)
+      await setCameraMode(page, mode)
+      const center = cubeToPixel({ q: 20, r: 10, s: -30 })
+      await page.evaluate(
+        ({ x, z, isBirdsEye }) =>
+          window.__TEST__?.setCamera(
+            isBirdsEye ? [x, 40, z + 25] : [x + 15, 20, z + 20],
+            [x, 0, z],
+          ),
+        { x: center.x, z: center.y, isBirdsEye: mode === "Bird's eye" },
+      )
+      await waitForStillCanvas(page, DRAG_TARGET)
+      const rockUID = await findPieceUid(page, {
+        inventoryID: 'r1',
+        q: 18,
+        r: 9,
+      })
+      await clickPiece(page, rockUID)
+      await waitForStillCanvas(page, DRAG_TARGET)
+
+      const origin = await page.evaluate(
+        (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+        rockUID,
+      )
+      const canvas = await page.locator('canvas').first().boundingBox()
+      const viewport = page.viewportSize()
+      const rotateButton = page.getByRole('button', { name: 'Rotate piece' })
+      const rotateBounds = await rotateButton.boundingBox()
+      if (!origin || !canvas || !viewport || !rotateBounds) {
+        throw new Error('Touch drag setup is unavailable')
+      }
+
+      const cdp = await context.newCDPSession(page)
+      const start = { x: canvas.x + origin.x, y: canvas.y + origin.y }
+      const buttonPoint = {
+        x: rotateBounds.x + rotateBounds.width / 2,
+        y: rotateBounds.y + rotateBounds.height / 2,
+      }
+      const edgePoint = { x: viewport.width - 2, y: viewport.height / 2 }
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ ...start, id: 1 }],
+      })
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: start.x + 12, y: start.y, id: 1 }],
+      })
+      await expect
+        .poll(() =>
+          page.evaluate(() => window.__TEST__?.snapshot().drag?.state),
+        )
+        .toBe('dragging')
+
+      const poseBefore = await page.evaluate(
+        () => window.__TEST__?.cameraPose() ?? null,
+      )
+      const targetBeforeHold = await page.evaluate(
+        () => window.__TEST__?.snapshot().drag?.targetHex ?? null,
+      )
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ ...buttonPoint, id: 1 }],
+      })
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ ...edgePoint, id: 1 }],
+      })
+      await expect
+        .poll(async () => page.evaluate(() => window.__TEST__?.cameraPose()))
+        .not.toEqual(poseBefore)
+      const poseBeforeHold = await page.evaluate(
+        () => window.__TEST__?.cameraPose() ?? null,
+      )
+      await expect
+        .poll(async () => page.evaluate(() => window.__TEST__?.cameraPose()))
+        .not.toEqual(poseBeforeHold)
+      await expect
+        .poll(() =>
+          page.evaluate(() => window.__TEST__?.snapshot().drag?.targetHex),
+        )
+        .not.toEqual(targetBeforeHold)
+      const rotationBefore = await page.evaluate(
+        (uid) =>
+          window.__TEST__?.listPieces().find((piece) => piece.uid === uid)
+            ?.rotation,
+        rockUID,
+      )
+      expect(rotationBefore).toBeDefined()
+
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: viewport.width / 2, y: viewport.height / 2, id: 1 }],
+      })
+      const stoppedPose = await waitForStillCamera(page)
+      expect(await page.evaluate(() => window.__TEST__?.cameraPose())).toEqual(
+        stoppedPose,
+      )
+
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ ...edgePoint, id: 1 }],
+      })
+      await expect
+        .poll(async () => page.evaluate(() => window.__TEST__?.cameraPose()))
+        .not.toEqual(stoppedPose)
+      const target = await page.evaluate(
+        () => window.__TEST__?.snapshot().drag?.targetHex ?? null,
+      )
+      expect(target).not.toBeNull()
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      })
+      await cdp.detach()
+
+      await expect
+        .poll(() => pieceAt(page, 'r1', target!.q, target!.r))
+        .toBe(true)
+      const moved = await page.evaluate(
+        (uid) =>
+          window.__TEST__?.listPieces().find((piece) => piece.uid === uid),
+        rockUID,
+      )
+      expect(moved?.pieceCoords).toEqual({
+        q: target!.q,
+        r: target!.r,
+        s: target!.s,
+      })
+      expect(moved?.altitude).toBe(target!.altitude)
+      expect(moved?.rotation).toBe(rotationBefore)
+
+      await rotateButton.click()
+      await expect
+        .poll(async () =>
+          page.evaluate(
+            (uid) =>
+              window.__TEST__?.listPieces().find((piece) => piece.uid === uid)
+                ?.rotation,
+            rockUID,
+          ),
+        )
+        .not.toBe(rotationBefore)
+    } finally {
+      await context.close()
+    }
+  })
+}
+
+test('cancelling while touch edge-panning stops and keeps the piece in place', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: 'http://localhost:5173',
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await context.newPage()
+  try {
+    await page.goto(URL)
+    await waitForAppReady(page)
+    await setCameraMode(page, "Bird's eye")
+    const center = cubeToPixel({ q: 20, r: 10, s: -30 })
+    await page.evaluate(
+      ({ x, z }) => window.__TEST__?.setCamera([x, 40, z + 25], [x, 0, z]),
+      { x: center.x, z: center.y },
+    )
+    await waitForStillCanvas(page, DRAG_TARGET)
+    const rockUID = await findPieceUid(page, {
+      inventoryID: 'r1',
+      q: 18,
+      r: 9,
+    })
+    await clickPiece(page, rockUID)
+    await waitForStillCanvas(page, DRAG_TARGET)
+
+    const origin = await page.evaluate(
+      (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+      rockUID,
+    )
+    const canvas = await page.locator('canvas').first().boundingBox()
+    const viewport = page.viewportSize()
+    if (!origin || !canvas || !viewport) {
+      throw new Error('Cancel touch target is unavailable')
+    }
+    const start = { x: canvas.x + origin.x, y: canvas.y + origin.y }
+    const beforePiece = await page.evaluate(
+      (uid) => window.__TEST__?.listPieces().find((piece) => piece.uid === uid),
+      rockUID,
+    )
+    const beforeCamera = await page.evaluate(
+      () => window.__TEST__?.cameraPose() ?? null,
+    )
+    const cdp = await context.newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ ...start, id: 1 }],
+    })
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: start.x + 12, y: start.y, id: 1 }],
+    })
+    await expect
+      .poll(() => page.evaluate(() => window.__TEST__?.snapshot().drag?.state))
+      .toBe('dragging')
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: 2, y: viewport.height / 2, id: 1 }],
+    })
+    await expect
+      .poll(async () => page.evaluate(() => window.__TEST__?.cameraPose()))
+      .not.toEqual(beforeCamera)
+
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchCancel',
+      touchPoints: [],
+    })
+    await expect
+      .poll(() => page.evaluate(() => window.__TEST__?.snapshot().drag))
+      .toBeNull()
+    expect(
+      await page.evaluate(
+        (uid) =>
+          window.__TEST__?.listPieces().find((piece) => piece.uid === uid),
+        rockUID,
+      ),
+    ).toEqual(beforePiece)
+    const cameraAfterCancel = await waitForStillCamera(page)
+    expect(cameraAfterCancel).not.toBeNull()
+    await cdp.detach()
   } finally {
     await context.close()
   }

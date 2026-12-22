@@ -1,6 +1,7 @@
 import { buildDock, openBuildPicker } from './build-tools'
 import {
   clickPiece,
+  clickPieceAndExpectSelected,
   clickHex,
   expect,
   findPieceUid,
@@ -418,7 +419,7 @@ test("the phone toolbox moves pieces to exact levels in Bird's eye and says why 
   await pickFromMenu(page, /Bird's eye/)
   await page.getByRole('button', { name: 'Close settings' }).click()
   const grass = await findPieceUid(page, { inventoryID: 'g1', q: 0, r: 2 })
-  await clickPiece(page, grass)
+  await clickPieceAndExpectSelected(page, grass)
   const toolbox = page.getByTestId('selected-piece-toolbox')
   const read = () =>
     page.evaluate((uid) => {
@@ -451,7 +452,7 @@ test('the phone toolbox explains an unsupported drag target', async ({
   await page.getByRole('button', { name: 'Close settings' }).click()
 
   const grass = await findPieceUid(page, { inventoryID: 'g1', q: 0, r: 2 })
-  await clickPiece(page, grass)
+  await clickPieceAndExpectSelected(page, grass)
   const toolbox = page.getByTestId('selected-piece-toolbox')
   await toolbox.getByRole('button', { name: 'Level Up' }).click()
   await expect(toolbox).toContainText('Unsupported: Nothing under it')

@@ -84,11 +84,13 @@ pickable at desktop and phone sizes, the look survives reload, and Free remains
 on the Models renderer.
 `birds-eye-visibility.spec.ts` checks stacked-level fading, onion-skin
 visibility, picking and placement through ghosts at both land renderers.
+
 `infinite-map-building.spec.ts` creates an infinite map from the New Map dialog,
 checks its default shape, and builds beyond the origin. It also checks
-far-away placement, selected-piece drag, one-finger pan from empty table, and
-undo at desktop and phone sizes. `infinite-grid-visual.spec.ts` also verifies
-that infinite maps show the fading grid with the preview setting off.
+far-away placement, selected-piece drag, one-finger pan from empty table,
+touch edge-panning and dropping at the updated footprint in Free and Bird's
+eye, and undo at desktop and phone sizes. `infinite-grid-visual.spec.ts` also
+verifies that infinite maps show the fading grid with the preview setting off.
 
 `flat-preview.spec.ts` opens the unlinked `/flat-preview` route, waits for the
 R3F scene to report rendered meshes, advances its rotation control, and checks
@@ -337,6 +339,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Window typings                                                                                                                                                                                                                       | `src/e2e/e2e-globals.d.ts`                                                          |
 | Tests, fixtures                                                                                                                                                                                                                      | `e2e/`                                                                              |
 | While a far hex of a tile is dragged, its ghost stays with its footprint and the start hex and held hex stay put through wheel rotation                                                                                              | `e2e/drag-ghost-follow.spec.ts`                                                     |
+| Touch drags pan while held at the screen edge in Free and Bird's-eye modes, stop when the finger returns inward, and drop on the updated footprint                                                                                   | `e2e/infinite-map-building.spec.ts`                                                 |
 | Flat tiles Birds-eye batches, visibility, selection, and persisted setting at desktop/phone viewports                                                                                                                                | `e2e/birds-eye-flat-look.spec.ts`                                                   |
 | Flat-tile preview route renders meshes, filters by name and terrain, steps rotations, and has no console/page errors                                                                                                                 | `e2e/flat-preview.spec.ts`                                                          |
 | Snow, ice, road, wall-walk, toxic, toxic-water, and wood flat decorations match their SVG artwork within the raster tolerance                                                                                                        | `e2e/flat-terrain-parity.spec.ts`                                                   |

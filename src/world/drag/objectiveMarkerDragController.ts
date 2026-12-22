@@ -14,6 +14,11 @@ import useBoundStore from '../../store/store'
 import type { BoardHex } from '../../types'
 import { SELECT_PEN_MODE } from '../../types'
 import { isDragging } from './dragController'
+import {
+  startTouchDragPan,
+  stopTouchDragPan,
+  updateTouchDragPan,
+} from './touchDragPan'
 
 const DRAG_TOLERANCE = 5
 
@@ -24,9 +29,11 @@ type MarkerDropTarget = {
 
 let press: {
   uid: string
+  pointerId: number
   x: number
   y: number
   dragging: boolean
+  cancelled: boolean
   target: MarkerDropTarget | null
 } | null = null
 let cameraControlsRef: React.RefObject<CameraControls> | null = null
@@ -71,9 +78,11 @@ export function pressObjectiveMarkerForDrag(
 
   press = {
     uid,
+    pointerId: event.nativeEvent.pointerId,
     x: event.nativeEvent.clientX,
     y: event.nativeEvent.clientY,
     dragging: false,
+    cancelled: false,
     target: null,
   }
   if (cameraControlsRef?.current) cameraControlsRef.current.enabled = false
@@ -85,7 +94,9 @@ export function reportObjectiveMarkerDragTarget(
   hex: BoardHex,
   event: ThreeEvent<PointerEvent>,
 ) {
-  if (!press?.dragging) return false
+  if (!press?.dragging || event.nativeEvent.pointerId !== press.pointerId) {
+    return false
+  }
   const state = useBoundStore.getState()
   if (!state.isShowObjectiveMarkers) {
     end()
@@ -154,6 +165,7 @@ function isCanvasEvent(event: Event) {
 
 function onWindowPointerMoveCapture(event: PointerEvent) {
   if (!press) return
+  if (event.pointerId !== press.pointerId || press.cancelled) return
   if (!useBoundStore.getState().isShowObjectiveMarkers) {
     end()
     return
@@ -166,11 +178,38 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
   ) {
     press.dragging = true
     forgetStoppedHovers()
+    if (event.pointerType === 'touch' && cameraControlsRef?.current && getR3F) {
+      startTouchDragPan({
+        pointerId: event.pointerId,
+        origin: { x: press.x, y: press.y },
+        current: { x: event.clientX, y: event.clientY },
+        canvas: getR3F().gl.domElement,
+        controls: cameraControlsRef.current,
+        get: getR3F,
+        getHexMap: () => useBoundStore.getState().hexMap,
+        onError: () => {
+          if (!press) return
+          press.cancelled = true
+          press.dragging = false
+          press.target = null
+          clearPreview()
+          restoreCamera()
+        },
+        topOffsetPx: 0,
+      })
+    }
+  }
+  if (press.dragging && event.pointerType === 'touch') {
+    updateTouchDragPan(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    })
   }
 }
 
-function onWindowPointerMove() {
+function onWindowPointerMove(event: PointerEvent) {
   if (
+    press?.pointerId === event.pointerId &&
     press?.dragging &&
     !hitThisMove &&
     useBoundStore.getState().objectiveMarkerDragPreview
@@ -189,8 +228,17 @@ function forgetStoppedHovers() {
 }
 
 function onWindowPointerUpCapture(event: PointerEvent) {
-  if (!press || event.button !== 0) return
+  if (!press || event.pointerId !== press.pointerId || event.button !== 0) {
+    return
+  }
   const current = press
+  if (current.cancelled) {
+    event.preventDefault()
+    event.stopPropagation()
+    swallowNextClick()
+    end()
+    return
+  }
   if (current.dragging) {
     event.preventDefault()
     event.stopPropagation()
@@ -224,7 +272,13 @@ function onWindowPointerUpCapture(event: PointerEvent) {
   end()
 }
 
-function onWindowPointerCancel() {
+function onWindowPointerCancel(event: PointerEvent) {
+  if (press?.pointerId !== event.pointerId) return
+  if (press.cancelled) {
+    event.preventDefault()
+    event.stopPropagation()
+    swallowNextClick()
+  }
   end()
 }
 
@@ -239,7 +293,25 @@ function onWindowBlur() {
   end()
 }
 
-function onWindowPointerDownCapture() {
+function onWindowPointerDownCapture(event: PointerEvent) {
+  if (
+    press &&
+    event.pointerType === 'touch' &&
+    event.pointerId !== press.pointerId
+  ) {
+    event.preventDefault()
+    event.stopPropagation()
+    if (press.dragging) {
+      press.cancelled = true
+      press.dragging = false
+      press.target = null
+      stopTouchDragPan(press.pointerId)
+      clearPreview()
+    } else {
+      press.cancelled = true
+    }
+    restoreCamera()
+  }
   if (!press && swallowingClick) stopSwallowingClicks()
 }
 
@@ -269,8 +341,11 @@ function listen() {
   window.addEventListener('pointermove', onWindowPointerMove)
   window.addEventListener('pointerup', onWindowPointerUpCapture, true)
   window.addEventListener('pointercancel', onWindowPointerCancel)
+  window.addEventListener('pointerdown', onWindowPointerDownCapture, true)
   window.addEventListener('keydown', onWindowKeyDownCapture, true)
   window.addEventListener('blur', onWindowBlur)
+  const canvas = getR3F?.().gl.domElement
+  canvas?.addEventListener('lostpointercapture', onCanvasLostPointerCapture)
 }
 
 function unlisten() {
@@ -278,18 +353,31 @@ function unlisten() {
   window.removeEventListener('pointermove', onWindowPointerMove)
   window.removeEventListener('pointerup', onWindowPointerUpCapture, true)
   window.removeEventListener('pointercancel', onWindowPointerCancel)
+  window.removeEventListener('pointerdown', onWindowPointerDownCapture, true)
   window.removeEventListener('keydown', onWindowKeyDownCapture, true)
   window.removeEventListener('blur', onWindowBlur)
+  const canvas = getR3F?.().gl.domElement
+  canvas?.removeEventListener('lostpointercapture', onCanvasLostPointerCapture)
 }
 
-function end() {
-  if (!press) return
-  press = null
-  unlisten()
+function onCanvasLostPointerCapture(event: PointerEvent) {
+  if (press?.pointerId === event.pointerId && !press.cancelled) end()
+}
+
+function restoreCamera() {
   const { isCameraDisabled, isTakingPicture } = useBoundStore.getState()
   if (cameraControlsRef?.current) {
     cameraControlsRef.current.enabled = !(isCameraDisabled || isTakingPicture)
   }
+}
+
+function end() {
+  if (!press) return
+  const pointerId = press.pointerId
+  press = null
+  stopTouchDragPan(pointerId)
+  unlisten()
+  restoreCamera()
   clearPreview()
 }
 

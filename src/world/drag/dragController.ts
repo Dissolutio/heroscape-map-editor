@@ -44,6 +44,11 @@ import {
   isStartZoneBoardPiece,
 } from '../../data/startZoneVisibility'
 import {
+  startTouchDragPan,
+  stopTouchDragPan,
+  updateTouchDragPan,
+} from './touchDragPan'
+import {
   finishPerformanceTiming,
   startPerformanceTiming,
 } from '../../performance/performanceTiming'
@@ -391,6 +396,10 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
   try {
     // before R3F handles this move: nothing has reported a target yet
     hitThisMove = false
+    const origin =
+      state.phase === 'pressed'
+        ? state.start
+        : { x: event.clientX, y: event.clientY }
     const outcome = dispatch({
       type: 'move',
       x: event.clientX,
@@ -403,6 +412,28 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
       wheelAccumulator = initialWheelRotationAccumulator
       listenWheel()
       showWheelHint()
+      if (
+        activePointerType === 'touch' &&
+        cameraControlsRef?.current &&
+        getR3F
+      ) {
+        startTouchDragPan({
+          pointerId: event.pointerId,
+          origin,
+          current: { x: event.clientX, y: event.clientY },
+          canvas: getR3F().gl.domElement,
+          controls: cameraControlsRef.current,
+          get: getR3F,
+          getHexMap: () => useBoundStore.getState().hexMap,
+          onError: () => cancel('pointercancel'),
+        })
+      }
+    }
+    if (state.phase === 'dragging' && activePointerType === 'touch') {
+      updateTouchDragPan(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      })
     }
   } finally {
     finishPerformanceTiming('drag.pointerMoveCapture', startedAt)
@@ -445,6 +476,7 @@ function onWindowPointerCancel(event: PointerEvent) {
 
 function onCanvasPointerLeave(event: PointerEvent) {
   if (event.pointerId !== activePointerId) return
+  if (activePointerType === 'touch' && state.phase === 'dragging') return
   cancelLongPressForPointer(event.pointerId)
   cancel('canvasleave')
 }
@@ -986,6 +1018,7 @@ function cancel(reason: DragCancelReason) {
   if (state.phase === 'idle') return
   lastCancelReason = reason
   dispatch({ type: 'cancel', reason })
+  stopTouchDragPan(activePointerId ?? undefined)
   // keep listening for the release if it is still to come (Esc, blur), so
   // it can be swallowed; it ends the press as usual
   dragged = null
@@ -1009,6 +1042,7 @@ function end() {
   clearLongPressHighlight()
   longPressMenu = null
   stopLongPressTracking()
+  stopTouchDragPan(activePointerId ?? undefined)
   activePointerId = null
   activePointerType = ''
   cancelledForSecondPointer = false
