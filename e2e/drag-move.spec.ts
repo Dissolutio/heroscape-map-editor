@@ -685,15 +685,6 @@ test('action-log selection links recall moved pieces and undo restores selection
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([other])
-  await undoButton(page).click()
-  await expect
-    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
-    .toEqual(group)
-
-  await clickPiece(page, other)
-  await expect
-    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
-    .toEqual([other])
   const actionLink = page
     .getByTitle('Moved 3 pieces', { exact: true })
     .getByRole('button', { name: 'Recall selection: 3 pieces' })
@@ -702,4 +693,13 @@ test('action-log selection links recall moved pieces and undo restores selection
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual(group)
   expect(await cameraPose(page)).toEqual(pose)
+
+  await clickPiece(page, other)
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual([other])
+  await undoButton(page).click()
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual(group)
 })

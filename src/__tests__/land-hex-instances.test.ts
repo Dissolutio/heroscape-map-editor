@@ -42,6 +42,7 @@ import {
   unpackLandHexPbrTextureLayers,
   unpackLandHexVisibility,
 } from '../world/models/landHexInstances'
+import { getLandSubterrainInstanceData } from '../world/models/LandSubterrainInstanced'
 import { parseTerrainTextureManifest } from '../world/textures/terrainTextureManifest'
 import { genBoardHexID } from '../utils/map-utils'
 import { HEX_DIRECTIONS, hexUtilsAdd } from '../utils/hex-utils'
@@ -193,6 +194,37 @@ describe('land hex instance data', () => {
         genericColors,
       ),
     ).toHaveLength(0)
+
+    const hiddenUID = second.board.boardPieces[0]?.uid
+    if (!hiddenUID) throw new Error('Expected a placed land piece')
+    const hiddenUIDs = new Set([hiddenUID])
+    const visibleData = buildLandHexInstanceData(
+      second.board.boardHexes,
+      second.board.boardPieces,
+      1,
+      genericColors,
+      undefined,
+      'low',
+      hiddenUIDs,
+    )
+    expect(visibleData).toHaveLength(1)
+    expect(visibleData.every(({ uid }) => !hiddenUIDs.has(uid))).toBe(true)
+    expect(
+      getLandHexInstanceIDs(
+        second.board.boardHexes,
+        second.board.boardPieces,
+        1,
+        hiddenUIDs,
+      ),
+    ).toEqual(visibleData.map(({ hex }) => hex.id))
+    expect(
+      getLandSubterrainInstanceData(
+        second.board.boardPieces,
+        second.board.boardHexes,
+        1,
+        hiddenUIDs,
+      ).every(({ uid }) => !hiddenUIDs.has(uid)),
+    ).toBe(true)
   })
 
   it('maps every drawable land terrain or lists it as untextured', () => {
