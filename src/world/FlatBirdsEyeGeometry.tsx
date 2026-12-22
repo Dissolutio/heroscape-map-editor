@@ -151,12 +151,15 @@ function buildInstanceStates(
   }))
 }
 
-function buildChunkGeometry(instances: readonly FlatBirdsEyeInstanceState[]) {
+function buildChunkGeometry(
+  instances: readonly FlatBirdsEyeInstanceState[],
+  showColorBorders: boolean,
+) {
   const positions: number[] = []
   const colors: number[] = []
   const faceRanges: FaceRange[] = []
   for (const instance of instances) {
-    const recipe = getFlatTileRecipe(instance.inventoryID)
+    const recipe = getFlatTileRecipe(instance.inventoryID, showColorBorders)
     if (!recipe) continue
     const baseTint = getTint(instance.color)
     const colorSpans: FaceRange['colorSpans'] = []
@@ -289,6 +292,9 @@ function FlatTileChunk({
   conflictedUIDs: ReadonlySet<string>
   unsupportedUIDSet: ReadonlySet<string>
 }) {
+  const showColorBorders = useBoundStore(
+    (state) => state.isShowBirdsEyeColorBorders,
+  )
   const boardHexesRef = useRef(boardHexes)
   boardHexesRef.current = boardHexes
   const instances = useMemo(
@@ -311,7 +317,10 @@ function FlatTileChunk({
   )
   const previous = useRef<FlatBirdsEyeInstanceState[]>([])
   const previousGeometry = useRef<BufferGeometry>()
-  const renderData = useMemo(() => buildChunkGeometry(instances), [instances])
+  const renderData = useMemo(
+    () => buildChunkGeometry(instances, showColorBorders),
+    [instances, showColorBorders],
+  )
   const stylesByUID = new Map(
     styledInstances.map((instance) => [instance.uid, instance.color]),
   )

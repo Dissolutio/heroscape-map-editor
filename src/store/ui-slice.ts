@@ -269,6 +269,8 @@ export interface UISlice {
   toggleIsShowPDFInventory: (b: boolean) => void
   isPdfColorBorders: boolean
   toggleIsPdfColorBorders: (b: boolean) => void
+  isShowBirdsEyeColorBorders: boolean
+  toggleIsShowBirdsEyeColorBorders: (b: boolean) => void
   isShowPdfOverlayLayer: boolean
   toggleIsShowPdfOverlayLayer: (b: boolean) => void
   isShowPdfOverlayOnPlacedLevel: boolean
@@ -1047,6 +1049,12 @@ const createUISlice: StateCreator<
     set(
       produce((s) => {
         s.isPdfColorBorders = b
+      }),
+    ),
+  toggleIsShowBirdsEyeColorBorders: (b: boolean) =>
+    set(
+      produce((s) => {
+        s.isShowBirdsEyeColorBorders = b
       }),
     ),
   toggleIsShowPdfOverlayLayer: (b: boolean) =>

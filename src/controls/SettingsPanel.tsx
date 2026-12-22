@@ -471,6 +471,12 @@ const ViewPreferencesSwitchForm = () => {
   const setCameraMode = useBoundStore((s) => s.setCameraMode)
   const birdsEyeLook = useBoundStore((s) => s.birdsEyeLook)
   const setBirdsEyeLook = useBoundStore((s) => s.setBirdsEyeLook)
+  const isShowBirdsEyeColorBorders = useBoundStore(
+    (s) => s.isShowBirdsEyeColorBorders,
+  )
+  const toggleIsShowBirdsEyeColorBorders = useBoundStore(
+    (s) => s.toggleIsShowBirdsEyeColorBorders,
+  )
   const isBirdsEyeOnionSkin = useBoundStore((s) => s.isBirdsEyeOnionSkin)
   const setBirdsEyeOnionSkin = useBoundStore((s) => s.setBirdsEyeOnionSkin)
   const graphicsTier = useBoundStore((s) => s.graphicsTier)
@@ -589,6 +595,25 @@ const ViewPreferencesSwitchForm = () => {
               { value: 'flatTiles', label: 'Flat tiles' },
             ]}
           />
+        )}
+        {cameraMode === 'birdsEye' && birdsEyeLook === 'flatTiles' && (
+          <SimpleTooltip
+            title="Enable showing a different colored border around different sized terrain pieces"
+            describeChild
+          >
+            <ControlLabel
+              control={
+                <Switch
+                  size="sm"
+                  checked={isShowBirdsEyeColorBorders}
+                  onChange={(event) =>
+                    toggleIsShowBirdsEyeColorBorders(event.target.checked)
+                  }
+                />
+              }
+              label="Show Birds Eye Color Borders"
+            />
+          </SimpleTooltip>
         )}
         {cameraMode === 'birdsEye' && (
           <>
