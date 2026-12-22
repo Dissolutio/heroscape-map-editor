@@ -39,6 +39,8 @@ const SETTINGS_HELP_TEXT = {
   legacy:
     'Enable/disable rendering start zones as circles and with classic colors',
   pictureOptions: 'Open picture capture options',
+  birdsEyeColorBorders:
+    'Enable showing a different colored border around different sized terrain pieces',
   graphicsTier:
     'Low uses the classic look with no textures. Medium uses diffuse textures. High adds PBR normal and ORM maps, enables lights and shadows, and uses alternate cap images.',
   look: 'Adjust scene lighting, tone mapping, shine, and colors',
@@ -704,23 +706,28 @@ const ViewPreferencesSwitchForm = () => {
           />
         )}
         {cameraMode === 'birdsEye' && birdsEyeLook === 'flatTiles' && (
-          <SimpleTooltip
-            title="Enable showing a different colored border around different sized terrain pieces"
-            describeChild
+          <TouchHelp
+            label="Show Birds Eye Color Borders"
+            text={SETTINGS_HELP_TEXT.birdsEyeColorBorders}
           >
-            <ControlLabel
-              control={
-                <Switch
-                  size="sm"
-                  checked={isShowBirdsEyeColorBorders}
-                  onChange={(event) =>
-                    toggleIsShowBirdsEyeColorBorders(event.target.checked)
-                  }
-                />
-              }
-              label="Show Birds Eye Color Borders"
-            />
-          </SimpleTooltip>
+            <SimpleTooltip
+              title={SETTINGS_HELP_TEXT.birdsEyeColorBorders}
+              describeChild
+            >
+              <ControlLabel
+                control={
+                  <Switch
+                    size="sm"
+                    checked={isShowBirdsEyeColorBorders}
+                    onChange={(event) =>
+                      toggleIsShowBirdsEyeColorBorders(event.target.checked)
+                    }
+                  />
+                }
+                label="Show Birds Eye Color Borders"
+              />
+            </SimpleTooltip>
+          </TouchHelp>
         )}
         {cameraMode === 'birdsEye' && (
           <>
@@ -767,57 +774,59 @@ const ViewPreferencesSwitchForm = () => {
                 { value: 'high', label: 'High (PBR textures)' },
               ]}
             />
-            {showLookSettings && (
-              <TouchHelp
-                label="3D look"
-                text={SETTINGS_HELP_TEXT.look}
-                className="mt-1"
-              >
-                <Button
-                  onClick={() => setIsLookSettingsDialogOpen(true)}
-                  size="sm"
-                  className="uppercase"
-                  title={SETTINGS_HELP_TEXT.look}
-                >
-                  <FcSettings />
-                  3D look...
-                </Button>
-              </TouchHelp>
-            )}
-            <LookSettingsDialog />
-            {textureLoadStatus === 'loading' && (
-              <div
-                aria-live="polite"
-                data-testid="graphics-texture-status"
-                className="flex items-center gap-2"
-              >
-                <Spinner aria-label="Loading textures" size={16} />
-                <span>
-                  Loading textures ({textureLoadProgress.loaded}/
-                  {textureLoadProgress.total})
-                </span>
-              </div>
-            )}
-            {textureLoadStatus === 'ready' && (
-              <span
-                aria-live="polite"
-                data-testid="graphics-texture-status"
-                style={{ fontSize: '0.75rem' }}
-              >
-                Textures ready
-              </span>
-            )}
-            {textureLoadStatus === 'fallback' && (
-              <span
-                aria-live="polite"
-                data-testid="graphics-texture-status"
-                style={{ fontSize: '0.75rem' }}
-              >
-                High PBR unavailable; using Medium textures
-              </span>
-            )}
           </div>
         </TouchHelp>
+        <div className="flex flex-col gap-1">
+          {showLookSettings && (
+            <TouchHelp
+              label="3D look"
+              text={SETTINGS_HELP_TEXT.look}
+              className="mt-1"
+            >
+              <Button
+                onClick={() => setIsLookSettingsDialogOpen(true)}
+                size="sm"
+                className="uppercase"
+                title={SETTINGS_HELP_TEXT.look}
+              >
+                <FcSettings />
+                3D look...
+              </Button>
+            </TouchHelp>
+          )}
+          <LookSettingsDialog />
+          {textureLoadStatus === 'loading' && (
+            <div
+              aria-live="polite"
+              data-testid="graphics-texture-status"
+              className="flex items-center gap-2"
+            >
+              <Spinner aria-label="Loading textures" size={16} />
+              <span>
+                Loading textures ({textureLoadProgress.loaded}/
+                {textureLoadProgress.total})
+              </span>
+            </div>
+          )}
+          {textureLoadStatus === 'ready' && (
+            <span
+              aria-live="polite"
+              data-testid="graphics-texture-status"
+              style={{ fontSize: '0.75rem' }}
+            >
+              Textures ready
+            </span>
+          )}
+          {textureLoadStatus === 'fallback' && (
+            <span
+              aria-live="polite"
+              data-testid="graphics-texture-status"
+              style={{ fontSize: '0.75rem' }}
+            >
+              High PBR unavailable; using Medium textures
+            </span>
+          )}
+        </div>
         <TouchHelp
           label="Show piece outlines"
           text={SETTINGS_HELP_TEXT.outlines}

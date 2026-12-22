@@ -129,6 +129,39 @@ test.describe('touch help on phones', () => {
     expect(startZonesBounds.x).toBe(actionLogBounds.x)
   })
 
+  test('lines up 3D look, Bird\u2019s eye borders and VC help with the rest', async ({
+    page,
+  }) => {
+    const panel = await openSettingsTab(page, 'General')
+    const rightEdge = async (name: string) => {
+      const help = panel.getByRole('button', { name: `Help: ${name}` })
+      await help.scrollIntoViewIfNeeded()
+      const bounds = await help.boundingBox()
+      if (!bounds) throw new Error(`Missing help bounds: ${name}`)
+      return bounds.x + bounds.width
+    }
+    const expected = await rightEdge('Use Legacy Start Zones')
+    expect(await rightEdge('Include VC unit/terrain data')).toBeCloseTo(
+      expected,
+      0,
+    )
+
+    await openSettingsTab(page, '3D View')
+    // Phones open in Bird's eye
+    await panel.getByRole('combobox', { name: "Bird's eye look" }).click()
+    await page.getByRole('option', { name: 'Flat tiles' }).click()
+    await panel.getByRole('combobox', { name: 'Graphics' }).click()
+    await page.getByRole('option', { name: /^Medium/ }).click()
+    for (const name of [
+      'Show Birds Eye Color Borders',
+      'Graphics',
+      '3D look',
+    ]) {
+      expect(await rightEdge(name)).toBeCloseTo(expected, 0)
+    }
+    await saveLocatorEvidence(panel, 'touch-help-3d-view')
+  })
+
   test('shows the current glyph description beside the picker', async ({
     page,
   }) => {

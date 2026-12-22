@@ -402,16 +402,16 @@ export default function PenModeControls() {
           >
             Pen Mode
           </span>
-          {currentGlyph ? (
-            <TouchHelp
-              label={`Glyph of ${currentGlyph.name}`}
-              text={`Glyph of ${currentGlyph.name}: ${currentGlyph.description}`}
-            >
-              {penModeTrigger}
-            </TouchHelp>
-          ) : (
-            penModeTrigger
-          )}
+          {/* Always wrapped, so choosing a glyph doesn't rebuild the trigger */}
+          <TouchHelp
+            label={currentGlyph ? `Glyph of ${currentGlyph.name}` : 'Pen Mode'}
+            text={
+              currentGlyph &&
+              `Glyph of ${currentGlyph.name}: ${currentGlyph.description}`
+            }
+          >
+            {penModeTrigger}
+          </TouchHelp>
           <SelectContent
             alignItemWithTrigger={false}
             finalFocus={getFinalFocus}
