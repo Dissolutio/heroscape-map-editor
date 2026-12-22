@@ -103,7 +103,7 @@ let longPressMenu: {
   openOnRelease: boolean
   previousHoveredPieceID: string
 } | null = null
-let clickSuppressionTimeout: number | null = null
+let clickSuppressionTimeout: ReturnType<typeof setTimeout> | null = null
 const touchRaycaster = new Raycaster()
 const touchPointerNdc = new Vector2()
 const touchPlane = new Plane()
@@ -540,14 +540,14 @@ function swallowNextClick() {
   window.addEventListener('click', onWindowClickCapture, true)
   // a release outside the page sends no click: the next press clears it
   window.addEventListener('pointerdown', stopSwallowingClicks, true)
-  clickSuppressionTimeout = window.setTimeout(stopSwallowingClicks, 400)
+  clickSuppressionTimeout = setTimeout(stopSwallowingClicks, 400)
 }
 
 function stopSwallowingClicks() {
   window.removeEventListener('click', onWindowClickCapture, true)
   window.removeEventListener('pointerdown', stopSwallowingClicks, true)
   if (clickSuppressionTimeout !== null) {
-    window.clearTimeout(clickSuppressionTimeout)
+    clearTimeout(clickSuppressionTimeout)
     clickSuppressionTimeout = null
   }
 }
