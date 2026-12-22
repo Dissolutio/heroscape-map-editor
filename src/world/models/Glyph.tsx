@@ -1,20 +1,108 @@
+import { Text, useTexture } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
+import { Suspense, useEffect, useMemo } from 'react'
+import * as THREE from 'three'
+import { getGlyphImageUrl } from '../../data/glyphs'
 import { piecesSoFar } from '../../data/pieces'
 import usePieceHoverState from '../../hooks/usePieceHoverState'
 import useBoundStore from '../../store/store'
 import { HexTerrain } from '../../types'
 import { hexTerrainColor } from '../maphex/hexColors'
 import { unlitModelMaterial } from './materials'
+import {
+  GLYPH_TOP_Y,
+  glyphLetterFontSize,
+  makeGlyphStickerGeometry,
+  STICKER_HIGHLIGHT_TINT,
+} from './glyphSticker'
 import { useDisposableGLTF } from './useDisposableGLTF'
+
+const glyphStickerGeometry = makeGlyphStickerGeometry()
+
+function GlyphSticker({
+  url,
+  isHighlighted,
+}: {
+  url: string
+  isHighlighted: boolean
+}) {
+  const texture = useTexture(url)
+  const material = useMemo(() => {
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.anisotropy = 4
+    return new THREE.MeshBasicMaterial({
+      map: texture,
+      alphaTest: 0.5,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    })
+  }, [texture])
+  useEffect(() => () => material.dispose(), [material])
+  material.color.set(isHighlighted ? STICKER_HIGHLIGHT_TINT : 'white')
+  return (
+    <mesh
+      geometry={glyphStickerGeometry}
+      material={material}
+      position={[0, GLYPH_TOP_Y, 0]}
+    />
+  )
+}
+
+function GlyphLetter({
+  letter,
+  isHighlighted,
+}: {
+  letter: string
+  isHighlighted: boolean
+}) {
+  return (
+    <Text
+      font="/fonts/Inter_18pt-Bold.ttf"
+      fontSize={glyphLetterFontSize(letter)}
+      color={isHighlighted ? 'black' : 'white'}
+      anchorX="center"
+      anchorY="middle"
+      position={[0, GLYPH_TOP_Y + 0.002, 0]}
+      rotation={[-Math.PI / 2, 0, 0]}
+    >
+      {letter}
+    </Text>
+  )
+}
+
+/**
+ * What sits on a glyph's top face: its sticker art if it has some, otherwise
+ * its letter ('?' for the generic power and treasure glyphs, as in 2D).
+ */
+function GlyphTop({
+  inventoryID,
+  isHighlighted,
+}: {
+  inventoryID: string
+  isHighlighted: boolean
+}) {
+  const url = getGlyphImageUrl(inventoryID)
+  const letter = piecesSoFar[inventoryID]?.glyphLetter ?? '?'
+  const letterTop = (
+    <GlyphLetter letter={letter} isHighlighted={isHighlighted} />
+  )
+  if (!url) return letterTop
+  return (
+    <Suspense fallback={letterTop}>
+      <GlyphSticker url={url} isHighlighted={isHighlighted} />
+    </Suspense>
+  )
+}
 
 export function GlyphModel({
   pid,
+  inventoryID,
   terrain,
-  isNamedGlyph,
 }: {
   pid: string
+  inventoryID: string
   terrain: string
-  isNamedGlyph: boolean
 }) {
   // biome-ignore lint/suspicious/noExplicitAny: <mesh names from Blender>
   const { nodes } = useDisposableGLTF('/glyph-with-logo.glb') as any
@@ -55,12 +143,7 @@ export function GlyphModel({
         geometry={nodes.Glyph.geometry}
         material={unlitModelMaterial(color)}
       />
-      <mesh
-        receiveShadow={isLightsAndShadowsRender}
-        castShadow={isLightsAndShadowsRender}
-        geometry={nodes.GlyphValkyrieLogo.geometry}
-        material={unlitModelMaterial(isNamedGlyph ? color : 'white')}
-      />
+      <GlyphTop inventoryID={inventoryID} isHighlighted={isHighlighted} />
     </group>
   )
 }
@@ -86,12 +169,7 @@ export function GlyphModelPreview({ inventoryID }: { inventoryID: string }) {
         geometry={nodes.Glyph.geometry}
         material={unlitModelMaterial(color)}
       />
-      <mesh
-        receiveShadow={isLightsAndShadowsRender}
-        castShadow={isLightsAndShadowsRender}
-        geometry={nodes.GlyphValkyrieLogo.geometry}
-        material={unlitModelMaterial('white')}
-      />
+      <GlyphTop inventoryID={inventoryID} isHighlighted={false} />
     </group>
   )
 }

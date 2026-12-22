@@ -473,6 +473,8 @@ export type HexoscapeGlyph = {
   name: string
   shortName: string
   glyphLetter: string
+  /** Sticker art file in `public/glyphs/`; glyphs without one show the letter. */
+  image?: string
   type: string // power, treasure, objective
   terrain: string // power, treasure
   duration: string // permanent, temporary

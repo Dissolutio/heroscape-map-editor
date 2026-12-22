@@ -731,7 +731,7 @@ const MapBoardPiece3DModel = ({
           <Suspense fallback={<ModelLoader />}>
             <GlyphModel
               pid={uid}
-              isNamedGlyph={Boolean(isNamedGlyph)}
+              inventoryID={inventoryID}
               terrain={
                 isTreasureGlyph
                   ? HexTerrain.glyphTreasure
