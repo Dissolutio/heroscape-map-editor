@@ -1,11 +1,4 @@
 import {
-  Fragment,
-  isValidElement,
-  type ReactElement,
-  type ReactNode,
-} from 'react'
-import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js'
-import {
   BufferGeometry,
   Shape,
   ShapeGeometry,
@@ -42,6 +35,9 @@ import {
   get9HexWallWalkSvgPolygonPointsAt00,
   get24HexOutlineSvgPolygonPoints,
   get24HexSvgPolygonPointsAt00,
+  genWoodPlankPath1,
+  genWoodPlankPath2,
+  genWoodPlankPath3,
   getHexagonSvgPolygonPointsAt00,
   getLadderSvgPolygonPoints,
   getLadderSvgStrokePolygons,
@@ -54,12 +50,16 @@ import {
 } from '../pdf-svg-shared/hexPolygonPoints'
 import { svgHiveBlobD } from '../svg-map/svg-hive'
 import {
+  roadCobblestonePaths,
+  snowIceFlakePath,
+  toxicNuclearPaths,
+} from './svgDecorationPaths'
+import {
   type BoardHexes,
   type CubeCoordinate,
   HexTerrain,
   Pieces,
 } from '../types'
-import { SvgHexDecor } from '../svg-map/SvgMapShapes'
 import { hexUtilsRotateAroundOrigin_000 } from '../utils/hex-utils'
 import {
   HEXGRID_HEX_RADIUS,
@@ -307,21 +307,11 @@ const svgTransformFor = (value: string | undefined): SvgTransform => {
       const radians = ((args[0] ?? 0) * Math.PI) / 180
       const cosine = Math.cos(radians)
       const sine = Math.sin(radians)
-      const rotation: SvgTransform = [
-        cosine,
-        sine,
-        -sine,
-        cosine,
-        0,
-        0,
-      ]
+      const rotation: SvgTransform = [cosine, sine, -sine, cosine, 0, 0]
       const centerX = args[1] ?? 0
       const centerY = args[2] ?? 0
       operation = multiplySvgTransforms(
-        multiplySvgTransforms(
-          [1, 0, 0, 1, centerX, centerY],
-          rotation,
-        ),
+        multiplySvgTransforms([1, 0, 0, 1, centerX, centerY], rotation),
         [1, 0, 0, 1, -centerX, -centerY],
       )
     }
@@ -330,11 +320,7 @@ const svgTransformFor = (value: string | undefined): SvgTransform => {
   return transform
 }
 
-const transformSvgPoint = (
-  transform: SvgTransform,
-  x: number,
-  y: number,
-) => ({
+const transformSvgPoint = (transform: SvgTransform, x: number, y: number) => ({
   x: transform[0] * x + transform[2] * y + transform[4],
   y: transform[1] * x + transform[3] * y + transform[5],
 })
@@ -345,9 +331,8 @@ const flatGeometryFromSvgPath = (
   fillColor: string,
 ): FlatTileDecoration[] => {
   const tokens =
-    pathData.match(
-      /[a-zA-Z]|[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/gi,
-    ) ?? []
+    pathData.match(/[a-zA-Z]|[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/gi) ??
+    []
   const path = new ShapePath()
   let index = 0
   let command = ''
@@ -452,60 +437,6 @@ const flatGeometryFromSvgPath = (
   })
 }
 
-const svgDecorationElements = (
-  node: ReactNode,
-  parentTransform: SvgTransform,
-  output: FlatTileDecoration[],
-) => {
-  if (Array.isArray(node)) {
-    node.forEach((child) => {
-      svgDecorationElements(child, parentTransform, output)
-    })
-    return
-  }
-  if (!isValidElement(node)) return
-
-  const element = node as ReactElement<{
-    children?: ReactNode
-    d?: string
-    fill?: string
-    transform?: string
-  }>
-  if (element.type === Fragment) {
-    svgDecorationElements(element.props.children, parentTransform, output)
-    return
-  }
-  if (typeof element.type === 'function') {
-    const Component = element.type as (
-      props: typeof element.props,
-    ) => ReactNode
-    svgDecorationElements(
-      Component(element.props),
-      parentTransform,
-      output,
-    )
-    return
-  }
-
-  const transform =
-    element.type === 'g'
-      ? multiplySvgTransforms(
-          parentTransform,
-          svgTransformFor(element.props.transform),
-        )
-      : parentTransform
-  if (element.type === 'path' && element.props.d) {
-    const fill = element.props.fill
-    if (fill && fill !== 'none') {
-      output.push(
-        ...flatGeometryFromSvgPath(element.props.d, transform, fill),
-      )
-    }
-    return
-  }
-  svgDecorationElements(element.props.children, transform, output)
-}
-
 const terrainDecorationsForPiece = (
   inventoryID: string,
 ): FlatTileDecoration[] => {
@@ -527,30 +458,59 @@ const terrainDecorationsForPiece = (
     hexes.map((hex) => [`${hex.q},${hex.r},${hex.s}`, hex]),
   )
   const decorations: FlatTileDecoration[] = []
+  const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
   for (const hex of uniqueHexes.values()) {
-    const boardHex = {
-      id: `1~${hex.q}~${hex.r}`,
-      ...hex,
-      altitude: 1,
-      pieceID: `${hex.q}~${hex.r}~${hex.s}~0~${inventoryID}`,
-      inventoryID,
-      terrain: piece.terrain,
-      pieceRotation: 0,
-      isObstacleOrigin: hex.q === 0 && hex.r === 0 && hex.s === 0,
-      isObstacleAuxiliary: hex.q !== 0 || hex.r !== 0 || hex.s !== 0,
-    }
-    const cellDecorations: FlatTileDecoration[] = []
-    svgDecorationElements(
-      SvgHexDecor({ hex: boardHex }),
-      IDENTITY_TRANSFORM,
-      cellDecorations,
-    )
+    const isAuxiliary = hex.q !== 0 || hex.r !== 0 || hex.s !== 0
+    const paths =
+      piece.terrain === HexTerrain.snow || piece.terrain === HexTerrain.ice
+        ? [
+            {
+              d: snowIceFlakePath,
+              transform: `scale(${0.105 * SVG_HEX_RADIUS}) translate(-28.7, -1074.2)`,
+              color:
+                piece.terrain === HexTerrain.snow
+                  ? svgColors.snowDecor
+                  : svgColors.iceDecor,
+            },
+          ]
+        : piece.terrain === HexTerrain.road ||
+            piece.terrain === HexTerrain.wallWalk
+          ? roadCobblestonePaths.map((d) => ({
+              d,
+              transform: `translate(${-28.812 * 11}, ${-2038.11 * 11}) scale(11)`,
+              color: svgColors.roadDecor,
+            }))
+          : piece.terrain === HexTerrain.toxic ||
+              piece.terrain === HexTerrain.toxicWater
+            ? toxicNuclearPaths.map((d) => ({
+                d,
+                transform: `translate(${-28.73 * 11}, ${-1556.155 * 11}) scale(11)`,
+                color:
+                  piece.terrain === HexTerrain.toxic
+                    ? svgColors.toxicLandDecor
+                    : svgColors.toxicWaterDecor,
+              }))
+            : [
+                genWoodPlankPath1(SVG_HEX_RADIUS, SVG_BORDER_WIDTH),
+                genWoodPlankPath2(SVG_HEX_RADIUS, SVG_BORDER_WIDTH),
+                genWoodPlankPath3(SVG_HEX_RADIUS, SVG_BORDER_WIDTH),
+              ].map(({ path }) => ({
+                d: path,
+                transform: isAuxiliary ? 'rotate(180)' : undefined,
+                color: svgColors.cannon,
+              }))
     const pixel = hexUtilsHexToPixel(hex)
-    const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
-    for (const decoration of cellDecorations) {
-      decoration.geometry.translate(pixel.x * scale, 0, pixel.y * scale)
+    for (const { d, transform, color } of paths) {
+      const cellDecorations = flatGeometryFromSvgPath(
+        d,
+        svgTransformFor(transform),
+        color,
+      )
+      for (const decoration of cellDecorations) {
+        decoration.geometry.translate(pixel.x * scale, 0, pixel.y * scale)
+      }
+      decorations.push(...cellDecorations)
     }
-    decorations.push(...cellDecorations)
   }
   return decorations
 }
@@ -882,16 +842,10 @@ const artworkLabelsForPiece = (inventoryID: string, rotation = 0) => {
       const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
       labels.push({
         text: 'D O O R',
-        position: [
-          (x * Math.cos(angle)) * scale,
-          0,
-          (x * Math.sin(angle)) * scale,
-        ],
+        position: [x * Math.cos(angle) * scale, 0, x * Math.sin(angle) * scale],
       })
     }
-  } else if (
-    inventoryID === Pieces.laurWallArch
-  ) {
+  } else if (inventoryID === Pieces.laurWallArch) {
     const pieceRotation = (((rotation % 6) + 6) % 6) * 60
     const svgX =
       pieceRotation === 150 || pieceRotation === 210
@@ -902,9 +856,9 @@ const artworkLabelsForPiece = (inventoryID: string, rotation = 0) => {
     labels.push({
       text: 'ARCH',
       position: [
-        (svgX * Math.cos(angle)) * scale,
+        svgX * Math.cos(angle) * scale,
         0,
-        (svgX * Math.sin(angle)) * scale,
+        svgX * Math.sin(angle) * scale,
       ],
     })
   }
@@ -926,7 +880,7 @@ export const svgShapePathToFlatGeometries = (
   },
 ): FlatTileDecoration[] => {
   const decorations: FlatTileDecoration[] = []
-  for (const shape of SVGLoader.createShapes(path)) {
+  for (const shape of path.toShapes(false)) {
     const geometry = new ShapeGeometry(shape, SVG_CURVE_SEGMENTS)
     geometry.scale(scale, -scale, 1)
     // SVG y-down becomes world +Z. The reflection reverses triangle
@@ -1054,10 +1008,8 @@ export const getFlatTileRecipe = (inventoryID: string) => {
   return geometryCache.get(inventoryID)
 }
 
-export const getFlatTileArtworkLabels = (
-  inventoryID: string,
-  rotation = 0,
-) => artworkLabelsForPiece(inventoryID, rotation)
+export const getFlatTileArtworkLabels = (inventoryID: string, rotation = 0) =>
+  artworkLabelsForPiece(inventoryID, rotation)
 
 export const getFlatTileCoverage = (inventoryID: string) => {
   const recipe = getFlatTileRecipe(inventoryID)

@@ -13,6 +13,7 @@ import { svgColors } from '../world/maphex/hexColors'
 import {
   convertFlatTile,
   flatTilePolygonArea,
+  getFlatTileArtworkLabels,
   getFlatTileCatalogueCoverage,
   getFlatTileCoverage,
   getFlatTileRecipe,
@@ -222,6 +223,131 @@ describe('flat-tile converter', () => {
     expect(second).toBe(first)
     expect(second?.fillGeometry).toBe(first?.fillGeometry)
     expect(first?.fillColor).toBe(svgColors.grass)
+  })
+
+  it('converts every catalogue piece at integer and half-step rotations', () => {
+    for (const piece of Object.values(piecesSoFar)) {
+      for (let halfStep = 0; halfStep < 12; halfStep += 1) {
+        expect(() =>
+          convertFlatTile({
+            inventoryID: piece.id,
+            rotation: halfStep / 2,
+            pieceCoords: { q: 0, r: 0, s: 0 },
+            altitude: 0,
+          }),
+        ).not.toThrow()
+      }
+    }
+  })
+
+  it.each([
+    [Pieces.snow1, 1],
+    [Pieces.ice1, 1],
+    [Pieces.road1, 4],
+    [Pieces.toxic1, 3],
+    [Pieces.toxicWater1, 3],
+    [Pieces.wood2, 6],
+  ] as const)(
+    'converts the %s SVG decoration paths into footprint geometry',
+    (inventoryID, minimumDecorationCount) => {
+      const recipe = getFlatTileRecipe(inventoryID)!
+      expect(recipe.decorations.length).toBeGreaterThanOrEqual(
+        minimumDecorationCount,
+      )
+      expect(
+        convertFlatTile({
+          inventoryID,
+          rotation: 2,
+          pieceCoords: { q: 0, r: 0, s: 0 },
+          altitude: 0,
+        })?.recipe.decorations,
+      ).toBe(recipe.decorations)
+      expect(recipe.coverage).toBe('full')
+    },
+  )
+
+  it('keeps terrain decoration vertices inside their filled footprint', () => {
+    const cross = (
+      first: [number, number],
+      second: [number, number],
+      third: [number, number],
+    ) =>
+      (second[0] - first[0]) * (third[1] - first[1]) -
+      (second[1] - first[1]) * (third[0] - first[0])
+
+    const containsPoint = (
+      geometry: NonNullable<
+        ReturnType<typeof getFlatTileRecipe>
+      >['fillGeometry'],
+      point: [number, number],
+    ) => {
+      if (!geometry) return false
+      const positions = geometry.getAttribute('position')
+      const index = geometry.getIndex()
+      const triangleCount = (index?.count ?? positions.count) / 3
+      for (let triangle = 0; triangle < triangleCount; triangle += 1) {
+        const points = [0, 1, 2].map((corner) => {
+          const vertex = index
+            ? index.getX(triangle * 3 + corner)
+            : triangle * 3 + corner
+          return [positions.getX(vertex), positions.getZ(vertex)] as [
+            number,
+            number,
+          ]
+        })
+        const signs = [
+          cross(points[0], points[1], point),
+          cross(points[1], points[2], point),
+          cross(points[2], points[0], point),
+        ]
+        if (
+          signs.every((value) => value >= -1e-5) ||
+          signs.every((value) => value <= 1e-5)
+        ) {
+          return true
+        }
+      }
+      return false
+    }
+
+    for (const inventoryID of [
+      Pieces.snow1,
+      Pieces.ice1,
+      Pieces.road1,
+      Pieces.toxic1,
+      Pieces.toxicWater1,
+      Pieces.wood2,
+    ]) {
+      const recipe = getFlatTileRecipe(inventoryID)!
+      for (const decoration of recipe.decorations) {
+        const positions = decoration.geometry.getAttribute('position')
+        for (let index = 0; index < positions.count; index += 1) {
+          expect(
+            containsPoint(recipe.fillGeometry, [
+              positions.getX(index),
+              positions.getZ(index),
+            ]),
+          ).toBe(true)
+        }
+      }
+    }
+  })
+
+  it('returns SVG labels as upright text with SVG-matched positions', () => {
+    expect(getFlatTileArtworkLabels(Pieces.glyphPower)).toEqual([
+      { text: '?', position: [0, 0, 0] },
+    ])
+    expect(getFlatTileArtworkLabels(Pieces.tree10)).toEqual([
+      { text: '10', position: [0, 0, 0] },
+    ])
+    const doorPosition = getFlatTileArtworkLabels(Pieces.castleArch, 2).find(
+      ({ text }) => text === 'D O O R',
+    )?.position
+    closeTo(doorPosition![0], (HEXGRID_HEX_RADIUS * Math.sqrt(3)) / 2)
+    closeTo(doorPosition![2], -1.5 * HEXGRID_HEX_RADIUS)
+    const laurArchLabel = getFlatTileArtworkLabels(Pieces.laurWallArch, 0.5)[0]
+    closeTo(laurArchLabel.position[0], 0.4875)
+    closeTo(laurArchLabel.position[2], 0.2814582562)
   })
 
   it('reports every catalogue entry without equating undrawn pieces with coverage', () => {

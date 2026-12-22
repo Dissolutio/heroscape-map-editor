@@ -172,9 +172,7 @@ export default function FlatPreviewPage() {
       const matchesName = `${row.title} ${row.inventoryID}`
         .toLowerCase()
         .includes(nameFilter.trim().toLowerCase())
-      return (
-        matchesName && (!terrainFilter || terrain === terrainFilter)
-      )
+      return matchesName && (!terrainFilter || terrain === terrainFilter)
     })
     const rows = Math.max(1, Math.ceil(filtered.length / PREVIEW_COLUMNS))
     const centerX = ((PREVIEW_COLUMNS - 1) * PREVIEW_SPACING) / 2
