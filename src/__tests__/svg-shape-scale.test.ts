@@ -23,7 +23,7 @@ const shapeFixtures: Record<keyof typeof shapeFunctions, ShapeFixture> = {
   genWoodPlankPath2: withBorderWidth(),
   genWoodPlankPath3: withBorderWidth(),
   getBattlementSvgPolygonPoints: withBorderWidth(),
-  getBattlementSvgBorderPolygonPoints: {
+  getBattlementSvgStrokePolygons: {
     args: [100, 8],
     scaleArgs: [0, 1],
   },
@@ -33,10 +33,14 @@ const shapeFixtures: Record<keyof typeof shapeFunctions, ShapeFixture> = {
     borderWidthArg: 1,
     offsetArg: 2,
   },
-  getLadderSvgBorderPolygonPoints: {
+  getLadderSvgStrokePolygons: {
     args: [100, 4, 0],
     scaleArgs: [0, 1, 2],
     offsetArg: 2,
+  },
+  getHiveBlobSvgStrokePolygons: {
+    args: [100, 20],
+    scaleArgs: [0, 1],
   },
   getCastleArchShapeSvgPolygonPoints: withBorderWidth(),
   getCastleArchSvgFilledSilhouettePoints: {

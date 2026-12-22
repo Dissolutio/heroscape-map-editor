@@ -26,16 +26,18 @@ import {
   get9HexWallWalkSvgPolygonPointsAt00,
   get24HexOutlineSvgPolygonPoints,
   get24HexSvgPolygonPointsAt00,
-  getBattlementSvgBorderPolygonPoints,
+  getBattlementSvgPolygonPoints,
+  getBattlementSvgStrokePolygons,
   getCastleArchSvgFilledSilhouettePoints,
   getCastleCornerShapeSvgPolygonPoints,
   getCastleEndShapeSvgPolygonPoints,
   getCastleStraightShapeSvgPolygonPoints,
   getFortifiedWallSvgPolygonPoints,
+  getHiveBlobSvgStrokePolygons,
   getHexagonSvgPolygonPointsAt00,
   getJungleTriangleShape,
   getLadderSvgPolygonPoints,
-  getLadderSvgBorderPolygonPoints,
+  getLadderSvgStrokePolygons,
   getLaurLongWallSvgPolygonPoints,
   getLaurPillarShape,
   getLaurShortWallPolygonPoints,
@@ -82,6 +84,25 @@ import {
 } from '../world/maphex/hexColors'
 import { svgHiveBlobD } from './svg-hive'
 import { hexTextStyle, singleHexObstacleHeightTextProps } from './svgText'
+
+const SvgStrokePolygons = ({
+  polygons,
+  fill,
+}: {
+  polygons: Array<Array<{ x: number; y: number }>>
+  fill: string
+}) => (
+  <path
+    d={polygons
+      .map(
+        (corners) =>
+          `M ${corners.map((point) => `${point.x},${point.y}`).join(' L ')} Z`,
+      )
+      .join(' ')}
+    fill={fill}
+    fillRule="evenodd"
+  />
+)
 
 export type SvgMapShapeSettings = {
   genericSolidCapColor: string
@@ -718,13 +739,11 @@ export const SvgHive6 = ({
     SVG_HEX_RADIUS,
     SVG_TREE_JUNGLE_OUTCROP_BORDER_WIDTH,
   )
-  const blobStrokeWidth = SVG_BORDER_WIDTH / 2.4
-  const blobCenterX = 292
-  const blobCenterY = 180
-  const blobScaleX = blobStrokeWidth / 477
-  const blobScaleY = blobStrokeWidth / 230
-  const blobTransform = (scale: number) =>
-    `translate(${-2 * SVG_HEX_APOTHEM},${-SVG_HEX_RADIUS}) translate(${blobCenterX},${blobCenterY}) scale(${1 + scale * blobScaleX},${1 + scale * blobScaleY}) translate(${-blobCenterX},${-blobCenterY})`
+  const blobTransform = `translate(${-2 * SVG_HEX_APOTHEM},${-SVG_HEX_RADIUS})`
+  const blobStrokePolygons = getHiveBlobSvgStrokePolygons(
+    SVG_HEX_RADIUS,
+    SVG_BORDER_WIDTH / 2.4,
+  )
   const ellipseRingPath = (
     cx: number,
     cy: number,
@@ -738,22 +757,6 @@ export const SvgHive6 = ({
     const innerRy = ry - halfWidth
     return `M ${cx + outerRx} ${cy} A ${outerRx} ${outerRy} 0 1 0 ${cx - outerRx} ${cy} A ${outerRx} ${outerRy} 0 1 0 ${cx + outerRx} ${cy} Z M ${cx + innerRx} ${cy} A ${innerRx} ${innerRy} 0 1 1 ${cx - innerRx} ${cy} A ${innerRx} ${innerRy} 0 1 1 ${cx + innerRx} ${cy} Z`
   }
-  const hiveBlobFill = (color: string, opacity?: number) => (
-    <path
-      d={svgHiveBlobD}
-      fill={color}
-      transform={blobTransform(-1)}
-      opacity={opacity}
-    />
-  )
-  const hiveBlobOutline = (color: string, opacity?: number) => (
-    <path
-      d={svgHiveBlobD}
-      fill={color}
-      transform={blobTransform(1)}
-      opacity={opacity}
-    />
-  )
   const hiveEllipse = (
     cx: number,
     cy: number,
@@ -805,13 +808,18 @@ export const SvgHive6 = ({
       />
       {/* Inner blob made in Inkscape, so not dynamic yet */}
       {isSubLevel && (
-        hiveBlobOutline('white', OPACITY_SUBLEVEL)
+        <g transform={blobTransform} opacity={OPACITY_SUBLEVEL}>
+          <path d={svgHiveBlobD} fill="white" />
+          <SvgStrokePolygons polygons={blobStrokePolygons} fill="white" />
+        </g>
       )}
-      {hiveBlobOutline(
-        'black',
-        isSubLevel ? OPACITY_SUBLEVEL : undefined,
-      )}
-      {hiveBlobFill(fillColor, isSubLevel ? OPACITY_SUBLEVEL : undefined)}
+      <g
+        transform={blobTransform}
+        opacity={isSubLevel ? OPACITY_SUBLEVEL : undefined}
+      >
+        <path d={svgHiveBlobD} fill={fillColor} />
+        <SvgStrokePolygons polygons={blobStrokePolygons} fill="black" />
+      </g>
       {/* Little marro bubbles made in Inkscape, so not dynamic yet */}
       {hiveEllipse(
         9.4113,
@@ -859,22 +867,10 @@ export const SvgRuins2 = ({
 
   return (
     <>
-      {isSubLevel &&
-        polygons.map((corners, index) => (
-          <polygon
-            key={`ruins2-backer-${index}`}
-            points={corners.map((point) => `${point.x},${point.y}`).join(' ')}
-            fill="white"
-          />
-        ))}
-      {polygons.map((corners, index) => (
-        <polygon
-          key={`ruins2-wall-${index}`}
-          points={corners.map((point) => `${point.x},${point.y}`).join(' ')}
-          fill={fillColor}
-          opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
-        />
-      ))}
+      {isSubLevel && <SvgStrokePolygons polygons={polygons} fill="white" />}
+      <g opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}>
+        <SvgStrokePolygons polygons={polygons} fill={fillColor} />
+      </g>
     </>
   )
 }
@@ -893,22 +889,10 @@ export const SvgRuins3 = ({
 
   return (
     <>
-      {isSubLevel &&
-        polygons.map((corners, index) => (
-          <polygon
-            key={`ruins3-backer-${index}`}
-            points={corners.map((point) => `${point.x},${point.y}`).join(' ')}
-            fill="white"
-          />
-        ))}
-      {polygons.map((corners, index) => (
-        <polygon
-          key={`ruins3-wall-${index}`}
-          points={corners.map((point) => `${point.x},${point.y}`).join(' ')}
-          fill={fillColor}
-          opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
-        />
-      ))}
+      {isSubLevel && <SvgStrokePolygons polygons={polygons} fill="white" />}
+      <g opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}>
+        <SvgStrokePolygons polygons={polygons} fill={fillColor} />
+      </g>
     </>
   )
 }
@@ -946,22 +930,10 @@ export const SvgMarvelRuin = ({
 
   return (
     <>
-      {isSubLevel &&
-        polygons.map((corners, index) => (
-          <polygon
-            key={`marvel-ruin-backer-${index}`}
-            points={corners.map((point) => `${point.x},${point.y}`).join(' ')}
-            fill="white"
-          />
-        ))}
-      {polygons.map((corners, index) => (
-        <polygon
-          key={`marvel-ruin-wall-${index}`}
-          points={corners.map((point) => `${point.x},${point.y}`).join(' ')}
-          fill={fillColor}
-          opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
-        />
-      ))}
+      {isSubLevel && <SvgStrokePolygons polygons={polygons} fill="white" />}
+      <g opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}>
+        <SvgStrokePolygons polygons={polygons} fill={fillColor} />
+      </g>
     </>
   )
 }
@@ -1140,17 +1112,15 @@ export const SvgBattlement = ({
   const borderColor = isSubLevel
     ? svgSubLevelColors.battlementBorder
     : svgColors.battlementBorder
-  const { points: borderPoints, fillCorners } = getBattlementSvgBorderPolygonPoints(
+  const borderPolygons = getBattlementSvgStrokePolygons(
     SVG_HEX_RADIUS,
     SVG_BORDER_WIDTH / 2,
   )
-  const fillPoints = fillCorners
-    .map((point) => `${point.x},${point.y}`)
-    .join(' ')
+  const { points } = getBattlementSvgPolygonPoints(SVG_HEX_RADIUS, 0)
   return (
     <>
-      <polygon points={borderPoints} fill={borderColor} />
-      <polygon points={fillPoints} fill={fillColor} />
+      <polygon points={points} fill={fillColor} />
+      <SvgStrokePolygons polygons={borderPolygons} fill={borderColor} />
     </>
   )
 }
@@ -1169,17 +1139,11 @@ export const SvgLadder = ({
     0,
     isPieceKeyPreview ? -SVG_HEX_RADIUS : 0,
   )
-  const {
-    points: borderPoints,
-    fillCorners,
-  } = getLadderSvgBorderPolygonPoints(
+  const strokePolygons = getLadderSvgStrokePolygons(
     SVG_HEX_RADIUS * (isPieceKeyPreview ? 2 : 1),
     SVG_BORDER_WIDTH / 4,
     isPieceKeyPreview ? -SVG_HEX_RADIUS : 0,
   )
-  const fillPoints = fillCorners
-    .map((point) => `${point.x},${point.y}`)
-    .join(' ')
   return (
     <>
       {isSubLevel && (
@@ -1188,16 +1152,10 @@ export const SvgLadder = ({
           borderWidth={SVG_BORDER_WIDTH / 4}
         />
       )}
-      <polygon
-        points={borderPoints}
-        fill="black"
-        opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
-      />
-      <polygon
-        points={fillPoints}
-        fill={fillColor}
-        opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}
-      />
+      <g opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}>
+        <polygon points={points} fill={fillColor} />
+        <SvgStrokePolygons polygons={strokePolygons} fill="black" />
+      </g>
     </>
   )
 }
