@@ -72,13 +72,22 @@ test('phone touch pans and pinches without placing a piece', async ({
       count: window.__TEST__?.snapshot().pieceCount,
     }))
     if (!before.camera) throw new Error('Camera pose unavailable')
+    // The new piece is selected, so a finger on it would drag it. Pan and
+    // pinch from empty table instead.
+    const emptyPoint = await page.evaluate(
+      () =>
+        window.__TEST__?.screenPosOfHex({ q: 1, r: 4, altitude: 0 }) ?? null,
+    )
+    if (!emptyPoint) throw new Error('Empty table is not on screen')
+    const panX = bounds.x + emptyPoint.x
+    const panY = bounds.y + emptyPoint.y
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchStart',
-      touchPoints: [{ x, y, id: 1 }],
+      touchPoints: [{ x: panX, y: panY, id: 1 }],
     })
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchMove',
-      touchPoints: [{ x: x + 50, y: y + 30, id: 1 }],
+      touchPoints: [{ x: panX + 50, y: panY + 30, id: 1 }],
     })
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchEnd',
@@ -98,15 +107,15 @@ test('phone touch pans and pinches without placing a piece', async ({
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchStart',
       touchPoints: [
-        { x: x - 25, y, id: 1 },
-        { x: x + 25, y, id: 2 },
+        { x: panX - 25, y: panY, id: 1 },
+        { x: panX + 25, y: panY, id: 2 },
       ],
     })
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchMove',
       touchPoints: [
-        { x: x - 70, y, id: 1 },
-        { x: x + 25, y, id: 2 },
+        { x: panX - 70, y: panY, id: 1 },
+        { x: panX + 25, y: panY, id: 2 },
       ],
     })
     await cdp.send('Input.dispatchTouchEvent', {
