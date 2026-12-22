@@ -1,6 +1,11 @@
 import type { BoardHex, BoardHexes, BoardPiece, CubeCoordinate } from '../types'
 import { genBoardHexID, getBoardHex3DCoords } from '../utils/map-utils'
 
+export const isRotationPivotEnabled = (state: {
+  cameraMode: 'free' | 'birdsEye'
+  isTouchFirst: boolean
+}) => state.cameraMode === 'free' && !state.isTouchFirst
+
 export type RotationPivot = {
   uid: string
   coords: CubeCoordinate

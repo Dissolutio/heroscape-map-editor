@@ -2,6 +2,7 @@ import type { CameraControls } from '@react-three/drei'
 import type { RootState, ThreeEvent } from '@react-three/fiber'
 import { enqueueSnackbar } from 'notistack'
 import type React from 'react'
+import { Plane, Raycaster, Vector2, Vector3 } from 'three'
 import {
   type DragCancelReason,
   type DragEvent,
@@ -48,8 +49,8 @@ import {
 } from '../../performance/performanceTiming'
 import useBoundStore from '../../store/store'
 import { type BoardHex, type BoardPiece, Pieces } from '../../types'
-import { HEXGRID_HEX_HEIGHT } from '../../utils/constants'
-import { genBoardHexID } from '../../utils/map-utils'
+import { CLICK_DRAG_TOLERANCE_PX } from '../../utils/constants'
+import { genBoardHexID, getBoardHex3DCoords } from '../../utils/map-utils'
 
 /**
  * Drag-to-move wiring: turns pointer events into the pure state machine in
@@ -81,6 +82,183 @@ let getR3F: (() => RootState) | null = null
 let hitThisMove = false
 let dragPointerWorldPoint: { x: number; z: number } | null = null
 let dragPointerLift = 0
+let activePointerId: number | null = null
+let cancelledForSecondPointer = false
+let activePointerType = ''
+let touchContextMenuHandler:
+  | ((uid: string, position: { x: number; y: number }) => void)
+  | null = null
+let pendingLongPress: {
+  pointerId: number
+  uid: string
+  x: number
+  y: number
+  timeout: number
+} | null = null
+let longPressPointerId: number | null = null
+let longPressMenu: {
+  uid: string
+  x: number
+  y: number
+  openOnRelease: boolean
+  previousHoveredPieceID: string
+} | null = null
+let clickSuppressionTimeout: ReturnType<typeof setTimeout> | null = null
+const touchRaycaster = new Raycaster()
+const touchPointerNdc = new Vector2()
+const touchPlane = new Plane()
+const touchPlanePoint = new Vector3()
+const touchOffsetPoint = new Vector3()
+const touchPlaneNormal = new Vector3(0, 1, 0)
+
+function stopLongPressTracking() {
+  window.removeEventListener('pointermove', onLongPressPointerMove, true)
+  window.removeEventListener('pointerup', onLongPressPointerUp, true)
+  window.removeEventListener('pointercancel', onLongPressPointerCancel, true)
+  window.removeEventListener('pointerdown', onLongPressPointerDown, true)
+  window.removeEventListener('blur', onLongPressBlur)
+}
+
+function clearPendingLongPress() {
+  if (!pendingLongPress) return
+  window.clearTimeout(pendingLongPress.timeout)
+  pendingLongPress = null
+}
+
+function clearLongPressHighlight() {
+  if (!longPressMenu) return
+  const { hoveredPieceID, toggleHoveredPieceID } = useBoundStore.getState()
+  if (hoveredPieceID === longPressMenu.uid) {
+    toggleHoveredPieceID(longPressMenu.previousHoveredPieceID)
+  }
+}
+
+function cancelLongPressMenu() {
+  if (!longPressMenu?.openOnRelease) return
+  longPressMenu.openOnRelease = false
+  clearLongPressHighlight()
+}
+
+function cancelLongPressForPointer(pointerId: number) {
+  if (pendingLongPress?.pointerId === pointerId) {
+    clearPendingLongPress()
+    stopLongPressTracking()
+  }
+  if (longPressPointerId === pointerId) cancelLongPressMenu()
+}
+
+function onLongPressPointerMove(event: PointerEvent) {
+  const pending = pendingLongPress
+  if (
+    pending?.pointerId === event.pointerId &&
+    Math.hypot(event.clientX - pending.x, event.clientY - pending.y) >
+      CLICK_DRAG_TOLERANCE_PX
+  ) {
+    clearPendingLongPress()
+    stopLongPressTracking()
+    return
+  }
+  if (longPressPointerId !== event.pointerId || !longPressMenu) return
+  if (
+    Math.hypot(
+      event.clientX - longPressMenu.x,
+      event.clientY - longPressMenu.y,
+    ) > CLICK_DRAG_TOLERANCE_PX
+  ) {
+    cancelLongPressMenu()
+  }
+}
+
+function onLongPressPointerUp(event: PointerEvent) {
+  if (longPressPointerId === event.pointerId) {
+    const menu = longPressMenu
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    longPressPointerId = null
+    clearLongPressHighlight()
+    longPressMenu = null
+    stopLongPressTracking()
+    if (activePointerId === event.pointerId) {
+      dispatch({ type: 'release' })
+      end()
+    }
+    swallowNextClick()
+    if (menu?.openOnRelease) {
+      window.setTimeout(
+        () => touchContextMenuHandler?.(menu.uid, { x: menu.x, y: menu.y }),
+        0,
+      )
+    }
+  }
+  if (pendingLongPress?.pointerId === event.pointerId) {
+    clearPendingLongPress()
+    stopLongPressTracking()
+  }
+}
+
+function onLongPressPointerCancel(event: PointerEvent) {
+  if (longPressPointerId === event.pointerId) {
+    longPressPointerId = null
+    clearLongPressHighlight()
+    longPressMenu = null
+    stopLongPressTracking()
+    return
+  }
+  if (pendingLongPress?.pointerId !== event.pointerId) return
+  clearPendingLongPress()
+  longPressPointerId = null
+  stopLongPressTracking()
+}
+
+function onLongPressPointerDown(event: PointerEvent) {
+  if (pendingLongPress && event.pointerId !== pendingLongPress.pointerId) {
+    clearPendingLongPress()
+    stopLongPressTracking()
+  }
+  if (longPressPointerId !== null && event.pointerId !== longPressPointerId) {
+    cancelLongPressMenu()
+  }
+}
+
+function onLongPressBlur() {
+  clearPendingLongPress()
+  longPressPointerId = null
+  clearLongPressHighlight()
+  longPressMenu = null
+  stopLongPressTracking()
+}
+
+function startLongPress(event: PointerEvent, uid: string | undefined) {
+  if (event.pointerType !== 'touch' || !event.isPrimary || !uid) return
+  clearPendingLongPress()
+  longPressPointerId = null
+  const { pointerId, clientX: x, clientY: y } = event
+  const timeout = window.setTimeout(() => {
+    const pending = pendingLongPress
+    if (!pending || pending.pointerId !== pointerId) return
+    pendingLongPress = null
+    longPressPointerId = pointerId
+    const { hoveredPieceID, toggleHoveredPieceID } = useBoundStore.getState()
+    longPressMenu = {
+      uid,
+      x,
+      y,
+      openOnRelease: true,
+      previousHoveredPieceID: hoveredPieceID,
+    }
+    toggleHoveredPieceID(uid)
+    if (typeof navigator.vibrate === 'function') navigator.vibrate(35)
+    if (activePointerId === pointerId && state.phase !== 'idle') {
+      cancel('longpress')
+    }
+  }, 500)
+  pendingLongPress = { pointerId, uid, x, y, timeout }
+  window.addEventListener('pointermove', onLongPressPointerMove, true)
+  window.addEventListener('pointerup', onLongPressPointerUp, true)
+  window.addEventListener('pointercancel', onLongPressPointerCancel, true)
+  window.addEventListener('pointerdown', onLongPressPointerDown, true)
+  window.addEventListener('blur', onLongPressBlur)
+}
 
 /** World.tsx registers the camera controls and the R3F state. */
 export function registerDragContext(
@@ -93,6 +271,15 @@ export function registerDragContext(
     end()
     cameraControlsRef = null
     getR3F = null
+  }
+}
+
+export function registerTouchContextMenuHandler(
+  handler: (uid: string, position: { x: number; y: number }) => void,
+) {
+  touchContextMenuHandler = handler
+  return () => {
+    if (touchContextMenuHandler === handler) touchContextMenuHandler = null
   }
 }
 
@@ -110,6 +297,15 @@ export function setDragRotationHotkeyLabels(labels: {
 
 /** A pending press counts too, so rotation cannot mutate its stale drag data. */
 export const hasDragRotationPress = () => state.phase !== 'idle'
+
+export function cancelDragForModeChange() {
+  clearPendingLongPress()
+  longPressPointerId = null
+  clearLongPressHighlight()
+  longPressMenu = null
+  stopLongPressTracking()
+  cancel('modechange')
+}
 
 export function rotateDragWithHotkey(direction: 1 | -1) {
   if (!hasDragRotationPress()) return false
@@ -187,6 +383,7 @@ function dispatch(event: DragEvent) {
 }
 
 function onWindowPointerMoveCapture(event: PointerEvent) {
+  if (event.pointerId !== activePointerId) return
   const startedAt = startPerformanceTiming()
   try {
     // before R3F handles this move: nothing has reported a target yet
@@ -209,7 +406,8 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
   }
 }
 
-function onWindowPointerMove() {
+function onWindowPointerMove(event: PointerEvent) {
+  if (event.pointerId !== activePointerId) return
   const startedAt = startPerformanceTiming()
   try {
     // after R3F: the pointer is over nothing that can take the piece
@@ -220,6 +418,7 @@ function onWindowPointerMove() {
 }
 
 function onWindowPointerUpCapture(event: PointerEvent) {
+  if (event.pointerId !== activePointerId) return
   if (event.button !== 0) return
   const swallow = shouldSwallowRelease(state)
   const outcome = dispatch({ type: 'release' })
@@ -235,8 +434,22 @@ function onWindowPointerUpCapture(event: PointerEvent) {
   end()
 }
 
-function onWindowPointerCancel() {
+function onWindowPointerCancel(event: PointerEvent) {
+  if (event.pointerId !== activePointerId) return
   cancel('pointercancel')
+  activePointerId = null
+}
+
+function onCanvasPointerLeave(event: PointerEvent) {
+  if (event.pointerId !== activePointerId) return
+  cancelLongPressForPointer(event.pointerId)
+  cancel('canvasleave')
+}
+
+function onCanvasLostPointerCapture(event: PointerEvent) {
+  if (event.pointerId !== activePointerId) return
+  cancelLongPressForPointer(event.pointerId)
+  cancel('lostcapture')
 }
 
 function onWindowWheelCapture(event: WheelEvent) {
@@ -284,16 +497,30 @@ function onWindowKeyDownCapture(event: KeyboardEvent) {
 }
 
 function onWindowBlur() {
+  onLongPressBlur()
   cancel('blur')
 }
 
-function onWindowPointerDownCapture() {
+function onWindowPointerDownCapture(event: PointerEvent) {
+  if (
+    activePointerId !== null &&
+    event.pointerId !== activePointerId &&
+    event.pointerType === 'touch'
+  ) {
+    cancelledForSecondPointer = true
+    cancel('secondpointer')
+  }
   // the release of a cancelled drag never came (e.g. it happened in another
   // window): a new press must not have its release swallowed
-  if (state.phase === 'idle' && state.swallowRelease) {
+  if (
+    state.phase === 'idle' &&
+    state.swallowRelease &&
+    !cancelledForSecondPointer
+  ) {
     state = initialDragState
     unlisten()
   }
+  cancelledForSecondPointer = false
 }
 
 function onWindowContextMenuCapture(event: MouseEvent) {
@@ -309,14 +536,20 @@ function onWindowClickCapture(event: MouseEvent) {
 }
 
 function swallowNextClick() {
+  stopSwallowingClicks()
   window.addEventListener('click', onWindowClickCapture, true)
   // a release outside the page sends no click: the next press clears it
   window.addEventListener('pointerdown', stopSwallowingClicks, true)
+  clickSuppressionTimeout = setTimeout(stopSwallowingClicks, 400)
 }
 
 function stopSwallowingClicks() {
   window.removeEventListener('click', onWindowClickCapture, true)
   window.removeEventListener('pointerdown', stopSwallowingClicks, true)
+  if (clickSuppressionTimeout !== null) {
+    clearTimeout(clickSuppressionTimeout)
+    clickSuppressionTimeout = null
+  }
 }
 
 function listen() {
@@ -328,6 +561,9 @@ function listen() {
   window.addEventListener('blur', onWindowBlur)
   window.addEventListener('pointerdown', onWindowPointerDownCapture, true)
   window.addEventListener('contextmenu', onWindowContextMenuCapture, true)
+  const canvas = getR3F?.().gl.domElement
+  canvas?.addEventListener('pointerleave', onCanvasPointerLeave)
+  canvas?.addEventListener('lostpointercapture', onCanvasLostPointerCapture)
 }
 
 function listenWheel() {
@@ -355,6 +591,9 @@ function unlisten() {
   window.removeEventListener('blur', onWindowBlur)
   window.removeEventListener('pointerdown', onWindowPointerDownCapture, true)
   window.removeEventListener('contextmenu', onWindowContextMenuCapture, true)
+  const canvas = getR3F?.().gl.domElement
+  canvas?.removeEventListener('pointerleave', onCanvasPointerLeave)
+  canvas?.removeEventListener('lostpointercapture', onCanvasLostPointerCapture)
 }
 
 // --- Press, target, drop ---
@@ -370,6 +609,7 @@ export function pressPieceForDrag(
   uid: string | undefined,
 ) {
   event.stopPropagation()
+  startLongPress(event.nativeEvent, uid)
   if (!uid || event.button !== 0 || state.phase !== 'idle') return
   const {
     selectedPieceIDs,
@@ -401,10 +641,11 @@ export function pressPieceForDrag(
 
   lockCamera()
   stopSwallowingClicks()
+  activePointerId = event.nativeEvent.pointerId
+  activePointerType = event.nativeEvent.pointerType
   dragged = { bp, members, target: null }
   dragPointerWorldPoint = null
-  dragPointerLift =
-    event.nativeEvent.pointerType === 'touch' ? HEXGRID_HEX_HEIGHT : 0
+  dragPointerLift = 0
   targetKey = ''
   rotationSteps = 0
   wheelAccumulator = initialWheelRotationAccumulator
@@ -444,15 +685,103 @@ export function reportDragTargetHex(
   hex: BoardHex | undefined,
   ownerUID = hex?.boardPieceUID,
   worldPoint?: { x: number; z: number },
+  screenPoint?: { x: number; y: number },
 ): boolean {
   if (state.phase !== 'dragging' || !dragged || !hex) return false
-  if (ownerUID && dragged.members.some((member) => member.uid === ownerUID)) {
+  const shifted = getTouchOffsetTarget(hex, worldPoint, screenPoint)
+  const shiftedOwnerUID =
+    activePointerType === 'touch' ? shifted.hex.boardPieceUID : ownerUID
+  if (
+    shiftedOwnerUID &&
+    dragged.members.some((member) => member.uid === shiftedOwnerUID)
+  ) {
     return false
   }
-  const targetHex = getLadderDragTargetHex(hex, ownerUID)
+  const targetHex = getLadderDragTargetHex(shifted.hex, shiftedOwnerUID)
   hitThisMove = true
-  setTarget(targetHex, worldPoint)
+  setTarget(targetHex, shifted.worldPoint)
   return true
+}
+
+function getTouchOffsetTarget(
+  hex: BoardHex,
+  worldPoint: { x: number; z: number } | undefined,
+  screenPoint: { x: number; y: number } | undefined,
+) {
+  if (
+    !worldPoint ||
+    !screenPoint ||
+    !dragged ||
+    !getR3F ||
+    activePointerType !== 'touch'
+  ) {
+    return { hex, worldPoint }
+  }
+  const canvas = getR3F().gl.domElement
+  const bounds = canvas.getBoundingClientRect()
+  if (!bounds.width || !bounds.height) return { hex, worldPoint }
+  const { camera } = getR3F()
+  const { boardHexes: currentBoardHexes } = useBoundStore.getState()
+  const supportHex =
+    currentBoardHexes[
+      genBoardHexID({
+        q: hex.q,
+        r: hex.r,
+        s: hex.s,
+        altitude: hex.altitude,
+      })
+    ]
+  const planeY = getBoardHex3DCoords({
+    q: hex.q,
+    r: hex.r,
+    s: hex.s,
+    altitude: supportHex?.altitude ?? hex.altitude,
+  }).y
+  touchPlane.set(touchPlaneNormal, -planeY)
+  touchRaycaster.setFromCamera(
+    touchPointerNdc.set(
+      ((screenPoint.x - bounds.left) / bounds.width) * 2 - 1,
+      -(((screenPoint.y - 64 - bounds.top) / bounds.height) * 2 - 1),
+    ),
+    camera,
+  )
+  const fingerPlanePoint = touchRaycaster.ray.intersectPlane(
+    touchPlane,
+    touchPlanePoint,
+  )
+  if (!fingerPlanePoint) return { hex, worldPoint }
+  touchRaycaster.setFromCamera(
+    touchPointerNdc.set(
+      ((screenPoint.x - bounds.left) / bounds.width) * 2 - 1,
+      -(((screenPoint.y - bounds.top) / bounds.height) * 2 - 1),
+    ),
+    camera,
+  )
+  const offsetPlanePoint = touchRaycaster.ray.intersectPlane(
+    touchPlane,
+    touchOffsetPoint,
+  )
+  if (!offsetPlanePoint) return { hex, worldPoint }
+  const shiftedWorldPoint = {
+    x: worldPoint.x + fingerPlanePoint.x - offsetPlanePoint.x,
+    z: worldPoint.z + fingerPlanePoint.z - offsetPlanePoint.z,
+  }
+  const pointerCoords = worldToCube(shiftedWorldPoint.x, shiftedWorldPoint.z)
+  const pointerHex =
+    currentBoardHexes[
+      genBoardHexID({
+        ...pointerCoords,
+        altitude: supportHex?.altitude ?? hex.altitude,
+      })
+    ] ??
+    ({
+      ...hex,
+      ...pointerCoords,
+      boardPieceUID: '',
+      inventoryID: '',
+      pieceID: '',
+    } satisfies BoardHex)
+  return { hex: pointerHex, worldPoint: shiftedWorldPoint }
 }
 
 function getLadderDragTargetHex(
@@ -663,6 +992,14 @@ function cancel(reason: DragCancelReason) {
 function end() {
   unlisten()
   dragged = null
+  clearPendingLongPress()
+  longPressPointerId = null
+  clearLongPressHighlight()
+  longPressMenu = null
+  stopLongPressTracking()
+  activePointerId = null
+  activePointerType = ''
+  cancelledForSecondPointer = false
   dragPointerWorldPoint = null
   dragPointerLift = 0
   targetKey = ''

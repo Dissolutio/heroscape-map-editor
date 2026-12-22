@@ -404,6 +404,32 @@ describe('group rotation pivot resolution', () => {
     expect(store.getState().selectedPieceIDs).toEqual([])
   })
 
+  it('only sets a selection pivot in Free on a hover-capable device', async () => {
+    const { store } = await loadStore()
+    store.setState({
+      boardPieces: board.boardPieces,
+      boardHexes: board.boardHexes,
+      cameraMode: 'birdsEye',
+      isTouchFirst: false,
+    })
+    store.getState().toggleSelectedPieceID('tile', false, undefined, clickedHex)
+    expect(store.getState().selectedPieceIDs).toEqual(['tile'])
+    expect(store.getState().rotationPivot).toBeNull()
+    store.getState().toggleSelectedPieceID('', false)
+    store.setState({ cameraMode: 'free' })
+    store.getState().toggleSelectedPieceID('tile', false, undefined, clickedHex)
+    expect(store.getState().rotationPivot?.coords).toEqual({
+      q: clickedHex.q,
+      r: clickedHex.r,
+      s: clickedHex.s,
+    })
+    store.getState().setIsTouchFirst(true)
+    expect(store.getState().rotationPivot).toBeNull()
+    store.getState().toggleSelectedPieceID('', false)
+    store.getState().toggleSelectedPieceID('tile', false, undefined, clickedHex)
+    expect(store.getState().rotationPivot).toBeNull()
+  })
+
   it.each([1, -1] as const)(
     'rotates one selected multi-hex piece around its non-origin pivot six times (%i)',
     async (direction) => {

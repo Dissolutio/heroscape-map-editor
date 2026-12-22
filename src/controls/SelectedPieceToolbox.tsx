@@ -2,7 +2,8 @@ import { Button } from '@/components/ui/button'
 import {
   MdAdd,
   MdDeleteOutline,
-  MdOpenWith,
+  MdKeyboardArrowDown,
+  MdKeyboardArrowUp,
   MdRotateRight,
 } from 'react-icons/md'
 import { deleteSelectedPieces } from './deleteSelectedPieces'
@@ -84,7 +85,10 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
   if (!firstPiece) return null
 
   const piece = piecesSoFar[firstPiece.inventoryID]
-  const title = piece?.title ?? firstPiece.inventoryID
+  const title =
+    selectedPieces.length > 1
+      ? `${selectedPieces.length} pieces selected`
+      : (piece?.title ?? firstPiece.inventoryID)
   const problem = getSelectedPieceProblem(
     { boardHexes, boardPieces },
     selectedPieces,
@@ -117,10 +121,8 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
       key={selectedPieceIDs.join(',')}
     >
       <div
-        aria-label={`${title} preview`}
         className="build-toolbox-preview"
         data-testid="selected-piece-toolbox-preview"
-        role="img"
       >
         <PieceFootprintPreview
           inventoryID={firstPiece.inventoryID}
@@ -128,11 +130,7 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
         />
         <div>
           <strong>{title}</strong>
-          <span>
-            {piece?.size ?? 1}-hex · Alt {firstPiece.altitude} · Rotation{' '}
-            {firstPiece.rotation}
-          </span>
-          {problem && (
+          {problem ? (
             <span
               className={
                 problem.kind === 'conflicted'
@@ -142,13 +140,23 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
             >
               {problem.text}
             </span>
+          ) : (
+            <span>Alt {firstPiece.altitude} · Drag the piece on the map</span>
           )}
         </div>
+        <Button
+          className="build-toolbox-done"
+          onClick={() => {
+            useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
+            onDone()
+          }}
+        >
+          Done
+        </Button>
       </div>
       <div className="build-toolbox-actions">
         <Button
           aria-label="Rotate piece"
-          className="min-h-11"
           onClick={() => rotateSelectedPieces(1)}
           variant="outline"
         >
@@ -157,55 +165,38 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
         </Button>
         <Button
           aria-label="Level Up"
-          className="min-h-11"
           onClick={() => moveLevel(1)}
           variant="outline"
         >
-          <MdAdd aria-hidden="true" />
-          Level Up
+          <MdKeyboardArrowUp aria-hidden="true" />
+          Up
         </Button>
         <Button
           aria-label="Level Down"
-          className="min-h-11"
           disabled={!canMoveDown}
           onClick={() => moveLevel(-1)}
           variant="outline"
         >
-          Level Down
+          <MdKeyboardArrowDown aria-hidden="true" />
+          Down
         </Button>
-        <div className="build-toolbox-move-hint">
-          <MdOpenWith aria-hidden="true" />
-          <span>Move · Drag the piece on the map</span>
-        </div>
         <Button
           aria-label="Place another"
-          className="min-h-11"
           onClick={() =>
             pickPieceAsPenMode(firstPiece.uid, { preserveSelection: true })
           }
           variant="outline"
         >
           <MdAdd aria-hidden="true" />
-          Place another
+          Another
         </Button>
         <Button
           aria-label="Delete"
-          className="min-h-11"
           onClick={deleteSelectedPieces}
           variant="destructive-outline"
         >
           <MdDeleteOutline aria-hidden="true" />
           Delete
-        </Button>
-        <Button
-          aria-label="Done"
-          className="min-h-11"
-          onClick={() => {
-            useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
-            onDone()
-          }}
-        >
-          Done
         </Button>
       </div>
     </div>

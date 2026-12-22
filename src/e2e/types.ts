@@ -100,6 +100,7 @@ export type E2ESnapshot = {
     materialTypes: string[]
   }>
   viewingLevel: number
+  cameraMode: 'free' | 'birdsEye'
   penMode: string
   penPieceID: string
   selectedPieceIDs: string[]

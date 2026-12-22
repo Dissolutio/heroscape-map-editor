@@ -272,7 +272,16 @@ describe('dragReducer', () => {
     expect(next.outcome.type).toBe('none')
   })
 
-  it.each(['escape', 'rightclick', 'blur'] as const)(
+  it.each([
+    'escape',
+    'rightclick',
+    'blur',
+    'secondpointer',
+    'canvasleave',
+    'lostcapture',
+    'modechange',
+    'longpress',
+  ] as const)(
     '%s cancels and swallows the coming release, which then clears',
     (reason) => {
       const { state, outcomes } = run([

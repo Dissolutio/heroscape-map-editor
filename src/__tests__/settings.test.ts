@@ -797,6 +797,7 @@ describe('settings persistence', () => {
       'isShowStartZones',
       'isShowGlyphs',
       'isBirdsEyeOnionSkin',
+      'isTouchFirst',
       'isShowObjectiveMarkers',
       'is2DOpen',
       'isPdfOpen',

@@ -82,10 +82,15 @@ export const MapHex3D = ({
     onPointerMove: (e: ThreeEvent<PointerEvent>) => {
       if (reportObjectiveMarkerDragTarget(boardHex, e)) return
       if (
-        reportDragTargetHex(boardHex, undefined, {
-          x: e.point.x,
-          z: e.point.z,
-        })
+        reportDragTargetHex(
+          boardHex,
+          undefined,
+          {
+            x: e.point.x,
+            z: e.point.z,
+          },
+          { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
+        )
       ) {
         e.stopPropagation()
       }

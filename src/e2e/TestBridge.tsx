@@ -18,7 +18,10 @@ import { getPieceIDForPenMode } from '../data/flatPieceSizes'
 import { isPieceSeatedOnFluid } from '../data/hexGrid/pieceCells'
 import { getLaurAddonFeaturePoint } from '../data/laurAddonPlacement'
 import { piecesSoFar } from '../data/pieces'
-import { resolveRotationPivot } from '../data/rotationPivot'
+import {
+  isRotationPivotEnabled,
+  resolveRotationPivot,
+} from '../data/rotationPivot'
 import { isGlyphBoardPiece } from '../data/startZoneVisibility'
 import { isVoidMatPieceID } from '../data/voidMat'
 import useBoundStore from '../store/store'
@@ -564,16 +567,18 @@ function TestBridgeInner() {
           roadWallMaterials,
           marvelRuinMaterials,
           viewingLevel: s.viewingLevel,
+          cameraMode: s.cameraMode,
           penMode: s.penMode,
           penPieceID: getPieceIDForPenMode(s.penMode, s.pieceSize),
           selectedPieceIDs: [...s.selectedPieceIDs],
-          rotationPivot:
-            resolveRotationPivot(
-              s.selectedPieceIDs,
-              s.boardPieces,
-              s.boardHexes,
-              s.rotationPivot,
-            ) ?? null,
+          rotationPivot: isRotationPivotEnabled(s)
+            ? (resolveRotationPivot(
+                s.selectedPieceIDs,
+                s.boardPieces,
+                s.boardHexes,
+                s.rotationPivot,
+              ) ?? null)
+            : null,
           hoveredPieceID: s.hoveredPieceID,
           isOrthoCam: s.isOrthoCam,
           cameraFov: camera instanceof PerspectiveCamera ? camera.fov : null,

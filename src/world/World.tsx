@@ -14,7 +14,7 @@ import {
 import { Canvas, events, useThree } from '@react-three/fiber'
 import { Profiler } from 'react'
 import type React from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   Group,
   Object3DEventMap,
@@ -63,7 +63,11 @@ import {
   type WebGLDiagnostics,
   WebGLContextCreationError,
 } from './webglContext'
-import { getDragState } from './drag/dragController'
+import {
+  cancelDragForModeChange,
+  getDragState,
+  registerTouchContextMenuHandler,
+} from './drag/dragController'
 import { filterBirdsEyeIntersections } from './birdsEyePicking'
 import {
   didLastPointerGestureMove,
@@ -331,6 +335,7 @@ const World = ({
   const isDraggingPiece = useBoundStore((s) => s.isDraggingPiece)
   const isOrthoCam = useBoundStore((s) => s.isOrthoCam)
   const isBirdsEye = useBoundStore((s) => s.cameraMode === 'birdsEye')
+  const cameraMode = useBoundStore((s) => s.cameraMode)
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
@@ -352,6 +357,7 @@ const World = ({
   )
   const [isTabActive, setIsTabActive] = useState(true)
   const perspectiveCameraRef = useRef<ThreePerspectiveCamera>(null)
+  const previousCameraMode = useRef(cameraMode)
   const rightPointerDown = useRef<{ x: number; y: number } | null>(null)
   const rightPointerUp = useRef<{ x: number; y: number } | null>(null)
   const rightContextMenuRequest = useRef<{ x: number; y: number } | null>(null)
@@ -373,13 +379,19 @@ const World = ({
     (s) => s.setSelectedObjectiveMarkerUID,
   )
   const closeSelectionMenu = () => setSelectionMenuAnchor(null)
-  useEffect(
-    () =>
-      startPointerGestureTracking(
-        () => useBoundStore.getState().cameraMode === 'birdsEye',
-      ),
-    [],
-  )
+  useEffect(() => startPointerGestureTracking(() => true), [])
+  useEffect(() => {
+    const query = window.matchMedia('(pointer: coarse) and (hover: none)')
+    const update = () => useBoundStore.getState().setIsTouchFirst(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  useEffect(() => {
+    if (previousCameraMode.current === cameraMode) return
+    previousCameraMode.current = cameraMode
+    cancelDragForModeChange()
+  }, [cameraMode])
   const handleRightClickPiece = (uid: string) => {
     rightClickPieceID.current = uid
   }
@@ -480,6 +492,32 @@ const World = ({
     pickPieceAsPen: (pieceUID) =>
       pickPieceAsPenMode(pieceUID, { preserveSelection: true }),
   }
+  const openTouchSelectionMenu = useCallback(
+    (uid: string, position: { x: number; y: number }) => {
+      const state = useBoundStore.getState()
+      const visiblePiece = getVisibleSelectionPieces(
+        state.boardPieces,
+        state.boardHexes,
+        state.viewingLevel,
+        state.isShowStartZones,
+        state.isShowGlyphs,
+      ).some((piece) => piece.uid === uid)
+      if (!visiblePiece) return
+      setSelectionMenuTargetPieceUID(uid)
+      if (!state.selectedPieceIDs.includes(uid)) {
+        state.setSelectedPieceIDs([uid])
+      }
+      setSelectionMenuSeedPieceIDs([
+        ...useBoundStore.getState().selectedPieceIDs,
+      ])
+      setSelectionMenuAnchor({ left: position.x, top: position.y })
+    },
+    [],
+  )
+  useEffect(
+    () => registerTouchContextMenuHandler(openTouchSelectionMenu),
+    [openTouchSelectionMenu],
+  )
   const handleClickAway = () => {
     toggleHoveredPieceID('')
     // toggleSelectedPieceID('')

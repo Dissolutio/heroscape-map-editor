@@ -1339,10 +1339,15 @@ export default function LandHexInstanced({
     onPointerMove(event, item.hex)
     if (
       isDragging() &&
-      reportDragTargetHex(findPieceHexAt(item.uid, event.point), item.uid, {
-        x: event.point.x,
-        z: event.point.z,
-      })
+      reportDragTargetHex(
+        findPieceHexAt(item.uid, event.point),
+        item.uid,
+        {
+          x: event.point.x,
+          z: event.point.z,
+        },
+        { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY },
+      )
     ) {
       event.stopPropagation()
     }

@@ -175,10 +175,15 @@ function FluidCap({
         if (!isVisible) return
         onPointerMove(e, boardHex)
         if (
-          reportDragTargetHex(boardHex, undefined, {
-            x: e.point.x,
-            z: e.point.z,
-          })
+          reportDragTargetHex(
+            boardHex,
+            undefined,
+            {
+              x: e.point.x,
+              z: e.point.z,
+            },
+            { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
+          )
         ) {
           e.stopPropagation()
         }

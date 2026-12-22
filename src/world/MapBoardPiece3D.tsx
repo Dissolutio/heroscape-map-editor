@@ -8,6 +8,7 @@ import { piecesSoFar } from '../data/pieces'
 import { isVoidMatPieceID } from '../data/voidMat'
 import { isPortPillarID } from '../data/portPieces'
 import {
+  isRotationPivotEnabled,
   resolveRotationPivot,
   shouldShowRotationPivotMarker,
 } from '../data/rotationPivot'
@@ -116,6 +117,7 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
   const isUnsupported = props.isUnsupported ?? false
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const cameraMode = useBoundStore((s) => s.cameraMode)
+  const isTouchFirst = useBoundStore((s) => s.isTouchFirst)
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const rotationPivot = useBoundStore((s) => s.rotationPivot)
   const boardPieces = useBoundStore((s) => s.boardPieces)
@@ -136,13 +138,15 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
     : undefined
   const pivotCoords = resolvedPivot?.coords ?? pieceCoords
   const pivotAltitude = resolvedPivot?.surfaceAltitude ?? altitude + 1
-  const isPivot = shouldShowRotationPivotMarker(
-    selectedPieceIDs,
-    uid,
-    boardHexes,
-    pieceCoords,
-    pivotCoords,
-  )
+  const isPivot =
+    isRotationPivotEnabled({ cameraMode, isTouchFirst }) &&
+    shouldShowRotationPivotMarker(
+      selectedPieceIDs,
+      uid,
+      boardHexes,
+      pieceCoords,
+      pivotCoords,
+    )
   const isVisible =
     props.forceVisible ||
     isPlacedPieceVisibleAtLevel(props.bp, viewingLevel, cameraMode)
@@ -181,7 +185,14 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
       if (reportObjectiveMarkerDragTarget(targetHex, e)) return
     }
     if (!isDragging()) return
-    if (reportDragTargetHex(support, uid, { x: e.point.x, z: e.point.z })) {
+    if (
+      reportDragTargetHex(
+        support,
+        uid,
+        { x: e.point.x, z: e.point.z },
+        { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
+      )
+    ) {
       e.stopPropagation()
     }
   }

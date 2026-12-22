@@ -12,8 +12,10 @@ import { piecesSoFar } from '../data/pieces'
 import { canShiftPieces } from '../data/shiftAllPieces'
 import { getUnsupportedReasonText } from '../data/supportReasonText'
 import { rotateGroupAroundPivot } from '../data/rotateGroup'
+import { rotatePiecesInPlace } from '../data/rotateInPlace'
 import {
   isRotationPivotAtPieceOrigin,
+  isRotationPivotEnabled,
   resolveRotationPivot,
 } from '../data/rotationPivot'
 import {
@@ -166,6 +168,7 @@ function PieceStatusIndicators({
 
 function PieceTransformControls({
   selectedPieceIDs,
+  pivotEnabled,
   disabledMoveDirections,
   canMoveDown,
   allHalfLevelFluid,
@@ -179,6 +182,7 @@ function PieceTransformControls({
   onClearPreview,
 }: {
   selectedPieceIDs: string[]
+  pivotEnabled: boolean
   disabledMoveDirections: number[]
   canMoveDown: boolean
   allHalfLevelFluid: boolean
@@ -249,7 +253,7 @@ function PieceTransformControls({
       />
       <ButtonGroup
         aria-label={
-          isMulti
+          isMulti && pivotEnabled
             ? 'Rotate selected pieces around the pivot hex'
             : 'Rotate selected piece'
         }
@@ -257,14 +261,14 @@ function PieceTransformControls({
       >
         {rotateButton(
           -1,
-          isMulti
+          isMulti && pivotEnabled
             ? 'Rotate selected pieces around the pivot hex counter-clockwise'
             : 'Rotate selected piece counter-clockwise',
           '↺ CCW',
         )}
         {rotateButton(
           1,
-          isMulti
+          isMulti && pivotEnabled
             ? 'Rotate selected pieces around the pivot hex clockwise'
             : 'Rotate selected piece clockwise',
           'CW ↻',
@@ -317,6 +321,7 @@ export function SelectedPieceControls({
   const isShowStartZones = useBoundStore((s) => s.isShowStartZones)
   const isShowGlyphs = useBoundStore((s) => s.isShowGlyphs)
   const storedRotationPivot = useBoundStore((s) => s.rotationPivot)
+  const pivotEnabled = useBoundStore(isRotationPivotEnabled)
   const conflictedPieceUIDs = useBoundStore((s) => s.conflictedPieceUIDs)
   const unsupportedPieceUIDs = useBoundStore((s) => s.unsupportedPieceUIDs)
   const movePieces = useBoundStore((s) => s.movePieces)
@@ -480,6 +485,32 @@ export function SelectedPieceControls({
     )
   }
   const previewRotate = (direction: 1 | -1) => {
+    if (!pivotEnabled) {
+      const rotations = new Map(
+        selectedBoardPieces.map((piece) => [
+          piece.uid,
+          getRotationByListStep(piece.inventoryID, piece.rotation, direction),
+        ]),
+      )
+      const moves = rotatePiecesInPlace(
+        selectedBoardPieces,
+        rotations,
+        direction,
+      )
+      setPiecePreviews(
+        selectedBoardPieces.map((piece) => {
+          const move = moves.find((candidate) => candidate.uid === piece.uid)
+          if (!move)
+            throw new Error(`Missing rotation preview for ${piece.uid}`)
+          return {
+            ...piece,
+            pieceCoords: move.newPieceCoords,
+            rotation: move.newRotation ?? piece.rotation,
+          }
+        }),
+      )
+      return
+    }
     if (isMulti || hasNonOriginPivot) {
       if (!isMulti && !hasIntegerRotationSteps(firstBp.inventoryID)) {
         setPiecePreviews(null)
@@ -640,6 +671,7 @@ export function SelectedPieceControls({
       )}
       <PieceTransformControls
         selectedPieceIDs={selectedPieceIDs}
+        pivotEnabled={pivotEnabled}
         disabledMoveDirections={disabledMoveDirections}
         canMoveDown={selectedBoardPieces.some((bp) => bp.altitude > 0)}
         allHalfLevelFluid={allHalfLevelFluid}

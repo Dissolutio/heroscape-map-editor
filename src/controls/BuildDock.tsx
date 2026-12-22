@@ -29,6 +29,7 @@ export function BuildDock({
   const activeSize =
     penMode === OBJECTIVE_MARKER_PEN_MODE ? markerSize : pieceSize
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
+  const isShowingToolbox = isTouchFirst && selectedPieceIDs.length > 0
   const [expanded, setExpanded] = useState(false)
   const [flight, setFlight] = useState<{
     x: number
@@ -47,10 +48,6 @@ export function BuildDock({
   } | null>(null)
   const cancelledPointer = useRef<number | null>(null)
   const suppressClick = useRef(false)
-
-  useEffect(() => {
-    if (isTouchFirst && selectedPieceIDs.length) setExpanded(true)
-  }, [isTouchFirst, selectedPieceIDs])
 
   useEffect(() => {
     const handlePiecePlaced = (event: Event) => {
@@ -131,7 +128,7 @@ export function BuildDock({
       ref={dockRef}
       className="build-controls-container"
       data-expanded={expanded}
-      data-piece-selected={isTouchFirst && selectedPieceIDs.length > 0}
+      data-piece-selected={isShowingToolbox}
       onKeyDown={(event) => {
         if (
           expanded &&
@@ -174,9 +171,12 @@ export function BuildDock({
         </span>
       </Button>
       <div id="build-picker-contents" className="build-picker-contents">
-        {isTouchFirst && selectedPieceIDs.length > 0 ? (
+        {isShowingToolbox ? (
           <SelectedPieceToolbox
-            onDone={() => useBoundStore.getState().setSelectedPieceIDs([])}
+            onDone={() => {
+              useBoundStore.getState().setSelectedPieceIDs([])
+              setExpanded(true)
+            }}
           />
         ) : !is2DOpen ? (
           <>
@@ -191,9 +191,7 @@ export function BuildDock({
             </div>
           </>
         ) : null}
-        {!(isTouchFirst && selectedPieceIDs.length > 0) && (
-          <ViewingLevelInput actions={actions} />
-        )}
+        {!isShowingToolbox && <ViewingLevelInput actions={actions} />}
       </div>
       {flight && (
         <span
