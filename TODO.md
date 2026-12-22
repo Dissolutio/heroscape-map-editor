@@ -36,6 +36,12 @@ Same text as the Project doc `claude/roadmap.md`.
 - Flat tiles: plain borders, color setting, last 11 partial pieces
 - Touch drags: pan at the screen edge, other controls paused
 
+### Terrain sets
+
+- Tap-only terrain set picker in New map and Edit map details
+- VC switch wherever VC content is hidden; full set names everywhere
+- 👤 Set pictures in the picker: ask Renegade
+
 ### Edges and nodes ([design](docs/edges-and-nodes-design.md))
 
 - Step 5: 3D picking and previews on edges

@@ -51,6 +51,9 @@ blocks), because icons sit inside text and buttons across the app.
 - Every icon-only button needs an `aria-label`.
 - Don't rely on hover: tooltips don't exist on touch screens. Use a 44 px
   minimum touch target for anything used on phones.
+- Community (VC) content is easy to find: wherever it is hidden because the
+  setting is off, let people turn it on right there.
+- Show full terrain set names, never abbreviations such as "AoA".
 - Don't add MUI back: `src/__tests__/mui-imports-ratchet.test.ts` fails if any
   file imports `@mui/*`.
 - A component used inside `SimpleTooltip` must forward its ref (React 18).
