@@ -56,6 +56,7 @@ const EmptyHexes = ({
         <meshBasicMaterial
           colorWrite={!hitTestOnly}
           depthWrite={!hitTestOnly}
+          visible={!hitTestOnly}
           transparent={!hitTestOnly}
           opacity={hitTestOnly ? 1 : 0.5}
         />

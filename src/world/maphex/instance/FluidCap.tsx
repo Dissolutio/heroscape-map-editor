@@ -64,7 +64,11 @@ const FluidCaps = ({
     >
       <cylinderGeometry args={baseFluidCapCylinderArgs} />
       {hitTestOnly ? (
-        <meshBasicMaterial colorWrite={false} depthWrite={false} />
+        <meshBasicMaterial
+          colorWrite={false}
+          depthWrite={false}
+          visible={false}
+        />
       ) : isLightsAndShadowsRender ? (
         <meshStandardMaterial
           {...LIT_STANDARD_MATERIAL_DEFAULTS}

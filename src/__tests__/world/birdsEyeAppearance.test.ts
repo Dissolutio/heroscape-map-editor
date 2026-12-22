@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three'
+import {
+  BoxGeometry,
+  Group,
+  Line,
+  LineBasicMaterial,
+  Mesh,
+  MeshBasicMaterial,
+  Raycaster,
+  Vector3,
+} from 'three'
 import { createBirdsEyeAppearance } from '../../world/birdsEyeAppearance'
 import { filterBirdsEyeIntersections } from '../../world/birdsEyePicking'
 import { ghostMapDuringVoidMatDrag } from '../../world/voidMatDragGhosting'
@@ -32,20 +41,34 @@ describe("Bird's eye appearance", () => {
     expect(dispose).toHaveBeenCalledOnce()
   })
 
-  it('keeps hit-test geometry raycastable without writing color or depth', () => {
+  it('keeps hit-test geometry raycastable without rendering or writing color or depth', () => {
     const root = new Group()
     const original = new MeshBasicMaterial()
     const mesh = new Mesh(new BoxGeometry(), original)
+    const lineMaterial = new LineBasicMaterial()
+    const line = new Line(new BoxGeometry(), lineMaterial)
     root.add(mesh)
+    root.add(line)
     const manager = createBirdsEyeAppearance(root, 1, true)
 
     expect(mesh.material).not.toBe(original)
+    expect(mesh.material.visible).toBe(false)
     expect(mesh.material.colorWrite).toBe(false)
     expect(mesh.material.depthWrite).toBe(false)
     expect(mesh.raycast).toBe(Mesh.prototype.raycast)
+    expect(
+      new Raycaster(
+        new Vector3(0, 0, 2),
+        new Vector3(0, 0, -1),
+      ).intersectObject(mesh),
+    ).toHaveLength(2)
+    expect(line.material).not.toBe(lineMaterial)
+    expect(line.material.visible).toBe(false)
+    expect(line.raycast).toBe(Line.prototype.raycast)
 
     manager.dispose()
     expect(mesh.material).toBe(original)
+    expect(line.material).toBe(lineMaterial)
   })
 
   it('handles later model mounts, replacements and removals', () => {

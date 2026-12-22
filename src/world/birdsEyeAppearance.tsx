@@ -20,7 +20,19 @@ type MaterialState = {
   versions: number[]
 }
 
+type MaterialObject = Object3D & {
+  material: Material | Material[]
+}
+
 const COLOR_KEYS = ['color', 'emissive'] as const
+
+function hasMaterial(object: Object3D): object is MaterialObject {
+  const value: unknown = Reflect.get(object, 'material')
+  return (
+    value instanceof Material ||
+    (Array.isArray(value) && value.every((item) => item instanceof Material))
+  )
+}
 
 function materials(value: Material | Material[]) {
   return Array.isArray(value) ? value : [value]
@@ -41,6 +53,7 @@ function fadeMaterial(source: Material, opacity: number, hitTestOnly: boolean) {
   faded.transparent = hitTestOnly ? source.transparent : true
   faded.colorWrite = hitTestOnly ? false : source.colorWrite
   faded.depthWrite = false
+  faded.visible = hitTestOnly ? false : source.visible
   faded.needsUpdate = true
   return faded
 }
@@ -62,19 +75,22 @@ function sameMaterials(
   )
 }
 
-function assignMaterial(mesh: Mesh, material: Material | Material[]) {
+function assignMaterial(
+  object: MaterialObject,
+  material: Material | Material[],
+) {
   if (
     Array.isArray(material) &&
     isTextMaterial(material[material.length - 1])
   ) {
-    mesh.material = material[material.length - 1]
+    object.material = material[material.length - 1]
   } else {
-    mesh.material = material
+    object.material = material
   }
 }
 
 function makeState(
-  mesh: Mesh,
+  object: MaterialObject,
   source: Material | Material[],
   opacity: number,
   hitTestOnly: boolean,
@@ -93,8 +109,8 @@ function makeState(
           fadeMaterial(material, opacity, hitTestOnly),
         )
   const assignment = Array.isArray(source) && !isText ? owned : owned[0]
-  mesh.material = assignment
-  const faded = mesh.material
+  object.material = assignment
+  const faded = object.material
   return {
     source,
     faded,
@@ -130,11 +146,11 @@ export function createBirdsEyeAppearance(
   opacity: number,
   hitTestOnly = false,
 ) {
-  const meshes = new Map<Mesh, MaterialState>()
+  const meshes = new Map<MaterialObject, MaterialState>()
   const objects = new Set<Object3D>()
   const refresh = () => {
-    for (const [mesh, state] of meshes) {
-      const current = mesh.material
+    for (const [object, state] of meshes) {
+      const current = object.material
       let changed = !sameMaterials(current, state.faded)
       for (
         let index = 0;
@@ -153,7 +169,7 @@ export function createBirdsEyeAppearance(
         ? state.source
         : current
       disposeMaterial(state.owned)
-      meshes.set(mesh, makeState(mesh, source, opacity, hitTestOnly))
+      meshes.set(object, makeState(object, source, opacity, hitTestOnly))
     }
   }
   const add = (object: Object3D) => {
@@ -161,7 +177,7 @@ export function createBirdsEyeAppearance(
     objects.add(object)
     object.addEventListener('childadded', onChildAdded)
     object.addEventListener('childremoved', onChildRemoved)
-    if (object instanceof Mesh) {
+    if (hasMaterial(object) && (hitTestOnly || object instanceof Mesh)) {
       const source = object.material
       meshes.set(object, makeState(object, source, opacity, hitTestOnly))
     }
@@ -169,8 +185,8 @@ export function createBirdsEyeAppearance(
   }
   const remove = (object: Object3D) => {
     for (const child of object.children) remove(child)
-    const state = object instanceof Mesh ? meshes.get(object) : undefined
-    if (state && object instanceof Mesh) {
+    const state = hasMaterial(object) ? meshes.get(object) : undefined
+    if (state && hasMaterial(object)) {
       if (sameMaterials(object.material, state.faded)) {
         assignMaterial(object, state.source)
       }

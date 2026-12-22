@@ -12,8 +12,9 @@ export-border test also renders minimal SVG and PDF output.
 
 `birds-eye-visibility.test.ts` covers level visibility classes, half-level
 fluid surfaces, overlays, and attachments.
-`world/birdsEyeAppearance.test.ts` covers private faded materials, late model
-mounts, cleanup, and active-level hit priority.
+`world/birdsEyeAppearance.test.ts` covers private faded materials, invisible
+raycastable hit-test materials, late model mounts, cleanup, and active-level
+hit priority.
 `world/birdsEyeTroika.test.ts` protects faded text shaders and outlined labels.
 
 `birds-eye-level-commands.test.ts` covers empty-level navigation, half-levels,
