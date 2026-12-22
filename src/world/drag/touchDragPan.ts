@@ -11,6 +11,8 @@ export const TOUCH_DRAG_EDGE_ZONE_PX = 56
 export const TOUCH_DRAG_MAX_SPEED_PX_PER_SECOND = 360
 export const TOUCH_DRAG_EDGE_JITTER_PX = 4
 export const TOUCH_DRAG_PIECE_OFFSET_PX = 64
+/** A frame that took longer (a stall, a hidden tab) pans no further than this. */
+export const TOUCH_DRAG_MAX_FRAME_SECONDS = 0.25
 
 type Point = { x: number; y: number }
 type Viewport = { width: number; height: number }
@@ -245,6 +247,18 @@ export function limitTouchEdgePanAtBounds(
   }
 }
 
+/** Seconds to pan for in this frame; 0 on the first frame after a pause. */
+export function getTouchEdgePanElapsedSeconds(
+  previousFrameTime: number | null,
+  time: number,
+) {
+  if (previousFrameTime === null) return 0
+  return Math.min(
+    TOUCH_DRAG_MAX_FRAME_SECONDS,
+    Math.max(0, (time - previousFrameTime) / 1000),
+  )
+}
+
 function getTableBoundary(hexMap: HexMap): TablePoint[] {
   if (hexMap.shape === 'infinite') return []
   const mapHexes = mapTableHexes(hexMap)
@@ -371,12 +385,10 @@ function requestPanFrame(pan: ActiveTouchPan) {
 
 function runPanFrame(pan: ActiveTouchPan, time: number) {
   if (activePan !== pan) return
-  if (pan.previousFrameTime === null) {
-    pan.previousFrameTime = time
-    requestPanFrame(pan)
-    return
-  }
-  const elapsedSeconds = (time - pan.previousFrameTime) / 1000
+  const elapsedSeconds = getTouchEdgePanElapsedSeconds(
+    pan.previousFrameTime,
+    time,
+  )
   pan.previousFrameTime = time
   if (elapsedSeconds <= 0) {
     requestPanFrame(pan)
@@ -413,6 +425,9 @@ function runPanFrame(pan: ActiveTouchPan, time: number) {
     pan.get().invalidate()
     pan.get().events.update?.()
     requestPanFrame(pan)
+  } else {
+    // Stopped at the map's edge: the wait must not count when it starts again
+    pan.previousFrameTime = null
   }
 }
 

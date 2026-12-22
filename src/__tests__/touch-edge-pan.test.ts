@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   TOUCH_DRAG_EDGE_ZONE_PX,
+  TOUCH_DRAG_MAX_FRAME_SECONDS,
   TOUCH_DRAG_MAX_SPEED_PX_PER_SECOND,
   advanceTouchEdgePanState,
   createTouchEdgePanState,
   getTouchEdgePanDistance,
+  getTouchEdgePanElapsedSeconds,
   getTouchEdgePanSpeed,
   limitTouchEdgePanAtBounds,
 } from '../world/drag/touchDragPan'
@@ -180,5 +182,13 @@ describe('touch drag edge panning', () => {
         1,
       ).x,
     ).toBe(0)
+  })
+
+  it('never counts a pause or a stalled frame as time to pan', () => {
+    expect(getTouchEdgePanElapsedSeconds(null, 5000)).toBe(0)
+    expect(getTouchEdgePanElapsedSeconds(1000, 1050)).toBeCloseTo(0.05)
+    expect(getTouchEdgePanElapsedSeconds(1000, 9000)).toBe(
+      TOUCH_DRAG_MAX_FRAME_SECONDS,
+    )
   })
 })
