@@ -241,6 +241,7 @@ export const useApplyHotkeys = ({
     }
   }
   const handleToggleIsOrthoCam = () => {
+    if (useBoundStore.getState().cameraMode === 'birdsEye') return
     toggleIsOrthoCam(!isOrthoCam)
   }
   const handleToggleIsCameraDisabled = () => {
@@ -248,7 +249,13 @@ export const useApplyHotkeys = ({
   }
   const zoomToCurrentMap = () => {
     if (mapGroupRef.current) {
-      zoomToMap(mapGroupRef, cameraControlsRef, width, length)
+      zoomToMap(
+        mapGroupRef,
+        cameraControlsRef,
+        width,
+        length,
+        useBoundStore.getState().cameraMode === 'birdsEye',
+      )
     }
   }
 

@@ -8,6 +8,7 @@ and dependencies are intentionally omitted.
 - **Setup / Providers:** `index.html` loads [`src/main.jsx`](./src/main.jsx), which mounts `App` in `StrictMode` with Sentry error handlers.
 - **Setup / Providers:** [`src/App.tsx`](./src/App.tsx) wraps routes in `Sentry.ErrorBoundary`, `EventProvider`, `TooltipProvider`, and `SnackbarProvider`.
 - **Core Entry Points:** [`src/layout/HomePage.tsx`](./src/layout/HomePage.tsx) composes the editor shell; [`src/ROUTES.ts`](./src/ROUTES.ts) defines the Wouter routes.
+- **Core Entry Points:** [`/flat-preview`](./src/flat-tiles/FlatPreviewPage.tsx) is an unlinked, lazy-loaded SVG-to-geometry catalogue preview; the pure recipe/cache lives in [`src/flat-tiles/converter.ts`](./src/flat-tiles/converter.ts).
 - **Core Entry Points:** [`src/hooks/useEvent.tsx`](./src/hooks/useEvent.tsx) provides the app event context; [`src/controls/useControlWidth.tsx`](./src/controls/useControlWidth.tsx) provides responsive control sizing.
 - **Key Call Sites:** `HomePage` mounts the header, dialogs, build dock, settings panel, and active 3D / SVG / PDF view; [`src/layout/MapMenu.tsx`](./src/layout/MapMenu.tsx) owns the hamburger drawer and its Resize / Shift tools.
 - **Core Entry Points:** [`src/controls/BuildDock.tsx`](./src/controls/BuildDock.tsx) provides the desktop build controls and collapsible mobile picker; [`src/controls/MobileQuickActions.tsx`](./src/controls/MobileQuickActions.tsx) exposes the shared build commands on phones.
@@ -19,6 +20,7 @@ and dependencies are intentionally omitted.
 - **Core Entry Points:** [`src/world/MapBoardPiece3D.tsx`](./src/world/MapBoardPiece3D.tsx), [`src/world/maphex/MapHex3D.tsx`](./src/world/maphex/MapHex3D.tsx), and [`src/world/models/`](./src/world/models/) implement placed-piece, hex, and model rendering.
 - **Core Entry Points:** [`src/world/drag/DragContext.tsx`](./src/world/drag/DragContext.tsx) and [`src/world/drag/dragController.ts`](./src/world/drag/dragController.ts) own drag state and operations.
 - **Key Call Sites:** `HomePage` lazy-loads `World`; `World` composes `MapDisplay3D` and camera controls; map clicks use `createMapClickHandler` from [`src/world/mapDisplayClickHandler.tsx`](./src/world/mapDisplayClickHandler.tsx).
+- **Camera modes:** [`src/world/camera/MyCameraControls.tsx`](./src/world/camera/MyCameraControls.tsx) switches between Free and north-up Bird's eye; `SettingsPanel` exposes the opt-in camera setting.
 
 ## Map State & Stores
 

@@ -321,6 +321,7 @@ const World = ({
   )
   const isDraggingPiece = useBoundStore((s) => s.isDraggingPiece)
   const isOrthoCam = useBoundStore((s) => s.isOrthoCam)
+  const isBirdsEye = useBoundStore((s) => s.cameraMode === 'birdsEye')
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
@@ -363,7 +364,13 @@ const World = ({
     (s) => s.setSelectedObjectiveMarkerUID,
   )
   const closeSelectionMenu = () => setSelectionMenuAnchor(null)
-  useEffect(() => startPointerGestureTracking(), [])
+  useEffect(
+    () =>
+      startPointerGestureTracking(
+        () => useBoundStore.getState().cameraMode === 'birdsEye',
+      ),
+    [],
+  )
   const handleRightClickPiece = (uid: string) => {
     rightClickPieceID.current = uid
   }
@@ -547,7 +554,7 @@ const World = ({
           !isTabActive ? 'never' : isFrameloopDemand ? 'demand' : 'always'
         }
         hidden={isHidden}
-        shadows={isLightsAndShadowsRender ? 'percentage' : false}
+        shadows={isLightsAndShadowsRender && !isBirdsEye ? 'percentage' : false}
       >
         {/* <Stars
             radius={100}
@@ -564,7 +571,7 @@ const World = ({
           ref={perspectiveCameraRef}
           position={[10, 10, 10]}
           fov={fov}
-          makeDefault={!isOrthoCam}
+          makeDefault={!isOrthoCam && !isBirdsEye}
         />
         <PerspectiveFovApplier
           cameraControlsRef={cameraControlsRef}
@@ -579,7 +586,7 @@ const World = ({
             far={2000}
           /> */}
         <OrthographicCamera
-          makeDefault={isOrthoCam}
+          makeDefault={isOrthoCam || isBirdsEye}
           position={[100, 1000, 100]}
           zoom={30}
         />

@@ -6,8 +6,9 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ## In progress
 
-- v1.1 (ChatGPT): UI redesign, Bird's eye editing, light and dark theme
-  ([goals and decisions](docs/v1.1-goals.md))
+- Bird's eye editing, steps 1, 2 and 4 ([plan](docs/birds-eye-plan.md))
+- Infinite grid, steps 1 and 2, plus SVG/PDF crop
+  ([research](docs/infinite-grid-research.md))
 - Licenses: LeafIt wording in, awaiting their go-ahead; Didier hasn't replied
 - Renegade: may other fan apps use their models? (asked Dec 7)
 - 👤 Tell Project Hexagon what they may reuse (per ASSETS.md)
@@ -18,10 +19,7 @@ Same text as the Project doc `claude/roadmap.md`.
 ### Bugs
 
 - Tiles inside a ladder's hex don't render (one owner per hex; KNOWN GAP)
-- PDF import: Laur pillars appear on maps that have none
-- PDF import: castle bases are read as concrete
-- Virtualscape export: negative rows land in the wrong place; shift to 0+
-- Snackbars the user must see stay until dismissed (in the v1.1 redesign)
+- Snackbars the user must see stay until dismissed
 
 ### Pieces and rules
 
@@ -111,7 +109,7 @@ Bigger ideas, with detail in [docs/ideas.md](docs/ideas.md).
 
 ### SVG
 
-- Make Hive, Ruins 2/3, Marvel Ruin, battlement, ladder, castle pieces scale
+- Strokes and text to filled shapes (Hive, ruins, castle etc.), after #615
 
 ### Effects
 

@@ -39,8 +39,9 @@ altitude before and after undo in the snapshot.
 checks the resulting piece count and ladder count through the test bridge.
 `feedback.spec.ts` opens the anonymous feedback dialog, attaches a file, checks
 the development-build note, and closes the dialog.
-`file-drop.spec.ts` drops JSON and VirtualScape fixtures, checks unsupported
-file warnings, and verifies that the feedback dialog handles its own drops.
+`file-drop.spec.ts` drops JSON, VirtualScape, and PDF fixtures, checks
+unsupported-file warnings, and verifies that the feedback dialog handles its
+own drops.
 `snackbars.spec.ts` checks persistent load summaries, replacement on repeated
 loads, and separation from mobile build controls in portrait and landscape.
 
@@ -56,6 +57,14 @@ castle wall, and other model surfaces at Low and High under Midday and Evening.
 It checks selected-model highlight stability, shadow-rig toggle state,
 glyph/start-zone pixels, and distinct unlit objective-marker colors. Medium is
 not included in this pixel sweep.
+
+`birds-eye-camera.spec.ts`, `birds-eye-projection.spec.ts`, and
+`birds-eye-touch.spec.ts` cover the opt-in camera, Free restoration,
+shadow maps, fit/lock, placement and phone pan/pinch gestures.
+
+`flat-preview.spec.ts` opens the unlinked `/flat-preview` route, waits for the
+R3F scene to report rendered meshes, advances its rotation control, and checks
+both browser console errors and uncaught page errors.
 
 ## Running
 
@@ -175,6 +184,7 @@ The canvas is invisible to accessibility snapshots, so read state in text:
   `e2e/fixtures.ts`).
 - `window.__TEST__.cameraPose()`: the camera's `position`, `target` and
   `zoom` (rounded), to check that something did not move the camera.
+- `window.__TEST__.shadowMapEnabled()`: whether the renderer is drawing shadow maps.
 - `window.__TEST__.stats()`: draw calls and triangles.
 - `window.__TEST__.fortressBounds(uid)`: world bounds (`min`, `max`) of a
   castle base, wall, arch, ladder or battlement's drawn 3D model, without the
@@ -283,6 +293,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Hidden status text                                                                                                                                                                                                                   | `src/e2e/E2EStatus.tsx`                                                             |
 | Window typings                                                                                                                                                                                                                       | `src/e2e/e2e-globals.d.ts`                                                          |
 | Tests, fixtures                                                                                                                                                                                                                      | `e2e/`                                                                              |
+| Flat-tile preview route renders meshes, steps rotations, and has no console/page errors                                                                                                                                              | `e2e/flat-preview.spec.ts`                                                          |
 | Viewing-level regression                                                                                                                                                                                                             | `e2e/viewing-level.spec.ts`                                                         |
 | Pen hotkeys, focus after choosing a pen mode, hotkey search/recording, and rebind/export/reset/import                                                                                                                                | `e2e/hotkeys.spec.ts`                                                               |
 | Load-time map fitting                                                                                                                                                                                                                | `e2e/load-fits-map.spec.ts`                                                         |

@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/react'
 import { SnackbarProvider } from 'notistack'
+import { Suspense, useState } from 'react'
 import { Redirect, Route, Switch } from 'wouter'
-import { useState } from 'react'
 
 import { TooltipProvider } from './components/ui/tooltip'
 import { EventProvider } from './hooks/useEvent'
@@ -12,7 +12,13 @@ import './layout/index.css'
 import { ROUTES } from './ROUTES'
 import HomePage from './layout/HomePage'
 import { useMuiMediaQuery } from './layout/useMuiMediaQuery'
-import { reloadOnceForChunkError } from './utils/lazyWithRetry'
+import { lazyWithRetry, reloadOnceForChunkError } from './utils/lazyWithRetry'
+
+// This developer-only preview is not reachable from the editor menus and its
+// geometry/Three.js code stays in a separate route chunk.
+const FlatPreviewPage = lazyWithRetry(
+  () => import('./flat-tiles/FlatPreviewPage'),
+)
 
 const RootPage = () => {
   return <Redirect to={ROUTES.heroscapeHome} />
@@ -57,6 +63,11 @@ const App = () => {
               <Route path={ROUTES.root} component={RootPage} />
               <Route path={`${ROUTES.heroscapeHome}`}>
                 {() => <HomePage setSnackbarRoot={setSnackbarRoot} />}
+              </Route>
+              <Route path={ROUTES.flatPreview}>
+                <Suspense fallback={<div>Loading flat-tile preview...</div>}>
+                  <FlatPreviewPage />
+                </Suspense>
               </Route>
 
               {/* Default route in a switch */}

@@ -34,6 +34,16 @@ const multiply = (a: Matrix, b: Matrix): Matrix => [
 const includesColor = (color: number[], target: number[], tolerance: number) =>
   color.every((channel, i) => Math.abs(channel - target[i]) <= tolerance)
 
+const rgbChannels = (input: unknown): number[] => {
+  const color = Array.isArray(input) && input.length === 1 ? input[0] : input
+  if (typeof color === 'string') {
+    const hex = /^#([\da-f]{6})$/i.exec(color)?.[1]
+    if (hex)
+      return [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
+  }
+  return Array.from(color as ArrayLike<number>)
+}
+
 export const centerOf = ([x0, y0, x1, y1]: Bounds): Point => [
   (x0 + x1) / 2,
   (y0 + y1) / 2,
@@ -179,6 +189,60 @@ export async function readPdfPage(page: PDFPageProxy): Promise<Page> {
     }
     paths = []
   }
+  function constructCompactPath(data: ArrayLike<number>) {
+    const ops: number[] = []
+    const values: number[] = []
+    for (let i = 0; i < data.length; ) {
+      switch (data[i++]) {
+        case 0:
+          ops.push(OPS.moveTo)
+          values.push(data[i++], data[i++])
+          break
+        case 1:
+          ops.push(OPS.lineTo)
+          values.push(data[i++], data[i++])
+          break
+        case 2:
+          ops.push(OPS.curveTo)
+          values.push(
+            data[i++],
+            data[i++],
+            data[i++],
+            data[i++],
+            data[i++],
+            data[i++],
+          )
+          break
+        case 3:
+          ops.push(OPS.curveTo2)
+          values.push(data[i++], data[i++], data[i++], data[i++])
+          break
+        case 4:
+          ops.push(OPS.closePath)
+          break
+      }
+    }
+    construct(ops, values)
+  }
+  function paintCompactPath(op: number) {
+    switch (op) {
+      case OPS.fill:
+      case OPS.eoFill:
+      case OPS.fillStroke:
+      case OPS.eoFillStroke:
+      case OPS.closeFillStroke:
+      case OPS.closeEOFillStroke:
+        paint(true)
+        break
+      case OPS.stroke:
+      case OPS.closeStroke:
+        paint(false)
+        break
+      case OPS.endPath:
+        paths = []
+        break
+    }
+  }
   for (let i = 0; i < operators.fnArray.length; i++) {
     const args = operators.argsArray[i]
     switch (operators.fnArray[i]) {
@@ -208,13 +272,19 @@ export async function readPdfPage(page: PDFPageProxy): Promise<Page> {
         break
       }
       case OPS.setFillRGBColor:
-        state = { ...state, fill: Array.from(args as ArrayLike<number>) }
+        state = { ...state, fill: rgbChannels(args) }
         break
       case OPS.setStrokeRGBColor:
-        state = { ...state, stroke: Array.from(args as ArrayLike<number>) }
+        state = { ...state, stroke: rgbChannels(args) }
         break
       case OPS.constructPath:
-        construct(args[0], args[1])
+        if (typeof args[0] === 'number') {
+          const path = (args[1] as ArrayLike<ArrayLike<number> | null>)?.[0]
+          if (path) constructCompactPath(path)
+          paintCompactPath(args[0])
+        } else {
+          construct(args[0], args[1])
+        }
         break
       case OPS.fill:
       case OPS.eoFill:

@@ -467,6 +467,8 @@ const GenericTerrainColorsForm = () => {
 }
 
 const ViewPreferencesSwitchForm = () => {
+  const cameraMode = useBoundStore((s) => s.cameraMode)
+  const setCameraMode = useBoundStore((s) => s.setCameraMode)
   const graphicsTier = useBoundStore((s) => s.graphicsTier)
   const effectiveGraphicsTier = useBoundStore((s) => s.effectiveGraphicsTier)
   const setGraphicsTier = useBoundStore((s) => s.setGraphicsTier)
@@ -560,6 +562,20 @@ const ViewPreferencesSwitchForm = () => {
     <fieldset className="m-0 border-0 p-0">
       <legend className="sr-only">3D View options:</legend>
       <div className="flex flex-col">
+        <SelectField
+          label="Camera mode"
+          value={cameraMode}
+          onValueChange={setCameraMode}
+          options={[
+            { value: 'free', label: 'Free camera' },
+            { value: 'birdsEye', label: "Bird's eye (Models)" },
+          ]}
+        />
+        {cameraMode === 'birdsEye' && (
+          <p className="mb-2 text-muted-foreground text-xs">
+            Bird's eye currently uses smart placement, not exact levels.
+          </p>
+        )}
         <div className="flex flex-col gap-1">
           <SimpleTooltip title="Low uses the classic look with no textures. Medium uses diffuse textures. High adds PBR normal and ORM maps, enables lights and shadows, and uses alternate cap images.">
             <label
