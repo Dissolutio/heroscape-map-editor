@@ -621,7 +621,11 @@ export function getLadderSvgStrokePolygons(
   offsetX = 0,
 ) {
   const { corners } = getLadderSvgPolygonPoints(radius, 0, offsetX)
-  return getPolylineStrokePolygons(corners, strokeWidth, true)
+  return [
+    ...getPolylineStrokePolygons(corners.slice(0, 4), strokeWidth, true),
+    ...getPolylineStrokePolygons(corners.slice(5, 9), strokeWidth, false),
+    ...getPolylineStrokePolygons(corners.slice(9), strokeWidth, false),
+  ]
 }
 
 /** Filled silhouette including the SVG castle-arch's same-color outline. */
@@ -631,22 +635,11 @@ export function getCastleArchSvgFilledSilhouettePoints(
   strokeWidth: number,
 ) {
   const { corners } = getCastleArchShapeSvgPolygonPoints(radius, borderWidth)
-  const minX = Math.min(...corners.map((point) => point.x))
-  const maxX = Math.max(...corners.map((point) => point.x))
-  const minY = Math.min(...corners.map((point) => point.y))
-  const maxY = Math.max(...corners.map((point) => point.y))
-  const centerX = (minX + maxX) / 2
-  const centerY = (minY + maxY) / 2
-  const halfWidth = strokeWidth / 2
-  const scaleX = (maxX - minX + 2 * halfWidth) / (maxX - minX)
-  const scaleY = (maxY - minY + 2 * halfWidth) / (maxY - minY)
-  const points = corners.map((point) => ({
-    x: centerX + (point.x - centerX) * scaleX,
-    y: centerY + (point.y - centerY) * scaleY,
-  }))
+  const [points] = getPolylineStrokePolygons(corners, strokeWidth, true)
+  const silhouette = points ?? corners
   return {
-    points: points.map((point) => `${point.x},${point.y}`).join(' '),
-    corners: points,
+    points: silhouette.map((point) => `${point.x},${point.y}`).join(' '),
+    corners: silhouette,
   }
 }
 // Identical in both the SVG (2D) and PDF render branches.

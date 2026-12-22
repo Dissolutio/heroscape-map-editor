@@ -492,7 +492,8 @@ const artworkDecorationsForPiece = (
     )
     return [
       ...polygonsToDecorations([corners], fillColor),
-      ...strokePolygonsToDecorations(strokePolygons, '#000000'),
+      ...strokePolygonsToDecorations(strokePolygons.slice(0, 2), '#000000'),
+      ...polygonsToDecorations(strokePolygons.slice(2), '#000000'),
     ]
   }
   if (

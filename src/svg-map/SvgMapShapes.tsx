@@ -1154,7 +1154,14 @@ export const SvgLadder = ({
       )}
       <g opacity={isSubLevel ? OPACITY_SUBLEVEL : 1}>
         <polygon points={points} fill={fillColor} />
-        <SvgStrokePolygons polygons={strokePolygons} fill="black" />
+        <SvgStrokePolygons polygons={strokePolygons.slice(0, 2)} fill="black" />
+        {strokePolygons.slice(2).map((polygon, index) => (
+          <SvgStrokePolygons
+            key={`ladder-stroke-${index}`}
+            polygons={[polygon]}
+            fill="black"
+          />
+        ))}
       </g>
     </>
   )
