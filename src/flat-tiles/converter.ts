@@ -1,3 +1,9 @@
+import {
+  Fragment,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js'
 import {
   BufferGeometry,
@@ -7,7 +13,8 @@ import {
   ShapeUtils,
   Vector2,
 } from 'three'
-import { piecesSoFar } from '../data/pieces'
+import { getPieceGameHeight, piecesSoFar } from '../data/pieces'
+import getPieceTemplateCoords from '../data/rotationTransforms'
 import { getBoardPieceOriginHexes } from '../pdf-svg-shared/boardPieceOriginHexes'
 import {
   get1HexOutlineSvgPolygonPoints,
@@ -52,13 +59,15 @@ import {
   HexTerrain,
   Pieces,
 } from '../types'
+import { SvgHexDecor } from '../svg-map/SvgMapShapes'
 import { hexUtilsRotateAroundOrigin_000 } from '../utils/hex-utils'
 import {
   HEXGRID_HEX_RADIUS,
+  SVG_HEX_APOTHEM,
   SVG_HEX_RADIUS,
   SVG_BORDER_WIDTH,
 } from '../utils/constants'
-import { getBoardHex3DCoords } from '../utils/map-utils'
+import { getBoardHex3DCoords, hexUtilsHexToPixel } from '../utils/map-utils'
 import { svgColors, virtualscapeTileColors } from '../world/maphex/hexColors'
 
 /**
@@ -68,11 +77,6 @@ import { svgColors, virtualscapeTileColors } from '../world/maphex/hexColors'
  */
 export const SVG_CURVE_SEGMENTS = 24
 const BORDER_WIDTH = (SVG_BORDER_WIDTH / SVG_HEX_RADIUS) * HEXGRID_HEX_RADIUS
-const FLAT_TERRAINS = new Set([
-  HexTerrain.grass,
-  HexTerrain.rock,
-  HexTerrain.sand,
-])
 export type FlatTileCoverage = 'full' | 'partial' | 'none'
 
 export type FlatTileLabel = {
@@ -89,6 +93,7 @@ export type FlatTileRecipe = {
   fillGeometry?: BufferGeometry
   borderGeometry?: BufferGeometry
   decorations: FlatTileDecoration[]
+  labels: FlatTileLabel[]
   label: FlatTileLabel
 }
 
@@ -266,6 +271,288 @@ const geometryForPoints = (
   // flip plus the rotation keeps the generated top-facing normal at +Y.
   geometry.rotateX(-Math.PI / 2)
   return geometry
+}
+
+type SvgTransform = [number, number, number, number, number, number]
+
+const IDENTITY_TRANSFORM: SvgTransform = [1, 0, 0, 1, 0, 0]
+
+const multiplySvgTransforms = (
+  left: SvgTransform,
+  right: SvgTransform,
+): SvgTransform => [
+  left[0] * right[0] + left[2] * right[1],
+  left[1] * right[0] + left[3] * right[1],
+  left[0] * right[2] + left[2] * right[3],
+  left[1] * right[2] + left[3] * right[3],
+  left[0] * right[4] + left[2] * right[5] + left[4],
+  left[1] * right[4] + left[3] * right[5] + left[5],
+]
+
+const svgTransformFor = (value: string | undefined): SvgTransform => {
+  if (!value) return IDENTITY_TRANSFORM
+  const operations = value.matchAll(/([a-z]+)\(([^)]*)\)/gi)
+  let transform = IDENTITY_TRANSFORM
+  for (const [, name, rawArguments] of operations) {
+    const args = rawArguments
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number)
+    let operation = IDENTITY_TRANSFORM
+    if (name.toLowerCase() === 'translate') {
+      operation = [1, 0, 0, 1, args[0] ?? 0, args[1] ?? 0]
+    } else if (name.toLowerCase() === 'scale') {
+      operation = [args[0] ?? 1, 0, 0, args[1] ?? args[0] ?? 1, 0, 0]
+    } else if (name.toLowerCase() === 'rotate') {
+      const radians = ((args[0] ?? 0) * Math.PI) / 180
+      const cosine = Math.cos(radians)
+      const sine = Math.sin(radians)
+      const rotation: SvgTransform = [
+        cosine,
+        sine,
+        -sine,
+        cosine,
+        0,
+        0,
+      ]
+      const centerX = args[1] ?? 0
+      const centerY = args[2] ?? 0
+      operation = multiplySvgTransforms(
+        multiplySvgTransforms(
+          [1, 0, 0, 1, centerX, centerY],
+          rotation,
+        ),
+        [1, 0, 0, 1, -centerX, -centerY],
+      )
+    }
+    transform = multiplySvgTransforms(transform, operation)
+  }
+  return transform
+}
+
+const transformSvgPoint = (
+  transform: SvgTransform,
+  x: number,
+  y: number,
+) => ({
+  x: transform[0] * x + transform[2] * y + transform[4],
+  y: transform[1] * x + transform[3] * y + transform[5],
+})
+
+const flatGeometryFromSvgPath = (
+  pathData: string,
+  transform: SvgTransform,
+  fillColor: string,
+): FlatTileDecoration[] => {
+  const tokens =
+    pathData.match(
+      /[a-zA-Z]|[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/gi,
+    ) ?? []
+  const path = new ShapePath()
+  let index = 0
+  let command = ''
+  let x = 0
+  let y = 0
+  let startX = 0
+  let startY = 0
+
+  const nextPoint = (relative: boolean) => {
+    const nextX = Number(tokens[index++])
+    const nextY = Number(tokens[index++])
+    return transformSvgPoint(
+      transform,
+      relative ? x + nextX : nextX,
+      relative ? y + nextY : nextY,
+    )
+  }
+
+  while (index < tokens.length) {
+    if (/^[a-z]$/i.test(tokens[index])) command = tokens[index++]
+    if (!command) throw new Error('Unsupported SVG decoration path')
+    const relative = command === command.toLowerCase()
+    switch (command.toUpperCase()) {
+      case 'M': {
+        const point = nextPoint(relative)
+        path.moveTo(point.x, point.y)
+        x = Number(tokens[index - 2]) + (relative ? x : 0)
+        y = Number(tokens[index - 1]) + (relative ? y : 0)
+        startX = x
+        startY = y
+        command = relative ? 'l' : 'L'
+        break
+      }
+      case 'L': {
+        const point = nextPoint(relative)
+        path.lineTo(point.x, point.y)
+        x = Number(tokens[index - 2]) + (relative ? x : 0)
+        y = Number(tokens[index - 1]) + (relative ? y : 0)
+        break
+      }
+      case 'H': {
+        const nextX = Number(tokens[index++])
+        x = relative ? x + nextX : nextX
+        const point = transformSvgPoint(transform, x, y)
+        path.lineTo(point.x, point.y)
+        break
+      }
+      case 'V': {
+        const nextY = Number(tokens[index++])
+        y = relative ? y + nextY : nextY
+        const point = transformSvgPoint(transform, x, y)
+        path.lineTo(point.x, point.y)
+        break
+      }
+      case 'C': {
+        const values = tokens.slice(index, index + 6).map(Number)
+        index += 6
+        const points = [
+          transformSvgPoint(
+            transform,
+            relative ? x + values[0] : values[0],
+            relative ? y + values[1] : values[1],
+          ),
+          transformSvgPoint(
+            transform,
+            relative ? x + values[2] : values[2],
+            relative ? y + values[3] : values[3],
+          ),
+          transformSvgPoint(
+            transform,
+            relative ? x + values[4] : values[4],
+            relative ? y + values[5] : values[5],
+          ),
+        ]
+        path.bezierCurveTo(
+          points[0].x,
+          points[0].y,
+          points[1].x,
+          points[1].y,
+          points[2].x,
+          points[2].y,
+        )
+        x = relative ? x + values[4] : values[4]
+        y = relative ? y + values[5] : values[5]
+        break
+      }
+      case 'Z': {
+        path.currentPath?.closePath()
+        x = startX
+        y = startY
+        command = ''
+        break
+      }
+      default:
+        throw new Error(`Unsupported SVG decoration path command: ${command}`)
+    }
+  }
+
+  return svgShapePathToFlatGeometries(path, {
+    scale: HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS,
+    fillColor,
+  })
+}
+
+const svgDecorationElements = (
+  node: ReactNode,
+  parentTransform: SvgTransform,
+  output: FlatTileDecoration[],
+) => {
+  if (Array.isArray(node)) {
+    node.forEach((child) => {
+      svgDecorationElements(child, parentTransform, output)
+    })
+    return
+  }
+  if (!isValidElement(node)) return
+
+  const element = node as ReactElement<{
+    children?: ReactNode
+    d?: string
+    fill?: string
+    transform?: string
+  }>
+  if (element.type === Fragment) {
+    svgDecorationElements(element.props.children, parentTransform, output)
+    return
+  }
+  if (typeof element.type === 'function') {
+    const Component = element.type as (
+      props: typeof element.props,
+    ) => ReactNode
+    svgDecorationElements(
+      Component(element.props),
+      parentTransform,
+      output,
+    )
+    return
+  }
+
+  const transform =
+    element.type === 'g'
+      ? multiplySvgTransforms(
+          parentTransform,
+          svgTransformFor(element.props.transform),
+        )
+      : parentTransform
+  if (element.type === 'path' && element.props.d) {
+    const fill = element.props.fill
+    if (fill && fill !== 'none') {
+      output.push(
+        ...flatGeometryFromSvgPath(element.props.d, transform, fill),
+      )
+    }
+    return
+  }
+  svgDecorationElements(element.props.children, transform, output)
+}
+
+const terrainDecorationsForPiece = (
+  inventoryID: string,
+): FlatTileDecoration[] => {
+  const piece = piecesSoFar[inventoryID]
+  if (!piece || !isDecoratedTerrain(piece.terrain)) return []
+
+  let hexes: CubeCoordinate[]
+  try {
+    hexes = getPieceTemplateCoords({
+      clickedHex: { q: 0, r: 0, s: 0 },
+      rotation: 0,
+      template: piece.template,
+      isVsTile: false,
+    })
+  } catch {
+    hexes = [{ q: 0, r: 0, s: 0 }]
+  }
+  const uniqueHexes = new Map(
+    hexes.map((hex) => [`${hex.q},${hex.r},${hex.s}`, hex]),
+  )
+  const decorations: FlatTileDecoration[] = []
+  for (const hex of uniqueHexes.values()) {
+    const boardHex = {
+      id: `1~${hex.q}~${hex.r}`,
+      ...hex,
+      altitude: 1,
+      pieceID: `${hex.q}~${hex.r}~${hex.s}~0~${inventoryID}`,
+      inventoryID,
+      terrain: piece.terrain,
+      pieceRotation: 0,
+      isObstacleOrigin: hex.q === 0 && hex.r === 0 && hex.s === 0,
+      isObstacleAuxiliary: hex.q !== 0 || hex.r !== 0 || hex.s !== 0,
+    }
+    const cellDecorations: FlatTileDecoration[] = []
+    svgDecorationElements(
+      SvgHexDecor({ hex: boardHex }),
+      IDENTITY_TRANSFORM,
+      cellDecorations,
+    )
+    const pixel = hexUtilsHexToPixel(hex)
+    const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
+    for (const decoration of cellDecorations) {
+      decoration.geometry.translate(pixel.x * scale, 0, pixel.y * scale)
+    }
+    decorations.push(...cellDecorations)
+  }
+  return decorations
 }
 
 const reverseGeometryWinding = (geometry: BufferGeometry) => {
@@ -545,6 +832,85 @@ const artworkDecorationsForPiece = (
   return []
 }
 
+const artworkLabelsForPiece = (inventoryID: string, rotation = 0) => {
+  const piece = piecesSoFar[inventoryID]
+  if (!piece) return []
+
+  const labels: FlatTileLabel[] = []
+  const center: [number, number, number] = [0, 0, 0]
+  const height = getPieceGameHeight(inventoryID)
+  const glyphLetter = piece.glyphLetter
+  const terrain = piece.terrain
+  if (
+    terrain === HexTerrain.glyphPower ||
+    terrain === HexTerrain.glyphTreasure
+  ) {
+    labels.push({ text: glyphLetter ?? '?', position: center })
+  } else if (
+    terrain === HexTerrain.tree ||
+    terrain === HexTerrain.snowTree ||
+    terrain === HexTerrain.palm ||
+    terrain === HexTerrain.brush ||
+    terrain === HexTerrain.outcrop ||
+    terrain === HexTerrain.lavaRockOutcrop ||
+    terrain === HexTerrain.toxicOutcrop ||
+    terrain === HexTerrain.glacier
+  ) {
+    if (height != null) labels.push({ text: `${height}`, position: center })
+  } else if (terrain === HexTerrain.shroudshroom) {
+    const text =
+      inventoryID === Pieces.shroudshroom7
+        ? 'Y'
+        : inventoryID === Pieces.shroudshroom10
+          ? 'M'
+          : 'A'
+    labels.push({ text, position: center })
+  } else if (
+    terrain === HexTerrain.castleBase ||
+    terrain === HexTerrain.castleWall
+  ) {
+    if (height != null && height > 0) {
+      labels.push({ text: `${height}`, position: center })
+    }
+    if (
+      inventoryID === Pieces.castleArch ||
+      inventoryID === Pieces.castleArchNoDoor
+    ) {
+      const flipped = [2, 3, 4].includes(((rotation % 6) + 6) % 6)
+      const x = (flipped ? -2 : 2) * SVG_HEX_APOTHEM
+      const angle = (rotation * Math.PI) / 3
+      const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
+      labels.push({
+        text: 'D O O R',
+        position: [
+          (x * Math.cos(angle)) * scale,
+          0,
+          (x * Math.sin(angle)) * scale,
+        ],
+      })
+    }
+  } else if (
+    inventoryID === Pieces.laurWallArch
+  ) {
+    const pieceRotation = (((rotation % 6) + 6) % 6) * 60
+    const svgX =
+      pieceRotation === 150 || pieceRotation === 210
+        ? -2.75 * SVG_HEX_APOTHEM
+        : 0.65 * SVG_HEX_APOTHEM
+    const angle = (rotation * Math.PI) / 3
+    const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
+    labels.push({
+      text: 'ARCH',
+      position: [
+        (svgX * Math.cos(angle)) * scale,
+        0,
+        (svgX * Math.sin(angle)) * scale,
+      ],
+    })
+  }
+  return labels
+}
+
 export const svgShapePathToFlatGeometries = (
   path: ShapePath,
   {
@@ -587,7 +953,6 @@ const isDecoratedTerrain = (terrain: string) =>
   ].includes(terrain as HexTerrain)
 
 const getCoverage = (
-  inventoryID: string,
   piece: (typeof piecesSoFar)[string],
   geometryAvailable: boolean,
 ) => {
@@ -597,38 +962,15 @@ const getCoverage = (
       missing: ['No flat artwork geometry for this catalogue piece'],
     }
   }
-  if (
-    piece.isHexTerrainPiece &&
-    FLAT_TERRAINS.has(piece.terrain as HexTerrain) &&
-    !isDecoratedTerrain(piece.terrain)
-  ) {
+  if (piece.isHexTerrainPiece) {
     return { coverage: 'full' as const, missing: [] }
   }
-  const missing = piece.isHexTerrainPiece
-    ? ['Terrain decorations, optional labels, and level-specific filtering']
-    : [
-        'Piece symbols/auxiliary SVG, fall-through branches, and export visibility',
-      ]
-  if (inventoryID === Pieces.hive) {
-    missing.push('Hive labels and non-path decorative marks')
+  return {
+    coverage: 'partial' as const,
+    missing: [
+      'Per-piece SVG artwork not represented by the footprint is incomplete',
+    ],
   }
-  if (
-    inventoryID === Pieces.castleBaseCorner ||
-    inventoryID === Pieces.castleBaseStraight ||
-    inventoryID === Pieces.castleBaseEnd ||
-    inventoryID === Pieces.castleWallCorner ||
-    inventoryID === Pieces.castleWallStraight ||
-    inventoryID === Pieces.castleWallEnd
-  ) {
-    missing.push('Castle height labels')
-  }
-  if (
-    inventoryID === Pieces.castleArch ||
-    inventoryID === Pieces.castleArchNoDoor
-  ) {
-    missing.push('Castle arch text')
-  }
-  return { coverage: 'partial' as const, missing }
 }
 
 const fillColorFor = (inventoryID: string, terrain: string) =>
@@ -674,9 +1016,12 @@ const makeRecipe = (inventoryID: string): FlatTileRecipe | undefined => {
   const borderGeometry = source
     ? geometryForPoints(source.outline.corners, true)
     : undefined
-  const decorations = artworkDecorationsForPiece(inventoryID, fillColor)
+  const decorations = [
+    ...artworkDecorationsForPiece(inventoryID, fillColor),
+    ...terrainDecorationsForPiece(inventoryID),
+  ]
+  const labels = artworkLabelsForPiece(inventoryID)
   const { coverage, missing } = getCoverage(
-    inventoryID,
     piece,
     (!!fillGeometry && !!borderGeometry) || decorations.length > 0,
   )
@@ -689,6 +1034,7 @@ const makeRecipe = (inventoryID: string): FlatTileRecipe | undefined => {
     fillGeometry,
     borderGeometry,
     decorations,
+    labels,
     label: {
       text: `${piece.title} (${inventoryID})`,
       position: [0, 0, 0],
@@ -707,6 +1053,11 @@ export const getFlatTileRecipe = (inventoryID: string) => {
   }
   return geometryCache.get(inventoryID)
 }
+
+export const getFlatTileArtworkLabels = (
+  inventoryID: string,
+  rotation = 0,
+) => artworkLabelsForPiece(inventoryID, rotation)
 
 export const getFlatTileCoverage = (inventoryID: string) => {
   const recipe = getFlatTileRecipe(inventoryID)
@@ -757,9 +1108,22 @@ export const convertFlatTile = (input: FlatTileInput) => {
   const recipe = getFlatTileRecipe(input.inventoryID)
   if (!recipe) return undefined
   const transform = getFlatTileTransform(input)
+  const labels = artworkLabelsForPiece(input.inventoryID, input.rotation).map(
+    (label) => {
+      return {
+        ...label,
+        position: [
+          transform.position[0] + label.position[0],
+          transform.position[1] + label.position[1],
+          transform.position[2] + label.position[2],
+        ] as [number, number, number],
+      }
+    },
+  )
   return {
     recipe,
     transform,
+    labels,
     // Kept as world-space metadata, outside the rotated geometry group.
     label: {
       ...recipe.label,

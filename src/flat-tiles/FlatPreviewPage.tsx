@@ -2,7 +2,12 @@ import { Html, MapControls, OrthographicCamera } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DoubleSide } from 'three'
-import { getFlatTileCatalogueCoverage, getFlatTileRecipe } from './converter'
+import { piecesSoFar } from '../data/pieces'
+import {
+  getFlatTileArtworkLabels,
+  getFlatTileCatalogueCoverage,
+  getFlatTileRecipe,
+} from './converter'
 
 const PREVIEW_COLUMNS = 20
 const PREVIEW_SPACING = 13
@@ -59,6 +64,7 @@ const FlatTile = ({
   rotation,
 }: PreviewEntry & { rotation: number }) => {
   const recipe = getFlatTileRecipe(inventoryID)
+  const labels = getFlatTileArtworkLabels(inventoryID, rotation)
   if (
     !recipe ||
     ((!recipe.fillGeometry || !recipe.borderGeometry) &&
@@ -115,17 +121,62 @@ const FlatTile = ({
           )}
         </div>
       </Html>
+      {labels.map((label, index) => (
+        <Html
+          key={`${inventoryID}-label-${index}`}
+          center
+          position={[label.position[0], 0.03, label.position[2]]}
+          distanceFactor={1}
+          style={{ pointerEvents: 'none' }}
+        >
+          <strong
+            style={{
+              color: '#111',
+              fontSize: 10,
+              lineHeight: 1,
+              whiteSpace: 'nowrap',
+              textShadow: '0 0 2px white, 0 0 4px white',
+              pointerEvents: 'none',
+            }}
+          >
+            {label.text}
+          </strong>
+        </Html>
+      ))}
     </group>
   )
 }
 
 export default function FlatPreviewPage() {
   const [rotation, setRotation] = useState(0)
+  const [nameFilter, setNameFilter] = useState('')
+  const [terrainFilter, setTerrainFilter] = useState('')
+  const terrains = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          getFlatTileCatalogueCoverage()
+            .filter((row) => row.coverage !== 'none')
+            .map((row) => piecesSoFar[row.inventoryID]?.terrain)
+            .filter((terrain): terrain is string => !!terrain),
+        ),
+      ).sort(),
+    [],
+  )
   const entries = useMemo(() => {
     const covered = getFlatTileCatalogueCoverage().filter(
       (row) => row.coverage !== 'none',
     )
-    const rows = Math.ceil(covered.length / PREVIEW_COLUMNS)
+    const filtered = covered.filter((row) => {
+      const terrain = piecesSoFar[row.inventoryID]?.terrain ?? ''
+      const matchesName = `${row.title} ${row.inventoryID}`
+        .toLowerCase()
+        .includes(nameFilter.trim().toLowerCase())
+      return (
+        matchesName && (!terrainFilter || terrain === terrainFilter)
+      )
+    })
+    const rows = Math.max(1, Math.ceil(filtered.length / PREVIEW_COLUMNS))
     const centerX = ((PREVIEW_COLUMNS - 1) * PREVIEW_SPACING) / 2
     const centerZ = ((rows - 1) * PREVIEW_SPACING) / 2
     const gridWidth = PREVIEW_COLUMNS * PREVIEW_SPACING + 6
@@ -137,14 +188,14 @@ export default function FlatPreviewPage() {
       centerZ,
       viewWidth,
       viewHeight,
-      entries: covered.map((row, index) => ({
+      entries: filtered.map((row, index) => ({
         inventoryID: row.inventoryID,
         title: row.title,
         x: (index % PREVIEW_COLUMNS) * PREVIEW_SPACING - centerX,
         z: Math.floor(index / PREVIEW_COLUMNS) * PREVIEW_SPACING - centerZ,
       })),
     }
-  }, [])
+  }, [nameFilter, terrainFilter])
 
   return (
     <main
@@ -164,6 +215,31 @@ export default function FlatPreviewPage() {
         }}
       >
         <strong>Flat tile SVG preview</strong>
+        <label style={{ marginInline: 12 }}>
+          Name
+          <input
+            aria-label="Filter by name"
+            value={nameFilter}
+            onChange={(event) => setNameFilter(event.target.value)}
+            style={{ marginLeft: 4, width: 120 }}
+          />
+        </label>
+        <label>
+          Terrain
+          <select
+            aria-label="Filter by terrain"
+            value={terrainFilter}
+            onChange={(event) => setTerrainFilter(event.target.value)}
+            style={{ marginLeft: 4 }}
+          >
+            <option value="">All</option>
+            {terrains.map((terrain) => (
+              <option key={terrain} value={terrain}>
+                {terrain}
+              </option>
+            ))}
+          </select>
+        </label>
         <span style={{ marginInline: 12 }}>
           Rotation:{' '}
           <output data-testid="flat-preview-rotation">{rotation}</output>
@@ -184,7 +260,7 @@ export default function FlatPreviewPage() {
           +
         </button>
         <span style={{ marginLeft: 12 }}>
-          {entries.entries.length} covered catalogue pieces
+          {entries.entries.length} matching catalogue pieces
         </span>
       </header>
       <div
