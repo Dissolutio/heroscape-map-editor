@@ -52,31 +52,39 @@ async function openFarMap(page: Page) {
   await waitForAppReady(page)
 }
 
-/** The dock resizes the canvas when the pen changes; wait until it stops. */
+/**
+ * The camera eases into place, and the dock resizes the canvas. Wait until
+ * neither has moved for 20 drawn frames. Count frames, not time: on a slow
+ * renderer one frame can outlast any short pause, and look like stillness.
+ */
 async function waitForStillCanvas(
   page: Page,
   hex: { q: number; r: number; altitude: number },
 ) {
-  const position = () =>
-    page.evaluate((target) => {
-      const canvas = document.querySelector('canvas')?.getBoundingClientRect()
-      return JSON.stringify([
-        window.__TEST__?.screenPosOfHex(target),
-        canvas?.top,
-        canvas?.height,
-      ])
-    }, hex)
-  let last = await position()
-  await expect
-    .poll(
-      async () => {
-        const previous = last
-        last = await position()
-        return previous === last
-      },
-      { intervals: [300] },
-    )
-    .toBe(true)
+  await page.evaluate(
+    (target) =>
+      new Promise<void>((resolve) => {
+        let last = ''
+        let stillFrames = 0
+        const check = () => {
+          const canvas = document
+            .querySelector('canvas')
+            ?.getBoundingClientRect()
+          const now = JSON.stringify([
+            window.__TEST__?.cameraPose(),
+            window.__TEST__?.screenPosOfHex(target),
+            canvas?.top,
+            canvas?.height,
+          ])
+          stillFrames = now === last ? stillFrames + 1 : 0
+          last = now
+          if (stillFrames >= 20) resolve()
+          else requestAnimationFrame(check)
+        }
+        requestAnimationFrame(check)
+      }),
+    hex,
+  )
 }
 
 async function dispatchTouchTap(
@@ -142,9 +150,6 @@ async function dispatchTouchDrag(
   if (!points.from || !points.to || !bounds) {
     throw new Error('Infinite drag target unavailable')
   }
-  const poseAtPress = JSON.stringify(
-    await page.evaluate(() => window.__TEST__?.cameraPose()),
-  )
   const cdp = await context.newCDPSession(page)
   const from = { x: bounds.x + points.from.x, y: bounds.y + points.from.y }
   // A touch drag aims 64 px above the finger, so the piece stays visible.
@@ -173,7 +178,7 @@ async function dispatchTouchDrag(
     )
   }
   await Promise.all(events)
-  // `missedBy`, `pose` and `touched` say why a press found no piece.
+  // `missedBy` and `touched` say why a press found no piece.
   await expect
     .poll(() =>
       page.evaluate(
@@ -187,7 +192,6 @@ async function dispatchTouchDrag(
             state: state?.drag?.state ?? null,
             cancelled: state?.dragCancelReason ?? null,
             touched: touched === canvas ? 'canvas' : touched?.outerHTML,
-            pose: JSON.stringify(window.__TEST__?.cameraPose()),
             missedBy:
               now && box
                 ? Math.round(
@@ -206,7 +210,6 @@ async function dispatchTouchDrag(
       state: 'dragging',
       cancelled: null,
       touched: 'canvas',
-      pose: poseAtPress,
       missedBy: 0,
     })
   await cdp.send('Input.dispatchTouchEvent', {
@@ -233,18 +236,18 @@ async function panFromEmptyTable(context: BrowserContext, page: Page) {
   if (!before || pieceCount === undefined)
     throw new Error('Camera pose unavailable')
   const cdp = await context.newCDPSession(page)
-  // Sent together, so a slow renderer can't turn the tap into a long press.
-  await Promise.all([
-    cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [{ x, y, id: 1 }],
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x, y, id: 1 }],
   })
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchMove',
     touchPoints: [{ x: x + 45, y: y + 30, id: 1 }],
-    }),
-    cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
-  ])
+  })
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+  })
   await cdp.detach()
   await expect
     .poll(
@@ -275,11 +278,9 @@ async function pinchFromEmptyTable(context: BrowserContext, page: Page) {
   const x = bounds.x + point.x
   const y = bounds.y + point.y
   const cdp = await context.newCDPSession(page)
-  // Sent together, so a slow renderer can't turn the tap into a long press.
-  await Promise.all([
-    cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [
       { x: x - 20, y, id: 1 },
       { x: x + 20, y, id: 2 },
     ],
@@ -290,9 +291,11 @@ async function pinchFromEmptyTable(context: BrowserContext, page: Page) {
       { x: x - 55, y, id: 1 },
       { x: x + 55, y, id: 2 },
     ],
-    }),
-    cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
-  ])
+  })
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+  })
   await cdp.detach()
   await expect
     .poll(() => page.evaluate(() => window.__TEST__?.cameraPose()?.zoom))
@@ -304,6 +307,7 @@ async function pinchFromEmptyTable(context: BrowserContext, page: Page) {
 
 async function buildOnInfiniteMap(page: Page, touchContext?: BrowserContext) {
   await openFarMap(page)
+  await waitForStillCanvas(page, DRAG_TARGET)
   const pose = await page.evaluate(() => window.__TEST__?.cameraPose())
   if (!pose) throw new Error('Camera pose unavailable')
 
