@@ -310,11 +310,33 @@ export function serializeSettings(values: SettingsValues): SettingsBlob | null {
   return Object.keys(differences).length ? { v: 1, values: differences } : null
 }
 
+export function saveCameraModePreference(cameraMode: CameraMode) {
+  return safeSetItem(LS_KEYS.cameraModePreference, JSON.stringify(cameraMode))
+}
+
 export function loadSettings(): SettingsValues {
+  const savedCameraMode = validSettingValue(
+    'cameraMode',
+    safeGetJSON(LS_KEYS.cameraModePreference),
+  ) as CameraMode | undefined
+  const isNewPhone =
+    savedCameraMode === undefined &&
+    safeHasItem(LS_KEYS.settings) === false &&
+    safeHasItem(LS_KEYS.lastMap) === false &&
+    safeHasItem(LS_KEYS.lightingStep1Migration) === false &&
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(max-width: 599px)').matches
+  if (isNewPhone) saveCameraModePreference('birdsEye')
   const applyLightingMigration = (
     settings: SettingsValues,
     persistSettings = false,
   ) => {
+    settings = {
+      ...settings,
+      cameraMode:
+        savedCameraMode ?? (isNewPhone ? 'birdsEye' : settings.cameraMode),
+    }
     if (safeHasItem(LS_KEYS.lightingStep1Migration) === true) return settings
 
     const shouldSaveMigratedSettings =
@@ -354,7 +376,9 @@ export function loadSettings(): SettingsValues {
 }
 
 export function resetSettings(): boolean {
-  return safeRemove(LS_KEYS.settings)
+  const settingsRemoved = safeRemove(LS_KEYS.settings)
+  const cameraRemoved = safeRemove(LS_KEYS.cameraModePreference)
+  return settingsRemoved && cameraRemoved
 }
 
 export function createSettingsWriter(storage: SettingsStorage, delay = 300) {

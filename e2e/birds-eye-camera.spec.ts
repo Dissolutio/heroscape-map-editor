@@ -22,7 +22,7 @@ test('Bird’s eye switches cameras, pans, zooms and preserves Free', async ({
   await camera.click()
   await page.getByRole('option', { name: "Bird's eye (Models)" }).click()
   await expect(
-    settings.getByText(/smart placement, not exact levels/),
+    settings.getByText(/places pieces on the viewing level/),
   ).toBeVisible()
   await expect
     .poll(async () => page.evaluate(() => window.__TEST__?.shadowMapEnabled()))

@@ -10,6 +10,12 @@ Most tests are **pure-logic tests** (hex math, placement rules, serialization,
 load). They run in Node with no browser or three.js rendering. The focused
 export-border test also renders minimal SVG and PDF output.
 
+`birds-eye-level-commands.test.ts` covers empty-level navigation, half-levels,
+rigid group moves, and fixed Void Marker refusals.
+
+`birds-eye-placement.test.ts` covers exact-level placement, fluid surface
+conversion, previews, fixed pieces, seated bases, and fixed-level dragging.
+
 `unsupported-presentation.test.ts` covers support explanations, marker
 surfaces, visibility-aware selection, load warnings and drag simulation.
 `unsupported-overlay-colors.test.ts` keeps the 3D overlay fallbacks in sync

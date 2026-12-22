@@ -66,8 +66,10 @@ export function DragPreview3D() {
                 altitude,
                 terrain: support?.terrain ?? HexTerrain.empty,
               }}
-              underHexes={ghostSupport.underHexes}
-              isShipDeckUnder={ghostSupport.isShipDeckUnder}
+              underHexes={member.previewUnderHexes ?? ghostSupport.underHexes}
+              isShipDeckUnder={
+                member.previewIsShipDeckUnder ?? ghostSupport.isShipDeckUnder
+              }
               rotation={rotation}
               isRaycastable={false}
             />

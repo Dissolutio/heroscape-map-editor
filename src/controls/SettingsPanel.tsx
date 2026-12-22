@@ -573,7 +573,7 @@ const ViewPreferencesSwitchForm = () => {
         />
         {cameraMode === 'birdsEye' && (
           <p className="mb-2 text-muted-foreground text-xs">
-            Bird's eye currently uses smart placement, not exact levels.
+            Bird's eye places pieces on the viewing level.
           </p>
         )}
         <div className="flex flex-col gap-1">

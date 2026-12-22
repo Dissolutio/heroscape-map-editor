@@ -59,6 +59,8 @@ not included in this pixel sweep.
 `birds-eye-camera.spec.ts`, `birds-eye-projection.spec.ts`, and
 `birds-eye-touch.spec.ts` cover the opt-in camera, Free restoration,
 shadow maps, fit/lock, placement and phone pan/pinch gestures.
+`birds-eye-editing.spec.ts` covers exact-level placement, selected-piece
+level commands, fixed-level drag, undo/redo and Free smart placement.
 
 `flat-preview.spec.ts` opens the unlinked `/flat-preview` route, waits for the
 R3F scene to report rendered meshes, advances its rotation control, and checks

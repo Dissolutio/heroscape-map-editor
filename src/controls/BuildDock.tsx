@@ -138,7 +138,7 @@ export function BuildDock({
             </div>
           </>
         )}
-        <ViewingLevelInput />
+        <ViewingLevelInput actions={actions} />
       </div>
     </section>
   )

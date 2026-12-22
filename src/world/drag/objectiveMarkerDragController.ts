@@ -1,6 +1,7 @@
 import type { CameraControls } from '@react-three/drei'
 import type { RootState, ThreeEvent } from '@react-three/fiber'
 import type React from 'react'
+import { enqueueSnackbar } from 'notistack'
 import {
   getObjectiveMarkerPlacementStatus,
   type ObjectiveMarkerPlacementStatus,
@@ -8,6 +9,7 @@ import {
 import { canDragObjectiveMarker } from '../../data/objectiveMarkerVisibility'
 import type { ObjectiveMarker } from '../../data/objectiveMarkers'
 import { mapTableHexes } from '../../data/fitMapToPieces'
+import { getOverlayTargetLevel, getPlacementPolicy } from '../../data/placement'
 import useBoundStore from '../../store/store'
 import type { BoardHex } from '../../types'
 import { SELECT_PEN_MODE } from '../../types'
@@ -104,7 +106,10 @@ export function reportObjectiveMarkerDragTarget(
       q: hex.q,
       r: hex.r,
       s: hex.s,
-      altitude: hex.altitude,
+      altitude: getOverlayTargetLevel(
+        getPlacementPolicy(state.cameraMode, marker.anchor.altitude),
+        hex.altitude,
+      ),
     },
   }
   const placement = getObjectiveMarkerPlacementStatus({
@@ -197,6 +202,19 @@ function onWindowPointerUpCapture(event: PointerEvent) {
       useBoundStore
         .getState()
         .moveObjectiveMarker(current.uid, current.target.marker.anchor)
+    } else if (
+      useBoundStore.getState().cameraMode === 'birdsEye' &&
+      isCanvasEvent(event) &&
+      current.target?.placement.status === 'blocked'
+    ) {
+      enqueueSnackbar({
+        message:
+          current.target.placement.reason === 'outOfBounds'
+            ? 'That marker would hang off the edge of the map.'
+            : 'Markers must fit on a supported space at this level.',
+        variant: 'warning',
+        autoHideDuration: 2500,
+      })
     }
     swallowNextClick()
   }

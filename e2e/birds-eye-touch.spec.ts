@@ -15,9 +15,24 @@ test('phone touch pans and pinches without placing a piece', async ({
     await page.goto(FIXTURE_URL)
     await waitForAppReady(page)
     const settings = await openSettingsTab(page, '3D View')
+    await expect(
+      settings.getByRole('combobox', { name: 'Camera mode' }),
+    ).toContainText("Bird's eye (Models)")
     await settings.getByRole('combobox', { name: 'Camera mode' }).click()
+    await page.getByRole('option', { name: 'Free camera' }).click()
+    await page.reload()
+    await waitForAppReady(page)
+    const restoredSettings = await openSettingsTab(page, '3D View')
+    await expect(
+      restoredSettings.getByRole('combobox', { name: 'Camera mode' }),
+    ).toContainText('Free camera')
+    await restoredSettings
+      .getByRole('combobox', { name: 'Camera mode' })
+      .click()
     await page.getByRole('option', { name: "Bird's eye (Models)" }).click()
-    await settings.getByRole('button', { name: 'Close settings' }).click()
+    await restoredSettings
+      .getByRole('button', { name: 'Close settings' })
+      .click()
     await waitForAppReady(page)
     await setPen(page, 'gn', 1)
     const point = await page.evaluate(

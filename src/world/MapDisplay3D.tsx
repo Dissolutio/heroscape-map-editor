@@ -4,6 +4,7 @@ import type React from 'react'
 import { type Group, type Object3DEventMap, Raycaster, Vector2 } from 'three'
 import { worldToCube } from '../data/dragMove.ts'
 import { mapTableHexes } from '../data/fitMapToPieces.ts'
+import { getUnsupportedObstacleUIDs } from '../data/unsupportedPieces.ts'
 import { isCellsOverlay, isPerHexLandOverride } from '../e2e/isE2E.ts'
 import { useMiddleClickPickPenMode } from '../hooks/useMiddleClickPickPenMode.tsx'
 import useBoundStore from '../store/store.ts'
@@ -134,10 +135,23 @@ export default function MapDisplay3D({
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const unsupportedPieceUIDs = useBoundStore((s) => s.unsupportedPieceUIDs)
+  const isBirdsEye = useBoundStore((s) => s.cameraMode === 'birdsEye')
   const dragPreview = useBoundStore((s) => s.dragPreview)
   const unsupportedUIDSet = useMemo(
-    () => new Set(dragPreview?.unsupportedPieceUIDs ?? unsupportedPieceUIDs),
-    [dragPreview?.unsupportedPieceUIDs, unsupportedPieceUIDs],
+    () =>
+      new Set([
+        ...(dragPreview?.unsupportedPieceUIDs ?? unsupportedPieceUIDs),
+        ...(isBirdsEye
+          ? getUnsupportedObstacleUIDs({ boardHexes, boardPieces })
+          : []),
+      ]),
+    [
+      boardHexes,
+      boardPieces,
+      dragPreview?.unsupportedPieceUIDs,
+      isBirdsEye,
+      unsupportedPieceUIDs,
+    ],
   )
   const dragUIDSet = useMemo(
     () =>
