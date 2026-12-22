@@ -1,6 +1,7 @@
-import type { BoardHexes, BoardPieces } from '../types'
+import type { BoardHexes, BoardPieces, HexMap } from '../types'
 import { HexTerrain } from '../types'
 import { genBoardHexID } from '../utils/map-utils'
+import { getTableHex, isWithinInfiniteMapCoordinateLimit } from './tableHex'
 import {
   getObjectiveMarkerFootprint,
   type ObjectiveMarker,
@@ -19,7 +20,7 @@ export type ObjectiveMarkerPlacementStatus =
     }
   | {
       status: 'blocked'
-      reason: 'outOfBounds' | 'unsupported'
+      reason: 'outOfBounds' | 'coordinateLimit' | 'unsupported'
       footprint: ReturnType<typeof getObjectiveMarkerFootprint>
     }
 
@@ -29,26 +30,37 @@ export function getObjectiveMarkerPlacementStatus({
   mapHexIDs,
   markers,
   boardPieces = [],
+  hexMap,
   followLand = true,
 }: {
   marker: ObjectiveMarker
   boardHexes: BoardHexes
   mapHexIDs: ReadonlySet<string>
+  hexMap?: Pick<HexMap, 'shape'>
   markers: readonly ObjectiveMarker[]
   boardPieces?: BoardPieces
   followLand?: boolean
 }): ObjectiveMarkerPlacementStatus {
   const footprint = getObjectiveMarkerFootprint(marker)
-  if (
-    footprint.some(
-      (hex) => !mapHexIDs.has(genBoardHexID({ ...hex, altitude: 0 })),
-    )
-  ) {
+  const outsideTable = footprint.find(
+    (hex) => !mapHexIDs.has(genBoardHexID({ ...hex, altitude: 0 })),
+  )
+  if (outsideTable) {
+    if (
+      hexMap?.shape === 'infinite' &&
+      !isWithinInfiniteMapCoordinateLimit(outsideTable)
+    ) {
+      return { status: 'blocked', reason: 'coordinateLimit', footprint }
+    }
     return { status: 'blocked', reason: 'outOfBounds', footprint }
   }
   if (
     footprint.some((hex) => {
-      const surface = boardHexes[genBoardHexID(hex)]
+      const surface =
+        boardHexes[genBoardHexID(hex)] ??
+        (marker.anchor.altitude === 0 && hexMap
+          ? getTableHex(hexMap, boardHexes, hex)
+          : undefined)
       const isTableSurface =
         marker.anchor.altitude === 0 &&
         surface?.isCap === true &&

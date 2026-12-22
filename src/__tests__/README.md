@@ -9,6 +9,9 @@ npm run test:watch # re-run on save
 Most tests are **pure-logic tests** (hex math, placement rules, serialization,
 load). They run in Node with no browser or three.js rendering. The focused
 export-border test also renders minimal SVG and PDF output.
+Infinite-map regressions extend the existing `table-hex`, `placement`,
+`drag-move`, `shift-all-pieces`, `objective-markers`, `unsupported-land`, and
+`map-load-growth-cap` tests.
 
 `birds-eye-visibility.test.ts` covers level visibility classes, half-level
 fluid surfaces, overlays, and attachments.

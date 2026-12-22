@@ -1,10 +1,17 @@
 import { isPortAddonPieceID } from './portPieces'
-import type { BoardHexes, BoardPieces, CubeCoordinate, Piece } from '../types'
+import type {
+  BoardHexes,
+  BoardPieces,
+  CubeCoordinate,
+  HexMap,
+  Piece,
+} from '../types'
 import { HexTerrain } from '../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
 import { HEXGRID_MAX_ALTITUDE } from '../utils/constants'
 import { genBoardHexID } from '../utils/map-utils'
 import { addPiece } from './addPiece'
+import { getTableHex } from './tableHex'
 import { isBlockedHexesPieceID, isEdgeNodePieceID } from './hexGrid/pieceCells'
 import { type IgnoredPieceUIDs, toIgnoredPieceUIDSet } from './ignoredPieceUIDs'
 import getPieceTemplateCoords from './rotationTransforms'
@@ -13,6 +20,7 @@ import { getTemplateTopLevel } from './vertical-obstruction-templates'
 export function getSmartPlacementAltitude({
   boardHexes,
   boardPieces = [],
+  hexMap,
   piece,
   pieceCoords,
   altitude,
@@ -26,6 +34,7 @@ export function getSmartPlacementAltitude({
    * piece would share a wall's edge or node, or a hex one blocks, is not clean.
    */
   boardPieces?: BoardPieces
+  hexMap?: Pick<HexMap, 'shape'>
   piece: Piece
   pieceCoords: CubeCoordinate
   altitude: number
@@ -72,7 +81,11 @@ export function getSmartPlacementAltitude({
       level += 0.5
     ) {
       const id = genBoardHexID({ ...coords, altitude: level })
-      const hex = boardHexes[id]
+      const hex =
+        boardHexes[id] ??
+        (level === 0 && hexMap
+          ? getTableHex(hexMap, boardHexes, coords)
+          : undefined)
       if (!hex || ignoredUIDs.has(hex.boardPieceUID ?? '')) continue
       localHexes[id] = hex
       if (
@@ -93,6 +106,7 @@ export function getSmartPlacementAltitude({
       rotation,
       isVsTile: false,
       boardPieces: walls,
+      hexMap,
       conflictBoardHexes: boardHexes,
       conflictBoardPieces: boardPieces,
     }

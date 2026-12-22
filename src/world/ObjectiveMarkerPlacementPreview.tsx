@@ -77,6 +77,7 @@ export default function ObjectiveMarkerPlacementPreview() {
       marker,
       boardHexes,
       mapHexIDs,
+      hexMap,
       markers,
       boardPieces,
       followLand,

@@ -7,6 +7,7 @@ import {
   INFINITE_MAP_COORDINATE_LIMIT,
   isWithinInfiniteMapCoordinateLimit,
 } from '../data/tableHex'
+import { mapTableHexes } from '../data/fitMapToPieces'
 
 const hexMap = (shape: HexMap['shape']): HexMap => ({
   id: 'table-test',
@@ -95,5 +96,24 @@ describe('level-zero table hex lookup', () => {
         s: -(INFINITE_MAP_COORDINATE_LIMIT + 1),
       }),
     ).toBeUndefined()
+  })
+
+  it('uses a non-enumerable membership lookup for infinite map table IDs', () => {
+    const tableHexes = mapTableHexes(hexMap('infinite'))
+
+    expect(tableHexes.size).toBe(Number.POSITIVE_INFINITY)
+    expect(
+      tableHexes.has(genBoardHexID({ q: -3, r: 5, s: -2, altitude: 0 })),
+    ).toBe(true)
+    expect(
+      tableHexes.has(
+        genBoardHexID({
+          q: INFINITE_MAP_COORDINATE_LIMIT + 1,
+          r: 0,
+          s: -(INFINITE_MAP_COORDINATE_LIMIT + 1),
+          altitude: 0,
+        }),
+      ),
+    ).toBe(false)
   })
 })

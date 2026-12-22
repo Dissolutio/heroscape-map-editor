@@ -100,6 +100,20 @@ describe('direct support', () => {
     expect(unsupportedOf(board)).toEqual([])
   })
 
+  it('synthesizes infinite table support for pieces far from the origin', () => {
+    const coords = { q: -30_000, r: 12_000, s: 18_000 }
+    const piece = saved('far', 'g1', 0, coords)
+    const infiniteMap = { ...hexMap, shape: 'infinite' as const }
+    const board = {
+      boardHexes: {},
+      boardPieces: [piece],
+      hexMap: infiniteMap,
+    }
+
+    expect(getPieceSupport(board, piece)).toEqual({ supported: true })
+    expect(getUnsupportedPieceUIDs(board)).toEqual([])
+  })
+
   it('a tile on solid is supported', () => {
     let board = placeOk({ board: table, pieceID: 'g1', at: C, altitude: 0 })
     board = placeOk({ board, pieceID: 'r1', at: C, altitude: 1 })

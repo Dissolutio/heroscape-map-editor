@@ -28,6 +28,7 @@ import { getLaurAddonFeaturePoint } from '../data/laurAddonPlacement'
 import { getLaurAddonHitHex } from '../data/laurAddonStacking'
 import { applyPieceMoves } from '../data/movePieces'
 import { piecesSoFar } from '../data/pieces'
+import { getTableHex } from '../data/tableHex'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import { getTemplateTopLevel } from '../data/vertical-obstruction-templates'
 import { getViewingLevelAfterPlacing } from '../store/map-slice'
@@ -1021,6 +1022,39 @@ describe('drag target and drop decision', () => {
     const { x, y } = cubeToPixel(coords)
     return { x, z: y }
   }
+
+  it('drags a piece onto an infinite table cell without pre-made hexes', () => {
+    const hexMap = { shape: 'infinite' as const }
+    const piece: BoardPiece = {
+      uid: 'LAND',
+      inventoryID: Pieces.grass1,
+      pieceCoords: { q: 0, r: 0, s: 0 },
+      altitude: 0,
+      rotation: 0,
+    }
+    const board = {
+      boardHexes: {},
+      boardPieces: [piece],
+      hexMap,
+    }
+    const coords = { q: -20_000, r: 10_000, s: 10_000 }
+    const pointerHex = getTableHex(hexMap, board.boardHexes, coords)
+    if (!pointerHex) throw new Error('Expected an infinite table cell')
+
+    const target = evaluateDragTarget(
+      board,
+      piecesSoFar[Pieces.grass1],
+      piece,
+      pointerHex,
+      noOffset,
+      [piece],
+      worldPointAt(coords),
+    )
+
+    expect(target.evaluation.status).toBe('ok')
+    expect(target.unsupportedPieceUIDs).toEqual([])
+    expect(decideDrop(piece.uid, target).type).toBe('move')
+  })
 
   it('an add-on follows the pointer to a matching pillar port', () => {
     const board = groupBoard([

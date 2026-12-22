@@ -98,7 +98,7 @@ export function canShrinkMapWithoutDroppingPieces(
 
 function objectiveMarkerFitsOnMap(
   marker: ObjectiveMarker,
-  tableHexes: Set<string>,
+  tableHexes: ReadonlySet<string>,
 ) {
   return getObjectiveMarkerFootprint(marker).every((coords) =>
     tableHexes.has(genBoardHexID({ ...coords, altitude: 0 })),

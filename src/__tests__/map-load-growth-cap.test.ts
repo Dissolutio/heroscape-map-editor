@@ -13,6 +13,7 @@ import {
   hexUtilsGenRectangleGrid,
 } from '../utils/hex-utils'
 import { getDroppedPiecesWarning } from '../utils/map-utils'
+import { INFINITE_MAP_COORDINATE_LIMIT } from '../data/tableHex'
 
 const map = (shape: HexMap['shape'], length = 5, width = length): HexMap => ({
   id: 'growth-cap-test',
@@ -33,7 +34,7 @@ const piece = (
   uid,
   inventoryID,
   altitude: 0,
-  rotation: 0,
+  rotation: 0 as const,
   pieceCoords: { q, r, s: -q - r },
 })
 
@@ -130,6 +131,40 @@ describe('map load growth cap', () => {
     expect(loaded.boardHexes).toEqual({})
     expect(loaded.dimensionsAdjusted).toBe(false)
     expect(loaded.droppedPieces).toEqual([])
+  })
+
+  it('refuses infinite-map pieces and markers beyond the safe coordinate limit', () => {
+    const outside = INFINITE_MAP_COORDINATE_LIMIT + 1
+    const marker = {
+      uid: 'outside-marker',
+      anchor: { q: outside, r: 0, s: -outside, altitude: 0 },
+      size: 1 as const,
+      rotation: 0 as const,
+      style: 'black' as const,
+      content: { kind: 'number' as const, value: 1 },
+    }
+    const hexMap = {
+      ...map('infinite', 7, 9),
+      objectiveMarkers: [marker],
+    }
+    const loaded = buildupJsonFileMap(
+      [
+        piece('at-limit', INFINITE_MAP_COORDINATE_LIMIT, 0),
+        piece('outside', outside, 0),
+      ],
+      hexMap,
+    )
+
+    expect(loaded.hexMap).toEqual({ ...hexMap, objectiveMarkers: [] })
+    expect(loaded.boardPieces.map(({ uid }) => uid)).toEqual(['at-limit'])
+    expect(loaded.droppedPieces).toEqual([
+      { uid: 'outside', inventoryID: 'g1', reason: 'coordinate-limit' },
+    ])
+    expect(loaded.droppedObjectiveMarkers).toEqual([marker])
+    expect(loaded.dimensionsAdjusted).toBe(false)
+    expect(getDroppedPiecesWarning(loaded.droppedPieces)).toBe(
+      'Skipped 1 piece beyond the safe coordinate limit for infinite maps.',
+    )
   })
 
   it('accepts a hexagon piece at the fit bound and drops one beyond it', () => {

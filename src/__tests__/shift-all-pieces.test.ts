@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import type { ObjectiveMarker } from '../data/objectiveMarkers'
 import { canShiftPieces, shiftAllPieces } from '../data/shiftAllPieces'
+import { INFINITE_MAP_COORDINATE_LIMIT } from '../data/tableHex'
 import type { BoardPiece, HexMap } from '../types'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import { hexUtilsCubeToOddR, hexUtilsOddRToCube } from '../utils/hex-utils'
@@ -65,6 +66,37 @@ describe('shiftAllPieces', () => {
     expect(result.objectiveMarkers[0].anchor).toMatchObject({
       ...hexUtilsOddRToCube(3, 2),
       altitude: 1,
+    })
+  })
+
+  it('shifts pieces and markers on an infinite map without pre-made hexes', () => {
+    const infiniteMap = { ...hexMap, shape: 'infinite' as const }
+    const pieces = [piece('far', 20_000, -10_000)]
+    const result = shiftAllPieces(
+      EAST,
+      pieces,
+      {},
+      [marker(20_000, -10_000)],
+      infiniteMap,
+    )
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.boardPieces[0].pieceCoords).toEqual(
+      hexUtilsOddRToCube(20_001, -10_000),
+    )
+    expect(result.objectiveMarkers[0].anchor).toMatchObject({
+      ...hexUtilsOddRToCube(20_001, -10_000),
+      altitude: 1,
+    })
+  })
+
+  it('refuses an infinite-map shift beyond the safe coordinate limit', () => {
+    const infiniteMap = { ...hexMap, shape: 'infinite' as const }
+    const edge = piece('edge', INFINITE_MAP_COORDINATE_LIMIT, 0)
+
+    expect(shiftAllPieces(EAST, [edge], {}, [], infiniteMap)).toEqual({
+      ok: false,
     })
   })
 

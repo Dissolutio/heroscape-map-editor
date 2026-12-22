@@ -9,6 +9,7 @@ import {
   hexUtilsGenRectangleGrid,
 } from '../utils/hex-utils'
 import { genBoardHexID } from '../utils/map-utils'
+import { isWithinInfiniteMapCoordinateLimit } from './tableHex'
 import {
   type ObjectiveMarker,
   getObjectiveMarkerFootprint,
@@ -464,7 +465,31 @@ export function fitMapToPieces(
   droppedPieces?: BoardPiece[]
   droppedObjectiveMarkers?: ObjectiveMarker[]
 } {
-  if (hexMap.shape === 'infinite') return { hexMap, changed: false }
+  if (hexMap.shape === 'infinite') {
+    const droppedPieces = boardPieces.filter((boardPiece) => {
+      const footprint = getPieceFootprintCoords(boardPiece)
+      const coords = footprint.length ? footprint : [boardPiece.pieceCoords]
+      return coords.some((coord) => !isWithinInfiniteMapCoordinateLimit(coord))
+    })
+    const droppedObjectiveMarkers = (hexMap.objectiveMarkers ?? []).filter(
+      (marker) =>
+        getObjectiveMarkerFootprintCoords(marker).some(
+          (coord) => !isWithinInfiniteMapCoordinateLimit(coord),
+        ),
+    )
+    const droppedMarkerSet = new Set(droppedObjectiveMarkers)
+    return withDroppedItems(
+      { hexMap, changed: false },
+      {
+        footprintCoords: [],
+        droppedPieces,
+        objectiveMarkers: (hexMap.objectiveMarkers ?? []).filter(
+          (marker) => !droppedMarkerSet.has(marker),
+        ),
+        droppedObjectiveMarkers,
+      },
+    )
+  }
 
   const fitting =
     hexMap.shape === 'hexagon'
@@ -524,7 +549,7 @@ export function fitMapToPieces(
 
 export function doesPieceFitOnMap(
   boardPiece: BoardPiece,
-  tableHexes: Set<string>,
+  tableHexes: ReadonlySet<string>,
 ) {
   const piece = piecesSoFar[boardPiece.inventoryID]
   return (
@@ -541,7 +566,75 @@ export function doesPieceFitOnMap(
   )
 }
 
-export function mapTableHexes(hexMap: HexMap) {
+class InfiniteMapTableHexLookup extends Set<string> {
+  constructor() {
+    super()
+  }
+
+  override add(_value: string): this {
+    throw new Error('Infinite table hexes cannot be changed')
+  }
+
+  override clear(): void {
+    throw new Error('Infinite table hexes cannot be changed')
+  }
+
+  override delete(_value: string): boolean {
+    throw new Error('Infinite table hexes cannot be changed')
+  }
+
+  get size() {
+    return Number.POSITIVE_INFINITY
+  }
+
+  override has(value: string) {
+    const [altitude, q, r, ...extra] = value.split('~')
+    if (
+      altitude !== '0' ||
+      extra.length > 0 ||
+      !/^-?\d+$/.test(q ?? '') ||
+      !/^-?\d+$/.test(r ?? '')
+    ) {
+      return false
+    }
+    const qCoord = Number(q)
+    const rCoord = Number(r)
+    return isWithinInfiniteMapCoordinateLimit({
+      q: qCoord,
+      r: rCoord,
+      s: -qCoord - rCoord,
+    })
+  }
+
+  override entries(): SetIterator<[string, string]> {
+    throw new Error('Infinite table hexes cannot be enumerated')
+  }
+
+  override keys(): SetIterator<string> {
+    throw new Error('Infinite table hexes cannot be enumerated')
+  }
+
+  override values(): SetIterator<string> {
+    throw new Error('Infinite table hexes cannot be enumerated')
+  }
+
+  override [Symbol.iterator](): SetIterator<string> {
+    return this.values()
+  }
+
+  override forEach(
+    _callbackfn: (value: string, value2: string, set: Set<string>) => void,
+    _thisArg?: unknown,
+  ) {
+    throw new Error('Infinite table hexes cannot be enumerated')
+  }
+}
+
+const infiniteMapTableHexes = new InfiniteMapTableHexLookup()
+
+export function mapTableHexes(hexMap: HexMap): ReadonlySet<string> {
+  if (hexMap.shape === 'infinite') return infiniteMapTableHexes
+
   const coords =
     hexMap.shape === 'hexagon'
       ? hexUtilsGenHexagonGrid(

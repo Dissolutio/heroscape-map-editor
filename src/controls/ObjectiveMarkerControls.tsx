@@ -125,6 +125,7 @@ export default function ObjectiveMarkerControls({
       marker: candidate,
       boardHexes,
       mapHexIDs: tableHexIDs,
+      hexMap,
       markers,
       boardPieces,
       followLand,

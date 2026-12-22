@@ -631,7 +631,7 @@ export function pressPieceForDrag(
   const members =
     cameraMode === 'birdsEye'
       ? includeExactSeatedDragMembers(
-          { boardHexes, boardPieces, setsUsed: hexMap.setsUsed },
+          { boardHexes, boardPieces, hexMap, setsUsed: hexMap.setsUsed },
           selectedMembers,
         )
       : selectedMembers
@@ -893,7 +893,7 @@ function setTarget(
       ? { ...hex, pieceRotation: transformed.bp.rotation }
       : hex
   dragged.target = evaluateDragTarget(
-    { boardHexes, boardPieces, setsUsed: hexMap.setsUsed },
+    { boardHexes, boardPieces, hexMap, setsUsed: hexMap.setsUsed },
     piece,
     transformed.bp,
     resolverPointerHex,

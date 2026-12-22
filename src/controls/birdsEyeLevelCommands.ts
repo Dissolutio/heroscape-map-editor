@@ -14,6 +14,7 @@ export function stepBirdsEyeLevel(direction: 1 | -1) {
   const board = {
     boardHexes: state.boardHexes,
     boardPieces: state.boardPieces,
+    hexMap: state.hexMap,
     setsUsed: state.hexMap.setsUsed,
     conflictedPieceUIDs: state.conflictedPieceUIDs,
   }
@@ -55,7 +56,8 @@ export function stepBirdsEyeLevel(direction: 1 | -1) {
       boardHexes: state.boardHexes,
       boardPieces: state.boardPieces,
       markers: state.hexMap.objectiveMarkers ?? [],
-      mapHexIDs: new Set(mapTableHexes(state.hexMap)),
+      mapHexIDs: mapTableHexes(state.hexMap),
+      hexMap: state.hexMap,
       followLand: state.isOverlayPiecesFollowLand,
     })
     if (placement.status === 'blocked') {

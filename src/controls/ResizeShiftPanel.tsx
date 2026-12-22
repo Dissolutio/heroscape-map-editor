@@ -110,6 +110,7 @@ export const ResizeShiftPanel = () => {
       boardPieces,
       boardHexes,
       hexMap.objectiveMarkers,
+      hexMap,
     )
     // No preview for a move that would be refused.
     setPiecePreviews(shifted.ok ? shifted.boardPieces : null)
@@ -122,6 +123,7 @@ export const ResizeShiftPanel = () => {
       boardPieces,
       boardHexes,
       hexMap.objectiveMarkers,
+      hexMap,
     )
     if (!shifted.ok) {
       enqueueSnackbar({
@@ -144,6 +146,7 @@ export const ResizeShiftPanel = () => {
       shifted.boardPieces,
       boardHexes,
       shifted.objectiveMarkers,
+      hexMap,
     )
     setPiecePreviews(next.ok ? next.boardPieces : null)
   }

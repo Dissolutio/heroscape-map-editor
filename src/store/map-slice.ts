@@ -259,6 +259,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: draft.boardPieces,
           boardHexes: draft.boardHexes,
+          hexMap: draft.hexMap,
         })
       }),
     ),
@@ -287,6 +288,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
       const board = {
         boardHexes: state.boardHexes,
         boardPieces: state.boardPieces,
+        hexMap: state.hexMap,
         setsUsed: state.hexMap.setsUsed,
       }
       const plan = resolvePlacementPlan(
@@ -341,6 +343,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
             piece: automaticBase.piece,
             boardHexes,
             boardPieces,
+            hexMap: draft.hexMap,
             pieceCoords: automaticBase.clickedHexCoords,
             placementAltitude: automaticBase.altitude,
             rotation: automaticBase.rotation,
@@ -361,7 +364,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
             clickedHexCoords,
             rotation,
             altitude,
-            { boardHexes, boardPieces },
+            { boardHexes, boardPieces, hexMap: draft.hexMap },
           )
           if (
             state.cameraMode !== 'birdsEye' ||
@@ -383,6 +386,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           piece,
           boardHexes,
           boardPieces,
+          hexMap: draft.hexMap,
           pieceCoords: clickedHexCoords,
           placementAltitude: altitude,
           rotation,
@@ -428,6 +432,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: nextBoardPieces,
           boardHexes: newBoardHexes,
+          hexMap: draft.hexMap,
         })
       })
     })
@@ -501,6 +506,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: nextBoardPieces,
           boardHexes: rebuilt.boardHexes,
+          hexMap: draft.hexMap,
         })
       })
     })
@@ -576,6 +582,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
               piece: piecesSoFar[Pieces.voidMarker],
               boardHexes: workingHexes,
               boardPieces: workingPieces,
+              hexMap: draft.hexMap,
               pieceCoords: coords,
               placementAltitude: currentMat.altitude,
               rotation: currentMat.rotation,
@@ -606,6 +613,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: rebuilt.boardPieces,
           boardHexes: rebuilt.boardHexes,
+          hexMap: draft.hexMap,
         })
         draft.selectedPieceIDs = markerUIDs
         draft.rotationPivot = null
@@ -667,6 +675,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           piece: piecesSoFar[Pieces.voidMat],
           boardHexes: workingHexes,
           boardPieces: workingPieces,
+          hexMap: draft.hexMap,
           pieceCoords: layout.pieceCoords,
           placementAltitude: 0,
           rotation: layout.rotation,
@@ -687,6 +696,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: rebuilt.boardPieces,
           boardHexes: rebuilt.boardHexes,
+          hexMap: draft.hexMap,
         })
         draft.selectedPieceIDs = [matUID]
         draft.rotationPivot = null
@@ -808,6 +818,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
             piece: targetPiece,
             boardHexes: removeResult.newBoardHexes,
             boardPieces: removeResult.newBoardPieces,
+            hexMap: draft.hexMap,
             pieceCoords: boardPiece.pieceCoords,
             placementAltitude: boardPiece.altitude,
             rotation: boardPiece.rotation,
@@ -866,6 +877,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
             boardPieces: workingPieces,
             boardHexes: rebuilt.boardHexes,
+            hexMap: draft.hexMap,
           })
         }
       })
@@ -1149,7 +1161,8 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
     const placement = getObjectiveMarkerPlacementStatus({
       marker: normalized,
       boardHexes: state.boardHexes,
-      mapHexIDs: new Set(mapTableHexes(state.hexMap)),
+      mapHexIDs: mapTableHexes(state.hexMap),
+      hexMap: state.hexMap,
       markers: existing,
       boardPieces: state.boardPieces,
       followLand: state.isOverlayPiecesFollowLand,
@@ -1191,7 +1204,8 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
     const placement = getObjectiveMarkerPlacementStatus({
       marker: normalized,
       boardHexes: state.boardHexes,
-      mapHexIDs: new Set(mapTableHexes(state.hexMap)),
+      mapHexIDs: mapTableHexes(state.hexMap),
+      hexMap: state.hexMap,
       markers: existing,
       boardPieces: state.boardPieces,
       followLand: state.isOverlayPiecesFollowLand,
@@ -1234,7 +1248,8 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
     const placement = getObjectiveMarkerPlacementStatus({
       marker: normalized,
       boardHexes: state.boardHexes,
-      mapHexIDs: new Set(mapTableHexes(state.hexMap)),
+      mapHexIDs: mapTableHexes(state.hexMap),
+      hexMap: state.hexMap,
       markers: existing,
       boardPieces: state.boardPieces,
       followLand: state.isOverlayPiecesFollowLand,
@@ -1445,6 +1460,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: mapState.boardPieces,
           boardHexes,
+          hexMap: mapState.hexMap,
         })
         draft.isAutosaveHeld = options.holdAutosave ?? false
         draft.mapLoadRevision += 1

@@ -420,7 +420,10 @@ export function buildupJsonFileMap(
     ...(fitted.droppedPieces ?? []).map(({ uid, inventoryID }) => ({
       uid,
       inventoryID,
-      reason: 'too-far' as const,
+      reason:
+        fittedHexMap.shape === 'infinite'
+          ? ('coordinate-limit' as const)
+          : ('too-far' as const),
     })),
   )
   if (fittedHexMap.shape === 'infinite') {
