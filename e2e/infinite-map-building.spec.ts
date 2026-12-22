@@ -170,17 +170,40 @@ async function dispatchTouchDrag(
     )
   }
   await Promise.all(events)
+  // `missedBy` and `touched` say why a press found no piece.
   await expect
     .poll(() =>
-      page.evaluate(() => {
-        const state = window.__TEST__?.snapshot()
-        return {
-          state: state?.drag?.state ?? null,
-          cancelled: state?.dragCancelReason ?? null,
-        }
-      }),
+      page.evaluate(
+        ({ pieceUID, pressed }) => {
+          const state = window.__TEST__?.snapshot()
+          const now = window.__TEST__?.screenPosOfPiece(pieceUID)
+          const canvas = document.querySelector('canvas')
+          const box = canvas?.getBoundingClientRect()
+          const touched = document.elementFromPoint(pressed.x, pressed.y)
+          return {
+            state: state?.drag?.state ?? null,
+            cancelled: state?.dragCancelReason ?? null,
+            touched: touched === canvas ? 'canvas' : touched?.outerHTML,
+            missedBy:
+              now && box
+                ? Math.round(
+                    Math.hypot(
+                      box.x + now.x - pressed.x,
+                      box.y + now.y - pressed.y,
+                    ),
+                  )
+                : null,
+          }
+        },
+        { pieceUID: uid, pressed: from },
+      ),
     )
-    .toEqual({ state: 'dragging', cancelled: null })
+    .toEqual({
+      state: 'dragging',
+      cancelled: null,
+      touched: 'canvas',
+      missedBy: 0,
+    })
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchEnd',
     touchPoints: [],
@@ -297,6 +320,8 @@ async function buildOnInfiniteMap(page: Page, touchContext?: BrowserContext) {
       ),
     )
     .toBe(true)
+  // Selecting opens the toolbox, which resizes the canvas under the piece.
+  await waitForStillCanvas(page, DRAG_TARGET)
   if (touchContext) {
     await dispatchTouchDrag(touchContext, page, rockUID, DRAG_TARGET)
   } else {

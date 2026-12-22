@@ -23,7 +23,7 @@ jobs:
   e2e-shard:
     name: e2e (shard ${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
