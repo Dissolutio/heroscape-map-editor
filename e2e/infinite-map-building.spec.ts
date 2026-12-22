@@ -52,6 +52,33 @@ async function openFarMap(page: Page) {
   await waitForAppReady(page)
 }
 
+/** The dock resizes the canvas when the pen changes; wait until it stops. */
+async function waitForStillCanvas(
+  page: Page,
+  hex: { q: number; r: number; altitude: number },
+) {
+  const position = () =>
+    page.evaluate((target) => {
+      const canvas = document.querySelector('canvas')?.getBoundingClientRect()
+      return JSON.stringify([
+        window.__TEST__?.screenPosOfHex(target),
+        canvas?.top,
+        canvas?.height,
+      ])
+    }, hex)
+  let last = await position()
+  await expect
+    .poll(
+      async () => {
+        const previous = last
+        last = await position()
+        return previous === last
+      },
+      { intervals: [300] },
+    )
+    .toBe(true)
+}
+
 async function dispatchTouchTap(
   context: BrowserContext,
   page: Page,
@@ -119,23 +146,30 @@ async function dispatchTouchDrag(
   const from = { x: bounds.x + points.from.x, y: bounds.y + points.from.y }
   // A touch drag aims 64 px above the finger, so the piece stays visible.
   const to = { x: bounds.x + points.to.x, y: bounds.y + points.to.y + 64 }
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [{ ...from, id: 1 }],
-  })
+  // Sent together: on a slow renderer, waiting for the press to be handled
+  // first can take half a second, which is a long press, not a drag.
+  const events = [
+    cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ ...from, id: 1 }],
+    }),
+  ]
   for (let step = 1; step <= 6; step++) {
     const progress = step / 6
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [
-        {
-          x: from.x + (to.x - from.x) * progress,
-          y: from.y + (to.y - from.y) * progress,
-          id: 1,
-        },
-      ],
-    })
+    events.push(
+      cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [
+          {
+            x: from.x + (to.x - from.x) * progress,
+            y: from.y + (to.y - from.y) * progress,
+            id: 1,
+          },
+        ],
+      }),
+    )
   }
+  await Promise.all(events)
   await expect
     .poll(() => page.evaluate(() => window.__TEST__?.snapshot().drag?.state))
     .toBe('dragging')
@@ -266,6 +300,7 @@ async function buildOnInfiniteMap(page: Page, touchContext?: BrowserContext) {
   expect(await page.evaluate(() => window.__TEST__?.cameraPose())).toEqual(pose)
 
   await setPen(page, 'g', 1)
+  await waitForStillCanvas(page, PLACE_TARGET)
   if (touchContext) {
     await dispatchTouchTap(touchContext, page, PLACE_TARGET)
   } else {
