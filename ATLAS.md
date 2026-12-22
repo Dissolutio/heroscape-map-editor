@@ -40,6 +40,7 @@ and dependencies are intentionally omitted.
 - **Setup / Providers:** `SnackbarProvider` and `TooltipProvider` are mounted in `App`; `HomePage` mounts app dialogs and `ControlsWidthContextProvider`.
 - **Core Entry Points:** [`src/layout/dialogNames.ts`](./src/layout/dialogNames.ts) names store-controlled dialogs; dialog components live in [`src/layout/`](./src/layout/).
 - **Core Entry Points:** [`src/layout/FeedbackDialog.tsx`](./src/layout/FeedbackDialog.tsx), [`src/layout/CrashFallback.tsx`](./src/layout/CrashFallback.tsx), and [`src/world/ActionLog.tsx`](./src/world/ActionLog.tsx) implement feedback, crash recovery UI, and the in-scene action log.
+- **Core Entry Points:** [`src/hooks/useShipBowDeckJoinNotice.ts`](./src/hooks/useShipBowDeckJoinNotice.ts) reports newly joined land at mismatched real heights beside half-level-low Ship Bow decks.
 - **Key Call Sites:** [`src/layout/HeaderNav.tsx`](./src/layout/HeaderNav.tsx) opens feedback and view controls; [`src/layout/LoadFileHiddenInputs.tsx`](./src/layout/LoadFileHiddenInputs.tsx) reports import outcomes through snackbars.
 - **Key Call Sites:** [`src/controls/SettingsPanel.tsx`](./src/controls/SettingsPanel.tsx) opens look settings and toggles display preferences; [`src/layout/LookSettingsDialog.tsx`](./src/layout/LookSettingsDialog.tsx) edits the settings.
 
