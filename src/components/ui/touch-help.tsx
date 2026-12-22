@@ -37,6 +37,13 @@ function TouchHelpButton({
     () => null,
   )
 
+  React.useEffect(
+    () => () => {
+      if (openHelpId === id) setOpenHelpId(null)
+    },
+    [id],
+  )
+
   return (
     <Popover.Root
       open={activeId === id}

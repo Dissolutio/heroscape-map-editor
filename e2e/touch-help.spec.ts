@@ -68,6 +68,11 @@ test.describe('touch help on phones', () => {
     await genericColorsHelp.tap()
     await expect(genericColorsPopup).toBeHidden()
 
+    await help.tap()
+    await panel.getByRole('tab', { name: '3D View' }).tap()
+    await expect(popup).toBeHidden()
+    await panel.getByRole('tab', { name: 'General' }).tap()
+
     await panel.getByRole('heading', { name: 'Settings' }).tap()
     await expect(popup).toBeHidden()
 
