@@ -5,11 +5,16 @@ import {
   type SelectionUnit,
 } from '../data/selectionUnits'
 import { filterVisibleObjectiveMarkerUIDs } from '../data/objectiveMarkerVisibility'
+import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import useBoundStore from '../store/store'
 import { SELECT_PEN_MODE } from '../types'
 
 export const SELECTION_RECALL_TOOLTIP =
   'Click to select these pieces again (Shift-click adds to your selection). Pieces that are gone are skipped.'
+const SELECTION_RECALL_TOUCH_TOOLTIP = SELECTION_RECALL_TOOLTIP.replace(
+  ' (Shift-click adds to your selection)',
+  '',
+).replace('Click to select', 'Tap to select')
 const EMPTY_OBJECTIVE_MARKERS: NonNullable<
   ReturnType<typeof useBoundStore.getState>['hexMap']['objectiveMarkers']
 > = []
@@ -29,6 +34,7 @@ export default function SelectionRecallButton({
   disabled?: boolean
   switchToSelectMode?: boolean
 }) {
+  const showHotkeyHints = useHotkeyHintVisibility()
   const boardPieces = useBoundStore((state) => state.boardPieces)
   const isShowStartZones = useBoundStore((state) => state.isShowStartZones)
   const isShowGlyphs = useBoundStore((state) => state.isShowGlyphs)
@@ -71,7 +77,11 @@ export default function SelectionRecallButton({
         if (switchToSelectMode) togglePenMode(SELECT_PEN_MODE)
         selectSelectionUnit(selection, event.shiftKey)
       }}
-      title={SELECTION_RECALL_TOOLTIP}
+      title={
+        showHotkeyHints
+          ? SELECTION_RECALL_TOOLTIP
+          : SELECTION_RECALL_TOUCH_TOOLTIP
+      }
       type="button"
     >
       {children}
