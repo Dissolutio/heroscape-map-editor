@@ -71,9 +71,15 @@ export const zoomToMap = (
       )
       cameraControlsRef.current?.rotateTo?.(0, 0, true)
     }
+    const fitBox =
+      contentBounds && !contentBounds.empty
+        ? getContentBoundsBox(contentBounds).expandByScalar(
+            HEXGRID_HEX_RADIUS * 5,
+          )
+        : mapGroupRef.current
     fitCameraToBox(
       cameraControlsRef.current,
-      contentBounds ? getContentBoundsBox(contentBounds) : mapGroupRef.current,
+      fitBox,
       isBirdsEye,
     )
   }

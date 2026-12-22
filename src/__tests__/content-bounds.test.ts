@@ -1,3 +1,4 @@
+import { Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { getContentBounds, getContentWorldBounds } from '../data/contentBounds'
 import {
@@ -9,10 +10,12 @@ import { getLaurAddonFootprint } from '../data/laurAddonFootprints'
 import type { ObjectiveMarker } from '../data/objectiveMarkers'
 import { piecesSoFar } from '../data/pieces'
 import getPieceTemplateCoords from '../data/rotationTransforms'
+import { getVoidMatHexes } from '../data/voidMat'
 import { type BoardPiece, type CubeCoordinate, Pieces } from '../types'
+import { getContentBoundsBox } from '../utils/camera-utils'
 import { HEXGRID_HEX_HEIGHT } from '../utils/constants'
 import { cubeToPixel, hexUtilsCubeToOddR } from '../utils/hex-utils'
-import { getContentBoundsBox } from '../utils/camera-utils'
+import { getBoardHex3DCoords } from '../utils/map-utils'
 
 const piece = (
   inventoryID: string,
@@ -186,6 +189,58 @@ describe('content bounds', () => {
         ]) {
           expectContains(bounds, hex)
         }
+      }
+    }
+  })
+
+  it.each([
+    [
+      'start-zone fixture',
+      [
+        piece(Pieces.startZone1, 1, 2),
+        piece(Pieces.startZone2, 3, 2),
+        piece(Pieces.grass1, 5, 4),
+        piece(Pieces.grass1, 6, 5),
+      ],
+    ],
+    [
+      'Void Mat fixture',
+      (() => {
+        const mat = piece(Pieces.voidMat, 4, 0)
+        return [
+          mat,
+          ...getVoidMatHexes(mat).map((hex) =>
+            piece(Pieces.grass1, hex.q, hex.r),
+          ),
+        ]
+      })(),
+    ],
+    [
+      'normal fixture map',
+      [
+        piece(Pieces.grass1, 0, 2),
+        piece(Pieces.grass1, 1, 2),
+        piece(Pieces.grass1, 2, 2),
+        piece(Pieces.sand1, 1, 3),
+        piece(Pieces.rock1, 1, 2, 0, 1),
+      ],
+    ],
+  ])('matches rendered piece coordinates for the %s', (_, boardPieces) => {
+    const box = getContentBoundsBox(getContentBounds(boardPieces))
+
+    for (const boardPiece of boardPieces) {
+      const definition = piecesSoFar[boardPiece.inventoryID]
+      for (const hex of getPieceTemplateCoords({
+        clickedHex: boardPiece.pieceCoords,
+        rotation: boardPiece.rotation,
+        template: definition.template,
+        isVsTile: false,
+      })) {
+        const { x, y, z } = getBoardHex3DCoords({
+          ...hex,
+          altitude: boardPiece.altitude,
+        })
+        expect(box.containsPoint(new Vector3(x, y, z))).toBe(true)
       }
     }
   })
