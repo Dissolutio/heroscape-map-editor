@@ -62,7 +62,10 @@ export function warnAboutLoadedMap(
     if (hasMustReadContent) {
       notifyMustRead(enqueueSnackbar, message, 'warning', 'map-load-summary')
     } else {
-      enqueueSnackbar(message, { variant: 'info' })
+      enqueueSnackbar(message, {
+        variant: 'info',
+        autoHideDuration: 10000,
+      })
     }
   }
 }
@@ -74,5 +77,5 @@ export function warnIfTallFluidStack(
 ) {
   const message = getFluidStackWarning(runLength)
   if (!message) return
-  enqueueSnackbar(message, { variant: 'warning' })
+  enqueueSnackbar(message, { variant: 'warning', autoHideDuration: 10000 })
 }

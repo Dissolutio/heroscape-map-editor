@@ -42,31 +42,26 @@ test('unknown-piece load summaries persist until dismissed', async ({
     .poll(() =>
       summary.evaluate((notice) => {
         const container = notice.closest('.notistack-SnackbarContainer')
-        const wrapper = notice.closest('.notistack-CollapseWrapper')
+        const wrapper = container?.firstElementChild
+        const dismissButton = notice.querySelector('button')
         return [
           container && getComputedStyle(container).pointerEvents,
           wrapper && getComputedStyle(wrapper).pointerEvents,
           getComputedStyle(notice).pointerEvents,
+          dismissButton ? getComputedStyle(dismissButton).pointerEvents : null,
         ]
       }),
     )
-    .toEqual(['none', 'none', 'auto'])
-  await expect
-    .poll(async () => {
-      const [noticeBounds, headerBounds, workspaceBounds] = await Promise.all([
-        summary.boundingBox(),
-        page.locator('header').boundingBox(),
-        page.locator('.editor-workspace').boundingBox(),
-      ])
-      return (
-        !!noticeBounds &&
-        !!headerBounds &&
-        !!workspaceBounds &&
-        noticeBounds.y >= headerBounds.y + headerBounds.height &&
-        noticeBounds.y + noticeBounds.height <= workspaceBounds.y
-      )
-    })
-    .toBe(true)
+    .toEqual(['none', 'none', 'none', 'auto'])
+  await expect(page.locator('.snackbar-lane')).toHaveCSS('position', 'fixed')
+  const [headerBounds, workspaceBounds] = await Promise.all([
+    page.locator('header').boundingBox(),
+    page.locator('.editor-workspace').boundingBox(),
+  ])
+  if (!headerBounds || !workspaceBounds) {
+    throw new Error('Missing header or editor workspace')
+  }
+  expect(workspaceBounds.y).toBe(headerBounds.y + headerBounds.height)
 
   const loadedNotice = page.getByRole('alert').filter({
     hasText: 'Loaded map:',

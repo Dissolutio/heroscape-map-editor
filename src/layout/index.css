@@ -54,23 +54,33 @@ html {
 }
 
 .snackbar-lane {
+  position: fixed;
   z-index: 1090;
+  top: calc(3.5rem + 4px);
+  right: 0;
+  left: 0;
   display: flex;
-  flex: 0 0 auto;
   justify-content: center;
   pointer-events: none;
+}
+
+@media (width >= 600px) {
+  .snackbar-lane {
+    top: calc(4rem + 4px);
+  }
 }
 
 .snackbar-lane:empty {
   display: none;
 }
 
-.notistack-CollapseWrapper {
+#root .snackbar-lane .notistack-SnackbarContainer > * {
   pointer-events: none !important;
 }
 
-.notistack-Snackbar {
-  pointer-events: auto;
+#root .snackbar-lane .notistack-SnackbarContainer > * button,
+#root .snackbar-lane .notistack-SnackbarContainer > * a {
+  pointer-events: auto !important;
 }
 
 @keyframes fade-in {

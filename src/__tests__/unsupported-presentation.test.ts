@@ -190,6 +190,7 @@ describe('unsupported presentation', () => {
       "1 piece isn't held up. It's marked in amber.",
       expect.objectContaining({
         variant: 'info',
+        autoHideDuration: 10000,
       }),
     )
     expect(notify.mock.calls[0][1]).not.toHaveProperty('persist')
@@ -210,7 +211,7 @@ describe('unsupported presentation', () => {
 
     expect(notify).toHaveBeenCalledWith(
       expect.stringContaining('Fluid stacks are modeled at half height'),
-      { variant: 'warning' },
+      { variant: 'warning', autoHideDuration: 10000 },
     )
   })
 
