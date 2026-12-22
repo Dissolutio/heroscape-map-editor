@@ -95,10 +95,7 @@ import {
   getRoadWallOptions,
   getRuinsOptions,
 } from './models/piece-adjustments'
-import {
-  ROTATION_PIVOT_MARKER_MATERIAL,
-  ROTATION_PIVOT_MARKER_RENDER_ORDER,
-} from './rotationPivotMarkerStyle'
+import { HexRingMarker } from './HexRingMarker'
 
 type MapBoardPiece3DProps = {
   bp: BoardPiece
@@ -126,6 +123,8 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const isShowStartZones = useBoundStore((s) => s.isShowStartZones)
   const isShowGlyphs = useBoundStore((s) => s.isShowGlyphs)
+  // While dragging, DragPreview3D marks the held hex instead.
+  const isDragShown = useBoundStore((s) => s.dragPreview !== null)
   if (!shouldRenderPlacedPiece(props.bp, isShowStartZones, isShowGlyphs)) {
     return null
   }
@@ -141,6 +140,7 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
   const pivotCoords = resolvedPivot?.coords ?? pieceCoords
   const pivotAltitude = resolvedPivot?.surfaceAltitude ?? altitude + 1
   const isPivot =
+    !isDragShown &&
     isRotationPivotEnabled({ cameraMode, isTouchFirst }) &&
     shouldShowRotationPivotMarker(
       selectedPieceIDs,
@@ -160,10 +160,6 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
     props.bp.inventoryID === Pieces.roadWall &&
     isPieceSeatedOnFluid(props.bp, boardHexes, boardPieces)
   const isPivotVisible = pivotAltitude <= viewingLevel
-  const { x, y, z } = getBoardHex3DCoords({
-    ...pivotCoords,
-    altitude: pivotAltitude,
-  })
   const onPointerMove = (e: ThreeEvent<PointerEvent>) => {
     const { boardHexes } = useBoundStore.getState()
     // A port pillar (Laur pillar, pylon) stands for itself, so an add-on
@@ -212,27 +208,7 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
       >
         <MapBoardPiece3DModel {...props} />
         {isPivot && isVisible && isPivotVisible && (
-          <mesh
-            position={[
-              x,
-              y - HEXGRID_HEX_HEIGHT + HEXGRID_HEXCAP_HEIGHT + 0.03,
-              z,
-            ]}
-            rotation={[-Math.PI / 2, 0, 0]}
-            raycast={() => null}
-            renderOrder={ROTATION_PIVOT_MARKER_RENDER_ORDER}
-          >
-            <ringGeometry
-              args={[
-                HEXGRID_HEX_RADIUS * 0.72,
-                HEXGRID_HEX_RADIUS * 0.82,
-                6,
-                1,
-                Math.PI / 6,
-              ]}
-            />
-            <meshBasicMaterial {...ROTATION_PIVOT_MARKER_MATERIAL} />
-          </mesh>
+          <HexRingMarker hex={{ ...pivotCoords, altitude: pivotAltitude }} />
         )}
       </group>
       {isVisible && isVoidMatPieceID(props.bp.inventoryID) && (
