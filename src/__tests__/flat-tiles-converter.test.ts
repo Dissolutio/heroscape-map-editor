@@ -5,9 +5,12 @@ import getPieceTemplateCoords from '../data/rotationTransforms'
 import { Pieces } from '../types'
 import { cubeToPixel } from '../utils/hex-utils'
 import {
+  HEXGRID_HEX_APOTHEM,
   HEXGRID_HEX_HEIGHT,
   HEXGRID_HEX_RADIUS,
   HEXGRID_SPACING,
+  SVG_HEX_APOTHEM,
+  SVG_HEX_RADIUS,
 } from '../utils/constants'
 import { svgColors } from '../world/maphex/hexColors'
 import {
@@ -28,6 +31,28 @@ const closeTo = (actual: number, expected: number, tolerance = 1e-5) =>
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance)
 
 const artworkPieceIDs = [
+  Pieces.fortifiedWall,
+  Pieces.cannon,
+  Pieces.shipWall,
+  Pieces.shipBow,
+  Pieces.ropeLadder,
+  Pieces.roadWall,
+  Pieces.laurWallSquarePillar,
+  Pieces.laurWallPillarStackable,
+  Pieces.laurWallTrianglePillar,
+  Pieces.laurWallShort,
+  Pieces.laurWallShortStackable,
+  Pieces.laurWallLong,
+  Pieces.laurWallLongStackable,
+  Pieces.laurWallArch,
+  Pieces.laurWallRuin1,
+  Pieces.laurWallRuin2,
+  Pieces.laurWallRuin3,
+  Pieces.deflectorShield,
+  Pieces.voidMat,
+  Pieces.twoWayPylon,
+  Pieces.threeWayPylon,
+  Pieces.voidMarker,
   Pieces.hive,
   Pieces.ruins2,
   Pieces.ruins3,
@@ -346,8 +371,46 @@ describe('flat-tile converter', () => {
     closeTo(doorPosition![0], (HEXGRID_HEX_RADIUS * Math.sqrt(3)) / 2)
     closeTo(doorPosition![2], -1.5 * HEXGRID_HEX_RADIUS)
     const laurArchLabel = getFlatTileArtworkLabels(Pieces.laurWallArch, 0.5)[0]
-    closeTo(laurArchLabel.position[0], 0.4875)
-    closeTo(laurArchLabel.position[2], 0.2814582562)
+    const laurArchX = 0.65 * SVG_HEX_APOTHEM
+    const laurArchY = 0.2 * SVG_HEX_RADIUS
+    const scale = HEXGRID_HEX_RADIUS / SVG_HEX_RADIUS
+    closeTo(
+      laurArchLabel.position[0],
+      (laurArchX * Math.cos(Math.PI / 6) - laurArchY * Math.sin(Math.PI / 6)) *
+        scale,
+    )
+    closeTo(
+      laurArchLabel.position[2],
+      (laurArchX * Math.sin(Math.PI / 6) + laurArchY * Math.cos(Math.PI / 6)) *
+        scale,
+    )
+    const outcropRing = [
+      [2 * HEXGRID_HEX_APOTHEM, 0],
+      [HEXGRID_HEX_APOTHEM, 1.5 * HEXGRID_HEX_RADIUS],
+      [-HEXGRID_HEX_APOTHEM, 1.5 * HEXGRID_HEX_RADIUS],
+      [-2 * HEXGRID_HEX_APOTHEM, 0],
+      [-HEXGRID_HEX_APOTHEM, -1.5 * HEXGRID_HEX_RADIUS],
+      [HEXGRID_HEX_APOTHEM, -1.5 * HEXGRID_HEX_RADIUS],
+    ]
+    for (let rotation = 0; rotation < 6; rotation += 1) {
+      const outcropLabels = getFlatTileArtworkLabels(Pieces.outcrop3, rotation)
+      expect(outcropLabels.map(({ text }) => text)).toEqual(['5', '9', '7'])
+      closeTo(outcropLabels[1].position[0], outcropRing[rotation][0])
+      closeTo(outcropLabels[1].position[2], outcropRing[rotation][1])
+      closeTo(outcropLabels[2].position[0], outcropRing[(rotation + 1) % 6][0])
+      closeTo(outcropLabels[2].position[2], outcropRing[(rotation + 1) % 6][1])
+    }
+    expect(
+      getFlatTileArtworkLabels(Pieces.glacier4, 3).map(({ text }) => text),
+    ).toEqual(['7', '11', '11', '9'])
+    expect(
+      getFlatTileArtworkLabels(Pieces.glacier6, 5).map(({ text }) => text),
+    ).toEqual(['9', '17', '17', '9', '17', '17'])
+    expect(
+      getFlatTileArtworkLabels(Pieces.shroudshroom13, 0)[0].position,
+    ).not.toEqual(
+      getFlatTileArtworkLabels(Pieces.shroudshroom13, 1)[0].position,
+    )
   })
 
   it('reports every catalogue entry without equating undrawn pieces with coverage', () => {
@@ -358,9 +421,19 @@ describe('flat-tile converter', () => {
         .map((piece) => piece.id)
         .sort((a, b) => a.localeCompare(b)),
     )
-    expect(coverage.some((piece) => piece.coverage === 'none')).toBe(true)
+    expect(coverage.some((piece) => piece.coverage === 'none')).toBe(false)
+    expect(getFlatTileCoverage(Pieces.startZone1).missing).toEqual([
+      'Legacy start-zone concentric circles are not represented',
+    ])
+    expect(getFlatTileCoverage(Pieces.voidMat).missing).toEqual([
+      'Void Mat cell-grid strokes are not represented',
+    ])
+    expect(getFlatTileCoverage(Pieces.twoWayPylon).missing).toEqual([
+      'Thin black outlines on pylon panels are not represented',
+    ])
+    expect(renderFlatTileCoverageMarkdown()).toContain('`undrawnExportPieces`')
     expect(renderFlatTileCoverageMarkdown()).toContain(
-      '`undrawnExportPieces` set is not evidence of full coverage.',
+      'set do not determine artwork coverage.',
     )
   })
 

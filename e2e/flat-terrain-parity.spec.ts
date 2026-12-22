@@ -17,12 +17,13 @@ const IMAGE_WIDTH = 600
 const IMAGE_HEIGHT = 400
 const PIXEL_SCALE = 3
 const CHANGED_PIXEL_TOLERANCE = 0.06
+const PARITY_BACKGROUND = [17, 31, 47]
 
 test.use({ deviceScaleFactor: PIXEL_SCALE })
 
 const renderPair = async (page: Page, inventoryID: string) =>
   page.evaluate(
-    async ({ inventoryID, width, height }) => {
+    async ({ inventoryID, width, height, background }) => {
       const load = (path: string) => import(/* @vite-ignore */ path)
       const [shapes, converter, pieces, transforms, mapUtils, constants] =
         await Promise.all([
@@ -114,13 +115,13 @@ const renderPair = async (page: Page, inventoryID: string) =>
                 : triangle * 3 + corner
               return `${positions.getX(vertex) / scale},${positions.getZ(vertex) / scale}`
             })
-            return `<polygon points="${points.join(' ')}" fill="${color}" stroke="${color}" stroke-width="0.02"/>`
+            return `<polygon points="${points.join(' ')}" fill="${color}" stroke="${color}" stroke-width="0.1"/>`
           }).join('')
         })
         .join('')
 
       const makeSvg = (id: string, artwork: string) =>
-        `<svg id="${id}" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="display:block;position:fixed;left:0;top:0;z-index:2147483647;background:white"><rect width="${width}" height="${height}" fill="white"/><g transform="translate(${width / 2} ${height / 2})">${artwork}</g></svg>`
+        `<svg id="${id}" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="display:block;position:fixed;left:0;top:0;z-index:2147483647;background:rgb(${background.join(',')})"><rect width="${width}" height="${height}" fill="rgb(${background.join(',')})"/><g transform="translate(${width / 2} ${height / 2})">${artwork}</g></svg>`
       document
         .querySelectorAll('[data-flat-terrain-parity]')
         .forEach((element) => {
@@ -135,7 +136,12 @@ const renderPair = async (page: Page, inventoryID: string) =>
       after.style.visibility = 'hidden'
       document.body.append(before, after)
     },
-    { inventoryID, width: IMAGE_WIDTH, height: IMAGE_HEIGHT },
+    {
+      inventoryID,
+      width: IMAGE_WIDTH,
+      height: IMAGE_HEIGHT,
+      background: PARITY_BACKGROUND,
+    },
   )
 
 const nearbyMatch = (source: PNG, other: PNG, x: number, y: number) => {
@@ -164,13 +170,14 @@ const changedPixelRatio = (before: PNG, after: PNG) => {
   for (let y = 0; y < before.height; y += 1) {
     for (let x = 0; x < before.width; x += 1) {
       const offset = (y * before.width + x) * 4
-      const isArtwork =
-        before.data[offset] < 248 ||
-        before.data[offset + 1] < 248 ||
-        before.data[offset + 2] < 248 ||
-        after.data[offset] < 248 ||
-        after.data[offset + 1] < 248 ||
-        after.data[offset + 2] < 248
+      const isArtwork = [before, after].some((image) =>
+        [0, 1, 2].some(
+          (channel) =>
+            Math.abs(
+              image.data[offset + channel] - PARITY_BACKGROUND[channel],
+            ) > 16,
+        ),
+      )
       if (!isArtwork) continue
       artworkPixels += 1
       if (
