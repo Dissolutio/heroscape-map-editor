@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
-import { useRef, type ReactNode } from 'react'
-import type { Group } from 'three'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { type Group } from 'three'
 import { type DragPreviewMember, getDragGhostOffset } from '../../data/dragMove'
 import { getMostImportantPlacementPreviewProblem } from '../../data/placementPreview'
 import { piecesSoFar } from '../../data/pieces'
@@ -30,6 +30,39 @@ export function DragPreview3D() {
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const cameraMode = useBoundStore((s) => s.cameraMode)
   const isTouchFirst = useBoundStore((s) => s.isTouchFirst)
+  const outlineGroup = useRef<Group>(null)
+  const bumpStartedAt = useRef(0)
+  const bumpActive = useRef(false)
+  const edgeBumpKey = dragPreview?.edgeBumpKey ?? 0
+
+  useEffect(() => {
+    if (
+      !edgeBumpKey ||
+      (typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    ) {
+      return
+    }
+    bumpStartedAt.current = performance.now()
+    bumpActive.current = true
+  }, [edgeBumpKey])
+
+  useFrame(({ invalidate }) => {
+    if (!bumpActive.current || !outlineGroup.current) return
+    const progress = Math.min(
+      1,
+      (performance.now() - bumpStartedAt.current) / 180,
+    )
+    outlineGroup.current.position.x =
+      Math.sin(progress * Math.PI * 4) * 0.06 * (1 - progress)
+    if (progress === 1) {
+      outlineGroup.current.position.x = 0
+      bumpActive.current = false
+    } else {
+      invalidate()
+    }
+  })
+
   if (!dragPreview) return null
   // The same views that show the rotation pivot; a drag turns around the
   // hex it holds, so its start hex takes the marker's place.
@@ -94,23 +127,25 @@ export function DragPreview3D() {
           problem={diagnostic.problem}
         />
       )}
-      {members.map((member) => {
-        return (
-          <group key={member.uid} userData={{ voidMatDragPreview: true }}>
-            <PlacementFootprint
-              status={member.status}
-              unsupported={member.unsupported}
-              footprintHexes={
-                member.edgeIndex === undefined
-                  ? member.footprintHexes
-                  : [member.pointerHex]
-              }
-              hoveredHex={member.pointerHex}
-              edgeRotation={member.edgeIndex}
-            />
-          </group>
-        )
-      })}
+      <group ref={outlineGroup}>
+        {members.map((member) => {
+          return (
+            <group key={member.uid} userData={{ voidMatDragPreview: true }}>
+              <PlacementFootprint
+                status={member.status}
+                unsupported={member.unsupported}
+                footprintHexes={
+                  member.edgeIndex === undefined
+                    ? member.footprintHexes
+                    : [member.pointerHex]
+                }
+                hoveredHex={member.pointerHex}
+                edgeRotation={member.edgeIndex}
+              />
+            </group>
+          )
+        })}
+      </group>
       {hasRotatingGhosts && pointerHex && rotationPivotPiece && (
         <PointerFollower pointerHex={pointerHex}>
           <PieceRotationPresentation

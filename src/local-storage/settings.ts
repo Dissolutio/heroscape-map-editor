@@ -45,6 +45,7 @@ export type SettingsValues = {
   isOverlayPiecesFollowLand: boolean
   isShowActionLog: boolean
   isScrollWheelRotatesPieces: boolean
+  isVibrationEnabled: boolean
   hasDismissedScrollWheelRotationHint: boolean
   pdfRenderFormat: PdfRenderFormat
   isShowPDFInventory: boolean
@@ -98,6 +99,7 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   isOverlayPiecesFollowLand: true,
   isShowActionLog: true,
   isScrollWheelRotatesPieces: true,
+  isVibrationEnabled: true,
   hasDismissedScrollWheelRotationHint: false,
   pdfRenderFormat: 'coversheet',
   isShowPDFInventory: true,
@@ -211,6 +213,7 @@ const validSettingValue = (
       'isOverlayPiecesFollowLand',
       'isShowActionLog',
       'isScrollWheelRotatesPieces',
+      'isVibrationEnabled',
       'hasDismissedScrollWheelRotationHint',
       'isShowPDFInventory',
       'isPdfColorBorders',

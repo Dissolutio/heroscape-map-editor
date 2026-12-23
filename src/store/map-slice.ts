@@ -71,6 +71,7 @@ import type {
 import { PiecePrefixes } from '../types'
 import { normalizeBoardPieces } from '../utils/map-utils'
 import { normalizePieceInventory } from '../utils/piece-inventory'
+import { triggerHaptic } from '../utils/haptics'
 import {
   getAvailableLandPrefixesForInventory,
   getAvailableLandPrefixesForSets,
@@ -283,6 +284,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         state.cameraMode !== 'birdsEye' ||
         state.viewingLevel !== placementPolicy.displayedLevel
       ) {
+        triggerHaptic('placementRefused', state.isVibrationEnabled)
         return { message: 'The viewing level changed before placement' }
       }
       const board = {
@@ -299,6 +301,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         { policy: placementPolicy, worldPoint: placementRequest.worldPoint },
       )
       if (isPlacementBlocked(plan.resolution)) {
+        triggerHaptic('placementRefused', state.isVibrationEnabled)
         return {
           message:
             placementBlockedMessages[plan.resolution.blocked] ??
@@ -309,6 +312,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         glyphsFollowLand: state.isOverlayPiecesFollowLand,
       })
       if (evaluation.status === 'blocked') {
+        triggerHaptic('placementRefused', state.isVibrationEnabled)
         return {
           message:
             placementBlockedMessages[
@@ -445,6 +449,9 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           pieceUIDs: [...automaticBaseUIDs, uid],
         },
       })
+      triggerHaptic('piecePlaced', get().isVibrationEnabled)
+    } else {
+      triggerHaptic('placementRefused', get().isVibrationEnabled)
     }
     return error
   },

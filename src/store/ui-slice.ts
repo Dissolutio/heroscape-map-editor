@@ -110,6 +110,8 @@ export interface UISlice {
   toggleIsShowActionLog: (show: boolean) => void
   isScrollWheelRotatesPieces: boolean
   toggleIsScrollWheelRotatesPieces: (enabled: boolean) => void
+  isVibrationEnabled: boolean
+  toggleIsVibrationEnabled: (enabled: boolean) => void
   hasDismissedScrollWheelRotationHint: boolean
   dismissScrollWheelRotationHint: () => void
   resetSettings: () => void
@@ -430,6 +432,7 @@ const createUISlice: StateCreator<
   toggleIsShowActionLog: (show) => set({ isShowActionLog: show }),
   toggleIsScrollWheelRotatesPieces: (enabled) =>
     set({ isScrollWheelRotatesPieces: enabled }),
+  toggleIsVibrationEnabled: (enabled) => set({ isVibrationEnabled: enabled }),
   dismissScrollWheelRotationHint: () =>
     set({ hasDismissedScrollWheelRotationHint: true }),
   selectedPieceIDs: [],

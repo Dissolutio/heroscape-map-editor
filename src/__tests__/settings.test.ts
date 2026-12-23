@@ -197,6 +197,23 @@ describe('settings persistence', () => {
     })
   })
 
+  it('defaults vibration on and persists/resets the preference', () => {
+    expect(SETTINGS_DEFAULTS.isVibrationEnabled).toBe(true)
+    expect(serializeSettings(SETTINGS_DEFAULTS)).toBeNull()
+    const changed = { ...SETTINGS_DEFAULTS, isVibrationEnabled: false }
+    expect(serializeSettings(changed)).toEqual({
+      v: 1,
+      values: { isVibrationEnabled: false },
+    })
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify(serializeSettings(changed)),
+    )
+    expect(loadSettings().isVibrationEnabled).toBe(false)
+    expect(resetSettings()).toBe(true)
+    expect(loadSettings().isVibrationEnabled).toBe(true)
+  })
+
   it('migrates older camera settings to Free and validates the saved mode', () => {
     storage.setItem(
       LS_KEYS.settings,
