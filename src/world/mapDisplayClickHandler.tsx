@@ -49,6 +49,7 @@ import {
   SELECT_PEN_MODE,
 } from '../types.ts'
 import { isFluidTerrainHex } from '../utils/board-utils.ts'
+import { triggerHaptic } from '../utils/haptics.ts'
 import {
   didFluidStackCrossWarningLimit,
   getFluidRunLengthAt,
@@ -389,6 +390,7 @@ export function createMapClickHandler({
       if (message) {
         enqueueSnackbar({ message, variant: 'warning', autoHideDuration: 5000 })
       }
+      triggerHaptic('placementRefused', currentState.isVibrationEnabled)
       return
     }
     if (policy.mode === 'exact') {
@@ -406,6 +408,7 @@ export function createMapClickHandler({
           variant: 'warning',
           autoHideDuration: 5000,
         })
+        triggerHaptic('placementRefused', currentState.isVibrationEnabled)
         return
       }
     }

@@ -1,4 +1,8 @@
+import type { Page } from '@playwright/test'
+import { mapTableHexes } from '../src/data/fitMapToPieces'
+import type { E2EDragSnapshot } from '../src/e2e/types'
 import { getBoardHex3DCoords } from '../src/utils/map-utils'
+import { genBoardHexID } from '../src/utils/map-utils'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 import {
   clickPiece,
@@ -134,4 +138,252 @@ for (const shape of ['infinite', 'rectangle'] as const) {
       await cdp.detach()
     })
   }
+}
+
+async function startFixedBorderDrag(
+  page: Page,
+  mode: "Bird's eye" | 'Free camera',
+) {
+  await page.addInitScript(() => {
+    const calls: (number | number[])[] = []
+    Object.defineProperty(window, '__vibrationCalls', { value: calls })
+    Object.defineProperty(navigator, 'vibrate', {
+      configurable: true,
+      value: (pattern: number | number[]) => {
+        calls.push(pattern)
+        return true
+      },
+    })
+  })
+  await page.goto(
+    mapUrl(
+      {
+        ...FIXTURE_HEX_MAP,
+        id: `border-drag-${mode}`,
+        shape: 'rectangle',
+        width: 20,
+        length: 20,
+      },
+      ['0~5~10~0~g1', '0~4~9~0~r1'],
+    ),
+  )
+  await waitForStillMap(page)
+  const settings = await openSettingsTab(page, '3D View')
+  await settings.getByRole('combobox', { name: 'Camera mode' }).click()
+  await page.getByRole('option', { name: mode }).click()
+  await settings.getByRole('button', { name: 'Close settings' }).click()
+  const { x, z } = getBoardHex3DCoords({ q: 5, r: 10, s: -15, altitude: 0 })
+  await page.evaluate(
+    ({ x, z, isBirdsEye }) =>
+      window.__TEST__?.setCamera(isBirdsEye ? [x, 40, z] : [x, 30, z + 12], [
+        x,
+        0,
+        z,
+      ]),
+    { x, z, isBirdsEye: mode === "Bird's eye" },
+  )
+  await waitForStillMap(page)
+  const uid = await findPieceUid(page, { inventoryID: 'r1' })
+  const general = await openSettingsTab(page, 'General')
+  await expect(
+    general.getByRole('checkbox', { name: 'Vibration' }),
+  ).toBeVisible()
+  await general.getByRole('tab', { name: '3D View' }).click()
+  await general.getByRole('button', { name: 'Close settings' }).click()
+  await clickPiece(page, uid)
+  await waitForStillMap(page)
+  const origin = await page.evaluate(
+    (id) => window.__TEST__?.screenPosOfPiece(id),
+    uid,
+  )
+  const canvas = await page.locator('canvas').first().boundingBox()
+  if (!origin || !canvas) throw new Error('The rock is not on screen')
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (
+    type: 'touchStart' | 'touchMove' | 'touchEnd',
+    point?: { x: number; y: number },
+  ) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: point ? [{ ...point, id: 1 }] : [],
+    })
+  const start = { x: canvas.x + origin.x, y: canvas.y + origin.y }
+  await touch('touchStart', start)
+  await touch('touchMove', { x: start.x + 12, y: start.y })
+  const drag = () =>
+    page.evaluate(() => window.__TEST__?.snapshot().drag ?? null)
+  await expect.poll(drag).toMatchObject({ state: 'dragging' })
+  return {
+    uid,
+    canvas,
+    touch,
+    drag,
+    cdp,
+    edgePoint: { x: 388, y: canvas.y + canvas.height / 2 },
+  }
+}
+
+function getDropCoords(
+  initial: { q: number; r: number; s: number },
+  drag: E2EDragSnapshot,
+) {
+  if (!drag.startHex || !drag.grabbedHex) {
+    throw new Error('The drag has no fitting target')
+  }
+  return {
+    q: initial.q + drag.grabbedHex.q - drag.startHex.q,
+    r: initial.r + drag.grabbedHex.r - drag.startHex.r,
+    s: initial.s + drag.grabbedHex.s - drag.startHex.s,
+  }
+}
+
+for (const mode of ["Bird's eye", 'Free camera'] as const) {
+  test(`${mode}: a fixed-map drag can return inside after reaching the border`, async ({
+    page,
+  }) => {
+    const { uid, canvas, touch, drag, cdp, edgePoint } =
+      await startFixedBorderDrag(page, mode)
+    const initialCoords = await page.evaluate(
+      (id) =>
+        window.__TEST__?.listPieces().find((piece) => piece.uid === id)
+          ?.pieceCoords,
+      uid,
+    )
+    if (!initialCoords) throw new Error('The rock is missing from the map')
+    await touch('touchMove', edgePoint)
+    await expect.poll(async () => (await drag())?.targetHex).not.toBeNull()
+    const vibrationCalls = () =>
+      page.evaluate(
+        () =>
+          (
+            window as Window & {
+              __vibrationCalls?: (number | number[])[]
+            }
+          ).__vibrationCalls ?? [],
+      )
+    expect((await vibrationCalls()).filter((call) => call === 12)).toHaveLength(
+      1,
+    )
+    await touch('touchMove', { x: edgePoint.x - 2, y: edgePoint.y })
+    await waitForStillMap(page)
+    const heldAtBorder = await drag()
+    expect(heldAtBorder?.state).toBe('dragging')
+    expect(heldAtBorder?.targetHex).not.toBeNull()
+    expect((await vibrationCalls()).filter((call) => call === 12)).toHaveLength(
+      1,
+    )
+
+    const landmarkUID = await findPieceUid(page, { inventoryID: 'g1' })
+    const moveInside = async () => {
+      const position = await page.evaluate(
+        (id) => window.__TEST__?.screenPosOfPiece(id),
+        landmarkUID,
+      )
+      if (!position) throw new Error('The landmark is not on screen')
+      await touch('touchMove', {
+        x: canvas.x + position.x,
+        y: canvas.y + position.y,
+      })
+    }
+    await moveInside()
+    await expect.poll(drag).toMatchObject({
+      state: 'dragging',
+      targetStatus: 'ok',
+    })
+    await touch('touchMove', edgePoint)
+    await waitForStillMap(page)
+    await expect.poll(async () => (await drag())?.targetHex).not.toBeNull()
+    expect((await vibrationCalls()).filter((call) => call === 12)).toHaveLength(
+      2,
+    )
+    const secondBorderTarget = await drag()
+    await moveInside()
+    await expect
+      .poll(async () => (await drag())?.grabbedHex)
+      .not.toEqual(secondBorderTarget?.grabbedHex)
+    const insideTarget = await drag()
+    if (!insideTarget) throw new Error('The drag has no target')
+    if (!insideTarget.grabbedHex) {
+      throw new Error('The inside target is missing')
+    }
+    await touch('touchEnd')
+    await expect.poll(drag).toBeNull()
+    const finalCoords = await page.evaluate(
+      (id) =>
+        window.__TEST__?.listPieces().find((piece) => piece.uid === id)
+          ?.pieceCoords,
+      uid,
+    )
+    expect(finalCoords).toBeDefined()
+    expect(finalCoords).not.toEqual(initialCoords)
+    const tableHexes = mapTableHexes({
+      ...FIXTURE_HEX_MAP,
+      shape: 'rectangle',
+      width: 20,
+      length: 20,
+    })
+    expect(
+      tableHexes.has(genBoardHexID({ ...finalCoords!, altitude: 0 })),
+    ).toBe(true)
+    await cdp.detach()
+  })
+
+  test(`${mode}: dropping past a fixed-map border places at the last fitting spot and one undo restores it`, async ({
+    page,
+  }) => {
+    const { uid, touch, drag, cdp, edgePoint } = await startFixedBorderDrag(
+      page,
+      mode,
+    )
+    const initialCoords = await page.evaluate(
+      (id) =>
+        window.__TEST__?.listPieces().find((piece) => piece.uid === id)
+          ?.pieceCoords,
+      uid,
+    )
+    await touch('touchMove', edgePoint)
+    await expect.poll(async () => (await drag())?.targetHex).not.toBeNull()
+    const heldAtBorder = await drag()
+    expect(heldAtBorder?.state).toBe('dragging')
+    if (!heldAtBorder || !initialCoords) {
+      throw new Error('The border target is missing')
+    }
+    const borderCoords = getDropCoords(initialCoords, heldAtBorder)
+    const vibrationCalls = () =>
+      page.evaluate(
+        () =>
+          (
+            window as Window & {
+              __vibrationCalls?: (number | number[])[]
+            }
+          ).__vibrationCalls ?? [],
+      )
+    await touch('touchEnd')
+    await expect.poll(drag).toBeNull()
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (id) =>
+            window.__TEST__?.listPieces().find((piece) => piece.uid === id)
+              ?.pieceCoords,
+          uid,
+        ),
+      )
+      .toEqual(borderCoords)
+    expect((await vibrationCalls()).filter((call) => call === 12)).toHaveLength(
+      1,
+    )
+    await page.getByRole('button', { name: /^Undo \(/ }).click()
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (id) =>
+            window.__TEST__?.listPieces().find((piece) => piece.uid === id)
+              ?.pieceCoords,
+          uid,
+        ),
+      )
+      .toEqual(initialCoords)
+    await cdp.detach()
+  })
 }

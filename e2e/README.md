@@ -104,8 +104,10 @@ level in both looks and themes, comparing one tile with a five-tile stack.
 
 `touch-edge-pan.spec.ts` holds a dragged piece at the screen edge on a phone and
 follows where another piece is drawn: the map must move during the hold, not on
-drop. The camera controls are off during a drag, so what they were told to do
-proves nothing.
+drop. It also checks fixed-map drags stay active at the border, can move back
+inside, or drop at the last fitting spot with one undo; border vibration is
+stubbed and counted. The camera controls are off during a drag, so what they
+were told to do proves nothing.
 
 `infinite-map-building.spec.ts` creates an infinite map from the New Map dialog,
 checks its default shape, and builds beyond the origin. It also checks

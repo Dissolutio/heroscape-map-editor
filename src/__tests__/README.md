@@ -37,6 +37,9 @@ conversion, previews, fixed pieces, seated bases, and fixed-level dragging.
 including cancellation and stale-hover protection.
 `drag-move.test.ts` covers direct castle base/wall drag pairing and exclusions;
 `store-undo-redo.test.ts` covers paired movement, rotation, deletion, and undo.
+`drag-boundary.test.ts` covers the nearest fitting target for grouped
+multi-hex drags at every side and corner of rectangle and hexagon maps;
+`haptics.test.ts` covers disabled and unsupported vibration.
 `box-selection.test.ts` covers rectangle hit testing for multi-hex and
 center-only pieces, hidden-level filtering, empty boxes, inclusive edges, and
 all four drag directions, plus additive expansion of selected seated groups.

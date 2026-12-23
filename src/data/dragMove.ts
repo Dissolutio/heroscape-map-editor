@@ -976,6 +976,7 @@ export function getDragGhostOffset(
 /** What the scene draws while a piece is dragged (transient store state). */
 export type DragPreview = {
   uid: string
+  edgeBumpKey?: number
   /** The hex of the piece that was grabbed, where the drag started. */
   startHex: CubeCoordinate & { altitude: number }
   /** That same hex of the piece where it would land, or null if it can't. */

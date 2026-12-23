@@ -34,6 +34,11 @@ import {
   shouldRotateDragWithWheel,
   shouldShowWheelHint,
 } from '../../data/dragRotation'
+import {
+  findNearestFittingTableHex,
+  footprintTouchesTableEdge,
+} from '../../data/dragBoundary'
+import { mapTableHexes } from '../../data/fitMapToPieces'
 import { piecesSoFar } from '../../data/pieces'
 import { getPieceDisplayedLevel } from '../../data/placementLevels'
 import { getPlacementPolicy } from '../../data/placement'
@@ -53,9 +58,16 @@ import {
   startPerformanceTiming,
 } from '../../performance/performanceTiming'
 import useBoundStore from '../../store/store'
-import { type BoardHex, type BoardPiece, Pieces } from '../../types'
+import {
+  type BoardHex,
+  type BoardPiece,
+  type HexMap,
+  Pieces,
+} from '../../types'
 import { CLICK_DRAG_TOLERANCE_PX } from '../../utils/constants'
+import { triggerHaptic } from '../../utils/haptics'
 import { genBoardHexID, getBoardHex3DCoords } from '../../utils/map-utils'
+import { TOUCH_DRAG_PIECE_OFFSET_PX } from './touchDragPan'
 
 /**
  * Drag-to-move wiring: turns pointer events into the pure state machine in
@@ -87,6 +99,10 @@ let cameraControlsRef: React.RefObject<CameraControls> | null = null
 let getR3F: (() => RootState) | null = null
 /** Set by reportDragTargetHex; cleared at the start of each pointermove. */
 let hitThisMove = false
+let atMapBoundary = false
+let edgeBumpKey = 0
+let cachedBoundaryMap: HexMap | null = null
+let cachedBoundaryHexes: ReadonlySet<string> | null = null
 let dragPointerWorldPoint: { x: number; z: number } | null = null
 let dragPointerLift = 0
 let activePointerId: number | null = null
@@ -254,7 +270,7 @@ function startLongPress(event: PointerEvent, uid: string | undefined) {
       previousHoveredPieceID: hoveredPieceID,
     }
     toggleHoveredPieceID(uid)
-    if (typeof navigator.vibrate === 'function') navigator.vibrate(35)
+    triggerHaptic('longPress', useBoundStore.getState().isVibrationEnabled)
     if (activePointerId === pointerId && state.phase !== 'idle') {
       cancel('longpress')
     }
@@ -444,8 +460,38 @@ function onWindowPointerMove(event: PointerEvent) {
   if (event.pointerId !== activePointerId) return
   const startedAt = startPerformanceTiming()
   try {
-    // after R3F: the pointer is over nothing that can take the piece
-    if (state.phase === 'dragging' && !hitThisMove) setTarget(null)
+    if (state.phase === 'dragging' && !hitThisMove) {
+      if (useBoundStore.getState().hexMap.shape === 'infinite') {
+        setTarget(null)
+      } else {
+        const point = getPointerWorldPoint(event)
+        const current = dragged?.target?.pointerHex
+        const board = useBoundStore.getState()
+        const fallback = dragged
+          ? board.boardHexes[
+              genBoardHexID({
+                ...dragged.bp.pieceCoords,
+                altitude: 0,
+              })
+            ]
+          : undefined
+        const base = current ?? fallback
+        if (point && dragged && base) {
+          const coords = worldToCube(point.x, point.z)
+          setTarget(
+            {
+              ...base,
+              ...coords,
+              id: genBoardHexID({ ...coords, altitude: base.altitude }),
+              pieceID: '',
+              inventoryID: '',
+              boardPieceUID: undefined,
+            },
+            point,
+          )
+        }
+      }
+    }
   } finally {
     finishPerformanceTiming('drag.pointerMove', startedAt)
   }
@@ -457,7 +503,12 @@ function onWindowPointerUpCapture(event: PointerEvent) {
   const swallow = shouldSwallowRelease(state)
   const outcome = dispatch({ type: 'release' })
   if (outcome.type === 'drop' && dragged) {
-    drop(isCanvasEvent(event) ? dragged.target : null)
+    drop(
+      isCanvasEvent(event) ||
+        useBoundStore.getState().hexMap.shape !== 'infinite'
+        ? dragged.target
+        : null,
+    )
   }
   if (swallow) {
     // runs before R3F's listeners: no model, cap, pen paint or "clicked
@@ -476,7 +527,13 @@ function onWindowPointerCancel(event: PointerEvent) {
 
 function onCanvasPointerLeave(event: PointerEvent) {
   if (event.pointerId !== activePointerId) return
-  if (activePointerType === 'touch' && state.phase === 'dragging') return
+  if (
+    state.phase === 'dragging' &&
+    (activePointerType === 'touch' ||
+      useBoundStore.getState().hexMap.shape !== 'infinite')
+  ) {
+    return
+  }
   cancelLongPressForPointer(event.pointerId)
   cancel('canvasleave')
 }
@@ -689,6 +746,8 @@ export function pressPieceForDrag(
   activePointerId = event.nativeEvent.pointerId
   activePointerType = event.nativeEvent.pointerType
   dragged = { bp, members, target: null }
+  atMapBoundary = false
+  edgeBumpKey = 0
   lastCancelReason = null
   dragPointerWorldPoint = null
   dragPointerLift = 0
@@ -763,6 +822,7 @@ function getTouchOffsetTarget(
   ) {
     return { hex, worldPoint }
   }
+
   const canvas = getR3F().gl.domElement
   const bounds = canvas.getBoundingClientRect()
   if (!bounds.width || !bounds.height) return { hex, worldPoint }
@@ -830,6 +890,35 @@ function getTouchOffsetTarget(
   return { hex: pointerHex, worldPoint: shiftedWorldPoint }
 }
 
+function getPointerWorldPoint(event: PointerEvent) {
+  const { gl, camera } = getR3F?.() ?? {}
+  if (!gl || !camera) return null
+  const canvas = gl.domElement
+  const bounds = canvas.getBoundingClientRect()
+  if (!bounds.width || !bounds.height) return null
+  const topOffset =
+    activePointerType === 'touch' ? TOUCH_DRAG_PIECE_OFFSET_PX : 0
+  touchPlane.set(touchPlaneNormal, 0)
+  touchRaycaster.setFromCamera(
+    touchPointerNdc.set(
+      ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
+      -(((event.clientY - topOffset - bounds.top) / bounds.height) * 2 - 1),
+    ),
+    camera,
+  )
+  const point = touchRaycaster.ray.intersectPlane(touchPlane, touchPlanePoint)
+  return point ? { x: point.x, z: point.z } : null
+}
+
+function getBoundaryHexes(hexMap: HexMap) {
+  if (hexMap.shape === 'infinite') return null
+  if (cachedBoundaryMap !== hexMap) {
+    cachedBoundaryMap = hexMap
+    cachedBoundaryHexes = mapTableHexes(hexMap)
+  }
+  return cachedBoundaryHexes
+}
+
 function getLadderDragTargetHex(
   hex: BoardHex,
   ownerUID: string | undefined,
@@ -873,6 +962,8 @@ export function findPieceHexAt(
 function setTarget(
   hex: BoardHex | null,
   worldPoint?: { x: number; z: number },
+  heldAtBoundary = false,
+  allowBoundaryClamp = true,
 ) {
   if (!dragged) return
   if (worldPoint) {
@@ -880,6 +971,7 @@ function setTarget(
     getR3F?.().invalidate()
   }
   if (!hex) {
+    atMapBoundary = false
     targetKey = ''
     dragged.target = null
     dragged.targetWorldPoint = undefined
@@ -938,8 +1030,14 @@ function setTarget(
     piece.id === Pieces.ladder
       ? { ...hex, pieceRotation: transformed.bp.rotation }
       : hex
-  dragged.target = evaluateDragTarget(
-    { boardHexes, boardPieces, hexMap, setsUsed: hexMap.setsUsed },
+  const placementBoard = {
+    boardHexes,
+    boardPieces,
+    hexMap,
+    setsUsed: hexMap.setsUsed,
+  }
+  const target = evaluateDragTarget(
+    placementBoard,
     piece,
     transformed.bp,
     resolverPointerHex,
@@ -948,21 +1046,101 @@ function setTarget(
     worldPoint,
     policy,
   )
+  const isOffMap = (candidate: DragTarget) =>
+    candidate.members.some((member) => member.evaluation.reason === 'offMap')
+  const tableHexes = getBoundaryHexes(hexMap)
+  if (allowBoundaryClamp && tableHexes && isOffMap(target)) {
+    const point = worldPoint ?? getBoardHex3DCoords({ ...hex, altitude: 0 })
+    const fittingCoords = findNearestFittingTableHex(
+      tableHexes,
+      point,
+      (coords) => {
+        const id = genBoardHexID({ ...coords, altitude: hex.altitude })
+        const candidateHex =
+          boardHexes[id] ??
+          ({
+            ...hex,
+            ...coords,
+            altitude: hex.altitude,
+            id,
+            pieceID: '',
+            inventoryID: '',
+            boardPieceUID: undefined,
+          } satisfies BoardHex)
+        const candidatePoint = getBoardHex3DCoords({
+          ...coords,
+          altitude: candidateHex.altitude,
+        })
+        const candidatePointerHex =
+          piece.id === Pieces.ladder
+            ? { ...candidateHex, pieceRotation: transformed.bp.rotation }
+            : candidateHex
+        return !isOffMap(
+          evaluateDragTarget(
+            placementBoard,
+            piece,
+            transformed.bp,
+            candidatePointerHex,
+            transformed.grabOffset,
+            transformed.members,
+            candidatePoint,
+            policy,
+          ),
+        )
+      },
+    )
+    if (fittingCoords) {
+      const id = genBoardHexID({
+        ...fittingCoords,
+        altitude: hex.altitude,
+      })
+      const fittingHex =
+        boardHexes[id] ??
+        ({
+          ...hex,
+          ...fittingCoords,
+          altitude: hex.altitude,
+          id,
+          pieceID: '',
+          inventoryID: '',
+          boardPieceUID: undefined,
+        } satisfies BoardHex)
+      const fittingPoint = getBoardHex3DCoords({
+        ...fittingCoords,
+        altitude: fittingHex.altitude,
+      })
+      setTarget(fittingHex, fittingPoint, true, false)
+      return
+    }
+    return
+  }
+  dragged.target = target
+  const touchesBoundary =
+    heldAtBoundary ||
+    (tableHexes !== null &&
+      target.members.some((member) =>
+        footprintTouchesTableEdge(member.evaluation.footprintHexes, tableHexes),
+      ))
+  if (touchesBoundary && !atMapBoundary) {
+    atMapBoundary = true
+    edgeBumpKey += 1
+    triggerHaptic('mapBorder', useBoundStore.getState().isVibrationEnabled)
+  } else if (!touchesBoundary) {
+    atMapBoundary = false
+  }
   setPreview(dragged.target)
 }
 
 function setPreview(target: DragTarget | null) {
   if (!dragged) return
-  useBoundStore
-    .getState()
-    .setDragState(
-      true,
-      getDragPreview(
-        dragged.bp,
-        target,
-        state.phase === 'dragging' ? state.grabOffset : undefined,
-      ),
-    )
+  useBoundStore.getState().setDragState(true, {
+    ...getDragPreview(
+      dragged.bp,
+      target,
+      state.phase === 'dragging' ? state.grabOffset : undefined,
+    ),
+    edgeBumpKey,
+  })
 }
 
 export function commitMoveDecision(
@@ -994,6 +1172,7 @@ export function commitMoveDecision(
     moves,
     ...(store.cameraMode === 'birdsEye' ? { preserveExactLevels: true } : {}),
   })
+  triggerHaptic('piecePlaced', store.isVibrationEnabled)
   if (movingStartZone && !store.isShowStartZones) {
     enqueueSnackbar({
       message: START_ZONES_HIDDEN_MESSAGE,
@@ -1014,6 +1193,12 @@ function drop(target: DragTarget | null) {
   if (decision.type === 'move') {
     commitMoveDecision(decision)
     return
+  }
+  if (decision.reason !== 'noTarget') {
+    triggerHaptic(
+      'placementRefused',
+      useBoundStore.getState().isVibrationEnabled,
+    )
   }
   if (decision.message) {
     enqueueSnackbar({
