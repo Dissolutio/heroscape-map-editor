@@ -167,6 +167,15 @@ export type E2EDragSnapshot = {
   grabbedHex: { q: number; r: number; s: number; altitude: number } | null
   /** How far each drawn ghost is from its footprint, in hex radii. */
   ghostOffsets: number[]
+  flatTileSymbols: Array<{
+    uid: string
+    inventoryID: string
+    rotation: number
+    fillColor: string
+    borderColor: string
+    decorations: string[]
+    labels: string[]
+  }>
 }
 
 export type E2ECameraPose = {
@@ -189,6 +198,15 @@ export type E2EPieceSummary = {
  */
 export type E2ETestBridge = {
   snapshot: () => E2ESnapshot
+  flatTileRecipe: (
+    inventoryID: string,
+    rotation?: number,
+  ) => {
+    fillColor: string
+    borderColor: string
+    decorations: string[]
+    labels: string[]
+  } | null
   flatBirdsEyeLayers: () => Record<
     'lower' | 'current' | 'ghost',
     {

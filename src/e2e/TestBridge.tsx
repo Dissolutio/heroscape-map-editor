@@ -36,6 +36,10 @@ import useBoundStore from '../store/store'
 import { HexTerrain, type BoardHex, type BoardPiece, Pieces } from '../types'
 import { getPortAddonEnds } from '../data/portPieces'
 import { isLaurWallAddonPieceID } from '../utils/board-utils'
+import {
+  getFlatTileArtworkLabels,
+  getFlatTileRecipe,
+} from '../flat-tiles/converter'
 import { filterBirdsEyeIntersections } from '../world/birdsEyePicking'
 import {
   HEXGRID_HEXCAP_HEIGHT,
@@ -88,7 +92,10 @@ const getDragSnapshot = (scene: Object3D): E2EDragSnapshot | null => {
     (member) => member.uid === dragState.uid,
   )
   const ghostOffsets: number[] = []
+  const flatTileSymbols: NonNullable<E2EDragSnapshot['flatTileSymbols']> = []
   scene.traverse((object) => {
+    const symbol = object.userData.flatTileDragSymbol
+    if (symbol) flatTileSymbols.push(symbol)
     if (!object.userData.dragGhost) return
     const { x, z } = object.position
     ghostOffsets.push(round4(Math.hypot(x, z) / HEXGRID_HEX_RADIUS))
@@ -103,6 +110,7 @@ const getDragSnapshot = (scene: Object3D): E2EDragSnapshot | null => {
     startHex: preview?.startHex ? { ...preview.startHex } : null,
     grabbedHex: preview?.grabbedHex ? { ...preview.grabbedHex } : null,
     ghostOffsets,
+    flatTileSymbols,
   }
 }
 
@@ -435,6 +443,21 @@ function TestBridgeInner() {
     }
 
     const bridge: E2ETestBridge = {
+      flatTileRecipe: (inventoryID, rotation = 0) => {
+        const recipe = getFlatTileRecipe(
+          inventoryID,
+          useBoundStore.getState().isShowBirdsEyeColorBorders,
+        )
+        if (!recipe) return null
+        return {
+          fillColor: recipe.fillColor,
+          borderColor: recipe.borderColor,
+          decorations: recipe.decorations.map(({ color }) => color),
+          labels: getFlatTileArtworkLabels(inventoryID, rotation).map(
+            ({ text }) => text,
+          ),
+        }
+      },
       rotationPresentations: () => {
         const presentations: ReturnType<
           E2ETestBridge['rotationPresentations']

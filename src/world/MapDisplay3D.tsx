@@ -202,19 +202,28 @@ export default function MapDisplay3D({
       unsupportedPieceUIDs,
     ],
   )
-  const dragGhostUIDSet = useMemo(
-    () =>
-      new Set(
-        dragPreview?.members
-          ? dragPreview.members
-              .filter((member) => member.previewBp)
-              .map((member) => member.uid)
-          : dragPreview?.previewBp
-            ? [dragPreview.uid]
-            : [],
-      ),
-    [dragPreview],
-  )
+  const dragGhostUIDSet = useMemo(() => {
+    const uids = new Set(
+      dragPreview?.members
+        ? dragPreview.members
+            .filter((member) => member.previewBp)
+            .map((member) => member.uid)
+        : dragPreview?.previewBp
+          ? [dragPreview.uid]
+          : [],
+    )
+    if (isFlatBirdsEye && dragPreview) {
+      for (const piece of boardPieces) {
+        if (
+          piece.uid === dragPreview.uid ||
+          dragPreview.members?.some((member) => member.uid === piece.uid)
+        ) {
+          uids.add(piece.uid)
+        }
+      }
+    }
+    return uids
+  }, [boardPieces, dragPreview, isFlatBirdsEye])
   const motionUIDs = usePieceMotionUIDs()
   const inspection = useConflictInspection()
   const hiddenPieceUIDs = useMemo(

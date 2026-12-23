@@ -433,6 +433,24 @@ export const getDragState = () => state
 export const getLastDragCancelReason = () => lastCancelReason
 export const getDragPointerWorldPoint = () => dragPointerWorldPoint
 export const getDragPointerLift = () => dragPointerLift
+export const getDragSourcePreview = () => {
+  if (!dragged || state.phase !== 'dragging') return null
+  const rotated = rotateDragMembers(
+    dragged.members,
+    dragged.bp.uid,
+    state.grabOffset,
+    rotationSteps,
+  )
+  return {
+    members: rotated.members,
+    grabbedHex: {
+      q: rotated.bp.pieceCoords.q + rotated.grabOffset.q,
+      r: rotated.bp.pieceCoords.r + rotated.grabOffset.r,
+      s: rotated.bp.pieceCoords.s + rotated.grabOffset.s,
+      altitude: rotated.bp.altitude,
+    },
+  }
+}
 
 export function setDragRotationHotkeyLabels(labels: {
   previous?: string
@@ -587,7 +605,7 @@ function onWindowPointerMove(event: PointerEvent) {
   try {
     if (state.phase === 'dragging' && !hitThisMove) {
       if (useBoundStore.getState().hexMap.shape === 'infinite') {
-        setTarget(null)
+        setTarget(null, getPointerWorldPoint(event) ?? undefined)
       } else {
         const point = getPointerWorldPoint(event)
         const current = dragged?.target?.pointerHex
@@ -736,6 +754,11 @@ function applyRotationStep(step: -1 | 1) {
   rotationSteps = normalizeRotationSteps(rotationSteps + step)
   if (dragged?.target) {
     setTarget(dragged.target.pointerHex, dragged.targetWorldPoint)
+  } else {
+    const { cameraMode, birdsEyeLook } = useBoundStore.getState()
+    if (cameraMode === 'birdsEye' && birdsEyeLook === 'flatTiles') {
+      setPreview(null)
+    }
   }
 }
 
@@ -1246,7 +1269,7 @@ function setTarget(
     targetKey = ''
     dragged.target = null
     dragged.targetWorldPoint = undefined
-    dragPointerWorldPoint = null
+    dragPointerWorldPoint = worldPoint ?? null
     setPreview(null)
     return
   }
