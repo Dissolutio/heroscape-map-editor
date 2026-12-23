@@ -58,7 +58,9 @@ hidden during ID rendering and restored even if rendering fails.
 `unsupported-presentation.test.ts` covers support explanations, marker
 surfaces, visibility-aware selection, load warnings and drag simulation.
 `unsupported-overlay-colors.test.ts` keeps the 3D overlay fallbacks in sync
-with the warning and destructive CSS tokens.
+with the unsupported and destructive CSS tokens.
+`world/unsupportedOutlineGeometry.test.ts` checks the batched outline band's
+world-space width, outward offset, vertex opacity, and degenerate-edge handling.
 
 When adding a piece, expect new lines in `export-colors-lock.test.ts.snap`.
 Existing snapshot lines must never change.

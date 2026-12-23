@@ -39,6 +39,8 @@
   --destructive-foreground: #ffffff;
   --warning: #ffa726;
   --warning-foreground: rgb(0 0 0 / 0.87);
+  --unsupported-outline: #ffe000;
+  --unsupported-outline-edge: #332900;
   --success: #66bb6a;
   --success-foreground: rgb(0 0 0 / 0.87);
   --info: #29b6f6;
@@ -142,6 +144,8 @@
   --destructive: #aa302a;
   --warning: #895100;
   --warning-foreground: #ffffff;
+  --unsupported-outline: #f2c500;
+  --unsupported-outline-edge: #342600;
   --success: #32683f;
   --success-foreground: #ffffff;
   --info: #285f8e;
