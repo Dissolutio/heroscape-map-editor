@@ -152,6 +152,10 @@ small: it is the quick check that runs on every PR (job `e2e-smoke`) and
 the one local agents may run. Run a single spec with
 `npx playwright test <spec>`.
 
+The CI job splits the five shards by individual test (`fullyParallel: true`)
+and runs one worker per shard to avoid starving software WebGL. Local runs keep
+the configured worker count.
+
 On a PR, the e2e workflow skips the browser tests when only docs changed
 (Markdown, `docs/`, `LICENSE`, `.github/agents/`; `release-notes.md` still
 counts as app code).

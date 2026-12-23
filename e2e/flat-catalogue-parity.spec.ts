@@ -44,9 +44,10 @@ type RenderModules = {
 let server: ViteDevServer
 let modules: RenderModules
 
-test.beforeAll(async () => {
+test.beforeEach(async () => {
+  const { workerIndex } = test.info()
   server = await createServer({
-    cacheDir: '/tmp/flat-catalogue-parity-vite-cache',
+    cacheDir: `/tmp/flat-catalogue-parity-vite-cache-${workerIndex}`,
     appType: 'custom',
     optimizeDeps: { noDiscovery: true, include: [] },
     ssr: { noExternal: ['lodash', 'papaparse'] },
@@ -106,7 +107,7 @@ test.beforeAll(async () => {
   }
 })
 
-test.afterAll(async () => {
+test.afterEach(async () => {
   await server?.close()
 })
 
