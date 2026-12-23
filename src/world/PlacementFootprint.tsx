@@ -13,10 +13,8 @@ import type { PlacementStatus } from '../data/placement'
 import type { CubeCoordinate } from '../types'
 import { HEXGRID_HEX_RADIUS } from '../utils/constants'
 import { getBoardHex3DCoords } from '../utils/map-utils'
-import {
-  PLACEMENT_UNSUPPORTED_COLOR,
-  getPlacementPreviewStyle,
-} from './placementPreviewStyle'
+import { getPlacementPreviewStyle } from './placementPreviewStyle'
+import useBoundStore from '../store/store'
 
 type Props = {
   status: PlacementStatus
@@ -109,32 +107,6 @@ function makeHexEdge(rotation: number) {
   return geometry
 }
 
-function makeCross() {
-  const radius = FOOTPRINT_RADIUS * 0.42
-  const geometry = new BufferGeometry()
-  geometry.setAttribute(
-    'position',
-    new BufferAttribute(
-      new Float32Array([
-        -radius,
-        0,
-        -radius,
-        radius,
-        0,
-        radius,
-        -radius,
-        0,
-        radius,
-        radius,
-        0,
-        -radius,
-      ]),
-      3,
-    ),
-  )
-  return geometry
-}
-
 export function PlacementFootprint({
   status,
   unsupported = false,
@@ -142,7 +114,16 @@ export function PlacementFootprint({
   hoveredHex,
   edgeRotation,
 }: Props) {
-  const style = getPlacementPreviewStyle(status, unsupported)
+  const theme = useBoundStore((s) => s.theme)
+  const style = useMemo(() => {
+    const style = getPlacementPreviewStyle(status, unsupported)
+    const tokens = getComputedStyle(document.documentElement)
+    return {
+      ...style,
+      theme,
+      color: tokens.getPropertyValue(style.color).trim() || style.fallback,
+    }
+  }, [status, unsupported, theme])
   const hexes = footprintHexes.length ? footprintHexes : [hoveredHex]
   const fillGeometry = useMemo(makeHexShape, [])
   const outlineGeometry = useMemo(makeHexOutline, [])
@@ -150,7 +131,6 @@ export function PlacementFootprint({
     () => (edgeRotation === undefined ? null : makeHexEdge(edgeRotation)),
     [edgeRotation],
   )
-  const crossGeometry = useMemo(makeCross, [])
   const materials = useMemo(
     () => ({
       fill: new MeshBasicMaterial({
@@ -189,22 +169,6 @@ export function PlacementFootprint({
               depthWrite: false,
               toneMapped: false,
             }),
-      cross: new LineBasicMaterial({
-        color: style.color,
-        transparent: true,
-        opacity: 1,
-        depthTest: false,
-        depthWrite: false,
-        toneMapped: false,
-      }),
-      secondaryCross: new LineBasicMaterial({
-        color: PLACEMENT_UNSUPPORTED_COLOR,
-        transparent: true,
-        opacity: 1,
-        depthTest: false,
-        depthWrite: false,
-        toneMapped: false,
-      }),
     }),
     [style.color, style.pattern],
   )
@@ -214,8 +178,6 @@ export function PlacementFootprint({
       materials.fill.dispose()
       materials.outlineHalo.dispose()
       materials.outline.dispose()
-      materials.cross.dispose()
-      materials.secondaryCross.dispose()
     },
     [materials],
   )
@@ -224,9 +186,8 @@ export function PlacementFootprint({
       fillGeometry.dispose()
       outlineGeometry.dispose()
       edgeGeometry?.dispose()
-      crossGeometry.dispose()
     },
-    [fillGeometry, outlineGeometry, edgeGeometry, crossGeometry],
+    [fillGeometry, outlineGeometry, edgeGeometry],
   )
 
   return (
@@ -264,24 +225,6 @@ export function PlacementFootprint({
                 position={[x, y + 0.017, z]}
                 raycast={ignoreRaycast}
                 renderOrder={23}
-              />
-            )}
-            {style.pattern === 'cross' && (
-              <lineSegments
-                geometry={crossGeometry}
-                material={materials.cross}
-                position={[x, y + 0.016, z]}
-                raycast={ignoreRaycast}
-                renderOrder={24}
-              />
-            )}
-            {style.secondaryPattern === 'cross' && (
-              <lineSegments
-                geometry={crossGeometry}
-                material={materials.secondaryCross}
-                position={[x, y + 0.018, z]}
-                raycast={ignoreRaycast}
-                renderOrder={25}
               />
             )}
           </group>

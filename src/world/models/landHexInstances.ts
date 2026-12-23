@@ -103,6 +103,7 @@ export type LandHexInstanceDatum = {
   sideOrmLayer: number
   rotationSteps: number
   sideMask: number
+  pieceEdgeMask: number | undefined
   fluidCapJoinMask: number
   capVisible: boolean
   capColor: string
@@ -136,6 +137,9 @@ const LAND_SIDE_HOVER_HIGHLIGHT = 4
 const LAND_SIDE_SELECTED_HIGHLIGHT = 8
 export const LAND_CAP_PBR_STRENGTH_STEPS = 31
 export const LAND_HEX_FLUID_VISIBILITY_FLAG = 1 << 13
+export const LAND_HEX_PIECE_EDGE_SHIFT = 1 << 14
+export const LAND_HEX_PIECE_SEAMS_FLAG = 1 << 20
+export const LAND_PIECE_SEAM_WIDTH = HEXGRID_HEX_RADIUS * 0.055
 
 export const DEFAULT_LAND_SELECTION_TINT = 0.45
 export const DEFAULT_LAND_SELECTION_EDGE = 0.35
@@ -377,12 +381,17 @@ export function packLandHexVisibility(
   capVisible: boolean,
   fluidCapJoinMask = 0,
   isFluid = false,
+  pieceEdgeMask?: number,
 ) {
   return (
     (sideMask & 0b111111) +
     (capVisible ? 64 : 0) +
     ((fluidCapJoinMask & 0b111111) << 7) +
-    (isFluid ? LAND_HEX_FLUID_VISIBILITY_FLAG : 0)
+    (isFluid ? LAND_HEX_FLUID_VISIBILITY_FLAG : 0) +
+    (pieceEdgeMask === undefined
+      ? 0
+      : LAND_HEX_PIECE_SEAMS_FLAG +
+        (pieceEdgeMask & 63) * LAND_HEX_PIECE_EDGE_SHIFT)
   )
 }
 
@@ -592,6 +601,19 @@ export function getLandHexSideVisibilityMask(
   return visibleMask
 }
 
+export function getLandPieceEdgeMask(hex: BoardHex, boardHexes: BoardHexes) {
+  let mask = 0
+  for (const direction of LAND_HEX_SIDE_DIRECTIONS) {
+    const coords = hexUtilsAdd(hex, HEX_DIRECTIONS[direction])
+    const neighbor =
+      boardHexes[genBoardHexID({ ...coords, altitude: hex.altitude })]
+    if (!hex.boardPieceUID || neighbor?.boardPieceUID !== hex.boardPieceUID) {
+      mask |= 1 << direction
+    }
+  }
+  return mask
+}
+
 export function getLandHexFluidCapJoinMask(
   hex: BoardHex,
   boardHexes: BoardHexes,
@@ -738,6 +760,10 @@ export function buildLandHexInstanceData(
             boardHexes,
             renderedLandHexIDs,
           ),
+          pieceEdgeMask:
+            tier !== 'low' && !colors.isFluid
+              ? getLandPieceEdgeMask(hex, boardHexes)
+              : undefined,
           fluidCapJoinMask: getLandHexFluidCapJoinMask(hex, boardHexes),
           capVisible: !colors.isFluid || isFluidCapVisible(hex, boardHexes),
           capColor: colors.cap,

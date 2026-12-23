@@ -1,3 +1,5 @@
+import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
+import { replayWithConflictContacts } from './helpers/replayWithConflictContacts'
 /**
  * EDGE/NODE CELLS (data/hexGrid/pieceCells.ts)
  *
@@ -36,10 +38,7 @@ import { pieceFootprints } from '../data/hexGrid/pieceFootprints'
 import { piecesSoFar } from '../data/pieces'
 import { getPlacementPreviewState } from '../data/placementPreview'
 import { SHIP_NOTCH_OFFSETS } from '../data/tileTemplates'
-import {
-  computeConflictedPieceUIDs,
-  rebuildBoardStateFromPieces,
-} from '../data/rebuildBoardState'
+import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
 import { getSmartPlacementAltitude } from '../data/smartPlacement'
 import {
   type BoardPiece,
@@ -907,4 +906,26 @@ describe('replay', () => {
     expect(replayed.boardHexes).toEqual(board.boardHexes)
     expect(replayed.conflictedPieceUIDs.sort()).toEqual(['land', 'wall'])
   })
+})
+
+it('reports contacts for overlapping wall, Laur, ship, and whole-hex footprints', () => {
+  const cases = [
+    [
+      bp('wall-a', Pieces.fortifiedWall, O),
+      bp('wall-b', Pieces.fortifiedWall, O),
+    ],
+    [
+      bp('addon', Pieces.laurWallLong, O, 1, 0.5),
+      bp('wall', Pieces.fortifiedWall, at(1, 0), 1),
+    ],
+    [
+      bp('ship', Pieces.shipWall, O),
+      bp('short-addon', Pieces.laurWallShort, O),
+    ],
+    [bp('rock', Pieces.rock1, O), bp('grass', Pieces.grass1, O)],
+  ]
+  for (const pieces of cases)
+    expect(replayWithConflictContacts(pieces).conflictedPieceUIDs).toHaveLength(
+      2,
+    )
 })

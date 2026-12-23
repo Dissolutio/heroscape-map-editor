@@ -11,7 +11,6 @@ import {
   MODEL_HIGHLIGHT_COLOR,
   unlitModelMaterial,
 } from './materials'
-import { applyUnlitInstanceHighlight } from './instanceHighlightShader'
 
 afterEach(() => {
   clearGlobalMaterialCache()
@@ -61,15 +60,12 @@ describe('shared model material defaults', () => {
     expect((material as MeshBasicMaterial).color.getHexString()).toBe('ffff00')
   })
 
-  it('outputs instance hover/selection highlights after scene lighting', () => {
-    const shader = { fragmentShader: '#include <opaque_fragment>' }
-
-    applyUnlitInstanceHighlight(shader)
-
-    expect(shader.fragmentShader).toContain('unlitYellowInstance')
-    expect(shader.fragmentShader).toContain('outgoingLight = mix(')
-    expect(shader.fragmentShader.indexOf('outgoingLight = mix(')).toBeLessThan(
-      shader.fragmentShader.indexOf('#include <opaque_fragment>'),
+  it('uses the original terrain color under scene lighting', () => {
+    const color = '#52634a'
+    const material = basicModelMaterial(color, true)
+    expect(material).toBeInstanceOf(MeshStandardMaterial)
+    expect((material as MeshStandardMaterial).color.getHexString()).toBe(
+      '52634a',
     )
   })
 

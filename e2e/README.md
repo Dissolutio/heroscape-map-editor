@@ -435,3 +435,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 The map-settle tracker also feeds the app's startup UI in normal runs. The
 window bridge, hidden status element, deterministic rotation, and other
 browser-only hooks remain gated by `isE2E.ts`.
+
+`readable-map.spec.ts` checks footprint and problem outlines, conflict
+inspection in Free and both Bird's-eye looks, a 360 × 640 touch dismissal,
+map and undo preservation, and relative rock seam brightness.

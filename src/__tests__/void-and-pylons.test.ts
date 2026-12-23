@@ -1,3 +1,4 @@
+import { replayWithConflictContacts as rebuildBoardStateFromPieces } from './helpers/replayWithConflictContacts'
 /**
  * Void and Pylons (community custom, VC): registry, VC gating helpers, pylon
  * ports, the Deflector Shield's support, preview and cells, and the Void
@@ -29,7 +30,6 @@ import {
   portAddons,
   portPillars,
 } from '../data/portPieces'
-import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import {

@@ -1,3 +1,5 @@
+import { InspectionObjectiveMarker } from './models/ObjectiveMarkers3D'
+import { getSurfaceAltitudeByPieceUID } from '../utils/map-utils'
 import { useFrame } from '@react-three/fiber'
 import {
   Suspense,
@@ -45,6 +47,12 @@ import {
   notifyShadowUpdateRequested,
   shouldRefreshShadowAfterMotion,
 } from './shadowInvalidation'
+
+import { useConflictInspection } from './conflictInspection'
+import {
+  ConflictInspectionContext,
+  InspectionPieceVisual,
+} from './ConflictInspectionVisual'
 
 const ignoreRaycast = () => undefined
 const FlatBirdsEyeGeometry = lazyWithRetry(() =>
@@ -99,6 +107,25 @@ export function usePieceMotionUIDs() {
     getMotionSnapshot,
   )
   return useMemo(() => new Set(motions.map(({ uid }) => uid)), [motions])
+}
+
+const motionSurfaces = new WeakMap<BoardHexes, ReadonlyMap<string, number>>()
+
+export function getOutlineMotion(uid: string) {
+  const motion = activeMotions.get(uid)
+  if (!motion) return undefined
+  return {
+    piece: motion.visualFrom,
+    get surfaces() {
+      let surfaces = motionSurfaces.get(motion.sourceBoardHexes)
+      if (!surfaces) {
+        surfaces = getSurfaceAltitudeByPieceUID(motion.sourceBoardHexes)
+        motionSurfaces.set(motion.sourceBoardHexes, surfaces)
+      }
+      return surfaces
+    },
+    matrix: () => getMotionMatrix(motion, performance.now()),
+  }
 }
 
 function prefersReducedMotion() {
@@ -168,7 +195,6 @@ type PieceMotionLayerProps = {
   viewingLevel: number
   genericColors: GenericTerrainColorSettings
   visibilityByUID?: ReadonlyMap<string, BirdsEyeVisibility>
-  unsupportedUIDSet: ReadonlySet<string>
   isShowStartZones: boolean
   isShowGlyphs: boolean
   onPointerUpPaintPiece: (
@@ -179,6 +205,7 @@ type PieceMotionLayerProps = {
 
 export function PieceMotionLayer(props: PieceMotionLayerProps) {
   const refs = useRef(new Map<string, Group>())
+  const inspection = useConflictInspection()
   const previousMotionCount = useRef(0)
   const motions = useSyncExternalStore(
     subscribeToMotions,
@@ -291,9 +318,51 @@ export function PieceMotionLayer(props: PieceMotionLayerProps) {
     [],
   )
 
-  return motions.length ? (
-    <PieceMotionFrame motions={motions} refs={refs} props={props} />
-  ) : null
+  return (
+    <>
+      {motions.length > 0 && (
+        <PieceMotionFrame
+          motions={motions.filter(
+            ({ uid }) =>
+              !inspection?.pieces.some(({ piece }) => piece.uid === uid),
+          )}
+          refs={refs}
+          props={props}
+        />
+      )}
+      {inspection && (
+        <>
+          <ConflictInspectionContext
+            items={inspection.pieces}
+            closing={inspection.closing}
+          />
+          {inspection.pieces.map((item) => (
+            <InspectionPieceVisual
+              key={item.piece.uid}
+              item={item}
+              flat={props.isFlatBirdsEye}
+              closing={inspection.closing}
+            >
+              <Suspense fallback={null}>
+                {item.marker ? (
+                  <InspectionObjectiveMarker marker={item.marker} />
+                ) : (
+                  <MotionPieceVisual
+                    motion={{
+                      uid: item.piece.uid,
+                      visualFrom: item.piece,
+                      sourceBoardHexes: item.boardHexes,
+                    }}
+                    props={{ ...props, viewingLevel: Infinity }}
+                  />
+                )}
+              </Suspense>
+            </InspectionPieceVisual>
+          ))}
+        </>
+      )}
+    </>
+  )
 }
 
 function PieceMotionFrame({
@@ -353,7 +422,7 @@ function MotionPieceVisual({
   motion,
   props,
 }: {
-  motion: ActiveMotion
+  motion: Pick<ActiveMotion, 'uid' | 'visualFrom' | 'sourceBoardHexes'>
   props: PieceMotionLayerProps
 }) {
   const piece = piecesSoFar[motion.visualFrom.inventoryID]
@@ -388,7 +457,7 @@ function LandMotionPiece({
   motion,
   props,
 }: {
-  motion: ActiveMotion
+  motion: Pick<ActiveMotion, 'uid' | 'visualFrom' | 'sourceBoardHexes'>
   props: PieceMotionLayerProps
 }) {
   // Keep the normal land renderer path during motion: instanced caps and
@@ -462,7 +531,7 @@ function FlatMotionPiece({
   props,
   visibility,
 }: {
-  motion: ActiveMotion
+  motion: Pick<ActiveMotion, 'uid' | 'visualFrom' | 'sourceBoardHexes'>
   props: PieceMotionLayerProps
   visibility: Exclude<BirdsEyeVisibility, 'hidden'>
 }) {
@@ -476,8 +545,6 @@ function FlatMotionPiece({
         pieces={[motion.visualFrom]}
         visibility={visibility}
         hiddenPieceUIDs={new Set()}
-        unsupportedUIDSet={props.unsupportedUIDSet}
-        dragUIDSet={new Set()}
         isShowStartZones={props.isShowStartZones}
         isShowGlyphs={props.isShowGlyphs}
         onPointerUpPaintPiece={props.onPointerUpPaintPiece}
@@ -497,7 +564,7 @@ function PresentationPiece({
   motion,
   props,
 }: {
-  motion: ActiveMotion
+  motion: Pick<ActiveMotion, 'uid' | 'visualFrom' | 'sourceBoardHexes'>
   props: PieceMotionLayerProps
 }) {
   // Castle bases, walls, and arches are owned MapHex3D visuals. Keep those
@@ -521,7 +588,6 @@ function PresentationPiece({
         bp={piece}
         forceVisible={props.isBirdsEye}
         presentationOnly
-        isUnsupported={props.unsupportedUIDSet.has(piece.uid)}
         onPointerUpPaintPiece={noop}
       />
       {Object.values(motion.sourceBoardHexes)

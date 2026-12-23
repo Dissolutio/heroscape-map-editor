@@ -47,6 +47,8 @@ import {
 import { GLYPH_SURFACE_MESSAGE, isOverlaySurface } from './overlayCellConflicts'
 import { findIdenticalPiece, IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 
+import { type ReportConflict, hexConflictContact } from './conflictContact'
+
 export function addPiece({
   // state to mutate and return
   boardHexes,
@@ -65,6 +67,7 @@ export function addPiece({
   glyphsFollowLand = true,
   allowUnsupportedGlyph = permissive,
   allowDuplicate = permissive,
+  reportConflict,
 }: {
   piece: Piece
   boardHexes: BoardHexes
@@ -84,6 +87,7 @@ export function addPiece({
   allowUnsupportedGlyph?: boolean
   /** Replays keep existing duplicates so conflict detection can report them. */
   allowDuplicate?: boolean
+  reportConflict?: ReportConflict
 }): AddPieceReturn {
   let addPieceError: AddRemovePieceError
   const uid = incomingUid ?? nanoid(10)
@@ -125,6 +129,11 @@ export function addPiece({
       )
     ) {
       displacedUIDs.add(existing.boardPieceUID)
+      reportConflict?.(
+        uid,
+        existing.boardPieceUID,
+        hexConflictContact(existing, existing.altitude - 1),
+      )
     }
   }
   const clearCap = (hexID: string) => {
@@ -958,6 +967,7 @@ export function addPiece({
         .filter((hex) => hex?.boardPieceUID === uid),
       boardHexes: conflictBoardHexes ?? boardHexes,
       boardPieces: conflictBoardPieces ?? boardPieces,
+      reportConflict,
     }
     // The land attached pieces (ladders, rope ladders, battlements, road
     // walls) block, and ladders that do not plug together. Strict placement
