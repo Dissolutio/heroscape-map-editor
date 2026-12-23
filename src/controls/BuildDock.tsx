@@ -1,3 +1,5 @@
+import type { CameraControls } from '@react-three/drei'
+import type { RefObject } from 'react'
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkers'
 import { Button } from '@/components/ui/button'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
@@ -16,7 +18,9 @@ import type { useApplyHotkeys } from './useApplyHotkeys'
 
 export function BuildDock({
   actions,
+  cameraControlsRef,
 }: {
+  cameraControlsRef: RefObject<CameraControls>
   actions: ReturnType<typeof useApplyHotkeys>
 }) {
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
@@ -191,7 +195,7 @@ export function BuildDock({
               <PieceSizeSelect />
             )}
             <div className="build-picker-rotation">
-              <RotationSelect />
+              <RotationSelect cameraControlsRef={cameraControlsRef} />
             </div>
           </>
         ) : null}

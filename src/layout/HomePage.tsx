@@ -274,7 +274,12 @@ export default function HomePage({
                 </div>
               )}
             </div>
-            {!isPdfOpen && <BuildDock actions={buildActions} />}
+            {!isPdfOpen && (
+              <BuildDock
+                actions={buildActions}
+                cameraControlsRef={cameraControlsRef}
+              />
+            )}
           </div>
           {settingsOpen && <SettingsPanel onClose={closeSettings} />}
         </div>
