@@ -6,6 +6,7 @@ import {
   setPen,
   test,
   waitForAppReady,
+  waitForStillMap,
 } from './fixtures'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 import { openSettingsTab } from './settings'
@@ -135,6 +136,7 @@ for (const mapType of viewedLevelMaps) {
         expect(selectedAfterHiddenTaps).not.toContain(higher)
 
         await setPen(page, 's', 1)
+        await waitForStillMap(page)
         const countBefore = await page.evaluate(
           () => window.__TEST__?.snapshot().pieceCount,
         )
