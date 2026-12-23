@@ -952,7 +952,7 @@ canvas {
 }
 .dock-actions {
   position: absolute;
-  bottom: 100%;
+  bottom: calc(100% + 44px);
   left: 8px;
   background: var(--card);
   border-radius: var(--radius);
@@ -1024,26 +1024,77 @@ canvas {
   background: var(--card);
 }
 .active-stock {
-  position: fixed;
-  top: 64px;
-  left: 50%;
-  transform: translateX(-50%);
-  border-radius: var(--radius);
+  position: relative;
+  z-index: 1;
+  width: max-content;
+  margin: -32px auto 0;
+  border-radius: 64px 64px 0 0;
   background: var(--card);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
 }
+.active-stock-help {
+  position: relative;
+  display: block;
+  width: 128px;
+}
+.active-stock-help > button {
+  position: absolute;
+  top: 0;
+  right: -44px;
+}
 .active-stock .stock {
   touch-action: none;
-  height: 64px;
-  width: 110px;
+  height: 96px;
+  width: 128px;
 }
-.active-stock svg {
-  animation: stock-turn 18s linear infinite;
+.active-stock .stock > span {
+  display: block;
+  overflow: visible;
 }
-.active-stock[data-paint="true"],
+.active-stock-stop {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+}
+.active-stock .stock > svg {
+  width: 52px;
+  height: 48px;
+  animation: stock-turn 24s linear infinite;
+}
+.active-stock[data-turning="true"] .stock > svg {
+  animation-play-state: paused;
+}
+.active-stock[data-paint="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  outline: 2px solid var(--primary);
+}
+.active-stock[data-paint="true"] .stock {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
 .stock[aria-pressed="true"] {
   outline: 2px solid var(--primary);
   background: var(--accent);
+}
+.dock-hint {
+  position: relative;
+  z-index: 1;
+  min-height: 18px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+}
+.dock-turn-overlay {
+  z-index: 10;
+  text-align: center;
+}
+.dock-turn-overlay small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
 }
 .return-piece {
   position: fixed;
@@ -1091,7 +1142,7 @@ canvas {
     width: 72px;
   }
   .active-stock .stock {
-    width: 104px;
+    width: 128px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
