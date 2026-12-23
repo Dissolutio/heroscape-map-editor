@@ -295,15 +295,18 @@ test('suggests unit names lazily and keeps them in saved map files', async ({
   await page.setViewportSize({ width: 600, height: 800 })
   // At phone width the log is an indicator that expands on tap.
   const logIndicator = page.getByRole('button', {
-    name: 'Action log',
+    name: 'Show action log',
     exact: true,
   })
   await expect(page.getByRole('log')).toHaveCount(0)
   await expect(logIndicator).toHaveCount(0)
   await page.evaluate(() => window.__TEST__?.deselectObjectiveMarker())
+  await expect(logIndicator).toBeVisible()
   await logIndicator.click()
   await expect(page.getByRole('log')).toBeVisible()
-  await logIndicator.click()
+  await page
+    .getByRole('button', { name: 'Close action log', exact: true })
+    .click()
 
   await page.setViewportSize({ width: 1280, height: 900 })
   await openDrawer(page)

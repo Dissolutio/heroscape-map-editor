@@ -192,9 +192,10 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
               const store = useBoundStore.getState()
               store.togglePenMode(SELECT_PEN_MODE, { preserveSelection: true })
               store.setIsPhoneMultiSelect(event.target.checked)
+              if (!event.target.checked) onDone()
             }}
           />
-          Multi-select
+          Multi-select{multi ? ` (${selectedPieceIDs.length})` : ''}
         </label>
         <Button
           className="build-toolbox-done"

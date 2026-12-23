@@ -1,10 +1,11 @@
-import { expect, test } from './fixtures'
+import { expect, test, waitForStillMap } from './fixtures'
 import { openSettingsTab } from './settings'
 
 for (const width of [390, 1280]) {
   test(`settings preview beside the map at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 820 })
     const panel = await openSettingsTab(page, 'General')
+    await waitForStillMap(page)
     const canvas = page.locator('canvas[data-engine]').first()
     const mapBounds = await canvas.boundingBox()
     const settingsBounds = await panel.boundingBox()

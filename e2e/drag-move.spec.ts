@@ -845,6 +845,7 @@ test('action-log selection links recall moved pieces and undo restores selection
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([other])
+  await page.getByRole('button', { name: 'Show action log' }).click()
   const actionLink = page
     .getByTitle('Moved 3 pieces', { exact: true })
     .getByRole('button', { name: 'Recall selection: 3 pieces' })

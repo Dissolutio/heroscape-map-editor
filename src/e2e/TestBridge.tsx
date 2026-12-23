@@ -712,8 +712,11 @@ function TestBridgeInner() {
           birdsEyeLook: s.birdsEyeLook,
           activePieceID: getPieceIDForPenMode(s.lastPenMode, s.lastPenSize),
           activeMode: s.lastPenMode,
+          activeSize: s.lastPenSize,
           penMode: s.penMode,
           penPieceID: getPieceIDForPenMode(s.penMode, s.pieceSize),
+          penModeRotation: s.penModeRotation,
+          pieceSize: s.pieceSize,
           selectedPieceIDs: [...s.selectedPieceIDs],
           rotationPivot: isRotationPivotEnabled(s)
             ? (resolveRotationPivot(

@@ -371,12 +371,124 @@
     display: flex;
   }
 
-  .action-log--expanded .action-log__toggle > span {
+  .action-log__toggle > .action-log__dot {
     position: static;
-    width: auto;
-    height: auto;
+    width: 8px;
+    height: 8px;
     overflow: visible;
     clip: auto;
+    white-space: normal;
     clip-path: none;
+  }
+}
+
+.action-log__list,
+.action-log__saved {
+  display: none;
+}
+
+.action-log__toggle {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  opacity: 1;
+}
+
+.action-log__dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--action-log-dot-color, rgb(255 255 255 / 38%));
+  opacity: 0.38;
+}
+
+.action-log__dot--place,
+.action-log__dot--convert,
+.action-log__dot--adapt {
+  --action-log-dot-color: var(--action-log-place-color);
+}
+
+.action-log__dot--move,
+.action-log__dot--rotate {
+  --action-log-dot-color: var(--action-log-move-color);
+}
+
+.action-log__dot--delete,
+.action-log__dot--deselect {
+  --action-log-dot-color: var(--action-log-delete-color);
+}
+
+.action-log__dot--marker {
+  --action-log-dot-color: var(--action-log-marker-color);
+}
+
+.action-log__dot--undo,
+.action-log__dot--redo {
+  --action-log-dot-color: var(--action-log-history-color);
+}
+
+.action-log__dot--warning {
+  --action-log-dot-color: var(--action-log-warning-color);
+}
+
+.action-log__dot--pulse {
+  animation: action-log-dot-pulse 700ms ease-out 1;
+}
+
+.action-log--expanded {
+  pointer-events: auto;
+}
+
+.action-log--expanded .action-log__list {
+  display: block;
+}
+
+.action-log--expanded .action-log__saved {
+  display: flex;
+}
+
+.action-log--expanded .action-log__toggle {
+  margin-left: auto;
+  background: transparent;
+}
+
+@keyframes action-log-dot-pulse {
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 0 5px
+      color-mix(in srgb, var(--action-log-dot-color) 45%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-log__dot--pulse {
+    animation: none;
+  }
+}
+
+@media (pointer: coarse), (hover: none), (max-width: 600px),
+  (min-width: 601px) and (max-height: 500px) {
+  .action-log {
+    top: 8px;
+    bottom: auto;
+    right: 64px;
+    left: auto;
+    width: 44px;
+    max-width: calc(100% - 68px);
+  }
+
+  .action-log--expanded {
+    width: min(360px, calc(100% - 68px));
+    background: var(--card);
+    color: var(--card-foreground);
+    text-shadow: none;
   }
 }

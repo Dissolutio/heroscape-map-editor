@@ -38,26 +38,56 @@ test('phone action log collapses, pulses on actions, and toggles by tap', async 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.evaluate(() => window.__TEST__?.seedActionLog(1))
 
-  const indicator = page.getByRole('button', { name: 'Action log' })
+  const indicator = page.locator('.action-log__toggle')
   await expect(indicator).toHaveAttribute('aria-expanded', 'false')
-  await expect(indicator).toHaveClass(/action-log__toggle--pulse/)
+  await expect(indicator).toHaveAccessibleName('Show action log')
+  await expect(page.locator('.action-log__dot')).toHaveCSS('width', '8px')
+  await expect(page.locator('.action-log__dot')).toHaveCSS(
+    'background-color',
+    'rgb(184, 245, 165)',
+  )
+  await expect(page.locator('.action-log__dot')).toHaveClass(
+    /action-log__dot--pulse/,
+  )
+  await expect(page.locator('.action-log__dot')).toHaveCSS(
+    'animation-iteration-count',
+    '1',
+  )
   await expect(page.getByRole('log')).toBeHidden()
+  await indicator.hover()
+  await expect(indicator).toHaveAttribute('aria-expanded', 'false')
   await indicator.click()
   await expect(indicator).toHaveAttribute('aria-expanded', 'true')
+  await expect(indicator).toHaveAccessibleName('Close action log')
   await expect(page.getByRole('log')).toBeVisible()
-  await indicator.click()
+  await page.keyboard.press('Escape')
   await expect(indicator).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByRole('log')).toBeHidden()
+  await indicator.click()
+  await page.mouse.click(1, 1)
+  await expect(indicator).toHaveAttribute('aria-expanded', 'false')
 
   await page.setViewportSize({ width: 844, height: 390 })
   await page.evaluate(() => window.__TEST__?.seedActionLog(1))
   await expect(indicator).toHaveAttribute('aria-expanded', 'false')
-  await expect(indicator).toHaveClass(/action-log__toggle--pulse/)
+  await expect(page.locator('.action-log__dot')).toHaveClass(
+    /action-log__dot--pulse/,
+  )
   await expect(page.getByRole('log')).toBeHidden()
   await indicator.click()
   await expect(indicator).toHaveAttribute('aria-expanded', 'true')
   await expect(page.getByRole('log')).toBeVisible()
   await indicator.click()
+  await expect(indicator).toHaveAttribute('aria-expanded', 'false')
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.evaluate(() => window.__TEST__?.seedActionLog(1))
+  await expect(indicator).toHaveAccessibleName('Show action log')
+  await indicator.hover()
+  await expect(indicator).toHaveAttribute('aria-expanded', 'false')
+  await indicator.click()
+  await expect(indicator).toHaveAttribute('aria-expanded', 'true')
+  await page.keyboard.press('Escape')
   await expect(indicator).toHaveAttribute('aria-expanded', 'false')
 })
 
@@ -77,9 +107,10 @@ test('logs placement, drag, and undo without blocking the editor', async ({
       page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
     )
     .toEqual([])
+  await expect(page.locator('.action-log')).toHaveCSS('pointer-events', 'none')
+  await page.getByRole('button', { name: 'Show action log' }).click()
   const log = page.getByRole('log')
   await expect(log).toContainText('Placed 1-hex Grass')
-  await expect(page.locator('.action-log')).toHaveCSS('pointer-events', 'none')
 
   await setPen(page, 'select', 0)
   await clickPiece(page, uid)
@@ -91,14 +122,14 @@ test('logs placement, drag, and undo without blocking the editor', async ({
     .poll(async () => (await snapshot(page))?.drag?.state)
     .toBe('dragging')
   await page.mouse.up()
+  await page.getByRole('button', { name: 'Show action log' }).click()
   await expect(log).toContainText('Moved 1-hex Grass')
 
   await page.getByRole('button', { name: /^Undo \(/ }).click()
+  await page.getByRole('button', { name: 'Show action log' }).click()
   await expect(log).toContainText('Undid: Moved 1-hex Grass')
 
-  const expand = page.getByRole('button', { name: 'Expand action log' })
-  await expand.hover()
-  const collapse = page.getByRole('button', { name: 'Collapse action log' })
+  const collapse = page.getByRole('button', { name: 'Close action log' })
   await expect(collapse).toHaveAttribute('aria-expanded', 'true')
   await expect(page.locator('.action-log')).toHaveCSS('pointer-events', 'auto')
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -116,10 +147,14 @@ test('logs placement, drag, and undo without blocking the editor', async ({
     name: 'Show action log',
   })
   await expect(actionLogSwitch).toBeChecked()
+  await expect(page.locator('.action-log')).toBeVisible()
   await actionLogSwitch.uncheck()
-  await expect(page.getByRole('log')).toHaveCount(0)
+  await expect(page.locator('.action-log')).toHaveCount(0)
   await actionLogSwitch.check()
-  await expect(page.getByRole('log')).toBeVisible()
+  await expect(page.locator('.action-log')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Show action log' }),
+  ).toBeVisible()
 
   const selectedBeforeOrbit = (await snapshot(page))?.selectedPieceIDs
   const beforeOrbit = await page.evaluate(() => window.__TEST__?.cameraPose())
@@ -153,15 +188,7 @@ test('logs placement, drag, and undo without blocking the editor', async ({
     .toEqual([uid])
 
   await page.evaluate(() => window.__TEST__?.seedActionLog(12))
-  await expect(log.locator('.action-log__row')).toHaveCount(5)
-
-  const expandAgain = page.getByRole('button', {
-    name: 'Expand action log',
-  })
-  await expandAgain.hover()
-  await expect(
-    page.getByRole('button', { name: 'Collapse action log' }),
-  ).toHaveAttribute('aria-expanded', 'true')
+  await page.getByRole('button', { name: 'Show action log' }).click()
   const list = page.locator('.action-log__list')
   await expect(list.locator('.action-log__row')).toHaveCount(12)
   const listBounds = await list.boundingBox()
@@ -197,7 +224,7 @@ test('logs placement, drag, and undo without blocking the editor', async ({
     animations: 'disabled',
   })
 
-  await page.getByRole('button', { name: 'Collapse action log' }).click()
+  await page.getByRole('button', { name: 'Close action log' }).click()
   await expect(page.locator('.action-log')).toHaveCSS('pointer-events', 'none')
   await saveEvidence(page, 'action-log-light-collapsed', {
     animations: 'disabled',
@@ -209,7 +236,9 @@ test('logs placement, drag, and undo without blocking the editor', async ({
   })
 })
 
-test('keeps expanded history after the collapsed timeout', async ({ page }) => {
+test('keeps the action log hidden until opened and preserves history while open', async ({
+  page,
+}) => {
   const startTime = new Date()
   await page.clock.install({ time: startTime })
   await page.clock.pauseAt(new Date(startTime.getTime() + 1_000))
@@ -217,44 +246,46 @@ test('keeps expanded history after the collapsed timeout', async ({ page }) => {
 
   const log = page.getByRole('log')
   const row = log.locator('.action-log__row')
-  await expect(row).toHaveCount(1)
+  await expect(row).toHaveCount(0)
 
   await page.clock.runFor(5_000)
+  await page.getByRole('button', { name: 'Show action log' }).click()
   await expect(row).toHaveCount(1)
-
-  await page.getByRole('button', { name: 'Expand action log' }).hover()
   await page.clock.runFor(4_000)
   await expect(row).toHaveCount(1)
 
-  await page.getByRole('button', { name: 'Collapse action log' }).click()
+  await page.getByRole('button', { name: 'Close action log' }).click()
   await expect(row).toHaveCount(0)
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.evaluate(() => window.__TEST__?.seedActionLog(1))
   const reducedMotionRow = log.locator('.action-log__row')
-  await page.clock.runFor(8_000)
-  await expect(reducedMotionRow).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show action log' }).click()
+  await expect(reducedMotionRow).toHaveCount(2)
+  await expect(page.locator('.action-log__dot')).toHaveCSS(
+    'animation-name',
+    'none',
+  )
 })
 
-test('disables selection recall links while their action row fades', async ({
+test('action log selection recall works when the log is opened', async ({
   page,
 }) => {
-  await page.clock.install()
   await waitForAppReady(page)
   await setPen(page, 'g', 1)
   await clickHex(page, { q: 3, r: 2, altitude: 0 })
 
+  await page.getByRole('button', { name: 'Show action log' }).click()
   const recall = page.getByRole('button', {
     name: 'Recall selection: 1-hex Grass',
   })
   await expect(recall).toBeEnabled()
-
-  await page.clock.runFor(8_000)
-  const row = page.locator('.action-log__row').last()
-  await expect(row).toHaveClass(/action-log__row--idle/)
-  await expect(recall).toBeDisabled()
-  await recall.focus()
-  await expect(recall).not.toBeFocused()
+  await recall.click()
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
+    )
+    .toHaveLength(1)
 })
 
 test('placement hotkeys rotate the preview and the action log restores selection', async ({
@@ -309,6 +340,7 @@ test('placement hotkeys rotate the preview and the action log restores selection
   const recall = page.getByRole('button', {
     name: 'Recall selection: 1 piece',
   })
+  await page.getByRole('button', { name: 'Show action log' }).click()
   await expect(recall).toBeEnabled()
   await page.mouse.move(0, 0)
   await recall.click()

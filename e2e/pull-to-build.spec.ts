@@ -103,7 +103,9 @@ for (const touch of [false, true]) {
       if (touch) await page.locator('[data-family="Land"]').tap()
       const tile = page.locator('[data-stock="g2"]')
       await expect(tile).toBeVisible()
-      await saveEvidence(page, touch ? 'dock-phone' : 'dock-desktop')
+      await saveEvidence(page, touch ? 'dock-phone' : 'dock-desktop', {
+        animations: 'disabled',
+      })
       const bounds = await tile.boundingBox()
       const box = await page.locator('canvas[data-engine]').boundingBox()
       const point = await page.evaluate(() =>
