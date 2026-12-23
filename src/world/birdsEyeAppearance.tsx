@@ -4,6 +4,7 @@ import {
   Color,
   Group,
   Material,
+  Line,
   Mesh,
   type Object3D,
   type Object3DEventMap,
@@ -148,6 +149,7 @@ export function createBirdsEyeAppearance(
   root: Group,
   opacity: number,
   hitTestOnly = false,
+  fadeLines = false,
 ) {
   const meshes = new Map<MaterialObject, MaterialState>()
   const objects = new Set<Object3D>()
@@ -180,7 +182,12 @@ export function createBirdsEyeAppearance(
     objects.add(object)
     object.addEventListener('childadded', onChildAdded)
     object.addEventListener('childremoved', onChildRemoved)
-    if (hasMaterial(object) && (hitTestOnly || object instanceof Mesh)) {
+    if (
+      hasMaterial(object) &&
+      (hitTestOnly ||
+        object instanceof Mesh ||
+        (fadeLines && object instanceof Line))
+    ) {
       const source = object.material
       meshes.set(object, makeState(object, source, opacity, hitTestOnly))
     }
@@ -240,7 +247,13 @@ export function BirdsEyeAppearance({
         : 1)
   useLayoutEffect(() => {
     if (!group.current || visibility === 'current' || !enabled) return
-    const manager = createBirdsEyeAppearance(group.current, resolvedOpacity)
+    const manager = createBirdsEyeAppearance(
+      group.current,
+      resolvedOpacity,
+      false,
+      // Full-strength outlines would make far ghosts as busy as near ones.
+      visibility === 'ghost',
+    )
     appearance.current = manager
     return () => {
       appearance.current = undefined

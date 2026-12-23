@@ -353,9 +353,15 @@ function TestBridgeInner() {
             pieceUIDs: [],
             materialOpacities: [],
             instanceCount: 0,
+            objectiveMarkerUIDs: [],
             pieceOpacities: {},
           }
           object.traverse((child) => {
+            if (typeof child.userData.objectiveMarkerFaceUID === 'string') {
+              layer.objectiveMarkerUIDs.push(
+                child.userData.objectiveMarkerFaceUID,
+              )
+            }
             if (typeof child.userData.boardPieceUID === 'string') {
               const uid = child.userData.boardPieceUID
               layer.pieceUIDs.push(uid)

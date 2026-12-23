@@ -5,6 +5,7 @@ import { Path, Shape } from 'three'
 import { shouldRenderObjectiveMarker } from '../../data/objectiveMarkerVisibility'
 import {
   classifyBirdsEyeLevel,
+  getBirdsEyeGhostDistanceBucket,
   type BirdsEyeVisibility,
 } from '../../data/birdsEyeVisibility'
 import type { ObjectiveMarker } from '../../data/objectiveMarkers'
@@ -85,8 +86,11 @@ function makeSelectionRingShape(markerSize: ObjectiveMarker['size']) {
 
 export default function ObjectiveMarkers3D({
   birdsEyeVisibility,
+  ghostDistance,
 }: {
   birdsEyeVisibility?: Exclude<BirdsEyeVisibility, 'hidden'>
+  /** Only the ghosts in this fade group, so each marker is drawn once. */
+  ghostDistance?: number
 }) {
   const markers = useBoundStore((state) => state.hexMap.objectiveMarkers)
   const boardHexes = useBoundStore((state) => state.boardHexes)
@@ -114,6 +118,14 @@ export default function ObjectiveMarkers3D({
                   true,
                 ) !== birdsEyeVisibility
               : !isObjectiveMarkerVisibleAtLevel(marker, viewingLevel)
+          ) {
+            return null
+          }
+          if (
+            ghostDistance !== undefined &&
+            getBirdsEyeGhostDistanceBucket(
+              marker.anchor.altitude - viewingLevel,
+            ) !== ghostDistance
           ) {
             return null
           }

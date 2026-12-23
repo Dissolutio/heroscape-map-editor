@@ -197,6 +197,8 @@ export type E2ETestBridge = {
       materialOpacities: number[]
       instanceCount: number
       pieceOpacities: Record<string, number>
+      /** One entry per drawn marker, so a marker drawn twice shows up. */
+      objectiveMarkerUIDs: string[]
     } | null
   >
   /** Whether the requested tier's texture load and renderer switch are done. */
