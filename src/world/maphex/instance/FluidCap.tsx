@@ -179,6 +179,7 @@ function FluidCap({
   return (
     <Instance
       ref={ref}
+      userData={{ pieceMotionInstanceUID: boardHex.boardPieceUID }}
       onPointerUp={handlePointerUp}
       onPointerEnter={handlePointerEnter}
       onPointerOut={handlePointerOut}

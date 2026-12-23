@@ -3,8 +3,6 @@ import { getBoardHex3DCoords } from '../utils/map-utils'
 
 /** Presentation-only rotation/move transition duration. */
 export const PIECE_MOTION_DURATION_MS = 150
-/** Larger selections snap rather than mounting a second scene-wide piece set. */
-export const PIECE_MOTION_MAX_PIECES = 64
 
 export type PieceMotion = {
   uid: string
@@ -136,8 +134,6 @@ export function createPieceMotions(
       rotationTarget: oldPiece.rotation + rotationDelta,
     })
   }
-  if (motions.length > PIECE_MOTION_MAX_PIECES) return []
-
   // If all moved origins describe the same rigid turn, use their shared pivot
   // for an arc instead of interpolating each member along a chord.
   const rotating = motions.filter(

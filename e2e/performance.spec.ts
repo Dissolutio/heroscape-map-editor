@@ -216,6 +216,176 @@ test('measures a compact 5,000-piece map with the infinite-grid preview', async 
   )
 })
 
+test('animates 500 selected pieces on a 5,000-piece Low-tier map', async ({
+  page,
+}) => {
+  test.setTimeout(300_000)
+  const width = 80
+  const pieceCount = 5_000
+  const boardPieces = Array.from({ length: pieceCount }, (_, index) => {
+    const r = Math.floor(index / width)
+    const q = (index % width) - Math.floor(r / 2)
+    return {
+      uid: `motion-benchmark-${index}`,
+      inventoryID: 'g1',
+      altitude: 0,
+      rotation: 0,
+      pieceCoords: { q, r, s: -q - r },
+    }
+  })
+  const benchmarkMap = {
+    hexMap: {
+      id: 'five-thousand-piece-motion-benchmark',
+      name: '5,000 Piece Motion Benchmark',
+      author: 'e2e',
+      version: 1,
+      shape: 'rectangle',
+      width,
+      length: width,
+    },
+    boardPieces,
+  }
+  await page.route('**/json-maps/All_Tiles_SVG_Test.json', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(benchmarkMap),
+    }),
+  )
+
+  await page.goto('/hs?e2e=1&perf=1&perfSeconds=1')
+  await waitForAppReady(page)
+  await page.getByRole('button', { name: /run .* benchmark/i }).click()
+  await page.waitForFunction(
+    () => window.__TEST__?.snapshot().pieceCount === 5_000,
+    null,
+    { timeout: 180_000 },
+  )
+  const selectedPieces = await page.evaluate(() =>
+    window.__TEST__?.listPieces().filter((piece) => {
+      const column = piece.pieceCoords.q + Math.floor(piece.pieceCoords.r / 2)
+      return (
+        piece.pieceCoords.r >= 25 &&
+        piece.pieceCoords.r < 45 &&
+        column >= 20 &&
+        column < 45
+      )
+    }),
+  )
+  if (selectedPieces?.length !== 500) {
+    throw new Error(
+      `Expected 500 benchmark pieces, got ${selectedPieces?.length}`,
+    )
+  }
+
+  const cornerPieces = selectedPieces.filter(
+    ({ pieceCoords }) =>
+      (pieceCoords.r === 25 || pieceCoords.r === 44) &&
+      (pieceCoords.q + Math.floor(pieceCoords.r / 2) === 20 ||
+        pieceCoords.q + Math.floor(pieceCoords.r / 2) === 44),
+  )
+  const cornerPoints = await Promise.all(
+    cornerPieces.map(({ uid }) =>
+      page.evaluate((id) => window.__TEST__?.screenPosOfPiece(id) ?? null, uid),
+    ),
+  )
+  if (cornerPoints.some((point) => !point) || cornerPoints.length !== 4) {
+    throw new Error('Could not locate the benchmark selection bounds')
+  }
+  const canvas = await page.locator('canvas').first().boundingBox()
+  if (!canvas) throw new Error('The 3D canvas is not visible')
+  const points = cornerPoints.filter(
+    (point): point is { x: number; y: number } => point !== null,
+  )
+  const left = Math.min(...points.map(({ x }) => x))
+  const right = Math.max(...points.map(({ x }) => x))
+  const top = Math.min(...points.map(({ y }) => y))
+  const bottom = Math.max(...points.map(({ y }) => y))
+  await page.keyboard.down('Shift')
+  await page.mouse.move(canvas.x + left - 3, canvas.y + top - 3)
+  await page.mouse.down()
+  await page.mouse.move(canvas.x + right + 3, canvas.y + bottom + 3, {
+    steps: 12,
+  })
+  await page.mouse.up()
+  await page.keyboard.up('Shift')
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs.length),
+    )
+    .toBe(500)
+
+  const firstUID = selectedPieces[0].uid
+  const turnPoint = await page.evaluate(
+    (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+    firstUID,
+  )
+  const canvasBounds = await page.locator('canvas').first().boundingBox()
+  if (!canvasBounds || !turnPoint) {
+    throw new Error('Could not locate the selected benchmark piece')
+  }
+  await page.mouse.move(
+    canvasBounds.x + turnPoint.x,
+    canvasBounds.y + turnPoint.y,
+  )
+  await page.evaluate(() => {
+    const target = window as Window & { __motionFrameTimes?: number[] }
+    const frameTimes: number[] = []
+    let previous = 0
+    const startedAt = performance.now()
+    const sample = (time: number) => {
+      if (previous > 0) frameTimes.push(time - previous)
+      previous = time
+      if (time - startedAt < 300) requestAnimationFrame(sample)
+      else target.__motionFrameTimes = frameTimes
+    }
+    requestAnimationFrame(sample)
+  })
+  const callsBefore = await page.evaluate(() => window.__TEST__?.stats().calls)
+  await page.mouse.wheel(0, 100)
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        (uid) =>
+          window.__TEST__?.listPieces().find((piece) => piece.uid === uid)
+            ?.rotation,
+        firstUID,
+      ),
+    )
+    .toBe(1)
+  await page.waitForFunction(
+    () =>
+      new Set(
+        window.__TEST__
+          ?.rotationPresentations()
+          .flatMap(({ uid }) => (uid ? [uid] : [])),
+      ).size === 500,
+    null,
+    { timeout: 5_000 },
+  )
+  const callsDuring = await page.evaluate(() => window.__TEST__?.stats().calls)
+  await page.waitForTimeout(350)
+  const frameTimes = await page.evaluate(
+    () =>
+      (window as Window & { __motionFrameTimes?: number[] })
+        .__motionFrameTimes ?? [],
+  )
+  const sortedFrameTimes = [...frameTimes].sort((a, b) => a - b)
+  const p95FrameMs =
+    sortedFrameTimes[Math.floor(sortedFrameTimes.length * 0.95)] ?? 0
+  const maxFrameMs = Math.max(0, ...frameTimes)
+  console.log(
+    `5,000-piece Low-tier selection motion: ${JSON.stringify({
+      selected: selectedPieces.length,
+      sampledFrames: frameTimes.length,
+      p95FrameMs,
+      maxFrameMs,
+      callsBefore,
+      callsDuring,
+    })}`,
+  )
+})
+
 test('isolates pointer costs when the R3F event manager is disabled', async ({
   page,
 }) => {

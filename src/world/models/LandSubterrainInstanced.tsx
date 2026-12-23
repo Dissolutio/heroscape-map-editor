@@ -320,6 +320,7 @@ function SubterrainInstance({
   return (
     <Instance
       ref={ref}
+      userData={{ pieceMotionInstanceUID: item.uid }}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerOut}
       onPointerUp={handlePointerUp}
