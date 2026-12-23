@@ -3,7 +3,7 @@ import { Suspense } from 'react'
 import { Vector3 } from 'three'
 import useBoundStore from '../../store/store'
 import { type BoardHex, HexTerrain, Pieces } from '../../types'
-import { isFluidTerrainHex } from '../../utils/board-utils'
+import { isFluidTerrainHex, isSolidTerrainHex } from '../../utils/board-utils'
 import {
   HEXGRID_HEXCAP_FLUID_HEIGHT,
   HEXGRID_HEXCAP_FLUID_SCALE,
@@ -15,6 +15,7 @@ import { reportObjectiveMarkerDragTarget } from '../drag/objectiveMarkerDragCont
 import { CastleArch } from '../models/CastleArch'
 import CastleBase from '../models/CastleBases'
 import { CastleWall } from '../models/CastleWalls'
+import { getLandPieceEdgeMask } from '../models/landHexInstances'
 import ModelLoader from '../models/ModelLoader'
 import ObstacleBase from '../models/ObstacleBase'
 import HeightRing, { TopOutlineInterlockHex } from './HeightRing'
@@ -121,6 +122,14 @@ export const MapHex3D = ({
             )
           }
           boardHex={boardHex}
+          pieceEdgeMask={
+            isSolidTerrainHex(boardHex.terrain)
+              ? getLandPieceEdgeMask(
+                  boardHex,
+                  useBoundStore.getState().boardHexes,
+                )
+              : undefined
+          }
         />
       )}
 

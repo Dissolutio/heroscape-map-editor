@@ -37,6 +37,8 @@ import {
   LAND_SELECTION_EDGE_BAND_RATIO,
   LAND_HEX_FLUID_MATERIAL_CLASSES,
   LAND_HEX_FLUID_VISIBILITY_FLAG,
+  LAND_HEX_PIECE_EDGE_SHIFT,
+  LAND_PIECE_SEAM_WIDTH,
   type LandHexFluidMaterialClass,
   type LandHexHoverTarget,
   type LandHexInstanceDatum,
@@ -420,12 +422,16 @@ function makeLandMaterial(
         );
         float landCapMinEdgeDistance =
          ${glslFloat((Math.sqrt(3) * HEXGRID_HEX_RADIUS) / 2)};
+        float landPieceEdgeDistance = landCapMinEdgeDistance;
         for (int edge = 0; edge < 6; edge++) {
          float edgeAngle = float(edge) * 1.0471975512;
          float edgeDistance =
            ${glslFloat((Math.sqrt(3) * HEXGRID_HEX_RADIUS) / 2)} -
            dot(vLandCapLocalPosition, vec2(cos(edgeAngle), sin(edgeAngle)));
          landCapMinEdgeDistance = min(landCapMinEdgeDistance, edgeDistance);
+         if (mod(floor(vLandPieceEdgeMask / exp2(float(edge))), 2.0) > 0.5) {
+           landPieceEdgeDistance = min(landPieceEdgeDistance, edgeDistance);
+         }
         }
         float landCapEdgeBlend = smoothstep(
          ${glslFloat(((FLUID_CAP_BORDER_INSET - FLUID_CAP_BORDER_BLEND_WIDTH) * HEXGRID_HEX_RADIUS * Math.sqrt(3)) / 2)},
@@ -491,6 +497,8 @@ function makeLandMaterial(
         varying float vLandSurfaceKind;
         varying float vLandIsFluid;
         varying float vLandFluidJoinMask;
+        varying float vLandPieceEdgeMask;
+        varying float vLandSideNeighborEdges;
         varying vec2 vLandCapLocalPosition;
         varying vec2 vLandWorldFillUv;
         varying vec3 vLandTangent;
@@ -518,6 +526,15 @@ function makeLandMaterial(
           if (sideVisible < 0.5) transformed = vec3(0.0);
         } else if (landCapVisible < 0.5) {
           transformed = vec3(0.0);
+        }
+        vLandPieceEdgeMask = floor(landVisibility / ${glslFloat(LAND_HEX_PIECE_EDGE_SHIFT)});
+        vLandSideNeighborEdges = 0.0;
+        if (landDirection >= 0.0 && vLandPieceEdgeMask > 0.0) {
+          float before = mod(landDirection + 5.0, 6.0);
+          float after = mod(landDirection + 1.0, 6.0);
+          vLandSideNeighborEdges =
+            mod(floor(vLandPieceEdgeMask / exp2(before)), 2.0) +
+            2.0 * mod(floor(vLandPieceEdgeMask / exp2(after)), 2.0);
         }
         vLandSurfaceColor =
           landSurfaceKind > 0.5 ? landCapColor : landSideColor;
@@ -601,6 +618,8 @@ function makeLandMaterial(
         varying float vLandSurfaceKind;
         varying float vLandIsFluid;
         varying float vLandFluidJoinMask;
+        varying float vLandPieceEdgeMask;
+        varying float vLandSideNeighborEdges;
         varying vec2 vLandCapLocalPosition;
         varying vec2 vLandWorldFillUv;
         varying vec3 vLandTangent;
@@ -627,6 +646,21 @@ function makeLandMaterial(
         ${sideNormalSample}
         ${capOrmSample}
         ${sideOrmSample}
+        if (vLandPieceEdgeMask > 0.0) {
+          float seamDistance = landPieceEdgeDistance;
+          if (vLandSurfaceKind < 0.5) {
+            seamDistance = min(
+              mod(vLandSideNeighborEdges, 2.0) > 0.5 ? 1.0 - vLandTextureUv.x : 1.0,
+              vLandSideNeighborEdges > 1.5 ? vLandTextureUv.x : 1.0
+            ) * ${glslFloat(HEXGRID_HEX_RADIUS)};
+          }
+          float width = ${glslFloat(LAND_PIECE_SEAM_WIDTH)};
+          float aa = max(fwidth(seamDistance), width * 0.08);
+          float seam = 1.0 - smoothstep(max(0.0, width - aa), width + aa, seamDistance);
+          float bevel = 1.0 - smoothstep(width, width * 1.8 + aa, seamDistance);
+          landTextureColor = mix(landTextureColor * (1.0 + 0.13 * bevel),
+            landTextureColor * 0.24, seam);
+        }
         float landHoverHighlight = mod(vLandHighlight, 2.0);
         float landSelectedHighlight = step(1.5, vLandHighlight);
         float landSelectionTint = uLandSelectionTint;
@@ -775,6 +809,7 @@ function updateInstanceMesh(
         item.capVisible,
         item.fluidCapJoinMask,
         item.isFluid,
+        item.pieceEdgeMask,
       ),
     )
     highlightAttribute.setX(
