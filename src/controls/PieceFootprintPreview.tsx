@@ -45,8 +45,16 @@ export function FootprintPolygons({
   ))
 }
 
-export function footprintPreviewSize(count: number) {
-  return Math.min(35, 17 + 3.5 * Math.sqrt(count))
+/**
+ * Pixels per hex radius for a size button. Hexes shrink as pieces grow, but
+ * slowly, so a bigger piece always covers more of its button.
+ */
+export function footprintPreviewScale(
+  count: number,
+  width: number,
+  height: number,
+) {
+  return Math.min(9 * count ** -0.25, 44 / width, 37 / height)
 }
 
 export function PieceFootprintPreview({
@@ -67,13 +75,15 @@ export function PieceFootprintPreview({
   const minY = Math.min(...ys) - 1.08
   const width = Math.max(...xs) + 1.08 - minX
   const height = Math.max(...ys) + 1.08 - minY
-  const size = sized ? footprintPreviewSize(centers.length) : undefined
+  const scale = sized
+    ? footprintPreviewScale(centers.length, width, height)
+    : undefined
   return (
     <svg
       aria-hidden="true"
       className="piece-footprint-preview"
-      width={size}
-      height={size}
+      width={scale && width * scale}
+      height={scale && height * scale}
       viewBox={`${minX} ${minY} ${width} ${height}`}
     >
       <FootprintPolygons centers={centers} fill={color} />

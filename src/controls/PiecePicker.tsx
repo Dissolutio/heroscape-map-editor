@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import {
   buildPickerGroups,
   pickerFamilyFor,
@@ -23,9 +23,12 @@ import { useHotkeyConfig } from './useHotkeyConfig'
 export function PiecePicker({
   choose,
   recent,
+  beforeSearch,
 }: {
   choose: (mode: string) => void
   recent: string[]
+  /** Shares the search row, which stays in view while the pieces scroll. */
+  beforeSearch?: ReactNode
 }) {
   const current = useBoundStore((s) => s.penMode)
   const setsUsed = useBoundStore((s) => s.hexMap.setsUsed)
@@ -90,19 +93,22 @@ export function PiecePicker({
   })
   const recentModes = recent.filter(available)
   return (
-    <div className="grid gap-2 p-2">
+    <div className="grid gap-2 p-2 pt-0">
+      <div className="sticky top-0 z-10 flex items-center gap-1 bg-card pt-2 pb-1">
+        {beforeSearch}
+        <Input
+          aria-label="Search pieces"
+          placeholder="Search pieces"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </div>
       {recentModes.length > 0 && !query.trim() && (
         <section aria-label="Recent pieces">
           <h3 className="text-muted-foreground text-xs">Recent</h3>
           <div className="picker-tile-grid">{recentModes.map(tile)}</div>
         </section>
       )}
-      <Input
-        aria-label="Search pieces"
-        placeholder="Search pieces"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
       <nav aria-label="Piece families" className="picker-tile-grid">
         {pickerFamilyNames.map((name) => (
           <Button
@@ -137,16 +143,14 @@ export function PiecePicker({
           <p className="text-muted-foreground text-sm">No available pieces.</p>
         )}
       </div>
-      {!includeVC &&
-        (query.trim() ||
-          family === 'Ship and gear' ||
-          family === 'Map marks') && (
-          <CommunityContentSwitch
-            compact
-            checked={includeVC}
-            onCheckedChange={setIncludeVC}
-          />
-        )}
+      {/* Where the VC pieces are. It stays once on, so it can be undone. */}
+      {(query.trim() ? !includeVC : family === 'Ship and gear') && (
+        <CommunityContentSwitch
+          compact
+          checked={includeVC}
+          onCheckedChange={setIncludeVC}
+        />
+      )}
       {constrained && (
         <Button variant="outline" onClick={() => editConstraints(true)}>
           Edit Constraints

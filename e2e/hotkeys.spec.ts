@@ -27,7 +27,7 @@ test('default obstacle hotkeys select Evergreen Tree, Ship, and Laur Wall', asyn
 
   const dock = await openBuildPicker(page)
   for (const [family, piece, hint] of [
-    ['Trees and plants', 'Tree 10', '[F]'],
+    ['Trees and plants', 'Evergreen Tree (10)', '[F]'],
     ['Ship and gear', 'Ship Wall', '[SHIFT+S]'],
     ['Fortress', 'Fortress Wall (Straight)', '[SHIFT+C]'],
   ]) {
@@ -156,7 +156,9 @@ test('the pen mode selector works from the keyboard', async ({ page }) => {
   const sand = picker.getByRole('button', { name: 'Sand', exact: true })
   await sand.press('Enter')
   await page.waitForFunction(() => window.__TEST__?.snapshot().penMode === 's')
-  await expect(sand).not.toBeFocused()
+  // Once under Recent, once under Solids.
+  await expect(sand).toHaveCount(2)
+  for (const tile of await sand.all()) await expect(tile).not.toBeFocused()
   await expect(penMode).not.toBeFocused()
 
   await page.keyboard.press('g')

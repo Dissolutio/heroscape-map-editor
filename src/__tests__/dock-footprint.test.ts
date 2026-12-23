@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import {
   FootprintPolygons,
   footprint,
-  footprintPreviewSize,
+  footprintPreviewScale,
 } from '../controls/PieceFootprintPreview'
 import { sectorCenters } from '../controls/rotationSectors'
 import { Pieces } from '../types'
@@ -18,11 +18,29 @@ describe('build dock footprints', () => {
       createElement('svg', null, createElement(FootprintPolygons, { centers })),
     )
     expect(markup.match(/<polygon/g)).toHaveLength(7)
-    const sizes = [1, 2, 3, 7, 24].map(footprintPreviewSize)
-    expect(
-      sizes.every((size, index) => index === 0 || size > sizes[index - 1]),
-    ).toBe(true)
-    expect(sizes[0]).toBeGreaterThanOrEqual(20)
+  })
+
+  it('gives a bigger piece more of its size button', () => {
+    const areaOf = (id: string) => {
+      const centers = footprint(id, 0)
+      const span = (values: number[]) =>
+        Math.max(...values) - Math.min(...values) + 2.16
+      const scale = footprintPreviewScale(
+        centers.length,
+        span(centers.map(({ x }) => x)),
+        span(centers.map(({ y }) => y)),
+      )
+      return centers.length * scale ** 2
+    }
+    for (const ids of [
+      [Pieces.grass1, Pieces.grass2, Pieces.grass3, Pieces.grass7],
+      [Pieces.grass7, Pieces.grass24],
+      [Pieces.road1, Pieces.road2, Pieces.road5],
+    ]) {
+      const areas = ids.map(areaOf)
+      expect(areas).toEqual([...areas].sort((a, b) => a - b))
+      expect(new Set(areas).size).toBe(areas.length)
+    }
   })
 
   it('names shape buttons by size and distinguishes equal-size variants', () => {

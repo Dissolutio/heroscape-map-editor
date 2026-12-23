@@ -12,7 +12,7 @@ import {
 
 const samples = [
   ['Land', 'Sand', Pieces.sand1],
-  ['Trees and plants', 'Tree 10', Pieces.tree10],
+  ['Trees and plants', 'Evergreen Tree (10)', Pieces.tree10],
   ['Rocks', 'Rock Outcrop (1)', Pieces.outcrop1],
   ['Laur Wall', 'Laur Pillar', Pieces.laurWallSquarePillar],
   ['Ruins', 'Ruins (2)', Pieces.ruins2],
@@ -58,6 +58,8 @@ for (const phone of [false, true]) {
         } else {
           await expect(picker).toBeVisible()
         }
+        // The size row can come or go with the piece, which resizes the map.
+        await waitForAppReady(page)
         const target = { q: 2, r: 2, altitude: 0 }
         if (phone) {
           const point = await page.evaluate(

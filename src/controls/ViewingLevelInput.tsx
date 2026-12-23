@@ -115,68 +115,66 @@ export default function ViewingLevelInput({
         )}
       >
         <div className="viewing-level-desktop">
-          <div className="flex flex-wrap items-baseline gap-x-2">
-            <label htmlFor="viewing-level">Level</label>
-            <input
-              id="viewing-level"
-              aria-label="Viewing level"
-              data-slot="input"
-              className={cn(
-                isLegendLevel && '!text-3xl',
-                'w-28 border-0 border-muted-foreground border-b bg-transparent py-1 text-foreground text-[56px] leading-none outline-none focus:border-primary focus:border-b-2',
+          <div className="flex items-center gap-3">
+            <div className="flex min-w-0 grow flex-col items-start">
+              <label
+                htmlFor="viewing-level"
+                className="text-muted-foreground text-xs"
+              >
+                Level
+              </label>
+              <input
+                id="viewing-level"
+                aria-label="Viewing level"
+                data-slot="input"
+                className={cn(
+                  isLegendLevel && '!text-3xl',
+                  'w-full min-w-0 border-0 border-transparent border-b bg-transparent py-0 font-medium text-foreground text-[56px] leading-none outline-none focus:border-primary focus:border-b-2',
+                )}
+                value={levelDraft ?? (isLegendLevel ? 'Legend' : viewingLevel)}
+                onChange={(event) => {
+                  const value = event.currentTarget.value
+                  setLevelDraft(value)
+                  if (
+                    (cycleableLevels.includes(Number(value)) &&
+                      value.trim() !== '') ||
+                    (canViewLegend && value.trim().toLowerCase() === 'legend')
+                  ) {
+                    applyLevel(value)
+                  }
+                }}
+                onFocus={(event) => event.currentTarget.select()}
+                onBlur={() => {
+                  if (levelDraft !== null) applyLevel(levelDraft)
+                  setLevelDraft(null)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') event.currentTarget.blur()
+                  // The browser would step by 0.5, to levels this map may not
+                  // have.
+                  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                    event.preventDefault()
+                    setLevelDraft(null)
+                    const direction = event.key === 'ArrowUp' ? 1 : -1
+                    if (direction === 1 ? canStepUp : canStepDown) {
+                      stepLevel(direction)
+                    }
+                  }
+                }}
+                {...(canViewLegend
+                  ? { inputMode: 'decimal' as const, type: 'text' }
+                  : {
+                      step: 0.5,
+                      min: 0,
+                      max: allowedMaxLevel ?? 0,
+                      type: 'number',
+                    })}
+              />
+              {!isLegendLevel && (
+                <p className="m-0 text-muted-foreground text-xs">{`of ${maxLevel}${is2DOverlayLevelEnabled && is2DOpen ? ` (overlay ${overlayLevel})` : ''}`}</p>
               )}
-              value={levelDraft ?? (isLegendLevel ? 'Legend' : viewingLevel)}
-              onChange={(event) => {
-                const value = event.currentTarget.value
-                setLevelDraft(value)
-                if (
-                  (cycleableLevels.includes(Number(value)) &&
-                    value.trim() !== '') ||
-                  (canViewLegend && value.trim().toLowerCase() === 'legend')
-                ) {
-                  applyLevel(value)
-                }
-              }}
-              onFocus={(event) => event.currentTarget.select()}
-              onBlur={() => {
-                if (levelDraft !== null) applyLevel(levelDraft)
-                setLevelDraft(null)
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') event.currentTarget.blur()
-              }}
-              {...(canViewLegend
-                ? { inputMode: 'decimal' as const, type: 'text' }
-                : {
-                    step: 0.5,
-                    min: 0,
-                    max: allowedMaxLevel ?? 0,
-                    type: 'number',
-                  })}
-            />
-            {!isLegendLevel && (
-              <p className="m-0">{`of ${maxLevel}${is2DOverlayLevelEnabled && is2DOpen ? ` (overlay ${overlayLevel})` : ''}`}</p>
-            )}
-          </div>
-          {viewingLevel < maxLevel && (
-            <span className="sr-only">Higher levels are hidden</span>
-          )}
-          <div className="flex items-center gap-2">
-            <IconButton
-              aria-label="Level Down"
-              disabled={!canStepDown}
-              onClick={() => stepLevel(-1)}
-            >
-              <MdRemove />
-            </IconButton>
-            <IconButton
-              aria-label="Level Up"
-              disabled={!canStepUp}
-              onClick={() => stepLevel(1)}
-            >
-              <MdAdd />
-            </IconButton>
-            <div className="flex max-h-24 flex-col-reverse gap-0.5 overflow-auto">
+            </div>
+            <div className="flex max-h-28 flex-col-reverse gap-0.5 overflow-auto">
               {getLevelStack(cycleableLevels).map((level) => (
                 <button
                   key={level}
@@ -185,7 +183,7 @@ export default function ViewingLevelInput({
                   aria-current={level === viewingLevel ? 'true' : undefined}
                   onClick={() => toggleViewingLevel(level)}
                   className={cn(
-                    'h-1.5 w-8 rounded-sm',
+                    'h-1.5 w-9 shrink-0 rounded-sm',
                     level <= viewingLevel
                       ? 'bg-primary'
                       : 'bg-muted-foreground/40',
@@ -193,7 +191,26 @@ export default function ViewingLevelInput({
                 />
               ))}
             </div>
+            <div className="flex flex-col gap-1">
+              <IconButton
+                aria-label="Level Up"
+                disabled={!canStepUp}
+                onClick={() => stepLevel(1)}
+              >
+                <MdAdd />
+              </IconButton>
+              <IconButton
+                aria-label="Level Down"
+                disabled={!canStepDown}
+                onClick={() => stepLevel(-1)}
+              >
+                <MdRemove />
+              </IconButton>
+            </div>
           </div>
+          {viewingLevel < maxLevel && (
+            <span className="sr-only">Higher levels are hidden</span>
+          )}
           {showHotkeyHints && (
             <span className="text-xs text-muted-foreground">
               Hotkeys: {hotkeyLookup.incrementViewingLevel?.toUpperCase()},{' '}

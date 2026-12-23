@@ -64,6 +64,13 @@ html {
   pointer-events: none;
 }
 
+/* Below Undo and Redo, which sit in the map's corner on phones. */
+@media (width < 600px) {
+  .snackbar-lane {
+    top: calc(3.5rem + 60px);
+  }
+}
+
 @media (width >= 600px) {
   .snackbar-lane {
     top: calc(4rem + 4px);
@@ -838,5 +845,24 @@ body > .stats-panel {
   .piece-picker-panel {
     right: auto;
     width: min(520px, calc(100vw - 100px));
+  }
+}
+
+/* The level has its own buttons; a number field's arrows step to levels that
+   don't exist on the map. */
+#viewing-level {
+  appearance: textfield;
+}
+#viewing-level::-webkit-inner-spin-button,
+#viewing-level::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+/* Phones: keep tiles low, so pieces show as soon as the picker opens. */
+@media (width < 600px), (height <= 500px) {
+  .piece-picker-panel .piece-picker-tile,
+  .piece-picker-panel nav button {
+    padding-block: 4px;
+    gap: 2px;
   }
 }

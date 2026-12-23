@@ -12,7 +12,8 @@ import { PieceFootprintPreview } from './PieceFootprintPreview'
 import { penModeLabel, pickerGlyphs } from '../data/buildPickerFamilies'
 import { PICK_PEN_MODE, SELECT_PEN_MODE } from '../types'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
-import { MdMouse, MdColorize } from 'react-icons/md'
+import { GiArrowCursor } from 'react-icons/gi'
+import { MdColorize } from 'react-icons/md'
 import { PiecePicker } from './PiecePicker'
 import { useRecentPieces } from './useRecentPieces'
 import { PiecePickerIcon } from './PiecePickerIcon'
@@ -148,10 +149,11 @@ export function BuildDock({
                     variant="ghost"
                     className="build-select-tool"
                     aria-label="Select"
+                    title="Select pieces on the map"
                     aria-pressed={penMode === SELECT_PEN_MODE}
                     onClick={() => choose(SELECT_PEN_MODE)}
                   >
-                    <MdMouse />
+                    <GiArrowCursor />
                   </Button>
                   <TouchHelp
                     label={pieceName}
@@ -179,6 +181,7 @@ export function BuildDock({
                     <Button
                       variant="ghost"
                       aria-label="Pick from map"
+                      title="Click a piece to make it the pen mode (or middle-click one at any time)"
                       aria-pressed={penMode === PICK_PEN_MODE}
                       onClick={() => choose(PICK_PEN_MODE)}
                     >
@@ -204,26 +207,29 @@ export function BuildDock({
           className="piece-picker-panel"
           {...(compact ? swipe : {})}
         >
-          {compact && (
-            <div className="sticky top-0 z-10 flex gap-2 border-b bg-card px-2">
-              <Button
-                variant="ghost"
-                className="min-h-11"
-                aria-pressed={penMode === PICK_PEN_MODE}
-                title="Tap a piece to make it the pen mode"
-                onClick={() => choose(PICK_PEN_MODE)}
-              >
-                <MdColorize />
-                Pick from map
-              </Button>
-            </div>
-          )}
           {compact && isMarker && (
             <div className="p-2">
               <ObjectiveMarkerControls />
             </div>
           )}
-          <PiecePicker choose={choose} recent={recent} />
+          <PiecePicker
+            choose={choose}
+            recent={recent}
+            beforeSearch={
+              compact && (
+                <Button
+                  variant="ghost"
+                  className="min-h-11 shrink-0 px-2"
+                  aria-pressed={penMode === PICK_PEN_MODE}
+                  title="Tap a piece to make it the pen mode"
+                  onClick={() => choose(PICK_PEN_MODE)}
+                >
+                  <MdColorize />
+                  Pick from map
+                </Button>
+              )
+            }
+          />
         </section>
       )}
       {flight && (
