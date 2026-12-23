@@ -10,6 +10,7 @@ import {
   startDrag,
   test,
   waitForAppReady,
+  waitForStillMap,
 } from './fixtures'
 
 const shadowCount = async (page: import('@playwright/test').Page) =>
@@ -54,6 +55,22 @@ async function waitForStableShadowCount(
         requestAnimationFrame(next)
       }),
     stableMs,
+  )
+}
+
+async function waitForPreviewFrame(
+  page: import('@playwright/test').Page,
+  previousFrameCount: number,
+) {
+  await page.waitForFunction(
+    (previous) => (window.__READY_DEBUG__?.frameCount ?? 0) > previous,
+    previousFrameCount,
+  )
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      }),
   )
 }
 
@@ -263,6 +280,7 @@ test('pen previews never cast shadows while moving across and off the table', as
   await page.goto(mapUrl(FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS))
   await waitForAppReady(page)
   await setPen(page, 'tr10', 0)
+  await waitForStillMap(page)
 
   const canvas = await page.locator('canvas').first().boundingBox()
   const firstHex = await page.evaluate(
@@ -278,16 +296,9 @@ test('pen previews never cast shadows while moving across and off the table', as
   await page.mouse.move(canvas.x + firstHex.x, canvas.y + firstHex.y)
   await expect
     .poll(() =>
-      page.evaluate(
-        () => window.__TEST__?.snapshot().placementPreview !== null,
-      ),
+      page.evaluate(() => window.__TEST__?.snapshot().hoveredHex ?? null),
     )
-    .toBe(true)
-  expect(
-    await page.evaluate(() => window.__TEST__?.shadowPreviewCasterCount()),
-  ).toBe(0)
-
-  await page.mouse.move(canvas.x + secondHex.x, canvas.y + secondHex.y)
+    .toEqual({ q: 2, r: 1 })
   await expect
     .poll(() =>
       page.evaluate(
@@ -295,10 +306,49 @@ test('pen previews never cast shadows while moving across and off the table', as
       ),
     )
     .toBe(true)
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.__TEST__
+          ?.snapshot()
+          .previewMeshes.some(
+            (mesh) => mesh.family === 'evergreenTree' && mesh.part === 'tree',
+          ),
+      ),
+    )
+    .toBe(true)
+  let frameCount = await page.evaluate(
+    () => window.__READY_DEBUG__?.frameCount ?? 0,
+  )
+  await waitForPreviewFrame(page, frameCount)
   expect(
     await page.evaluate(() => window.__TEST__?.shadowPreviewCasterCount()),
   ).toBe(0)
 
+  frameCount = await page.evaluate(
+    () => window.__READY_DEBUG__?.frameCount ?? 0,
+  )
+  await page.mouse.move(canvas.x + secondHex.x, canvas.y + secondHex.y)
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__TEST__?.snapshot().hoveredHex ?? null),
+    )
+    .toEqual({ q: 3, r: 1 })
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__TEST__?.snapshot().placementPreview !== null,
+      ),
+    )
+    .toBe(true)
+  await waitForPreviewFrame(page, frameCount)
+  expect(
+    await page.evaluate(() => window.__TEST__?.shadowPreviewCasterCount()),
+  ).toBe(0)
+
+  frameCount = await page.evaluate(
+    () => window.__READY_DEBUG__?.frameCount ?? 0,
+  )
   await page.mouse.move(5, 5)
   await expect
     .poll(() =>
@@ -307,6 +357,7 @@ test('pen previews never cast shadows while moving across and off the table', as
       ),
     )
     .toBe(true)
+  await waitForPreviewFrame(page, frameCount)
   expect(
     await page.evaluate(() => window.__TEST__?.shadowPreviewCasterCount()),
   ).toBe(0)
