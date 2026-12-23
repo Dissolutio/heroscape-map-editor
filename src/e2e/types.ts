@@ -187,6 +187,7 @@ export type E2ETestBridge = {
       pieceStyles: Record<string, string>
       chunkCount: number
       materialOpacities: number[]
+      pieceOpacities: Record<string, number>
     } | null
   >
   birdsEyeLayers: () => Record<
@@ -195,6 +196,9 @@ export type E2ETestBridge = {
       pieceUIDs: string[]
       materialOpacities: number[]
       instanceCount: number
+      pieceOpacities: Record<string, number>
+      /** One entry per drawn marker, so a marker drawn twice shows up. */
+      objectiveMarkerUIDs: string[]
     } | null
   >
   /** Whether the requested tier's texture load and renderer switch are done. */
@@ -204,6 +208,13 @@ export type E2ETestBridge = {
     inventoryID: string
     kind: 'drag' | 'operation' | 'pen'
     meshCount: number
+  }>
+  /** Active scene transforms used for short, presentation-only turns. */
+  rotationPresentations: () => Array<{
+    kind: 'placed' | 'preview'
+    uid?: string
+    matrix: number[]
+    rotationOffset?: number
   }>
   /** Show every catalogue piece as a drag ghost and an operation preview. */
   showPieceGhostCatalog: () => string[]

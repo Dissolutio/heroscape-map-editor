@@ -34,6 +34,7 @@ import {
   PIECE_PREVIEW_OPACITY,
 } from '../utils/constants'
 import { PieceGhost3D } from './PieceGhost3D'
+import { PieceRotationPresentation } from './PieceRotationPresentation'
 import {
   genBoardHexID,
   getBoardHex3DCoords,
@@ -357,31 +358,38 @@ export default function PiecePreview() {
           ) : null
         })}
       {evaluation.status !== 'blocked' && (
-        <PiecePreviewModel
-          hoveredHexOverride={
-            seatedSupportHex ??
-            exactSupportHex ??
-            addonPreviewHex ??
-            castleCapHex
+        <PieceRotationPresentation
+          targetRotation={
+            'blocked' in resolution ? penModeRotation : resolution.rotation
           }
-          unsupported={previewState.unsupported && evaluation.status === 'ok'}
-          rotationOverride={
-            'blocked' in resolution ? undefined : resolution.rotation
-          }
-          roadWallPlacement={
-            !('blocked' in resolution) && piece.id === Pieces.roadWall
-              ? resolution
-              : undefined
-          }
-          canShowGenericGhost={evaluation.status === 'ok'}
-          exactBattlementPlacement={
-            cameraMode === 'birdsEye' &&
-            !('blocked' in resolution) &&
-            piece.id === Pieces.battlement
-              ? resolution
-              : undefined
-          }
-        />
+          pivot={placementPointerHex}
+        >
+          <PiecePreviewModel
+            hoveredHexOverride={
+              seatedSupportHex ??
+              exactSupportHex ??
+              addonPreviewHex ??
+              castleCapHex
+            }
+            unsupported={previewState.unsupported && evaluation.status === 'ok'}
+            rotationOverride={
+              'blocked' in resolution ? undefined : resolution.rotation
+            }
+            roadWallPlacement={
+              !('blocked' in resolution) && piece.id === Pieces.roadWall
+                ? resolution
+                : undefined
+            }
+            canShowGenericGhost={evaluation.status === 'ok'}
+            exactBattlementPlacement={
+              cameraMode === 'birdsEye' &&
+              !('blocked' in resolution) &&
+              piece.id === Pieces.battlement
+                ? resolution
+                : undefined
+            }
+          />
+        </PieceRotationPresentation>
       )}
     </>
   )

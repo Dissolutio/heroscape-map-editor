@@ -5,6 +5,7 @@ import {
   expect,
   findPieceUid,
   mapUrl,
+  recordRotationPresentations,
   setPen,
   test,
   waitForAppReady,
@@ -14,6 +15,8 @@ import { openSettingsTab } from './settings'
 const EMPTY_MAP_URL = mapUrl(FIXTURE_HEX_MAP, [])
 const undoButton = (page: import('@playwright/test').Page) =>
   page.getByRole('button', { name: /^Undo \(/ })
+const redoButton = (page: import('@playwright/test').Page) =>
+  page.getByRole('button', { name: /^Redo \(/ })
 const undoCount = async (page: import('@playwright/test').Page) =>
   Number((await undoButton(page).getAttribute('aria-label'))?.match(/\d+/)?.[0])
 
@@ -82,12 +85,84 @@ test('placement wheel rotates before placing without consuming undo history', as
     .toBe(false)
 })
 
+test('pen preview rotation is presentation-only before placement', async ({
+  page,
+}) => {
+  await page.goto(EMPTY_MAP_URL)
+  await waitForAppReady(page)
+  await setPen(page, 'g', 1, 0)
+  const previousPiece = { q: 0, r: 2, altitude: 0 }
+  await clickHex(page, previousPiece)
+  await setPen(page, 'g', 1, 0)
+  const target = { q: 1, r: 3, altitude: 0 }
+  const point = await page.evaluate(
+    (hex) => window.__TEST__?.screenPosOfHex(hex) ?? null,
+    target,
+  )
+  await moveToCanvasPoint(page, point)
+  const nextRotation = page.getByRole('button', {
+    name: '1-times rotated 60 degrees',
+  })
+  const turnFrames = await recordRotationPresentations(page)
+  await nextRotation.evaluate((button) => (button as HTMLButtonElement).click())
+  await expect(nextRotation).toHaveAttribute('aria-pressed', 'true')
+  await expect
+    .poll(async () =>
+      (await turnFrames()).some(
+        (presentation) =>
+          presentation.kind === 'preview' &&
+          Math.abs(presentation.rotationOffset ?? 0) > 0.01,
+      ),
+    )
+    .toBe(true)
+
+  await clickHex(page, target)
+  await expect
+    .poll(async () => {
+      const pieces = await page.evaluate(() => window.__TEST__?.listPieces())
+      return pieces?.find(
+        (piece) =>
+          piece.inventoryID === 'g1' &&
+          piece.pieceCoords.q === target.q &&
+          piece.pieceCoords.r === target.r,
+      )?.rotation
+    })
+    .toBe(1)
+
+  const piecesBeforeUndo = await page.evaluate(() =>
+    window.__TEST__?.listPieces(),
+  )
+  expect(
+    piecesBeforeUndo?.filter((piece) => piece.inventoryID === 'g1'),
+  ).toHaveLength(2)
+  await undoButton(page).click()
+  await expect
+    .poll(async () => {
+      const pieces = await page.evaluate(() => window.__TEST__?.listPieces())
+      return pieces?.some(
+        (piece) =>
+          piece.inventoryID === 'g1' &&
+          piece.pieceCoords.q === target.q &&
+          piece.pieceCoords.r === target.r,
+      )
+    })
+    .toBe(false)
+  await undoButton(page).click()
+  await expect
+    .poll(async () => {
+      const pieces = await page.evaluate(() => window.__TEST__?.listPieces())
+      return pieces?.some((piece) => piece.inventoryID === 'g1')
+    })
+    .toBe(false)
+})
+
 test('selection wheel turns share one undo step', async ({ page }) => {
   const uid = await findPieceUid(page, {
     inventoryID: 'g1',
     q: 0,
     r: 2,
   })
+
   await clickPiece(page, uid)
   const before = await page.evaluate(
     (id) => window.__TEST__?.listPieces().find((piece) => piece.uid === id),
@@ -120,6 +195,74 @@ test('selection wheel turns share one undo step', async ({ page }) => {
       return pieces?.find((piece) => piece.uid === uid)?.rotation
     })
     .toBe(before.rotation)
+})
+
+test('selection rotation presents a tween while canonical state updates immediately', async ({
+  page,
+}) => {
+  const uid = await findPieceUid(page, {
+    inventoryID: 'g1',
+    q: 0,
+    r: 2,
+  })
+  await clickPiece(page, uid)
+  const point = await page.evaluate(
+    (id) => window.__TEST__?.screenPosOfPiece(id) ?? null,
+    uid,
+  )
+  await moveToCanvasPoint(page, point)
+  const turnFrames = await recordRotationPresentations(page)
+  await page.mouse.wheel(0, 100)
+
+  await expect
+    .poll(async () => {
+      const pieces = await page.evaluate(() => window.__TEST__?.listPieces())
+      return pieces?.find((piece) => piece.uid === uid)?.rotation
+    })
+    .toBe(1)
+  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  await expect
+    .poll(async () =>
+      (await turnFrames()).some(
+        (presentation) =>
+          presentation.kind === 'placed' &&
+          presentation.uid === uid &&
+          presentation.matrix.some(
+            (value, index) => Math.abs(value - identity[index]) > 0.001,
+          ),
+      ),
+    )
+    .toBe(true)
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        (id) =>
+          window.__TEST__
+            ?.rotationPresentations()
+            .some(
+              (presentation) =>
+                presentation.kind === 'placed' && presentation.uid === id,
+            ),
+        uid,
+      ),
+    )
+    .toBe(false)
+
+  await undoButton(page).click()
+  await expect
+    .poll(async () => {
+      const pieces = await page.evaluate(() => window.__TEST__?.listPieces())
+      return pieces?.find((piece) => piece.uid === uid)?.rotation
+    })
+    .toBe(0)
+
+  await redoButton(page).click()
+  await expect
+    .poll(async () => {
+      const pieces = await page.evaluate(() => window.__TEST__?.listPieces())
+      return pieces?.find((piece) => piece.uid === uid)?.rotation
+    })
+    .toBe(1)
 })
 
 test('selection turns back to its starting angle leave no undo step', async ({

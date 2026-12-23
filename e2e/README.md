@@ -83,7 +83,8 @@ shadow maps, fit/lock, placement, phone tap/pan/pinch gestures, selected-piece
 drag cancellation, and long-press actions including cancellation and opening
 the menu only after release.
 `piece-wheel-rotation.spec.ts` covers placement/selection wheel rotation,
-zoom modifiers, grouped undo, and the persistent first-use hint.
+zoom modifiers, grouped undo, the persistent first-use hint, immediate
+canonical rotation with a transient scene tween, and pen-preview rotation.
 `birds-eye-editing.spec.ts` covers exact-level placement, selected-piece
 level commands, fixed-level drag with unchanged store state until release,
 undo/redo, and Bird's-eye rotation without a pivot hex in both Models and Flat
@@ -91,8 +92,9 @@ tiles; Free smart placement remains a separate check.
 `birds-eye-flat-look.spec.ts` checks that Flat tiles geometry is mounted and
 pickable at desktop and phone sizes, the look survives reload, and Free remains
 on the Models renderer.
-`birds-eye-visibility.spec.ts` checks stacked-level fading, onion-skin
-visibility, picking and placement through ghosts at both land renderers.
+`birds-eye-visibility.spec.ts` checks distance-based fading through the test
+bridge, onion-skin visibility, and picking through ghosts at both looks.
+It also checks that each objective marker above is drawn exactly once.
 
 `infinite-map-building.spec.ts` creates an infinite map from the New Map dialog,
 checks its default shape, and builds beyond the origin. It also checks
@@ -238,6 +240,9 @@ The canvas is invisible to accessibility snapshots, so read state in text:
   `altitude`, `rotation`, `pieceCoords`). **uids are random on every load**:
   find pieces by `inventoryID` and coordinates (`findPieceUid` in
   `e2e/fixtures.ts`).
+- `window.__TEST__.rotationPresentations()`: active short-lived scene matrices
+  for placed-piece turns and preview/drag-ghost turns; useful for asserting
+  presentation motion without delaying or altering canonical map state.
 - `window.__TEST__.birdsEyeLayers()`: the mounted level groups, their piece
   UIDs, material opacities and instanced-mesh counts.
 - `window.__TEST__.cameraPose()`: the camera's `position`, `target` and
@@ -354,6 +359,8 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Every registered piece has a mesh-backed drag ghost and operation-preview ghost                                                                                                                                                      | `e2e/piece-ghost-catalogue.spec.ts`                                                 |
 | Castle-wall hover follows a neighbor and clears after a quick pointer exit                                                                                                                                                           | `e2e/empty-hex-selection.spec.ts`                                                   |
 | Dragging and wheel-rotating a castle wall moves its base in one undoable group                                                                                                                                                       | `e2e/drag-move.spec.ts`                                                             |
+| Drag-ghost rotation has a transient presentation transform before drop and preserves undo behavior                                                                                                                                   | `e2e/drag-rotate-wheel.spec.ts`                                                     |
+| Selection rotation updates canonical state immediately while its transient 3D transform completes                                                                                                                                    | `e2e/piece-wheel-rotation.spec.ts`                                                  |
 | While a far hex of a tile is dragged, its ghost stays with its footprint and the start hex and held hex stay put through wheel rotation                                                                                              | `e2e/drag-ghost-follow.spec.ts`                                                     |
 | Touch drags pan while held at the screen edge in Free and Bird's-eye modes, stop when the finger returns inward, and drop on the updated footprint                                                                                   | `e2e/infinite-map-building.spec.ts`                                                 |
 | Flat tiles Birds-eye batches, visibility, selection, and persisted setting at desktop/phone viewports                                                                                                                                | `e2e/birds-eye-flat-look.spec.ts`                                                   |

@@ -15,6 +15,7 @@ import { LandPieceGhost } from './LandPieceGhost'
 import { getLandPieceGhostSupport } from './landPieceGhostSupport'
 import { LaurAddonPreview } from './LaurAddonPreview'
 import { MapBoardPiece3D } from './MapBoardPiece3D'
+import { PieceRotationPresentation } from './PieceRotationPresentation'
 import { CastleArchPreview } from './models/CastleArch'
 import { CastleBasePreview } from './models/CastleBases'
 import { CastleWallPreview } from './models/CastleWalls'
@@ -195,7 +196,7 @@ export function PieceGhost3D({
     )
   }
 
-  return (
+  const ghost = (
     <group
       ref={groupRef}
       userData={{
@@ -207,5 +208,15 @@ export function PieceGhost3D({
           reset and the drag is lost. */}
       <Suspense fallback={null}>{content}</Suspense>
     </group>
+  )
+  return kind === 'drag' ? (
+    ghost
+  ) : (
+    <PieceRotationPresentation
+      targetRotation={bp.rotation}
+      pivot={bp.pieceCoords}
+    >
+      {ghost}
+    </PieceRotationPresentation>
   )
 }
