@@ -465,7 +465,7 @@ export async function dragPiece(
 
 /** Click or drag a marker at the position exposed by the app test bridge. */
 export async function clickObjectiveMarker(page: Page, uid: string) {
-  await waitForAppReady(page)
+  await waitForStillMap(page)
   const point = await objectiveMarkerPagePoint(page, uid)
   await page.mouse.click(point.x, point.y)
 }
