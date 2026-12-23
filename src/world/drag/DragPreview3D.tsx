@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { type Group } from 'three'
 import { type DragPreviewMember, getDragGhostOffset } from '../../data/dragMove'
 import { getMostImportantPlacementPreviewProblem } from '../../data/placementPreview'
@@ -30,38 +30,7 @@ export function DragPreview3D() {
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const cameraMode = useBoundStore((s) => s.cameraMode)
   const isTouchFirst = useBoundStore((s) => s.isTouchFirst)
-  const outlineGroup = useRef<Group>(null)
-  const bumpStartedAt = useRef(0)
-  const bumpActive = useRef(false)
   const edgeBumpKey = dragPreview?.edgeBumpKey ?? 0
-
-  useEffect(() => {
-    if (
-      !edgeBumpKey ||
-      (typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-    ) {
-      return
-    }
-    bumpStartedAt.current = performance.now()
-    bumpActive.current = true
-  }, [edgeBumpKey])
-
-  useFrame(({ invalidate }) => {
-    if (!bumpActive.current || !outlineGroup.current) return
-    const progress = Math.min(
-      1,
-      (performance.now() - bumpStartedAt.current) / 180,
-    )
-    outlineGroup.current.position.x =
-      Math.sin(progress * Math.PI * 4) * 0.06 * (1 - progress)
-    if (progress === 1) {
-      outlineGroup.current.position.x = 0
-      bumpActive.current = false
-    } else {
-      invalidate()
-    }
-  })
 
   if (!dragPreview) return null
   // The same views that show the rotation pivot; a drag turns around the
@@ -127,9 +96,9 @@ export function DragPreview3D() {
           problem={diagnostic.problem}
         />
       )}
-      <group ref={outlineGroup}>
-        {members.map((member) => {
-          return (
+      {edgeBumpKey > 0 ? (
+        <BoundaryJiggle key={edgeBumpKey}>
+          {members.map((member) => (
             <group key={member.uid} userData={{ voidMatDragPreview: true }}>
               <PlacementFootprint
                 status={member.status}
@@ -143,9 +112,27 @@ export function DragPreview3D() {
                 edgeRotation={member.edgeIndex}
               />
             </group>
-          )
-        })}
-      </group>
+          ))}
+        </BoundaryJiggle>
+      ) : (
+        <group>
+          {members.map((member) => (
+            <group key={member.uid} userData={{ voidMatDragPreview: true }}>
+              <PlacementFootprint
+                status={member.status}
+                unsupported={member.unsupported}
+                footprintHexes={
+                  member.edgeIndex === undefined
+                    ? member.footprintHexes
+                    : [member.pointerHex]
+                }
+                hoveredHex={member.pointerHex}
+                edgeRotation={member.edgeIndex}
+              />
+            </group>
+          ))}
+        </group>
+      )}
       {hasRotatingGhosts && pointerHex && rotationPivotPiece && (
         <PointerFollower pointerHex={pointerHex}>
           <PieceRotationPresentation
@@ -177,6 +164,27 @@ export function DragPreview3D() {
       )}
     </>
   )
+}
+
+function BoundaryJiggle({ children }: { children: ReactNode }) {
+  const group = useRef<Group>(null)
+  const startedAt = useRef(performance.now())
+  const reduceMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  useFrame(({ invalidate }) => {
+    if (reduceMotion || !group.current) return
+    const progress = Math.min(1, (performance.now() - startedAt.current) / 180)
+    group.current.position.x = Math.sin(progress * Math.PI * 4) * 0.06
+    if (progress === 1) {
+      group.current.position.x = 0
+    } else {
+      invalidate()
+    }
+  })
+
+  return <group ref={group}>{children}</group>
 }
 
 function PointerFollower({
