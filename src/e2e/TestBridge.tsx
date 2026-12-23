@@ -1146,7 +1146,7 @@ function TestBridgeInner() {
         const cameraControls = controls as CameraControls | null
         if (!cameraControls) return null
         return {
-          position: round4Vector(cameraControls.getPosition(new Vector3())),
+          position: round4Vector(camera.position),
           target: round4Vector(cameraControls.getTarget(new Vector3())),
           zoom: round4(camera.zoom),
         }

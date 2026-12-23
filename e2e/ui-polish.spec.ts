@@ -84,6 +84,43 @@ for (const width of [375, 1280]) {
   })
 }
 
+test('fullscreen stays available on narrow screens when supported', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 812 })
+  await waitForAppReady(page)
+
+  const fullscreen = page.getByRole('button', { name: 'Enter fullscreen' })
+  const viewGroup = page.getByRole('group', { name: 'Map view' })
+  await expect(fullscreen).toBeVisible()
+  await expect(viewGroup).toBeVisible()
+
+  const fullscreenBounds = await fullscreen.boundingBox()
+  const viewBounds = await viewGroup.boundingBox()
+  expect(fullscreenBounds?.width).toBeGreaterThanOrEqual(44)
+  expect(fullscreenBounds?.height).toBeGreaterThanOrEqual(44)
+  expect(viewBounds?.x).toBeGreaterThanOrEqual(0)
+  expect(
+    (viewBounds?.x ?? Infinity) + (viewBounds?.width ?? 0),
+  ).toBeLessThanOrEqual(360)
+})
+
+test('fullscreen is hidden when the browser API is unavailable', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Element.prototype, 'requestFullscreen', {
+      configurable: true,
+      value: undefined,
+    })
+  })
+  await page.reload()
+  await waitForAppReady(page)
+  await expect(
+    page.getByRole('button', { name: 'Enter fullscreen' }),
+  ).toHaveCount(0)
+})
+
 test('direct view links still open their requested view', async ({ page }) => {
   test.setTimeout(180_000)
   const fixtureUrl = mapUrl(FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS)

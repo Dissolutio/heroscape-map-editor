@@ -96,11 +96,17 @@ on the Models renderer.
 bridge, onion-skin visibility, and picking through ghosts at both looks.
 It also checks that each objective marker above is drawn exactly once.
 
+`touch-edge-pan.spec.ts` holds a dragged piece at the screen edge on a phone and
+follows where another piece is drawn: the map must move during the hold, not on
+drop. The camera controls are off during a drag, so what they were told to do
+proves nothing.
+
 `infinite-map-building.spec.ts` creates an infinite map from the New Map dialog,
 checks its default shape, and builds beyond the origin. It also checks
 far-away placement, selected-piece drag, one-finger pan from empty table,
-touch edge-panning and dropping at the updated footprint in Free and Bird's
-eye, and undo at desktop and phone sizes. `infinite-grid-visual.spec.ts` also
+touch edge-panning on infinite and fixed maps with the real camera and screen
+positions checked during the hold and through the drop in Free and Bird's eye,
+and undo at desktop and phone sizes. `infinite-grid-visual.spec.ts` also
 verifies that infinite maps show the fading grid with the preview setting off.
 `infinite-map-empty.spec.ts` checks an infinite map with nothing on it, in Free
 and Bird's eye: the camera stays usable on creation, on Zoom to map and on the
