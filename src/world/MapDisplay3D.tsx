@@ -418,7 +418,10 @@ export default function MapDisplay3D({
           onPointerUpPaintPiece={onPointerUpPaintPiece}
         />
         <PieceOutlineLayer flat={isFlatBirdsEye} visibility={visibilityByUID} />
-        <UnsupportedOverlay />
+        <UnsupportedOverlay
+          flat={isFlatBirdsEye}
+          visibility={visibilityByUID}
+        />
         {WallCellsOverlay && (
           <Suspense fallback={null}>
             <WallCellsOverlay />

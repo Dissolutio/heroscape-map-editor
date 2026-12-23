@@ -1,170 +1,182 @@
+import { useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useState } from 'react'
-import { BufferGeometry, DoubleSide, Float32BufferAttribute } from 'three'
-import { piecesSoFar } from '../data/pieces'
-import useBoundStore from '../store/store'
-import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
-import { HEXGRID_HEX_RADIUS } from '../utils/constants'
-import { getSurfaceAltitudeByPieceUID } from '../utils/map-utils'
+import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
+import type { BirdsEyeVisibility } from '../data/birdsEyeVisibility'
+import { getSelectedPieceProblem } from '../data/selectedPieceProblem'
 import {
-  getUnsupportedMarkerHexes,
-  markerWorldPoint,
-} from './unsupportedMarker'
+  isPlacedPieceVisibleAtLevel,
+  shouldRenderPlacedPiece,
+} from '../data/startZoneVisibility'
+import useBoundStore from '../store/store'
+import {
+  getBoardHex3DCoords,
+  getSurfaceAltitudeByPieceUID,
+} from '../utils/map-utils'
+import { getPieceOutlineEdges } from './PieceOutlineLayer'
+import { PlacementPreviewReason } from './PlacementPreviewReason'
+import { getUnsupportedMarkerHexes } from './unsupportedMarker'
 
 const noRaycast = () => undefined
-
-const WARNING_TOKEN = '--warning'
 export const WARNING_COLOR_FALLBACK = '#ffa726'
-const DESTRUCTIVE_TOKEN = '--destructive'
 export const DESTRUCTIVE_COLOR_FALLBACK = '#f44336'
 
-export function UnsupportedOverlay() {
+export function UnsupportedOverlay({
+  flat,
+  visibility,
+}: {
+  flat: boolean
+  visibility?: ReadonlyMap<string, BirdsEyeVisibility>
+}) {
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const unsupportedPieceUIDs = useBoundStore((s) => s.unsupportedPieceUIDs)
-  const conflictedPieceUIDs = useBoundStore((s) => s.conflictedPieceUIDs)
+  const conflicts = useBoundStore((s) => s.conflictedPieceUIDs)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
-  const dragPreview = useBoundStore((s) => s.dragPreview)
-  const [colors, setColors] = useState({
-    warning: WARNING_COLOR_FALLBACK,
-    destructive: DESTRUCTIVE_COLOR_FALLBACK,
-  })
-  useEffect(() => {
-    if (
-      typeof document === 'undefined' ||
-      typeof getComputedStyle !== 'function'
-    ) {
-      return
-    }
+  const cameraMode = useBoundStore((s) => s.cameraMode)
+  const drag = useBoundStore((s) => s.dragPreview)
+  const showZones = useBoundStore((s) => s.isShowStartZones)
+  const showGlyphs = useBoundStore((s) => s.isShowGlyphs)
+  const theme = useBoundStore((s) => s.theme)
+  const surfaces = useMemo(
+    () => getSurfaceAltitudeByPieceUID(boardHexes),
+    [boardHexes],
+  )
+  const outline = useMemo(() => {
     const styles = getComputedStyle(document.documentElement)
-    setColors({
-      warning:
-        styles.getPropertyValue(WARNING_TOKEN).trim() || WARNING_COLOR_FALLBACK,
-      destructive:
-        styles.getPropertyValue(DESTRUCTIVE_TOKEN).trim() ||
-        DESTRUCTIVE_COLOR_FALLBACK,
-    })
-  }, [])
-  const { amber, red } = useMemo(() => {
-    const amberPositions: number[] = []
-    const redPositions: number[] = []
-    const unsupported = new Set(
-      dragPreview?.unsupportedPieceUIDs ?? unsupportedPieceUIDs,
+    const warning = new Color(
+      styles.getPropertyValue('--warning').trim() || WARNING_COLOR_FALLBACK,
     )
-    const conflicts = new Set(conflictedPieceUIDs)
-    const moving = new Set(dragPreview?.members?.map((member) => member.uid))
-    if (dragPreview) moving.add(dragPreview.uid)
-    const surfaces = getSurfaceAltitudeByPieceUID(boardHexes)
+    const destructive = new Color(
+      styles.getPropertyValue('--destructive').trim() ||
+        DESTRUCTIVE_COLOR_FALLBACK,
+    )
+    const unsupported = new Set(
+      drag?.unsupportedPieceUIDs ?? unsupportedPieceUIDs,
+    )
+    const conflicted = new Set(conflicts)
+    const moving = new Set(drag?.members?.map((member) => member.uid))
+    if (drag) moving.add(drag.uid)
+    const positions: number[] = []
+    const colors: number[] = []
     for (const piece of boardPieces) {
-      if (moving.has(piece.uid)) continue
-      const definition = piecesSoFar[piece.inventoryID]
-      if (!definition) continue
-      const land =
-        isSolidTerrainHex(definition.terrain) ||
-        isFluidTerrainHex(definition.terrain)
-      const showAmber = unsupported.has(piece.uid) && land
-      const showRed = conflicts.has(piece.uid)
-      if (!showAmber && !showRed) continue
-      for (const hex of getUnsupportedMarkerHexes(piece, surfaces)) {
-        if (hex.altitude > viewingLevel) continue
-        const { x, y, z } = markerWorldPoint(hex)
-        if (showAmber) {
-          const r = HEXGRID_HEX_RADIUS * 0.39
-          const w = HEXGRID_HEX_RADIUS * 0.035
-          for (const direction of [-1, 1]) {
-            const start = [x - r, z - r * direction]
-            const end = [x + r, z + r * direction]
-            const dx = w * direction
-            const dz = -w
-            amberPositions.push(
-              start[0] + dx,
-              y,
-              start[1] + dz,
-              start[0] - dx,
-              y,
-              start[1] - dz,
-              end[0] + dx,
-              y,
-              end[1] + dz,
-              start[0] - dx,
-              y,
-              start[1] - dz,
-              end[0] - dx,
-              y,
-              end[1] - dz,
-              end[0] + dx,
-              y,
-              end[1] + dz,
-            )
-          }
-        }
-        if (showRed) {
-          const radius = HEXGRID_HEX_RADIUS * 0.9
-          for (let i = 0; i < 6; i++) {
-            const a = ((i * 60 + 30) * Math.PI) / 180
-            const b = (((i + 1) * 60 + 30) * Math.PI) / 180
-            redPositions.push(
-              x + Math.cos(a) * radius,
-              y,
-              z + Math.sin(a) * radius,
-              x + Math.cos(b) * radius,
-              y,
-              z + Math.sin(b) * radius,
-            )
-          }
+      if (
+        (!unsupported.has(piece.uid) && !conflicted.has(piece.uid)) ||
+        moving.has(piece.uid) ||
+        visibility?.get(piece.uid) === 'hidden' ||
+        !shouldRenderPlacedPiece(piece, showZones, showGlyphs) ||
+        (!visibility &&
+          !isPlacedPieceVisibleAtLevel(piece, viewingLevel, cameraMode))
+      )
+        continue
+      const dashed = !conflicted.has(piece.uid)
+      const color = dashed ? warning : destructive
+      for (const { start, end } of getPieceOutlineEdges(
+        piece,
+        surfaces,
+        flat,
+      )) {
+        const dx = end.x - start.x
+        const dz = end.z - start.z
+        const length = Math.hypot(dx, dz)
+        if (!length) continue
+        const x = start.x - (dz * 0.1) / length
+        const z = start.z + (dx * 0.1) / length
+        const y = start.y + 0.012
+        const count = dashed ? Math.max(1, Math.ceil(length / 0.28)) : 1
+        for (let index = 0; index < count; index++) {
+          const a = index / count
+          const b = (index + (dashed ? 0.58 : 1)) / count
+          positions.push(x + dx * a, y, z + dz * a, x + dx * b, y, z + dz * b)
+          colors.push(color.r, color.g, color.b, color.r, color.g, color.b)
         }
       }
     }
-    const geometry = (positions: number[]) => {
-      const result = new BufferGeometry()
-      result.setAttribute('position', new Float32BufferAttribute(positions, 3))
-      return result
-    }
-    return { amber: geometry(amberPositions), red: geometry(redPositions) }
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
+    geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
+    return { geometry, theme }
   }, [
     boardPieces,
-    boardHexes,
+    conflicts,
     unsupportedPieceUIDs,
-    conflictedPieceUIDs,
+    drag,
+    visibility,
+    showZones,
+    showGlyphs,
     viewingLevel,
-    dragPreview,
+    cameraMode,
+    surfaces,
+    flat,
+    theme,
   ])
-  useEffect(
-    () => () => {
-      amber.dispose()
-      red.dispose()
-    },
-    [amber, red],
-  )
-
+  useEffect(() => () => outline.geometry.dispose(), [outline])
   return (
     <>
-      <mesh
-        geometry={amber}
+      <lineSegments
+        geometry={outline.geometry}
         raycast={noRaycast}
         frustumCulled={false}
         renderOrder={24}
+        userData={{ problemOutlines: true }}
       >
-        <meshBasicMaterial
-          color={colors.warning}
-          side={DoubleSide}
-          transparent
-          depthWrite={false}
-          toneMapped={false}
-        />
-      </mesh>
-      <lineSegments
-        geometry={red}
-        raycast={noRaycast}
-        frustumCulled={false}
-        renderOrder={23}
-      >
-        <lineBasicMaterial
-          color={colors.destructive}
-          transparent
-          depthWrite={false}
-          toneMapped={false}
-        />
+        <lineBasicMaterial vertexColors depthWrite={false} toneMapped={false} />
       </lineSegments>
+      <HoveredPieceProblem surfaces={surfaces} />
     </>
+  )
+}
+
+function HoveredPieceProblem({
+  surfaces,
+}: {
+  surfaces: ReadonlyMap<string, number>
+}) {
+  const { gl } = useThree()
+  const [mouse, setMouse] = useState(false)
+  const uid = useBoundStore((s) => s.hoveredPieceID)
+  const dragging = useBoundStore(
+    (s) => s.isDraggingPiece || Boolean(s.dragPreview),
+  )
+  const pieces = useBoundStore((s) => s.boardPieces)
+  const hexes = useBoundStore((s) => s.boardHexes)
+  const conflicted = useBoundStore((s) => s.conflictedPieceUIDs)
+  const unsupported = useBoundStore((s) => s.unsupportedPieceUIDs)
+  useEffect(() => {
+    const pointer = (event: PointerEvent) =>
+      setMouse(event.pointerType === 'mouse')
+    const leave = () => setMouse(false)
+    gl.domElement.addEventListener('pointermove', pointer, true)
+    gl.domElement.addEventListener('pointerdown', pointer, true)
+    gl.domElement.addEventListener('pointerleave', leave)
+    return () => {
+      gl.domElement.removeEventListener('pointermove', pointer, true)
+      gl.domElement.removeEventListener('pointerdown', pointer, true)
+      gl.domElement.removeEventListener('pointerleave', leave)
+    }
+  }, [gl])
+  if (
+    !mouse ||
+    dragging ||
+    (!conflicted.includes(uid) && !unsupported.includes(uid))
+  )
+    return null
+  const piece = pieces.find((piece) => piece.uid === uid)
+  if (!piece) return null
+  const problem = getSelectedPieceProblem(
+    { boardHexes: hexes, boardPieces: pieces },
+    [piece],
+    conflicted,
+    unsupported,
+  )
+  const footprintHexes = getUnsupportedMarkerHexes(piece, surfaces)
+  const fallbackHex = footprintHexes[0]
+  if (!problem || !fallbackHex) return null
+  return (
+    <PlacementPreviewReason
+      anchor={getBoardHex3DCoords(fallbackHex)}
+      fallbackHex={fallbackHex}
+      footprintHexes={footprintHexes}
+      problem={problem}
+    />
   )
 }
