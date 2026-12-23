@@ -21,6 +21,7 @@ import { PieceGhost3D } from '../PieceGhost3D'
 import { PlacementFootprint } from '../PlacementFootprint'
 import { PlacementPreviewReason } from '../PlacementPreviewReason'
 import { PieceRotationPresentation } from '../PieceRotationPresentation'
+import { isTouchDragPanResisting } from './touchDragPan'
 
 /**
  * What a drag shows: each member's footprint where it would land, coloured
@@ -197,11 +198,18 @@ function PointerFollower({
   children: ReactNode
 }) {
   const ref = useRef<Group>(null)
+  const reduceMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
   useFrame(() => {
     const pointer = getDragPointerWorldPoint()
     if (!pointer || !ref.current) return
     const { x, z } = getDragGhostOffset(pointer, pointerHex)
-    ref.current.position.set(x, getDragPointerLift(), z)
+    const jitter =
+      !reduceMotion && isTouchDragPanResisting()
+        ? Math.sin(performance.now() / 42) * 0.035
+        : 0
+    ref.current.position.set(x + jitter, getDragPointerLift(), z - jitter)
   })
   return (
     <group ref={ref} userData={{ dragGhost: true }}>

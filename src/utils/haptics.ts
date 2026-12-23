@@ -1,6 +1,7 @@
 export type HapticEvent =
   | 'longPress'
   | 'cameraActions'
+  | 'cameraResistance'
   | 'mapBorder'
   | 'piecePlaced'
   | 'placementRefused'
@@ -8,6 +9,7 @@ export type HapticEvent =
 const patterns: Record<HapticEvent, VibratePattern> = {
   longPress: 35,
   cameraActions: 35,
+  cameraResistance: 16,
   mapBorder: 12,
   piecePlaced: 10,
   placementRefused: [24, 35, 24],

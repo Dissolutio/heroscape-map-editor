@@ -62,6 +62,9 @@ loads, and separation from mobile build controls in portrait and landscape.
 on desktop and a 360 × 640 touch viewport, repeated compact rotation taps on a
 phone, camera-aligned rotation, level entry, remembered size selection while
 Select is active, and the first-visit Grass pen after the default map loads.
+`piece-pictures.spec.ts` checks that the Build dock shows pictures of the
+models, that Land and Map marks keep their flat shapes, and that a piece whose
+file is missing keeps its symbol in the same space.
 `mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
 the selected-piece toolbox (including selecting everything on top), drag-target
 support reasons, condensed landscape layout, stable map positions as the phone
@@ -95,8 +98,10 @@ chosen table color.
 `birds-eye-camera.spec.ts`, `birds-eye-projection.spec.ts`, and
 `birds-eye-touch.spec.ts` cover the opt-in camera, Free restoration,
 shadow maps, fit/lock, placement, phone tap/pan/pinch gestures (including
-pinch-scale tracking in Bird's-eye and Free), selected-piece drag cancellation,
-long-press actions, and viewed-level-only touch in both Bird's-eye looks.
+pinch-scale tracking in Bird's-eye and Free), the touch-first camera lock,
+remembered unlocks, and resisted edge drags that return the camera after drop;
+they also cover selected-piece drag cancellation, long-press actions, and
+viewed-level-only touch in both Bird's-eye looks.
 `piece-wheel-rotation.spec.ts` covers placement/selection wheel rotation,
 zoom modifiers, grouped undo, the persistent first-use hint, immediate
 canonical rotation with a transient scene tween, pen-preview rotation, and
@@ -164,6 +169,9 @@ Tag a test with `{ tag: '@smoke' }` as its second argument. Keep the set
 small: it is the quick check that runs on every PR (job `e2e-smoke`) and
 the one local agents may run. Run a single spec with
 `npx playwright test <spec>`.
+
+`pull-to-build.spec.ts` covers dock gestures, first-use hints, painting state,
+and active-piece placement at portrait phone, landscape phone, and desktop sizes.
 
 The CI job splits the five shards by individual test (`fullyParallel: true`)
 and runs one worker per shard to avoid starving software WebGL. Local runs keep
