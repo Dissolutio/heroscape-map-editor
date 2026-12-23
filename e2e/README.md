@@ -28,6 +28,8 @@ Use `openSettingsTab(page, name)` from `./settings` for General, 3D View,
 
 `sets-to-build-map.spec.ts` loads the standard fixture map and verifies the
 catalog dialog, its set recommendations, and the Map Inventory separation.
+`vc-content-discovery.spec.ts` checks local VC switches in piece and inventory
+pickers, set recommendations, objective-marker unit names, and map-piece lists.
 `terrain-set-picker.spec.ts` covers the three-tap create/edit flow, local
 picker changes and cancellation, and 360px phone layout.
 `void-mat-level-0.spec.ts` covers a Void Mat with tiles at viewing level 0, selects it by its origin hex and by a half-hex, and checks that rotating it leaves the level on 0.

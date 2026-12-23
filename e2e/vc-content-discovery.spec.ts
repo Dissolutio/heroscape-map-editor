@@ -1,0 +1,188 @@
+import { Pieces } from '../src/types'
+import { terrainSetsByShortID } from '../src/data/terrainSets'
+import { openBuildPicker } from './build-tools'
+import { openDrawer } from './drawer'
+import { FIXTURE_HEX_MAP } from './fixture-map'
+import { expect, mapUrl, test, waitForAppReady } from './fixtures'
+
+const VC_MAP = {
+  ...FIXTURE_HEX_MAP,
+  id: 'e2e-vc-content-discovery',
+  width: 12,
+  length: 10,
+}
+const VC_MAP_URL = mapUrl(VC_MAP, [`0~4~0~0~${Pieces.voidMat}`])
+
+test('the piece picker exposes Void and Pylons where its pieces are hidden', async ({
+  page,
+}) => {
+  await page.goto('/hs?e2e=1')
+  await waitForAppReady(page)
+
+  const dock = await openBuildPicker(page)
+  const includeVC = dock.getByRole('checkbox', {
+    name: 'Include VC unit/terrain data',
+  })
+  await expect(includeVC).not.toBeChecked()
+
+  const penMode = dock.getByRole('combobox', { name: 'Pen Mode' })
+  await penMode.click()
+  await expect(page.getByRole('option', { name: 'Void Mat' })).toHaveCount(0)
+  await penMode.click()
+
+  await includeVC.check()
+  await penMode.click()
+  await expect(page.getByRole('option', { name: 'Void Mat' })).toBeVisible()
+})
+
+test('the personal inventory switch reveals community sets and pieces', async ({
+  page,
+}) => {
+  await page.goto('/hs?e2e=1')
+  await waitForAppReady(page)
+  await openDrawer(page)
+  await page.getByRole('button', { name: 'Edit Personal Inventory' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'Edit Personal Inventory' })
+  const includeVC = dialog.getByRole('checkbox', {
+    name: 'Include VC unit/terrain data',
+  })
+  await expect(includeVC).not.toBeChecked()
+  await expect(
+    dialog.getByRole('button', { name: 'Add one Void and Pylons set' }),
+  ).toHaveCount(0)
+
+  await includeVC.check()
+  await expect(
+    dialog.getByRole('button', { name: 'Add one Void and Pylons set' }),
+  ).toBeVisible()
+  await expect(
+    dialog.getByRole('spinbutton', { name: 'Void Mat' }),
+  ).toBeVisible()
+})
+
+test('the Sets to build dialog updates recommendations and shows full set names', async ({
+  page,
+}) => {
+  await page.goto(VC_MAP_URL)
+  await waitForAppReady(page)
+  await openDrawer(page)
+  await page.getByRole('button', { name: 'Edit Map Details' }).click()
+  await page.getByRole('button', { name: 'Sets to build this map' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'Sets to build this map' })
+  const includeVC = dialog.getByRole('checkbox', {
+    name: 'Include VC unit/terrain data',
+  })
+  await expect(includeVC).toBeChecked()
+  await includeVC.uncheck()
+  await expect(dialog.getByText(/Void and Pylons/)).toHaveCount(0)
+
+  await includeVC.check()
+  await expect(dialog.getByText(/Void and Pylons/).first()).toBeVisible()
+  const text = await dialog.innerText()
+  for (const { abbreviation } of Object.values(terrainSetsByShortID)) {
+    expect(text).not.toMatch(new RegExp(`\\b${abbreviation}\\b`))
+  }
+})
+
+test('objective marker names reveal community units without losing input', async ({
+  page,
+}) => {
+  await page.goto('/hs?e2e=1')
+  await waitForAppReady(page)
+  await page.keyboard.press('m')
+
+  const nameInput = page.getByRole('combobox', {
+    name: 'Objective marker name',
+  })
+  const markerControls = page.locator('[data-slot="card"]').filter({
+    has: nameInput,
+  })
+  const includeVC = markerControls.getByRole('checkbox', {
+    name: 'Include VC unit/terrain data',
+  })
+  await expect(
+    page.getByRole('checkbox', { name: 'Include VC unit/terrain data' }),
+  ).toHaveCount(1)
+  if (await includeVC.isChecked()) await includeVC.uncheck()
+  await expect(includeVC).not.toBeChecked()
+  await nameInput.fill('Hro')
+  await expect(
+    page.getByRole('option', { name: 'Hrognak (1.0)', exact: true }),
+  ).toHaveCount(0)
+
+  await includeVC.check()
+  await expect(nameInput).toHaveValue('Hro')
+  await nameInput.click()
+  await expect(
+    page.getByRole('option', { name: 'Hrognak (1.0)', exact: true }),
+  ).toBeVisible()
+})
+
+test('map inventory and pieces grid can reveal community pieces', async ({
+  page,
+}) => {
+  await page.goto(VC_MAP_URL)
+  await waitForAppReady(page)
+  await openDrawer(page)
+  await page.getByRole('button', { name: 'View Map Inventory' }).click()
+
+  const inventoryDialog = page.getByRole('dialog', {
+    name: 'View Map Inventory',
+  })
+  const inventorySwitch = inventoryDialog.getByRole('checkbox', {
+    name: 'Include VC unit/terrain data',
+  })
+  await expect(inventorySwitch).toBeChecked()
+  await inventorySwitch.uncheck()
+  await expect(
+    inventoryDialog.getByRole('button', { name: 'Set Void Mat as pen mode' }),
+  ).toHaveCount(0)
+  await inventorySwitch.check()
+  await expect(
+    inventoryDialog.getByRole('button', { name: 'Set Void Mat as pen mode' }),
+  ).toBeVisible()
+  await inventoryDialog.getByRole('button', { name: 'Close' }).click()
+
+  await openDrawer(page)
+  await page.getByRole('button', { name: 'View Pieces Grid' }).click()
+  const gridDialog = page.getByRole('dialog', { name: /Pieces Grid/ })
+  const gridSwitch = gridDialog.getByRole('checkbox', {
+    name: 'Include VC unit/terrain data',
+  })
+  await expect(gridSwitch).toBeChecked()
+  await gridSwitch.uncheck()
+  await expect(gridDialog.getByText('Void Mat', { exact: true })).toHaveCount(0)
+  await gridSwitch.check()
+  await expect(
+    gridDialog.getByText('Void Mat', { exact: true }).first(),
+  ).toBeVisible()
+})
+
+test('the collection adaptation dialog can reveal community obstacles', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('pieceInventory', JSON.stringify({ g1: 1 }))
+  })
+  await page.goto(mapUrl(VC_MAP, [`0~4~4~0~${Pieces.twoWayPylon}`]))
+  await waitForAppReady(page)
+  await openDrawer(page)
+  await page.getByRole('button', { name: 'Adapt to my Collection' }).click()
+
+  const dialog = page.getByRole('dialog', {
+    name: 'Adapt to my Collection',
+  })
+  const includeVC = dialog.getByRole('checkbox', {
+    name: 'Include VC unit/terrain data',
+  })
+  await expect(includeVC).toBeChecked()
+  await expect(dialog.getByText('Two-Way Pylon', { exact: true })).toBeVisible()
+  await includeVC.uncheck()
+  await expect(dialog.getByText('Two-Way Pylon', { exact: true })).toHaveCount(
+    0,
+  )
+  await includeVC.check()
+  await expect(dialog.getByText('Two-Way Pylon', { exact: true })).toBeVisible()
+})

@@ -12,6 +12,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery'
 import React from 'react'
 import { piecesSoFar } from '../data/pieces'
 import { isPieceOfferedForVC } from '../data/vcContent'
+import { CommunityContentSwitch } from '../layout/CommunityContentSwitch'
 import { DIALOGS } from '../layout/dialogNames'
 import useBoundStore from '../store/store'
 import {
@@ -38,6 +39,9 @@ const ViewMapInventoryDialog = () => {
   const hexMap = useBoundStore((state) => state.hexMap)
   const boardPieces = useBoundStore((state) => state.boardPieces)
   const includeVCContent = useBoundStore((state) => state.includeVCContent)
+  const toggleIncludeVCContent = useBoundStore(
+    (state) => state.toggleIncludeVCContent,
+  )
   const terrainConstraintSource = useBoundStore(
     (state) => state.terrainConstraintSource,
   )
@@ -136,6 +140,12 @@ const ViewMapInventoryDialog = () => {
           <DialogTitle>View Map Inventory</DialogTitle>
         </DialogHeader>
         <DialogBody>
+          <div className="mb-2">
+            <CommunityContentSwitch
+              checked={includeVCContent}
+              onCheckedChange={toggleIncludeVCContent}
+            />
+          </div>
           <div>
             {sortedPieceIDs.map((pieceID) => {
               const available = combinedInventory[pieceID] || 0
