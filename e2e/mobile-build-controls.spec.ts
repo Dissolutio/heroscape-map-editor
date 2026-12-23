@@ -410,6 +410,12 @@ test("the phone toolbox moves pieces to exact levels in Bird's eye and says why 
   await settings.getByRole('combobox', { name: 'Camera mode' }).click()
   await pickFromMenu(page, /Bird's eye/)
   await page.getByRole('button', { name: 'Close settings' }).click()
+  const viewingLevel = () =>
+    page.evaluate(() => window.__TEST__?.snapshot().viewingLevel ?? 0)
+  const initialLevel = await viewingLevel()
+  if (initialLevel < 1) await page.keyboard.press('PageUp')
+  if (initialLevel > 1) await page.keyboard.press('PageDown')
+  await expect.poll(viewingLevel).toBe(1)
   const grass = await findPieceUid(page, { inventoryID: 'g1', q: 0, r: 2 })
   await clickPieceAndExpectSelected(page, grass)
   const toolbox = page.getByTestId('selected-piece-toolbox')
@@ -443,6 +449,12 @@ test('the phone toolbox explains an unsupported drag target', async ({
   await pickFromMenu(page, /Bird's eye/)
   await page.getByRole('button', { name: 'Close settings' }).click()
 
+  const viewingLevel = () =>
+    page.evaluate(() => window.__TEST__?.snapshot().viewingLevel ?? 0)
+  const initialLevel = await viewingLevel()
+  if (initialLevel < 1) await page.keyboard.press('PageUp')
+  if (initialLevel > 1) await page.keyboard.press('PageDown')
+  await expect.poll(viewingLevel).toBe(1)
   const grass = await findPieceUid(page, { inventoryID: 'g1', q: 0, r: 2 })
   await clickPieceAndExpectSelected(page, grass)
   const toolbox = page.getByTestId('selected-piece-toolbox')
