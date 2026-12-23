@@ -22,7 +22,13 @@ const toneMappings: Record<ToneMapping, ThreeToneMapping> = {
 }
 
 export default function LookSettingsApplier() {
-  const { backgroundColor } = useSceneColors()
+  const { backgroundColor, tableColor } = useSceneColors()
+  const isInfiniteMap = useBoundStore(
+    (state) => state.hexMap.shape === 'infinite',
+  )
+  const isHideTableTop = useBoundStore((state) => state.isHideTableTop)
+  const sceneBackgroundColor =
+    isInfiniteMap && !isHideTableTop ? tableColor : backgroundColor
   const lookSettings = useBoundStore((state) => state.lookSettings)
   const isTakingTransparentPicture = useBoundStore(
     (state) =>
@@ -98,6 +104,6 @@ export default function LookSettingsApplier() {
   }, [lookSettings.shine])
 
   return isTakingTransparentPicture ? null : (
-    <color attach="background" args={[backgroundColor]} />
+    <color attach="background" args={[sceneBackgroundColor]} />
   )
 }
