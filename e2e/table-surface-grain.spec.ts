@@ -41,12 +41,16 @@ async function setView(
   await waitForAppReady(page)
 }
 
-async function sampleTable(page: Page, radius = 20) {
+async function sampleTable(
+  page: Page,
+  radius = 20,
+  center = { x: 0.5, y: 0.5 },
+) {
   const canvas = await page.locator('canvas[data-engine]').boundingBox()
   if (!canvas) throw new Error('The rendered canvas is missing')
   const image = PNG.sync.read(await page.screenshot())
-  const centerX = Math.round(canvas.x + canvas.width / 2)
-  const centerY = Math.round(canvas.y + canvas.height / 2)
+  const centerX = Math.round(canvas.x + canvas.width * center.x)
+  const centerY = Math.round(canvas.y + canvas.height * center.y)
   const channels: [number[], number[], number[]] = [[], [], []]
 
   for (let dy = -radius; dy <= radius; dy += 1) {
@@ -157,7 +161,10 @@ for (const theme of ['light', 'dark'] as const) {
 
       if (view.name === 'Free camera') {
         await setLowCameraAngle(page)
-        const lowAngleColor = await sampleTable(page)
+        const lowAngleColor = await sampleTable(page, 20, {
+          x: 0.75,
+          y: 0.25,
+        })
         const averageShift = Math.max(
           ...plainColor.average.map((channel, index) =>
             Math.abs(channel - lowAngleColor.average[index]),

@@ -209,7 +209,10 @@ test.describe('touch help on phones', () => {
     page,
   }) => {
     const dock = await openBuildPicker(page)
-    await dock.getByRole('button', { name: 'Map marks' }).click()
+    await dock
+      .getByRole('region', { name: 'Piece picker' })
+      .getByRole('button', { name: 'Map marks', exact: true })
+      .click()
 
     await expect(
       dock
