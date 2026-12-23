@@ -23,6 +23,7 @@ export default function MyCameraControls({
   const isBirdsEye = useBoundStore((s) => s.cameraMode === 'birdsEye')
   const camera = useThree((s) => s.camera)
   const invalidate = useThree((s) => s.invalidate)
+  const domElement = useThree((s) => s.gl.domElement)
   const poses = useRef<
     Partial<
       Record<
@@ -32,6 +33,93 @@ export default function MyCameraControls({
     >
   >({})
   const appliedMode = useRef<'free' | 'birdsEye' | null>(null)
+
+  useEffect(() => {
+    const controls = cameraControlsRef.current
+    if (!controls) return
+    const originalTwoTouchAction = controls.touches.two
+    const ownerDocument = domElement.ownerDocument
+    const points = new Map<number, { x: number; y: number }>()
+    let pinch:
+      | { fingerDistance: number; cameraDistance: number; zoom: number }
+      | undefined
+    const getFingerDistance = (
+      touchPoints: Map<number, { x: number; y: number }>,
+    ) => {
+      const [first, second] = touchPoints.values()
+      return Math.hypot(first.x - second.x, first.y - second.y)
+    }
+    const startPinch = () => {
+      if (points.size !== 2) {
+        pinch = undefined
+        return
+      }
+      const position = controls.getPosition(new Vector3())
+      const target = controls.getTarget(new Vector3())
+      pinch = {
+        fingerDistance: getFingerDistance(points),
+        cameraDistance: position.distanceTo(target),
+        zoom: controls.camera.zoom,
+      }
+    }
+    const pointerDown = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') return
+      points.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (points.size >= 2) {
+        controls.touches.two = CameraControlsImpl.ACTION.TOUCH_TRUCK
+        startPinch()
+      }
+    }
+    const pointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') return
+      const previous = points.get(event.pointerId)
+      if (!previous) return
+      if (points.size === 2 && pinch) {
+        const nextPoints = new Map(points)
+        nextPoints.set(event.pointerId, {
+          x: event.clientX,
+          y: event.clientY,
+        })
+        const nextDistance = getFingerDistance(nextPoints)
+        if (pinch.fingerDistance > 0 && nextDistance > 0) {
+          const ratio = nextDistance / pinch.fingerDistance
+          if ('isOrthographicCamera' in controls.camera) {
+            pinch.zoom = Math.max(
+              controls.minZoom,
+              Math.min(controls.maxZoom, pinch.zoom * ratio),
+            )
+            controls.zoomTo(pinch.zoom)
+          } else {
+            pinch.cameraDistance = Math.max(
+              controls.minDistance,
+              Math.min(controls.maxDistance, pinch.cameraDistance / ratio),
+            )
+            controls.dollyTo(pinch.cameraDistance)
+          }
+        }
+        pinch.fingerDistance = nextDistance
+      }
+      points.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    }
+    const pointerEnd = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') return
+      points.delete(event.pointerId)
+      if (points.size === 2) startPinch()
+      else if (points.size < 2) pinch = undefined
+    }
+    controls.touches.two = CameraControlsImpl.ACTION.TOUCH_TRUCK
+    domElement.addEventListener('pointerdown', pointerDown, true)
+    ownerDocument.addEventListener('pointermove', pointerMove, true)
+    ownerDocument.addEventListener('pointerup', pointerEnd, true)
+    ownerDocument.addEventListener('pointercancel', pointerEnd, true)
+    return () => {
+      domElement.removeEventListener('pointerdown', pointerDown, true)
+      ownerDocument.removeEventListener('pointermove', pointerMove, true)
+      ownerDocument.removeEventListener('pointerup', pointerEnd, true)
+      ownerDocument.removeEventListener('pointercancel', pointerEnd, true)
+      controls.touches.two = originalTwoTouchAction
+    }
+  }, [camera, cameraControlsRef, domElement])
 
   useEffect(
     () =>

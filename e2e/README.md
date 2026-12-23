@@ -55,7 +55,8 @@ own drops.
 loads, and separation from mobile build controls in portrait and landscape.
 `build-dock.spec.ts` checks piece selection and placement from all eight families
 on desktop and a 360 × 640 touch viewport, repeated compact rotation taps on a
-phone, camera-aligned rotation, and level entry.
+phone, camera-aligned rotation, level entry, remembered size selection while
+Select is active, and the first-visit Grass pen after the default map loads.
 `mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
 the selected-piece toolbox (including selecting everything on top), drag-target
 support reasons, and condensed landscape layout.
@@ -83,9 +84,9 @@ not included in this pixel sweep.
 
 `birds-eye-camera.spec.ts`, `birds-eye-projection.spec.ts`, and
 `birds-eye-touch.spec.ts` cover the opt-in camera, Free restoration,
-shadow maps, fit/lock, placement, phone tap/pan/pinch gestures, selected-piece
-drag cancellation, long-press actions, and viewed-level-only touch in both
-Bird's-eye looks.
+shadow maps, fit/lock, placement, phone tap/pan/pinch gestures (including
+pinch-scale tracking in Bird's-eye and Free), selected-piece drag cancellation,
+long-press actions, and viewed-level-only touch in both Bird's-eye looks.
 `piece-wheel-rotation.spec.ts` covers placement/selection wheel rotation,
 zoom modifiers, grouped undo, the persistent first-use hint, immediate
 canonical rotation with a transient scene tween, and pen-preview rotation.
