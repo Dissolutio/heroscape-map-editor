@@ -3,12 +3,36 @@ import { useThree } from '@react-three/fiber'
 import CameraControlsImpl from 'camera-controls'
 import type React from 'react'
 import { useEffect, useRef } from 'react'
+import { enqueueSnackbar } from 'notistack'
 import { Vector3 } from 'three'
 import useBoundStore from '../../store/store'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { useHotkeyConfig } from '../../controls/useHotkeyConfig'
 import type { HotkeyAction } from '../../data/hotkeys'
 import { applyCameraPose, BIRDS_EYE_UP, birdsEyePosition } from './birdsEyePose'
+
+let hasShownCameraLockHint = false
+let cameraLockWiggleTimer: number | null = null
+
+function signalCameraLockedGesture() {
+  const root = document.documentElement
+  root.dataset.cameraLockWiggle = 'true'
+  if (cameraLockWiggleTimer !== null) {
+    window.clearTimeout(cameraLockWiggleTimer)
+  }
+  cameraLockWiggleTimer = window.setTimeout(() => {
+    delete root.dataset.cameraLockWiggle
+    cameraLockWiggleTimer = null
+  }, 450)
+  if (hasShownCameraLockHint) return
+  hasShownCameraLockHint = true
+  enqueueSnackbar({
+    message: 'The camera is locked. Tap the lock to move it.',
+    variant: 'info',
+    autoHideDuration: 4000,
+    preventDuplicate: true,
+  })
+}
 
 export default function MyCameraControls({
   cameraControlsRef,
@@ -40,6 +64,7 @@ export default function MyCameraControls({
     const originalTwoTouchAction = controls.touches.two
     const ownerDocument = domElement.ownerDocument
     const points = new Map<number, { x: number; y: number }>()
+    const lockGestureOrigins = new Map<number, { x: number; y: number }>()
     let pinch:
       | { fingerDistance: number; cameraDistance: number; zoom: number }
       | undefined
@@ -68,10 +93,23 @@ export default function MyCameraControls({
       // pinch tracker sees it. A primary touch starts a fresh contact set.
       if (event.isPrimary) {
         points.clear()
+        lockGestureOrigins.clear()
         pinch = undefined
       }
       points.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      lockGestureOrigins.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      })
       if (points.size >= 2) {
+        const store = useBoundStore.getState()
+        if (
+          store.isCameraDisabled &&
+          !store.isDraggingPiece &&
+          !store.objectiveMarkerDragPreview
+        ) {
+          signalCameraLockedGesture()
+        }
         controls.touches.two = CameraControlsImpl.ACTION.TOUCH_TRUCK
         startPinch()
       }
@@ -80,6 +118,20 @@ export default function MyCameraControls({
       if (event.pointerType !== 'touch') return
       const previous = points.get(event.pointerId)
       if (!previous) return
+      const store = useBoundStore.getState()
+      if (store.isCameraDisabled) {
+        const origin = lockGestureOrigins.get(event.pointerId)
+        if (
+          !store.isDraggingPiece &&
+          !store.objectiveMarkerDragPreview &&
+          origin &&
+          Math.hypot(event.clientX - origin.x, event.clientY - origin.y) >= 8
+        ) {
+          signalCameraLockedGesture()
+        }
+        points.set(event.pointerId, { x: event.clientX, y: event.clientY })
+        return
+      }
       if (points.size === 2 && pinch) {
         const nextPoints = new Map(points)
         nextPoints.set(event.pointerId, {
@@ -110,6 +162,7 @@ export default function MyCameraControls({
     const pointerEnd = (event: PointerEvent) => {
       if (event.pointerType !== 'touch') return
       points.delete(event.pointerId)
+      lockGestureOrigins.delete(event.pointerId)
       if (points.size === 2) startPinch()
       else if (points.size < 2) pinch = undefined
     }

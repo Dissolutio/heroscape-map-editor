@@ -3,17 +3,28 @@ import {
   TOUCH_DRAG_EDGE_ZONE_PX,
   TOUCH_DRAG_MAX_FRAME_SECONDS,
   TOUCH_DRAG_MAX_SPEED_PX_PER_SECOND,
+  TOUCH_DRAG_LOCKED_SPEED_SCALE,
   advanceTouchEdgePanState,
   createTouchEdgePanState,
   getTouchEdgePanDistance,
   getTouchEdgePanElapsedSeconds,
   getTouchEdgePanSpeed,
   limitTouchEdgePanAtBounds,
+  scaleTouchEdgePanSpeedForResistance,
 } from '../world/drag/touchDragPan'
 
 const viewport = { width: 400, height: 800 }
 
 describe('touch drag edge panning', () => {
+  it('slows camera movement under camera-lock resistance', () => {
+    const speed = { x: -TOUCH_DRAG_MAX_SPEED_PX_PER_SECOND, y: 180 }
+    expect(scaleTouchEdgePanSpeedForResistance(speed, false)).toBe(speed)
+    expect(scaleTouchEdgePanSpeedForResistance(speed, true)).toEqual({
+      x: -TOUCH_DRAG_MAX_SPEED_PX_PER_SECOND * TOUCH_DRAG_LOCKED_SPEED_SCALE,
+      y: 180 * TOUCH_DRAG_LOCKED_SPEED_SCALE,
+    })
+  })
+
   it('starts in each edge zone and eases from zero to maximum speed', () => {
     const cases = [
       {

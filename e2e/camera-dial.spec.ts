@@ -6,6 +6,7 @@ test('mobile camera dial opens by hold or keyboard and closes after use', async 
   const context = await browser.newContext({
     baseURL: 'http://localhost:5173',
     hasTouch: true,
+    isMobile: true,
     viewport: { width: 390, height: 844 },
   })
   const page = await context.newPage()
@@ -15,6 +16,11 @@ test('mobile camera dial opens by hold or keyboard and closes after use', async 
     await page.emulateMedia({ reducedMotion: 'reduce' })
 
     const camera = page.getByRole('group', { name: 'Camera controls' })
+    await camera.getByRole('button', { name: 'Unlock camera' }).click()
+    await expect(
+      camera.getByRole('button', { name: 'Close camera actions' }),
+    ).toBeVisible()
+    await page.keyboard.press('Escape')
     const trigger = camera.getByRole('button', { name: 'Zoom to map' })
     const bounds = await trigger.boundingBox()
     if (!bounds) throw new Error('Camera dial trigger is not visible')
@@ -64,11 +70,13 @@ test('mobile camera dial opens by hold or keyboard and closes after use', async 
     await expect(trigger).toHaveAttribute('aria-expanded', 'false')
     await expect(
       camera.getByRole('button', { name: 'Unlock camera' }),
-    ).toHaveCount(0)
+    ).toBeVisible()
 
     await trigger.focus()
     await page.keyboard.press('ArrowDown')
-    const unlock = camera.getByRole('button', { name: 'Unlock camera' })
+    const unlock = camera
+      .locator('#camera-dial-actions')
+      .getByRole('button', { name: 'Unlock camera' })
     await expect(unlock).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(trigger).toHaveAttribute('aria-expanded', 'false')
@@ -83,5 +91,73 @@ test('mobile camera dial opens by hold or keyboard and closes after use', async 
     await page.keyboard.press('Escape')
   } finally {
     await context.close()
+  }
+})
+
+test('camera lock defaults by device and remembers the phone choice', async ({
+  browser,
+}) => {
+  const phone = await browser.newContext({
+    baseURL: 'http://localhost:5173',
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  })
+  const desktop = await browser.newContext({
+    baseURL: 'http://localhost:5173',
+    viewport: { width: 1280, height: 800 },
+  })
+  try {
+    const phonePage = await phone.newPage()
+    await phonePage.goto(FIXTURE_URL)
+    await waitForAppReady(phonePage)
+    const phoneCamera = phonePage.getByRole('group', {
+      name: 'Camera controls',
+    })
+    const unlock = phoneCamera.getByRole('button', { name: 'Unlock camera' })
+    await expect(unlock).toBeVisible()
+    await unlock.click()
+    await expect(
+      phoneCamera.getByRole('button', { name: 'Close camera actions' }),
+    ).toBeVisible()
+    await phonePage.reload()
+    await waitForAppReady(phonePage)
+    await expect(
+      phonePage
+        .getByRole('group', { name: 'Camera controls' })
+        .getByRole('button', { name: 'Open camera actions' }),
+    ).toBeVisible()
+    await phonePage
+      .getByRole('group', { name: 'Camera controls' })
+      .getByRole('button', { name: 'Open camera actions' })
+      .click()
+    await phonePage
+      .getByRole('group', { name: 'Camera controls' })
+      .getByRole('button', { name: 'Lock camera' })
+      .click()
+    await phonePage.reload()
+    await waitForAppReady(phonePage)
+    await expect(
+      phonePage
+        .getByRole('group', { name: 'Camera controls' })
+        .getByRole('button', { name: 'Unlock camera' }),
+    ).toBeVisible()
+
+    const desktopPage = await desktop.newPage()
+    await desktopPage.goto(FIXTURE_URL)
+    await waitForAppReady(desktopPage)
+    await expect(
+      desktopPage
+        .getByRole('group', { name: 'Camera controls' })
+        .getByRole('button', { name: 'Lock camera' }),
+    ).toBeVisible()
+    await expect(
+      desktopPage
+        .getByRole('group', { name: 'Camera controls' })
+        .getByRole('button', { name: 'Unlock camera' }),
+    ).toHaveCount(0)
+  } finally {
+    await phone.close()
+    await desktop.close()
   }
 })

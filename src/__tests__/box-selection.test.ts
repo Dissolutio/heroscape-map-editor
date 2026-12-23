@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BoxGeometry,
+  InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  OrthographicCamera,
+  Scene,
+} from 'three'
+import {
   addBoxSelectionGroups,
   excludeBoxSelectionMarkers,
   doesTriangleIntersectRectangle,
@@ -8,6 +16,8 @@ import {
   getPieceUIDsInRectangle,
   type BoxSelectionCandidate,
 } from '../world/boxSelection'
+import { getProjectedPieceTriangles } from '../world/boxSelectionRendering'
+import { getDreiInstanceUIDs } from '../world/maphex/instance-hex'
 import { Pieces } from '../types'
 
 const candidate = (
@@ -60,6 +70,61 @@ describe('box selection hit testing', () => {
         bottom: 28,
       }),
     ).toBe(false)
+  })
+
+  it('ignores projected meshes that do not write visible color', () => {
+    const scene = new Scene()
+    const camera = new OrthographicCamera(-2, 2, 2, -2, 0.1, 100)
+    camera.position.z = 5
+    camera.lookAt(0, 0, 0)
+    const visible = new Mesh(
+      new BoxGeometry(0.5, 0.5, 0.5),
+      new MeshBasicMaterial(),
+    )
+    visible.userData.boardPieceUID = 'visible'
+    const noColor = new Mesh(
+      new BoxGeometry(0.5, 0.5, 0.5),
+      new MeshBasicMaterial({ colorWrite: false }),
+    )
+    noColor.position.x = -0.5
+    noColor.userData.boardPieceUID = 'no-color'
+    const transparent = new Mesh(
+      new BoxGeometry(0.5, 0.5, 0.5),
+      new MeshBasicMaterial({ opacity: 0 }),
+    )
+    transparent.position.x = 0.5
+    transparent.userData.boardPieceUID = 'transparent'
+    scene.add(visible, noColor, transparent)
+
+    const trianglesByUID = getProjectedPieceTriangles(
+      scene,
+      camera,
+      { width: 100, height: 100 },
+      new Set(['visible', 'no-color', 'transparent']),
+      { left: 0, top: 0, right: 100, bottom: 100 },
+    )
+
+    expect([...trianglesByUID.keys()]).toEqual(['visible'])
+  })
+
+  it('keeps instance UIDs in the live Drei draw order after reordering', () => {
+    const mesh = new InstancedMesh(
+      new BoxGeometry(),
+      new MeshBasicMaterial(),
+      2,
+    )
+    const first = {
+      current: { userData: { boxSelectionPieceUID: 'first' } },
+    }
+    const second = {
+      current: { userData: { boxSelectionPieceUID: 'second' } },
+    }
+    mesh.userData.instances = [first, second]
+
+    expect(getDreiInstanceUIDs(mesh)).toEqual(['first', 'second'])
+
+    mesh.userData.instances = [second, first]
+    expect(getDreiInstanceUIDs(mesh)).toEqual(['second', 'first'])
   })
 
   it('skips a fully hidden piece with Shift but includes it in X-ray', () => {

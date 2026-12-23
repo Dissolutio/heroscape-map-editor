@@ -212,6 +212,7 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
         controls: cameraControlsRef.current,
         get: getR3F,
         getHexMap: () => useBoundStore.getState().hexMap,
+        resisted: useBoundStore.getState().isCameraDisabled,
         onError: () => {
           if (!press) return
           press.cancelled = true

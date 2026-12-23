@@ -95,11 +95,15 @@ chosen table color.
 `birds-eye-camera.spec.ts`, `birds-eye-projection.spec.ts`, and
 `birds-eye-touch.spec.ts` cover the opt-in camera, Free restoration,
 shadow maps, fit/lock, placement, phone tap/pan/pinch gestures (including
-pinch-scale tracking in Bird's-eye and Free), selected-piece drag cancellation,
-long-press actions, and viewed-level-only touch in both Bird's-eye looks.
+pinch-scale tracking in Bird's-eye and Free), the touch-first camera lock,
+remembered unlocks, and resisted edge drags that return the camera after drop;
+they also cover selected-piece drag cancellation, long-press actions, and
+viewed-level-only touch in both Bird's-eye looks.
 `piece-wheel-rotation.spec.ts` covers placement/selection wheel rotation,
 zoom modifiers, grouped undo, the persistent first-use hint, immediate
-canonical rotation with a transient scene tween, and pen-preview rotation.
+canonical rotation with a transient scene tween, pen-preview rotation, and
+Low-tier animation frames for three-piece selections in Free and both Bird's
+eye looks plus an 80-piece selection.
 `birds-eye-editing.spec.ts` covers viewed-level-only mouse interaction and
 placement in both looks, empty-hex selection clearing, view-only level
 navigation with a selection, selected-piece elevation, fixed-level drag with
@@ -113,6 +117,8 @@ bridge, onion-skin visibility, and picking through ghosts at both looks.
 It also checks that each objective marker above is drawn exactly once.
 `birds-eye-lower-fade.spec.ts` samples grass pixels one level below the viewed
 level in both looks and themes, comparing one tile with a five-tile stack.
+`birds-eye-grid-lines.spec.ts` pixel-checks the current, one-below, and deep
+states in both looks, themes, and fixed/infinite maps.
 
 `touch-edge-pan.spec.ts` holds a dragged piece at the screen edge on a phone and
 follows where another piece is drawn: the map must move during the hold, not on
@@ -127,7 +133,8 @@ far-away placement, selected-piece drag, one-finger pan from empty table,
 touch edge-panning on infinite and fixed maps with the real camera and screen
 positions checked during the hold and through the drop in Free and Bird's eye,
 and undo at desktop and phone sizes. `infinite-grid-visual.spec.ts` also
-verifies that infinite maps show the fading grid with the preview setting off.
+verifies that infinite maps show the fading grid with the preview setting off
+and in Bird's-eye at level 1; fixed maps honor the grid setting in Bird's-eye.
 `infinite-map-empty.spec.ts` checks an infinite map with nothing on it, in Free
 and Bird's eye: the camera stays usable on creation, on Zoom to map and on the
 first pen preview; land can be placed; and both the hex highlight and the pen
@@ -159,6 +166,9 @@ Tag a test with `{ tag: '@smoke' }` as its second argument. Keep the set
 small: it is the quick check that runs on every PR (job `e2e-smoke`) and
 the one local agents may run. Run a single spec with
 `npx playwright test <spec>`.
+
+`pull-to-build.spec.ts` covers dock gestures, first-use hints, painting state,
+and active-piece placement at portrait phone, landscape phone, and desktop sizes.
 
 The CI job splits the five shards by individual test (`fullyParallel: true`)
 and runs one worker per shard to avoid starving software WebGL. Local runs keep
@@ -438,7 +448,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Copying an oversized map as a reduced share link without changing the editor map                                                                                                                                                     | `e2e/share-url-fallback.spec.ts`                                                    |
 | Ship Wall symbols remain in the 2D view after a water tile takes their origin hex                                                                                                                                                    | `e2e/origin-symbol-overlap.spec.ts`                                                 |
 | Empty-hex deselection, pen placement, moved camera releases over pieces, and selection safety                                                                                                                                        | `e2e/empty-hex-selection.spec.ts`                                                   |
-| Shift-drag box selection, preview, cancellation, Shift-click toggling/hotkeys, Free/Bird's-eye views, and DPR-2 Flat-tile ray-oracle coverage on real maps                                                                           | `e2e/box-selection.spec.ts`                                                         |
+| Box-selection preview, cancellation, modifier clicks, Free/Bird's-eye Models/Flat tiles, and a real-map fine-grid ray-pick oracle across renderer tiers and DPRs                                                                     | `e2e/box-selection.spec.ts`                                                         |
 | Right-click selection actions, including moving a selected stack together with one undo, keyboard dismissal, moved camera-release safety, and graphics-tier coverage                                                                 | `e2e/selection-context-menu.spec.ts`                                                |
 | Hiding placed start zones in the 3D view                                                                                                                                                                                             | `e2e/start-zone-visibility.spec.ts`                                                 |
 | Hiding glyphs in 3D while preserving SVG downloads                                                                                                                                                                                   | `e2e/glyph-visibility.spec.ts`                                                      |
@@ -453,7 +463,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Per-hex land pixels, diffuse textures, tier changes, and lights toggles                                                                                                                                                              | `e2e/per-hex-land.spec.ts`                                                          |
 | Multi-hex fluid cap join vertices and dark-pixel checks at Medium/High                                                                                                                                                               | `e2e/fluid-cap-vertices.spec.ts`                                                    |
 | Hive, jungle palm, evergreen, Snow Evergreen, and Marvel Ruin, Stone Wall, Ruins 2/3 texture maps and selection across Low/Medium/High, transparent placement previews, lazy tier loading, and picture-only High setting restoration | `e2e/graphics-tier.spec.ts`                                                         |
-| Opt-in performance overlay, repeatable 5,000-piece compact-map software-WebGL grid measurement, per-phase p50/p95/worst frame times, draw calls/resources, and paint latency                                                         | `e2e/performance.spec.ts`                                                           |
+| Opt-in performance overlay, 5,000-piece software-WebGL grid and 500-piece selection-motion measurements, per-phase p50/p95/worst frame times, draw calls/resources, and paint latency                                                | `e2e/performance.spec.ts`                                                           |
 
 The map-settle tracker also feeds the app's startup UI in normal runs. The
 window bridge, hidden status element, deterministic rotation, and other
