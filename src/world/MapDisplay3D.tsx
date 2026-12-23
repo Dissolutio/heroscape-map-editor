@@ -6,7 +6,10 @@ import { worldToCube } from '../data/dragMove.ts'
 import { getInfiniteMapContentBounds } from '../data/infiniteMap.ts'
 import { getFlatTileRecipe } from '../flat-tiles/converter.ts'
 import {
-  classifyBirdsEyePieces,
+  classifyBirdsEyeLevel,
+  getBirdsEyeDisplayedLevels,
+  getBirdsEyeGhostDistanceBucket,
+  getBirdsEyeGhostOpacity,
   partitionBirdsEyeGeometry,
   type BirdsEyeVisibility,
 } from '../data/birdsEyeVisibility.ts'
@@ -234,16 +237,24 @@ export default function MapDisplay3D({
   const pieceSize = useBoundStore((s) => s.pieceSize)
   const penModeRotation = useBoundStore((s) => s.penModeRotation)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
-  const visibilityByUID = useMemo(
+  const displayedLevelsByUID = useMemo(
     () =>
       isBirdsEye
-        ? classifyBirdsEyePieces(
-            { boardHexes, boardPieces },
-            viewingLevel,
-            onionSkin,
+        ? getBirdsEyeDisplayedLevels({ boardHexes, boardPieces })
+        : undefined,
+    [boardHexes, boardPieces, isBirdsEye],
+  )
+  const visibilityByUID = useMemo(
+    () =>
+      displayedLevelsByUID
+        ? new Map(
+            [...displayedLevelsByUID].map(([uid, level]) => [
+              uid,
+              classifyBirdsEyeLevel(level, viewingLevel, onionSkin),
+            ]),
           )
         : undefined,
-    [boardHexes, boardPieces, isBirdsEye, onionSkin, viewingLevel],
+    [displayedLevelsByUID, onionSkin, viewingLevel],
   )
   const effectiveGraphicsTier = useBoundStore((s) => s.effectiveGraphicsTier)
   const genericSolidCapColor = useBoundStore((s) => s.genericSolidCapColor)
@@ -474,7 +485,9 @@ export default function MapDisplay3D({
           <BirdsEyeMapGeometry
             boardHexes={boardHexes}
             boardPieces={boardPieces}
+            displayedLevelsByUID={displayedLevelsByUID}
             visibilityByUID={visibilityByUID}
+            viewingLevel={viewingLevel}
             onionSkin={onionSkin}
             suspendAppearance={ghostOtherPieces}
             isPerHexLand={isPerHexLand}
@@ -496,7 +509,9 @@ export default function MapDisplay3D({
 function BirdsEyeMapGeometry({
   boardHexes,
   boardPieces,
+  displayedLevelsByUID,
   visibilityByUID,
+  viewingLevel,
   onionSkin,
   suspendAppearance,
   isPerHexLand,
@@ -511,7 +526,9 @@ function BirdsEyeMapGeometry({
 }: {
   boardHexes: BoardHexes
   boardPieces: BoardPiece[]
+  displayedLevelsByUID: ReadonlyMap<string, number> | undefined
   visibilityByUID: ReadonlyMap<string, BirdsEyeVisibility>
+  viewingLevel: number
   onionSkin: boolean
   suspendAppearance: boolean
   isPerHexLand: boolean
@@ -527,159 +544,210 @@ function BirdsEyeMapGeometry({
   >['onPointerUpPaintPiece']
 }) {
   const groups = useMemo(() => {
-    return partitionBirdsEyeGeometry(boardHexes, boardPieces, visibilityByUID)
-  }, [boardHexes, boardPieces, visibilityByUID])
+    return partitionBirdsEyeGeometry(
+      boardHexes,
+      boardPieces,
+      visibilityByUID,
+      displayedLevelsByUID,
+      viewingLevel,
+    )
+  }, [
+    boardHexes,
+    boardPieces,
+    displayedLevelsByUID,
+    visibilityByUID,
+    viewingLevel,
+  ])
+  const objectiveMarkers = useBoundStore((s) => s.hexMap.objectiveMarkers)
+  // A marker above can be the only thing at its distance.
+  const ghostGroups = new Map(groups.ghostsByDistance)
+  for (const marker of objectiveMarkers ?? []) {
+    const distance = marker.anchor.altitude - viewingLevel
+    if (distance <= 0) continue
+    const bucket = getBirdsEyeGhostDistanceBucket(distance)
+    if (!ghostGroups.has(bucket)) {
+      ghostGroups.set(bucket, { pieces: [], hexes: {} })
+    }
+  }
+  const renderGroups: Array<{
+    visibility: Exclude<BirdsEyeVisibility, 'hidden'>
+    pieces: BoardPiece[]
+    hexes: BoardHexes
+    opacity?: number
+    ghostDistance?: number
+  }> = [
+    { visibility: 'lower', ...groups.lower },
+    { visibility: 'current', ...groups.current },
+    ...(onionSkin
+      ? [...ghostGroups].map(([distance, group]) => ({
+          visibility: 'ghost' as const,
+          ...group,
+          opacity: getBirdsEyeGhostOpacity(distance),
+          ghostDistance: distance,
+        }))
+      : []),
+  ]
 
   return (
     <>
-      {(['lower', 'current', 'ghost'] as const).map((visibility) => {
-        if (visibility === 'ghost' && !onionSkin) return null
-        const { pieces, hexes } = groups[visibility]
-        const hexArray = Object.values(hexes).sort(
-          (a, b) => a.altitude - b.altitude,
-        )
-        const ids = new Set(
-          isPerHexLand
-            ? getLandHexInstanceIDs(hexes, pieces, Infinity, hiddenPieceUIDs)
-            : [],
-        )
-        const instances = getInstanceBoardHexes(
-          hexes,
-          hexArray,
-          false,
-          Infinity,
-          ids,
-          hiddenPieceUIDs,
-        )
-        const subterrain = isPerHexLand
-          ? []
-          : getLandSubterrainInstanceData(
-              pieces,
-              hexes,
-              Infinity,
-              hiddenPieceUIDs,
-            )
-        return (
-          <BirdsEyeAppearance
-            key={visibility}
-            visibility={visibility}
-            enabled={!suspendAppearance}
-          >
-            <ObjectiveMarkers3D birdsEyeVisibility={visibility} />
-            {isFlatLook ? (
-              <>
-                <Suspense fallback={null}>
-                  <FlatBirdsEyeGeometry
-                    boardHexes={hexes}
-                    pieces={pieces}
-                    visibility={visibility}
-                    hiddenPieceUIDs={hiddenPieceUIDs}
-                    unsupportedUIDSet={unsupportedUIDSet}
-                    dragUIDSet={dragUIDSet}
-                    isShowStartZones={isShowStartZones}
-                    isShowGlyphs={isShowGlyphs}
-                    onPointerUpPaintPiece={onPointerUpPaintPiece}
-                  />
-                </Suspense>
-                <SolidCaps
-                  boardHexArr={instances.solidHexCaps}
-                  onPointerUp={onPointerUpPaintPiece}
-                  showAll
-                  hitTestOnly
-                />
-                <FluidCaps
-                  boardHexArr={instances.fluidHexCaps}
-                  onPointerUp={onPointerUpPaintPiece}
-                  showAll
-                  hitTestOnly
-                />
-                {pieces
-                  .filter((piece) => {
-                    const recipe = getFlatTileRecipe(piece.inventoryID)
-                    return (
-                      !hiddenPieceUIDs.has(piece.uid) &&
-                      recipe !== undefined &&
-                      recipe.coverage !== 'none'
-                    )
-                  })
-                  .map((bp) => (
-                    <MapBoardPiece3D
-                      key={bp.uid}
-                      bp={bp}
-                      forceVisible
-                      hitTestOnly
-                      isUnsupported={
-                        unsupportedUIDSet.has(bp.uid) && !dragUIDSet.has(bp.uid)
-                      }
-                      onPointerUpPaintPiece={onPointerUpPaintPiece}
-                    />
-                  ))}
-                {hexArray
-                  .filter((bh) => !hiddenPieceUIDs.has(bh.boardPieceUID ?? ''))
-                  .map((bh) => (
-                    <MapHex3D
-                      key={bh.id}
-                      boardHex={bh}
-                      forceVisible
-                      hitTestOnly
-                      onPointerUpPaintPiece={onPointerUpPaintPiece}
-                    />
-                  ))}
-              </>
-            ) : (
-              <>
-                <SolidCaps
-                  boardHexArr={instances.solidHexCaps}
-                  onPointerUp={onPointerUpPaintPiece}
-                  showAll
-                />
-                <FluidCaps
-                  boardHexArr={instances.fluidHexCaps}
-                  onPointerUp={onPointerUpPaintPiece}
-                  showAll
-                />
-                <Suspense fallback={null}>
-                  {isPerHexLand ? (
-                    <LandHexInstanced
+      {renderGroups.map(
+        ({ visibility, pieces, hexes, opacity, ghostDistance }) => {
+          const hexArray = Object.values(hexes).sort(
+            (a, b) => a.altitude - b.altitude,
+          )
+          const ids = new Set(
+            isPerHexLand
+              ? getLandHexInstanceIDs(hexes, pieces, Infinity, hiddenPieceUIDs)
+              : [],
+          )
+          const instances = getInstanceBoardHexes(
+            hexes,
+            hexArray,
+            false,
+            Infinity,
+            ids,
+            hiddenPieceUIDs,
+          )
+          const subterrain = isPerHexLand
+            ? []
+            : getLandSubterrainInstanceData(
+                pieces,
+                hexes,
+                Infinity,
+                hiddenPieceUIDs,
+              )
+          return (
+            <BirdsEyeAppearance
+              key={`${visibility}-${opacity ?? ''}`}
+              visibility={visibility}
+              opacity={opacity}
+              enabled={!suspendAppearance}
+            >
+              <ObjectiveMarkers3D
+                birdsEyeVisibility={visibility}
+                ghostDistance={ghostDistance}
+              />
+              {isFlatLook ? (
+                <>
+                  <Suspense fallback={null}>
+                    <FlatBirdsEyeGeometry
                       boardHexes={hexes}
-                      boardPieces={pieces}
-                      viewingLevel={Infinity}
-                      genericColors={genericColors}
+                      pieces={pieces}
+                      visibility={visibility}
                       hiddenPieceUIDs={hiddenPieceUIDs}
+                      unsupportedUIDSet={unsupportedUIDSet}
+                      dragUIDSet={dragUIDSet}
+                      isShowStartZones={isShowStartZones}
+                      isShowGlyphs={isShowGlyphs}
                       onPointerUpPaintPiece={onPointerUpPaintPiece}
                     />
-                  ) : (
-                    <LandSubterrainInstanced data={subterrain} />
-                  )}
-                </Suspense>
-                {pieces
-                  .filter((bp) => !hiddenPieceUIDs.has(bp.uid))
-                  .map((bp) => (
-                    <MapBoardPiece3D
-                      key={bp.uid}
-                      bp={bp}
-                      forceVisible
-                      isUnsupported={
-                        unsupportedUIDSet.has(bp.uid) && !dragUIDSet.has(bp.uid)
-                      }
-                      onPointerUpPaintPiece={onPointerUpPaintPiece}
-                    />
-                  ))}
-                {hexArray
-                  .filter((bh) => !hiddenPieceUIDs.has(bh.boardPieceUID ?? ''))
-                  .map((bh) => (
-                    <MapHex3D
-                      key={bh.id}
-                      boardHex={bh}
-                      forceVisible
-                      onPointerUpPaintPiece={onPointerUpPaintPiece}
-                    />
-                  ))}
-              </>
-            )}
-          </BirdsEyeAppearance>
-        )
-      })}
+                  </Suspense>
+                  <SolidCaps
+                    boardHexArr={instances.solidHexCaps}
+                    onPointerUp={onPointerUpPaintPiece}
+                    showAll
+                    hitTestOnly
+                  />
+                  <FluidCaps
+                    boardHexArr={instances.fluidHexCaps}
+                    onPointerUp={onPointerUpPaintPiece}
+                    showAll
+                    hitTestOnly
+                  />
+                  {pieces
+                    .filter((piece) => {
+                      const recipe = getFlatTileRecipe(piece.inventoryID)
+                      return (
+                        !hiddenPieceUIDs.has(piece.uid) &&
+                        recipe !== undefined &&
+                        recipe.coverage !== 'none'
+                      )
+                    })
+                    .map((bp) => (
+                      <MapBoardPiece3D
+                        key={bp.uid}
+                        bp={bp}
+                        forceVisible
+                        hitTestOnly
+                        isUnsupported={
+                          unsupportedUIDSet.has(bp.uid) &&
+                          !dragUIDSet.has(bp.uid)
+                        }
+                        onPointerUpPaintPiece={onPointerUpPaintPiece}
+                      />
+                    ))}
+                  {hexArray
+                    .filter(
+                      (bh) => !hiddenPieceUIDs.has(bh.boardPieceUID ?? ''),
+                    )
+                    .map((bh) => (
+                      <MapHex3D
+                        key={bh.id}
+                        boardHex={bh}
+                        forceVisible
+                        hitTestOnly
+                        onPointerUpPaintPiece={onPointerUpPaintPiece}
+                      />
+                    ))}
+                </>
+              ) : (
+                <>
+                  <SolidCaps
+                    boardHexArr={instances.solidHexCaps}
+                    onPointerUp={onPointerUpPaintPiece}
+                    showAll
+                  />
+                  <FluidCaps
+                    boardHexArr={instances.fluidHexCaps}
+                    onPointerUp={onPointerUpPaintPiece}
+                    showAll
+                  />
+                  <Suspense fallback={null}>
+                    {isPerHexLand ? (
+                      <LandHexInstanced
+                        boardHexes={hexes}
+                        boardPieces={pieces}
+                        viewingLevel={Infinity}
+                        genericColors={genericColors}
+                        hiddenPieceUIDs={hiddenPieceUIDs}
+                        onPointerUpPaintPiece={onPointerUpPaintPiece}
+                      />
+                    ) : (
+                      <LandSubterrainInstanced data={subterrain} />
+                    )}
+                  </Suspense>
+                  {pieces
+                    .filter((bp) => !hiddenPieceUIDs.has(bp.uid))
+                    .map((bp) => (
+                      <MapBoardPiece3D
+                        key={bp.uid}
+                        bp={bp}
+                        forceVisible
+                        isUnsupported={
+                          unsupportedUIDSet.has(bp.uid) &&
+                          !dragUIDSet.has(bp.uid)
+                        }
+                        onPointerUpPaintPiece={onPointerUpPaintPiece}
+                      />
+                    ))}
+                  {hexArray
+                    .filter(
+                      (bh) => !hiddenPieceUIDs.has(bh.boardPieceUID ?? ''),
+                    )
+                    .map((bh) => (
+                      <MapHex3D
+                        key={bh.id}
+                        boardHex={bh}
+                        forceVisible
+                        onPointerUpPaintPiece={onPointerUpPaintPiece}
+                      />
+                    ))}
+                </>
+              )}
+            </BirdsEyeAppearance>
+          )
+        },
+      )}
     </>
   )
 }

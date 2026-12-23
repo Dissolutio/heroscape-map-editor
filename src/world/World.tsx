@@ -28,7 +28,6 @@ import { ReadySignal } from '../e2e/ReadySignal'
 import { TestBridge } from '../e2e/TestBridge'
 import useBoundStore from '../store/store'
 import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode'
-import { getBoardHexesRectangularMapDimensions } from '../utils/map-utils'
 import Lights from './Lights'
 import LookSettingsApplier from './LookSettingsApplier'
 import MapDisplay3D from './MapDisplay3D'
@@ -378,7 +377,6 @@ const World = ({
   >([])
   const [selectionMenuTargetPieceUID, setSelectionMenuTargetPieceUID] =
     useState('')
-  const { width, length } = getBoardHexesRectangularMapDimensions(boardHexes)
   // const isTakingPicture = useBoundStore(s => s.isTakingPicture)
   const toggleHoveredPieceID = useBoundStore((s) => s.toggleHoveredPieceID)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
@@ -649,18 +647,6 @@ const World = ({
         {!isHidden && import.meta.env.DEV && (
           <Stats className="stats-panel" parent={worldContainerRef} />
         )}
-        {/* TOP LEFT */}
-        {!isTakingPicture && (
-          <axesHelper position={[0, 0.1, 0]} scale={[width, 0, length]} />
-        )}
-
-        {/* BOTTOM RIGHT */}
-        {/* <axesHelper
-                  position={[width, 0, length]}
-                  // position={[height - HEXGRID_HEX_APOTHEM, 0, length - 1]}
-                  scale={[width, 0, length]}
-                // rotation={new Euler(0, Math.PI, 0)}
-                /> */}
         <Bvh firstHitOnly>
           {isPerformanceEnabled ? (
             <Profiler
@@ -683,7 +669,6 @@ const World = ({
         <ShadowMapInvalidator />
         <BillboardWarmup />
         <Lights />
-        {/* {!isTakingPicture && <GridHelper />} */}
         <MyCameraControls
           cameraControlsRef={cameraControlsRef}
           onCameraMove={closeSelectionMenu}

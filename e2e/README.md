@@ -89,8 +89,9 @@ tiles; Free smart placement remains a separate check.
 `birds-eye-flat-look.spec.ts` checks that Flat tiles geometry is mounted and
 pickable at desktop and phone sizes, the look survives reload, and Free remains
 on the Models renderer.
-`birds-eye-visibility.spec.ts` checks stacked-level fading, onion-skin
-visibility, picking and placement through ghosts at both land renderers.
+`birds-eye-visibility.spec.ts` checks distance-based fading through the test
+bridge, onion-skin visibility, and picking through ghosts at both looks.
+It also checks that each objective marker above is drawn exactly once.
 
 `infinite-map-building.spec.ts` creates an infinite map from the New Map dialog,
 checks its default shape, and builds beyond the origin. It also checks

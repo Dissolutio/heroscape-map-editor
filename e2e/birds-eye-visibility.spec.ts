@@ -4,10 +4,12 @@ import {
   expect,
   findPieceUid,
   FIXTURE_URL,
+  mapUrl,
   setPen,
   test,
   waitForAppReady,
 } from './fixtures'
+import { FIXTURE_HEX_MAP } from './fixture-map'
 import { openSettingsTab } from './settings'
 
 for (const renderer of ['legacy', 'per-hex'] as const) {
@@ -62,7 +64,7 @@ for (const renderer of ['legacy', 'per-hex'] as const) {
     await expect
       .poll(async () => (await layers())?.ghost?.pieceUIDs)
       .toContain(rock)
-    expect((await layers())?.ghost?.materialOpacities).toContain(0.2)
+    expect((await layers())?.ghost?.materialOpacities).toContain(0.3)
 
     await setPen(page, 'select', 0)
     await clickPiece(page, grass)
@@ -118,3 +120,108 @@ for (const renderer of ['legacy', 'per-hex'] as const) {
     await expect.poll(async () => (await layers())?.current).toBeNull()
   })
 }
+
+for (const look of ['Models', 'Flat tiles'] as const) {
+  test(`Bird's eye ghost opacity fades with distance (${look})`, async ({
+    page,
+  }) => {
+    await page.goto(
+      mapUrl(FIXTURE_HEX_MAP, ['0~0~2~0~g1', '1~2~2~0~g1', '3~4~2~0~g1']),
+    )
+    await waitForAppReady(page)
+    let settings = await openSettingsTab(page, '3D View')
+    await settings.getByRole('combobox', { name: 'Camera mode' }).click()
+    await page.getByRole('option', { name: "Bird's eye" }).click()
+    if (look === 'Flat tiles') {
+      await settings.getByRole('combobox', { name: "Bird's eye look" }).click()
+      await page.getByRole('option', { name: 'Flat tiles' }).click()
+    }
+    await settings.getByRole('button', { name: 'Close settings' }).click()
+    await waitForAppReady(page)
+
+    await page.locator('input[type="number"]').fill('0')
+    await expect
+      .poll(() => page.evaluate(() => window.__TEST__?.snapshot().viewingLevel))
+      .toBe(0)
+    settings = await openSettingsTab(page, '3D View')
+    await settings
+      .getByRole('checkbox', { name: 'Show higher levels (onion skin)' })
+      .check()
+    await settings.getByRole('button', { name: 'Close settings' }).click()
+
+    const near = await findPieceUid(page, {
+      inventoryID: 'g1',
+      q: 2,
+      r: 2,
+    })
+    const far = await findPieceUid(page, {
+      inventoryID: 'g1',
+      q: 4,
+      r: 2,
+    })
+    const layers = () => page.evaluate(() => window.__TEST__?.birdsEyeLayers())
+    await expect
+      .poll(async () => (await layers())?.ghost?.pieceUIDs)
+      .toEqual(expect.arrayContaining([near, far]))
+    const opacities = (await layers())?.ghost?.pieceOpacities
+    expect(opacities?.[near]).toBeGreaterThan(opacities?.[far] ?? 1)
+
+    await setPen(page, 'select', 0)
+    await clickPiece(page, far)
+    expect(
+      await page.evaluate(
+        (uid) => window.__TEST__?.snapshot().selectedPieceIDs.includes(uid),
+        far,
+      ),
+    ).toBe(false)
+  })
+}
+
+test('onion skin draws each objective marker once, at its own distance', async ({
+  page,
+}) => {
+  const marker = (uid: string, q: number, altitude: number) => ({
+    uid,
+    anchor: { q, r: 2, s: -q - 2, altitude },
+    size: 1,
+    rotation: 0,
+    style: 'black',
+    content: { kind: 'number', value: q },
+  })
+  await page.goto(
+    mapUrl(
+      {
+        ...FIXTURE_HEX_MAP,
+        id: 'onion-markers',
+        width: 10,
+        length: 8,
+        objectiveMarkers: [marker('near', 2, 2), marker('far', 4, 4)],
+      },
+      [0, 1, 2, 3].flatMap((level) => [
+        ...(level < 2 ? [`${level}~2~2~0~g1`] : []),
+        `${level}~4~2~0~g1`,
+      ]),
+    ),
+  )
+  await waitForAppReady(page)
+  const settings = await openSettingsTab(page, '3D View')
+  await settings.getByRole('combobox', { name: 'Camera mode' }).click()
+  await page.getByRole('option', { name: "Bird's eye" }).click()
+  await settings
+    .getByRole('checkbox', { name: 'Show higher levels (onion skin)' })
+    .check()
+  await settings.getByRole('button', { name: 'Close settings' }).click()
+  await waitForAppReady(page)
+  const level = () =>
+    page.evaluate(() => window.__TEST__?.snapshot().viewingLevel)
+  while (((await level()) ?? 0) > 1) await page.keyboard.press('PageDown')
+
+  await expect
+    .poll(async () => {
+      const layers = await page.evaluate(() =>
+        window.__TEST__?.birdsEyeLayers(),
+      )
+      return layers?.ghost?.objectiveMarkerUIDs.sort()
+    })
+    .toEqual(['far', 'near'])
+})

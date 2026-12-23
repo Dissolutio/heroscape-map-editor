@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BIRDS_EYE_GHOST_MAX_GROUPS,
   classifyBirdsEyeLevel,
   classifyBirdsEyePiece,
   classifyBirdsEyePieces,
+  getBirdsEyeGhostDistanceBucket,
+  getBirdsEyeGhostOpacity,
   partitionBirdsEyeGeometry,
 } from '../data/birdsEyeVisibility'
 import { Pieces } from '../types'
@@ -14,6 +17,39 @@ describe("Bird's eye visibility", () => {
     expect(classifyBirdsEyeLevel(1.5, 1.5, false)).toBe('current')
     expect(classifyBirdsEyeLevel(2, 1.5, false)).toBe('hidden')
     expect(classifyBirdsEyeLevel(2, 1.5, true)).toBe('ghost')
+  })
+
+  it('fades ghosts monotonically with distance and clamps beyond seven levels', () => {
+    const opacities = Array.from({ length: 7 }, (_, index) =>
+      getBirdsEyeGhostOpacity(index + 1),
+    )
+    expect(opacities[0]).toBeCloseTo(0.3)
+    expect(opacities[6]).toBeCloseTo(0.04)
+    expect(opacities.every((opacity) => opacity > 0)).toBe(true)
+    for (let index = 1; index < opacities.length; index += 1) {
+      expect(opacities[index]).toBeLessThan(opacities[index - 1])
+    }
+    expect(getBirdsEyeGhostOpacity(8)).toBe(opacities[6])
+  })
+
+  it('interpolates half levels and caps ghost distance groups', () => {
+    const current = 1
+    const lower = getBirdsEyeGhostOpacity(1)
+    const middle = getBirdsEyeGhostOpacity(1.5)
+    const upper = getBirdsEyeGhostOpacity(2)
+    expect(middle).toBeGreaterThan(upper)
+    expect(middle).toBeLessThan(lower)
+    expect(middle).toBeCloseTo((lower + upper) / 2)
+    expect(getBirdsEyeGhostOpacity(0.5)).toBeCloseTo(
+      (current + getBirdsEyeGhostOpacity(1)) / 2,
+    )
+
+    const buckets = new Set(
+      Array.from({ length: 40 }, (_, index) =>
+        getBirdsEyeGhostDistanceBucket(index / 2 + 0.5),
+      ),
+    )
+    expect(buckets.size).toBeLessThanOrEqual(BIRDS_EYE_GHOST_MAX_GROUPS)
   })
 
   it('uses the displayed fluid surface rather than its placement altitude', () => {
