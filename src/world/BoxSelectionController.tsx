@@ -24,13 +24,21 @@ import { getBoardHex3DCoords } from '../utils/map-utils'
 import {
   addBoxSelectionGroups,
   excludeBoxSelectionMarkers,
+  getBoxSelectionMode,
   hasAdditionalNonTouchButtons,
   getPieceUIDsInRectangle,
   normalizeScreenRectangle,
+  type BoxSelectionMode,
   type BoxSelectionCandidate,
   type ScreenPoint,
 } from './boxSelection'
 import { filterBirdsEyeIntersections } from './birdsEyePicking'
+import {
+  createBoxSelectionRenderResources,
+  disposeBoxSelectionRenderResources,
+  getProjectedPieceTriangles,
+  renderVisiblePieceUIDsInRectangle,
+} from './boxSelectionRendering'
 
 const overlayStyle: CSSProperties = {
   position: 'fixed',
@@ -47,6 +55,11 @@ const boxStyle: CSSProperties = {
   boxSizing: 'border-box',
 }
 
+const xrayBoxStyle: CSSProperties = {
+  borderStyle: 'dashed',
+  background: 'color-mix(in srgb, var(--secondary) 10%, transparent)',
+}
+
 const previewStyle: CSSProperties = {
   position: 'absolute',
   width: 15,
@@ -61,10 +74,14 @@ const previewStyle: CSSProperties = {
 type BoxSession = {
   pointerId: number
   start: ScreenPoint
+  currentEnd: ScreenPoint
   moved: boolean
+  releasePending: boolean
+  mode: BoxSelectionMode
   canvasRect: DOMRect
   candidates: BoxSelectionCandidate[]
   candidateByUID: Map<string, BoxSelectionCandidate>
+  selectableUIDs: Set<string>
 }
 
 function createScreenProjector(camera: Camera) {
@@ -201,6 +218,7 @@ export function BoxSelectionController({
 
   useEffect(() => {
     const canvas = gl.domElement
+    const renderResources = createBoxSelectionRenderResources()
     const overlay = document.createElement('div')
     overlay.setAttribute('aria-hidden', 'true')
     overlay.dataset.testid = 'box-selection-overlay'
@@ -219,8 +237,11 @@ export function BoxSelectionController({
     const pointer = new Vector2()
     const previewMarkers = new Map<string, HTMLSpanElement>()
     let session: BoxSession | null = null
+    let previewFrameId = 0
 
     const clearPreview = () => {
+      if (previewFrameId) cancelAnimationFrame(previewFrameId)
+      previewFrameId = 0
       previewMarkers.clear()
       previewRoot.replaceChildren()
     }
@@ -262,31 +283,33 @@ export function BoxSelectionController({
       ),
     })
 
-    const updateBox = (event: PointerEvent, active: BoxSession) => {
-      const end = localPoint(event, active)
-      if (
-        !active.moved &&
-        Math.hypot(
-          event.clientX - (active.start.x + active.canvasRect.left),
-          event.clientY - (active.start.y + active.canvasRect.top),
-        ) >= CLICK_DRAG_TOLERANCE_PX
-      ) {
-        active.moved = true
-        overlay.style.display = 'block'
-        box.style.display = 'block'
-        overlay.dataset.state = 'selecting'
-      }
-      if (!active.moved) return
-
-      const rectangle = normalizeScreenRectangle(active.start, end)
-      box.style.left = `${rectangle.left}px`
-      box.style.top = `${rectangle.top}px`
-      box.style.width = `${rectangle.right - rectangle.left}px`
-      box.style.height = `${rectangle.bottom - rectangle.top}px`
-
-      const inside = new Set(
-        getPieceUIDsInRectangle(active.candidates, active.start, end),
+    const getShapeHits = (
+      active: BoxSession,
+      first: ScreenPoint,
+      second: ScreenPoint,
+    ) => {
+      const rectangle = normalizeScreenRectangle(first, second)
+      const trianglesByUID = getProjectedPieceTriangles(
+        scene,
+        camera,
+        active.canvasRect,
+        active.selectableUIDs,
+        rectangle,
       )
+      const candidates = active.candidates.map((candidate) => ({
+        ...candidate,
+        screenTriangles: trianglesByUID.get(candidate.uid) ?? [],
+      }))
+      return getPieceUIDsInRectangle(candidates, first, second, active.mode)
+    }
+
+    const updatePreview = (
+      active: BoxSession,
+      end: ScreenPoint,
+      selectedUIDs: readonly string[],
+    ) => {
+      const rectangle = normalizeScreenRectangle(active.start, end)
+      const inside = new Set(selectedUIDs)
       for (const uid of inside) {
         if (previewMarkers.has(uid)) continue
         const candidate = active.candidateByUID.get(uid)
@@ -315,6 +338,85 @@ export function BoxSelectionController({
           previewMarkers.delete(uid)
         }
       }
+    }
+
+    const getSelectedUIDs = (active: BoxSession, end: ScreenPoint) =>
+      active.mode === 'shift'
+        ? [
+            ...renderVisiblePieceUIDsInRectangle(
+              gl,
+              scene,
+              camera,
+              active.canvasRect,
+              normalizeScreenRectangle(active.start, end),
+              active.selectableUIDs,
+              renderResources,
+            ),
+          ]
+        : getShapeHits(active, active.start, end)
+
+    const commitSelection = (
+      active: BoxSession,
+      selectedUIDs: readonly string[],
+    ) => {
+      const state = useBoundStore.getState()
+      const nextSelection = addBoxSelectionGroups(
+        state.selectedPieceIDs,
+        selectedUIDs,
+        (uid) =>
+          getSeatedGroupUIDs(
+            uid,
+            state.boardHexes,
+            state.boardPieces,
+            state.hexMap.setsUsed,
+          ),
+      )
+      if (nextSelection.length !== state.selectedPieceIDs.length) {
+        state.setSelectedPieceIDs(nextSelection)
+      }
+      if (session === active) cancel(false)
+    }
+
+    const schedulePreview = (active: BoxSession) => {
+      if (previewFrameId) return
+      previewFrameId = requestAnimationFrame(() => {
+        previewFrameId = 0
+        if (session !== active || !active.moved) return
+        const selectedUIDs = getSelectedUIDs(active, active.currentEnd)
+        updatePreview(active, active.currentEnd, selectedUIDs)
+        if (active.releasePending) commitSelection(active, selectedUIDs)
+      })
+    }
+
+    const updateBox = (event: PointerEvent, active: BoxSession) => {
+      const end = localPoint(event, active)
+      active.currentEnd = end
+      if (
+        !active.moved &&
+        Math.hypot(
+          event.clientX - (active.start.x + active.canvasRect.left),
+          event.clientY - (active.start.y + active.canvasRect.top),
+        ) >= CLICK_DRAG_TOLERANCE_PX
+      ) {
+        active.moved = true
+        overlay.style.display = 'block'
+        box.style.display = 'block'
+        overlay.dataset.state = 'selecting'
+        overlay.dataset.mode = active.mode
+        Object.assign(
+          box.style,
+          active.mode === 'xray' ? xrayBoxStyle : boxStyle,
+        )
+      }
+      if (!active.moved) return
+
+      const rectangle = normalizeScreenRectangle(active.start, end)
+      box.style.left = `${rectangle.left}px`
+      box.style.top = `${rectangle.top}px`
+      box.style.width = `${rectangle.right - rectangle.left}px`
+      box.style.height = `${rectangle.bottom - rectangle.top}px`
+
+      schedulePreview(active)
     }
 
     const findPieceAt = (
@@ -388,7 +490,7 @@ export function BoxSelectionController({
       if (
         event.button !== 0 ||
         event.pointerType === 'touch' ||
-        !event.shiftKey ||
+        !getBoxSelectionMode(event.shiftKey, event.ctrlKey, event.metaKey) ||
         !enabled ||
         useBoundStore.getState().isTakingPicture
       ) {
@@ -409,17 +511,28 @@ export function BoxSelectionController({
         ),
       }
       const candidates = getSelectionCandidates(camera, scene, canvasRect)
+      const mode = getBoxSelectionMode(
+        event.shiftKey,
+        event.ctrlKey,
+        event.metaKey,
+      )
+      if (!mode) return
       session = {
         pointerId: event.pointerId,
         start,
+        currentEnd: start,
         moved: false,
+        releasePending: false,
+        mode,
         canvasRect,
         candidates,
         candidateByUID: new Map(
           candidates.map((candidate) => [candidate.uid, candidate]),
         ),
+        selectableUIDs: new Set(candidates.map((candidate) => candidate.uid)),
       }
       overlay.dataset.state = 'pressed'
+      overlay.dataset.mode = mode
       overlay.style.left = `${canvasRect.left}px`
       overlay.style.top = `${canvasRect.top}px`
       overlay.style.width = `${canvasRect.width}px`
@@ -448,26 +561,15 @@ export function BoxSelectionController({
       consume(event)
       if (active.moved) {
         const end = localPoint(event, active)
-        const selectedUIDs = getPieceUIDsInRectangle(
-          active.candidates,
-          active.start,
-          end,
-        )
-        const state = useBoundStore.getState()
-        const nextSelection = addBoxSelectionGroups(
-          state.selectedPieceIDs,
-          selectedUIDs,
-          (uid) =>
-            getSeatedGroupUIDs(
-              uid,
-              state.boardHexes,
-              state.boardPieces,
-              state.hexMap.setsUsed,
-            ),
-        )
-        if (nextSelection.length !== state.selectedPieceIDs.length) {
-          state.setSelectedPieceIDs(nextSelection)
-        }
+        active.currentEnd = end
+        active.releasePending = true
+        const rectangle = normalizeScreenRectangle(active.start, end)
+        box.style.left = `${rectangle.left}px`
+        box.style.top = `${rectangle.top}px`
+        box.style.width = `${rectangle.right - rectangle.left}px`
+        box.style.height = `${rectangle.bottom - rectangle.top}px`
+        schedulePreview(active)
+        return
       } else if (useBoundStore.getState().penMode !== PICK_PEN_MODE) {
         const { uid, hitPoint } = findPieceAt(
           event,
@@ -495,7 +597,9 @@ export function BoxSelectionController({
     }
 
     const onLostPointerCapture = (event: PointerEvent) => {
-      if (session?.pointerId === event.pointerId) cancel(false)
+      if (session?.pointerId === event.pointerId && !session.releasePending) {
+        cancel(false)
+      }
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -527,6 +631,7 @@ export function BoxSelectionController({
       )
       window.removeEventListener('keydown', onKeyDown, true)
       window.removeEventListener('blur', onBlur)
+      disposeBoxSelectionRenderResources(renderResources)
       overlay.remove()
     }
   }, [camera, enabled, gl, scene])

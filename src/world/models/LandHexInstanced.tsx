@@ -198,6 +198,10 @@ function buildGeometry(
       'landTextureData',
       new InstancedBufferAttribute(new Float32Array(instanceCount * 4), 4),
     ],
+    [
+      'landBoxSelectionColor',
+      new InstancedBufferAttribute(new Float32Array(instanceCount * 3), 3),
+    ],
   ]
   for (const [name, attribute] of attributes) {
     attribute.setUsage(DynamicDrawUsage)
@@ -452,6 +456,10 @@ function makeLandMaterial(
     shader.uniforms.uLandCapRimUnrotated = {
       value: unrotatedSolidCapRim,
     }
+    shader.uniforms.uBoxSelectionMode = {
+      value: material.userData.boxSelectionMode ?? 0,
+    }
+    material.userData.boxSelectionShader = shader
     if (material instanceof MeshStandardMaterial) {
       shader.uniforms.uLookShine = {
         value: material.userData.lookShine as number,
@@ -481,6 +489,8 @@ function makeLandMaterial(
         attribute float landDirection;
         attribute vec2 landSideUv;
         attribute vec4 landTextureData;
+        attribute vec3 landBoxSelectionColor;
+        varying vec3 vBoxSelectionColor;
         varying vec3 vLandSurfaceColor;
         varying float vLandHighlight;
         varying vec2 vLandTextureUv;
@@ -510,6 +520,7 @@ function makeLandMaterial(
           2.0
         );
         float landSurfaceKind = 1.0 - step(0.0, landDirection);
+        vBoxSelectionColor = landBoxSelectionColor;
         if (landSurfaceKind < 0.5) {
           float sideVisible = mod(
             floor(landSideMask / exp2(landDirection)),
@@ -592,6 +603,8 @@ function makeLandMaterial(
         uniform float uLandSelectionEdge;
         uniform float uLandCapRimUnrotated;
         varying vec3 vLandSurfaceColor;
+        uniform float uBoxSelectionMode;
+        varying vec3 vBoxSelectionColor;
         varying float vLandHighlight;
         varying vec2 vLandTextureUv;
         varying vec2 vLandUnrotatedTextureUv;
@@ -723,6 +736,9 @@ function makeLandMaterial(
               vec3(1.0, 1.0, 0.0),
               landSelectionTint
             );
+          }
+          if (uBoxSelectionMode > 0.5) {
+            gl_FragColor = vec4(vBoxSelectionColor, 1.0);
           }`,
       )
   }
@@ -765,6 +781,7 @@ function updateInstanceMesh(
   const color = new Color()
 
   mesh.count = items.length
+  mesh.userData.boxSelectionInstanceUIDs = items.map((item) => item.uid)
   items.forEach((item, index) => {
     color.set(item.capColor).toArray(capColorAttribute.array, index * 3)
     color.set(item.sideColor).toArray(sideColorAttribute.array, index * 3)
@@ -1455,7 +1472,10 @@ export default function LandHexInstanced({
             args={[undefined, undefined, solidData.length]}
             geometry={capGeometry}
             material={capMaterial}
-            userData={{ landHexRenderer: true }}
+            userData={{
+              landHexRenderer: true,
+              boxSelectionInstanceUIDs: solidData.map((item) => item.uid),
+            }}
             {...shadowProps}
             {...capEvents}
           />
@@ -1464,7 +1484,10 @@ export default function LandHexInstanced({
             args={[undefined, undefined, solidData.length]}
             geometry={sideGeometry}
             material={sideMaterial}
-            userData={{ landHexRenderer: true }}
+            userData={{
+              landHexRenderer: true,
+              boxSelectionInstanceUIDs: solidData.map((item) => item.uid),
+            }}
             {...shadowProps}
             {...sideEvents}
           />
@@ -1482,7 +1505,10 @@ export default function LandHexInstanced({
             args={[undefined, undefined, items.length]}
             geometry={fluidGeometries[materialClass]}
             material={fluidMaterials[materialClass]}
-            userData={{ landHexRenderer: true }}
+            userData={{
+              landHexRenderer: true,
+              boxSelectionInstanceUIDs: items.map((item) => item.uid),
+            }}
             {...shadowProps}
             {...fluidEvents(items)}
           />

@@ -1,6 +1,9 @@
 import { openSettingsTab } from './settings'
+import { Pieces } from '../src/types'
+import { PNG } from 'pngjs'
 import {
   expect,
+  clickHex,
   findPieceUid,
   mapUrl,
   setPen,
@@ -20,6 +23,28 @@ const MAP_URL = mapUrl(
   },
   ['0~0~2~0~g1', '0~2~2~0~g1', '0~4~2~0~g1', '0~2~5~0~s1', '0~0~5~0~r1'],
 )
+const STACKED_MAP_URL = `${mapUrl(
+  {
+    id: 'e2e-box-buried',
+    name: 'E2E Box Buried',
+    version: 1,
+    shape: 'rectangle',
+    width: 6,
+    length: 6,
+  },
+  ['0~2~2~0~g1', `1~2~2~0~${Pieces.glyphPower}`, '1~2~2~0~g1'],
+)}&perHexLand=1&graphicsTier=medium`
+const EXPOSED_COVE_URL = `${mapUrl(
+  {
+    id: 'e2e-box-exposed-cove',
+    name: 'E2E Box Exposed Cove',
+    version: 1,
+    shape: 'rectangle',
+    width: 2,
+    length: 2,
+  },
+  ['0~0~0~0~w1', '0~1~0~0~g1', '1~1~0~3~g2'],
+)}&perHexLand=1&graphicsTier=medium`
 
 async function setCameraMode(page: Page, mode: "Bird's eye" | 'Free camera') {
   const settings = await openSettingsTab(page, '3D View')
@@ -33,6 +58,14 @@ async function screenPoint(page: Page, uid: string) {
   return page.evaluate(
     (pieceUID) => window.__TEST__?.screenPosOfPiece(pieceUID) ?? null,
     uid,
+  )
+}
+
+async function previewUIDs(preview: ReturnType<Page['locator']>) {
+  return preview.evaluateAll((elements) =>
+    elements
+      .map((element) => element.getAttribute('data-preview-piece-uid'))
+      .filter((uid): uid is string => uid !== null),
   )
 }
 
@@ -58,6 +91,116 @@ async function shiftClick(page: Page, x: number, y: number) {
   await page.keyboard.down('Shift')
   await page.mouse.click(x, y)
   await page.keyboard.up('Shift')
+}
+
+async function modifierDragBox(
+  page: Page,
+  modifiers: Array<'Control' | 'Meta' | 'Shift'>,
+  start: { x: number; y: number },
+  end: { x: number; y: number },
+) {
+  const canvas = await page.locator('canvas').first().boundingBox()
+  if (!canvas) throw new Error('The 3D canvas is not visible')
+  for (const modifier of modifiers) await page.keyboard.down(modifier)
+  await page.mouse.move(canvas.x + start.x, canvas.y + start.y)
+  await page.mouse.down()
+  await page.mouse.move(canvas.x + end.x, canvas.y + end.y, { steps: 8 })
+  await page.mouse.up()
+  for (const modifier of [...modifiers].reverse()) {
+    await page.keyboard.up(modifier)
+  }
+}
+
+async function boxAt(
+  page: Page,
+  center: { x: number; y: number },
+  modifiers: Array<'Control' | 'Meta' | 'Shift'>,
+) {
+  const canvas = await page.locator('canvas').first().boundingBox()
+  if (!canvas) throw new Error('The 3D canvas is not visible')
+  for (const modifier of modifiers) await page.keyboard.down(modifier)
+  await page.mouse.move(canvas.x + center.x - 4, canvas.y + center.y - 4)
+  await page.mouse.down()
+  await page.mouse.move(canvas.x + center.x + 4, canvas.y + center.y + 4, {
+    steps: 8,
+  })
+}
+
+async function setViewingLevel(page: Page, targetLevel: number) {
+  let viewingLevel = await page.evaluate(
+    () => window.__TEST__?.snapshot().viewingLevel ?? 0,
+  )
+  while (viewingLevel < targetLevel) {
+    await page.keyboard.press('PageUp')
+    viewingLevel = await page.evaluate(
+      () => window.__TEST__?.snapshot().viewingLevel ?? 0,
+    )
+  }
+  expect(viewingLevel).toBe(targetLevel)
+}
+
+async function visibleWaterEdgePoint(page: Page) {
+  const edges = await Promise.all(
+    Array.from({ length: 6 }, (_, edge) =>
+      page.evaluate(
+        (edgeIndex) =>
+          window.__TEST__?.screenPosOfHexEdge({
+            q: 0,
+            r: 0,
+            altitude: 1,
+            edge: edgeIndex,
+            surface: 'fluid',
+          }) ?? null,
+        edge,
+      ),
+    ),
+  )
+  const canvas = await page.locator('canvas').first().boundingBox()
+  if (!canvas || edges.some((point) => !point)) {
+    throw new Error('The water cap edges are not on screen')
+  }
+  const image = PNG.sync.read(await page.screenshot())
+  const score = (point: { x: number; y: number }) => {
+    let bluePixels = 0
+    for (let dy = -4; dy <= 4; dy += 1) {
+      for (let dx = -4; dx <= 4; dx += 1) {
+        const x = Math.round(canvas.x + point.x + dx)
+        const y = Math.round(canvas.y + point.y + dy)
+        const offset = (y * image.width + x) * 4
+        const red = image.data[offset]
+        const green = image.data[offset + 1]
+        const blue = image.data[offset + 2]
+        if (blue > red * 1.25 && green > red * 1.15 && blue > 45) {
+          bluePixels += 1
+        }
+      }
+    }
+    return bluePixels
+  }
+  const candidates = edges
+    .map((point) => (point ? { point, score: score(point) } : null))
+    .filter(
+      (
+        candidate,
+      ): candidate is { point: { x: number; y: number }; score: number } =>
+        candidate !== null,
+    )
+    .sort((first, second) => second.score - first.score)
+  const visible = candidates[0]
+  if (!visible || visible.score === 0) {
+    throw new Error('No rendered water-cap edge was found')
+  }
+  return visible.point
+}
+
+async function finishModifierBox(
+  page: Page,
+  modifiers: Array<'Control' | 'Meta' | 'Shift'>,
+) {
+  await page.mouse.up()
+  for (const modifier of [...modifiers].reverse()) {
+    await page.keyboard.up(modifier)
+  }
 }
 
 for (const mode of ["Bird's eye", 'Free camera'] as const) {
@@ -254,3 +397,206 @@ for (const mode of ["Bird's eye", 'Free camera'] as const) {
       .toBe('sl')
   })
 }
+
+test('Ctrl/Cmd X-ray box selection wins over Shift and leaves modifier clicks and undo intact', async ({
+  page,
+}) => {
+  await page.goto(MAP_URL)
+  await waitForAppReady(page)
+  await setPen(page, 'gn', 1)
+
+  const targetUIDs = await Promise.all([
+    findPieceUid(page, { inventoryID: 'g1', q: 0, r: 2 }),
+    findPieceUid(page, { inventoryID: 'g1', q: 2, r: 2 }),
+    findPieceUid(page, { inventoryID: 'g1', q: 4, r: 2 }),
+  ])
+  const points = await Promise.all(
+    targetUIDs.map((uid) => screenPoint(page, uid)),
+  )
+  const canvas = await page.locator('canvas').first().boundingBox()
+  if (!canvas || points.some((point) => !point)) {
+    throw new Error('An X-ray box-selection target is not on screen')
+  }
+  const definedPoints = points.filter(
+    (point): point is { x: number; y: number } => point !== null,
+  )
+  const start = {
+    x: Math.max(1, Math.min(...definedPoints.map(({ x }) => x)) - 16),
+    y: Math.max(1, Math.min(...definedPoints.map(({ y }) => y)) - 16),
+  }
+  const end = {
+    x: Math.min(
+      canvas.width - 1,
+      Math.max(...definedPoints.map(({ x }) => x)) + 16,
+    ),
+    y: Math.min(
+      canvas.height - 1,
+      Math.max(...definedPoints.map(({ y }) => y)) + 16,
+    ),
+  }
+
+  await modifierDragBox(page, ['Control', 'Shift'], start, end)
+  const overlay = page.getByTestId('box-selection-overlay')
+  await expect(overlay).toHaveAttribute('data-mode', 'xray')
+  await expect(overlay.locator('[data-box-selection-rectangle]')).toHaveCSS(
+    'border-style',
+    'dashed',
+  )
+  await expect
+    .poll(async () =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
+    )
+    .toEqual(targetUIDs)
+
+  const togglePoint = points[0]
+  if (!togglePoint)
+    throw new Error('The modifier-click target is not on screen')
+  await page.keyboard.down('Control')
+  await page.mouse.click(canvas.x + togglePoint.x, canvas.y + togglePoint.y)
+  await page.keyboard.up('Control')
+  await expect
+    .poll(async () =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
+    )
+    .toEqual(targetUIDs.slice(1))
+
+  await page.keyboard.down('Control')
+  await page.mouse.click(canvas.x + togglePoint.x, canvas.y + togglePoint.y)
+  await page.keyboard.up('Control')
+  await expect
+    .poll(async () =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
+    )
+    .toEqual(expect.arrayContaining(targetUIDs))
+
+  await setPen(page, 'gn', 1)
+  await clickHex(page, { q: 0, r: 0, altitude: 0 })
+  await expect
+    .poll(async () =>
+      page.evaluate(() =>
+        window.__TEST__
+          ?.listPieces()
+          .some(
+            (piece) =>
+              piece.inventoryID === 'gn1' &&
+              piece.pieceCoords.q === 0 &&
+              piece.pieceCoords.r === 0,
+          ),
+      ),
+    )
+    .toBe(true)
+  await page.keyboard.press('Control+z')
+  await expect
+    .poll(async () =>
+      page.evaluate(() =>
+        window.__TEST__
+          ?.listPieces()
+          .some(
+            (piece) =>
+              piece.inventoryID === 'gn1' &&
+              piece.pieceCoords.q === 0 &&
+              piece.pieceCoords.r === 0,
+          ),
+      ),
+    )
+    .toBe(false)
+})
+
+test('Shift preview excludes buried land while X-ray preview and commit include it', async ({
+  page,
+}) => {
+  await page.goto(STACKED_MAP_URL)
+  await waitForAppReady(page)
+  await setCameraMode(page, 'Free camera')
+  await setViewingLevel(page, 2)
+  const buriedUID = await findPieceUid(page, {
+    inventoryID: Pieces.glyphPower,
+    q: 2,
+    r: 2,
+    altitude: 1,
+  })
+  const topUID = await findPieceUid(page, {
+    inventoryID: 'g1',
+    q: 2,
+    r: 2,
+    altitude: 1,
+  })
+  await setPen(page, 'select', 1)
+
+  const topPoint = await screenPoint(page, topUID)
+  if (!topPoint) throw new Error('The top of the stack is not on screen')
+  const overlay = page.getByTestId('box-selection-overlay')
+  const preview = overlay.locator('[data-preview-piece-uid]')
+
+  await boxAt(page, topPoint, ['Shift'])
+  await expect(overlay).toHaveAttribute('data-mode', 'shift')
+  await expect(preview).toHaveCount(1)
+  await expect(preview).toHaveAttribute('data-preview-piece-uid', topUID)
+  await finishModifierBox(page, ['Shift'])
+  await expect
+    .poll(async () =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
+    )
+    .toEqual([topUID])
+
+  await boxAt(page, topPoint, ['Control'])
+  await expect(overlay).toHaveAttribute('data-mode', 'xray')
+  await expect
+    .poll(() => previewUIDs(preview))
+    .toEqual(expect.arrayContaining([buriedUID, topUID]))
+  await finishModifierBox(page, ['Control'])
+  await expect
+    .poll(async () =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
+    )
+    .toEqual(expect.arrayContaining([topUID, buriedUID]))
+})
+
+test('a covered piece with a visible cap is selected by both Shift and X-ray', async ({
+  page,
+}) => {
+  await page.goto(EXPOSED_COVE_URL)
+  await waitForAppReady(page)
+  await setCameraMode(page, 'Free camera')
+  await setViewingLevel(page, 2)
+  const waterUID = await findPieceUid(page, {
+    inventoryID: 'w1',
+    q: 0,
+    r: 0,
+  })
+  const pose = await page.evaluate(() => window.__TEST__?.cameraPose())
+  if (!pose) throw new Error('No camera pose')
+  const [targetX, targetY, targetZ] = pose.target
+  await page.evaluate(
+    ({ position, target }) => window.__TEST__?.setCamera(position, target),
+    {
+      position: [targetX - 3.6, targetY + 1.5, targetZ + 2.6],
+      target: [targetX, targetY, targetZ],
+    },
+  )
+  await waitForAppReady(page)
+  await setPen(page, 'select', 1)
+
+  const waterPoint = await visibleWaterEdgePoint(page)
+  const overlay = page.getByTestId('box-selection-overlay')
+  const preview = overlay.locator('[data-preview-piece-uid]')
+
+  await boxAt(page, waterPoint, ['Shift'])
+  await expect.poll(() => previewUIDs(preview)).toContain(waterUID)
+  await finishModifierBox(page, ['Shift'])
+  await expect
+    .poll(async () =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
+    )
+    .toContain(waterUID)
+
+  await boxAt(page, waterPoint, ['Control'])
+  await expect(overlay).toHaveAttribute('data-mode', 'xray')
+  await expect.poll(() => previewUIDs(preview)).toContain(waterUID)
+  await finishModifierBox(page, ['Control'])
+  await expect
+    .poll(async () =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
+    )
+    .toContain(waterUID)
+})

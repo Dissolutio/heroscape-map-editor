@@ -31,6 +31,7 @@ import { getPortAddonEnds } from '../data/portPieces'
 import { isLaurWallAddonPieceID } from '../utils/board-utils'
 import {
   HEXGRID_HEXCAP_HEIGHT,
+  HEXGRID_HEXCAP_FLUID_SCALE,
   HEXGRID_HEX_HEIGHT,
   HEXGRID_HEX_RADIUS,
 } from '../utils/constants'
@@ -914,17 +915,40 @@ function TestBridgeInner() {
           round4(quaternion.w),
         ]
       },
-      screenPosOfHex: ({ q, r, altitude }) => {
-        const { x, y, z } = getBoardHex3DCoords({ q, r, s: -q - r, altitude })
+      screenPosOfHex: ({ q, r, altitude, surface = 'solid' }) => {
+        const {
+          x,
+          y: hexY,
+          z,
+        } = getBoardHex3DCoords({
+          q,
+          r,
+          s: -q - r,
+          altitude,
+        })
+        const y =
+          surface === 'fluid'
+            ? hexY -
+              (HEXGRID_HEX_HEIGHT -
+                HEXGRID_HEX_HEIGHT * HEXGRID_HEXCAP_FLUID_SCALE) +
+              0.001
+            : hexY
         return project(x, y, z)
       },
-      screenPosOfHexEdge: ({ q, r, altitude, edge }) => {
+      screenPosOfHexEdge: ({ q, r, altitude, edge, surface = 'solid' }) => {
         const center = getBoardHex3DCoords({ q, r, s: -q - r, altitude })
         const neighbor = hexUtilsGetNeighborForRotation(edge)
         const offset = cubeToPixel(neighbor)
+        const y =
+          surface === 'fluid'
+            ? center.y -
+              (HEXGRID_HEX_HEIGHT -
+                HEXGRID_HEX_HEIGHT * HEXGRID_HEXCAP_FLUID_SCALE) +
+              0.001
+            : center.y
         return project(
           center.x + offset.x * 0.35,
-          center.y,
+          y,
           center.z + offset.y * 0.35,
         )
       },

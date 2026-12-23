@@ -6,7 +6,22 @@ export type BoxSelectionCandidate = {
   uid: string
   hexCenters: readonly ScreenPoint[]
   fallbackCenter: ScreenPoint
+  screenTriangles?: readonly ScreenTriangle[]
   visible: boolean
+}
+
+export type ScreenTriangle = readonly [ScreenPoint, ScreenPoint, ScreenPoint]
+
+export type BoxSelectionMode = 'shift' | 'xray'
+
+/** X-ray has priority when both modifiers are held at gesture start. */
+export function getBoxSelectionMode(
+  shiftKey: boolean,
+  ctrlKey: boolean,
+  metaKey: boolean,
+): BoxSelectionMode | undefined {
+  if (ctrlKey || metaKey) return 'xray'
+  return shiftKey ? 'shift' : undefined
 }
 
 export type ScreenRectangle = {
@@ -50,16 +65,93 @@ function isInside(point: ScreenPoint, rectangle: ScreenRectangle) {
   )
 }
 
-/** Return visible pieces with at least one hex center in the rectangle. */
+function cross(a: ScreenPoint, b: ScreenPoint, c: ScreenPoint) {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+}
+
+function segmentsIntersect(
+  a: ScreenPoint,
+  b: ScreenPoint,
+  c: ScreenPoint,
+  d: ScreenPoint,
+) {
+  const abC = cross(a, b, c)
+  const abD = cross(a, b, d)
+  const cdA = cross(c, d, a)
+  const cdB = cross(c, d, b)
+  const onSegment = (
+    first: ScreenPoint,
+    point: ScreenPoint,
+    second: ScreenPoint,
+  ) =>
+    point.x >= Math.min(first.x, second.x) &&
+    point.x <= Math.max(first.x, second.x) &&
+    point.y >= Math.min(first.y, second.y) &&
+    point.y <= Math.max(first.y, second.y)
+
+  if (abC === 0 && onSegment(a, c, b)) return true
+  if (abD === 0 && onSegment(a, d, b)) return true
+  if (cdA === 0 && onSegment(c, a, d)) return true
+  if (cdB === 0 && onSegment(c, b, d)) return true
+  return abC < 0 !== abD < 0 && cdA < 0 !== cdB < 0
+}
+
+function pointInTriangle(point: ScreenPoint, triangle: ScreenTriangle) {
+  const [a, b, c] = triangle
+  if (cross(a, b, c) === 0) return false
+  const first = cross(a, b, point)
+  const second = cross(b, c, point)
+  const third = cross(c, a, point)
+  return (
+    (first >= 0 && second >= 0 && third >= 0) ||
+    (first <= 0 && second <= 0 && third <= 0)
+  )
+}
+
+/** Whether any part of a projected rendered triangle touches the rectangle. */
+export function doesTriangleIntersectRectangle(
+  triangle: ScreenTriangle,
+  rectangle: ScreenRectangle,
+) {
+  if (triangle.some((point) => isInside(point, rectangle))) return true
+
+  const corners: ScreenPoint[] = [
+    { x: rectangle.left, y: rectangle.top },
+    { x: rectangle.right, y: rectangle.top },
+    { x: rectangle.right, y: rectangle.bottom },
+    { x: rectangle.left, y: rectangle.bottom },
+  ]
+  if (corners.some((corner) => pointInTriangle(corner, triangle))) return true
+
+  const edges = [
+    [corners[0], corners[1]],
+    [corners[1], corners[2]],
+    [corners[2], corners[3]],
+    [corners[3], corners[0]],
+  ] as const
+  return edges.some(([first, second]) =>
+    triangle.some((point, index) =>
+      segmentsIntersect(point, triangle[(index + 1) % 3], first, second),
+    ),
+  )
+}
+
+/** Return visible pieces whose drawn screen-space triangles touch the box. */
 export function getPieceUIDsInRectangle(
   candidates: readonly BoxSelectionCandidate[],
   first: ScreenPoint,
   second: ScreenPoint,
+  mode: BoxSelectionMode = 'shift',
 ): string[] {
   const rectangle = normalizeScreenRectangle(first, second)
   return candidates
     .filter((candidate) => {
-      if (!candidate.visible) return false
+      if (mode === 'shift' && !candidate.visible) return false
+      if (candidate.screenTriangles) {
+        return candidate.screenTriangles.some((triangle) =>
+          doesTriangleIntersectRectangle(triangle, rectangle),
+        )
+      }
       const centers = candidate.hexCenters.length
         ? candidate.hexCenters
         : [candidate.fallbackCenter]
