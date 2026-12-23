@@ -614,3 +614,39 @@ export const test = base.extend({
 })
 
 export { expect }
+
+/**
+ * Records every frame's turn animations, starting now. A turn lasts about
+ * 150 ms, which polling from the test can miss on a slow machine. Call the
+ * returned function to get everything seen so far.
+ */
+export async function recordRotationPresentations(page: Page) {
+  await page.evaluate(() => {
+    const recorder = window as unknown as {
+      __rotationFrames?: ReturnType<
+        NonNullable<typeof window.__TEST__>['rotationPresentations']
+      >
+    }
+    const isRunning = recorder.__rotationFrames !== undefined
+    recorder.__rotationFrames = []
+    if (isRunning) return
+    const record = () => {
+      recorder.__rotationFrames?.push(
+        ...(window.__TEST__?.rotationPresentations() ?? []),
+      )
+      requestAnimationFrame(record)
+    }
+    requestAnimationFrame(record)
+  })
+  return () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __rotationFrames?: ReturnType<
+              NonNullable<typeof window.__TEST__>['rotationPresentations']
+            >
+          }
+        ).__rotationFrames ?? [],
+    )
+}

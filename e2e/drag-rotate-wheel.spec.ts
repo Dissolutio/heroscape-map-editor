@@ -4,6 +4,7 @@ import {
   expect,
   findPieceUid,
   mapUrl,
+  recordRotationPresentations,
   saveEvidence,
   startDrag,
   startDragToPiece,
@@ -57,17 +58,14 @@ test('rotates a dragged piece with the wheel and undo restores it', async ({
         (await page.evaluate(() => window.__TEST__?.snapshot()))?.drag,
     )
     .toMatchObject({ state: 'dragging', targetStatus: 'ok' })
+  const turnFrames = await recordRotationPresentations(page)
   await page.mouse.wheel(0, 100)
   await expect
     .poll(async () =>
-      page.evaluate(() =>
-        window.__TEST__
-          ?.rotationPresentations()
-          .some(
-            (presentation) =>
-              presentation.kind === 'preview' &&
-              Math.abs(presentation.rotationOffset ?? 0) > 0.01,
-          ),
+      (await turnFrames()).some(
+        (presentation) =>
+          presentation.kind === 'preview' &&
+          Math.abs(presentation.rotationOffset ?? 0) > 0.01,
       ),
     )
     .toBe(true)

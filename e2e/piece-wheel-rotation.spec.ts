@@ -5,6 +5,7 @@ import {
   expect,
   findPieceUid,
   mapUrl,
+  recordRotationPresentations,
   setPen,
   test,
   waitForAppReady,
@@ -102,18 +103,15 @@ test('pen preview rotation is presentation-only before placement', async ({
   const nextRotation = page.getByRole('button', {
     name: '1-times rotated 60 degrees',
   })
+  const turnFrames = await recordRotationPresentations(page)
   await nextRotation.evaluate((button) => (button as HTMLButtonElement).click())
   await expect(nextRotation).toHaveAttribute('aria-pressed', 'true')
   await expect
     .poll(async () =>
-      page.evaluate(() =>
-        window.__TEST__
-          ?.rotationPresentations()
-          .some(
-            (presentation) =>
-              presentation.kind === 'preview' &&
-              Math.abs(presentation.rotationOffset ?? 0) > 0.01,
-          ),
+      (await turnFrames()).some(
+        (presentation) =>
+          presentation.kind === 'preview' &&
+          Math.abs(presentation.rotationOffset ?? 0) > 0.01,
       ),
     )
     .toBe(true)
@@ -213,6 +211,7 @@ test('selection rotation presents a tween while canonical state updates immediat
     uid,
   )
   await moveToCanvasPoint(page, point)
+  const turnFrames = await recordRotationPresentations(page)
   await page.mouse.wheel(0, 100)
 
   await expect
@@ -221,27 +220,16 @@ test('selection rotation presents a tween while canonical state updates immediat
       return pieces?.find((piece) => piece.uid === uid)?.rotation
     })
     .toBe(1)
+  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
   await expect
     .poll(async () =>
-      page.evaluate(
-        (id) =>
-          window.__TEST__
-            ?.rotationPresentations()
-            .some(
-              (presentation) =>
-                presentation.kind === 'placed' &&
-                presentation.uid === id &&
-                presentation.matrix.some(
-                  (value, index) =>
-                    Math.abs(
-                      value -
-                        [
-                          1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
-                        ][index],
-                    ) > 0.001,
-                ),
-            ),
-        uid,
+      (await turnFrames()).some(
+        (presentation) =>
+          presentation.kind === 'placed' &&
+          presentation.uid === uid &&
+          presentation.matrix.some(
+            (value, index) => Math.abs(value - identity[index]) > 0.001,
+          ),
       ),
     )
     .toBe(true)
