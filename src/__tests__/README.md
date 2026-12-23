@@ -35,7 +35,9 @@ view-only navigation with a selection, half-levels, rigid group moves, and
 fixed Void Marker refusals.
 
 `terrain-set-picker.test.ts` covers pick counts, effective constraint source,
-and grouping every registered terrain set exactly once.
+and grouping every registered terrain set exactly once. `settings.test.ts`
+covers Grass defaults for new maps, constraint-aware fallback and the one-time
+legacy Generic pen migration.
 
 `birds-eye-placement.test.ts` covers exact-level placement, fluid surface
 conversion, previews, fixed pieces, seated bases, and fixed-level dragging.
