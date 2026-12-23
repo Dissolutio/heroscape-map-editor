@@ -172,6 +172,7 @@ export function CameraPill({
             aria-label={lockLabel}
             tabIndex={dialOpen ? 0 : -1}
             data-active={locked}
+            className="camera-dial-lock"
             title={lockLabel}
             onClick={() => runDialAction(() => lockCamera(!locked))}
           >
@@ -241,16 +242,35 @@ export function CameraPill({
         >
           <MdCenterFocusStrong />
         </IconButton>
-        <IconButton
-          aria-label={dialOpen ? 'Close camera actions' : 'Open camera actions'}
-          className="camera-dial-arrow"
-          onClick={() => {
-            if (dialOpen) closeDial()
-            else openDial(true)
-          }}
-        >
-          <MdExpandLess />
-        </IconButton>
+        {locked ? (
+          <IconButton
+            aria-label="Unlock camera"
+            aria-expanded={dialOpen}
+            aria-controls="camera-dial-actions"
+            className="camera-dial-arrow camera-dial-lock"
+            data-active
+            title="Unlock camera"
+            onClick={() => {
+              lockCamera(false)
+              openDial(true)
+            }}
+          >
+            <MdLock />
+          </IconButton>
+        ) : (
+          <IconButton
+            aria-label={
+              dialOpen ? 'Close camera actions' : 'Open camera actions'
+            }
+            className="camera-dial-arrow"
+            onClick={() => {
+              if (dialOpen) closeDial()
+              else openDial(true)
+            }}
+          >
+            <MdExpandLess />
+          </IconButton>
+        )}
       </div>
     </>
   )

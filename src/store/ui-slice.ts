@@ -39,7 +39,9 @@ import {
   type Theme,
   type LightPosition,
   SETTINGS_DEFAULTS,
+  loadCameraLockPreference,
   loadSettings,
+  saveCameraLockPreference,
   saveCameraModePreference,
   resetGenericTerrainColorSettings,
   resetSettings as resetStoredSettings,
@@ -1039,7 +1041,7 @@ const createUISlice: StateCreator<
   pictureCaptureOptions: null,
   setPictureCaptureOptions: (options) =>
     set({ pictureCaptureOptions: options }),
-  isCameraDisabled: false,
+  isCameraDisabled: loadCameraLockPreference(),
   setCameraMode: (cameraMode) => {
     const saved = saveCameraModePreference(cameraMode)
     if (!saved.ok) {
@@ -1062,12 +1064,22 @@ const createUISlice: StateCreator<
   },
   setBirdsEyeLook: (birdsEyeLook) =>
     set({ birdsEyeLook, isBirdsEyeLookExplicit: true }),
-  toggleIsCameraDisabled: (b: boolean) =>
+  toggleIsCameraDisabled: (b: boolean) => {
+    const saved = saveCameraLockPreference(b)
+    if (!saved.ok) {
+      enqueueSnackbar({
+        message: 'Your camera lock preference could not be saved locally.',
+        variant: 'warning',
+        preventDuplicate: true,
+        key: 'camera-lock-storage-error',
+      })
+    }
     set(
       produce((s) => {
         s.isCameraDisabled = b
       }),
-    ),
+    )
+  },
   toggleIsOrthoCam: (b: boolean) =>
     set(
       produce((s) => {

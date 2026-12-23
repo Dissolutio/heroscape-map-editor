@@ -4,6 +4,7 @@ export const LS_KEYS = {
   lastMapPortrait: 'lastMapPortrait',
   settings: 'settings',
   cameraModePreference: 'cameraModePreference',
+  cameraLockPreference: 'cameraLockPreference',
   lightingStep1Migration: 'lightingStep1Migration',
   whatsNewLastSeen: 'whatsNewLastSeen',
 }
