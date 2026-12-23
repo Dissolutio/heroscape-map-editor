@@ -12,10 +12,35 @@ import { piecesSoFar } from './pieces'
 
 type Group = { family: string; heading?: string; ids: string[] }
 
-export const buildPickerGroups: Group[] = [
+export const landNames: Record<string, string> = {
+  [PiecePrefixes.grass]: 'Grass',
+  [PiecePrefixes.rock]: 'Rock',
+  [PiecePrefixes.sand]: 'Sand',
+  [PiecePrefixes.road]: 'Road',
+  [PiecePrefixes.wallWalk]: 'Wall Walk',
+  [PiecePrefixes.lavaField]: 'Lava Field',
+  [PiecePrefixes.snow]: 'Snow',
+  [PiecePrefixes.concrete]: 'Concrete',
+  [PiecePrefixes.asphalt]: 'Asphalt',
+  [PiecePrefixes.swamp]: 'Swamp',
+  [PiecePrefixes.dungeon]: 'Dungeon',
+  [PiecePrefixes.toxic]: 'Toxic',
+  [PiecePrefixes.ancientTerrain]: 'Ancient Terrain',
+  [PiecePrefixes.wood]: 'Wood',
+  [PiecePrefixes.generic]: 'Generic',
+  [PiecePrefixes.water]: 'Water',
+  [PiecePrefixes.wellspringWater]: 'Wellspring Water',
+  [PiecePrefixes.toxicWater]: 'Toxic Water',
+  [PiecePrefixes.ice]: 'Ice',
+  [PiecePrefixes.lava]: 'Molten Lava',
+  [PiecePrefixes.swampWater]: 'Swamp Water',
+  [PiecePrefixes.shadow]: 'Shadow',
+  [PiecePrefixes.genericFluid]: 'Generic Fluid',
+}
+
+const basePickerGroups: Group[] = [
   {
-    family: 'Land',
-    heading: 'Solids',
+    family: 'Full-height terrain',
     ids: [
       Pieces.grass1,
       Pieces.grass2,
@@ -85,8 +110,7 @@ export const buildPickerGroups: Group[] = [
     ],
   },
   {
-    family: 'Land',
-    heading: 'Fluids',
+    family: 'Half-height terrain',
     ids: [
       Pieces.water1,
       Pieces.water3,
@@ -210,7 +234,7 @@ export const buildPickerGroups: Group[] = [
   },
   {
     family: 'Map marks',
-    heading: 'Start Zones',
+    heading: 'Start zones',
     ids: [
       Pieces.startZone1,
       Pieces.startZone2,
@@ -224,23 +248,58 @@ export const buildPickerGroups: Group[] = [
   },
   {
     family: 'Map marks',
-    heading: 'Glyphs',
-    ids: [Pieces.glyphPower, Pieces.glyphTreasure],
+    heading: 'Power glyphs',
+    ids: [Pieces.glyphPower],
   },
   {
     family: 'Map marks',
-    heading: 'Objective Markers',
+    heading: 'Treasure glyphs',
+    ids: [Pieces.glyphTreasure],
+  },
+  {
+    family: 'Map marks',
+    heading: 'Objective markers',
     ids: [OBJECTIVE_MARKER_PEN_MODE],
   },
 ]
 
+function terrainGroups(group: Group): Group[] {
+  const byPrefix = new Map<string, string[]>()
+  for (const id of group.ids) {
+    const prefix = piecesSoFar[id]?.landPrefix ?? id
+    const ids = byPrefix.get(prefix) ?? []
+    ids.push(id)
+    byPrefix.set(prefix, ids)
+  }
+  return [...byPrefix]
+    .sort(([a], [b]) => {
+      const aGeneric =
+        a === PiecePrefixes.generic || a === PiecePrefixes.genericFluid
+      const bGeneric =
+        b === PiecePrefixes.generic || b === PiecePrefixes.genericFluid
+      return Number(aGeneric) - Number(bGeneric)
+    })
+    .map(([prefix, ids]) => ({
+      family: group.family,
+      heading: landNames[prefix] ?? prefix,
+      ids,
+    }))
+}
+
+export const buildPickerGroups = basePickerGroups.flatMap((group) =>
+  group.family === 'Full-height terrain' ||
+  group.family === 'Half-height terrain'
+    ? terrainGroups(group)
+    : [group],
+)
+
 const glyphGroups = [
-  ['Power Glyphs', powerGlyphs],
-  ['Marvel / Objective Glyphs', marvelGlyphs],
-  ['Treasure Glyphs', treasureGlyphs],
-  ['C3V Glyphs', c3vGlyphs],
-  ['C3V Playtest Glyphs', c3vPlaytestGlyphs],
-  ['Custom Glyphs', customGlyphs],
+  ['Power glyphs', powerGlyphs],
+  ['Marvel glyphs', marvelGlyphs],
+  ['Treasure glyphs', treasureGlyphs],
+  ['C3V glyphs', c3vGlyphs],
+  ['C3V playtest glyphs', c3vPlaytestGlyphs],
+  ['Custom glyphs', customGlyphs],
 ] as const
 
 export const pickerGlyphs = new Map<string, HexoscapeGlyph>(
@@ -252,40 +311,16 @@ export const pickerGlyphs = new Map<string, HexoscapeGlyph>(
 )
 
 for (const [heading, glyphs] of glyphGroups) {
-  buildPickerGroups.push({
-    family: 'Map marks',
-    heading,
-    ids: [
-      ...new Set(glyphs.map((glyph) => `${PiecePrefixes.glyph}${glyph.id}`)),
-    ],
-  })
+  const ids = [
+    ...new Set(glyphs.map((glyph) => `${PiecePrefixes.glyph}${glyph.id}`)),
+  ]
+  const existing = buildPickerGroups.find(
+    (group) => group.family === 'Map marks' && group.heading === heading,
+  )
+  if (existing) existing.ids = [...new Set([...existing.ids, ...ids])]
+  else buildPickerGroups.push({ family: 'Map marks', heading, ids })
 }
 
-export const landNames: Record<string, string> = {
-  [PiecePrefixes.grass]: 'Grass',
-  [PiecePrefixes.rock]: 'Rock',
-  [PiecePrefixes.sand]: 'Sand',
-  [PiecePrefixes.road]: 'Road',
-  [PiecePrefixes.wallWalk]: 'Wall Walk',
-  [PiecePrefixes.lavaField]: 'Lava Field',
-  [PiecePrefixes.snow]: 'Snow',
-  [PiecePrefixes.concrete]: 'Concrete',
-  [PiecePrefixes.asphalt]: 'Asphalt',
-  [PiecePrefixes.swamp]: 'Swamp',
-  [PiecePrefixes.dungeon]: 'Dungeon',
-  [PiecePrefixes.toxic]: 'Toxic',
-  [PiecePrefixes.ancientTerrain]: 'Ancient Terrain',
-  [PiecePrefixes.wood]: 'Wood',
-  [PiecePrefixes.generic]: 'Generic',
-  [PiecePrefixes.water]: 'Water',
-  [PiecePrefixes.wellspringWater]: 'Wellspring Water',
-  [PiecePrefixes.toxicWater]: 'Toxic Water',
-  [PiecePrefixes.ice]: 'Ice',
-  [PiecePrefixes.lava]: 'Molten Lava',
-  [PiecePrefixes.swampWater]: 'Swamp Water',
-  [PiecePrefixes.shadow]: 'Shadow',
-  [PiecePrefixes.genericFluid]: 'Generic Fluid',
-}
 export const pickerFamilyNames = [
   ...new Set(buildPickerGroups.map(({ family }) => family)),
 ]
