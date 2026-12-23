@@ -17,6 +17,7 @@ import {
 } from '../../drag/dragController'
 import { LIT_STANDARD_MATERIAL_DEFAULTS } from '../../models/materials'
 import { hexTerrainColor } from '../hexColors'
+import { getDreiInstanceUIDs } from '../instance-hex'
 import type {
   BoardHexPieceProps,
   CylinderGeometryArgs,
@@ -53,9 +54,10 @@ const FluidCaps = ({
     : boardHexArr.filter((bh) => bh.altitude <= viewingLevel).length
   React.useLayoutEffect(() => {
     if (ref.current) {
-      ref.current.userData.boxSelectionInstanceUIDs = boardHexArr
-        .slice(0, range)
-        .map((hex) => hex.boardPieceUID)
+      ref.current.userData.boxSelectionInstanceUIDs = getDreiInstanceUIDs(
+        ref.current,
+        range,
+      )
     }
   }, [boardHexArr, range])
   if (boardHexArr.length === 0) return null
@@ -161,12 +163,15 @@ function FluidCap({
   return (
     <Instance
       ref={ref}
-      userData={{ pieceMotionInstanceUID: boardHex.boardPieceUID }}
+      userData={{
+        pieceMotionInstanceUID: boardHex.boardPieceUID,
+        boxSelectionPieceUID: boardHex.boardPieceUID,
+      }}
       onPointerUp={handlePointerUp}
       onPointerEnter={handlePointerEnter}
       onPointerOut={handlePointerOut}
       onPointerDown={(e: ThreeEvent<PointerEvent>) =>
-        isVisible && pressPieceForDrag(e, boardHex.boardPieceUID)
+        isVisible && pressPieceForDrag(e, boardHex.boardPieceUID, boardHex)
       }
       onPointerMove={(e: ThreeEvent<PointerEvent>) => {
         if (!isVisible) return

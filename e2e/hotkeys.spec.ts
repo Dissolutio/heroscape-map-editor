@@ -50,35 +50,34 @@ test('default obstacle hotkeys select Evergreen Tree, Ship, and Laur Wall', asyn
       ({ expectedMode, expectedPieceID }) => {
         const snapshot = window.__TEST__?.snapshot()
         return (
-          snapshot?.penMode === expectedMode &&
-          snapshot.penPieceID === expectedPieceID
+          snapshot?.activeMode === expectedMode &&
+          snapshot.penMode === 'select' &&
+          snapshot.activePieceID === expectedPieceID
         )
       },
       { expectedMode: mode, expectedPieceID: pieceID },
     )
     if (key === 'f') {
       await expect(
-        page.getByRole('group', {
-          name: 'piece select for current pen mode',
-        }),
-      ).toContainText('F')
+        dock.getByRole('button', { name: /Active Piece Evergreen Tree/ }),
+      ).toContainText('Evergreen Tree (10)')
       await page.keyboard.press('2')
       await page.waitForFunction(
-        () => window.__TEST__?.snapshot().penPieceID === 'tr11',
+        () => window.__TEST__?.snapshot().activePieceID === 'tr11',
       )
       // The pen hotkey selects its own piece (Tree 10), like picking it in
       // the pen selector: the last action wins over the current size.
       await page.keyboard.press('f')
       await page.waitForFunction(
-        () => window.__TEST__?.snapshot().penPieceID === 'tr10',
+        () => window.__TEST__?.snapshot().activePieceID === 'tr10',
       )
       await page.keyboard.press('2')
       await page.waitForFunction(
-        () => window.__TEST__?.snapshot().penPieceID === 'tr11',
+        () => window.__TEST__?.snapshot().activePieceID === 'tr11',
       )
       await page.keyboard.press('1')
       await page.waitForFunction(
-        () => window.__TEST__?.snapshot().penPieceID === 'tr10',
+        () => window.__TEST__?.snapshot().activePieceID === 'tr10',
       )
     }
   }
@@ -100,7 +99,9 @@ test('hotkeys work right after choosing a pen mode with the mouse', async ({
   await expect(penMode).toHaveAttribute('aria-expanded', 'true')
 
   await page.keyboard.press('s')
-  await page.waitForFunction(() => window.__TEST__?.snapshot().penMode === 's')
+  await page.waitForFunction(
+    () => window.__TEST__?.snapshot().activeMode === 's',
+  )
 })
 
 test('hotkeys work right after converting terrain with the mouse', async ({
@@ -134,7 +135,9 @@ test('hotkeys work right after converting terrain with the mouse', async ({
   await expect(convertTerrain).not.toBeFocused()
 
   await page.keyboard.press('g')
-  await page.waitForFunction(() => window.__TEST__?.snapshot().penMode === 'g')
+  await page.waitForFunction(
+    () => window.__TEST__?.snapshot().activeMode === 'g',
+  )
 })
 
 test('the pen mode selector works from the keyboard', async ({ page }) => {
@@ -155,14 +158,18 @@ test('the pen mode selector works from the keyboard', async ({ page }) => {
   await picker.getByRole('button', { name: 'Land', exact: true }).press('Enter')
   const sand = picker.getByRole('button', { name: 'Sand', exact: true })
   await sand.press('Enter')
-  await page.waitForFunction(() => window.__TEST__?.snapshot().penMode === 's')
+  await page.waitForFunction(
+    () => window.__TEST__?.snapshot().activeMode === 's',
+  )
   // Once under Recent, once under Solids.
   await expect(sand).toHaveCount(2)
   for (const tile of await sand.all()) await expect(tile).not.toBeFocused()
   await expect(penMode).not.toBeFocused()
 
   await page.keyboard.press('g')
-  await page.waitForFunction(() => window.__TEST__?.snapshot().penMode === 'g')
+  await page.waitForFunction(
+    () => window.__TEST__?.snapshot().activeMode === 'g',
+  )
 })
 
 test('inventory and terrain conversion hotkeys open their dialogs', async ({

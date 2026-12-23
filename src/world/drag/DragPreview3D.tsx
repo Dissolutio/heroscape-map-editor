@@ -10,7 +10,11 @@ import useBoundStore from '../../store/store'
 import type { BoardPiece } from '../../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../../utils/board-utils'
 import { getBoardHex3DCoords } from '../../utils/map-utils'
-import { getDragPointerLift, getDragPointerWorldPoint } from './dragController'
+import {
+  NEW_UID,
+  getDragPointerLift,
+  getDragPointerWorldPoint,
+} from './dragController'
 import { HexRingMarker } from '../HexRingMarker'
 import { PreviewArrow } from '../OperationPiecePreviews'
 import { PieceGhost3D } from '../PieceGhost3D'
@@ -35,14 +39,15 @@ export function DragPreview3D() {
   if (!dragPreview) return null
   // The same views that show the rotation pivot; a drag turns around the
   // hex it holds, so its start hex takes the marker's place.
-  const startMarker = isRotationPivotEnabled({ cameraMode, isTouchFirst }) && (
-    <HexRingMarker
-      hex={{
-        ...dragPreview.startHex,
-        altitude: dragPreview.startHex.altitude + 1,
-      }}
-    />
-  )
+  const startMarker = dragPreview.uid !== NEW_UID &&
+    isRotationPivotEnabled({ cameraMode, isTouchFirst }) && (
+      <HexRingMarker
+        hex={{
+          ...dragPreview.startHex,
+          altitude: dragPreview.startHex.altitude + 1,
+        }}
+      />
+    )
   if (!dragPreview.status || !dragPreview.pointerHex) return startMarker || null
   const { pointerHex, startHex, grabbedHex } = dragPreview
   const members: DragPreviewMember[] = dragPreview.members ?? [
@@ -65,7 +70,9 @@ export function DragPreview3D() {
     : undefined
 
   const hasArrow = members.some((member) => {
-    const id = boardPieces.find((bp) => bp.uid === member.uid)?.inventoryID
+    const id =
+      member.previewBp?.inventoryID ??
+      boardPieces.find((bp) => bp.uid === member.uid)?.inventoryID
     const piece = piecesSoFar[id ?? '']
     return (
       !!piece &&
@@ -85,7 +92,7 @@ export function DragPreview3D() {
   return (
     <>
       {startMarker}
-      {hasArrow && grabbedHex && (
+      {dragPreview.uid !== NEW_UID && hasArrow && grabbedHex && (
         <PreviewArrow start={startHex} end={grabbedHex} />
       )}
       {diagnostic?.problem && diagnosticAnchor && (
@@ -140,12 +147,7 @@ export function DragPreview3D() {
             pivot={rotationPivotPiece.pieceCoords}
           >
             {members.map((member) => {
-              const originalBp = boardPieces.find((bp) => bp.uid === member.uid)
-              if (
-                member.status === 'blocked' ||
-                !originalBp ||
-                !member.previewBp
-              ) {
+              if (member.status === 'blocked' || !member.previewBp) {
                 return null
               }
               return (

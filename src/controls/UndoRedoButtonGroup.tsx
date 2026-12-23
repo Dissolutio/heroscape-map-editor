@@ -39,7 +39,7 @@ const UndoRedoButtonGroup = ({ compact = false }: { compact?: boolean }) => {
         }
       >
         {compact ? <MdUndo /> : <FcUndo size={16} />}
-        {!compact && 'Undo'}
+        Undo
       </Button>
       <Button
         variant={compact ? 'plain' : 'default'}

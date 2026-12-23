@@ -117,7 +117,7 @@ export default function InfiniteTablePickSurface({
         onPointerDown={(event: ThreeEvent<PointerEvent>) => {
           const hex = getHexAtPoint(event)
           const mat = findVoidMat(hex)
-          if (mat) pressPieceForDrag(event, mat.uid)
+          pressPieceForDrag(event, mat?.uid, hex)
         }}
         onPointerUp={(event: ThreeEvent<PointerEvent>) => {
           onPointerUpPaintPiece(event, getHexAtPoint(event))

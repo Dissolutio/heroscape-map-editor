@@ -80,7 +80,7 @@ export const MapHex3D = ({
   // drag a selected one; while dragging another piece, this is a target)
   const dragHandlers = {
     onPointerDown: (e: ThreeEvent<PointerEvent>) =>
-      pressPieceForDrag(e, boardHex.boardPieceUID),
+      pressPieceForDrag(e, boardHex.boardPieceUID, boardHex),
     onPointerMove: (e: ThreeEvent<PointerEvent>) => {
       if (reportObjectiveMarkerDragTarget(boardHex, e)) return
       if (

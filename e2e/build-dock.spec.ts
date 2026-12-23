@@ -33,7 +33,7 @@ const supportedMap = mapUrl(
     }),
 )
 
-test('a first visit keeps the Grass 1 pen after loading the default map', async ({
+test('a first visit keeps Grass 1 active after loading the default map', async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -50,11 +50,8 @@ test('a first visit keeps the Grass 1 pen after loading the default map', async 
     await expect(
       dock.getByRole('button', { name: 'Build picker' }),
     ).toContainText('Grass')
-    const sizes = dock.getByRole('group', {
-      name: 'piece select for current pen mode',
-    })
     await expect(
-      sizes.getByRole('button', { name: '1, 1-hex sized piece' }),
+      dock.getByRole('button', { name: 'Active Piece 1-hex Grass' }),
     ).toHaveAttribute('aria-pressed', 'true')
     expect(
       await page.evaluate(() => window.__TEST__?.snapshot().pieceCount),
@@ -64,22 +61,19 @@ test('a first visit keeps the Grass 1 pen after loading the default map', async 
   }
 })
 
-test('Select shows remembered sizes and choosing one restores that pen', async ({
+test('Leaving paint remembers the size and double-clicking another size paints it', async ({
   page,
 }) => {
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
   const dock = buildDock(page)
-  const sizes = dock.getByRole('group', {
-    name: 'piece select for current pen mode',
-  })
-
   await setPen(page, 'g', 3)
   await setPen(page, 'select', 0)
-  await expect(
-    sizes.getByRole('button', { name: '3, 3-hex sized piece' }),
-  ).toHaveAttribute('aria-pressed', 'true')
-  await sizes.getByRole('button', { name: '1, 1-hex sized piece' }).click()
+  await expect(dock.locator('[data-stock=g3]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await dock.locator('[data-stock=g1]').dblclick()
   await expect
     .poll(() => page.evaluate(() => window.__TEST__?.snapshot().penPieceID))
     .toBe('g1')
@@ -87,10 +81,8 @@ test('Select shows remembered sizes and choosing one restores that pen', async (
   await setPen(page, 'select', 0)
   await setPen(page, 'gn', 1)
   await setPen(page, 'select', 0)
-  await expect(
-    sizes.getByRole('button', { name: '2, 2-hex sized piece' }),
-  ).toBeVisible()
-  await sizes.getByRole('button', { name: '2, 2-hex sized piece' }).click()
+  await expect(dock.locator('[data-stock=gn2]')).toBeVisible()
+  await dock.locator('[data-stock=gn2]').dblclick()
   await expect
     .poll(() => page.evaluate(() => window.__TEST__?.snapshot().penPieceID))
     .toBe('gn2')
@@ -125,6 +117,9 @@ for (const phone of [false, true]) {
         } else {
           await expect(picker).toBeVisible()
         }
+        const active = dock.getByRole('button', { name: /^Active Piece / })
+        await expect(active).toContainText(name)
+        await active.dblclick()
         await waitForStillMap(page)
         const target = { q: 2, r: 2, altitude: 0 }
         if (phone) {

@@ -3,6 +3,7 @@ import { type RefObject, useRef } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import type { Group, Object3DEventMap } from 'three'
 import {
+  getPieceSizeOptionsForPenMode,
   getNextPieceSizeOption,
   getPieceIDForPenMode,
   isObstacleVariantFamily,
@@ -151,11 +152,28 @@ export const useApplyHotkeys = ({
 }) => {
   const lastNonDragRotationAt = useRef<number | null>(null)
   const penMode = useBoundStore((s) => s.penMode)
-  // const lastPenMode = useBoundStore((s) => s.lastPenMode)
-  const togglePenMode = useBoundStore((state) => state.togglePenMode)
+  const activeMode = useBoundStore((s) =>
+    penMode === SELECT_PEN_MODE ? s.lastPenMode : penMode,
+  )
+  const activeSize = useBoundStore((s) =>
+    penMode === SELECT_PEN_MODE ? s.lastPenSize : s.pieceSize,
+  )
+  const togglePenMode = (mode: string) => {
+    useBoundStore.getState().togglePenMode(mode)
+    if (isPlacementPenMode(mode))
+      useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
+  }
   const toggleLastPenMode = useBoundStore((state) => state.toggleLastPenMode)
-  const flatPieceSizes = useBoundStore((s) => s.flatPieceSizes)
-  const togglePieceSize = useBoundStore((s) => s.togglePieceSize)
+  const flatPieceSizes = getPieceSizeOptionsForPenMode(activeMode)
+  const togglePieceSize = (size: number) => {
+    const store = useBoundStore.getState()
+    if (penMode !== SELECT_PEN_MODE) return store.togglePieceSize(size)
+    store.togglePenMode(activeMode, {
+      preferredSize: size,
+      preserveSelection: true,
+    })
+    store.togglePenMode(SELECT_PEN_MODE)
+  }
   const updateObjectiveMarkerDraft = useBoundStore(
     (s) => s.updateObjectiveMarkerDraft,
   )
@@ -299,29 +317,29 @@ export const useApplyHotkeys = ({
     }
     if (!isSizes) return
 
-    if (isObstacleVariantFamily(penMode)) {
+    if (isObstacleVariantFamily(activeMode)) {
       if (flatPieceSizes.length > 5 && hotkey !== '1') return
     }
 
     const targetSize = getPieceSizeForHotkey(
       hotkey,
       flatPieceSizes,
-      isObstacleVariantFamily(penMode),
-      pieceSize,
+      isObstacleVariantFamily(activeMode),
+      activeSize,
     )
     if (targetSize === null) return
 
     togglePieceSize(targetSize)
   }
   const cyclePieceVariantBackward = () => {
-    if (!isObstacleVariantFamily(penMode) || flatPieceSizes.length <= 5) {
+    if (!isObstacleVariantFamily(activeMode) || flatPieceSizes.length <= 5) {
       return
     }
     const previousSize = getPieceSizeForHotkey(
       'shift+1',
       flatPieceSizes,
       true,
-      pieceSize,
+      activeSize,
     )
     if (previousSize !== null) togglePieceSize(previousSize)
   }
@@ -397,6 +415,7 @@ export const useApplyHotkeys = ({
   const togglePenModePick = () => togglePenMode(PICK_PEN_MODE)
   const togglePenModeLast = () => {
     toggleLastPenMode()
+    togglePenModeSelect()
   }
   const togglePenModePowerGlyph = () => togglePenMode(Pieces.glyphPower)
   const togglePenModeTreasureGlyph = () => togglePenMode(Pieces.glyphTreasure)

@@ -1,7 +1,14 @@
 import type { Page } from '@playwright/test'
 import { openDrawer } from './drawer'
 import { FIXTURE_HEX_MAP } from './fixture-map'
-import { expect, mapUrl, setPen, test, waitForAppReady } from './fixtures'
+import {
+  expect,
+  mapUrl,
+  setPen,
+  test,
+  waitForAppReady,
+  waitForStillCamera,
+} from './fixtures'
 import { openSettingsTab } from './settings'
 
 const EMPTY_INFINITE_URL = mapUrl(
@@ -60,6 +67,7 @@ for (const mode of ['Free', "Bird's eye"]) {
       .getByRole('button', { name: 'Create' })
       .click()
     await waitForAppReady(page)
+    await waitForStillCamera(page)
     await expect
       .poll(async () => (await cameraPose(page))?.target.map(Math.round))
       .toEqual([0, 0, 0])
@@ -70,6 +78,7 @@ for (const mode of ['Free', "Bird's eye"]) {
       .first()
       .click()
     await waitForAppReady(page)
+    await waitForStillCamera(page)
     await expectUsableCamera(page)
 
     const before = await cameraPose(page)
@@ -79,7 +88,7 @@ for (const mode of ['Free', "Bird's eye"]) {
       .poll(async () => (await snapshot(page))?.placementPreview?.status)
       .toBe('ok')
     // The first preview used to be framed as if a map had just loaded
-    await page.waitForTimeout(1500)
+    await waitForStillCamera(page)
     expect(await cameraPose(page)).toEqual(before)
   })
 }

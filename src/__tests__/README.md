@@ -45,8 +45,9 @@ including cancellation and stale-hover protection.
 multi-hex drags at every side and corner of rectangle and hexagon maps;
 `haptics.test.ts` covers disabled and unsupported vibration.
 `box-selection.test.ts` covers rectangle hit testing for multi-hex and
-center-only pieces, hidden-level filtering, empty boxes, inclusive edges, and
-all four drag directions, plus additive expansion of selected seated groups.
+center-only pieces, hidden-level filtering, invisible render geometry, empty
+boxes, inclusive edges, and all four drag directions, plus additive expansion
+of selected seated groups.
 `world/boxSelectionRendering.test.ts` checks that presentation-only objects are
 hidden during ID rendering and restored even if rendering fails.
 
@@ -337,3 +338,4 @@ without a tile template in `piece-registry.test.ts`) is now an empty list.
 overlapping footprints, nested pieces, and below-table lift. Replay fixtures
 for land, Laur, attached pieces, duplicates, edge and node walls, and Void
 pieces assert that reported contacts agree with the conflict flags.
+`build-gestures.test.ts` covers tap pairing, downward flicks and paint revisits.

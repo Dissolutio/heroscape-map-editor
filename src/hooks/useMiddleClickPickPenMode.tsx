@@ -4,7 +4,12 @@ import { getPieceSizeOptionsForPenMode } from '../data/flatPieceSizes'
 import { piecesSoFar } from '../data/pieces'
 import { isGlyphBoardPiece } from '../data/startZoneVisibility'
 import useBoundStore from '../store/store'
-import { type BoardPiece, PICK_PEN_MODE, Pieces } from '../types'
+import {
+  type BoardPiece,
+  PICK_PEN_MODE,
+  Pieces,
+  SELECT_PEN_MODE,
+} from '../types'
 import { CLICK_DRAG_TOLERANCE_PX } from '../utils/constants'
 
 // These pieces have no pen mode of their own, they are painted via a listed variant
@@ -69,6 +74,7 @@ function pickHoveredPieceAsPenMode() {
   }
   if (!state.hoveredPieceID) return
   pickPieceAsPenMode(state.hoveredPieceID)
+  state.togglePenMode(SELECT_PEN_MODE)
 }
 
 /*

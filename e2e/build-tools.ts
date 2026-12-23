@@ -25,10 +25,27 @@ export async function closeBuildPicker(page: Page) {
 }
 
 export async function pickPieceByName(page: Page, name: string) {
+  const stock = buildDock(page)
+    .locator('.stock-row')
+    .getByRole('button', { name, exact: true })
+  if (
+    (await stock.count()) === 1 &&
+    (await stock.isEnabled()) &&
+    (await stock.getAttribute('data-stock'))
+  ) {
+    if (
+      (await stock.getAttribute('aria-pressed')) !== 'true' ||
+      !(await page.getByText('Stop painting', { exact: true }).isVisible())
+    )
+      await stock.dblclick()
+    return buildDock(page)
+  }
   const dock = await openBuildPicker(page)
   const picker = dock.getByRole('region', { name: 'Piece picker' })
   await picker.getByRole('textbox', { name: 'Search pieces' }).fill(name)
   await picker.getByRole('button', { name, exact: true }).click()
+  if (name !== 'Objective Marker')
+    await dock.getByRole('button', { name: /^Active Piece / }).dblclick()
   return dock
 }
 

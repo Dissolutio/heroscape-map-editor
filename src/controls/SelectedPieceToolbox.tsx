@@ -1,3 +1,4 @@
+import { Switch } from '@/components/ui/checkbox'
 import { useMemo } from 'react'
 import {
   getConflictPeerNames,
@@ -28,6 +29,7 @@ import { getMostImportantPlacementPreviewProblem } from '../data/placementPrevie
 import { selectWithEverythingOnTop } from '../selection/selectionMenuActions'
 
 export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
+  const multi = useBoundStore((s) => s.isPhoneMultiSelect)
   const boardPieces = useBoundStore((state) => state.boardPieces)
   const boardHexes = useBoundStore((state) => state.boardHexes)
   const selectedPieceIDs = useBoundStore((state) => state.selectedPieceIDs)
@@ -179,10 +181,27 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
             <span>Alt {firstPiece.altitude} · Drag the piece on the map</span>
           )}
         </div>
+        <label
+          htmlFor="phone-multi"
+          className="flex min-h-11 items-center gap-1 text-xs"
+        >
+          <Switch
+            id="phone-multi"
+            checked={multi}
+            onChange={(event) => {
+              const store = useBoundStore.getState()
+              store.togglePenMode(SELECT_PEN_MODE, { preserveSelection: true })
+              store.setIsPhoneMultiSelect(event.target.checked)
+              if (!event.target.checked) onDone()
+            }}
+          />
+          Multi-select{multi ? ` (${selectedPieceIDs.length})` : ''}
+        </label>
         <Button
           className="build-toolbox-done"
           onClick={() => {
             useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
+            useBoundStore.getState().setIsPhoneMultiSelect(false)
             onDone()
           }}
         >

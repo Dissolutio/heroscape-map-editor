@@ -15,6 +15,7 @@ import {
   reportDragTargetHex,
 } from '../../drag/dragController'
 import { hexTerrainColor } from '../hexColors'
+import { getDreiInstanceUIDs } from '../instance-hex'
 import type {
   BoardHexPieceProps,
   CylinderGeometryArgs,
@@ -44,8 +45,9 @@ const EmptyHexes = ({
   const ref = React.useRef<InstanceRefType>(null)
   React.useLayoutEffect(() => {
     if (ref.current) {
-      ref.current.userData.boxSelectionInstanceUIDs = boardHexArr.map(
-        (hex) => hex.boardPieceUID,
+      ref.current.userData.boxSelectionInstanceUIDs = getDreiInstanceUIDs(
+        ref.current,
+        boardHexArr.length,
       )
     }
   }, [boardHexArr])
@@ -135,9 +137,10 @@ function EmptyHex({
   return (
     <Instance
       ref={ref}
+      userData={{ boxSelectionPieceUID: boardHex.boardPieceUID }}
       onPointerDown={(e: ThreeEvent<PointerEvent>) => {
         const mat = voidMatAtHex()
-        if (mat) pressPieceForDrag(e, mat.uid)
+        pressPieceForDrag(e, mat?.uid, boardHex)
       }}
       onPointerUp={handleUp}
       onClick={(e: ThreeEvent<MouseEvent>) => onClick(e, boardHex)}

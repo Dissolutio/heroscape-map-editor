@@ -64,12 +64,14 @@ phone, camera-aligned rotation, level entry, remembered size selection while
 Select is active, and the first-visit Grass pen after the default map loads.
 `mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
 the selected-piece toolbox (including selecting everything on top), drag-target
-support reasons, and condensed landscape layout.
+support reasons, condensed landscape layout, stable map positions as the phone
+dock changes, viewing-level visibility while a piece is selected at 360 × 640
+and 800 × 360, and touch multi-select pen restoration.
 `touch-help.spec.ts` checks touch-only setting and glyph help, popup dismissal,
 settings-row alignment, hotkey hint visibility, and disabled trim reasons on
 phone and desktop viewports.
-`action-log.spec.ts` also checks the phone action-log indicator and tap-to-toggle
-behavior.
+`action-log.spec.ts` checks the action-color dot, its one-shot pulse, click-only
+open/close behavior, dismissal, reduced motion, and visible history.
 
 `graphics-tier.spec.ts` verifies the lights default at every tier, persistent
 opt-out, and the fixture map's directional shadow-camera fit.
@@ -316,6 +318,15 @@ test. `paintPiece(inventoryID, coords, altitude, rotation?)` invokes the real
 paint action for cases where an existing model occludes the target hex.
 `hoverHex` in `e2e/fixtures.ts` moves the mouse to the projected hex position.
 
+### Pulling and painting
+
+`pull-to-build.spec.ts` pulls stock from the dock with mouse and touch,
+turns with R and a second finger, selects on the first tap, returns on
+the second and checks that a stroke undoes as one change. The stock row
+uses `data-stock` with the exact inventory ID. On phones open the family
+first. `activePieceID` and `activeMode` describe the Active Piece even
+when the internal `penMode` is `select` and taps only select.
+
 ## Clicking the canvas
 
 Never click guessed coordinates. Ask the app where something is:
@@ -342,8 +353,7 @@ or to read `snapshot().drag` mid-drag; finish with `page.mouse.up()`). The one
 selected piece or an all-draggable selected group drags in any pen mode,
 including start zones. A press that stays within the click tolerance keeps
 that pen's usual click behavior. Dropping a start zone onto an occupied
-start-zone position is refused so it cannot disappear. A drag that starts
-anywhere else or with a non-draggable member orbits the camera. While dragging,
+start-zone position is refused so it cannot disappear. Dragging an unselected piece moves it immediately. Drag empty space to move the camera. While dragging,
 the moving pieces are see-through to the pointer, so
 `drag.targetHex` over their own spots is the hex under them.
 For a target that is itself a model (for example, a Laur pillar port), use
@@ -430,7 +440,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Copying an oversized map as a reduced share link without changing the editor map                                                                                                                                                     | `e2e/share-url-fallback.spec.ts`                                                    |
 | Ship Wall symbols remain in the 2D view after a water tile takes their origin hex                                                                                                                                                    | `e2e/origin-symbol-overlap.spec.ts`                                                 |
 | Empty-hex deselection, pen placement, moved camera releases over pieces, and selection safety                                                                                                                                        | `e2e/empty-hex-selection.spec.ts`                                                   |
-| Shift-drag box selection, preview, cancellation, Shift-click toggling, and Shift hotkeys in Free and Bird's-eye views                                                                                                                | `e2e/box-selection.spec.ts`                                                         |
+| Box-selection preview, cancellation, modifier clicks, Free/Bird's-eye Models/Flat tiles, and a real-map fine-grid ray-pick oracle across renderer tiers and DPRs                                                                     | `e2e/box-selection.spec.ts`                                                         |
 | Right-click selection actions, including moving a selected stack together with one undo, keyboard dismissal, moved camera-release safety, and graphics-tier coverage                                                                 | `e2e/selection-context-menu.spec.ts`                                                |
 | Hiding placed start zones in the 3D view                                                                                                                                                                                             | `e2e/start-zone-visibility.spec.ts`                                                 |
 | Hiding glyphs in 3D while preserving SVG downloads                                                                                                                                                                                   | `e2e/glyph-visibility.spec.ts`                                                      |
