@@ -30,6 +30,7 @@ import getPieceTemplateCoords from '../data/rotationTransforms'
 import { getHiddenSelectionPieces } from '../selection/selectionMenuActions'
 import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode'
 import useBoundStore from '../store/store'
+import { moveSelectedBirdsEyeLevel } from './birdsEyeLevelCommands'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
 import { makeBuriedStatusChecker } from '../utils/buriedStatus'
 import { zoomToPieces } from '../utils/camera-utils'
@@ -616,6 +617,14 @@ export function SelectedPieceControls({
   }
 
   const moveSelectedPieceAltitude = (delta: number) => {
+    if (
+      useBoundStore.getState().cameraMode === 'birdsEye' &&
+      (delta === 1 || delta === -1)
+    ) {
+      setPiecePreviews(null)
+      moveSelectedBirdsEyeLevel(delta)
+      return
+    }
     if (
       hasCastlePair &&
       selectedTransformPieces.some((bp) => bp.altitude + delta < 0)

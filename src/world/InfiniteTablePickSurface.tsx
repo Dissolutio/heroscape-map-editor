@@ -9,12 +9,14 @@ import {
   type Intersection,
 } from 'three'
 import { worldToCube } from '../data/dragMove'
+import { HEXGRID_HEX_HEIGHT } from '../utils/constants'
 import { findVoidMatAtTableHex } from '../data/voidMat'
 import usePieceHoverState from '../hooks/usePieceHoverState'
 import useBoundStore from '../store/store'
 import type { BoardHex } from '../types'
 import { createEmptyBoardHex } from '../utils/hex-gen'
 import { getTableHex } from '../data/tableHex'
+import type { BirdsEyeVisibility } from '../data/birdsEyeVisibility'
 import {
   isDragging,
   pressPieceForDrag,
@@ -40,25 +42,49 @@ function raycastTablePlane(
 export default function InfiniteTablePickSurface({
   onPointerUpPaintPiece,
   onClickEmptyHex,
+  visibilityByUID,
 }: {
   onPointerUpPaintPiece: (
     event: ThreeEvent<PointerEvent>,
     hex: BoardHex,
   ) => void
   onClickEmptyHex: (event: ThreeEvent<MouseEvent>, hex?: BoardHex) => void
+  visibilityByUID?: ReadonlyMap<string, BirdsEyeVisibility>
 }) {
   const { onPointerEnter, onPointerEnterPID, onPointerOut, onPointerMove } =
     usePieceHoverState()
   const getHexAtPoint = useMemo(
-    () => (x: number, z: number) => {
+    () => (event: Pick<ThreeEvent<PointerEvent>, 'point' | 'ray'>) => {
       const state = useBoundStore.getState()
-      const coords = worldToCube(x, z)
+      const levelPoint = visibilityByUID
+        ? event.ray.intersectPlane(
+            new Plane(
+              new Vector3(0, 1, 0),
+              -state.viewingLevel * HEXGRID_HEX_HEIGHT,
+            ),
+            new Vector3(),
+          )
+        : null
+      const point = levelPoint ?? event.point
+      const coords = worldToCube(point.x, point.z)
+      const currentLevelHex = visibilityByUID
+        ? Object.values(state.boardHexes)
+            .filter(
+              (hex) =>
+                hex.q === coords.q &&
+                hex.r === coords.r &&
+                hex.boardPieceUID &&
+                visibilityByUID.get(hex.boardPieceUID) === 'current',
+            )
+            .sort((first, second) => second.altitude - first.altitude)[0]
+        : undefined
       return (
+        currentLevelHex ??
         getTableHex(state.hexMap, state.boardHexes, coords) ??
         createEmptyBoardHex(coords)
       )
     },
-    [],
+    [visibilityByUID],
   )
 
   const findVoidMat = (hex: BoardHex) => {
@@ -89,33 +115,30 @@ export default function InfiniteTablePickSurface({
         rotation={[-Math.PI / 2, 0, 0]}
         frustumCulled={false}
         onPointerDown={(event: ThreeEvent<PointerEvent>) => {
-          const hex = getHexAtPoint(event.point.x, event.point.z)
+          const hex = getHexAtPoint(event)
           const mat = findVoidMat(hex)
           if (mat) pressPieceForDrag(event, mat.uid)
         }}
         onPointerUp={(event: ThreeEvent<PointerEvent>) => {
-          onPointerUpPaintPiece(
-            event,
-            getHexAtPoint(event.point.x, event.point.z),
-          )
+          onPointerUpPaintPiece(event, getHexAtPoint(event))
         }}
         onClick={(event: ThreeEvent<MouseEvent>) => {
-          onClickEmptyHex(event, getHexAtPoint(event.point.x, event.point.z))
+          onClickEmptyHex(event, getHexAtPoint(event))
         }}
         onPointerEnter={(event: ThreeEvent<PointerEvent>) => {
           event.stopPropagation()
-          enterHex(event, getHexAtPoint(event.point.x, event.point.z))
+          enterHex(event, getHexAtPoint(event))
         }}
         onPointerOut={(event: ThreeEvent<PointerEvent>) => {
           hoveredHexID.current = null
           setLitHex(null)
-          if (findVoidMat(getHexAtPoint(event.point.x, event.point.z))) {
+          if (findVoidMat(getHexAtPoint(event))) {
             useBoundStore.getState().toggleHoveredPieceID('')
           }
           onPointerOut(event)
         }}
         onPointerMove={(event: ThreeEvent<PointerEvent>) => {
-          const hex = getHexAtPoint(event.point.x, event.point.z)
+          const hex = getHexAtPoint(event)
           if (isDragging()) {
             // The drag shows its own footprint; hover again once it ends
             hoveredHexID.current = null

@@ -126,6 +126,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const setScrollWheelRotatesPieces = useBoundStore(
     (s) => s.toggleIsScrollWheelRotatesPieces,
   )
+  const vibrationEnabled = useBoundStore((s) => s.isVibrationEnabled)
+  const setVibrationEnabled = useBoundStore((s) => s.toggleIsVibrationEnabled)
   const { enqueueSnackbar } = useSnackbar()
   const resetSettings = useBoundStore((s) => s.resetSettings)
   const [hotkeys, setHotkeys] = React.useState(false)
@@ -213,6 +215,19 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                   />
                 </SimpleTooltip>
               </TouchHelp>
+              {typeof navigator !== 'undefined' &&
+                typeof navigator.vibrate === 'function' && (
+                  <ControlLabel
+                    label="Vibration"
+                    control={
+                      <Switch
+                        size="sm"
+                        checked={vibrationEnabled}
+                        onChange={(e) => setVibrationEnabled(e.target.checked)}
+                      />
+                    }
+                  />
+                )}
               <TouchHelp
                 label="Use Legacy Start Zones"
                 text={SETTINGS_HELP_TEXT.legacy}

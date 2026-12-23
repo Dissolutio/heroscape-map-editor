@@ -24,10 +24,12 @@ const samples = [
 
 const supportedMap = mapUrl(
   FIXTURE_HEX_MAP,
-  Array.from({ length: 36 }, (_, index) => {
-    const r = Math.floor(index / 6)
-    return `0~${(index % 6) - Math.floor(r / 2)}~${r}~0~${Pieces.grass1}`
-  }),
+  Array.from({ length: 36 }, (_, index) => index)
+    .filter((index) => index !== 15)
+    .map((index) => {
+      const r = Math.floor(index / 6)
+      return `0~${(index % 6) - Math.floor(r / 2)}~${r}~0~${Pieces.grass1}`
+    }),
 )
 
 for (const phone of [false, true]) {
@@ -87,6 +89,36 @@ for (const phone of [false, true]) {
     }
   })
 }
+
+test.describe('phone compact rotation', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test('keeps the rotation footprint visible through repeated taps', async ({
+    page,
+  }) => {
+    await page.goto(FIXTURE_URL)
+    await waitForAppReady(page)
+    const dock = await pickPieceByName(page, 'Cannon')
+    const grid = dock.getByTestId('rotation-grid')
+    const rotate = dock.getByRole('button', { name: 'Rotate piece' })
+    const footprint = grid.locator('svg > g[opacity="1"] path')
+
+    await expect(footprint).toHaveCount(1)
+    let transform = await footprint.getAttribute('transform')
+    for (let turn = 0; turn < 5; turn += 1) {
+      await rotate.tap()
+      await expect
+        .poll(() => footprint.getAttribute('transform'))
+        .not.toBe(transform)
+      transform = await footprint.getAttribute('transform')
+    }
+
+    const backgroundColor = await rotate.evaluate(
+      (button) => getComputedStyle(button).backgroundColor,
+    )
+    expect(backgroundColor).toMatch(/rgba\([^)]*,\s*0(?:\.\d+)?\)$/)
+  })
+})
 
 test('camera turn moves rotation sectors with the footprint', async ({
   page,

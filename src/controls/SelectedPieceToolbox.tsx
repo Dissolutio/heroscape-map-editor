@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   MdAdd,
@@ -17,23 +18,34 @@ import {
   hasCastleBaseWallPair,
   includeCastleBaseWallPairs,
 } from '../data/castleBaseWallPairing'
-import { stepBirdsEyeLevel } from './birdsEyeLevelCommands'
+import { moveSelectedBirdsEyeLevel } from './birdsEyeLevelCommands'
 import { getSelectedPieceProblem } from '../data/selectedPieceProblem'
 import { getMostImportantPlacementPreviewProblem } from '../data/placementPreview'
+import { selectWithEverythingOnTop } from '../selection/selectionMenuActions'
 
 export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
   const boardPieces = useBoundStore((state) => state.boardPieces)
+  const boardHexes = useBoundStore((state) => state.boardHexes)
   const selectedPieceIDs = useBoundStore((state) => state.selectedPieceIDs)
+  const setSelectedPieceIDs = useBoundStore(
+    (state) => state.setSelectedPieceIDs,
+  )
   const movePieces = useBoundStore((state) => state.movePieces)
   const selectedPieces = boardPieces.filter((piece) =>
     selectedPieceIDs.includes(piece.uid),
+  )
+  const piecesOnTop = useMemo(
+    () =>
+      selectedPieceIDs.length
+        ? selectWithEverythingOnTop(boardPieces, boardHexes, selectedPieceIDs)
+        : [],
+    [boardPieces, boardHexes, selectedPieceIDs],
   )
   const transformPieces = includeCastleBaseWallPairs(
     selectedPieces,
     boardPieces,
   )
   const hasCastlePair = hasCastleBaseWallPair(transformPieces, boardPieces)
-  const boardHexes = useBoundStore((state) => state.boardHexes)
   const conflictedPieceUIDs = useBoundStore(
     (state) => state.conflictedPieceUIDs,
   )
@@ -91,7 +103,7 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
     // Bird's eye moves pieces to exact levels, explains refusals and keeps
     // the piece's level in view.
     if (useBoundStore.getState().cameraMode === 'birdsEye') {
-      stepBirdsEyeLevel(delta)
+      moveSelectedBirdsEyeLevel(delta)
       return
     }
     if (
@@ -152,6 +164,19 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
         </Button>
       </div>
       <div className="build-toolbox-actions">
+        <Button
+          aria-label="Select with everything on top"
+          title={
+            piecesOnTop.length > selectedPieceIDs.length
+              ? 'Includes pieces supported directly or through other pieces, even if they also rest on something outside the selection.'
+              : 'Nothing is resting on the selected pieces.'
+          }
+          disabled={piecesOnTop.length === selectedPieceIDs.length}
+          onClick={() => setSelectedPieceIDs(piecesOnTop)}
+          variant="outline"
+        >
+          Stack
+        </Button>
         <Button
           aria-label="Rotate piece"
           onClick={() => rotateSelectedPieces(1)}

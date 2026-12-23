@@ -2,11 +2,187 @@ import {
   expect,
   findPieceUid,
   FIXTURE_URL,
+  mapUrl,
   setPen,
   test,
   waitForAppReady,
+  waitForStillMap,
 } from './fixtures'
+import { FIXTURE_HEX_MAP } from './fixture-map'
 import { openSettingsTab } from './settings'
+
+const viewedLevelMaps = [
+  { name: 'fixed', map: FIXTURE_HEX_MAP },
+  {
+    name: 'infinite',
+    map: {
+      ...FIXTURE_HEX_MAP,
+      id: 'e2e-birds-eye-infinite-touch',
+      shape: 'infinite',
+    },
+  },
+] as const
+
+async function viewLevel(page: import('@playwright/test').Page, level: number) {
+  const settings = await openSettingsTab(page, '3D View')
+  await settings.getByRole('combobox', { name: 'Camera mode' }).click()
+  await page.getByRole('option', { name: "Bird's eye" }).click()
+  await settings.getByRole('button', { name: 'Close settings' }).click()
+  await waitForAppReady(page)
+
+  const viewingLevel = () =>
+    page.evaluate(() => window.__TEST__?.snapshot().viewingLevel)
+  while (((await viewingLevel()) ?? 0) > level)
+    await page.keyboard.press('PageDown')
+  while (((await viewingLevel()) ?? 0) < level)
+    await page.keyboard.press('PageUp')
+  await expect.poll(viewingLevel).toBe(level)
+}
+
+for (const mapType of viewedLevelMaps) {
+  for (const look of ['Models', 'Flat tiles'] as const) {
+    test(`touch only interacts with the viewed Bird’s-eye level (${mapType.name}, ${look})`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({
+        baseURL: 'http://localhost:5173',
+        hasTouch: true,
+        isMobile: true,
+        viewport: { width: 390, height: 844 },
+      })
+      const page = await context.newPage()
+      try {
+        await page.goto(
+          mapUrl(mapType.map, [
+            '0~0~2~0~r1',
+            '0~2~2~0~g1',
+            '1~2~2~0~r1',
+            '0~4~2~0~g1',
+            '1~4~2~0~g1',
+            '2~4~2~0~r1',
+          ]),
+        )
+        await waitForAppReady(page)
+        const settings = await openSettingsTab(page, '3D View')
+        await settings.getByRole('combobox', { name: 'Camera mode' }).click()
+        await page.getByRole('option', { name: "Bird's eye" }).click()
+        if (look === 'Flat tiles') {
+          await settings
+            .getByRole('combobox', { name: "Bird's eye look" })
+            .click()
+          await page.getByRole('option', { name: 'Flat tiles' }).click()
+        }
+        await settings
+          .getByRole('checkbox', { name: 'Show higher levels (onion skin)' })
+          .check()
+        await settings.getByRole('button', { name: 'Close settings' }).click()
+        await waitForAppReady(page)
+
+        const level = () =>
+          page.evaluate(() => window.__TEST__?.snapshot().viewingLevel)
+        while (((await level()) ?? 0) > 2) await page.keyboard.press('PageDown')
+        while (((await level()) ?? 0) < 2) await page.keyboard.press('PageUp')
+        await expect.poll(level).toBe(2)
+        await waitForAppReady(page)
+
+        const tapAt = async (point: { x: number; y: number } | null) => {
+          const bounds = await page.locator('canvas').first().boundingBox()
+          if (!point || !bounds)
+            throw new Error('Touch target is not on screen')
+          const cdp = await context.newCDPSession(page)
+          const x = bounds.x + point.x
+          const y = bounds.y + point.y
+          await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [{ x, y, id: 1 }],
+          })
+          await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchEnd',
+            touchPoints: [],
+          })
+          await cdp.detach()
+        }
+        const tapPiece = async (uid: string) => {
+          const point = await page.evaluate(
+            (pieceUID) => window.__TEST__?.screenPosOfPiece(pieceUID) ?? null,
+            uid,
+          )
+          await tapAt(point)
+        }
+        const lower = await findPieceUid(page, {
+          inventoryID: 'r1',
+          q: 0,
+          r: 2,
+        })
+        const current = await findPieceUid(page, {
+          inventoryID: 'r1',
+          q: 2,
+          r: 2,
+          altitude: 1,
+        })
+        const higher = await findPieceUid(page, {
+          inventoryID: 'r1',
+          q: 4,
+          r: 2,
+          altitude: 2,
+        })
+        await setPen(page, 'select', 0)
+        await tapPiece(lower)
+        await tapPiece(higher)
+        const selectedAfterHiddenTaps = await page.evaluate(
+          () => window.__TEST__?.snapshot().selectedPieceIDs ?? [],
+        )
+        expect(selectedAfterHiddenTaps).not.toContain(lower)
+        expect(selectedAfterHiddenTaps).not.toContain(higher)
+
+        await setPen(page, 's', 1)
+        await waitForStillMap(page)
+        const countBefore = await page.evaluate(
+          () => window.__TEST__?.snapshot().pieceCount,
+        )
+        await tapPiece(current)
+        await expect
+          .poll(() =>
+            page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
+          )
+          .toContain(current)
+        expect(
+          await page.evaluate(() => window.__TEST__?.snapshot().pieceCount),
+        ).toBe(countBefore)
+
+        const emptyPoint = await page.evaluate(
+          () =>
+            window.__TEST__?.screenPosOfHex({
+              q: 0,
+              r: 2,
+              altitude: 1,
+            }) ?? null,
+        )
+        await tapAt(emptyPoint)
+        await expect
+          .poll(() =>
+            page.evaluate(() => window.__TEST__?.snapshot().pieceCount),
+          )
+          .toBe((countBefore ?? 0) + 1)
+        expect(
+          await page.evaluate(
+            () =>
+              window.__TEST__
+                ?.listPieces()
+                .find(
+                  (piece) =>
+                    piece.inventoryID === 's1' &&
+                    piece.pieceCoords.q === 0 &&
+                    piece.pieceCoords.r === 2,
+                )?.altitude,
+          ),
+        ).toBe(1)
+      } finally {
+        await context.close()
+      }
+    })
+  }
+}
 
 test('phone touch pans and pinches without placing a piece', async ({
   browser,
@@ -149,7 +325,9 @@ test('a second finger cancels a selected-piece touch drag without dropping', asy
   try {
     await page.goto(FIXTURE_URL)
     await waitForAppReady(page)
+    await viewLevel(page, 1)
     await setPen(page, 'select', 0)
+    await waitForStillMap(page)
     const uid = await findPieceUid(page, {
       inventoryID: 'g1',
       q: 0,
@@ -385,6 +563,7 @@ test('long-pressing a piece opens its selection actions', async ({
   try {
     await page.goto(FIXTURE_URL)
     await waitForAppReady(page)
+    await viewLevel(page, 1)
     await setPen(page, 'select', 0)
     const uid = await findPieceUid(page, {
       inventoryID: 'g1',

@@ -36,6 +36,8 @@ for (const renderer of ['legacy', 'per-hex'] as const) {
     let settings = await openSettingsTab(page, '3D View')
     await settings.getByRole('combobox', { name: 'Camera mode' }).click()
     await page.getByRole('option', { name: "Bird's eye" }).click()
+    await settings.getByRole('combobox', { name: "Bird's eye look" }).click()
+    await page.getByRole('option', { name: 'Models' }).click()
     await settings.getByRole('button', { name: 'Close settings' }).click()
     await waitForAppReady(page)
 
@@ -92,24 +94,20 @@ for (const renderer of ['legacy', 'per-hex'] as const) {
       )
       .toEqual([grass])
     await page.keyboard.press('Escape')
+    await clickHex(page, { q: 3, r: 3, altitude: 1 })
     await setPen(page, 's', 1)
     const before = await page.evaluate(
-      () => window.__TEST__?.listPieces().map((piece) => piece.uid) ?? [],
+      () => window.__TEST__?.snapshot().pieceCount,
     )
-    await clickHex(page, { q: 1, r: 2, altitude: 1 })
+    await clickPiece(page, grass)
     await expect
-      .poll(() => page.evaluate(() => window.__TEST__?.snapshot().pieceCount))
-      .toBe(before.length + 1)
-    const placed = await page.evaluate(
-      (old) =>
-        window.__TEST__?.listPieces().find((piece) => !old.includes(piece.uid)),
-      before,
-    )
-    expect(placed).toMatchObject({ inventoryID: 's1', altitude: 0 })
-    await page.getByRole('button', { name: /^Undo \(/ }).click()
-    await expect
-      .poll(() => page.evaluate(() => window.__TEST__?.snapshot().pieceCount))
-      .toBe(before.length)
+      .poll(() =>
+        page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
+      )
+      .toContain(grass)
+    expect(
+      await page.evaluate(() => window.__TEST__?.snapshot().pieceCount),
+    ).toBe(before)
 
     settings = await openSettingsTab(page, '3D View')
     await settings

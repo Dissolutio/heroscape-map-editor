@@ -119,6 +119,30 @@ function clickSnackbarAction(index: number, label: string) {
 }
 
 describe('click placement through the real handler', () => {
+  it('selects a viewed-level piece instead of painting through it', () => {
+    const table = makeTable(9)
+    const board = place({
+      board: table,
+      pieceID: Pieces.grass1,
+      at: table.center,
+      altitude: 0,
+      uid: 'tile',
+    }).board
+    const hex = hexAt(board, table.center, 1)
+    if (!hex) throw new Error('test setup: missing piece surface')
+
+    const result = clickWithPen({
+      board,
+      pieceID: Pieces.sand1,
+      hex,
+      cameraMode: 'birdsEye',
+      viewingLevel: 1,
+    })
+
+    expect(result.added).toEqual([])
+    expect(result.selectedPieceIDs).toEqual(['tile'])
+  })
+
   it.each([0, 1])(
     'auto-places every separate Marvel Ruin base at rotation %s',
     (rotation) => {

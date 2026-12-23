@@ -3,6 +3,7 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { closeSnackbar, enqueueSnackbar } from 'notistack'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes.ts'
 import { IDENTICAL_PIECE_MESSAGE } from '../data/duplicatePieces.ts'
+import { getPieceDisplayedLevel } from '../data/placementLevels.ts'
 import { LAUR_ADDON_STACK_INCREMENT } from '../data/laurAddonStacking.ts'
 import {
   decideLaurVariantPlacement,
@@ -49,6 +50,7 @@ import {
   SELECT_PEN_MODE,
 } from '../types.ts'
 import { isFluidTerrainHex } from '../utils/board-utils.ts'
+import { triggerHaptic } from '../utils/haptics.ts'
 import {
   didFluidStackCrossWarningLimit,
   getFluidRunLengthAt,
@@ -263,6 +265,30 @@ export function createMapClickHandler({
       return
     }
 
+    const state = useBoundStore.getState()
+    const clickedPiece = hex.boardPieceUID
+      ? state.boardPieces.find((piece) => piece.uid === hex.boardPieceUID)
+      : undefined
+    const clickedPieceDefinition =
+      clickedPiece && piecesSoFar[clickedPiece.inventoryID]
+    if (
+      state.cameraMode === 'birdsEye' &&
+      clickedPiece &&
+      clickedPieceDefinition &&
+      getPieceDisplayedLevel(clickedPieceDefinition, clickedPiece, {
+        boardHexes: state.boardHexes,
+        boardPieces: state.boardPieces,
+      }) === state.viewingLevel
+    ) {
+      toggleSelectedPieceID(
+        clickedPiece.uid,
+        event.shiftKey || event.ctrlKey || event.metaKey,
+        event.point ? { x: event.point.x, z: event.point.z } : undefined,
+        hex,
+      )
+      return
+    }
+
     // Select Hex
     if (penMode === SELECT_PEN_MODE) {
       if (hex.boardPieceUID) {
@@ -389,6 +415,7 @@ export function createMapClickHandler({
       if (message) {
         enqueueSnackbar({ message, variant: 'warning', autoHideDuration: 5000 })
       }
+      triggerHaptic('placementRefused', currentState.isVibrationEnabled)
       return
     }
     if (policy.mode === 'exact') {
@@ -406,6 +433,7 @@ export function createMapClickHandler({
           variant: 'warning',
           autoHideDuration: 5000,
         })
+        triggerHaptic('placementRefused', currentState.isVibrationEnabled)
         return
       }
     }
