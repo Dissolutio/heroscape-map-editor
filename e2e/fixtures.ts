@@ -188,7 +188,7 @@ async function clickCanvasAt(
 
 /** Left-click the top of a placed piece, as a user would. */
 export async function clickPiece(page: Page, uid: string) {
-  await waitForAppReady(page)
+  await waitForStillMap(page)
   const point = await page.evaluate(
     (id) => window.__TEST__?.screenPosOfPiece(id) ?? null,
     uid,
@@ -439,7 +439,7 @@ export async function startDrag(
   toHex: { q: number; r: number; altitude: number },
   steps = 8,
 ) {
-  await waitForAppReady(page)
+  await waitForStillMap(page)
   const from = await piecePagePoint(page, uid)
   const to = await hexPagePoint(page, toHex)
   await page.mouse.move(from.x, from.y)
@@ -476,7 +476,7 @@ export async function dragObjectiveMarker(
   toHex: { q: number; r: number; altitude: number },
   steps = 8,
 ) {
-  await waitForAppReady(page)
+  await waitForStillMap(page)
   const from = await objectiveMarkerPagePoint(page, uid)
   const to = await hexPagePoint(page, toHex)
   await page.mouse.move(from.x, from.y)
@@ -701,5 +701,26 @@ export async function waitForStillMap(page: Page) {
         }
         check()
       }),
+  )
+}
+
+export async function waitForStillCamera(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<ReturnType<NonNullable<Window['__TEST__']>['cameraPose']>>(
+        (resolve) => {
+          let previous = ''
+          let stillFrames = 0
+          const check = () => {
+            const pose = window.__TEST__?.cameraPose() ?? null
+            const current = JSON.stringify(pose)
+            stillFrames = current === previous ? stillFrames + 1 : 0
+            previous = current
+            if (stillFrames >= 10) resolve(pose)
+            else requestAnimationFrame(check)
+          }
+          requestAnimationFrame(check)
+        },
+      ),
   )
 }
