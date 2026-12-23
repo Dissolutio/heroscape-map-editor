@@ -34,6 +34,7 @@ import { makeBuriedStatusChecker } from '../utils/buriedStatus'
 import { zoomToPiece } from '../utils/camera-utils'
 import { getBoardHexesRectangularMapDimensions } from '../utils/map-utils'
 import { genBoardHexID } from '../utils/map-utils'
+import { CommunityContentSwitch } from './CommunityContentSwitch'
 import { DIALOGS } from './dialogNames'
 
 interface PieceRow {
@@ -81,6 +82,7 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const includeVCContent = useBoundStore((s) => s.includeVCContent)
+  const toggleIncludeVCContent = useBoundStore((s) => s.toggleIncludeVCContent)
   const conflictedPieceUIDs = useBoundStore((s) => s.conflictedPieceUIDs)
   const unsupportedPieceUIDs = useBoundStore((s) => s.unsupportedPieceUIDs)
   const currentDialog = useBoundStore((s) => s.currentDialog)
@@ -514,6 +516,10 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
           </IconButton>
         </DialogHeader>
         <DialogBody className="flex flex-col">
+          <CommunityContentSwitch
+            checked={includeVCContent}
+            onCheckedChange={toggleIncludeVCContent}
+          />
           {boardPieces.length === 0 ? (
             <div className="flex flex-1 items-center justify-center">
               <Spinner />

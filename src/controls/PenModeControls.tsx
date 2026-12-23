@@ -71,6 +71,7 @@ import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkers'
 import { piecesSoFar } from '../data/pieces'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import { isPieceOfferedForVC } from '../data/vcContent'
+import { CommunityContentSwitch } from '../layout/CommunityContentSwitch'
 import useBoundStore from '../store/store'
 import {
   HexTerrain,
@@ -222,6 +223,9 @@ export default function PenModeControls() {
   )
   const userPieceInventory = useBoundStore((state) => state.userPieceInventory)
   const includeVCContent = useBoundStore((state) => state.includeVCContent)
+  const toggleIncludeVCContent = useBoundStore(
+    (state) => state.toggleIncludeVCContent,
+  )
   const togglePenMode = useBoundStore((state) => state.togglePenMode)
   const toggleIsEditMapDialogOpen = useBoundStore(
     (state) => state.toggleIsEditMapDialogOpen,
@@ -1517,6 +1521,12 @@ export default function PenModeControls() {
             ))}
           </SelectContent>
         </Select>
+        {penMode !== OBJECTIVE_MARKER_PEN_MODE && (
+          <CommunityContentSwitch
+            checked={includeVCContent}
+            onCheckedChange={toggleIncludeVCContent}
+          />
+        )}
       </div>
     </MenuItemFilterContext.Provider>
   )

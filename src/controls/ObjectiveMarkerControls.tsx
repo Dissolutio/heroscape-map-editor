@@ -12,6 +12,7 @@ import {
   loadObjectiveMarkerUnitNames,
 } from '../data/objectiveMarkerNameSuggestions'
 import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement'
+import { CommunityContentSwitch } from '../layout/CommunityContentSwitch'
 import {
   MAX_OBJECTIVE_MARKER_NAME_LENGTH,
   type ObjectiveMarker,
@@ -48,6 +49,9 @@ export default function ObjectiveMarkerControls({
     (state) => state.pickObjectiveMarkerAsPen,
   )
   const includeVCContent = useBoundStore((state) => state.includeVCContent)
+  const toggleIncludeVCContent = useBoundStore(
+    (state) => state.toggleIncludeVCContent,
+  )
   const { hotkeyLookup } = useHotkeyConfig()
   const showHotkeyHints = useHotkeyHintVisibility()
   const tableHexIDs = useMemo(() => mapTableHexes(hexMap), [hexMap])
@@ -364,6 +368,10 @@ export default function ObjectiveMarkerControls({
             />
           </SimpleTooltip>
         )}
+        <CommunityContentSwitch
+          checked={includeVCContent}
+          onCheckedChange={toggleIncludeVCContent}
+        />
         <AutocompleteField
           key={nameSource}
           size="sm"
