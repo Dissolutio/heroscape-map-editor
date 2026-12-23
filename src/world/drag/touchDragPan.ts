@@ -3,20 +3,25 @@ import type { RootState } from '@react-three/fiber'
 import type React from 'react'
 import { Plane, Raycaster, Vector2, Vector3 } from 'three'
 import { mapTableHexes } from '../../data/fitMapToPieces'
+import useBoundStore from '../../store/store'
 import type { HexMap } from '../../types'
 import { HEXGRID_HEX_APOTHEM, HEXGRID_HEX_RADIUS } from '../../utils/constants'
+import { triggerHaptic } from '../../utils/haptics'
 import { getBoardHex3DCoords, genBoardHexID } from '../../utils/map-utils'
 
 export const TOUCH_DRAG_EDGE_ZONE_PX = 56
 export const TOUCH_DRAG_MAX_SPEED_PX_PER_SECOND = 360
+export const TOUCH_DRAG_LOCKED_SPEED_SCALE = 0.2
 export const TOUCH_DRAG_EDGE_JITTER_PX = 4
 export const TOUCH_DRAG_PIECE_OFFSET_PX = 64
+const CAMERA_RETURN_DURATION_MS = 320
 /** A frame that took longer (a stall, a hidden tab) pans no further than this. */
 export const TOUCH_DRAG_MAX_FRAME_SECONDS = 0.25
 
 type Point = { x: number; y: number }
 type Viewport = { width: number; height: number }
-type Edge = 'left' | 'right' | 'top' | 'bottom'
+export type TouchPanEdge = 'left' | 'right' | 'top' | 'bottom'
+type Edge = TouchPanEdge
 type EdgeState = { active: boolean; furthest: number }
 
 export type TouchEdgePanState = {
@@ -50,6 +55,11 @@ type ActiveTouchPan = {
   style: HTMLStyleElement
   hadIsolationClass: boolean
   previousOverscrollBehavior: string
+  resisted: boolean
+  initialPosition: Vector3 | null
+  initialTarget: Vector3 | null
+  hasMoved: boolean
+  resistanceStarted: boolean
 }
 
 const edges: Edge[] = ['left', 'right', 'top', 'bottom']
@@ -71,6 +81,7 @@ const hexCorners = [
 ] as const
 
 let activePan: ActiveTouchPan | null = null
+let cameraReturnFrame: number | null = null
 const panRaycaster = new Raycaster()
 const panPointerNdc = new Vector2()
 const panPlane = new Plane(new Vector3(0, 1, 0), 0)
@@ -79,6 +90,22 @@ const panOffset = new Vector3()
 const panPosition = new Vector3()
 const panTarget = new Vector3()
 const panProjectedPoint = new Vector3()
+let resistanceActive = false
+
+export function isTouchDragPanResisting() {
+  return resistanceActive
+}
+
+function setResistanceEdges(activeEdges: Edge[]) {
+  resistanceActive = activeEdges.length > 0
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  if (resistanceActive) {
+    root.dataset.cameraResistanceEdge = activeEdges.join(' ')
+  } else {
+    delete root.dataset.cameraResistanceEdge
+  }
+}
 
 const edgeCoordinate = (edge: Edge, point: Point, offset: number) => {
   if (edge === 'top') return point.y - offset
@@ -211,6 +238,17 @@ export function getTouchEdgePanSpeed(
   return speed
 }
 
+export function scaleTouchEdgePanSpeedForResistance(
+  speed: TouchEdgePanSpeed,
+  resisted: boolean,
+): TouchEdgePanSpeed {
+  if (!resisted) return speed
+  return {
+    x: speed.x * TOUCH_DRAG_LOCKED_SPEED_SCALE,
+    y: speed.y * TOUCH_DRAG_LOCKED_SPEED_SCALE,
+  }
+}
+
 export function getTouchEdgePanDistance(
   speed: TouchEdgePanSpeed,
   elapsedSeconds: number,
@@ -322,7 +360,7 @@ function getTableTranslation(
   const rect = pan.canvas.getBoundingClientRect()
   if (!rect.width || !rect.height) return null
   const { camera } = pan.get()
-  panTarget.copy(pan.controls.getTarget(panTarget))
+  panTarget.copy(pan.controls.getTarget(panTarget, false))
   panPlane.constant = -panTarget.y
   const getPlanePoint = (x: number, y: number, target: Vector3) => {
     panRaycaster.setFromCamera(panPointerNdc.set(x, y), camera)
@@ -369,6 +407,38 @@ function restorePage(pan: ActiveTouchPan) {
     pan.previousOverscrollBehavior
 }
 
+function returnCameraToStart(
+  pan: ActiveTouchPan,
+  endPosition: Vector3,
+  endTarget: Vector3,
+) {
+  const startPosition = pan.get().camera.position.clone()
+  const startTarget = pan.controls.getTarget(new Vector3(), false)
+  const position = new Vector3()
+  const target = new Vector3()
+  const startedAt = performance.now()
+  const animate = (time: number) => {
+    cameraReturnFrame = null
+    const progress = Math.min(1, (time - startedAt) / CAMERA_RETURN_DURATION_MS)
+    const eased = progress * progress * (3 - 2 * progress)
+    position.lerpVectors(startPosition, endPosition, eased)
+    target.lerpVectors(startTarget, endTarget, eased)
+    void pan.controls.setLookAt(
+      position.x,
+      position.y,
+      position.z,
+      target.x,
+      target.y,
+      target.z,
+      false,
+    )
+    pan.controls.update(0)
+    pan.get().invalidate()
+    if (progress < 1) cameraReturnFrame = window.requestAnimationFrame(animate)
+  }
+  cameraReturnFrame = window.requestAnimationFrame(animate)
+}
+
 function requestPanFrame(pan: ActiveTouchPan) {
   if (pan.frame !== null || activePan !== pan) return
   pan.frame = window.requestAnimationFrame((time) => {
@@ -395,7 +465,10 @@ function runPanFrame(pan: ActiveTouchPan, time: number) {
     return
   }
   const viewport = { width: window.innerWidth, height: window.innerHeight }
-  let speed = getTouchEdgePanSpeed(pan.state, viewport)
+  let speed = scaleTouchEdgePanSpeedForResistance(
+    getTouchEdgePanSpeed(pan.state, viewport),
+    pan.resisted,
+  )
   if (pan.tableBoundary.length > 0) {
     const bounds = getMapScreenBounds(pan)
     if (bounds) {
@@ -411,8 +484,9 @@ function runPanFrame(pan: ActiveTouchPan, time: number) {
   const pixelDistance = getTouchEdgePanDistance(speed, elapsedSeconds)
   const delta = getTableTranslation(pan, pixelDistance.x, pixelDistance.y)
   if (delta && (delta.x !== 0 || delta.z !== 0)) {
-    panPosition.copy(pan.controls.getPosition(panPosition))
-    panTarget.copy(pan.controls.getTarget(panTarget))
+    pan.hasMoved = true
+    panPosition.copy(pan.get().camera.position)
+    panTarget.copy(pan.controls.getTarget(panTarget, false))
     void pan.controls.setLookAt(
       panPosition.x + delta.x,
       panPosition.y,
@@ -441,6 +515,7 @@ export function startTouchDragPan({
   get,
   getHexMap,
   onError,
+  resisted = false,
   topOffsetPx = TOUCH_DRAG_PIECE_OFFSET_PX,
 }: {
   pointerId: number
@@ -451,9 +526,14 @@ export function startTouchDragPan({
   get: () => RootState
   getHexMap: () => HexMap
   onError: () => void
+  resisted?: boolean
   topOffsetPx?: number
 }) {
   stopTouchDragPan()
+  if (cameraReturnFrame !== null) {
+    window.cancelAnimationFrame(cameraReturnFrame)
+    cameraReturnFrame = null
+  }
   const pan: ActiveTouchPan = {
     pointerId,
     canvas,
@@ -467,6 +547,11 @@ export function startTouchDragPan({
     style: document.createElement('style'),
     hadIsolationClass: false,
     previousOverscrollBehavior: '',
+    resisted,
+    initialPosition: null,
+    initialTarget: null,
+    hasMoved: false,
+    resistanceStarted: false,
   }
   activePan = pan
   try {
@@ -487,10 +572,30 @@ export function updateTouchDragPan(pointerId: number, point: Point) {
     width: window.innerWidth,
     height: window.innerHeight,
   })
-  const speed = getTouchEdgePanSpeed(pan.state, {
-    width: window.innerWidth,
-    height: window.innerHeight,
-  })
+  const activeEdges = pan.resisted
+    ? edges.filter((edge) => pan.state.edges[edge].active)
+    : []
+  setResistanceEdges(activeEdges)
+  const speed = scaleTouchEdgePanSpeedForResistance(
+    getTouchEdgePanSpeed(pan.state, {
+      width: window.innerWidth,
+      height: window.innerHeight,
+    }),
+    pan.resisted,
+  )
+  if (
+    pan.resisted &&
+    !pan.resistanceStarted &&
+    (speed.x !== 0 || speed.y !== 0)
+  ) {
+    pan.resistanceStarted = true
+    pan.initialTarget = pan.controls.getTarget(new Vector3(), false)
+    pan.initialPosition = pan.get().camera.position.clone()
+    triggerHaptic(
+      'cameraResistance',
+      useBoundStore.getState().isVibrationEnabled,
+    )
+  }
   if (speed.x !== 0 || speed.y !== 0) requestPanFrame(pan)
   else if (pan.frame !== null) {
     window.cancelAnimationFrame(pan.frame)
@@ -503,6 +608,7 @@ export function stopTouchDragPan(pointerId?: number) {
   const pan = activePan
   if (!pan || (pointerId !== undefined && pan.pointerId !== pointerId)) return
   activePan = null
+  setResistanceEdges([])
   if (pan.frame !== null) window.cancelAnimationFrame(pan.frame)
   if (pan.canvas.hasPointerCapture(pan.pointerId)) {
     try {
@@ -512,4 +618,12 @@ export function stopTouchDragPan(pointerId?: number) {
     }
   }
   restorePage(pan)
+  if (
+    pan.resisted &&
+    pan.hasMoved &&
+    pan.initialPosition &&
+    pan.initialTarget
+  ) {
+    returnCameraToStart(pan, pan.initialPosition, pan.initialTarget)
+  }
 }

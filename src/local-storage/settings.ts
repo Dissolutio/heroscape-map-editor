@@ -355,6 +355,20 @@ export function saveCameraModePreference(cameraMode: CameraMode) {
   return safeSetItem(LS_KEYS.cameraModePreference, JSON.stringify(cameraMode))
 }
 
+export function loadCameraLockPreference() {
+  const saved = safeGetJSON(LS_KEYS.cameraLockPreference)
+  if (typeof saved === 'boolean') return saved
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse) and (hover: none)').matches
+  )
+}
+
+export function saveCameraLockPreference(isLocked: boolean) {
+  return safeSetItem(LS_KEYS.cameraLockPreference, JSON.stringify(isLocked))
+}
+
 export function loadSettings(): SettingsValues {
   const savedCameraMode = validSettingValue(
     'cameraMode',
@@ -419,7 +433,8 @@ export function loadSettings(): SettingsValues {
 export function resetSettings(): boolean {
   const settingsRemoved = safeRemove(LS_KEYS.settings)
   const cameraRemoved = safeRemove(LS_KEYS.cameraModePreference)
-  return settingsRemoved && cameraRemoved
+  const cameraLockRemoved = safeRemove(LS_KEYS.cameraLockPreference)
+  return settingsRemoved && cameraRemoved && cameraLockRemoved
 }
 
 export function createSettingsWriter(storage: SettingsStorage, delay = 300) {

@@ -39,6 +39,13 @@ async function viewLevel(page: import('@playwright/test').Page, level: number) {
   await expect.poll(viewingLevel).toBe(level)
 }
 
+async function unlockCamera(page: import('@playwright/test').Page) {
+  const unlock = page.getByRole('button', { name: 'Unlock camera' })
+  if (!(await unlock.isVisible())) return
+  await unlock.click()
+  await page.keyboard.press('Escape')
+}
+
 for (const mapType of viewedLevelMaps) {
   for (const look of ['Models', 'Flat tiles'] as const) {
     test(`touch only interacts with the viewed Bird’s-eye level (${mapType.name}, ${look})`, async ({
@@ -218,6 +225,7 @@ test('phone touch pans and pinches without placing a piece', async ({
       .getByRole('button', { name: 'Close settings' })
       .click()
     await waitForAppReady(page)
+    await unlockCamera(page)
     await setPen(page, 'gn', 1)
     const point = await page.evaluate(
       () =>
@@ -314,6 +322,113 @@ test('phone touch pans and pinches without placing a piece', async ({
 })
 
 for (const cameraMode of ['birdsEye', 'free'] as const) {
+  test(`phone camera lock blocks touch pan and pinch in ${cameraMode}`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      baseURL: 'http://localhost:5173',
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 390, height: 844 },
+    })
+    const page = await context.newPage()
+    try {
+      await page.goto(FIXTURE_URL)
+      await waitForAppReady(page)
+      const settings = await openSettingsTab(page, '3D View')
+      await settings.getByRole('combobox', { name: 'Camera mode' }).click()
+      await page
+        .getByRole('option', {
+          name: cameraMode === 'birdsEye' ? "Bird's eye" : 'Free camera',
+        })
+        .click()
+      await settings.getByRole('button', { name: 'Close settings' }).click()
+      await waitForAppReady(page)
+      await setPen(page, 'select', 0)
+
+      const before = await page.evaluate(
+        () => window.__TEST__?.cameraPose() ?? null,
+      )
+      const bounds = await page.locator('canvas').first().boundingBox()
+      const point = await page.evaluate(
+        () =>
+          window.__TEST__?.screenPosOfHex({ q: 1, r: 4, altitude: 0 }) ?? null,
+      )
+      if (!before || !bounds || !point)
+        throw new Error('Locked camera touch target unavailable')
+      const centerX = bounds.x + point.x
+      const centerY = bounds.y + point.y
+      const cdp = await context.newCDPSession(page)
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: centerX, y: centerY, id: 1 }],
+      })
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: centerX + 60, y: centerY + 35, id: 1 }],
+      })
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      })
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [
+          { x: centerX - 30, y: centerY, id: 1 },
+          { x: centerX + 30, y: centerY, id: 2 },
+        ],
+      })
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [
+          { x: centerX - 80, y: centerY, id: 1 },
+          { x: centerX + 30, y: centerY, id: 2 },
+        ],
+      })
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      })
+      await expect
+        .poll(() => page.evaluate(() => window.__TEST__?.cameraPose() ?? null))
+        .toEqual(before)
+      await expect(
+        page.getByText('The camera is locked. Tap the lock to move it.'),
+      ).toBeVisible()
+
+      await page.getByRole('button', { name: 'Unlock camera' }).click()
+      await page.keyboard.press('Escape')
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [
+          { x: centerX - 30, y: centerY, id: 1 },
+          { x: centerX + 30, y: centerY, id: 2 },
+        ],
+      })
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [
+          { x: centerX - 80, y: centerY, id: 1 },
+          { x: centerX + 30, y: centerY, id: 2 },
+        ],
+      })
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      })
+      await expect
+        .poll(async () =>
+          page.evaluate(() => window.__TEST__?.cameraPose() ?? null),
+        )
+        .not.toEqual(before)
+      await cdp.detach()
+    } finally {
+      await context.close()
+    }
+  })
+}
+
+for (const cameraMode of ['birdsEye', 'free'] as const) {
   test(`phone pinch zoom tracks finger distance in ${cameraMode}`, async ({
     browser,
   }) => {
@@ -336,6 +451,7 @@ for (const cameraMode of ['birdsEye', 'free'] as const) {
         .click()
       await settings.getByRole('button', { name: 'Close settings' }).click()
       await waitForAppReady(page)
+      await unlockCamera(page)
 
       const bounds = await page.locator('canvas').first().boundingBox()
       const point = await page.evaluate(
@@ -503,6 +619,7 @@ test('a second finger turns a selected piece without dropping until release', as
       await page.evaluate(() => window.__TEST__?.snapshot().drag),
     ).toBeNull()
 
+    await unlockCamera(page)
     const emptyPoint = await page.evaluate(
       () =>
         window.__TEST__?.screenPosOfHex({
@@ -566,9 +683,10 @@ test('movement and pointer cancellation cancel a long press without painting', a
     await waitForAppReady(page)
     await setPen(page, 'gn', 1)
     const uid = await findPieceUid(page, {
-      inventoryID: 'g1',
-      q: 0,
+      inventoryID: 'r1',
+      q: 1,
       r: 2,
+      altitude: 1,
     })
     const point = await page.evaluate(
       (pieceUID) => window.__TEST__?.screenPosOfPiece(pieceUID) ?? null,
