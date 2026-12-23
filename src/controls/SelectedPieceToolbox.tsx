@@ -17,7 +17,7 @@ import {
   hasCastleBaseWallPair,
   includeCastleBaseWallPairs,
 } from '../data/castleBaseWallPairing'
-import { stepBirdsEyeLevel } from './birdsEyeLevelCommands'
+import { moveSelectedBirdsEyeLevel } from './birdsEyeLevelCommands'
 import { getSelectedPieceProblem } from '../data/selectedPieceProblem'
 import { getMostImportantPlacementPreviewProblem } from '../data/placementPreview'
 
@@ -91,7 +91,7 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
     // Bird's eye moves pieces to exact levels, explains refusals and keeps
     // the piece's level in view.
     if (useBoundStore.getState().cameraMode === 'birdsEye') {
-      stepBirdsEyeLevel(delta)
+      moveSelectedBirdsEyeLevel(delta)
       return
     }
     if (

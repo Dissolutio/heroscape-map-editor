@@ -10,7 +10,21 @@ import { piecesSoFar } from '../data/pieces'
 import { getPieceDisplayedLevel } from '../data/placementLevels'
 import useBoundStore from '../store/store'
 
-export function stepBirdsEyeLevel(direction: 1 | -1) {
+export function navigateBirdsEyeLevel(direction: 1 | -1) {
+  const state = useBoundStore.getState()
+  const { levels } = getBirdsEyeLevels(
+    { boardHexes: state.boardHexes, boardPieces: state.boardPieces },
+    state.viewingLevel,
+    false,
+  )
+  const target =
+    direction === 1
+      ? levels.find((level) => level > state.viewingLevel)
+      : levels.filter((level) => level < state.viewingLevel).pop()
+  if (target !== undefined) state.toggleViewingLevel(target)
+}
+
+export function moveSelectedBirdsEyeLevel(direction: 1 | -1) {
   const state = useBoundStore.getState()
   const board = {
     boardHexes: state.boardHexes,

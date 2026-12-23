@@ -80,15 +80,16 @@ not included in this pixel sweep.
 `birds-eye-camera.spec.ts`, `birds-eye-projection.spec.ts`, and
 `birds-eye-touch.spec.ts` cover the opt-in camera, Free restoration,
 shadow maps, fit/lock, placement, phone tap/pan/pinch gestures, selected-piece
-drag cancellation, and long-press actions including cancellation and opening
-the menu only after release.
+drag cancellation, long-press actions, and viewed-level-only touch in both
+Bird's-eye looks.
 `piece-wheel-rotation.spec.ts` covers placement/selection wheel rotation,
 zoom modifiers, grouped undo, the persistent first-use hint, immediate
 canonical rotation with a transient scene tween, and pen-preview rotation.
-`birds-eye-editing.spec.ts` covers exact-level placement, selected-piece
-level commands, fixed-level drag with unchanged store state until release,
-undo/redo, and Bird's-eye rotation without a pivot hex in both Models and Flat
-tiles; Free smart placement remains a separate check.
+`birds-eye-editing.spec.ts` covers viewed-level-only mouse interaction and
+placement in both looks, empty-hex selection clearing, view-only level
+navigation with a selection, selected-piece elevation, fixed-level drag with
+unchanged store state until release, undo/redo, and Bird's-eye rotation without
+a pivot hex; Free smart placement remains a separate check.
 `birds-eye-flat-look.spec.ts` checks that Flat tiles geometry is mounted and
 pickable at desktop and phone sizes, the look survives reload, and Free remains
 on the Models renderer.

@@ -26,7 +26,7 @@ test('three taps pick terrain sets and persist through map creation and edit', a
     createDialog.getByRole('checkbox', {
       name: 'Include VC unit/terrain data',
     }),
-  ).toBeChecked()
+  ).toHaveCount(0)
   await createDialog
     .getByRole('button', { name: 'Create', exact: true })
     .click()
@@ -62,7 +62,7 @@ test('three taps pick terrain sets and persist through map creation and edit', a
     editDialog.getByRole('checkbox', {
       name: 'Include VC unit/terrain data',
     }),
-  ).toBeChecked()
+  ).toHaveCount(0)
   await editDialog
     .getByRole('textbox', { name: 'Map Title' })
     .fill('Picker map')
@@ -144,7 +144,8 @@ test('copies, cross-era picks, clear, and cancel stay local', async ({
   const vcSwitch = dialog.getByRole('checkbox', {
     name: 'Include VC unit/terrain data',
   })
-  await vcSwitch.check()
+  await vcSwitch.click()
+  await expect(vcSwitch).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Limit by something else' }).click()
   await dialog.getByRole('button', { name: 'My inventory' }).click()
   await expect(dialog.getByText('My inventory is active.')).toBeVisible()
