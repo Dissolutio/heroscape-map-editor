@@ -6,7 +6,6 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ## In progress
 
-- Phones: tap-to-open "?" help; no keyboard or mouse hints there (#661)
 - 👤 Glyph sticker art: Renegade's OK before the next release
 - Licenses: LeafIt wording in, awaiting their go-ahead; Didier hasn't replied
 - Renegade: may other fan apps use their models? (asked Dec 7)
@@ -18,6 +17,7 @@ Same text as the Project doc `claude/roadmap.md`.
 ### Bugs
 
 - Tiles inside a ladder's hex don't render (one owner per hex; KNOWN GAP)
+- A preview can leave its shadow behind at an earlier spot
 
 ### Pieces and rules
 
@@ -25,20 +25,14 @@ Same text as the Project doc `claude/roadmap.md`.
 - 👤 Check Ruins 2/3 cells with `?cells=1` (some may be 1 level off)
 - 👤 Laur Wall Ruins 1–3: better 3D models, closer to the real pieces
 
-### Infinite grid ([research](docs/infinite-grid-research.md))
-
-- Infinite as the default map size, and "Convert to infinite"
-
 ### Bird's eye ([plan](docs/birds-eye-plan.md))
 
 - 👤 Flat tiles look: try it on a phone; make it the default?
 - 👤 One switch: Bird's eye, Free or Print (owner is designing it)
-- Flat tiles: plain borders, color setting, last 11 partial pieces
-- Touch drags: pan at the screen edge, other controls paused
+- Flat tiles: draw the last 11 partial pieces in full
 
 ### Terrain sets
 
-- Tap-only terrain set picker in New map and Edit map details
 - VC switch wherever VC content is hidden; full set names everywhere
 - 👤 Set pictures in the picker: ask Renegade
 
