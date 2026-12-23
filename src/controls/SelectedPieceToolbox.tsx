@@ -8,7 +8,7 @@ import {
 } from 'react-icons/md'
 import { deleteSelectedPieces } from './deleteSelectedPieces'
 import { piecesSoFar } from '../data/pieces'
-import getPieceTemplateCoords from '../data/rotationTransforms'
+import { PieceFootprintPreview } from './PieceFootprintPreview'
 import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode'
 import useBoundStore from '../store/store'
 import { SELECT_PEN_MODE } from '../types'
@@ -20,57 +20,6 @@ import {
 import { stepBirdsEyeLevel } from './birdsEyeLevelCommands'
 import { getSelectedPieceProblem } from '../data/selectedPieceProblem'
 import { getMostImportantPlacementPreviewProblem } from '../data/placementPreview'
-
-export function PieceFootprintPreview({
-  inventoryID,
-  rotation,
-}: {
-  inventoryID: string
-  rotation: number
-}) {
-  const piece = piecesSoFar[inventoryID]
-  if (!piece) return null
-
-  const coords = getPieceTemplateCoords({
-    clickedHex: { q: 0, r: 0, s: 0 },
-    rotation,
-    template: piece.template,
-    isVsTile: false,
-  })
-  const radius = 0.52
-  const centers = (coords.length ? coords : [{ q: 0, r: 0 }]).map(
-    ({ q, r }) => ({
-      x: Math.sqrt(3) * (q + r / 2),
-      y: 1.5 * r,
-    }),
-  )
-  const minX = Math.min(...centers.map(({ x }) => x)) - radius
-  const maxX = Math.max(...centers.map(({ x }) => x)) + radius
-  const minY = Math.min(...centers.map(({ y }) => y)) - radius
-  const maxY = Math.max(...centers.map(({ y }) => y)) + radius
-
-  return (
-    <svg
-      aria-hidden="true"
-      className="piece-footprint-preview"
-      preserveAspectRatio="xMidYMid meet"
-      viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`}
-    >
-      {centers.map(({ x, y }) => (
-        <polygon
-          key={`${x}:${y}`}
-          points={Array.from({ length: 6 }, (_, point) => {
-            const angle = ((30 + point * 60) * Math.PI) / 180
-            return `${x + radius * Math.cos(angle)},${y + radius * Math.sin(angle)}`
-          }).join(' ')}
-          fill="currentColor"
-          stroke="var(--card)"
-          strokeWidth="0.08"
-        />
-      ))}
-    </svg>
-  )
-}
 
 export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
   const boardPieces = useBoundStore((state) => state.boardPieces)

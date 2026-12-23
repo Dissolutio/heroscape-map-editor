@@ -1,4 +1,4 @@
-import { buildDock, openBuildPicker } from './build-tools'
+import { buildDock, openBuildPicker, pickPieceByName } from './build-tools'
 import {
   clickPiece,
   clickPieceAndExpectSelected,
@@ -11,6 +11,7 @@ import {
   startDrag,
   test,
   waitForAppReady,
+  waitForStillMap,
 } from './fixtures'
 import { openSettingsTab } from './settings'
 
@@ -31,10 +32,10 @@ test('mobile picker retains its selection through collapse and Settings', async 
   await openBuildPicker(page)
   await expect(handle).toHaveAttribute('aria-expanded', 'true')
 
-  await dock.getByRole('combobox', { name: 'Pen Mode' }).click()
-  await pickFromMenu(page, /^Sand \[/)
+  await pickPieceByName(page, 'Sand')
   const size = dock.getByRole('button', { name: '2, 2-hex sized piece' })
   await size.click()
+  await openBuildPicker(page)
   await handle.focus()
   await page.keyboard.press('Space')
   await expect(handle).toHaveAttribute('aria-expanded', 'false')
@@ -52,8 +53,8 @@ test('mobile picker preserves the objective marker draft', async ({ page }) => {
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
   const dock = await openBuildPicker(page)
-  await dock.getByRole('combobox', { name: 'Pen Mode' }).click()
-  await pickFromMenu(page, 'Objective Marker')
+  await pickPieceByName(page, 'Objective Marker')
+  await openBuildPicker(page)
   await dock.getByRole('button', { name: '2-hex marker' }).click()
   await dock
     .getByRole('combobox', { name: 'Objective marker name' })
@@ -84,11 +85,11 @@ test('mobile controls switch at 600 pixels', async ({ page }) => {
     page.getByRole('status', { name: 'Viewing level' }),
   ).toBeVisible()
   await page.setViewportSize({ width: 600, height: 844 })
-  await expect(handle).toBeHidden()
+  await expect(handle).toBeVisible()
   await expect(
     page.getByRole('spinbutton', { name: 'Viewing level' }),
   ).toBeVisible()
-  await expect(dock.getByRole('combobox', { name: 'Pen Mode' })).toBeVisible()
+  await expect(dock.getByRole('button', { name: 'Build picker' })).toBeVisible()
   await expect(
     page.getByRole('toolbar', { name: 'Mobile build actions' }),
   ).toBeHidden()
@@ -144,7 +145,7 @@ test('touch screens hide hotkey hints until keyboard use', async ({
     )
 
     const dock = await openBuildPicker(page)
-    await dock.getByRole('combobox', { name: 'Pen Mode' }).click()
+    await dock.getByRole('button', { name: 'Land', exact: true }).click()
     const hint = page.getByText(/\[[A-Z]/).first()
     await expect(hint).toHaveCount(0)
 
@@ -160,18 +161,20 @@ test('touch screens hide hotkey hints until keyboard use', async ({
   }
 })
 
-test('mobile places first, then adjusts, repeats, deletes, and finishes', async ({
-  page,
-}) => {
+test('mobile places first, then adjusts, repeats, deletes, and finishes', {
+  tag: '@smoke',
+}, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
   const dock = await openBuildPicker(page)
   const actions = page.getByRole('toolbar', { name: 'Mobile build actions' })
-  await dock.getByRole('combobox', { name: 'Pen Mode' }).click()
-  await pickFromMenu(page, /^Sand \[/)
-  await dock.getByRole('button', { name: 'Build picker' }).click()
+  await pickPieceByName(page, 'Sand')
+  await expect(
+    dock.getByRole('button', { name: 'Build picker' }),
+  ).toHaveAttribute('aria-expanded', 'false')
   const beforePieces = await page.evaluate(() => window.__TEST__?.listPieces())
+  await waitForStillMap(page)
   await clickHex(page, { q: 3, r: 2, altitude: 0 })
   await expect
     .poll(() =>
@@ -227,6 +230,7 @@ test('mobile places first, then adjusts, repeats, deletes, and finishes', async 
     .toBe(1)
 
   await toolbox.getByRole('button', { name: 'Place another' }).click()
+  await waitForStillMap(page)
   await clickHex(page, { q: 4, r: 3, altitude: 0 })
   await expect
     .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
@@ -266,7 +270,7 @@ test('mobile places first, then adjusts, repeats, deletes, and finishes', async 
   await expect(doneToolbox).toBeVisible()
   await doneToolbox.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByTestId('selected-piece-toolbox')).toHaveCount(0)
-  await expect(dock.getByRole('combobox', { name: 'Pen Mode' })).toBeVisible()
+  await expect(dock.getByRole('button', { name: 'Build picker' })).toBeVisible()
   await expect
     .poll(() =>
       page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
@@ -313,10 +317,8 @@ test('short landscape layout keeps the dock and selected piece visible', async (
   await expect(actions).toBeVisible()
   await expect(actions.getByRole('button', { name: /^Undo/ })).toBeVisible()
   await expect(actions.getByRole('button', { name: /^Redo/ })).toBeVisible()
-  await expect(
-    actions.getByRole('button', { name: 'Level Down' }),
-  ).toBeVisible()
-  await expect(actions.getByRole('button', { name: 'Level Up' })).toBeVisible()
+  await expect(dock.getByRole('button', { name: 'Level Down' })).toBeVisible()
+  await expect(dock.getByRole('button', { name: 'Level Up' })).toBeVisible()
 
   const camera = page.getByRole('group', { name: 'Camera controls' })
   const zoomButton = camera.getByRole('button', { name: 'Zoom to map' })
@@ -324,8 +326,8 @@ test('short landscape layout keeps the dock and selected piece visible', async (
   if (!cameraBounds) throw new Error('Camera action is not visible')
   expect(cameraBounds.width).toBeLessThanOrEqual(40)
 
-  await dock.getByRole('combobox', { name: 'Pen Mode' }).click()
-  await pickFromMenu(page, /^Sand \[/)
+  await pickPieceByName(page, 'Sand')
+  await waitForStillMap(page)
   await clickHex(page, { q: 3, r: 2, altitude: 0 })
   await expect
     .poll(() =>
@@ -335,13 +337,21 @@ test('short landscape layout keeps the dock and selected piece visible', async (
   await expect(page.getByTestId('selected-piece-readout')).toHaveCount(0)
   const toolbox = page.getByTestId('selected-piece-toolbox')
   await expect(toolbox).toBeVisible()
-  const toolboxBounds = await toolbox.boundingBox()
-  const dockBounds = await dock.boundingBox()
-  if (!toolboxBounds || !dockBounds)
-    throw new Error('Selected piece toolbox is not visible')
-  expect(toolboxBounds.y + toolboxBounds.height).toBeLessThanOrEqual(
-    dockBounds.y + dockBounds.height,
-  )
+  // The toolbox slides in, so give it time to settle inside the dock.
+  await expect
+    .poll(async () => {
+      const [toolboxBounds, dockBounds] = await Promise.all([
+        page.getByTestId('selected-piece-toolbox').boundingBox(),
+        dock.boundingBox(),
+      ])
+      if (!toolboxBounds || !dockBounds) return Number.POSITIVE_INFINITY
+      return (
+        toolboxBounds.y +
+        toolboxBounds.height -
+        (dockBounds.y + dockBounds.height)
+      )
+    })
+    .toBeLessThanOrEqual(0)
 })
 
 test('sheet gestures belong to their starting surface', async ({ page }) => {
@@ -349,62 +359,44 @@ test('sheet gestures belong to their starting surface', async ({ page }) => {
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
   const handle = buildDock(page).getByRole('button', { name: 'Build picker' })
-  const pointer = (id: number, x: number, y: number) => ({
-    pointerId: id,
-    pointerType: 'touch',
-    isPrimary: id === 1,
-    clientX: x,
-    clientY: y,
-    bubbles: true,
-  })
+  await handle.click()
+  const sheet = page.getByRole('region', { name: 'Piece picker' })
+  const sendTouch = (surface: typeof sheet, type: string, ys: number[]) =>
+    surface.evaluate(
+      (target, { type, ys }) => {
+        const points = ys.map(
+          (clientY, identifier) =>
+            new Touch({
+              identifier,
+              target,
+              clientX: 100,
+              clientY,
+            }),
+        )
+        target.dispatchEvent(
+          new TouchEvent(type, {
+            bubbles: true,
+            touches: type === 'touchstart' ? points : [],
+            changedTouches: points,
+          }),
+        )
+      },
+      { type, ys },
+    )
 
-  await handle.dispatchEvent('pointerdown', pointer(1, 100, 700))
-  await page.evaluate(
-    (event) => {
-      window.dispatchEvent(new PointerEvent('pointerup', event))
-    },
-    pointer(1, 100, 630),
-  )
+  await sendTouch(sheet, 'touchstart', [100])
+  await sendTouch(sheet, 'touchcancel', [100])
+  await sendTouch(sheet, 'touchend', [200])
   await expect(handle).toHaveAttribute('aria-expanded', 'true')
-  await handle.dispatchEvent('pointerdown', pointer(1, 100, 630))
-  await page.evaluate(
-    (event) => {
-      window.dispatchEvent(new PointerEvent('pointercancel', event))
-    },
-    pointer(1, 100, 700),
-  )
+  await sendTouch(sheet, 'touchstart', [100, 105])
+  await sendTouch(sheet, 'touchend', [200])
   await expect(handle).toHaveAttribute('aria-expanded', 'true')
-  await handle.dispatchEvent('pointerdown', pointer(1, 100, 630))
-  await page.evaluate(
-    (event) => {
-      window.dispatchEvent(new PointerEvent('pointerdown', event))
-    },
-    pointer(2, 110, 630),
-  )
-  await page.evaluate(
-    (event) => {
-      window.dispatchEvent(new PointerEvent('pointerup', event))
-    },
-    pointer(1, 100, 700),
-  )
+  const canvas = page.locator('canvas[data-engine]')
+  await sendTouch(canvas, 'touchstart', [100])
+  await sendTouch(canvas, 'touchend', [200])
   await expect(handle).toHaveAttribute('aria-expanded', 'true')
-  await page
-    .locator('canvas[data-engine]')
-    .dispatchEvent('pointerdown', pointer(1, 100, 200))
-  await page.evaluate(
-    (event) => {
-      window.dispatchEvent(new PointerEvent('pointerup', event))
-    },
-    pointer(1, 100, 700),
-  )
-  await expect(handle).toHaveAttribute('aria-expanded', 'true')
-  await handle.dispatchEvent('pointerdown', pointer(1, 100, 630))
-  await page.evaluate(
-    (event) => {
-      window.dispatchEvent(new PointerEvent('pointerup', event))
-    },
-    pointer(1, 100, 700),
-  )
+  await sendTouch(sheet, 'touchstart', [100])
+  await sendTouch(sheet, 'touchend', [200])
   await expect(handle).toHaveAttribute('aria-expanded', 'false')
 })
 

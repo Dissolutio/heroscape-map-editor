@@ -1,5 +1,5 @@
 import { edgeIdFromHex } from '../src/data/hexGrid/edgesAndNodes'
-import { openBuildPicker } from './build-tools'
+import { buildDock, closeBuildPicker, pickPieceByName } from './build-tools'
 import { FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS } from './fixture-map'
 import {
   clickHex,
@@ -10,7 +10,6 @@ import {
   hoverHex,
   hoverShipDeck,
   mapUrl,
-  pickFromMenu,
   setPen,
   test,
   waitForAppReady,
@@ -302,12 +301,10 @@ test('Ship hotkeys preview all variants and place a rope ladder on a wall', asyn
   await page.waitForFunction(
     () => window.__TEST__?.snapshot().penPieceID === 'sb',
   )
-  const penMode = (await openBuildPicker(page)).getByRole('combobox', {
-    name: 'Pen Mode',
-  })
+  const penMode = buildDock(page).getByRole('button', { name: 'Build picker' })
   await expect(penMode).toContainText('Ship Bow')
-  await penMode.click()
-  await pickFromMenu(page, /Ship Wall/)
+  await pickPieceByName(page, 'Ship Wall')
+  await closeBuildPicker(page)
   await page.waitForFunction(() => {
     const snapshot = window.__TEST__?.snapshot()
     return snapshot?.penMode === 'sl' && snapshot.penPieceID === 'sl'

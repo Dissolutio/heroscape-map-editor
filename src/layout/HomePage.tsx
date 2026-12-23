@@ -257,18 +257,29 @@ export default function HomePage({
               {!isPdfOpen && (
                 <div
                   role="toolbar"
-                  aria-label="Map tools"
-                  className="canvas-map-tools"
+                  aria-label={is2DOpen ? 'Map tools' : 'Mobile build actions'}
+                  className={
+                    is2DOpen ? 'canvas-map-tools' : 'build-map-history'
+                  }
                 >
                   <div className="flex items-center justify-end gap-1">
                     <div className="desktop-undo-redo">
-                      <UndoRedoButtonGroup />
+                      {is2DOpen ? (
+                        <UndoRedoButtonGroup />
+                      ) : (
+                        <UndoRedoButtonGroup compact />
+                      )}
                     </div>
                   </div>
                 </div>
               )}
             </div>
-            {!isPdfOpen && <BuildDock actions={buildActions} />}
+            {!isPdfOpen && (
+              <BuildDock
+                actions={buildActions}
+                cameraControlsRef={cameraControlsRef}
+              />
+            )}
           </div>
           {settingsOpen && <SettingsPanel onClose={closeSettings} />}
         </div>

@@ -20,19 +20,15 @@ test('the piece picker exposes Void and Pylons where its pieces are hidden', asy
   await waitForAppReady(page)
 
   const dock = await openBuildPicker(page)
+  await dock.getByRole('button', { name: 'Ship and gear' }).click()
   const includeVC = dock.getByRole('checkbox', {
     name: 'Include VC unit/terrain data',
   })
   await expect(includeVC).not.toBeChecked()
-
-  const penMode = dock.getByRole('combobox', { name: 'Pen Mode' })
-  await penMode.click()
-  await expect(page.getByRole('option', { name: 'Void Mat' })).toHaveCount(0)
-  await penMode.click()
-
+  const voidMat = dock.getByRole('button', { name: 'Void Mat', exact: true })
+  await expect(voidMat).toHaveCount(0)
   await includeVC.check()
-  await penMode.click()
-  await expect(page.getByRole('option', { name: 'Void Mat' })).toBeVisible()
+  await expect(voidMat).toBeVisible()
 })
 
 test('the personal inventory switch reveals community sets and pieces', async ({

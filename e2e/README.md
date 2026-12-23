@@ -17,7 +17,8 @@ Run the tests with `npm run test:e2e`. The config starts the dev server
 itself (or reuses one already on port 5173).
 
 Use `await openBuildPicker(page)` from `./build-tools` to expose the piece
-selector at any viewport width. Use `buildDock(page)` for collapsed-state
+selector at any viewport width. Use `await pickPieceByName(page, name)` to
+search the picker and choose a piece by its displayed name. Use `buildDock(page)` for collapsed-state
 assertions and `await openResizeShift(page)` for canvas map tools.
 
 Use `await openDrawer(page)` from `./drawer` to access File, Map,
@@ -52,6 +53,8 @@ unsupported-file warnings, and verifies that the feedback dialog handles its
 own drops.
 `snackbars.spec.ts` checks persistent load summaries, replacement on repeated
 loads, and separation from mobile build controls in portrait and landscape.
+`build-dock.spec.ts` checks piece selection and placement from all eight families
+on desktop and a 360 × 640 touch viewport, plus camera-aligned rotation and level entry.
 `mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
 the selected-piece toolbox, drag-target support reasons, and condensed
 landscape layout.
@@ -123,6 +126,18 @@ the filled SVG components for all 17 covered artwork IDs, comparing PNG pixels
 at all six rotations in normal and sublevel views.
 
 ## Running
+
+`npm run test:e2e:smoke` runs the five tests tagged `@smoke` (about a
+minute of tests): load the fixture map, select a piece, use it as the pen,
+the phone place/adjust/delete flow, and dropping JSON and VirtualScape maps.
+Tag a test with `{ tag: '@smoke' }` as its second argument. Keep the set
+small: it is the quick check that runs on every PR (job `e2e-smoke`) and
+the one local agents may run. Run a single spec with
+`npx playwright test <spec>`.
+
+On a PR, the e2e workflow skips the browser tests when only docs changed
+(Markdown, `docs/`, `LICENSE`, `.github/agents/`; `release-notes.md` still
+counts as app code).
 
 Evidence screenshots are temporary review aids and are off by default. The
 `saveEvidence` and `saveLocatorEvidence` helpers in `e2e/fixtures.ts` only save

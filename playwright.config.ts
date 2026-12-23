@@ -24,7 +24,9 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     viewport: { width: 1280, height: 720 },
     deviceScaleFactor: 1,
-    trace: 'retain-on-failure',
+    // Recording a trace slows every test; CI retries once, so the retry of a
+    // failing test is still traced.
+    trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     launchOptions: {
       // Headless Chromium has no GPU: render WebGL in software.
