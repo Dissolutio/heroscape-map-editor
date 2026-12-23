@@ -13,7 +13,6 @@ import { useMediaQuery } from '../hooks/useMediaQuery'
 import * as React from 'react'
 import { useSnackbar } from 'notistack'
 import { getContentBounds } from '../data/contentBounds'
-import { terrainSetsByShortID } from '../data/terrainSets'
 import useBoundStore from '../store/store'
 import { clearMapShareUrlParams } from '../utils/mapShareUrl'
 import {
@@ -21,24 +20,19 @@ import {
   MAP_NOTES_FIELD_NAME,
   MapAuthorNotesFields,
 } from './MapAuthorNotesFields'
-import {
-  InputSetsUsedCard,
-  setsUsedInputNameForFormData,
-} from './InputSetsUsedCard'
+import { InputSetsUsedCard } from './InputSetsUsedCard'
 import { DIALOGS } from './dialogNames'
 import { MapSizeDisplay } from './MapSizeDisplay'
 import { useConvertMapShape } from '../hooks/useConvertMapShape'
 
 import SetsToBuildMapDialog from '../inventory/SetsToBuildMapDialog'
+import { useTerrainSetConstraintDraft } from './useTerrainSetConstraintDraft'
 
 export default function EditMapFormDialog() {
   const [showSets, setShowSets] = React.useState(false)
   const fullScreen = useMediaQuery('(max-width:900px)')
   const mapName = useBoundStore((state) => state.hexMap.name)
   const changeSetsUsed = useBoundStore((state) => state.changeSetsUsed)
-  const terrainConstraintSource = useBoundStore(
-    (state) => state.terrainConstraintSource,
-  )
   const syncTerrainConstraintPenMode = useBoundStore(
     (state) => state.syncTerrainConstraintPenMode,
   )
@@ -57,9 +51,17 @@ export default function EditMapFormDialog() {
   const toggleIsEditMapDialogOpen = useBoundStore(
     (state) => state.toggleIsEditMapDialogOpen,
   )
-  const isEditMapDialogOpen =
-    useBoundStore((state) => state.currentDialog) === DIALOGS.editMap
   const currentDialog = useBoundStore((state) => state.currentDialog)
+  const cropDialogReturnToEditMap = useBoundStore(
+    (state) => state.cropDialogReturnToEditMap,
+  )
+  const isEditMapDialogOpen = currentDialog === DIALOGS.editMap
+  const terrainDraft = useTerrainSetConstraintDraft({
+    open:
+      isEditMapDialogOpen ||
+      (currentDialog === DIALOGS.cropMapPortrait && cropDialogReturnToEditMap),
+    initialSetsUsed: hexMap.setsUsed ?? [],
+  })
   const handleClose = () => toggleIsEditMapDialogOpen(false)
   const { enqueueSnackbar } = useSnackbar()
   const convertMap = useConvertMapShape()
@@ -84,22 +86,11 @@ export default function EditMapFormDialog() {
     const newMapName = formJson.newMapName
     const newAuthorName = formJson[MAP_AUTHOR_FIELD_NAME]
     const newMapNotes = formJson[MAP_NOTES_FIELD_NAME]
-    const getSetsUsedFormData = () => {
-      const newSetsUsed: string[] = []
-      Object.values(terrainSetsByShortID).forEach((set) => {
-        const count = formJson[`${setsUsedInputNameForFormData}${set.id}`]
-        for (let i = 0; i < count; i++) {
-          newSetsUsed.push(set.id)
-        }
-      })
-      return newSetsUsed
-    }
-    const newSetsUsed =
-      terrainConstraintSource === 'setsUsed' ? getSetsUsedFormData() : []
+    terrainDraft.commitSettings()
     changeMapName(newMapName)
     changeAuthorName(newAuthorName)
     changeMapNotes(newMapNotes)
-    changeSetsUsed(newSetsUsed)
+    changeSetsUsed(terrainDraft.draft.setsUsed)
     syncTerrainConstraintPenMode()
     clearMapShareUrlParams()
     enqueueSnackbar({
@@ -221,7 +212,13 @@ export default function EditMapFormDialog() {
           </div>
 
           {/* TERRAIN SETS */}
-          <InputSetsUsedCard />
+          <InputSetsUsedCard
+            draft={terrainDraft.draft}
+            onSetsUsedChange={terrainDraft.setSetsUsed}
+            onSourceChange={terrainDraft.setSource}
+            onIncludeVCContentChange={terrainDraft.setIncludeVCContent}
+            onInventoryFileChange={terrainDraft.setInventoryFile}
+          />
           <Button type="button" onClick={() => setShowSets(true)}>
             Sets to build this map
           </Button>

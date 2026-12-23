@@ -39,11 +39,8 @@ import type { MapPhysicalSizeInput } from '../utils/mapPhysicalSize'
 import { DIALOGS } from './dialogNames'
 import { InfiniteMapDiagram } from './InfiniteMapDiagram'
 import { MapSizeDisplay } from './MapSizeDisplay'
-import { terrainSetsByShortID } from '../data/terrainSets'
-import {
-  InputSetsUsedCard,
-  setsUsedInputNameForFormData,
-} from './InputSetsUsedCard'
+import { InputSetsUsedCard } from './InputSetsUsedCard'
+import { useTerrainSetConstraintDraft } from './useTerrainSetConstraintDraft'
 import {
   MAP_AUTHOR_FIELD_NAME,
   MAP_NOTES_FIELD_NAME,
@@ -114,9 +111,6 @@ export default function CreateMapFormDialog() {
     rememberedMapAuthor.length > 0,
   )
   const loadMap = useBoundStore((state) => state.loadMap)
-  const terrainConstraintSource = useBoundStore(
-    (state) => state.terrainConstraintSource,
-  )
   const syncTerrainConstraintPenMode = useBoundStore(
     (state) => state.syncTerrainConstraintPenMode,
   )
@@ -126,6 +120,11 @@ export default function CreateMapFormDialog() {
   )
   const isNewMapDialogOpen =
     useBoundStore((state) => state.currentDialog) === DIALOGS.newMap
+  const initialSetsUsed = React.useMemo<string[]>(() => [], [])
+  const terrainDraft = useTerrainSetConstraintDraft({
+    open: isNewMapDialogOpen,
+    initialSetsUsed,
+  })
   const changeMapNotes = useBoundStore((state) => state.changeMapNotes)
   const addMapPortraitBase64 = useBoundStore(
     (state) => state.addMapPortraitBase64,
@@ -165,24 +164,11 @@ export default function CreateMapFormDialog() {
     [mapShape, mapLength, mapSize, mapWidth],
   )
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    // setsUsed is uncontrolled react form state, we extract it from form data
     const formData = new FormData(event.currentTarget)
     // biome-ignore lint/suspicious/noExplicitAny: <form data not well understood>
     const formJson = Object.fromEntries((formData as any).entries())
     const newMapAuthor = formJson[MAP_AUTHOR_FIELD_NAME]
     const newMapNotes = formJson[MAP_NOTES_FIELD_NAME]
-    const getSetsUsedFormData = () => {
-      const newSetsUsed: string[] = []
-      Object.values(terrainSetsByShortID).forEach((set) => {
-        const count = formJson[`${setsUsedInputNameForFormData}${set.id}`]
-        for (let i = 0; i < count; i++) {
-          newSetsUsed.push(set.id)
-        }
-      })
-      return newSetsUsed
-    }
-    const newSetsUsed =
-      terrainConstraintSource === 'setsUsed' ? getSetsUsedFormData() : []
     const blankMap =
       mapShape === 'infinite'
         ? makeInfiniteScenario({
@@ -208,9 +194,10 @@ export default function CreateMapFormDialog() {
       ...blankMap,
       hexMap: {
         ...blankMap.hexMap,
-        setsUsed: newSetsUsed,
+        setsUsed: terrainDraft.draft.setsUsed,
       },
     }
+    terrainDraft.commitSettings()
     loadMap(editedMapState)
     syncTerrainConstraintPenMode()
     changeMapNotes(newMapNotes)
@@ -355,7 +342,13 @@ export default function CreateMapFormDialog() {
             )}
           </div>
           {/* TERRAIN SETS */}
-          <InputSetsUsedCard isCreateNewMap />
+          <InputSetsUsedCard
+            draft={terrainDraft.draft}
+            onSetsUsedChange={terrainDraft.setSetsUsed}
+            onSourceChange={terrainDraft.setSource}
+            onIncludeVCContentChange={terrainDraft.setIncludeVCContent}
+            onInventoryFileChange={terrainDraft.setInventoryFile}
+          />
           <MapAuthorNotesFields
             authorName={mapAuthor}
             onAuthorNameChange={handleAuthorChange}

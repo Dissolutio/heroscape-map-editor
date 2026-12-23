@@ -1,78 +1,133 @@
 import * as React from 'react'
-import { Button, IconButton } from '@/components/ui/button'
-import { ChoiceGroup, ControlLabel, Radio } from '@/components/ui/checkbox'
-import { TextField } from '@/components/ui/input'
-import { Alert, Card, Collapse } from '@/components/ui/misc'
+import { Button } from '@/components/ui/button'
+import { Alert } from '@/components/ui/misc'
 import { cn } from '@/lib/utils'
 import { useSnackbar } from 'notistack'
-import useBoundStore from '../store/store'
-import { FcExpand } from 'react-icons/fc'
-import { countStringInArrayLoop, getSetsUsedText } from '../utils/map-utils'
-import {
-  getTerrainSetsForEra,
-  type TerrainSet,
-} from '../utils/terrain-set-utils.ts'
+import { terrainSetsByShortID } from '../data/terrainSets'
 import type { TerrainConstraintSource } from '../types'
 import { parsePieceInventoryFile } from '../utils/piece-inventory'
+import {
+  getTerrainSetCounts,
+  getTerrainSetPickerGroup,
+  getTerrainSetsUsed,
+  type TerrainSetPickerGroup,
+} from '../utils/terrain-set-picker'
+import { getTerrainSetsForEra } from '../utils/terrain-set-utils'
+import { CommunityContentSwitch } from './CommunityContentSwitch'
+import type { TerrainSetConstraintDraft } from './useTerrainSetConstraintDraft'
 
-export const setsUsedInputNameForFormData = 'terrainSet'
 type Props = {
-  isCreateNewMap?: boolean
+  draft: TerrainSetConstraintDraft
+  onSetsUsedChange: (setsUsed: string[]) => void
+  onSourceChange: (source: TerrainConstraintSource) => void
+  onIncludeVCContentChange: (include: boolean) => void
+  onInventoryFileChange: (
+    inventory: Record<string, number>,
+    fileName: string,
+  ) => void
 }
-export function InputSetsUsedCard({ isCreateNewMap }: Props) {
-  const hexMap = useBoundStore((state) => state.hexMap)
-  const setsUsed = hexMap?.setsUsed ?? []
-  const setsUsedText = getSetsUsedText(hexMap?.setsUsed ?? [])
-  const terrainConstraintSource = useBoundStore(
-    (state) => state.terrainConstraintSource,
-  )
-  const customConstraintInventoryFileName = useBoundStore(
-    (state) => state.customConstraintInventoryFileName,
-  )
-  const updateTerrainConstraintSource = useBoundStore(
-    (state) => state.updateTerrainConstraintSource,
-  )
-  const updateCustomConstraintInventory = useBoundStore(
-    (state) => state.updateCustomConstraintInventory,
-  )
-  const syncTerrainConstraintPenMode = useBoundStore(
-    (state) => state.syncTerrainConstraintPenMode,
-  )
-  const [isSetUsedOpen, setIsSetUsedOpen] = React.useState(false)
+
+const eraOptions = [
+  { value: 'contemporary', label: 'Contemporary' },
+  { value: 'classic', label: 'Classic' },
+  { value: 'community', label: 'Community' },
+] as const
+
+const pickerGroups: {
+  value: TerrainSetPickerGroup
+  label: string
+}[] = [
+  { value: 'masterSets', label: 'Master sets' },
+  { value: 'battleBoxes', label: 'Battle boxes' },
+  { value: 'terrainExpansions', label: 'Terrain expansions' },
+  { value: 'kitsAndPromos', label: 'Kits and promos' },
+]
+
+export function InputSetsUsedCard({
+  draft,
+  onSetsUsedChange,
+  onSourceChange,
+  onIncludeVCContentChange,
+  onInventoryFileChange,
+}: Props) {
+  const [selectedEra, setSelectedEra] =
+    React.useState<(typeof eraOptions)[number]['value']>('contemporary')
+  const [showSourceOptions, setShowSourceOptions] = React.useState(false)
+  const [announcement, setAnnouncement] = React.useState('')
+  const tileRefs = React.useRef(new Map<string, HTMLButtonElement>())
+  const eraRefs = React.useRef(new Map<string, HTMLButtonElement>())
+  const pendingFocus = React.useRef<
+    { type: 'tile' | 'era'; id: string } | undefined
+  >()
+  const fileInputRef = React.useRef<HTMLInputElement>(null)
   const { enqueueSnackbar } = useSnackbar()
-  // Reuse the shared terrain set ordering so this dialog stays in sync with
-  // the inventory screen.
-  const includeVCContent = useBoundStore((state) => state.includeVCContent)
-  const contemporaryTerrainSets = React.useMemo(
-    () => getTerrainSetsForEra('contemporary', includeVCContent),
-    [includeVCContent],
+  const setCounts = React.useMemo(
+    () => getTerrainSetCounts(draft.setsUsed),
+    [draft.setsUsed],
   )
-  const classicTerrainSets = React.useMemo(
-    () => getTerrainSetsForEra('classic', includeVCContent),
-    [includeVCContent],
+  const terrainSets = React.useMemo(
+    () =>
+      getTerrainSetsForEra(
+        selectedEra,
+        selectedEra === 'community' || draft.includeVCContent,
+      ),
+    [selectedEra, draft.includeVCContent],
   )
-  const communityTerrainSets = React.useMemo(
-    () => getTerrainSetsForEra('community', includeVCContent),
-    [includeVCContent],
+  const pickedSets = React.useMemo(
+    () =>
+      Object.values(terrainSetsByShortID)
+        .filter((set) => (setCounts[set.id] ?? 0) > 0)
+        .sort((setA, setB) => setA.name.localeCompare(setB.name)),
+    [setCounts],
   )
-  const toggleIsSetsUsedOpen = () => {
-    setIsSetUsedOpen(!isSetUsedOpen)
-  }
-  const handleChangeConstraintSource = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const nextSource = event.target.value as TerrainConstraintSource
-    updateTerrainConstraintSource(nextSource)
-    syncTerrainConstraintPenMode()
+  const selectedSetCountForEra = (era: (typeof eraOptions)[number]['value']) =>
+    Object.values(terrainSetsByShortID).reduce(
+      (total, set) =>
+        set.era === era ? total + (setCounts[set.id] ?? 0) : total,
+      0,
+    )
+
+  React.useLayoutEffect(() => {
+    const pending = pendingFocus.current
+    if (!pending) return
+    const target =
+      pending.type === 'tile'
+        ? tileRefs.current.get(pending.id)
+        : eraRefs.current.get(pending.id)
+    target?.focus()
+    pendingFocus.current = undefined
+  }, [draft.setsUsed])
+
+  const addSet = (setID: string) => {
+    const nextCounts = { ...setCounts, [setID]: (setCounts[setID] ?? 0) + 1 }
+    const set = terrainSetsByShortID[setID as keyof typeof terrainSetsByShortID]
+    onSetsUsedChange(getTerrainSetsUsed(nextCounts))
+    if (set && 'isVC' in set && set.isVC) {
+      onIncludeVCContentChange(true)
+    }
+    setAnnouncement(
+      `${set?.name ?? 'Terrain set'} selected, ${nextCounts[setID]} selected.`,
+    )
   }
 
-  const handleConstraintInventoryFileImport = async (
+  const removeSet = (setID: string) => {
+    const set = terrainSetsByShortID[setID as keyof typeof terrainSetsByShortID]
+    const nextCount = Math.max(0, (setCounts[setID] ?? 0) - 1)
+    const nextCounts = { ...setCounts, [setID]: nextCount }
+    if (nextCount === 0) pendingFocus.current = { type: 'tile', id: setID }
+    onSetsUsedChange(getTerrainSetsUsed(nextCounts))
+    setAnnouncement(
+      nextCount > 0
+        ? `${set?.name ?? 'Terrain set'}: ${nextCount} selected.`
+        : `${set?.name ?? 'Terrain set'} removed.`,
+    )
+  }
+
+  const handleInventoryFileImport = async (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const file = event.target.files?.[0]
-    if (!file) {
-      return
-    }
+    if (!file) return
 
     try {
       const { inventory, importedRows } = await parsePieceInventoryFile(file)
@@ -84,12 +139,8 @@ export function InputSetsUsedCard({ isCreateNewMap }: Props) {
         return
       }
 
-      updateCustomConstraintInventory({
-        inventory,
-        fileName: file.name,
-      })
-      updateTerrainConstraintSource('inventoryFile')
-      syncTerrainConstraintPenMode()
+      onInventoryFileChange(inventory, file.name)
+      setShowSourceOptions(false)
       enqueueSnackbar({
         message: `Loaded terrain constraints from ${file.name}`,
         variant: 'success',
@@ -99,167 +150,268 @@ export function InputSetsUsedCard({ isCreateNewMap }: Props) {
         message: `Failed to load terrain constraint file: ${(error as Error).message}`,
         variant: 'error',
       })
+    } finally {
+      event.target.value = ''
     }
-
-    event.target.value = ''
   }
 
-  const setSourceActive = terrainConstraintSource === 'setsUsed'
-  const renderTerrainSetInput = (set: TerrainSet) => {
-    const isUsed =
-      !isCreateNewMap && countStringInArrayLoop(setsUsed, set.id) > 0
-    return (
-      <TextField
-        key={set.id}
-        className="my-2"
-        inputClassName={isUsed ? 'border-success' : 'border-primary'}
-        defaultValue={
-          isCreateNewMap ? 0 : countStringInArrayLoop(setsUsed, set.id)
-        }
-        min={0}
-        disabled={!setSourceActive}
-        name={`${setsUsedInputNameForFormData}${set.id}`}
-        label={`${set.name} - ${set.setType}`}
-        title={`${set.name} - ${set.setType}`}
-        type="number"
-      />
-    )
+  const chooseInventoryFile = () => {
+    setShowSourceOptions(false)
+    fileInputRef.current?.click()
   }
-  const constraintSummaryText =
-    terrainConstraintSource === 'personalInventory'
-      ? 'Personal inventory constraints active'
-      : terrainConstraintSource === 'inventoryFile'
-        ? customConstraintInventoryFileName
-          ? `Constraint inventory: ${customConstraintInventoryFileName}`
-          : 'Constraint inventory file not loaded'
-        : setsUsedText
-  // const { isSmallScreenWidth, isMediumScreenWidth } = useMuiMediaQuery()
-  // const fontSizeHeaderMapName =
-  //   isSmallScreenWidth && setsUsedText > 32
-  //     ? '0.6em'
-  //     : isSmallScreenWidth
-  //       ? '0.9em'
-  //       : hexMap.name.length > 32
-  //         ? '0.8em'
-  //         : '1em'
 
-  const constraintSources: ReadonlyArray<{
-    value: TerrainConstraintSource
-    label: string
-  }> = [
-    { value: 'none', label: 'No terrain constraints' },
-    { value: 'setsUsed', label: 'Use terrain sets' },
-    { value: 'personalInventory', label: 'Use my personal inventory' },
-    { value: 'inventoryFile', label: 'Use an inventory file (.csv or .tsv)' },
-  ]
+  const activeInventorySource =
+    draft.source === 'personalInventory' || draft.source === 'inventoryFile'
 
   return (
-    <Card className="border-[var(--sub-white)] bg-transparent">
-      <div className="p-4">
-        <Button onClick={toggleIsSetsUsedOpen}>
-          {setsUsedText
-            ? 'Edit terrain set constraints:'
-            : 'Add terrain set constraints:'}
-        </Button>
-        {!isCreateNewMap && (
-          <span
-            title="Terrain constraints for this map"
-            className="block max-h-[68px] grow overflow-hidden truncate px-4 text-left text-[var(--sub-white)]"
-          >
-            {constraintSummaryText}
+    <section aria-labelledby="terrain-sets-heading" className="space-y-4">
+      <h2 id="terrain-sets-heading" className="m-0 font-semibold text-lg">
+        Terrain sets
+      </h2>
+
+      {activeInventorySource && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span>
+            {draft.source === 'personalInventory'
+              ? 'My inventory is active.'
+              : `Inventory file is active${draft.customConstraintInventoryFileName ? `: ${draft.customConstraintInventoryFileName}` : '.'}`}
           </span>
-        )}
-        {/* Kept mounted while closed: the set-count inputs are read from the
-            surrounding form on submit. */}
-        <Collapse open={isSetUsedOpen} keepMounted>
-          <ChoiceGroup label="Constraint Source" className="mt-2">
-            {constraintSources.map((source) => (
-              <ControlLabel
-                key={source.value}
-                control={
-                  <Radio
-                    name="terrain-constraint-source"
-                    value={source.value}
-                    checked={terrainConstraintSource === source.value}
-                    onChange={handleChangeConstraintSource}
-                  />
-                }
-                label={source.label}
-                className="text-base"
-              />
-            ))}
-          </ChoiceGroup>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11"
+            onClick={() =>
+              onSourceChange(draft.setsUsed.length > 0 ? 'setsUsed' : 'none')
+            }
+          >
+            Use terrain sets instead
+          </Button>
+        </div>
+      )}
 
-          {terrainConstraintSource === 'personalInventory' && (
-            <Alert severity="info" className="mt-2">
-              Terrain limits will follow your saved personal inventory and will
-              not be added to the map&apos;s terrain set list.
-            </Alert>
-          )}
-
-          <div className="mt-2 flex items-center gap-2">
+      <div>
+        <h3 className="mb-2 font-medium text-sm">Your picks</h3>
+        {pickedSets.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {pickedSets.map((set) => {
+              const count = setCounts[set.id] ?? 0
+              return (
+                <Button
+                  key={set.id}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-auto min-h-11 whitespace-normal text-left"
+                  aria-label={`Show ${set.name}, ${count} selected`}
+                  onClick={() => {
+                    setSelectedEra(set.era)
+                    requestAnimationFrame(() =>
+                      tileRefs.current.get(set.id)?.focus(),
+                    )
+                  }}
+                >
+                  {set.name}
+                  {count > 1 ? ` × ${count}` : ''}
+                </Button>
+              )
+            })}
             <Button
-              variant="outline"
-              // biome-ignore lint/a11y/noLabelWithoutControl: the file input is inside
-              render={<label />}
-              nativeButton={false}
+              type="button"
+              variant="plain"
+              size="sm"
+              className="min-h-11"
+              onClick={() => {
+                onSetsUsedChange([])
+                setAnnouncement('All terrain set picks cleared.')
+                pendingFocus.current = { type: 'era', id: selectedEra }
+              }}
             >
-              Load Constraint Inventory
-              <input
-                hidden
-                type="file"
-                accept=".csv,.tsv,text/csv,text/tab-separated-values"
-                onChange={handleConstraintInventoryFileImport}
-              />
+              Clear
             </Button>
-            {customConstraintInventoryFileName ? (
-              <span className="text-muted-foreground text-sm">
-                {customConstraintInventoryFileName}
-              </span>
-            ) : null}
           </div>
+        ) : (
+          <p className="m-0 text-muted-foreground text-sm">
+            No limits. Tap the sets you want to build with.
+          </p>
+        )}
+      </div>
 
-          {terrainConstraintSource === 'inventoryFile' &&
-            !customConstraintInventoryFileName && (
+      <div>
+        <fieldset className="m-0 grid grid-cols-3 gap-2 border-0 p-0">
+          <legend className="sr-only">Terrain set eras</legend>
+          {eraOptions.map(({ value, label }) => {
+            const isSelected = selectedEra === value
+            const count = selectedSetCountForEra(value)
+            return (
+              <Button
+                key={value}
+                ref={(element) => {
+                  if (element) eraRefs.current.set(value, element)
+                  else eraRefs.current.delete(value)
+                }}
+                type="button"
+                variant={isSelected ? 'default' : 'outline'}
+                className="min-h-11 whitespace-normal px-2 text-xs sm:text-sm"
+                aria-pressed={isSelected}
+                aria-label={`${label}${isSelected ? ', chosen era' : ''}`}
+                onClick={() => setSelectedEra(value)}
+              >
+                {label}
+                {count > 0 ? ` · ${count}` : ''}
+              </Button>
+            )
+          })}
+        </fieldset>
+      </div>
+
+      {selectedEra === 'community' && (
+        <CommunityContentSwitch
+          checked={draft.includeVCContent}
+          onCheckedChange={onIncludeVCContentChange}
+        />
+      )}
+
+      <div className="space-y-4">
+        {pickerGroups.map(({ value, label }) => {
+          const sets = terrainSets.filter(
+            (set) => getTerrainSetPickerGroup(set) === value,
+          )
+          if (sets.length === 0) return null
+          return (
+            <section key={value} aria-label={label}>
+              <h3 className="mb-2 font-medium text-sm">{label}</h3>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {sets.map((set) => {
+                  const count = setCounts[set.id] ?? 0
+                  return (
+                    // One short row, so a whole era fits with little scrolling.
+                    // The name keeps to 4 lines at most beside "−" and the
+                    // count, so picking a set doesn't resize its tile.
+                    <div
+                      key={set.id}
+                      className={cn(
+                        'flex min-h-14 overflow-hidden rounded-md border',
+                        count > 0
+                          ? 'border-primary bg-primary/15'
+                          : 'border-border bg-background',
+                      )}
+                    >
+                      {count > 0 && (
+                        <button
+                          type="button"
+                          className="w-11 shrink-0 border-border border-r text-lg hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2"
+                          aria-label={`Remove one ${set.name}, ${count} selected`}
+                          onClick={() => removeSet(set.id)}
+                        >
+                          −
+                        </button>
+                      )}
+                      <button
+                        ref={(element) => {
+                          if (element) tileRefs.current.set(set.id, element)
+                          else tileRefs.current.delete(set.id)
+                        }}
+                        type="button"
+                        className="flex min-w-0 grow items-center gap-1 px-2 text-left text-xs leading-[14px] hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2"
+                        aria-label={`Add one ${set.name}, ${count} selected`}
+                        onClick={() => addSet(set.id)}
+                      >
+                        <span className="min-w-0 grow">{set.name}</span>
+                        {count > 0 && (
+                          <span
+                            aria-hidden="true"
+                            className="shrink-0 font-semibold text-base text-primary"
+                          >
+                            {count}
+                          </span>
+                        )}
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          )
+        })}
+      </div>
+
+      <div className="space-y-2 border-t border-border pt-3">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11"
+          onClick={() => setShowSourceOptions((open) => !open)}
+          aria-expanded={showSourceOptions}
+        >
+          {activeInventorySource
+            ? 'Change constraint source'
+            : 'Limit by something else'}
+        </Button>
+        {showSourceOptions && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              onClick={() => {
+                onSourceChange('personalInventory')
+                setShowSourceOptions(false)
+              }}
+            >
+              My inventory
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              onClick={chooseInventoryFile}
+            >
+              Inventory file (.csv or .tsv)
+            </Button>
+          </div>
+        )}
+        {draft.source === 'inventoryFile' && (
+          <div className="flex flex-wrap items-center gap-2">
+            {draft.customConstraintInventoryFileName && (
+              <span className="text-muted-foreground text-sm">
+                {draft.customConstraintInventoryFileName}
+              </span>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {draft.customConstraintInventoryFileName
+                ? 'Replace inventory file'
+                : 'Choose inventory file'}
+            </Button>
+            {!draft.customConstraintInventoryFileName && (
               <Alert severity="warning" className="mt-2">
                 Load a `.csv` or `.tsv` inventory file to activate file-based
                 terrain constraints.
               </Alert>
             )}
-
-          {!setSourceActive && (
-            <Alert severity="info" className="mt-4">
-              Terrain set counts are ignored while inventory-based constraints
-              are active.
-            </Alert>
-          )}
-
-          <h3 className="mt-2 mb-0 font-medium text-sm">Contemporary</h3>
-          {contemporaryTerrainSets.map(renderTerrainSetInput)}
-
-          <h3 className="mt-4 mb-0 font-medium text-sm">Classic</h3>
-          {classicTerrainSets.map(renderTerrainSetInput)}
-          {includeVCContent && (
-            <>
-              <h3 className="mt-4 mb-0 font-medium text-sm">Community</h3>
-              {communityTerrainSets.map(renderTerrainSetInput)}
-            </>
-          )}
-        </Collapse>
+          </div>
+        )}
       </div>
-      <div className="flex items-center p-2">
-        <IconButton
-          onClick={toggleIsSetsUsedOpen}
-          aria-expanded={isSetUsedOpen}
-          aria-label="show more"
-          className={cn(
-            'ml-auto transition-transform duration-150',
-            isSetUsedOpen && 'rotate-180',
-          )}
-        >
-          <FcExpand />
-        </IconButton>
-      </div>
-    </Card>
+
+      <input
+        ref={fileInputRef}
+        hidden
+        type="file"
+        accept=".csv,.tsv,text/csv,text/tab-separated-values"
+        onChange={handleInventoryFileImport}
+      />
+      <span className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </span>
+    </section>
   )
 }
