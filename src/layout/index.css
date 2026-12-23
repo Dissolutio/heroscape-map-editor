@@ -763,6 +763,29 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
 }
+/* A picture of a piece's 3D model, or its symbol in the same space. */
+.piece-picture {
+  position: relative;
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+}
+.piece-picture[data-family="true"] {
+  width: 28px;
+  height: 28px;
+}
+.piece-picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.piece-picture[data-loaded="true"] img {
+  opacity: 1;
+}
 .picker-tile-help {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -1119,6 +1142,17 @@ html[data-camera-resistance-edge] .camera-dial-lock {
 .active-stock .stock > span {
   display: block;
   overflow: visible;
+}
+/* These rows style every span as text; a picture is not text. */
+.pull-dock .stock > .piece-picture {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+}
+.active-stock .active-stock-help .stock > .piece-picture {
+  width: 52px;
+  height: 52px;
 }
 .active-stock-stop {
   display: block;

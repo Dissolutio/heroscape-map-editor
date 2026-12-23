@@ -264,6 +264,9 @@ The PDF importer keeps recognized pieces when other shapes are unknown, reports 
 | `helpers/clickHandler.ts`                     | `clickWithPen` and `clickWithSelection`: drive the real click handler in Node (the test stubs MapDisplay3D's children; see `click-placement.test.ts`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 `level-stack.test.ts` covers bounded level-stack sampling and half levels.
+`piece-icon-settings.test.ts` covers the icon studio's settings: global, family and piece levels, copy and reset, invalid values, and the saved file.
+`piece-icon-manifest.test.ts` checks that every piece that should have a picture has one, that no file is left over, and the file sizes.
+`scripts/icon-studio/vitePlugin.test.ts` checks that the studio's save endpoint writes one file, validates, and answers this computer only.
 `build-picker.test.ts` covers catalogue membership, recent pieces, search, and inventory and VC filtering.
 `dock-footprint.test.ts` covers footprint scale, polygon counts, and rotation sectors with camera turns.
 
