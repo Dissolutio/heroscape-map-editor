@@ -2,9 +2,12 @@
   "hexMap": {
     "id": "1736912556053",
     "name": "The Shattered Table",
-    "shape": "rectangle",
+    "shape": "infinite",
     "width": 19,
-    "length": 15
+    "length": 15,
+    "setsUsed": [
+      "C"
+    ]
   },
   "boardPieces": {
     "0~-2~14~4~g24": "g24",

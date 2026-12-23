@@ -82,7 +82,7 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   theme: 'system',
   graphicsTier: 'low',
   cameraMode: 'free',
-  birdsEyeLook: 'models',
+  birdsEyeLook: 'flatTiles',
   isShowBirdsEyeColorBorders: false,
   isOrthoCam: true,
   isLightsAndShadowsRender: true,

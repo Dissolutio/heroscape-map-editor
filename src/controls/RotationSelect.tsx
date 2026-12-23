@@ -150,7 +150,7 @@ export default function RotationSelect({
               style={{
                 clipPath: sectorClip(angles[index], rotations.length),
               }}
-              className="absolute inset-0 size-full rounded-none hover:bg-primary/15 focus-visible:bg-primary/30"
+              className="absolute inset-0 size-full rounded-none bg-transparent hover:bg-primary/15 focus-visible:bg-primary/30 active:bg-primary/25"
               onClick={() => setRotation(turn)}
             />
           ))}
@@ -159,7 +159,7 @@ export default function RotationSelect({
         <Button
           variant="plain"
           aria-label="Rotate piece"
-          className="absolute inset-0 size-full"
+          className="absolute inset-0 size-full bg-transparent hover:bg-primary/15 focus-visible:bg-primary/30 active:bg-primary/25"
           onClick={() =>
             doPenModeRotation(mode, displayedRotation, setRotation)
           }
