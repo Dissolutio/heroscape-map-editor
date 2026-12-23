@@ -58,6 +58,19 @@ test('rotates a dragged piece with the wheel and undo restores it', async ({
     )
     .toMatchObject({ state: 'dragging', targetStatus: 'ok' })
   await page.mouse.wheel(0, 100)
+  await expect
+    .poll(async () =>
+      page.evaluate(() =>
+        window.__TEST__
+          ?.rotationPresentations()
+          .some(
+            (presentation) =>
+              presentation.kind === 'preview' &&
+              Math.abs(presentation.rotationOffset ?? 0) > 0.01,
+          ),
+      ),
+    )
+    .toBe(true)
   await saveEvidence(page, 'drag-rotate-wheel')
   await page.mouse.up()
 

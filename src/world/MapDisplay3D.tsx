@@ -393,7 +393,18 @@ export default function MapDisplay3D({
         <ObjectiveMarkerPlacementPreview />
         <OperationPiecePreviews />
         <DragPreview3D />
-        <PieceMotionLayer />
+        <PieceMotionLayer
+          isBirdsEye={isBirdsEye}
+          isFlatBirdsEye={isFlatBirdsEye}
+          isPerHexLand={isPerHexLand}
+          viewingLevel={viewingLevel}
+          genericColors={genericColors}
+          visibilityByUID={visibilityByUID}
+          unsupportedUIDSet={unsupportedUIDSet}
+          isShowStartZones={isShowStartZones}
+          isShowGlyphs={isShowGlyphs}
+          onPointerUpPaintPiece={onPointerUpPaintPiece}
+        />
         <UnsupportedOverlay />
         {WallCellsOverlay && (
           <Suspense fallback={null}>

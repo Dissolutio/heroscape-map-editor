@@ -1,33 +1,58 @@
 import { useFrame } from '@react-three/fiber'
 import {
+  Suspense,
   type MutableRefObject,
   useEffect,
   useMemo,
   useRef,
   useSyncExternalStore,
 } from 'react'
-import { Matrix4, type Group } from 'three'
+import { Matrix4, type Group, type Mesh } from 'three'
+import type { ThreeEvent } from '@react-three/fiber'
 import {
   type PieceMotion,
   createPieceMotions,
   getPieceMotionPose,
   getPieceMotionProgress,
+  getRetargetedRotationTarget,
 } from '../data/pieceMotion'
 import { piecesSoFar } from '../data/pieces'
 import useBoundStore from '../store/store'
-import type { BoardHex, BoardPiece } from '../types'
+import type { BoardHex, BoardHexes, BoardPiece } from '../types'
 import { HexTerrain } from '../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
 import { HEXGRID_HEX_HEIGHT } from '../utils/constants'
 import { getBoardHex3DCoords } from '../utils/map-utils'
-import { LandPieceGhost } from './LandPieceGhost'
 import {
   getLandPieceGhostAltitudeIncrement,
   getLandPieceGhostSupport,
 } from './landPieceGhostSupport'
-import { OperationPiecePreviewItem } from './OperationPiecePreviews'
+import { MapBoardPiece3D } from './MapBoardPiece3D'
+import { getInstanceBoardHexes } from './instanceBoardHexes'
+import SolidCaps from './maphex/instance/SolidCaps'
+import FluidCaps from './maphex/instance/FluidCap'
+import { MapHex3D } from './maphex/MapHex3D'
+import LandHexInstanced from './models/LandHexInstanced'
+import LandSubterrainInstanced, {
+  getLandSubterrainInstanceData,
+} from './models/LandSubterrainInstanced'
+import { getLandHexInstanceIDs } from './models/landHexInstances'
+import type { GenericTerrainColorSettings } from './maphex/genericTerrainColors'
+import type { BirdsEyeVisibility } from '../data/birdsEyeVisibility'
+import { BirdsEyeAppearance } from './birdsEyeAppearance'
+import { lazyWithRetry } from '../utils/lazyWithRetry'
+
+const ignoreRaycast = () => undefined
+const FlatBirdsEyeGeometry = lazyWithRetry(() =>
+  import('./FlatBirdsEyeGeometry').then((module) => ({
+    default: module.FlatBirdsEyeGeometry,
+  })),
+)
 
 type ActiveMotion = PieceMotion & {
+  /** Keep source geometry stable while a quick turn is retargeted. */
+  visualFrom: BoardPiece
+  sourceBoardHexes: BoardHexes
   underHexes: (BoardHex | undefined)[]
   isShipDeckUnder: boolean
   fromAltitudeIncrement: number
@@ -51,6 +76,16 @@ function subscribeToMotions(listener: () => void) {
 
 function getMotionSnapshot() {
   return motionSnapshot
+}
+
+function samePose(first: BoardPiece, second: BoardPiece) {
+  return (
+    first.altitude === second.altitude &&
+    first.rotation === second.rotation &&
+    first.pieceCoords.q === second.pieceCoords.q &&
+    first.pieceCoords.r === second.pieceCoords.r &&
+    first.pieceCoords.s === second.pieceCoords.s
+  )
 }
 
 export function usePieceMotionUIDs() {
@@ -95,9 +130,10 @@ function getSupportData(
 function getMotionMatrix(motion: ActiveMotion, time: number) {
   const pose = getPieceMotionPose(motion, time)
   const progress = getPieceMotionProgress(motion, time)
+  const visualFrom = motion.visualFrom
   const start = getBoardHex3DCoords({
-    ...motion.from.pieceCoords,
-    altitude: motion.from.altitude + 1,
+    ...visualFrom.pieceCoords,
+    altitude: visualFrom.altitude + 1,
   })
   const current = getBoardHex3DCoords({
     ...pose.pieceCoords,
@@ -107,14 +143,37 @@ function getMotionMatrix(motion: ActiveMotion, time: number) {
     (motion.toAltitudeIncrement - motion.fromAltitudeIncrement) *
     HEXGRID_HEX_HEIGHT *
     progress
-  const rotation = -(((pose.rotation - motion.from.rotation) * Math.PI) / 3)
+  const rotation = -(((pose.rotation - visualFrom.rotation) * Math.PI) / 3)
+  if (motion.rotationPivot) {
+    const { x, z } = motion.rotationPivot
+    return new Matrix4()
+      .makeTranslation(x, current.y + altitudeCorrection, z)
+      .multiply(new Matrix4().makeRotationY(rotation))
+      .multiply(new Matrix4().makeTranslation(-x, -start.y, -z))
+  }
   return new Matrix4()
     .makeTranslation(current.x, current.y + altitudeCorrection, current.z)
     .multiply(new Matrix4().makeRotationY(rotation))
     .multiply(new Matrix4().makeTranslation(-start.x, -start.y, -start.z))
 }
 
-export function PieceMotionLayer() {
+type PieceMotionLayerProps = {
+  isBirdsEye: boolean
+  isFlatBirdsEye: boolean
+  isPerHexLand: boolean
+  viewingLevel: number
+  genericColors: GenericTerrainColorSettings
+  visibilityByUID?: ReadonlyMap<string, BirdsEyeVisibility>
+  unsupportedUIDSet: ReadonlySet<string>
+  isShowStartZones: boolean
+  isShowGlyphs: boolean
+  onPointerUpPaintPiece: (
+    event: ThreeEvent<PointerEvent>,
+    hex: BoardHex,
+  ) => void
+}
+
+export function PieceMotionLayer(props: PieceMotionLayerProps) {
   const refs = useRef(new Map<string, Group>())
   const motions = useSyncExternalStore(
     subscribeToMotions,
@@ -140,11 +199,20 @@ export function PieceMotionLayer() {
           state.boardPieces,
           now,
         )
-        const nextUIDs = new Set(state.boardPieces.map(({ uid }) => uid))
+        const nextPiecesByUID = new Map(
+          state.boardPieces.map((piece) => [piece.uid, piece]),
+        )
+        const nextUIDs = new Set(nextMotions.map(({ uid }) => uid))
         let changed = false
         for (const uid of activeMotions.keys()) {
-          if (!nextUIDs.has(uid)) {
+          const active = activeMotions.get(uid)
+          const current = nextPiecesByUID.get(uid)
+          if (
+            !current ||
+            (active && !nextUIDs.has(uid) && !samePose(active.to, current))
+          ) {
             activeMotions.delete(uid)
+            refs.current.delete(uid)
             changed = true
           }
         }
@@ -153,6 +221,9 @@ export function PieceMotionLayer() {
           const from = previousMotion
             ? getPieceMotionPose(previousMotion, now)
             : motion.from
+          const rotationTarget = previousMotion
+            ? getRetargetedRotationTarget(previousMotion, motion)
+            : motion.rotationTarget
           const support = previousMotion
             ? {
                 underHexes: previousMotion.underHexes,
@@ -186,6 +257,12 @@ export function PieceMotionLayer() {
           activeMotions.set(motion.uid, {
             ...motion,
             from,
+            visualFrom: previousMotion?.visualFrom ?? motion.from,
+            sourceBoardHexes:
+              previousMotion?.sourceBoardHexes ?? previous.boardHexes,
+            rotationTarget,
+            rotationPivot:
+              previousMotion?.rotationPivot ?? motion.rotationPivot,
             ...support,
             fromAltitudeIncrement,
             toAltitudeIncrement,
@@ -198,16 +275,18 @@ export function PieceMotionLayer() {
   )
 
   return motions.length ? (
-    <PieceMotionFrame motions={motions} refs={refs} />
+    <PieceMotionFrame motions={motions} refs={refs} props={props} />
   ) : null
 }
 
 function PieceMotionFrame({
   motions,
   refs,
+  props,
 }: {
   motions: ActiveMotion[]
   refs: MutableRefObject<Map<string, Group>>
+  props: PieceMotionLayerProps
 }) {
   useFrame(({ invalidate }) => {
     if (!motionSnapshot.length) return
@@ -241,38 +320,202 @@ function PieceMotionFrame({
           matrixAutoUpdate={false}
           userData={{ pieceMotionUID: motion.uid }}
         >
-          <MotionPieceVisual motion={motion} />
+          {/* A newly encountered model must not suspend the canvas and remount
+              the camera controls while a placed piece is in flight. */}
+          <Suspense fallback={null}>
+            <MotionPieceVisual motion={motion} props={props} />
+          </Suspense>
         </group>
       ))}
     </>
   )
 }
 
-function MotionPieceVisual({ motion }: { motion: ActiveMotion }) {
-  const piece = piecesSoFar[motion.from.inventoryID]
+function MotionPieceVisual({
+  motion,
+  props,
+}: {
+  motion: ActiveMotion
+  props: PieceMotionLayerProps
+}) {
+  const piece = piecesSoFar[motion.visualFrom.inventoryID]
   if (!piece) return null
   const isLand =
     isSolidTerrainHex(piece.terrain) || isFluidTerrainHex(piece.terrain)
 
-  return isLand ? (
-    <LandPieceGhost
-      piece={piece}
-      supportHex={{
-        ...motion.from.pieceCoords,
-        altitude: motion.from.altitude,
-        terrain: HexTerrain.empty,
-      }}
-      underHexes={motion.underHexes}
-      isShipDeckUnder={motion.isShipDeckUnder}
-      rotation={motion.from.rotation}
-      isRaycastable={false}
-    />
+  const pieceVisibility = props.visibilityByUID?.get(motion.uid)
+  const visibility =
+    pieceVisibility && pieceVisibility !== 'hidden'
+      ? pieceVisibility
+      : 'current'
+  const visual = isLand ? (
+    props.isFlatBirdsEye ? (
+      <FlatMotionPiece motion={motion} props={props} visibility={visibility} />
+    ) : (
+      <LandMotionPiece motion={motion} props={props} />
+    )
+  ) : props.isFlatBirdsEye ? (
+    <FlatMotionPiece motion={motion} props={props} visibility={visibility} />
   ) : (
-    <OperationPiecePreviewItem
-      originalBp={motion.from}
-      previewBp={motion.from}
-      showArrow={false}
-      opacity={1}
-    />
+    <PresentationPiece motion={motion} props={props} />
+  )
+  return props.isBirdsEye && !props.isFlatBirdsEye ? (
+    <BirdsEyeAppearance visibility={visibility}>{visual}</BirdsEyeAppearance>
+  ) : (
+    visual
+  )
+}
+
+function LandMotionPiece({
+  motion,
+  props,
+}: {
+  motion: ActiveMotion
+  props: PieceMotionLayerProps
+}) {
+  // Keep the normal land renderer path during motion: instanced caps and
+  // subterrain/per-hex land retain their selection styling and shadow setup.
+  const piece = motion.visualFrom
+  const boardHexesArr = Object.values(motion.sourceBoardHexes)
+    .filter((hex) => hex.boardPieceUID === piece.uid)
+    .sort((a, b) => a.altitude - b.altitude)
+  const pieces = [piece]
+  const level = props.isBirdsEye ? Number.POSITIVE_INFINITY : props.viewingLevel
+  const sourcePieceHexes = Object.fromEntries(
+    boardHexesArr.map((hex) => [hex.id, hex]),
+  )
+  const landHexIDs = props.isPerHexLand
+    ? new Set(getLandHexInstanceIDs(motion.sourceBoardHexes, pieces, level))
+    : new Set<string>()
+  const caps = getInstanceBoardHexes(
+    sourcePieceHexes,
+    boardHexesArr,
+    false,
+    level,
+    landHexIDs,
+  )
+  const noop = useMemo(
+    () => (_event: ThreeEvent<PointerEvent>, _hex: BoardHex) => undefined,
+    [],
+  )
+  return (
+    <>
+      <SolidCaps
+        boardHexArr={caps.solidHexCaps}
+        onPointerUp={noop}
+        showAll={props.isBirdsEye}
+      />
+      <FluidCaps
+        boardHexArr={caps.fluidHexCaps}
+        onPointerUp={noop}
+        showAll={props.isBirdsEye}
+      />
+      {props.isPerHexLand ? (
+        <LandHexInstanced
+          boardHexes={motion.sourceBoardHexes}
+          boardPieces={pieces}
+          viewingLevel={level}
+          genericColors={props.genericColors}
+          onPointerUpPaintPiece={noop}
+        />
+      ) : (
+        <LandSubterrainInstanced
+          data={getLandSubterrainInstanceData(
+            pieces,
+            motion.sourceBoardHexes,
+            level,
+          )}
+        />
+      )}
+      {boardHexesArr.map((hex) => (
+        <MapHex3D
+          key={hex.id}
+          boardHex={hex}
+          forceVisible={props.isBirdsEye}
+          onPointerUpPaintPiece={noop}
+        />
+      ))}
+    </>
+  )
+}
+
+function FlatMotionPiece({
+  motion,
+  props,
+  visibility,
+}: {
+  motion: ActiveMotion
+  props: PieceMotionLayerProps
+  visibility: Exclude<BirdsEyeVisibility, 'hidden'>
+}) {
+  // Rebuild only this moving piece through the production flat chunk renderer.
+  // That retains its per-piece style colors, borders, decorations, and labels;
+  // it is intentionally not rendered through the translucent drag ghost.
+  return (
+    <Suspense fallback={null}>
+      <FlatBirdsEyeGeometry
+        boardHexes={motion.sourceBoardHexes}
+        pieces={[motion.visualFrom]}
+        visibility={visibility}
+        hiddenPieceUIDs={new Set()}
+        unsupportedUIDSet={props.unsupportedUIDSet}
+        dragUIDSet={new Set()}
+        isShowStartZones={props.isShowStartZones}
+        isShowGlyphs={props.isShowGlyphs}
+        onPointerUpPaintPiece={props.onPointerUpPaintPiece}
+      />
+      <MapBoardPiece3D
+        bp={motion.visualFrom}
+        forceVisible
+        hitTestOnly
+        presentationOnly
+        onPointerUpPaintPiece={props.onPointerUpPaintPiece}
+      />
+    </Suspense>
+  )
+}
+
+function PresentationPiece({
+  motion,
+  props,
+}: {
+  motion: ActiveMotion
+  props: PieceMotionLayerProps
+}) {
+  // Castle bases, walls, and arches are owned MapHex3D visuals. Keep those
+  // cells alongside the placed model so rigid motion carries their full
+  // renderer output around the same pivot.
+  const piece = motion.visualFrom
+  const ref = useRef<Group>(null)
+  const noop: (event: ThreeEvent<PointerEvent>, hex: BoardHex) => void =
+    useMemo(() => () => undefined, [])
+  useFrame(() => {
+    ref.current?.traverse((child) => {
+      const mesh = child as Mesh
+      if (mesh.isMesh && mesh.raycast !== ignoreRaycast) {
+        mesh.raycast = ignoreRaycast
+      }
+    })
+  })
+  return (
+    <group ref={ref}>
+      <MapBoardPiece3D
+        bp={piece}
+        forceVisible={props.isBirdsEye}
+        presentationOnly
+        isUnsupported={props.unsupportedUIDSet.has(piece.uid)}
+        onPointerUpPaintPiece={noop}
+      />
+      {Object.values(motion.sourceBoardHexes)
+        .filter((hex) => hex.boardPieceUID === piece.uid)
+        .map((hex) => (
+          <MapHex3D
+            key={hex.id}
+            boardHex={hex}
+            forceVisible={props.isBirdsEye}
+            onPointerUpPaintPiece={noop}
+          />
+        ))}
+    </group>
   )
 }

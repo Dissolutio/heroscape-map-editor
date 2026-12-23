@@ -16,6 +16,7 @@ import { PreviewArrow } from '../OperationPiecePreviews'
 import { PieceGhost3D } from '../PieceGhost3D'
 import { PlacementFootprint } from '../PlacementFootprint'
 import { PlacementPreviewReason } from '../PlacementPreviewReason'
+import { PieceRotationPresentation } from '../PieceRotationPresentation'
 
 /**
  * What a drag shows: each member's footprint where it would land, coloured
@@ -73,6 +74,11 @@ export function DragPreview3D() {
       !isPortAddonPieceID(piece.id)
     )
   })
+  const rotationPivotMember =
+    members.find((member) => member.uid === dragPreview.uid) ??
+    members.find((member) => member.previewBp)
+  const rotationPivotPiece = rotationPivotMember?.previewBp
+  const hasRotatingGhosts = members.some((member) => member.previewBp)
 
   return (
     <>
@@ -89,9 +95,6 @@ export function DragPreview3D() {
         />
       )}
       {members.map((member) => {
-        const originalBp = boardPieces.find((bp) => bp.uid === member.uid)
-        const showGhost =
-          member.status !== 'blocked' && !!originalBp && !!member.previewBp
         return (
           <group key={member.uid} userData={{ voidMatDragPreview: true }}>
             <PlacementFootprint
@@ -105,20 +108,38 @@ export function DragPreview3D() {
               hoveredHex={member.pointerHex}
               edgeRotation={member.edgeIndex}
             />
-            {showGhost && member.previewBp && (
-              <PointerFollower pointerHex={pointerHex}>
+          </group>
+        )
+      })}
+      {hasRotatingGhosts && pointerHex && rotationPivotPiece && (
+        <PointerFollower pointerHex={pointerHex}>
+          <PieceRotationPresentation
+            targetRotation={rotationPivotPiece.rotation}
+            pivot={rotationPivotPiece.pieceCoords}
+          >
+            {members.map((member) => {
+              const originalBp = boardPieces.find((bp) => bp.uid === member.uid)
+              if (
+                member.status === 'blocked' ||
+                !originalBp ||
+                !member.previewBp
+              ) {
+                return null
+              }
+              return (
                 <PieceGhost3D
+                  key={member.uid}
                   bp={member.previewBp}
                   kind="drag"
                   unsupported={member.unsupported && member.status === 'ok'}
                   underHexes={member.previewUnderHexes}
                   isShipDeckUnder={member.previewIsShipDeckUnder}
                 />
-              </PointerFollower>
-            )}
-          </group>
-        )
-      })}
+              )
+            })}
+          </PieceRotationPresentation>
+        </PointerFollower>
+      )}
     </>
   )
 }
