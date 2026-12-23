@@ -4,6 +4,7 @@ import {
   getMapPhysicalSize,
   type MapPhysicalSizeInput,
 } from '../utils/mapPhysicalSize'
+import { makeHexagonScenario } from '../utils/map-gen'
 
 const makeMap = (
   shape: MapPhysicalSizeInput['shape'],
@@ -56,7 +57,7 @@ describe('getMapPhysicalSize', () => {
     )
   })
 
-  it('measures a radius-12 hexagon by its true outer extents', () => {
+  it('measures a 13-side hexagon by its true outer extents', () => {
     const size = getMapPhysicalSize(makeMap('hexagon', 13, 13))
     const sideLength = 1.75 / Math.sqrt(3)
     const expectedWidth = 25 * 1.75
@@ -69,9 +70,25 @@ describe('getMapPhysicalSize', () => {
       Math.hypot(expectedWidth, expectedLength),
     )
     expect(size.diagonalCm).toBeCloseTo(size.diagonalIn * 2.54)
-    expect(size.label).toBe('Hexagon, radius 12')
+    expect(size.label).toBe('Hexagon, 13 hexes per side')
     expect(formatMapPhysicalSize(size)).toBe(
-      'Hexagon, radius 12 · 38½ × 43¾ in (98 × 111 cm)',
+      'Hexagon, 13 hexes per side · 38½ × 43¾ in (98 × 111 cm)',
     )
+  })
+
+  it('uses the singular side label for a one-hex hexagon', () => {
+    const size = getMapPhysicalSize(makeMap('hexagon', 1, 1))
+
+    expect(size.label).toBe('Hexagon, 1 hex per side')
+  })
+
+  it('labels a size-10 hexagon by the number of hexes in its first row', () => {
+    const size = getMapPhysicalSize(makeMap('hexagon', 10, 10))
+    const { boardHexes } = makeHexagonScenario({ size: 10 })
+    const hexes = Object.values(boardHexes)
+    const firstRow = Math.min(...hexes.map((hex) => hex.r))
+
+    expect(size.label).toBe('Hexagon, 10 hexes per side')
+    expect(hexes.filter((hex) => hex.r === firstRow)).toHaveLength(10)
   })
 })

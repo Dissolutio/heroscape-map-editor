@@ -84,10 +84,13 @@ pickable at desktop and phone sizes, the look survives reload, and Free remains
 on the Models renderer.
 `birds-eye-visibility.spec.ts` checks stacked-level fading, onion-skin
 visibility, picking and placement through ghosts at both land renderers.
-`infinite-map-building.spec.ts` loads an infinite-shaped share map and checks
-far-away placement, selected-piece drag, one-finger pan from empty table, and
-undo at desktop and phone sizes. `infinite-grid-visual.spec.ts` also verifies
-that infinite maps show the fading grid with the preview setting off.
+
+`infinite-map-building.spec.ts` creates an infinite map from the New Map dialog,
+checks its default shape, and builds beyond the origin. It also checks
+far-away placement, selected-piece drag, one-finger pan from empty table,
+touch edge-panning and dropping at the updated footprint in Free and Bird's
+eye, and undo at desktop and phone sizes. `infinite-grid-visual.spec.ts` also
+verifies that infinite maps show the fading grid with the preview setting off.
 
 `flat-preview.spec.ts` opens the unlinked `/flat-preview` route, waits for the
 R3F scene to report rendered meshes, advances its rotation control, and checks
@@ -339,6 +342,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Castle-wall hover follows a neighbor and clears after a quick pointer exit                                                                                                                                                           | `e2e/empty-hex-selection.spec.ts`                                                   |
 | Dragging and wheel-rotating a castle wall moves its base in one undoable group                                                                                                                                                       | `e2e/drag-move.spec.ts`                                                             |
 | While a far hex of a tile is dragged, its ghost stays with its footprint and the start hex and held hex stay put through wheel rotation                                                                                              | `e2e/drag-ghost-follow.spec.ts`                                                     |
+| Touch drags pan while held at the screen edge in Free and Bird's-eye modes, stop when the finger returns inward, and drop on the updated footprint                                                                                   | `e2e/infinite-map-building.spec.ts`                                                 |
 | Flat tiles Birds-eye batches, visibility, selection, and persisted setting at desktop/phone viewports                                                                                                                                | `e2e/birds-eye-flat-look.spec.ts`                                                   |
 | Flat-tile preview route renders meshes, filters by name and terrain, steps rotations, and has no console/page errors                                                                                                                 | `e2e/flat-preview.spec.ts`                                                          |
 | Snow, ice, road, wall-walk, toxic, toxic-water, and wood flat decorations match their SVG artwork within the raster tolerance                                                                                                        | `e2e/flat-terrain-parity.spec.ts`                                                   |
@@ -348,8 +352,8 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Pen hotkeys, focus after choosing a pen mode, hotkey search/recording, and rebind/export/reset/import                                                                                                                                | `e2e/hotkeys.spec.ts`                                                               |
 | Load-time map fitting                                                                                                                                                                                                                | `e2e/load-fits-map.spec.ts`                                                         |
 | Opt-in infinite-grid preview and camera/target stability                                                                                                                                                                             | `e2e/infinite-grid-visual.spec.ts`                                                  |
-| Converting between hexagon and rectangle tables without moving pieces                                                                                                                                                                | `e2e/convert-map-shape.spec.ts`                                                     |
-| Live physical-size labels and diagram updates in Edit and New Map controls                                                                                                                                                           | `e2e/map-size-display.spec.ts`                                                      |
+| Converting between bounded and infinite maps without moving content or camera, plus build-and-undo beyond the old edge                                                                                                               | `e2e/convert-map-shape.spec.ts`                                                     |
+| Infinite-by-default New Map dialog, bounded physical-size labels and diagrams, live updates, and readable Hexagon slider marks at phone width                                                                                        | `e2e/map-size-display.spec.ts`                                                      |
 | Group rotation around a clicked footprint hex                                                                                                                                                                                        | `e2e/group-rotate-pivot.spec.ts`                                                    |
 | Single-piece rotation around a clicked footprint hex                                                                                                                                                                                 | `e2e/single-rotate-pivot.spec.ts`                                                   |
 | Deleting unrelated water beside a permissively overlapped Ship Wall and reloading its share link                                                                                                                                     | `e2e/conflicted-delete.spec.ts`                                                     |

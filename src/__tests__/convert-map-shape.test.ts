@@ -7,6 +7,7 @@ import {
   trimMap,
 } from '../data/convertMapShape'
 import {
+  getHexagonTableFit,
   doesPieceFitOnMap,
   fitMapToPieces,
   getMapTableFootprintCoords,
@@ -890,6 +891,131 @@ describe('convertMapShape', () => {
         margin: 0,
       }),
     ).toEqual({ ok: false, error: 'too-large' })
+  })
+
+  it.each([
+    ['rectangle', rectangleFixture],
+    ['hexagon', hexagonFixture],
+  ] as const)(
+    'converts a bounded %s map to infinite without moving content',
+    (_shape, sourceMap) => {
+      const pieces = [piece(Pieces.grass1, -2, -1), piece(Pieces.rock1, 3, 2)]
+      const markers = [
+        {
+          uid: 'negative-row-marker',
+          anchor: { q: 0, r: -2, s: 2, altitude: 1 },
+          size: 2 as const,
+          rotation: 1 as const,
+          style: 'black' as const,
+          content: { kind: 'number' as const, value: 4 },
+        },
+      ]
+      const boundedMap = { ...sourceMap, objectiveMarkers: markers }
+
+      const converted = convertMapShape(boundedMap, pieces, 'infinite')
+
+      expect(converted).toEqual({
+        ok: true,
+        hexMap: { ...boundedMap, shape: 'infinite' },
+        boardPieces: pieces,
+      })
+    },
+  )
+
+  it('fits infinite content into bounded shapes without moving it', () => {
+    const pieces = [piece(Pieces.grass1, -2, -1), piece(Pieces.rock1, 3, 2)]
+    const markers = [
+      {
+        uid: 'negative-row-marker',
+        anchor: { q: 0, r: -2, s: 2, altitude: 1 },
+        size: 2 as const,
+        rotation: 1 as const,
+        style: 'black' as const,
+        content: { kind: 'number' as const, value: 4 },
+      },
+    ]
+    const infiniteMap: HexMap = {
+      ...rectangleFixture,
+      shape: 'infinite',
+      width: 0,
+      length: 0,
+      objectiveMarkers: markers,
+    }
+    const coords = getMapTableFootprintCoords(infiniteMap, pieces)
+
+    for (const targetShape of ['rectangle', 'hexagon'] as const) {
+      const converted = convertMapShape(infiniteMap, pieces, targetShape)
+
+      expect(converted.ok).toBe(true)
+      if (!converted.ok) throw new Error(converted.error)
+      expect(converted.boardPieces).toEqual(pieces)
+      expect(converted.hexMap.objectiveMarkers).toEqual(markers)
+      expect(tableContainsCoords(converted.hexMap, coords)).toBe(true)
+      if (targetShape === 'rectangle') {
+        const minRow = Math.min(...coords.map(({ r }) => r))
+        const maxRow = Math.max(...coords.map(({ r }) => r))
+        const minColumn = Math.min(
+          ...coords.map(({ q, r }) => q + Math.floor(r / 2)),
+        )
+        const maxColumn = Math.max(
+          ...coords.map(({ q, r }) => q + Math.floor(r / 2)),
+        )
+        expect(converted.hexMap).toMatchObject({
+          originR: minRow,
+          originQ: minColumn,
+          length: maxRow - minRow + 1,
+          width: maxColumn - minColumn + 1,
+        })
+      } else {
+        const radius = converted.hexMap.length - 1
+        expect(radius).toBeLessThan(MAX_HEXAGON_MAP_DIMENSION)
+        if (radius > 0) {
+          expect(getHexagonTableFit(coords, 0, 0, radius - 1)).toBeNull()
+        }
+      }
+    }
+  })
+
+  it('converts an empty infinite map to the smallest bounded sizes', () => {
+    const infiniteMap: HexMap = {
+      ...rectangleFixture,
+      shape: 'infinite',
+      width: 0,
+      length: 0,
+    }
+
+    expect(convertMapShape(infiniteMap, [], 'rectangle')).toMatchObject({
+      ok: true,
+      hexMap: { shape: 'rectangle', width: 1, length: 1 },
+      boardPieces: [],
+    })
+    expect(convertMapShape(infiniteMap, [], 'hexagon')).toMatchObject({
+      ok: true,
+      hexMap: { shape: 'hexagon', width: 1, length: 1 },
+      boardPieces: [],
+    })
+  })
+
+  it('refuses infinite content beyond the bounded shape limits', () => {
+    const infiniteMap: HexMap = {
+      ...rectangleFixture,
+      shape: 'infinite',
+      width: 0,
+      length: 0,
+    }
+    const spreadPieces = [
+      piece(Pieces.grass1, -60, 0),
+      piece(Pieces.grass1, 60, 0),
+    ]
+
+    expect(convertMapShape(infiniteMap, spreadPieces, 'rectangle')).toEqual({
+      ok: false,
+      error: 'too-large',
+    })
+    expect(convertMapShape(infiniteMap, spreadPieces, 'hexagon')).toEqual({
+      ok: false,
+      error: 'too-large',
+    })
   })
 
   it('rejects invalid margins', () => {

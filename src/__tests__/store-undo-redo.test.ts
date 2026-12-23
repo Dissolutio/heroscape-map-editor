@@ -1,7 +1,7 @@
 import { enqueueSnackbar } from 'notistack'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildupJsonFileMap } from '../data/buildupMap'
-import { trimAndNormalizeMap } from '../data/convertMapShape'
+import { convertMapShape, trimAndNormalizeMap } from '../data/convertMapShape'
 import {
   getUrlMapString,
   parseMapDataArrayFromCrushed,
@@ -1133,6 +1133,122 @@ describe('real store undo and redo', () => {
     expect(store.getState().hexMap.length).toBe(10)
     expect(store.getState().hexMap.width).toBe(12)
     expect(snapshot()).toEqual(before)
+  })
+
+  it('converts bounded maps to infinite in one undo step without moving content', () => {
+    const piece: BoardPiece = {
+      uid: 'conversion-piece',
+      inventoryID: 'g1',
+      altitude: 0,
+      rotation: 0,
+      pieceCoords: { q: 2, r: 2, s: -4 },
+    }
+    const marker = {
+      uid: 'conversion-marker',
+      anchor: { q: 3, r: 2, s: -5, altitude: 1 },
+      size: 2 as const,
+      rotation: 0 as const,
+      style: 'black' as const,
+      content: { kind: 'number' as const, value: 7 },
+    }
+    loadWithoutHistory(
+      buildupJsonFileMap([piece], {
+        ...hexMap,
+        objectiveMarkers: [marker],
+      }),
+    )
+    const before = structuredClone({
+      hexMap: store.getState().hexMap,
+      boardPieces: store.getState().boardPieces,
+    })
+    const result = convertMapShape(
+      store.getState().hexMap,
+      store.getState().boardPieces,
+      'infinite',
+    )
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error(result.error)
+
+    store
+      .getState()
+      .loadMap(
+        buildupJsonFileMap(
+          result.boardPieces,
+          result.hexMap,
+          undefined,
+          store.getState().savedSelections,
+          { preserveOrigin: true },
+        ),
+      )
+
+    expect(historyLength()).toBe(1)
+    expect(store.getState().hexMap.shape).toBe('infinite')
+    expect(store.getState().boardPieces).toEqual(before.boardPieces)
+    expect(store.getState().hexMap.objectiveMarkers).toEqual(
+      before.hexMap.objectiveMarkers,
+    )
+    store.temporal.getState().undo()
+    expect(store.getState().hexMap).toEqual(before.hexMap)
+    expect(store.getState().boardPieces).toEqual(before.boardPieces)
+  })
+
+  it('converts infinite maps to a fitted shape in one undo step', () => {
+    const piece: BoardPiece = {
+      uid: 'infinite-conversion-piece',
+      inventoryID: 'g1',
+      altitude: 0,
+      rotation: 0,
+      pieceCoords: { q: -2, r: -1, s: 3 },
+    }
+    const marker = {
+      uid: 'infinite-conversion-marker',
+      anchor: { q: 3, r: 2, s: -5, altitude: 1 },
+      size: 2 as const,
+      rotation: 0 as const,
+      style: 'black' as const,
+      content: { kind: 'number' as const, value: 7 },
+    }
+    const infiniteMap = {
+      ...hexMap,
+      shape: 'infinite',
+      width: 0,
+      length: 0,
+      objectiveMarkers: [marker],
+    }
+    loadWithoutHistory(buildupJsonFileMap([piece], infiniteMap))
+    const before = structuredClone({
+      hexMap: store.getState().hexMap,
+      boardPieces: store.getState().boardPieces,
+    })
+    const result = convertMapShape(
+      store.getState().hexMap,
+      store.getState().boardPieces,
+      'rectangle',
+    )
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error(result.error)
+
+    store
+      .getState()
+      .loadMap(
+        buildupJsonFileMap(
+          result.boardPieces,
+          result.hexMap,
+          undefined,
+          store.getState().savedSelections,
+          { preserveOrigin: true },
+        ),
+      )
+
+    expect(historyLength()).toBe(1)
+    expect(store.getState().hexMap.shape).toBe('rectangle')
+    expect(store.getState().boardPieces).toEqual(before.boardPieces)
+    expect(store.getState().hexMap.objectiveMarkers).toEqual(
+      before.hexMap.objectiveMarkers,
+    )
+    store.temporal.getState().undo()
+    expect(store.getState().hexMap).toEqual(before.hexMap)
+    expect(store.getState().boardPieces).toEqual(before.boardPieces)
   })
 
   it('view, pen, drag, and hover changes never add history or autosave the map', () => {

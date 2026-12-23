@@ -11,10 +11,12 @@ import {
 import {
   getHexagonTableFit,
   getMapTableFootprintCoords,
+  getRectangleTableFit,
   mapTableHexes,
 } from './fitMapToPieces'
 
-export type MapShape = 'hexagon' | 'rectangle'
+export type MapShape = 'hexagon' | 'rectangle' | 'infinite'
+type BoundedMapShape = Exclude<MapShape, 'infinite'>
 
 export type ConvertMapShapeResult =
   | { ok: true; hexMap: HexMap; boardPieces: BoardPiece[] }
@@ -26,9 +28,81 @@ export function convertMapShape(
   targetShape: MapShape,
   options: { margin?: number } = {},
 ): ConvertMapShapeResult {
-  const margin = options.margin ?? 1
+  const margin = options.margin ?? (hexMap.shape === 'infinite' ? 0 : 1)
   if (!Number.isInteger(margin) || margin < 0) {
     return { ok: false, error: 'invalid-margin' }
+  }
+
+  if (targetShape === 'infinite') {
+    return {
+      ok: true,
+      hexMap: { ...hexMap, shape: 'infinite' },
+      boardPieces: boardPieces.map((piece) => ({ ...piece })),
+    }
+  }
+
+  if (hexMap.shape === 'infinite') {
+    const footprintCoords = getMapTableFootprintCoords(hexMap, boardPieces)
+    if (!footprintCoords.length) {
+      return {
+        ok: true,
+        hexMap: {
+          ...hexMap,
+          shape: targetShape,
+          length: 1,
+          width: 1,
+          originQ: 0,
+          originR: 0,
+          version: 1,
+        },
+        boardPieces: boardPieces.map((piece) => ({ ...piece })),
+      }
+    }
+
+    if (targetShape === 'rectangle') {
+      const fit = getRectangleTableFit(footprintCoords, { margin })
+      if (
+        !fit ||
+        fit.length > MAX_RECTANGLE_MAP_DIMENSION ||
+        fit.width > MAX_RECTANGLE_MAP_DIMENSION
+      ) {
+        return { ok: false, error: 'too-large' }
+      }
+      return {
+        ok: true,
+        hexMap: {
+          ...hexMap,
+          shape: targetShape,
+          length: fit.length,
+          width: fit.width,
+          originQ: fit.originQ,
+          originR: fit.originR,
+          version: 1,
+        },
+        boardPieces: boardPieces.map((piece) => ({ ...piece })),
+      }
+    }
+
+    const fit = getHexagonTableFit(
+      footprintCoords,
+      0,
+      margin,
+      MAX_HEXAGON_MAP_DIMENSION - 1,
+    )
+    if (!fit) return { ok: false, error: 'too-large' }
+    return {
+      ok: true,
+      hexMap: {
+        ...hexMap,
+        shape: targetShape,
+        length: fit.radius + 1,
+        width: fit.radius + 1,
+        originQ: fit.originQ,
+        originR: fit.originR,
+        version: 1,
+      },
+      boardPieces: boardPieces.map((piece) => ({ ...piece })),
+    }
   }
 
   const footprintCoords = getMapTableFootprintCoords(hexMap, boardPieces)
@@ -198,7 +272,7 @@ function withoutOrigin(hexMap: HexMap): HexMap {
 function normalizeMapContent(
   hexMap: HexMap,
   boardPieces: readonly BoardPiece[],
-  targetShape: MapShape,
+  targetShape: BoundedMapShape,
   margin: number,
 ): { hexMap: HexMap; boardPieces: BoardPiece[] } | null {
   const originalMarkers = hexMap.objectiveMarkers ?? []
