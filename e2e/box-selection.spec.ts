@@ -230,22 +230,33 @@ async function rayOracle(
       const rows = Math.ceil(
         (rectangle.bottom - rectangle.top) * window.devicePixelRatio,
       )
+      const sample = (column: number, row: number) => {
+        const point = {
+          x:
+            rectangle.left +
+            (column * (rectangle.right - rectangle.left)) / columns,
+          y: rectangle.top + (row * (rectangle.bottom - rectangle.top)) / rows,
+        }
+        for (const uid of window.__TEST__?.raycastPieceUIDsAt(
+          point,
+          includeOccluded,
+        ) ?? []) {
+          if (eligible.has(uid)) hits.add(uid)
+        }
+      }
       for (let y = 0; y < rows; y += 1) {
-        for (let x = 0; x < columns; x += 1) {
-          const point = {
-            x:
-              rectangle.left +
-              ((x + 0.5) * (rectangle.right - rectangle.left)) / columns,
-            y:
-              rectangle.top +
-              ((y + 0.5) * (rectangle.bottom - rectangle.top)) / rows,
-          }
-          for (const uid of window.__TEST__?.raycastPieceUIDsAt(
-            point,
-            includeOccluded,
-          ) ?? []) {
-            if (eligible.has(uid)) hits.add(uid)
-          }
+        for (let x = 0; x < columns; x += 1) sample(x + 0.5, y + 0.5)
+      }
+      // X-ray compares exact shapes, not pixels, so a piece that only touches
+      // the box's edge counts too.
+      if (includeOccluded) {
+        for (let x = 0; x <= columns; x += 0.5) {
+          sample(x, 0)
+          sample(x, rows)
+        }
+        for (let y = 0; y <= rows; y += 0.5) {
+          sample(0, y)
+          sample(columns, y)
         }
       }
       return [...hits].sort()
