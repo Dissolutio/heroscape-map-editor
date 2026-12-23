@@ -186,9 +186,10 @@ function TestBridgeInner() {
         if (point || !(object instanceof Mesh) || !matches(object)) return
         const bounds = new Box3().setFromObject(object)
         const modelSize = bounds.getSize(new Vector3())
-        for (const xRatio of [0.25, 0.5, 0.75]) {
+        // The middle first: a model's edges can be in its own shade.
+        for (const xRatio of [0.5, 0.25, 0.75]) {
           for (const yRatio of [0.35, 0.55, 0.75]) {
-            for (const zRatio of [0.25, 0.5, 0.75]) {
+            for (const zRatio of [0.5, 0.25, 0.75]) {
               const candidate = new Vector3(
                 bounds.min.x + modelSize.x * xRatio,
                 bounds.min.y + modelSize.y * yRatio,
