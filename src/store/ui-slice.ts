@@ -2,6 +2,7 @@ import { isVCPieceID } from '../data/vcContent'
 import { produce } from 'immer'
 import { enqueueSnackbar } from 'notistack'
 import type { StateCreator } from 'zustand'
+import { getStartingViewingLevel } from '../data/birdsEyeLevelCommands'
 import type { DragPreview } from '../data/dragMove'
 import {
   getNewPieceSizeForPenMode,
@@ -1021,10 +1022,15 @@ const createUISlice: StateCreator<
         key: 'settings-storage-error',
       })
     }
-    set({
+    set((state) => ({
       cameraMode,
-      ...(cameraMode === 'birdsEye' ? { rotationPivot: null } : {}),
-    })
+      ...(cameraMode === 'birdsEye'
+        ? {
+            rotationPivot: null,
+            viewingLevel: getStartingViewingLevel(state),
+          }
+        : {}),
+    }))
   },
   setBirdsEyeLook: (birdsEyeLook) => set({ birdsEyeLook }),
   toggleIsCameraDisabled: (b: boolean) =>
