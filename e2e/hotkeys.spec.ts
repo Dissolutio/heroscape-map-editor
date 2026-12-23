@@ -1,12 +1,11 @@
 import { openSettingsTab } from './settings'
-import { openBuildPicker } from './build-tools'
+import { buildDock, openBuildPicker, pickPieceByName } from './build-tools'
 import { readFile } from 'node:fs/promises'
 import {
   clickPiece,
   expect,
   findPieceUid,
   FIXTURE_URL,
-  pickFromMenu,
   test,
   waitForAppReady,
   waitForPopupsClosed,
@@ -26,16 +25,17 @@ test('default obstacle hotkeys select Evergreen Tree, Ship, and Laur Wall', asyn
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
 
-  await (await openBuildPicker(page))
-    .getByRole('combobox', { name: 'Pen Mode' })
-    .click()
-  await expect(page.getByRole('option', { name: 'Tree 10 [F]' })).toBeVisible()
-  await expect(
-    page.getByRole('option', { name: 'Ship Wall [SHIFT+S]' }),
-  ).toBeVisible()
-  await expect(
-    page.getByRole('option', { name: 'Wall Straight [SHIFT+C]' }),
-  ).toBeVisible()
+  const dock = await openBuildPicker(page)
+  for (const [family, piece, hint] of [
+    ['Trees and plants', 'Tree 10', '[F]'],
+    ['Ship and gear', 'Ship Wall', '[SHIFT+S]'],
+    ['Fortress', 'Fortress Wall (Straight)', '[SHIFT+C]'],
+  ]) {
+    await dock.getByRole('button', { name: family, exact: true }).click()
+    await expect(
+      dock.getByRole('button', { name: piece, exact: true }),
+    ).toContainText(hint)
+  }
   await page.keyboard.press('Escape')
   // A closing menu can still take the next key as type-ahead.
   await waitForPopupsClosed(page)
@@ -89,20 +89,15 @@ test('hotkeys work right after choosing a pen mode with the mouse', async ({
 }) => {
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
-  const penMode = (await openBuildPicker(page)).getByRole('combobox', {
-    name: 'Pen Mode',
-  })
-
-  await penMode.click()
-  await pickFromMenu(page, /^Rock \[/)
+  const penMode = buildDock(page).getByRole('button', { name: 'Build picker' })
+  await pickPieceByName(page, 'Rock')
   await page.waitForFunction(() => window.__TEST__?.snapshot().penMode === 'r')
   await waitForAppReady(page)
 
-  // A focused, closed selector would open on an arrow key.
   const cameraBefore = await cameraPose(page)
   await page.keyboard.press('ArrowUp')
   await expect.poll(() => cameraPose(page)).not.toEqual(cameraBefore)
-  await expect(penMode).toHaveAttribute('aria-expanded', 'false')
+  await expect(penMode).toHaveAttribute('aria-expanded', 'true')
 
   await page.keyboard.press('s')
   await page.waitForFunction(() => window.__TEST__?.snapshot().penMode === 's')
@@ -145,26 +140,23 @@ test('hotkeys work right after converting terrain with the mouse', async ({
 test('the pen mode selector works from the keyboard', async ({ page }) => {
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
-  const penMode = (await openBuildPicker(page)).getByRole('combobox', {
-    name: 'Pen Mode',
-  })
-  const listbox = page.getByRole('listbox')
+  const dock = buildDock(page)
+  const penMode = dock.getByRole('button', { name: 'Build picker' })
+  const picker = dock.getByRole('region', { name: 'Piece picker' })
 
-  // Closing without a choice leaves focus on the selector.
-  await penMode.focus()
-  await page.keyboard.press('Enter')
-  await expect(listbox).toBeVisible()
+  await penMode.press('Enter')
+  await expect(picker).toBeVisible()
   await page.keyboard.press('Escape')
-  await waitForPopupsClosed(page)
+  await expect(picker).toBeHidden()
   await expect(penMode).toBeFocused()
 
-  // Choosing one releases it.
   await page.keyboard.press('Enter')
-  await expect(listbox).toBeVisible()
-  const sand = page.getByRole('option', { name: /^Sand \[/ })
+  await expect(picker).toBeVisible()
+  await picker.getByRole('button', { name: 'Land', exact: true }).press('Enter')
+  const sand = picker.getByRole('button', { name: 'Sand', exact: true })
   await sand.press('Enter')
-  await waitForPopupsClosed(page)
   await page.waitForFunction(() => window.__TEST__?.snapshot().penMode === 's')
+  await expect(sand).not.toBeFocused()
   await expect(penMode).not.toBeFocused()
 
   await page.keyboard.press('g')

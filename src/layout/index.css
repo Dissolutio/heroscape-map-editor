@@ -278,9 +278,6 @@ body > .stats-panel {
   overflow: auto;
   padding: 16px 12px;
 }
-.build-sheet-handle {
-  display: none;
-}
 .mobile-quick-actions {
   display: none;
 }
@@ -372,9 +369,6 @@ body > .stats-panel {
   display: block;
   padding: 2px 8px 6px;
 }
-.build-controls-container[data-piece-selected="true"] .build-sheet-handle {
-  display: none;
-}
 .build-piece-flight {
   position: fixed;
   z-index: 20;
@@ -453,32 +447,8 @@ body > .stats-panel {
     border-radius: 16px 16px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
   }
-  .build-sheet-handle {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    width: 100%;
-    min-height: 60px;
-    white-space: normal;
-    text-align: left;
-    touch-action: none;
-  }
-  .build-sheet-grip {
-    align-self: center;
-    width: 35px;
-    height: 4px;
-    border-radius: 4px;
-    background: var(--muted-foreground);
-  }
-  .build-controls-container[data-expanded="false"][data-piece-selected="false"]
-    .build-picker-contents {
-    display: none;
-  }
   .build-picker-contents button {
     min-height: 44px;
-  }
-  .build-picker-rotation {
-    display: none;
   }
   .selected-piece-readout {
     display: none;
@@ -723,5 +693,150 @@ body > .stats-panel {
     inset: auto auto 100% 0;
     width: min(400px, 100vw);
     max-height: 55dvh;
+  }
+}
+
+@media (width < 600px), (height <= 500px) {
+  .build-controls-container {
+    max-height: none;
+    border-radius: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .build-picker-contents {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 4px;
+    overflow: visible;
+  }
+  .build-picker-contents > * {
+    min-width: 0;
+  }
+  .build-size-control {
+    grid-column: 1 / -1;
+    overflow-x: auto;
+    padding: 0;
+    border: 0;
+    scrollbar-width: thin;
+  }
+  .build-size-label {
+    display: none;
+  }
+  .build-size-options {
+    flex-wrap: nowrap;
+  }
+  .build-size-options > span {
+    display: none;
+  }
+  .build-size-button {
+    flex: 0 0 auto;
+    padding: 0 3px;
+  }
+  .build-size-button:has(.build-variant-label) {
+    flex-direction: column;
+    width: 4rem;
+    gap: 0;
+    line-height: 1;
+    white-space: normal;
+  }
+  .build-piece-tools {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 2px;
+  }
+  .build-piece-tools > button {
+    min-height: 44px;
+  }
+  .build-current-piece {
+    padding-inline: 4px;
+  }
+  .build-current-piece svg {
+    width: 18px;
+    height: 18px;
+  }
+  .rotation-grid {
+    width: 56px;
+    height: 48px;
+  }
+  .build-controls-container[data-2d="false"] .viewing-level-control {
+    display: block;
+  }
+  .viewing-level-desktop {
+    display: none;
+  }
+  .viewing-level-input {
+    border-width: 0;
+    padding: 0;
+  }
+  .touch-viewing-level-stepper {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+  }
+  .touch-viewing-level-stepper button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .piece-picker-panel {
+    inset: auto 0 100% 0;
+    width: auto;
+    max-height: 55dvh;
+    touch-action: pan-y;
+  }
+  .build-controls-container[data-2d="false"] .mobile-quick-actions {
+    display: none;
+  }
+}
+@media (width >= 600px) and (height <= 500px) {
+  .build-picker-contents {
+    grid-template-columns: auto minmax(100px, 1fr) auto auto;
+  }
+  .build-size-control {
+    grid-column: auto;
+    max-width: 48vw;
+  }
+  .build-piece-tools {
+    grid-template-columns: 36px minmax(0, 1fr);
+    grid-column: 2;
+  }
+  .build-picker-contents button,
+  .build-map-history button {
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .rotation-grid {
+    height: 38px;
+  }
+  .build-size-button:has(.build-variant-label) {
+    flex-direction: row;
+    width: auto;
+  }
+  .build-variant-label {
+    max-width: 45px;
+  }
+}
+
+@media (width >= 600px) and (height > 500px) {
+  .build-piece-tools {
+    order: -1;
+  }
+}
+@media (width < 600px), (height <= 500px) {
+  .build-current-piece + button,
+  .build-piece-tools [aria-label^="Help:"] {
+    min-height: 44px;
+  }
+}
+
+.build-size-hint {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  line-height: 1;
+}
+@media (width >= 600px) and (height <= 500px) {
+  .piece-picker-panel {
+    right: auto;
+    width: min(520px, calc(100vw - 100px));
   }
 }

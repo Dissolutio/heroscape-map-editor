@@ -7,14 +7,18 @@ export function buildDock(page: Page) {
 
 export async function openBuildPicker(page: Page) {
   const dock = buildDock(page)
-  const selector = dock.getByRole('combobox', { name: 'Pen Mode' })
-  if (!(await selector.isVisible())) {
-    const handle = dock.getByRole('button', { name: 'Build picker' })
-    if ((await handle.getAttribute('aria-expanded')) !== 'true') {
-      await handle.click()
-    }
-  }
-  await selector.waitFor({ state: 'visible' })
+  const handle = dock.getByRole('button', { name: 'Build picker' })
+  if ((await handle.getAttribute('aria-expanded')) !== 'true')
+    await handle.click()
+  await dock.getByRole('region', { name: 'Piece picker' }).waitFor()
+  return dock
+}
+
+export async function pickPieceByName(page: Page, name: string) {
+  const dock = await openBuildPicker(page)
+  const picker = dock.getByRole('region', { name: 'Piece picker' })
+  await picker.getByRole('textbox', { name: 'Search pieces' }).fill(name)
+  await picker.getByRole('button', { name, exact: true }).click()
   return dock
 }
 

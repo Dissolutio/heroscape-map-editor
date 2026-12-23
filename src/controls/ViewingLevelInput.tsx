@@ -1,6 +1,6 @@
 import { IconButton } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { MdAdd, MdRemove } from 'react-icons/md'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import useBoundStore from '../store/store'
@@ -19,6 +19,7 @@ export default function ViewingLevelInput({
 }: {
   actions: ReturnType<typeof useApplyHotkeys>
 }) {
+  const [levelDraft, setLevelDraft] = useState<string | null>(null)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const toggleViewingLevel = useBoundStore((s) => s.toggleViewingLevel)
   const boardPieces = useBoundStore((s) => s.boardPieces)
@@ -83,6 +84,26 @@ export default function ViewingLevelInput({
     else actions.decrementViewingLevel()
   }
 
+  const applyLevel = (text: string) => {
+    const value = text.trim()
+    if (value.toLowerCase() === 'legend' && canViewLegend) {
+      toggleViewingLevel(legendLevel)
+      return
+    }
+    const entered = Number.parseFloat(value)
+    if (Number.isNaN(entered)) return
+    const direction = Math.sign(entered - viewingLevel)
+    const nearest = cycleableLevels.reduce((best, level) => {
+      const distance = Math.abs(level - entered)
+      const bestDistance = Math.abs(best - entered)
+      return distance < bestDistance ||
+        (distance === bestDistance &&
+          (direction > 0 ? level > best : direction < 0 && level < best))
+        ? level
+        : best
+    }, cycleableLevels[0] ?? 0)
+    toggleViewingLevel(nearest)
+  }
   return (
     <div className="viewing-level-control">
       <div
@@ -100,29 +121,29 @@ export default function ViewingLevelInput({
               id="viewing-level"
               aria-label="Viewing level"
               data-slot="input"
-              className="w-24 border-0 border-muted-foreground border-b bg-transparent py-1 text-foreground text-5xl outline-none focus:border-primary focus:border-b-2"
-              value={isLegendLevel ? 'Legend' : viewingLevel}
+              className={cn(
+                isLegendLevel && '!text-3xl',
+                'w-28 border-0 border-muted-foreground border-b bg-transparent py-1 text-foreground text-[56px] leading-none outline-none focus:border-primary focus:border-b-2',
+              )}
+              value={levelDraft ?? (isLegendLevel ? 'Legend' : viewingLevel)}
               onChange={(event) => {
-                const value = event.target.value.trim()
-                if (value.toLowerCase() === 'legend' && canViewLegend) {
-                  toggleViewingLevel(legendLevel)
-                  return
+                const value = event.currentTarget.value
+                setLevelDraft(value)
+                if (
+                  (cycleableLevels.includes(Number(value)) &&
+                    value.trim() !== '') ||
+                  (canViewLegend && value.trim().toLowerCase() === 'legend')
+                ) {
+                  applyLevel(value)
                 }
-                const entered = Number.parseFloat(value)
-                if (Number.isNaN(entered)) return
-                const direction = Math.sign(entered - viewingLevel)
-                const nearest = cycleableLevels.reduce((best, level) => {
-                  const distance = Math.abs(level - entered)
-                  const bestDistance = Math.abs(best - entered)
-                  return distance < bestDistance ||
-                    (distance === bestDistance &&
-                      (direction > 0
-                        ? level > best
-                        : direction < 0 && level < best))
-                    ? level
-                    : best
-                }, cycleableLevels[0] ?? 0)
-                toggleViewingLevel(nearest)
+              }}
+              onFocus={(event) => event.currentTarget.select()}
+              onBlur={() => {
+                if (levelDraft !== null) applyLevel(levelDraft)
+                setLevelDraft(null)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur()
               }}
               {...(canViewLegend
                 ? { inputMode: 'decimal' as const, type: 'text' }
@@ -137,6 +158,9 @@ export default function ViewingLevelInput({
               <p className="m-0">{`of ${maxLevel}${is2DOverlayLevelEnabled && is2DOpen ? ` (overlay ${overlayLevel})` : ''}`}</p>
             )}
           </div>
+          {viewingLevel < maxLevel && (
+            <span className="sr-only">Higher levels are hidden</span>
+          )}
           <div className="flex items-center gap-2">
             <IconButton
               aria-label="Level Down"
@@ -152,10 +176,7 @@ export default function ViewingLevelInput({
             >
               <MdAdd />
             </IconButton>
-            <div
-              className="flex max-h-24 flex-col-reverse gap-0.5 overflow-auto"
-              aria-label="Level stack"
-            >
+            <div className="flex max-h-24 flex-col-reverse gap-0.5 overflow-auto">
               {getLevelStack(cycleableLevels).map((level) => (
                 <button
                   key={level}
@@ -190,7 +211,7 @@ export default function ViewingLevelInput({
             <MdRemove />
           </IconButton>
           <span
-            className="text-[32px] leading-none"
+            className="text-[32px] leading-none tabular-nums"
             role="status"
             aria-label="Viewing level"
           >

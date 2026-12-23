@@ -1,4 +1,4 @@
-import { buildDock, openBuildPicker } from './build-tools'
+import { buildDock } from './build-tools'
 import { openDrawer } from './drawer'
 import { openSettingsTab } from './settings'
 import { FIXTURE_HEX_MAP } from './fixture-map'
@@ -11,7 +11,7 @@ import {
   expect,
   findPieceUid,
   mapUrl,
-  pickFromMenu,
+  pickPieceByName,
   test,
   waitForAppReady,
 } from './fixtures'
@@ -353,11 +353,7 @@ test('derives objective marker numbers unless the number is pinned', async ({
   await page.goto(mapUrl(FIXTURE_HEX_MAP, SUPPORTING_PIECE_IDS))
   await waitForAppReady(page)
 
-  const penMode = (await openBuildPicker(page)).getByRole('combobox', {
-    name: 'Pen Mode',
-  })
-  await penMode.click()
-  await pickFromMenu(page, 'Objective Marker')
+  await pickPieceByName(page, 'Objective Marker')
 
   const numberInput = page.getByRole('spinbutton', { name: 'Marker number' })
   const pinNumber = page.getByRole('checkbox', { name: 'Pin value' })
@@ -427,8 +423,7 @@ test('derives objective marker numbers unless the number is pinned', async ({
       page.evaluate(() => window.__TEST__?.snapshot().objectiveMarkerCount),
     )
     .toBe(1)
-  await penMode.click()
-  await pickFromMenu(page, 'Objective Marker')
+  await pickPieceByName(page, 'Objective Marker')
   await expect(numberInput).toHaveValue('2')
   await placeAt(3, 2)
   await expect
@@ -457,8 +452,7 @@ test('derives objective marker numbers unless the number is pinned', async ({
       ),
     )
     .toBeNull()
-  await penMode.click()
-  await pickFromMenu(page, 'Objective Marker')
+  await pickPieceByName(page, 'Objective Marker')
   await expect(numberInput).toHaveValue('3')
 
   await pinNumber.check()
@@ -496,8 +490,7 @@ test('derives objective marker numbers unless the number is pinned', async ({
       ),
     )
     .toBeNull()
-  await penMode.click()
-  await pickFromMenu(page, 'Objective Marker')
+  await pickPieceByName(page, 'Objective Marker')
   await expect(numberInput).toHaveValue('2')
 
   await page.getByRole('button', { name: 'Text', exact: true }).click()
@@ -519,11 +512,7 @@ test('keeps auto-numbering correct after loading a map and creating a new one', 
   await page.goto(mapUrl(FIXTURE_HEX_MAP, SUPPORTING_PIECE_IDS))
   await waitForAppReady(page)
 
-  const penMode = (await openBuildPicker(page)).getByRole('combobox', {
-    name: 'Pen Mode',
-  })
-  await penMode.click()
-  await pickFromMenu(page, 'Objective Marker')
+  await pickPieceByName(page, 'Objective Marker')
   const numberInput = page.getByRole('spinbutton', { name: 'Marker number' })
   await expect(numberInput).toHaveValue('1')
 
@@ -548,8 +537,7 @@ test('keeps auto-numbering correct after loading a map and creating a new one', 
 
   await page.locator('#jsonupload').setInputFiles(downloadPath)
   await waitForAppReady(page)
-  await penMode.click()
-  await pickFromMenu(page, 'Objective Marker')
+  await pickPieceByName(page, 'Objective Marker')
   await expect(numberInput).toHaveValue('2')
 
   await openDrawer(page)
@@ -563,8 +551,7 @@ test('keeps auto-numbering correct after loading a map and creating a new one', 
     )
     .toBe(0)
 
-  await penMode.click()
-  await pickFromMenu(page, 'Objective Marker')
+  await pickPieceByName(page, 'Objective Marker')
   await expect(numberInput).toHaveValue('1')
 })
 
@@ -574,11 +561,7 @@ test('places, edits, drags, deletes, and undoes an objective marker', async ({
   await page.goto(mapUrl(FIXTURE_HEX_MAP, SUPPORTING_PIECE_IDS))
   await waitForAppReady(page)
 
-  const penMode = (await openBuildPicker(page)).getByRole('combobox', {
-    name: 'Pen Mode',
-  })
-  await penMode.click()
-  await pickFromMenu(page, 'Objective Marker')
+  await pickPieceByName(page, 'Objective Marker')
   await page.getByRole('button', { name: '2-hex marker' }).click()
 
   const canvas = page.locator('canvas').first()

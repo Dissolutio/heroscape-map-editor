@@ -6,3 +6,14 @@ export function sectorClip(center: number, count: number) {
   })
   return `polygon(50% 50%, ${points.join(', ')})`
 }
+
+export function sectorCenters(
+  baseAngle: number,
+  count: number,
+  cameraAngle = 0,
+) {
+  return Array.from({ length: count }, (_, index) => {
+    const angle = baseAngle + (index * 360) / count + cameraAngle
+    return ((angle % 360) + 360) % 360
+  })
+}

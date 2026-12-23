@@ -2,23 +2,26 @@ import type { CameraControls } from '@react-three/drei'
 import type { RefObject } from 'react'
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkers'
 import { Button } from '@/components/ui/button'
+import { TouchHelp } from '@/components/ui/touch-help'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import useBoundStore from '../store/store'
 import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { MobileQuickActions } from './MobileQuickActions'
 import { SelectedPieceToolbox } from './SelectedPieceToolbox'
 import { PieceFootprintPreview } from './PieceFootprintPreview'
-import { penModeLabel } from '../data/buildPickerFamilies'
+import { penModeLabel, pickerGlyphs } from '../data/buildPickerFamilies'
 import { PICK_PEN_MODE, SELECT_PEN_MODE } from '../types'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
 import { MdMouse, MdColorize } from 'react-icons/md'
-import { PiecePicker, useRecentPieces } from './PiecePicker'
+import { PiecePicker } from './PiecePicker'
+import { useRecentPieces } from './useRecentPieces'
 import { PiecePickerIcon } from './PiecePickerIcon'
 import PieceSizeSelect from './PieceSizeSelect'
 import RotationSelect from './RotationSelect'
 import UndoRedoButtonGroup from './UndoRedoButtonGroup'
 import ViewingLevelInput from './ViewingLevelInput'
 import ObjectiveMarkerControls from './ObjectiveMarkerControls'
+import { usePickerSwipe } from './usePickerSwipe'
 import type { useApplyHotkeys } from './useApplyHotkeys'
 
 export function BuildDock({
@@ -32,13 +35,10 @@ export function BuildDock({
   const penMode = useBoundStore((s) => s.penMode)
   const is2DOpen = useBoundStore((s) => s.is2DOpen)
   const pieceSize = useBoundStore((s) => s.pieceSize)
-  const markerSize = useBoundStore((s) => s.objectiveMarkerDraft.size)
-  const viewingLevel = useBoundStore((s) => s.viewingLevel)
-  const activeSize =
-    penMode === OBJECTIVE_MARKER_PEN_MODE ? markerSize : pieceSize
+  const compact = useMediaQuery('(width < 600px), (height <= 500px)')
+  const isMarker = penMode === OBJECTIVE_MARKER_PEN_MODE
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const isShowingToolbox = isTouchFirst && selectedPieceIDs.length > 0
-  const [expanded, setExpanded] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const recent = useRecentPieces()
   const rememberedSizes = useRef(new Map<string, number>())
@@ -52,15 +52,16 @@ export function BuildDock({
         ? state.lastPenSize
         : rememberedSizes.current.get(mode)
     state.togglePenMode(mode, { preferredSize })
+    if (compact || mode === PICK_PEN_MODE) setPickerOpen(false)
     if (document.activeElement instanceof HTMLElement)
       document.activeElement.blur()
   }
-  const pieceName =
-    penMode === SELECT_PEN_MODE
-      ? 'Select'
-      : penMode === PICK_PEN_MODE
-        ? 'Pick from map'
-        : penModeLabel(penMode)
+  const lastPenMode = useBoundStore((s) => s.lastPenMode)
+  const displayMode =
+    penMode === SELECT_PEN_MODE || penMode === PICK_PEN_MODE
+      ? lastPenMode
+      : penMode
+  const pieceName = penModeLabel(displayMode)
   const [flight, setFlight] = useState<{
     x: number
     y: number
@@ -70,14 +71,22 @@ export function BuildDock({
     rotation: number
   } | null>(null)
   const dockRef = useRef<HTMLElement>(null)
-  const handleRef = useRef<HTMLButtonElement>(null)
-  const gesture = useRef<{
-    id: number
-    x: number
-    y: number
-  } | null>(null)
-  const cancelledPointer = useRef<number | null>(null)
-  const suppressClick = useRef(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const swipe = usePickerSwipe(() => setPickerOpen(false))
+
+  useEffect(() => {
+    if (!pickerOpen || isShowingToolbox || is2DOpen) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (document.querySelector('[role="listbox"], [role="dialog"]')) return
+      event.preventDefault()
+      event.stopPropagation()
+      setPickerOpen(false)
+      triggerRef.current?.focus({ preventScroll: true })
+    }
+    window.addEventListener('keydown', closeOnEscape, true)
+    return () => window.removeEventListener('keydown', closeOnEscape, true)
+  }, [pickerOpen, isShowingToolbox, is2DOpen])
 
   useEffect(() => {
     const handlePiecePlaced = (event: Event) => {
@@ -106,167 +115,114 @@ export function BuildDock({
       window.removeEventListener('hexoscape:piece-placed', handlePiecePlaced)
   }, [isTouchFirst])
 
-  useEffect(() => {
-    const pointerDown = (event: PointerEvent) => {
-      if (gesture.current && event.pointerId !== gesture.current.id) {
-        cancelledPointer.current = gesture.current.id
-        gesture.current = null
-        suppressClick.current = true
-      }
-    }
-    const clearCancelledPointer = (id: number) => {
-      if (cancelledPointer.current !== id) return false
-      cancelledPointer.current = null
-      window.setTimeout(() => {
-        suppressClick.current = false
-      }, 0)
-      return true
-    }
-    const pointerUp = (event: PointerEvent) => {
-      if (clearCancelledPointer(event.pointerId)) return
-      const start = gesture.current
-      if (!start || event.pointerId !== start.id) return
-      gesture.current = null
-      const dx = event.clientX - start.x
-      const dy = event.clientY - start.y
-      if (Math.abs(dy) < 40 || Math.abs(dy) <= Math.abs(dx)) return
-      suppressClick.current = true
-      setExpanded(dy < 0)
-      if (dy > 0) handleRef.current?.focus()
-      window.setTimeout(() => {
-        suppressClick.current = false
-      }, 0)
-    }
-    const pointerCancel = (event: PointerEvent) => {
-      if (gesture.current?.id === event.pointerId) gesture.current = null
-      clearCancelledPointer(event.pointerId)
-    }
-    window.addEventListener('pointerdown', pointerDown)
-    window.addEventListener('pointerup', pointerUp)
-    window.addEventListener('pointercancel', pointerCancel)
-    return () => {
-      window.removeEventListener('pointerdown', pointerDown)
-      window.removeEventListener('pointerup', pointerUp)
-      window.removeEventListener('pointercancel', pointerCancel)
-    }
-  }, [])
-
   return (
     <section
       aria-label="Build dock"
       tabIndex={-1}
       ref={dockRef}
       className="build-controls-container"
-      data-expanded={expanded}
       data-piece-selected={isShowingToolbox}
-      onKeyDown={(event) => {
-        if (
-          expanded &&
-          event.key === 'Escape' &&
-          !event.defaultPrevented &&
-          !(event.target as HTMLElement).closest('[aria-expanded="true"]')
-        ) {
-          event.stopPropagation()
-          setExpanded(false)
-          handleRef.current?.focus()
-        }
-      }}
+      data-2d={is2DOpen}
     >
       {!is2DOpen && (
         <div className="build-dock-history p-2">
           <UndoRedoButtonGroup />
         </div>
       )}
-      <MobileQuickActions actions={actions} />
-      <Button
-        ref={handleRef}
-        variant="plain"
-        className="build-sheet-handle"
-        aria-label="Build picker"
-        aria-expanded={expanded}
-        aria-controls="build-picker-contents"
-        onPointerDown={(event) => {
-          if (event.pointerType === 'touch' && event.isPrimary) {
-            gesture.current = {
-              id: event.pointerId,
-              x: event.clientX,
-              y: event.clientY,
-            }
-          }
-        }}
-        onClick={() => {
-          if (!suppressClick.current) setExpanded((value) => !value)
-        }}
-      >
-        <span className="build-sheet-grip" aria-hidden />
-        <span>
-          {is2DOpen
-            ? `Viewing level ${viewingLevel}`
-            : `${penModeLabel(penMode)}${activeSize ? ` · ${activeSize} hex` : ''} · Level ${viewingLevel}`}
-        </span>
-      </Button>
-      <div id="build-picker-contents" className="build-picker-contents">
+      {is2DOpen && <MobileQuickActions actions={actions} />}
+      <div className="build-picker-contents">
         {isShowingToolbox ? (
           <SelectedPieceToolbox
             onDone={() => {
               useBoundStore.getState().setSelectedPieceIDs([])
-              setExpanded(true)
+              setPickerOpen(false)
             }}
           />
-        ) : !is2DOpen ? (
+        ) : (
           <>
-            <div className="build-piece-tools">
-              <Button
-                variant="ghost"
-                aria-label="Select"
-                aria-pressed={penMode === SELECT_PEN_MODE}
-                onClick={() => choose(SELECT_PEN_MODE)}
-              >
-                <MdMouse />
-              </Button>
-              <Button
-                variant="outline"
-                className="build-current-piece min-w-0 justify-start"
-                aria-label="Choose piece"
-                aria-expanded={pickerOpen}
-                aria-controls="piece-picker"
-                onClick={() => setPickerOpen((open) => !open)}
-              >
-                <PiecePickerIcon
-                  id={getPieceIDForPenMode(penMode, pieceSize)}
+            {!is2DOpen && (
+              <>
+                {!isMarker && <PieceSizeSelect />}
+                <div className="build-piece-tools">
+                  <Button
+                    variant="ghost"
+                    className="build-select-tool"
+                    aria-label="Select"
+                    aria-pressed={penMode === SELECT_PEN_MODE}
+                    onClick={() => choose(SELECT_PEN_MODE)}
+                  >
+                    <MdMouse />
+                  </Button>
+                  <TouchHelp
+                    label={pieceName}
+                    text={pickerGlyphs.get(displayMode)?.description}
+                  >
+                    <Button
+                      ref={triggerRef}
+                      variant="outline"
+                      className="build-current-piece w-full min-w-0 justify-start"
+                      aria-label="Build picker"
+                      aria-expanded={pickerOpen}
+                      aria-controls={pickerOpen ? 'piece-picker' : undefined}
+                      onClick={() => setPickerOpen((open) => !open)}
+                    >
+                      <PiecePickerIcon
+                        id={getPieceIDForPenMode(
+                          displayMode,
+                          displayMode === penMode ? pieceSize : 0,
+                        )}
+                      />
+                      <span className="truncate">{pieceName}</span>
+                    </Button>
+                  </TouchHelp>
+                  {!compact && (
+                    <Button
+                      variant="ghost"
+                      aria-label="Pick from map"
+                      aria-pressed={penMode === PICK_PEN_MODE}
+                      onClick={() => choose(PICK_PEN_MODE)}
+                    >
+                      <MdColorize />
+                    </Button>
+                  )}
+                </div>
+                {isMarker && !compact && <ObjectiveMarkerControls />}
+                <RotationSelect
+                  cameraControlsRef={cameraControlsRef}
+                  compact={compact}
                 />
-                <span className="truncate">{pieceName}</span>
-              </Button>
-              <Button
-                variant="ghost"
-                aria-label="Pick from map"
-                aria-pressed={penMode === PICK_PEN_MODE}
-                onClick={() => {
-                  choose(PICK_PEN_MODE)
-                  setPickerOpen(false)
-                }}
-              >
-                <MdColorize />
-              </Button>
-            </div>
-            {penMode === OBJECTIVE_MARKER_PEN_MODE ? (
-              <ObjectiveMarkerControls />
-            ) : (
-              <PieceSizeSelect />
+              </>
             )}
-            <div className="build-picker-rotation">
-              <RotationSelect cameraControlsRef={cameraControlsRef} />
-            </div>
+            <ViewingLevelInput actions={actions} />
           </>
-        ) : null}
-        {!isShowingToolbox && <ViewingLevelInput actions={actions} />}
+        )}
       </div>
       {pickerOpen && !isShowingToolbox && !is2DOpen && (
         <section
           id="piece-picker"
           aria-label="Piece picker"
           className="piece-picker-panel"
+          {...(compact ? swipe : {})}
         >
+          {compact && (
+            <div className="sticky top-0 z-10 flex gap-2 border-b bg-card px-2">
+              <Button
+                variant="ghost"
+                className="min-h-11"
+                aria-pressed={penMode === PICK_PEN_MODE}
+                title="Tap a piece to make it the pen mode"
+                onClick={() => choose(PICK_PEN_MODE)}
+              >
+                <MdColorize />
+                Pick from map
+              </Button>
+            </div>
+          )}
+          {compact && isMarker && (
+            <div className="p-2">
+              <ObjectiveMarkerControls />
+            </div>
+          )}
           <PiecePicker choose={choose} recent={recent} />
         </section>
       )}

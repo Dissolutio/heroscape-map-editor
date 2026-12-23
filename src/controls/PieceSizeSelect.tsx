@@ -1,3 +1,4 @@
+import { getPieceSizeLabel } from './pieceSizeLabel'
 import { PieceFootprintPreview } from './PieceFootprintPreview'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
@@ -43,9 +44,9 @@ export default function PieceSizeSelect() {
         aria-label="piece select for current pen mode"
         className="flex-wrap items-center gap-1 border-0"
       >
-        <span>Piece size:</span>
+        <span className="build-size-label">Piece size:</span>
         {familyHotkey && <HotkeyText text={familyHotkey} />}
-        <span className="flex w-full flex-wrap gap-1">
+        <span className="build-size-options flex w-full flex-wrap gap-1">
           {flatPieceSizes.map((s) => {
             const key = hotkeyMap.get(String(s)) ?? ''
             const hotkeyText = key
@@ -54,18 +55,21 @@ export default function PieceSizeSelect() {
             const variant = isVariantFamily
               ? getPieceVariantForPenMode(penMode, s)
               : undefined
-            const label = variant
-              ? `${variant.size} hex, ${variant.variantLabel ?? variant.title}`
-              : `${s}-hex sized piece`
+            const { description, accessibleName } = getPieceSizeLabel(
+              s,
+              variant,
+            )
 
             return (
               <ToggleGroupItem
                 key={s}
-                className="build-size-button min-h-11 min-w-11 rounded-md border px-1"
+                className="build-size-button relative min-h-11 min-w-11 rounded-md border px-1"
                 value={`${s}`}
-                aria-label={`${s}, ${label}`}
+                aria-label={accessibleName}
                 title={
-                  showHotkeyHints ? `${label} [hotkey ${key || 'none'}]` : label
+                  showHotkeyHints
+                    ? `${description} [hotkey ${key || 'none'}]`
+                    : description
                 }
               >
                 <PieceFootprintPreview
@@ -74,11 +78,15 @@ export default function PieceSizeSelect() {
                   sized
                 />
                 {variant && (
-                  <span className="text-xs">
+                  <span className="build-variant-label text-xs">
                     {variant.variantLabel ?? variant.title}
                   </span>
                 )}
-                {showHotkeyHints && <HotkeyText text={hotkeyText} />}
+                {showHotkeyHints && hotkeyText && (
+                  <span className="build-size-hint">
+                    <HotkeyText text={hotkeyText} />
+                  </span>
+                )}
               </ToggleGroupItem>
             )
           })}

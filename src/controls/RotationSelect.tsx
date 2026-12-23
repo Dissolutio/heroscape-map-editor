@@ -15,7 +15,7 @@ import {
   doPenModeRotation,
   getPossibleRotationsForPenMode,
 } from './getPossibleRotationsForPenMode'
-import { sectorClip } from './rotationSectors'
+import { sectorCenters, sectorClip } from './rotationSectors'
 
 export default function RotationSelect({
   cameraControlsRef,
@@ -88,6 +88,7 @@ export default function RotationSelect({
   }, [mode, rotation, setRotation])
 
   if (hidden) return null
+  const angles = sectorCenters(directional ? 0 : center, rotations.length)
   const displayedRotation = rotations.includes(rotation)
     ? rotation
     : rotations[0]
@@ -145,11 +146,9 @@ export default function RotationSelect({
               variant="plain"
               aria-label={`${turn}-times rotated 60 degrees`}
               aria-pressed={turn === displayedRotation}
+              data-sector-angle={angles[index]}
               style={{
-                clipPath: sectorClip(
-                  (directional ? 0 : center) + (index * 360) / rotations.length,
-                  rotations.length,
-                ),
+                clipPath: sectorClip(angles[index], rotations.length),
               }}
               className="absolute inset-0 size-full rounded-none hover:bg-primary/15 focus-visible:bg-primary/30"
               onClick={() => setRotation(turn)}

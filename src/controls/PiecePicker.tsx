@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   buildPickerGroups,
   pickerFamilyFor,
@@ -8,7 +8,6 @@ import {
 } from '../data/buildPickerFamilies'
 import { PEN_MODE_ACTION_TARGETS } from '../data/hotkeys'
 import { piecesSoFar } from '../data/pieces'
-import { isPlacementPenMode } from '../data/penMode'
 import { CommunityContentSwitch } from '../layout/CommunityContentSwitch'
 import useBoundStore from '../store/store'
 import {
@@ -18,29 +17,8 @@ import {
 } from '../utils/terrain-constraints'
 import { PiecePickerIcon } from './PiecePickerIcon'
 import { PiecePickerTile } from './PiecePickerTile'
-import {
-  addRecentPiece,
-  isPickerModeAvailable,
-  matchesPieceSearch,
-} from './piecePickerOptions'
+import { isPickerModeAvailable, matchesPieceSearch } from './piecePickerOptions'
 import { useHotkeyConfig } from './useHotkeyConfig'
-
-export function useRecentPieces() {
-  const [recent, setRecent] = useState<string[]>([])
-  useEffect(
-    () =>
-      useBoundStore.subscribe((state, previous) => {
-        if (
-          state.penMode === previous.penMode ||
-          !isPlacementPenMode(state.penMode)
-        )
-          return
-        setRecent((items) => addRecentPiece(items, state.penMode))
-      }),
-    [],
-  )
-  return recent
-}
 
 export function PiecePicker({
   choose,
@@ -142,7 +120,7 @@ export function PiecePicker({
           </Button>
         ))}
       </nav>
-      <div aria-label="Piece choices" className="grid gap-2">
+      <div className="grid gap-2">
         {groups.map(({ family: name, heading, modes }) => (
           <section key={`${name}:${heading}`} aria-label={heading ?? name}>
             {(heading || query.trim()) && (

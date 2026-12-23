@@ -20,7 +20,7 @@ export function footprint(id: string, rotation: number) {
     clickedHex: { q: 0, r: 0, s: 0 },
     rotation,
     template: piece.template,
-    isVsTile: Boolean(piece.landPrefix),
+    isVsTile: false,
   }).map(({ q, r }) => ({ x: Math.sqrt(3) * (q + r / 2), y: 1.5 * r }))
 }
 

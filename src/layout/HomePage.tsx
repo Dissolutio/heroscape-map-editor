@@ -257,7 +257,7 @@ export default function HomePage({
               {!isPdfOpen && (
                 <div
                   role="toolbar"
-                  aria-label={is2DOpen ? 'Map tools' : 'Build history'}
+                  aria-label={is2DOpen ? 'Map tools' : 'Mobile build actions'}
                   className={
                     is2DOpen ? 'canvas-map-tools' : 'build-map-history'
                   }

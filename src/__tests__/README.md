@@ -244,6 +244,8 @@ The PDF importer keeps recognized pieces when other shapes are unknown, reports 
 | `helpers/clickHandler.ts`                     | `clickWithPen` and `clickWithSelection`: drive the real click handler in Node (the test stubs MapDisplay3D's children; see `click-placement.test.ts`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 `level-stack.test.ts` covers bounded level-stack sampling and half levels.
+`build-picker.test.ts` covers catalogue membership, recent pieces, search, and inventory and VC filtering.
+`dock-footprint.test.ts` covers footprint scale, polygon counts, and rotation sectors with camera turns.
 
 ## Adding a new terrain piece
 

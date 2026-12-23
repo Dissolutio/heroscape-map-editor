@@ -1,4 +1,4 @@
-import { PiecePrefixes, Pieces } from '../types'
+import { type HexoscapeGlyph, PiecePrefixes, Pieces } from '../types'
 import {
   c3vGlyphs,
   c3vPlaytestGlyphs,
@@ -242,7 +242,7 @@ const glyphGroups = [
   ['Custom Glyphs', customGlyphs],
 ] as const
 
-export const pickerGlyphs = new Map(
+export const pickerGlyphs = new Map<string, HexoscapeGlyph>(
   glyphGroups.flatMap(([, glyphs]) =>
     glyphs.map(
       (glyph) => [`${PiecePrefixes.glyph}${glyph.id}`, glyph] as const,
@@ -290,7 +290,15 @@ export const pickerFamilyNames = [
 ]
 export const pickerFamilyFor = new Map(
   buildPickerGroups.flatMap(({ family, ids }) =>
-    ids.map((id) => [piecesSoFar[id]?.landPrefix ?? id, family] as const),
+    ids.flatMap((id) => {
+      const prefix = piecesSoFar[id]?.landPrefix
+      return prefix
+        ? ([
+            [id, family],
+            [prefix, family],
+          ] as const)
+        : ([[id, family]] as const)
+    }),
   ),
 )
 export function penModeLabel(mode: string) {

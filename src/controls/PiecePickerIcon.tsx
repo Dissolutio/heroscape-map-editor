@@ -27,7 +27,9 @@ export function PiecePickerIcon({
   id: string
   family?: string
 }) {
-  const color = usePieceColor(id)
+  const color = usePieceColor(
+    family === 'Land' && !/\d$/.test(id) ? `${id}1` : id,
+  )
   if (family === 'Land') {
     return (
       <svg aria-hidden="true" className="size-6 shrink-0" viewBox="0 0 24 24">

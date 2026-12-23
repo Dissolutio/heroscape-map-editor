@@ -1,3 +1,4 @@
+export { pickPieceByName } from './build-tools'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { type Locator, type Page, test as base, expect } from '@playwright/test'
 import JSONCrush from 'jsoncrush'
@@ -309,8 +310,7 @@ export async function clickShipDeck(
 }
 
 /**
- * Pick an option from the open dropdown (a Select such as Pen Mode or the
- * graphics tier), then wait until the menu is fully gone. The listbox turns
+ * Pick an option from the open dropdown (a Select such as the graphics tier), then wait until the menu is fully gone. The listbox turns
  * aria-hidden (so "hidden") as soon as the menu starts to close, but its
  * full-screen root and invisible backdrop stay over the canvas through the
  * exit transition. A hover or click made before then lands on that layer and
