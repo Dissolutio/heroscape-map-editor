@@ -283,6 +283,30 @@ function TestBridgeInner() {
     }
 
     const bridge: E2ETestBridge = {
+      rotationPresentations: () => {
+        const presentations: ReturnType<
+          E2ETestBridge['rotationPresentations']
+        > = []
+        get().scene.traverse((object) => {
+          const uid = object.userData.pieceMotionUID
+          if (typeof uid === 'string') {
+            presentations.push({
+              kind: 'placed',
+              uid,
+              matrix: object.matrix.elements.map(round4),
+            })
+          }
+          if (object.userData.pieceRotationPresentation === true) {
+            const offset: unknown = object.userData.presentationRotationOffset
+            presentations.push({
+              kind: 'preview',
+              matrix: object.matrix.elements.map(round4),
+              ...(typeof offset === 'number' ? { rotationOffset: offset } : {}),
+            })
+          }
+        })
+        return presentations
+      },
       flatBirdsEyeLayers: () => {
         const layers: ReturnType<E2ETestBridge['flatBirdsEyeLayers']> = {
           lower: null,

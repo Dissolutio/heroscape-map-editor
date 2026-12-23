@@ -102,6 +102,7 @@ type MapBoardPiece3DProps = {
   isUnsupported?: boolean
   forceVisible?: boolean
   hitTestOnly?: boolean
+  presentationOnly?: boolean
   onPointerUpPaintPiece: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
 }
 
@@ -204,10 +205,12 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
           boardPieceUID: uid,
           inventoryID: props.bp.inventoryID,
         }}
-        onPointerDown={(e: ThreeEvent<PointerEvent>) =>
-          pressPieceForDrag(e, uid)
+        onPointerDown={
+          props.presentationOnly
+            ? undefined
+            : (e: ThreeEvent<PointerEvent>) => pressPieceForDrag(e, uid)
         }
-        onPointerMove={onPointerMove}
+        onPointerMove={props.presentationOnly ? undefined : onPointerMove}
       >
         <MapBoardPiece3DModel {...props} />
         {isPivot && isVisible && isPivotVisible && (

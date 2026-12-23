@@ -205,6 +205,13 @@ export type E2ETestBridge = {
     kind: 'drag' | 'operation' | 'pen'
     meshCount: number
   }>
+  /** Active scene transforms used for short, presentation-only turns. */
+  rotationPresentations: () => Array<{
+    kind: 'placed' | 'preview'
+    uid?: string
+    matrix: number[]
+    rotationOffset?: number
+  }>
   /** Show every catalogue piece as a drag ghost and an operation preview. */
   showPieceGhostCatalog: () => string[]
   dragPreviewMemberUIDs: () => string[]
