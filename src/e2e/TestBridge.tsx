@@ -771,6 +771,21 @@ function TestBridgeInner() {
         })
         return ghosts
       },
+      shadowPreviewCasterCount: () => {
+        let count = 0
+        get().scene.traverse((object) => {
+          if (!object.castShadow) return
+          let current: Object3D | null = object
+          while (current) {
+            if (current.userData.shadowPreview || current.userData.pieceGhost) {
+              count += 1
+              return
+            }
+            current = current.parent
+          }
+        })
+        return count
+      },
       showPieceGhostCatalog: () => {
         const pieceCoords = { q: 0, r: 0, s: 0 }
         const catalogPieces = Object.keys(piecesSoFar).map(

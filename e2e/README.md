@@ -66,6 +66,9 @@ behavior.
 
 `graphics-tier.spec.ts` verifies the lights default at every tier, persistent
 opt-out, and the fixture map's directional shadow-camera fit.
+`shadow-invalidation.spec.ts` checks that turns, selected-piece moves, drag
+drops, and Shift all pieces redraw shadows and settle when still; pen previews
+do not cast shadows as they cross and leave the table.
 `look-settings.spec.ts` verifies the five live lighting presets, Custom state,
 saved custom values after reload, and resetting to Midday.
 
@@ -260,6 +263,8 @@ The canvas is invisible to accessibility snapshots, so read state in text:
 - `window.__TEST__.cameraPose()`: the camera's `position`, `target` and
   `zoom` (rounded), to check that something did not move the camera.
 - `window.__TEST__.shadowMapEnabled()`: whether the renderer is drawing shadow maps.
+- `window.__TEST__.shadowPreviewCasterCount()`: number of shadow-casting objects
+  under pen, drag, and operation preview roots.
 - `window.__TEST__.stats()`: draw calls and triangles.
 - `window.__TEST__.fortressBounds(uid)`: world bounds (`min`, `max`) of a
   castle base, wall, arch, ladder or battlement's drawn 3D model, without the
