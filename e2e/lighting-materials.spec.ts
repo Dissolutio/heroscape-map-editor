@@ -219,11 +219,6 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
     UNLIT_OVERLAYS.map((piece) => findPieceUid(page, piece)),
   )
   await clickPiece(page, modelUIDs[2])
-  const landPoint = await page.evaluate(
-    (uid: string) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
-    landUID,
-  )
-  if (!landPoint) throw new Error('Selected land piece is not on screen')
   await expect
     .poll(() =>
       page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs ?? []),
@@ -269,7 +264,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
 
       const landColorsBeforeSelection = new Map<
         boolean,
-        [number, number, number]
+        { color: [number, number, number]; point: { x: number; y: number } }
       >()
       for (const lightsOn of [true, false]) {
         if ((await lights.isChecked()) !== lightsOn) {
@@ -277,14 +272,25 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
           else await lights.uncheck()
         }
         await waitForAppReady(page)
+        const landPoint = await page.evaluate(
+          (uid: string) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+          landUID,
+        )
+        if (!landPoint) throw new Error('Land piece is not on screen')
         const bounds = await page.locator('canvas').first().boundingBox()
         if (!bounds) throw new Error('The WebGL canvas is not visible')
         const image = PNG.sync.read(await page.screenshot())
-        landColorsBeforeSelection.set(
-          lightsOn,
-          sampleColor(image, bounds.x + landPoint.x, bounds.y + landPoint.y),
-        )
+        landColorsBeforeSelection.set(lightsOn, {
+          color: sampleColor(
+            image,
+            bounds.x + landPoint.x,
+            bounds.y + landPoint.y,
+          ),
+          point: landPoint,
+        })
       }
+      const landPoint = landColorsBeforeSelection.get(false)?.point
+      if (!landPoint) throw new Error('Missing land selection point')
       await page
         .locator('canvas')
         .first()
@@ -420,19 +426,19 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
           }
         }
 
-        const selectedLandColor = sampleColor(
-          image,
-          bounds.x + selectedLandPoint.x,
-          bounds.y + selectedLandPoint.y,
-        )
         const landColorBeforeSelection = landColorsBeforeSelection.get(lightsOn)
         if (!landColorBeforeSelection) {
           throw new Error('Missing unselected land color sample')
         }
+        const selectedLandColor = sampleColor(
+          image,
+          bounds.x + landColorBeforeSelection.point.x,
+          bounds.y + landColorBeforeSelection.point.y,
+        )
         expect(
           Math.max(
             ...selectedLandColor.map((channel, channelIndex) =>
-              Math.abs(channel - landColorBeforeSelection[channelIndex]),
+              Math.abs(channel - landColorBeforeSelection.color[channelIndex]),
             ),
           ),
           'selected land keeps its terrain color',
