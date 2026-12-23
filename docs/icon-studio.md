@@ -1,0 +1,67 @@
+# Piece pictures and the icon studio
+
+The Build dock shows a picture of the 3D model for trees and plants, rocks,
+Laur wall, ruins, fortress, and ship and gear. Land and map marks keep their
+flat 2D shapes. The pictures are made from the app's own models, with a look
+you tune in the studio.
+
+![Every picture on both dock backgrounds](examples/icon-studio/all-icons.png)
+
+## Tune the look
+
+1. Run `npm run dev` and open <http://localhost:5173/icon-studio> on the same
+   computer. The page exists in development only.
+2. Click an icon in the grid, or step through them with the left and right
+   arrow keys.
+3. Choose what to change: all pieces, one family, or one piece. The line above
+   the sliders says which. A piece follows its family, and a family follows
+   the global look, for every value it doesn't set itself.
+4. Move the sliders. The icon at 28, 40 and 64 px beside the big picture is
+   what players see. Each slider has its own reset.
+5. **Save**, then build the pictures (below) and commit both.
+
+A dot in the grid marks an icon that differs from the global look. **Copy to
+family** gives the whole family this piece's look. **Reset to global** gives
+the piece or family the global look again.
+
+**Same scale in family** shows real height differences: at 1, every piece in
+the family is drawn at one scale and stands on the same line; at 0, each piece
+fills its own icon.
+
+Save writes `src/data/pieceIconSettings.json`, and nothing else. The endpoint
+is part of the dev server, checks every value, and refuses requests from other
+computers (`npm run dev` is also visible on the local network).
+
+## Build the pictures
+
+```sh
+npm run icons:build                       # all
+npm run icons:build -- --piece tr10       # one piece, by its ID in src/types.ts
+npm run icons:build -- --family Fortress  # one family
+```
+
+This opens the studio page in Playwright's browser, so the files match the
+preview. It writes 192 px transparent WebP files (64 px at pixel ratio 3) to
+`public/piece-icons/`, and the list `src/data/pieceIconManifest.json`. The
+same settings give the same files on the same computer; another computer may
+differ by a few bytes. A picture over 8 KB is saved again at a lower quality.
+
+## A new piece
+
+A new piece in one of the six families is picked up from the Build picker.
+Open the studio to check its look, then run
+`npm run icons:build -- --piece <id>`. Until then the app shows the family's
+symbol, and `src/__tests__/piece-icon-manifest.test.ts` fails. Build the
+pictures again after changing a model or its materials.
+
+## Where the code is
+
+- `src/icon-studio/`: the page, the settings rules, and the rendering.
+- `scripts/icon-studio/`: the save endpoint and the build command. The plugin
+  also stops a production build that contains the studio.
+- `src/data/pieceIcons.ts`: which families have pictures, and each piece's
+  file. `src/controls/PiecePickerIcon.tsx` shows it, with the symbol as
+  fallback.
+
+The pictures keep the terms of the models they show. See
+[ASSETS.md](../ASSETS.md#piece-pictures-same-terms-as-the-models).

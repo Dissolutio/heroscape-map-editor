@@ -12,6 +12,8 @@ and dependencies are intentionally omitted.
 - **Core Entry Points:** [`src/hooks/useEvent.tsx`](./src/hooks/useEvent.tsx) provides the app event context; [`src/controls/useControlWidth.tsx`](./src/controls/useControlWidth.tsx) provides responsive control sizing.
 - **Key Call Sites:** `HomePage` mounts the header, dialogs, build dock, settings panel, and active 3D / SVG / PDF view; [`src/layout/MapMenu.tsx`](./src/layout/MapMenu.tsx) owns the hamburger drawer and its Resize / Shift tools.
 - **Core Entry Points:** [BuildDock](./src/controls/BuildDock.tsx) hosts the scrolling stock row, phone family navigation, Active Piece and paint controls. [PiecePicker](./src/controls/PiecePicker.tsx) searches the [piece families](./src/data/buildPickerFamilies.ts), and [PieceFootprintPreview](./src/controls/PieceFootprintPreview.tsx) supplies the SVG shapes for size, rotation, and the [selected-piece toolbox](./src/controls/SelectedPieceToolbox.tsx). [HomePage](./src/layout/HomePage.tsx) mounts the phone history buttons over the map.
+- **Core Entry Points:** [`/icon-studio`](./src/icon-studio/IconStudioPage.tsx) is a development-only page that tunes and renders the Build dock's piece pictures. [`scripts/icon-studio/vitePlugin.ts`](./scripts/icon-studio/vitePlugin.ts) saves its settings and keeps it out of production builds; [`scripts/icon-studio/build.mjs`](./scripts/icon-studio/build.mjs) (`npm run icons:build`) writes the files. See [docs/icon-studio.md](./docs/icon-studio.md).
+- **Key Call Sites:** [`src/controls/PiecePickerIcon.tsx`](./src/controls/PiecePickerIcon.tsx) shows the pictures that [`src/data/pieceIcons.ts`](./src/data/pieceIcons.ts) finds in the generated manifest, with the family symbol as fallback.
 
 ## 3D Scene & R3F Rendering
 
