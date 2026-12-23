@@ -18,7 +18,11 @@ import {
 export type LaurAddonSupport = 'supported' | 'unsupported'
 export type LaurAddonSupportBoard = { boardPieces: BoardPieces }
 
-type PortProvider = { coords: CubeCoordinate; family: PortFamily }
+type PortProvider = {
+  uid: string
+  coords: CubeCoordinate
+  family: PortFamily
+}
 export type PillarPortIndex = Map<number, Map<HexFeatureId, PortProvider[]>>
 
 const sameCoords = (first: CubeCoordinate, second: CubeCoordinate) =>
@@ -47,7 +51,11 @@ export function buildPillarPortIndex(
       new Map<HexFeatureId, PortProvider[]>()
     for (const { featureId } of ports) {
       const providers = portsAtAltitude.get(featureId) ?? []
-      providers.push({ coords: piece.pieceCoords, family: pillar.family })
+      providers.push({
+        uid: piece.uid,
+        coords: piece.pieceCoords,
+        family: pillar.family,
+      })
       portsAtAltitude.set(featureId, providers)
     }
     portsByAltitude.set(piece.altitude, portsAtAltitude)
@@ -72,6 +80,27 @@ function missingPortsByIndex(
             provider.family === family && sameCoords(provider.coords, coords),
         ),
   )
+}
+
+export function getLaurAddonPillarUIDs(
+  addonPiece: BoardPiece,
+  pillarPortIndex: PillarPortIndex,
+): string[] {
+  const family = getPortAddon(addonPiece.inventoryID)?.family
+  const requiredPorts = getPortAddonEnds(addonPiece)
+  if (!family || !requiredPorts) return []
+
+  const pillarUIDs = new Set<string>()
+  for (const { coords, featureId } of requiredPorts) {
+    for (const provider of pillarPortIndex
+      .get(addonPiece.altitude)
+      ?.get(featureId) ?? []) {
+      if (provider.family === family && sameCoords(provider.coords, coords)) {
+        pillarUIDs.add(provider.uid)
+      }
+    }
+  }
+  return [...pillarUIDs]
 }
 
 export function getMissingLaurAddonPorts(
