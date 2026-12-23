@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   BoxGeometry,
-  Color,
+  type Color,
   Group,
   LineSegments,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
   Scene,
-  Vector4,
+  type Vector4,
   type WebGLRenderer,
 } from 'three'
 import {
