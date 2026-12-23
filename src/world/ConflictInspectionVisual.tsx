@@ -160,7 +160,7 @@ export function ConflictContactMarks({
       geometry={model.geometry}
       renderOrder={35}
       raycast={noRaycast}
-      userData={{ conflictContacts: true }}
+      userData={{ conflictContacts: true, boxSelectionIgnore: true }}
     >
       <lineBasicMaterial
         color={model.color}
@@ -238,7 +238,13 @@ export function InspectionPieceVisual({
     .getPropertyValue('--destructive')
     .trim()
   return (
-    <group ref={group} userData={{ conflictInspectionUID: item.piece.uid }}>
+    <group
+      ref={group}
+      userData={{
+        conflictInspectionUID: item.piece.uid,
+        boxSelectionIgnore: true,
+      }}
+    >
       {children}
       <ConflictContactMarks
         contacts={item.contacts}

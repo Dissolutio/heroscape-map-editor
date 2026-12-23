@@ -131,7 +131,10 @@ export function UnsupportedOverlay({
         raycast={noRaycast}
         frustumCulled={false}
         renderOrder={24}
-        userData={{ problemOutlineUIDs: outline.problemOutlineUIDs }}
+        userData={{
+          problemOutlineUIDs: outline.problemOutlineUIDs,
+          boxSelectionIgnore: true,
+        }}
       >
         <lineBasicMaterial vertexColors depthWrite={false} toneMapped={false} />
       </lineSegments>

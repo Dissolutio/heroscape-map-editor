@@ -45,6 +45,8 @@ multi-hex drags at every side and corner of rectangle and hexagon maps;
 `box-selection.test.ts` covers rectangle hit testing for multi-hex and
 center-only pieces, hidden-level filtering, empty boxes, inclusive edges, and
 all four drag directions, plus additive expansion of selected seated groups.
+`world/boxSelectionRendering.test.ts` checks that presentation-only objects are
+hidden during ID rendering and restored even if rendering fails.
 
 `unsupported-presentation.test.ts` covers support explanations, marker
 surfaces, visibility-aware selection, load warnings and drag simulation.

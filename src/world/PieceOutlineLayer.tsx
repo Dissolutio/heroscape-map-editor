@@ -168,7 +168,10 @@ export function PieceOutlineLayer({
       geometry={batch.geometry}
       raycast={ignoreRaycast}
       frustumCulled={false}
-      userData={{ pieceOutlineUIDs: batch.outlinedUIDs }}
+      userData={{
+        pieceOutlineUIDs: batch.outlinedUIDs,
+        boxSelectionIgnore: true,
+      }}
     >
       <meshBasicMaterial
         vertexColors
