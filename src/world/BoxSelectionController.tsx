@@ -430,6 +430,7 @@ export function BoxSelectionController({
       )
       camera.updateMatrixWorld()
       scene.updateMatrixWorld(true)
+      raycaster.params.Line.threshold = 0.02
       raycaster.setFromCamera(pointer, camera)
       const state = useBoundStore.getState()
       const rawIntersections = raycaster.intersectObject(scene, true)
@@ -443,6 +444,16 @@ export function BoxSelectionController({
         hitPoint ??= intersection.point
         let object: (typeof intersection)['object'] | null = intersection.object
         while (object) {
+          const instanceUIDs = object.userData.boxSelectionInstanceUIDs
+          const instanceUID =
+            typeof intersection.instanceId === 'number' &&
+            Array.isArray(instanceUIDs)
+              ? instanceUIDs[intersection.instanceId]
+              : undefined
+          if (typeof instanceUID === 'string') {
+            uid = instanceUID
+            break
+          }
           const candidateUID = object.userData.boardPieceUID
           if (typeof candidateUID === 'string') {
             uid = candidateUID

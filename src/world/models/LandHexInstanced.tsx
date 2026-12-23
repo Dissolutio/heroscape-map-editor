@@ -198,10 +198,6 @@ function buildGeometry(
       'landTextureData',
       new InstancedBufferAttribute(new Float32Array(instanceCount * 4), 4),
     ],
-    [
-      'landBoxSelectionColor',
-      new InstancedBufferAttribute(new Float32Array(instanceCount * 3), 3),
-    ],
   ]
   for (const [name, attribute] of attributes) {
     attribute.setUsage(DynamicDrawUsage)
@@ -489,7 +485,6 @@ function makeLandMaterial(
         attribute float landDirection;
         attribute vec2 landSideUv;
         attribute vec4 landTextureData;
-        attribute vec3 landBoxSelectionColor;
         varying vec3 vBoxSelectionColor;
         varying vec3 vLandSurfaceColor;
         varying float vLandHighlight;
@@ -520,7 +515,7 @@ function makeLandMaterial(
           2.0
         );
         float landSurfaceKind = 1.0 - step(0.0, landDirection);
-        vBoxSelectionColor = landBoxSelectionColor;
+        vBoxSelectionColor = landCapColor;
         if (landSurfaceKind < 0.5) {
           float sideVisible = mod(
             floor(landSideMask / exp2(landDirection)),

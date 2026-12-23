@@ -398,7 +398,7 @@ export function renderVisiblePieceUIDsInRectangle(
   >()
   const originalLandColors = new Map<
     Mesh['geometry'],
-    ReturnType<Mesh['geometry']['getAttribute']> | undefined
+    { attribute: InstancedBufferAttribute; array: Float32Array }
   >()
   const originalLandModes = new Map<
     Material,
@@ -458,25 +458,27 @@ export function renderVisiblePieceUIDsInRectangle(
 
     if (isLandHexRenderer) {
       const geometry = object.geometry
-      originalLandColors.set(
-        geometry,
-        geometry.getAttribute('landBoxSelectionColor'),
-      )
+      const colorAttribute = geometry.getAttribute(
+        'landCapColor',
+      ) as InstancedBufferAttribute
+      if (!originalLandColors.has(geometry)) {
+        originalLandColors.set(geometry, {
+          attribute: colorAttribute,
+          array: new Float32Array(colorAttribute.array as Float32Array),
+        })
+      }
       const instanceUIDs = getInstanceUIDs(object as InstancedMesh)
-      const colors = new Float32Array(
-        ((object as InstancedMesh).count ?? 0) * 3,
-      )
-      for (let index = 0; index < colors.length / 3; index += 1) {
+      for (let index = 0; index < (object as InstancedMesh).count; index += 1) {
         const uid = instanceUIDs?.[index]
         const id = uid ? (idByUID.get(uid) ?? 0) : 0
-        colors[index * 3] = ((id >>> 16) & 0xff) / 255
-        colors[index * 3 + 1] = ((id >>> 8) & 0xff) / 255
-        colors[index * 3 + 2] = (id & 0xff) / 255
+        colorAttribute.setXYZ(
+          index,
+          ((id >>> 16) & 0xff) / 255,
+          ((id >>> 8) & 0xff) / 255,
+          (id & 0xff) / 255,
+        )
       }
-      geometry.setAttribute(
-        'landBoxSelectionColor',
-        new InstancedBufferAttribute(colors, 3),
-      )
+      colorAttribute.needsUpdate = true
       for (const sourceMaterial of sourceMaterials) {
         originalLandModes.set(sourceMaterial, {
           mode: sourceMaterial.userData.boxSelectionMode,
@@ -600,10 +602,9 @@ export function renderVisiblePieceUIDsInRectangle(
     for (const [object, instanceColor] of originalInstanceColors) {
       object.instanceColor = instanceColor
     }
-    for (const [geometry, colorAttribute] of originalLandColors) {
-      if (colorAttribute)
-        geometry.setAttribute('landBoxSelectionColor', colorAttribute)
-      else geometry.deleteAttribute('landBoxSelectionColor')
+    for (const [, { attribute, array }] of originalLandColors) {
+      attribute.copyArray(array)
+      attribute.needsUpdate = true
     }
     for (const [sourceMaterial, state] of originalLandModes) {
       sourceMaterial.userData.boxSelectionMode = state.mode

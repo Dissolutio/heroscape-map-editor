@@ -1129,7 +1129,10 @@ function TestBridgeInner() {
         ) {
           const bounds = new Box3()
           get().scene.traverse((object) => {
-            if (object.userData.boardPieceUID === uid) {
+            if (
+              object.userData.boardPieceUID === uid &&
+              object.userData.inventoryID === bp.inventoryID
+            ) {
               bounds.union(new Box3().setFromObject(object))
             }
           })
