@@ -2,6 +2,7 @@ import { getPieceSizeLabel } from './pieceSizeLabel'
 import { PieceFootprintPreview } from './PieceFootprintPreview'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
+  getNewPieceSizeForPenMode,
   getPieceVariantForPenMode,
   getPieceIDForPenMode,
   isObstacleVariantFamily,
@@ -14,11 +15,17 @@ import { getPieceSizeHotkeyMap } from './useApplyHotkeys'
 import { useHotkeyConfig } from './useHotkeyConfig'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 
-export default function PieceSizeSelect() {
+export default function PieceSizeSelect({ penMode }: { penMode: string }) {
   const pieceSize = useBoundStore((s) => s.pieceSize)
-  const penMode = useBoundStore((s) => s.penMode)
+  const activePenMode = useBoundStore((s) => s.penMode)
+  const lastPenSize = useBoundStore((s) => s.lastPenSize)
   const togglePieceSize = useBoundStore((s) => s.togglePieceSize)
-  const flatPieceSizes = useBoundStore((s) => s.flatPieceSizes)
+  const activePieceSizes = useBoundStore((s) => s.flatPieceSizes)
+  const isActiveMode = penMode === activePenMode
+  const displayedSize = isActiveMode ? pieceSize : lastPenSize
+  const flatPieceSizes = isActiveMode
+    ? activePieceSizes
+    : getNewPieceSizeForPenMode(penMode, activePenMode, displayedSize).newSizes
   const { hotkeyLookup } = useHotkeyConfig()
   const showHotkeyHints = useHotkeyHintVisibility()
   const isVariantFamily = isObstacleVariantFamily(penMode)
@@ -33,13 +40,18 @@ export default function PieceSizeSelect() {
     : undefined
   const familyHotkey = familyAction ? hotkeyLookup[familyAction] : undefined
   const handleChange = (value: string) => {
-    togglePieceSize(Number.parseInt(value))
+    const size = Number.parseInt(value)
+    if (isActiveMode) {
+      togglePieceSize(size)
+    } else {
+      useBoundStore.getState().togglePenMode(penMode, { preferredSize: size })
+    }
   }
   if (flatPieceSizes.length <= 1) return null
   return (
     <div className="build-size-control rounded-md border p-2">
       <ToggleGroup
-        value={`${pieceSize}`}
+        value={`${displayedSize}`}
         onValueChange={handleChange}
         aria-label="piece select for current pen mode"
         className="flex-wrap items-center gap-1 border-0"
