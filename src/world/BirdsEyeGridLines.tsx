@@ -1,5 +1,4 @@
-import { useMemo } from 'react'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { Float32BufferAttribute, BufferGeometry } from 'three'
 import type { BoardHexes } from '../types'
 import { isFluidTerrainHex } from '../utils/board-utils'
@@ -73,11 +72,13 @@ export function BirdsEyeGridLines({
   displayedLevels,
   viewingLevel,
   includeEmptyTable,
+  enabled,
 }: {
   boardHexes: BoardHexes
   displayedLevels: ReadonlyMap<string, number>
   viewingLevel: number
   includeEmptyTable: boolean
+  enabled: boolean
 }) {
   const theme = useResolvedTheme()
   const geometry = useMemo(
@@ -94,17 +95,18 @@ export function BirdsEyeGridLines({
   )
   useEffect(() => () => geometry.dispose(), [geometry])
 
-  if (geometry.getAttribute('position').count === 0) return null
+  if (!enabled || geometry.getAttribute('position').count === 0) return null
   return (
     <lineSegments
       geometry={geometry}
+      dispose={null}
       renderOrder={1000}
       raycast={() => undefined}
       userData={{ birdsEyeGridLines: true }}
     >
       <lineBasicMaterial
         color={theme === 'dark' ? DARK_GRID_COLOR : LIGHT_GRID_COLOR}
-        depthTest={false}
+        depthTest
         depthWrite={false}
         opacity={0.65}
         toneMapped={false}

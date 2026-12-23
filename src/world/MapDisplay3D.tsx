@@ -425,7 +425,10 @@ export default function MapDisplay3D({
             boardHexes={boardHexes}
             displayedLevels={displayedLevelsByUID}
             viewingLevel={viewingLevel}
-            includeEmptyTable={hexMap.shape !== 'infinite' && !isHideTableTop}
+            includeEmptyTable={
+              hexMap.shape !== 'infinite' && !isHideTableTop
+            }
+            enabled={!hideGridForTransparentCapture}
           />
         )}
         <UnsupportedOverlay />

@@ -102,6 +102,8 @@ bridge, onion-skin visibility, and picking through ghosts at both looks.
 It also checks that each objective marker above is drawn exactly once.
 `birds-eye-lower-fade.spec.ts` samples grass pixels one level below the viewed
 level in both looks and themes, comparing one tile with a five-tile stack.
+`birds-eye-grid-lines.spec.ts` pixel-checks the current, one-below, and deep
+states in both looks, themes, and fixed/infinite maps.
 
 `touch-edge-pan.spec.ts` holds a dragged piece at the screen edge on a phone and
 follows where another piece is drawn: the map must move during the hold, not on
