@@ -209,6 +209,7 @@ export type E2ETestBridge = {
     kind: 'drag' | 'operation' | 'pen'
     meshCount: number
   }>
+  shadowPreviewCasterCount: () => number
   /** Active scene transforms used for short, presentation-only turns. */
   rotationPresentations: () => Array<{
     kind: 'placed' | 'preview'
