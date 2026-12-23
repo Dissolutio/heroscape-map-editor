@@ -657,8 +657,9 @@ export function addPiece({
           /* 
            A naked castle-base (which is rare and weird) is a piece we track.
            But once a wall is placed on the base, we only track the wall piece, and overwrite the base piece.
+           That is the wall standing where it belongs, so the base isn't displaced (no conflict).
            */
-          trackDisplaced(hexUnderneath.id)
+          claimedHexIDs.push(hexUnderneath.id)
           newBoardHexes[hexUnderneath.id] = {
             id: hexUnderneath.id,
             q: piecePlaneCoords[i].q,

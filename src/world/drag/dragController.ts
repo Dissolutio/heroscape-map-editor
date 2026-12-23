@@ -488,6 +488,16 @@ function onCanvasLostPointerCapture(event: PointerEvent) {
 }
 
 function onWindowWheelCapture(event: WheelEvent) {
+  if (!isCanvasEvent(event)) return
+  const wheelRotationEnabled =
+    useBoundStore.getState().isScrollWheelRotatesPieces
+  if (event.ctrlKey || event.metaKey) {
+    event.preventDefault()
+    if (wheelRotationEnabled) {
+      wheelAccumulator = initialWheelRotationAccumulator
+      return
+    }
+  }
   if (state.phase !== 'dragging' || !dragged) return
   event.preventDefault()
   event.stopPropagation()

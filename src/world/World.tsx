@@ -73,6 +73,7 @@ import {
   didLastPointerGestureMove,
   startPointerGestureTracking,
 } from '../utils/pointerGesture'
+import { installPieceWheelRotation } from './pieceWheelRotation'
 
 const NARROW_WORLD_WIDTH_PX = 680
 
@@ -80,6 +81,12 @@ const BILLBOARD_WARMUP_MS = 4000
 const WEBGL_FAILURE_SESSION_KEY = 'webgl-context-failure-reported'
 let webglFailureReported = false
 let webglFailureDiagnostics: WebGLDiagnostics | null = null
+
+function PieceWheelRotation() {
+  const canvas = useThree((state) => state.gl.domElement)
+  useEffect(() => installPieceWheelRotation(canvas), [canvas])
+  return null
+}
 
 const createWorldEvents: typeof events = (store) => ({
   ...events(store),
@@ -612,6 +619,7 @@ const World = ({
             fade
             speed={1}
           /> */}
+        <PieceWheelRotation />
         {isResizing && <PausePiecePicking />}
         <LookSettingsApplier />
         <PerspectiveCamera

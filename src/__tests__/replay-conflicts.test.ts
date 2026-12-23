@@ -152,3 +152,73 @@ describe('rebuildBoardStateFromPieces', () => {
     expect(conflictedPieceUIDs).not.toContain('top')
   })
 })
+
+describe('a castle wall and the base under it', () => {
+  const conflicts = (pieces: BoardPiece[]) =>
+    sorted(rebuildBoardStateFromPieces(pieces).conflictedPieceUIDs)
+
+  it.each([
+    ['cbe', 'cwe'],
+    ['cbs', 'cws'],
+    ['cbc', 'cwc'],
+    ['cbs', 'cwc'],
+  ])('%s with %s directly on it is not a conflict', (baseID, wallID) => {
+    for (const rotation of [0, 1, 2, 3, 4, 5]) {
+      const base = bp('base', baseID, C, 0, rotation)
+      const wall = bp('wall', wallID, C, 1, rotation)
+      expect(conflicts([base, wall])).toEqual([])
+      expect(conflicts([wall, base])).toEqual([])
+    }
+  })
+
+  it('is not a conflict on land either', () => {
+    expect(
+      conflicts([
+        bp('land', 'g1', C, 0),
+        bp('base', 'cbs', C, 1),
+        bp('wall', 'cws', C, 2),
+      ]),
+    ).toEqual([])
+  })
+
+  it('still flags a wall pushed into the base, at the same level', () => {
+    expect(conflicts([bp('base', 'cbs'), bp('wall', 'cws')])).toEqual([
+      'base',
+      'wall',
+    ])
+  })
+
+  it('still flags other pieces that share space with the pair', () => {
+    const pair = [bp('base', 'cbs'), bp('wall', 'cws', C, 1)]
+    expect(conflicts([...pair, bp('tile', 'g1', C, 4)])).toEqual([
+      'tile',
+      'wall',
+    ])
+    expect(conflicts([...pair, bp('second', 'cwc', C, 1)])).toEqual([
+      'second',
+      'wall',
+    ])
+    expect(conflicts([...pair, bp('second-base', 'cbc')])).toContain(
+      'second-base',
+    )
+  })
+
+  it('shows as fine when the pen places a wall on a base', () => {
+    const board = place({
+      board: table,
+      pieceID: 'cbs',
+      at: C,
+      altitude: 0,
+      uid: 'base',
+    }).board
+    const placed = place({
+      board,
+      pieceID: 'cws',
+      at: C,
+      altitude: 1,
+      uid: 'wall',
+    })
+    expect(placed.error).toBeUndefined()
+    expect(conflicts(placed.board.boardPieces)).toEqual([])
+  })
+})

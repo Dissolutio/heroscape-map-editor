@@ -63,12 +63,10 @@ export const zoomToMap = (
   if (mapGroupRef.current) {
     refreshInstancedBounds(mapGroupRef.current)
     if (!isBirdsEye) {
-      cameraControlsRef.current?.setPosition?.(
-        width,
-        width + length,
-        length,
-        true,
-      )
+      // An empty map has no size: still start above the table, not on it
+      const x = Math.max(1, width)
+      const z = Math.max(1, length)
+      cameraControlsRef.current?.setPosition?.(x, x + z, z, true)
       cameraControlsRef.current?.rotateTo?.(0, 0, true)
     }
     // Infinite maps have no table edge to frame, so leave room to build.

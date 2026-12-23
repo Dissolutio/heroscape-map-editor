@@ -21,6 +21,7 @@ import {
   safeSetItem,
 } from '../local-storage/safeStorage'
 import { useLocalPieceInventory } from '../local-storage/useLocalPieceInventory'
+import { getStartingViewingLevel } from '../data/birdsEyeLevelCommands'
 import useBoundStore from '../store/store'
 import { lazyWithRetry } from '../utils/lazyWithRetry'
 import { getBoardPiecesMaxLevel } from '../utils/map-utils'
@@ -105,7 +106,15 @@ export default function HomePage({
   // new map happens inside the 3D scene, see world/camera/AutoZoomToMap.tsx.)
   // biome-ignore lint/correctness/useExhaustiveDependencies: <run on map change>
   useEffect(() => {
-    toggleViewingLevel(maxLevel)
+    const { cameraMode, boardPieces: pieces } = useBoundStore.getState()
+    toggleViewingLevel(
+      cameraMode === 'birdsEye'
+        ? getStartingViewingLevel({
+            boardPieces: pieces,
+            viewingLevel: maxLevel,
+          })
+        : maxLevel,
+    )
   }, [hexMap.id])
 
   // USE EFFECT: a saved Medium or High graphics tier starts as Lowest every

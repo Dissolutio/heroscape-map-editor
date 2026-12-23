@@ -14,6 +14,21 @@ import {
 } from './placementLevels'
 import { includeSeatedMoves } from './seatedObstacles'
 
+/**
+ * The level Bird's eye opens a map at. Its pen places on exactly the viewing
+ * level, and no land fits on level 0 (the bare table), so a map with nothing
+ * on it starts at level 1. Other maps keep the level they have.
+ */
+export function getStartingViewingLevel({
+  boardPieces,
+  viewingLevel,
+}: {
+  boardPieces: readonly BoardPiece[]
+  viewingLevel: number
+}) {
+  return boardPieces.length === 0 ? 1 : viewingLevel
+}
+
 export function getBirdsEyeLevels(
   board: PlacementBoard,
   viewingLevel: number,
