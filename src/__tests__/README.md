@@ -22,11 +22,13 @@ eligibility; `settings.test.ts` covers wheel preference persistence and reset.
 angles.
 `world/birdsEyeAppearance.test.ts` covers private faded materials, fixed
 table-color mixing and opaque lower-level depth writes, invisible raycastable
-hit-test materials, late model mounts, cleanup, and active-level hit priority.
+hit-test materials, late model mounts, cleanup, and current-level-only picking
+with active-level hit priority.
 `world/birdsEyeTroika.test.ts` protects faded text shaders and outlined labels.
 
-`birds-eye-level-commands.test.ts` covers the starting level of an empty map, empty-level navigation, half-levels,
-rigid group moves, and fixed Void Marker refusals.
+`birds-eye-level-commands.test.ts` covers the starting level of an empty map,
+view-only navigation with a selection, half-levels, rigid group moves, and
+fixed Void Marker refusals.
 
 `terrain-set-picker.test.ts` covers pick counts, effective constraint source,
 and grouping every registered terrain set exactly once.

@@ -14,6 +14,8 @@ export function CommunityContentSwitch({
   onCheckedChange,
   compact = false,
 }: Props) {
+  if (checked) return null
+
   return (
     <div className={compact ? 'px-1' : 'rounded-md border border-border p-3'}>
       <ControlLabel

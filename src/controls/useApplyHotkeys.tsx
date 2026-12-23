@@ -12,8 +12,6 @@ import { useConvertTerrainAvailability } from './ConvertTerrainQuickSelect'
 import { PEN_MODE_ACTION_TARGETS } from '../data/hotkeys'
 import { getLaurAddonAllowedRotations } from '../data/laurAddonPlacement'
 import { getBirdsEyeLevels } from '../data/birdsEyeLevelCommands'
-import { getPieceDisplayedLevel } from '../data/placementLevels'
-import { piecesSoFar } from '../data/pieces'
 import {
   OBJECTIVE_MARKER_PEN_MODE,
   getObjectiveMarkerHotkeyAction,
@@ -49,7 +47,7 @@ import {
 } from './getPossibleRotationsForPenMode'
 import { rotateSelectedPieces } from './rotateSelectedPieces'
 import { promptToSaveSelection } from './SaveSelectionButton'
-import { stepBirdsEyeLevel } from './birdsEyeLevelCommands'
+import { navigateBirdsEyeLevel } from './birdsEyeLevelCommands'
 
 export const STANDARD_PIECE_SIZE_HOTKEYS = {
   '1': 1,
@@ -215,28 +213,8 @@ export const useApplyHotkeys = ({
     canViewLegend,
     overlayPageCount,
   ).filter((level) => level <= allowedMaxLevel)
-  const selectedAnchor = boardPieces.find(
-    (piece) => piece.uid === selectedPieceIDs[selectedPieceIDs.length - 1],
-  )
-  const anchorPiece = selectedAnchor && piecesSoFar[selectedAnchor.inventoryID]
-  const selectedMarker = objectiveMarkers?.find(
-    (marker) => marker.uid === selectedObjectiveMarkerUID,
-  )
-  const birdsEyeCurrentLevel = isBirdsEye
-    ? (selectedMarker?.anchor.altitude ??
-      (selectedAnchor && anchorPiece
-        ? getPieceDisplayedLevel(anchorPiece, selectedAnchor, {
-            boardHexes,
-            boardPieces,
-          })
-        : viewingLevel))
-    : viewingLevel
   const birdsEyeLevels = isBirdsEye
-    ? getBirdsEyeLevels(
-        { boardHexes, boardPieces },
-        birdsEyeCurrentLevel,
-        selectedPieceIDs.length > 0 || Boolean(selectedObjectiveMarkerUID),
-      )
+    ? getBirdsEyeLevels({ boardHexes, boardPieces }, viewingLevel, false)
     : { maximum: allowedMaxLevel }
   const isSizes = flatPieceSizes?.length > 0
   const rotationHotkey = (action: string) =>
@@ -294,7 +272,7 @@ export const useApplyHotkeys = ({
 
   const incrementViewingLevel = () => {
     if (isBirdsEye) {
-      stepBirdsEyeLevel(1)
+      navigateBirdsEyeLevel(1)
       return
     }
     const next = cycleableLevels.find((level) => level > viewingLevel)
@@ -302,7 +280,7 @@ export const useApplyHotkeys = ({
   }
   const decrementViewingLevel = () => {
     if (isBirdsEye) {
-      stepBirdsEyeLevel(-1)
+      navigateBirdsEyeLevel(-1)
       return
     }
     const priorLevels = cycleableLevels.filter((level) => level < viewingLevel)
@@ -507,11 +485,9 @@ export const useApplyHotkeys = ({
     cycleNextPieceRotation,
     birdsEyeMaxViewingLevel: birdsEyeLevels.maximum,
     canIncrementViewingLevel: isBirdsEye
-      ? birdsEyeCurrentLevel < birdsEyeLevels.maximum
+      ? viewingLevel < birdsEyeLevels.maximum
       : viewingLevel < allowedMaxLevel,
-    canDecrementViewingLevel: isBirdsEye
-      ? birdsEyeCurrentLevel > 0
-      : viewingLevel > 0,
+    canDecrementViewingLevel: viewingLevel > 0,
     canRotatePiece:
       isPlacementPenMode(penMode) ||
       penMode === OBJECTIVE_MARKER_PEN_MODE ||

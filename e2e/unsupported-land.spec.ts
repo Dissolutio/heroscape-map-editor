@@ -68,6 +68,9 @@ for (const look of ['Free camera', 'Flat tiles'] as const) {
     expect((await snapshot(page))?.unsupportedPieceUIDs).toEqual([])
 
     // Select the bottom tile and delete it through the UI.
+    if (look === 'Flat tiles') {
+      await page.getByRole('button', { name: 'View level 1' }).click()
+    }
     await setPen(page, 'select', 1)
     await clickPiece(page, bottom)
     await expect
@@ -79,6 +82,7 @@ for (const look of ['Free camera', 'Flat tiles'] as const) {
       .poll(async () => (await snapshot(page))?.unsupportedPieceUIDs)
       .toEqual([top])
     if (look === 'Flat tiles') {
+      await page.getByRole('button', { name: 'View level 2' }).click()
       await expect
         .poll(() =>
           page.evaluate(
