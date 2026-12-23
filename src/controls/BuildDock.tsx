@@ -1,28 +1,45 @@
+import { TouchHelp } from '@/components/ui/touch-help'
+import { usePickerSwipe } from './usePickerSwipe'
+import { doubleTap, sample, type Tap } from '../data/buildGestures'
+import { pullPiece } from '../world/drag/dragController'
+import { piecesSoFar } from '../data/pieces'
+import { isPickerModeAvailable } from './piecePickerOptions'
+import {
+  getEffectiveTerrainConstraintInventory,
+  getAvailableLandPrefixesForInventory,
+  hasActiveTerrainConstraints,
+} from '../utils/terrain-constraints'
+import {
+  reconcileLaurLegacyToStackableUsage,
+  countPiecesUsedOnMap,
+} from '../inventory/laurInventoryReconcile'
 import type { CameraControls } from '@react-three/drei'
 import type { RefObject } from 'react'
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkers'
 import { Button } from '@/components/ui/button'
-import { TouchHelp } from '@/components/ui/touch-help'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import useBoundStore from '../store/store'
 import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { MobileQuickActions } from './MobileQuickActions'
 import { SelectedPieceToolbox } from './SelectedPieceToolbox'
 import { PieceFootprintPreview } from './PieceFootprintPreview'
-import { penModeLabel, pickerGlyphs } from '../data/buildPickerFamilies'
+import {
+  penModeLabel,
+  pickerGlyphs,
+  buildPickerGroups,
+  pickerFamilyNames,
+  pickerFamilyFor,
+} from '../data/buildPickerFamilies'
 import { PICK_PEN_MODE, SELECT_PEN_MODE } from '../types'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
-import { GiArrowCursor } from 'react-icons/gi'
-import { MdColorize } from 'react-icons/md'
+import { MdColorize, MdSearch } from 'react-icons/md'
 import { PiecePicker } from './PiecePicker'
 import { useRecentPieces } from './useRecentPieces'
 import { PiecePickerIcon } from './PiecePickerIcon'
-import PieceSizeSelect from './PieceSizeSelect'
 import RotationSelect from './RotationSelect'
 import UndoRedoButtonGroup from './UndoRedoButtonGroup'
 import ViewingLevelInput from './ViewingLevelInput'
 import ObjectiveMarkerControls from './ObjectiveMarkerControls'
-import { usePickerSwipe } from './usePickerSwipe'
 import type { useApplyHotkeys } from './useApplyHotkeys'
 
 export function BuildDock({
@@ -35,267 +52,409 @@ export function BuildDock({
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const penMode = useBoundStore((s) => s.penMode)
   const is2DOpen = useBoundStore((s) => s.is2DOpen)
-  const pieceSize = useBoundStore((s) => s.pieceSize)
+
   const compact = useMediaQuery('(width < 600px), (height <= 500px)')
   const isMarker = penMode === OBJECTIVE_MARKER_PEN_MODE
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const isShowingToolbox = isTouchFirst && selectedPieceIDs.length > 0
-  const isPhoneMultiSelect = useBoundStore((s) => s.isPhoneMultiSelect)
+  useEffect(() => {
+    if (!isShowingToolbox) useBoundStore.getState().setIsPhoneMultiSelect(false)
+  }, [isShowingToolbox])
+  const trigger = useRef<HTMLButtonElement>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const recent = useRecentPieces()
-  const rememberedSizes = useRef(new Map<string, number>())
-  const savedPhonePen = useRef<{
-    mode: string
-    size: number
-    rotation: number
-  } | null>(null)
-  useEffect(() => {
-    rememberedSizes.current.set(penMode, pieceSize)
-  }, [penMode, pieceSize])
-  const choose = (mode: string) => {
-    const state = useBoundStore.getState()
-    const preferredSize =
-      mode === state.lastPenMode
-        ? state.lastPenSize
-        : rememberedSizes.current.get(mode)
-    state.togglePenMode(mode, { preferredSize })
-    if (compact || mode === PICK_PEN_MODE) setPickerOpen(false)
-    if (document.activeElement instanceof HTMLElement)
-      document.activeElement.blur()
-  }
-  const finishPhoneSelection = () => {
-    const state = useBoundStore.getState()
-    const saved = savedPhonePen.current
-    state.setIsPhoneMultiSelect(false)
-    state.setSelectedPieceIDs([])
-    savedPhonePen.current = null
-    setPickerOpen(false)
-    if (!saved) return
-    state.togglePenMode(saved.mode, {
-      preferredSize: saved.size,
-      preserveSelection: true,
-    })
-    state.togglePenModeRotation(saved.rotation)
-  }
-  const togglePhoneSelection = () => {
-    if (isPhoneMultiSelect) {
-      finishPhoneSelection()
-      return
-    }
-    const state = useBoundStore.getState()
-    const isInSelectMode = state.penMode === SELECT_PEN_MODE
-    savedPhonePen.current = {
-      mode: isInSelectMode ? state.lastPenMode : state.penMode,
-      size: isInSelectMode ? state.lastPenSize : state.pieceSize,
-      rotation: state.penModeRotation,
-    }
-    state.setIsPhoneMultiSelect(true)
-    state.togglePenMode(SELECT_PEN_MODE, { preserveSelection: true })
-    setPickerOpen(false)
-  }
-  const selectButton = (
-    <Button
-      variant="ghost"
-      className="build-select-tool"
-      aria-label="Select"
-      title="Select pieces on the map"
-      aria-pressed={
-        isTouchFirst ? isPhoneMultiSelect : penMode === SELECT_PEN_MODE
-      }
-      onClick={() =>
-        isTouchFirst ? togglePhoneSelection() : choose(SELECT_PEN_MODE)
-      }
-    >
-      {isPhoneMultiSelect && selectedPieceIDs.length > 0 ? (
-        <span aria-hidden="true">{selectedPieceIDs.length}</span>
-      ) : (
-        <GiArrowCursor />
-      )}
-    </Button>
-  )
-  const lastPenMode = useBoundStore((s) => s.lastPenMode)
-  const displayMode =
-    penMode === SELECT_PEN_MODE || penMode === PICK_PEN_MODE
-      ? lastPenMode
-      : penMode
-  const pieceName = penModeLabel(displayMode)
-  const [flight, setFlight] = useState<{
-    x: number
-    y: number
-    dx: number
-    dy: number
-    inventoryID: string
-    rotation: number
-  } | null>(null)
-  const dockRef = useRef<HTMLElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
   const swipe = usePickerSwipe(() => setPickerOpen(false))
 
-  useEffect(() => {
-    if (!pickerOpen || isShowingToolbox || is2DOpen) return
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      if (document.querySelector('[role="listbox"], [role="dialog"]')) return
-      event.preventDefault()
-      event.stopPropagation()
-      setPickerOpen(false)
-      triggerRef.current?.focus({ preventScroll: true })
+  const last = useBoundStore((s) => s.lastPenMode)
+  const size = useBoundStore((s) => s.lastPenSize)
+  const active = isMarker ? penMode : getPieceIDForPenMode(last, size)
+  const painting = penMode !== SELECT_PEN_MODE && penMode !== PICK_PEN_MODE
+  const turning =
+    useBoundStore((s) => !!s.dragPreview || !!s.objectiveMarkerDragPreview) &&
+    isTouchFirst
+  const setsUsed = useBoundStore((s) => s.hexMap.setsUsed)
+  const terrainConstraintSource = useBoundStore(
+    (s) => s.terrainConstraintSource,
+  )
+  const customConstraintInventory = useBoundStore(
+    (s) => s.customConstraintInventory,
+  )
+  const customConstraintInventoryFileName = useBoundStore(
+    (s) => s.customConstraintInventoryFileName,
+  )
+  const userPieceInventory = useBoundStore((s) => s.userPieceInventory)
+  const includeVC = useBoundStore((s) => s.includeVCContent)
+  const board = useBoundStore((s) => s.boardPieces)
+  const inventory = getEffectiveTerrainConstraintInventory({
+    setsUsed,
+    terrainConstraintSource,
+    customConstraintInventory,
+    userPieceInventory,
+  })
+  const constrained = hasActiveTerrainConstraints({
+    setsUsed,
+    terrainConstraintSource,
+    customConstraintInventoryFileName,
+  })
+  const used = constrained
+    ? reconcileLaurLegacyToStackableUsage({
+        availableInventory: inventory,
+        usedInventory: countPiecesUsedOnMap(board, setsUsed),
+      }).reconciledUsedInventory
+    : {}
+  const land = getAvailableLandPrefixesForInventory(inventory)
+  const ids = [...new Set(buildPickerGroups.flatMap((g) => g.ids))].filter(
+    (id) =>
+      isPickerModeAvailable(id, {
+        inventory,
+        constrained,
+        land,
+        includeVC,
+        current: '',
+      }),
+  )
+  const [family, setFamily] = useState('')
+  const strip = useRef<HTMLDivElement>(null)
+  function changeFamily(next: string) {
+    const row = strip.current
+    if (!row) return
+    const button = row.querySelector<HTMLElement>(
+      `[data-family="${next || family}"]`,
+    )
+    const x = button?.getBoundingClientRect().x ?? 0
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!reduced) {
+      for (const child of row.querySelectorAll<HTMLElement>('.stock-family')) {
+        if (!child.contains(button ?? null))
+          child.animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: 95,
+            fill: 'forwards',
+          })
+      }
     }
-    window.addEventListener('keydown', closeOnEscape, true)
-    return () => window.removeEventListener('keydown', closeOnEscape, true)
-  }, [pickerOpen, isShowingToolbox, is2DOpen])
-
-  useEffect(() => {
-    const handlePiecePlaced = (event: Event) => {
-      if (!isTouchFirst) return
-      const { x, y, inventoryID, rotation } = (
-        event as CustomEvent<{
-          x: number
-          y: number
-          inventoryID: string
-          rotation: number
-        }>
-      ).detail
-      const bounds = dockRef.current?.getBoundingClientRect()
-      if (!bounds) return
-      setFlight({
-        x: bounds.left + bounds.width / 2,
-        y: bounds.top + bounds.height / 2,
-        dx: x - (bounds.left + bounds.width / 2),
-        dy: y - (bounds.top + bounds.height / 2),
-        inventoryID,
-        rotation,
-      })
+    const update = () => {
+      setFamily(next)
+      row.scrollLeft = 0
+      if (!reduced && button)
+        requestAnimationFrame(() => {
+          const dx = x - button.getBoundingClientRect().x
+          button.animate([{ translate: `${dx}px 0` }, { translate: '0 0' }], {
+            duration: 205,
+            easing: 'ease-out',
+          })
+        })
     }
-    window.addEventListener('hexoscape:piece-placed', handlePiecePlaced)
-    return () =>
-      window.removeEventListener('hexoscape:piece-placed', handlePiecePlaced)
-  }, [isTouchFirst])
-
+    if (reduced || !next) update()
+    else window.setTimeout(update, 95)
+  }
+  const previous = useRef<Tap>()
+  useEffect(() => {
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || document.querySelector('[role=dialog]'))
+        return
+      if (pickerOpen) {
+        setPickerOpen(false)
+        trigger.current?.focus()
+      } else if (painting)
+        useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
+    }
+    window.addEventListener('keydown', onEscape)
+    return () => window.removeEventListener('keydown', onEscape)
+  }, [painting, pickerOpen])
+  const choose = (id: string, paint: boolean) => {
+    const state = useBoundStore.getState()
+    const piece = piecesSoFar[id]
+    const mode = piece?.landPrefix ?? id
+    state.togglePenMode(mode, {
+      preferredSize: piece?.variantOrder ?? piece?.size,
+    })
+    if (!paint) useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
+    if (compact || !paint) setPickerOpen(false)
+  }
+  useEffect(() => {
+    const back = (event: Event) => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      const { x, y, id, index } = (event as CustomEvent).detail
+      const target =
+        document.querySelector<HTMLElement>(
+          `[data-stock="${CSS.escape(id)}"]`,
+        ) ??
+        document.querySelector<HTMLElement>(
+          `[data-family="${pickerFamilyFor.get(id)}"]`,
+        ) ??
+        strip.current
+      if (!target) return
+      target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      const rect = target.getBoundingClientRect()
+      const ghost = document.createElement('div')
+      ghost.className = 'return-piece'
+      const icon = target.querySelector('svg')
+      if (icon) ghost.append(icon.cloneNode(true))
+      else ghost.textContent = penModeLabel(id)
+      document.body.append(ghost)
+      const endX = Math.min(
+        innerWidth - 40,
+        Math.max(40, rect.x + rect.width / 2),
+      )
+      const flight = ghost.animate(
+        [
+          { transform: `translate(${x + index * 12}px,${y}px)` },
+          { transform: `translate(${endX}px,${rect.y + 30}px) scale(.45)` },
+        ],
+        { duration: 320, easing: 'ease-in', fill: 'forwards' },
+      )
+      flight.onfinish = () => {
+        ghost.remove()
+        target.animate([{ scale: 1 }, { scale: 1.16 }, { scale: 1 }], 220)
+      }
+    }
+    window.addEventListener('dock-return', back)
+    return () => window.removeEventListener('dock-return', back)
+  }, [])
+  function tile(id: string, top = false) {
+    const piece = piecesSoFar[id]
+    const name = penModeLabel(id)
+    const left =
+      constrained && inventory[id] !== undefined
+        ? Math.max(0, inventory[id] - (used[id] ?? 0))
+        : undefined
+    const disabled = left === 0 || !ids.includes(id)
+    return (
+      <Button
+        key={id}
+        variant="ghost"
+        className="stock"
+        data-stock={top ? undefined : id}
+        disabled={disabled}
+        aria-label={top ? `Active Piece ${name}` : name}
+        title={`${name} · Double-tap to paint`}
+        aria-pressed={active === id}
+        onPointerDown={(e) => {
+          if (e.button !== 0 || !e.isPrimary) return
+          const start = e.nativeEvent
+          const button = e.currentTarget
+          button.setPointerCapture(e.pointerId)
+          const cleanup = () => {
+            button.onpointermove = null
+            button.onpointerup = null
+            button.onpointercancel = null
+          }
+          button.onpointercancel = cleanup
+          button.onpointermove = (event) => {
+            if (event.pointerId !== start.pointerId) return
+            const dx = Math.abs(event.clientX - start.clientX),
+              dy = event.clientY - start.clientY
+            if (Math.max(dx, Math.abs(dy)) < 8) return
+            cleanup()
+            previous.current = undefined
+            if (
+              !top &&
+              dx > Math.abs(dy) &&
+              start.pointerType === 'mouse' &&
+              strip.current
+            ) {
+              const scroller = strip.current
+              const offset = scroller.scrollLeft
+              button.onpointermove = (move) => {
+                scroller.scrollLeft = offset + start.clientX - move.clientX
+              }
+              button.onpointerup = cleanup
+              button.onpointercancel = cleanup
+              return
+            }
+            if (!piece || (!top && (dy > 0 || dx > Math.abs(dy)))) return
+            choose(id, false)
+            pullPiece(start, event, id)
+          }
+          button.onpointerup = () => {
+            cleanup()
+            const tap = { ...sample(start), id: top ? `active:${id}` : id }
+            if (doubleTap(previous.current, tap)) {
+              previous.current = undefined
+              choose(id, !(painting && active === id))
+            } else {
+              previous.current = tap
+              if (id !== active) choose(id, false)
+            }
+          }
+        }}
+        onClick={(e) => {
+          if (e.detail === 0) choose(id, !(painting && active === id))
+        }}
+      >
+        {piece?.landPrefix ? (
+          <PieceFootprintPreview inventoryID={id} rotation={0} />
+        ) : (
+          <PiecePickerIcon id={id} />
+        )}
+        <span>
+          {top && painting ? 'Painting · ' : ''}
+          {name}
+        </span>
+        {left !== undefined && <b>{left}</b>}
+      </Button>
+    )
+  }
+  if (is2DOpen)
+    return (
+      <section
+        aria-label="Build dock"
+        className="build-controls-container"
+        data-2d="true"
+      >
+        <MobileQuickActions actions={actions} />
+        <div className="build-picker-contents">
+          <ViewingLevelInput actions={actions} />
+        </div>
+      </section>
+    )
   return (
     <section
       aria-label="Build dock"
-      tabIndex={-1}
-      ref={dockRef}
-      className="build-controls-container"
-      data-piece-selected={isShowingToolbox}
-      data-2d={is2DOpen}
+      data-return-zone=""
+      className="pull-dock bg-card border-t"
     >
-      {!is2DOpen && (
-        <div className="build-dock-history p-2">
-          <UndoRedoButtonGroup />
-        </div>
-      )}
-      {is2DOpen && <MobileQuickActions actions={actions} />}
-      <div className="build-picker-contents">
-        {isShowingToolbox ? (
-          <SelectedPieceToolbox
-            onDone={finishPhoneSelection}
-            selectButton={isTouchFirst ? selectButton : undefined}
+      <div className="dock-actions">
+        {!compact && <UndoRedoButtonGroup />}
+        <Button
+          variant="ghost"
+          ref={trigger}
+          aria-label="Build picker"
+          aria-expanded={pickerOpen}
+          onClick={() => setPickerOpen(!pickerOpen)}
+        >
+          <MdSearch />
+          <span className="sr-only">
+            {penModeLabel(isMarker ? penMode : last)}
+          </span>
+        </Button>
+        <Button
+          variant="ghost"
+          aria-label="Pick from map"
+          aria-pressed={penMode === PICK_PEN_MODE}
+          onClick={() =>
+            useBoundStore
+              .getState()
+              .togglePenMode(
+                penMode === PICK_PEN_MODE ? SELECT_PEN_MODE : PICK_PEN_MODE,
+              )
+          }
+        >
+          <MdColorize />
+        </Button>
+        {painting && (
+          <Button
+            onClick={() =>
+              useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
+            }
+          >
+            Stop painting
+          </Button>
+        )}
+        {painting && (
+          <RotationSelect
+            cameraControlsRef={cameraControlsRef}
+            compact={compact}
           />
-        ) : (
-          <>
-            {!is2DOpen && (
-              <>
-                {!isMarker && <PieceSizeSelect penMode={displayMode} />}
-                <div className="build-piece-tools">
-                  {selectButton}
-                  <TouchHelp
-                    label={pieceName}
-                    text={pickerGlyphs.get(displayMode)?.description}
-                  >
-                    <Button
-                      ref={triggerRef}
-                      variant="outline"
-                      className="build-current-piece w-full min-w-0 justify-start"
-                      aria-label="Build picker"
-                      aria-expanded={pickerOpen}
-                      aria-controls={pickerOpen ? 'piece-picker' : undefined}
-                      onClick={() => setPickerOpen((open) => !open)}
-                    >
-                      <PiecePickerIcon
-                        id={getPieceIDForPenMode(
-                          displayMode,
-                          displayMode === penMode ? pieceSize : 0,
-                        )}
-                      />
-                      <span className="truncate">{pieceName}</span>
-                    </Button>
-                  </TouchHelp>
-                  {!compact && (
-                    <Button
-                      variant="ghost"
-                      aria-label="Pick from map"
-                      title="Click a piece to make it the pen mode (or middle-click one at any time)"
-                      aria-pressed={penMode === PICK_PEN_MODE}
-                      onClick={() => choose(PICK_PEN_MODE)}
-                    >
-                      <MdColorize />
-                    </Button>
-                  )}
-                </div>
-                {isMarker && !compact && <ObjectiveMarkerControls />}
-                <RotationSelect
-                  cameraControlsRef={cameraControlsRef}
-                  compact={compact}
-                />
-              </>
-            )}
-          </>
         )}
         <ViewingLevelInput actions={actions} />
       </div>
-      {pickerOpen && !isShowingToolbox && !is2DOpen && (
-        <section
-          id="piece-picker"
-          aria-label="Piece picker"
-          className="piece-picker-panel"
-          {...(compact ? swipe : {})}
-        >
-          {compact && isMarker && (
-            <div className="p-2">
-              <ObjectiveMarkerControls />
+      {active && (
+        <div className="active-stock" data-paint={painting}>
+          <TouchHelp
+            label={penModeLabel(active)}
+            text={pickerGlyphs.get(active)?.description}
+          >
+            {tile(active, true)}
+          </TouchHelp>
+        </div>
+      )}
+      {isMarker && !pickerOpen && (
+        <div className="absolute bottom-[calc(100%+64px)] bg-card">
+          <ObjectiveMarkerControls />
+        </div>
+      )}
+      {isShowingToolbox && (
+        <div className="build-picker-contents">
+          <SelectedPieceToolbox
+            onDone={() => useBoundStore.getState().setSelectedPieceIDs([])}
+          />
+        </div>
+      )}
+      <div
+        className="stock-row"
+        ref={strip}
+        onWheel={(e) => {
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX))
+            e.currentTarget.scrollLeft += e.deltaY
+        }}
+      >
+        {pickerFamilyNames.map((f) => {
+          const items = ids.filter((id) => pickerFamilyFor.get(id) === f)
+          if (!items.length) return null
+          if (compact && family && family !== f) return null
+          return (
+            <div key={f} className="stock-family">
+              {compact ? (
+                <Button
+                  variant="ghost"
+                  className="stock family"
+                  data-family={f}
+                  onClick={() => {
+                    changeFamily(family ? '' : f)
+                  }}
+                >
+                  <PiecePickerIcon id="" family={f} />
+                  {family ? '‹ ' : ''}
+                  {f}
+                </Button>
+              ) : (
+                <strong>{f}</strong>
+              )}
+              {(!compact || family) && items.map((id) => tile(id))}
             </div>
-          )}
+          )
+        })}
+      </div>
+      {turning && (
+        <div className="absolute inset-0 bg-primary text-primary-foreground grid place-items-center font-bold">
+          Tap to turn
+        </div>
+      )}
+      {pickerOpen && (
+        <section
+          aria-label="Piece picker"
+          {...(compact ? swipe : {})}
+          className="absolute bottom-[calc(100%+62px)] left-0 bg-card max-h-[60dvh] overflow-auto w-full max-w-md z-20"
+        >
+          {isMarker && <ObjectiveMarkerControls />}
           <PiecePicker
-            choose={choose}
-            recent={recent}
             beforeSearch={
               compact && (
                 <Button
                   variant="ghost"
-                  className="min-h-11 shrink-0 px-2"
-                  aria-pressed={penMode === PICK_PEN_MODE}
-                  title="Tap a piece to make it the pen mode"
-                  onClick={() => choose(PICK_PEN_MODE)}
+                  title="Tap a piece to make it the Active Piece"
+                  onClick={() => {
+                    useBoundStore.getState().togglePenMode(PICK_PEN_MODE)
+                    setPickerOpen(false)
+                  }}
                 >
-                  <MdColorize />
                   Pick from map
                 </Button>
               )
             }
+            choose={(mode) => {
+              const store = useBoundStore.getState()
+              store.togglePenMode(mode)
+              if (mode !== OBJECTIVE_MARKER_PEN_MODE)
+                store.togglePenMode(SELECT_PEN_MODE)
+              if (compact) setPickerOpen(false)
+              if (document.activeElement instanceof HTMLElement)
+                document.activeElement.blur()
+            }}
+            recent={recent}
           />
         </section>
-      )}
-      {flight && (
-        <span
-          aria-hidden="true"
-          className="build-piece-flight"
-          onAnimationEnd={() => setFlight(null)}
-          style={
-            {
-              left: flight.x,
-              top: flight.y,
-              '--flight-x': `${flight.dx}px`,
-              '--flight-y': `${flight.dy}px`,
-            } as CSSProperties
-          }
-        >
-          <PieceFootprintPreview
-            inventoryID={flight.inventoryID}
-            rotation={flight.rotation}
-          />
-        </span>
       )}
     </section>
   )

@@ -140,7 +140,7 @@ function EmptyHex({
       userData={{ boxSelectionPieceUID: boardHex.boardPieceUID }}
       onPointerDown={(e: ThreeEvent<PointerEvent>) => {
         const mat = voidMatAtHex()
-        if (mat) pressPieceForDrag(e, mat.uid)
+        pressPieceForDrag(e, mat?.uid, boardHex)
       }}
       onPointerUp={handleUp}
       onClick={(e: ThreeEvent<MouseEvent>) => onClick(e, boardHex)}

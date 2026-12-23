@@ -64,6 +64,12 @@ export default function MyCameraControls({
     }
     const pointerDown = (event: PointerEvent) => {
       if (event.pointerType !== 'touch') return
+      // A completed drag consumes pointerup at window capture, before this
+      // pinch tracker sees it. A primary touch starts a fresh contact set.
+      if (event.isPrimary) {
+        points.clear()
+        pinch = undefined
+      }
       points.set(event.pointerId, { x: event.clientX, y: event.clientY })
       if (points.size >= 2) {
         controls.touches.two = CameraControlsImpl.ACTION.TOUCH_TRUCK

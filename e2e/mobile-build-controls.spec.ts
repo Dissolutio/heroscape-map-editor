@@ -92,8 +92,9 @@ test('mobile picker retains its selection through collapse and Settings', async 
   await expect(handle).toHaveAttribute('aria-expanded', 'true')
 
   await pickPieceByName(page, 'Sand')
-  const size = dock.getByRole('button', { name: '2, 2-hex sized piece' })
-  await size.click()
+  await dock.locator('[data-family=Land]').click()
+  const size = dock.locator('[data-stock=s2]')
+  await size.dblclick()
   await openBuildPicker(page)
   await handle.focus()
   await page.keyboard.press('Space')
@@ -137,11 +138,8 @@ for (const viewport of [
       await waitForStillMap(page)
       expect(await screenPosition()).toEqual(initial)
       await pickPieceByName(page, 'Sand')
-      await expect(
-        buildDock(page).getByRole('group', {
-          name: 'piece select for current pen mode',
-        }),
-      ).toBeVisible()
+      await buildDock(page).locator('[data-family=Land]').tap()
+      await expect(buildDock(page).locator('[data-stock=s2]')).toBeVisible()
       await waitForStillMap(page)
       expect(await screenPosition()).toEqual(initial)
 
@@ -190,7 +188,7 @@ for (const viewport of [
 test.describe('phone multi-select', () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true })
 
-  test('adds and removes pieces, ignores empty taps, and restores the pen', async ({
+  test('adds and removes pieces, ignores empty taps, and keeps the Active Piece', async ({
     page,
   }) => {
     await page.goto(FIXTURE_URL)
@@ -198,9 +196,9 @@ test.describe('phone multi-select', () => {
     await setBirdsEyeAtLevel(page, 1)
     await setPen(page, Pieces.cannon, 1, 3)
     const before = await page.evaluate(() => window.__TEST__?.snapshot())
-    const select = buildDock(page).getByRole('button', { name: 'Select' })
-    await select.tap()
-    await expect(select).toHaveAttribute('aria-pressed', 'true')
+    const select = page.locator('#phone-multi')
+    await page.getByText('Stop painting', { exact: true }).tap()
+    await expect(select).toHaveCount(0)
     await expect
       .poll(() => page.evaluate(() => window.__TEST__?.snapshot().penMode))
       .toBe('select')
@@ -216,6 +214,9 @@ test.describe('phone multi-select', () => {
       r: 2,
     })
     await tapPiece(page, first)
+    await expect(select).not.toBeChecked()
+    await page.getByText('Multi-select', { exact: true }).tap()
+    await expect(select).toBeChecked()
     await tapPiece(page, second)
     await expect
       .poll(() =>
@@ -224,9 +225,8 @@ test.describe('phone multi-select', () => {
       .toEqual([first, second])
     const toolbox = page.getByTestId('selected-piece-toolbox')
     await expect(toolbox).toContainText('2 pieces selected')
-    await expect(
-      toolbox.getByRole('button', { name: 'Select', exact: true }),
-    ).toContainText('2')
+    await expect(select).toBeChecked()
+    await expect(toolbox.locator('label[for=phone-multi]')).toContainText('2')
     for (const name of ['Rotate piece', 'Level Up', 'Level Down', 'Delete']) {
       await expect(toolbox.getByRole('button', { name })).toBeVisible()
     }
@@ -257,29 +257,28 @@ test.describe('phone multi-select', () => {
       )
       .toEqual([])
     const afterDone = await page.evaluate(() => window.__TEST__?.snapshot())
-    expect(afterDone?.penMode).toBe(before?.penMode)
-    expect(afterDone?.penPieceID).toBe(before?.penPieceID)
-    expect(afterDone?.pieceSize).toBe(before?.pieceSize)
+    expect(afterDone?.penMode).toBe('select')
+    expect(afterDone?.activeMode).toBe(before?.penMode)
+    expect(afterDone?.activePieceID).toBe(before?.penPieceID)
+    expect(afterDone?.activeSize).toBe(before?.pieceSize)
     expect(afterDone?.penModeRotation).toBe(before?.penModeRotation)
 
-    await select.tap()
     await tapPiece(page, first)
-    const activeSelect = buildDock(page).getByRole('button', {
-      name: 'Select',
-      exact: true,
-    })
-    await expect(activeSelect).toHaveAttribute('aria-pressed', 'true')
-    await activeSelect.tap()
-    await expect(activeSelect).toHaveAttribute('aria-pressed', 'false')
+    const toggle = page.locator('label[for=phone-multi]')
+    await toggle.tap()
+    await expect(select).toBeChecked()
+    await toggle.tap()
+    await expect(select).toHaveCount(0)
     await expect
       .poll(() =>
         page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
       )
       .toEqual([])
     const afterToggle = await page.evaluate(() => window.__TEST__?.snapshot())
-    expect(afterToggle?.penMode).toBe(before?.penMode)
-    expect(afterToggle?.penPieceID).toBe(before?.penPieceID)
-    expect(afterToggle?.pieceSize).toBe(before?.pieceSize)
+    expect(afterToggle?.penMode).toBe('select')
+    expect(afterToggle?.activeMode).toBe(before?.penMode)
+    expect(afterToggle?.activePieceID).toBe(before?.penPieceID)
+    expect(afterToggle?.activeSize).toBe(before?.pieceSize)
     expect(afterToggle?.penModeRotation).toBe(before?.penModeRotation)
   })
 })

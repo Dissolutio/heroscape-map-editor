@@ -251,7 +251,9 @@ test('a moved release on a piece does not select it', async ({ page }) => {
     .toEqual([])
 })
 
-test('a moved release in pen mode does not paint', async ({ page }) => {
+test('a one-hex paint stroke returning to its start paints once and undoes once', async ({
+  page,
+}) => {
   await page.goto(URL)
   await waitForAppReady(page)
   await setPen(page, 'gn', 1)
@@ -272,6 +274,10 @@ test('a moved release in pen mode does not paint', async ({ page }) => {
   await page.mouse.up()
   await waitForAppReady(page)
 
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
+    .toBe(before.length + 1)
+  await page.keyboard.press('Control+z')
   await expect
     .poll(async () => page.evaluate(() => window.__TEST__?.listPieces() ?? []))
     .toEqual(before)

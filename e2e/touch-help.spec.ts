@@ -215,7 +215,7 @@ test.describe('touch help on phones', () => {
       dock
         .getByRole('region', { name: 'Piece picker' })
         .getByRole('button', { name: 'Pick from map', exact: true }),
-    ).toHaveAttribute('title', 'Tap a piece to make it the pen mode')
+    ).toHaveAttribute('title', 'Tap a piece to make it the Active Piece')
     await expect(
       dock
         .getByRole('button', { name: 'Objective Marker', exact: true })

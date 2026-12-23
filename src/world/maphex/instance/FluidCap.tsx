@@ -168,7 +168,7 @@ function FluidCap({
       onPointerEnter={handlePointerEnter}
       onPointerOut={handlePointerOut}
       onPointerDown={(e: ThreeEvent<PointerEvent>) =>
-        isVisible && pressPieceForDrag(e, boardHex.boardPieceUID)
+        isVisible && pressPieceForDrag(e, boardHex.boardPieceUID, boardHex)
       }
       onPointerMove={(e: ThreeEvent<PointerEvent>) => {
         if (!isVisible) return
