@@ -12,6 +12,7 @@ import {
   Raycaster,
   Vector2,
   Vector3,
+  type Intersection,
   type Object3D,
 } from 'three'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
@@ -248,8 +249,19 @@ function TestBridgeInner() {
         ),
         camera,
       )
-      const state = useBoundStore.getState()
       const rawIntersections = raycaster.intersectObject(scene, true)
+      const flatTileIntersections: Intersection[] = []
+      scene.traverse((object) => {
+        if (
+          object instanceof Mesh &&
+          Array.isArray(object.userData.flatTileVertexUIDs)
+        ) {
+          Mesh.prototype.raycast.call(object, raycaster, flatTileIntersections)
+        }
+      })
+      rawIntersections.push(...flatTileIntersections)
+      rawIntersections.sort((first, second) => first.distance - second.distance)
+      const state = useBoundStore.getState()
       const intersections =
         state.cameraMode === 'birdsEye'
           ? filterBirdsEyeIntersections(rawIntersections)
