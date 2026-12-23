@@ -157,7 +157,6 @@ export function OperationPiecePreviewItem({
 }: {
   originalBp: BoardPiece
   previewBp: BoardPiece
-  /** false: the pointer passes through the ghost (a drag ghost sits under it) */
   showArrow?: boolean
   opacity?: number
 }) {

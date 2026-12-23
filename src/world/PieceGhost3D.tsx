@@ -35,7 +35,7 @@ export function PieceGhost3D({
   bp,
   kind,
   unsupported = false,
-  opacity = kind === 'pen' ? PIECE_PREVIEW_OPACITY : OPERATION_PREVIEW_OPACITY,
+  opacity: opacityOverride,
   underHexes,
   isShipDeckUnder,
 }: Props) {
@@ -47,6 +47,14 @@ export function PieceGhost3D({
   const isLand =
     isSolidTerrainHex(piece?.terrain ?? '') ||
     isFluidTerrainHex(piece?.terrain ?? '')
+  // Dragged land and Laur add-ons look like the pen's preview; other ghosts
+  // are fainter, so the arrow stands out.
+  const isSolidGhost =
+    kind === 'pen' ||
+    (kind === 'drag' && (isLand || isPortAddonPieceID(bp.inventoryID)))
+  const opacity =
+    opacityOverride ??
+    (isSolidGhost ? PIECE_PREVIEW_OPACITY : OPERATION_PREVIEW_OPACITY)
   const supportHex =
     boardHexes[genBoardHexID({ ...bp.pieceCoords, altitude: bp.altitude })]
 

@@ -631,12 +631,13 @@ export function SelectedPieceControls({
       moves.push({ uid: bp.uid, newPieceCoords: bp.pieceCoords, newAltitude })
     }
     movePieces({ moves })
-    const movedPieces = selectedTransformPieces.map((bp) => ({
-      ...bp,
-      altitude: bp.altitude + delta,
-    }))
+    const movedPieces = selectedTransformPieces
+      .filter((bp) => bp.altitude + delta >= 0)
+      .map((bp) => ({ ...bp, altitude: bp.altitude + delta }))
     setPiecePreviews(
-      movedPieces.map((bp) => ({ ...bp, altitude: bp.altitude + delta })),
+      movedPieces
+        .filter((bp) => bp.altitude + delta >= 0)
+        .map((bp) => ({ ...bp, altitude: bp.altitude + delta })),
     )
   }
 
