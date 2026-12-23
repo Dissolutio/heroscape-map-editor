@@ -42,6 +42,33 @@ import ViewingLevelInput from './ViewingLevelInput'
 import ObjectiveMarkerControls from './ObjectiveMarkerControls'
 import type { useApplyHotkeys } from './useApplyHotkeys'
 
+const placementHintKey = 'dock-placement-hint-seen'
+const paintHintKey = 'dock-paint-hint-seen'
+const placementHint = 'Pull a piece onto the map'
+const paintHint = 'Double-tap a piece to paint with it.'
+
+function hasSeenDockHint(key: string) {
+  try {
+    return localStorage.getItem(key) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markDockHintSeen(key: string) {
+  try {
+    localStorage.setItem(key, '1')
+  } catch {
+    return
+  }
+}
+
+function initialDockHint() {
+  if (!hasSeenDockHint(placementHintKey)) return placementHint
+  if (!hasSeenDockHint(paintHintKey)) return paintHint
+  return null
+}
+
 export function BuildDock({
   actions,
   cameraControlsRef,
@@ -69,9 +96,10 @@ export function BuildDock({
   const size = useBoundStore((s) => s.lastPenSize)
   const active = isMarker ? penMode : getPieceIDForPenMode(last, size)
   const painting = penMode !== SELECT_PEN_MODE && penMode !== PICK_PEN_MODE
-  const turning =
-    useBoundStore((s) => !!s.dragPreview || !!s.objectiveMarkerDragPreview) &&
-    isTouchFirst
+  const draggingPiece = useBoundStore(
+    (s) => !!s.dragPreview || !!s.objectiveMarkerDragPreview,
+  )
+  const turning = draggingPiece && isTouchFirst
   const setsUsed = useBoundStore((s) => s.hexMap.setsUsed)
   const terrainConstraintSource = useBoundStore(
     (s) => s.terrainConstraintSource,
@@ -85,6 +113,10 @@ export function BuildDock({
   const userPieceInventory = useBoundStore((s) => s.userPieceInventory)
   const includeVC = useBoundStore((s) => s.includeVCContent)
   const board = useBoundStore((s) => s.boardPieces)
+  const markerCount = useBoundStore(
+    (s) => s.hexMap.objectiveMarkers?.length ?? 0,
+  )
+  const pieceCount = board.length + markerCount
   const inventory = getEffectiveTerrainConstraintInventory({
     setsUsed,
     terrainConstraintSource,
@@ -103,6 +135,28 @@ export function BuildDock({
       }).reconciledUsedInventory
     : {}
   const land = getAvailableLandPrefixesForInventory(inventory)
+  const [dockHint, setDockHint] = useState(initialDockHint)
+  const pieceCountAtDragStart = useRef<number>()
+  useEffect(() => {
+    if (draggingPiece && pieceCountAtDragStart.current === undefined) {
+      pieceCountAtDragStart.current = pieceCount
+      return
+    }
+    if (draggingPiece || pieceCountAtDragStart.current === undefined) return
+    const placed = pieceCount > pieceCountAtDragStart.current
+    pieceCountAtDragStart.current = undefined
+    if (!placed) return
+    markDockHintSeen(placementHintKey)
+    if (!hasSeenDockHint(paintHintKey)) {
+      markDockHintSeen(paintHintKey)
+      setDockHint(paintHint)
+    } else {
+      setDockHint(null)
+    }
+  }, [draggingPiece, pieceCount])
+  useEffect(() => {
+    if (painting && dockHint === paintHint) setDockHint(null)
+  }, [dockHint, painting])
   const ids = [...new Set(buildPickerGroups.flatMap((g) => g.ids))].filter(
     (id) =>
       isPickerModeAvailable(id, {
@@ -227,7 +281,7 @@ export function BuildDock({
         data-stock={top ? undefined : id}
         disabled={disabled}
         aria-label={top ? `Active Piece ${name}` : name}
-        title={`${name} · Double-tap to paint`}
+        title={`${name} · ${top && painting ? 'Double-tap to stop painting' : 'Double-tap to paint'}`}
         aria-pressed={active === id}
         onPointerDown={(e) => {
           if (e.button !== 0 || !e.isPrimary) return
@@ -288,8 +342,10 @@ export function BuildDock({
           <PiecePickerIcon id={id} />
         )}
         <span>
-          {top && painting ? 'Painting · ' : ''}
-          {name}
+          {top && painting ? `Painting ${name}` : name}
+          {top && painting && (
+            <small className="active-stock-stop">Double-tap to stop</small>
+          )}
         </span>
         {left !== undefined && <b>{left}</b>}
       </Button>
@@ -360,13 +416,23 @@ export function BuildDock({
         <ViewingLevelInput actions={actions} />
       </div>
       {active && (
-        <div className="active-stock" data-paint={painting}>
+        <div
+          className="active-stock"
+          data-paint={painting}
+          data-turning={draggingPiece}
+        >
           <TouchHelp
             label={penModeLabel(active)}
             text={pickerGlyphs.get(active)?.description}
+            className="active-stock-help"
           >
             {tile(active, true)}
           </TouchHelp>
+        </div>
+      )}
+      {dockHint && (
+        <div className="dock-hint" aria-live="polite">
+          {dockHint}
         </div>
       )}
       {isMarker && !pickerOpen && (
@@ -417,8 +483,11 @@ export function BuildDock({
         })}
       </div>
       {turning && (
-        <div className="absolute inset-0 bg-primary text-primary-foreground grid place-items-center font-bold">
-          Tap to turn
+        <div className="dock-turn-overlay absolute inset-0 bg-primary text-primary-foreground grid place-items-center font-bold">
+          <span>
+            Tap to turn
+            <small>Drop here to put it back</small>
+          </span>
         </div>
       )}
       {pickerOpen && (

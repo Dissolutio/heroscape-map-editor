@@ -9,6 +9,34 @@ import {
   FIXTURE_URL,
   saveEvidence,
 } from './fixtures'
+import { openSettingsTab } from './settings'
+
+function overlaps(
+  first: { x: number; y: number; width: number; height: number },
+  second: { x: number; y: number; width: number; height: number },
+) {
+  return (
+    first.x < second.x + second.width &&
+    first.x + first.width > second.x &&
+    first.y < second.y + second.height &&
+    first.y + first.height > second.y
+  )
+}
+
+async function setTheme(
+  page: import('@playwright/test').Page,
+  theme: 'Light' | 'Dark',
+) {
+  const settings = await openSettingsTab(page, 'General')
+  await settings.getByRole('combobox', { name: 'Theme' }).click()
+  await page.getByRole('option', { name: theme, exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-theme',
+    theme.toLowerCase(),
+  )
+  await settings.getByRole('button', { name: 'Close settings' }).click()
+}
+
 for (const touch of [false, true]) {
   test.describe(touch ? 'phone pull' : 'mouse pull', () => {
     test.use({
@@ -101,11 +129,26 @@ for (const touch of [false, true]) {
       await waitForAppReady(page)
       await waitForStillMap(page)
       if (touch) await page.locator('[data-family="Land"]').tap()
+      await expect(page.getByText('Pull a piece onto the map')).toBeVisible()
       const tile = page.locator('[data-stock="g2"]')
       await expect(tile).toBeVisible()
-      await saveEvidence(page, touch ? 'dock-phone' : 'dock-desktop', {
-        animations: 'disabled',
-      })
+      if (!touch) {
+        await setTheme(page, 'Light')
+        await saveEvidence(page, 'dock-1280x800', {
+          animations: 'disabled',
+        })
+        await setTheme(page, 'Dark')
+        await saveEvidence(page, 'dock-1280x800-dark', {
+          animations: 'disabled',
+        })
+      } else {
+        await saveEvidence(page, 'dock-phone', {
+          animations: 'disabled',
+        })
+      }
+      const idleActiveColor = await page
+        .locator('.active-stock')
+        .evaluate((element) => getComputedStyle(element).backgroundColor)
       const bounds = await tile.boundingBox()
       const box = await page.locator('canvas[data-engine]').boundingBox()
       const point = await page.evaluate(() =>
@@ -136,6 +179,14 @@ for (const touch of [false, true]) {
         await finger('touchMove', { ...start, y: start.y - 32 })
         await finger('touchMove', end)
         await expect(page.getByText('Tap to turn')).toBeVisible()
+        await expect(page.getByText('Drop here to put it back')).toBeVisible()
+        await expect
+          .poll(() =>
+            page
+              .locator('.active-stock .stock > svg')
+              .evaluate((svg) => getComputedStyle(svg).animationPlayState),
+          )
+          .toBe('paused')
         await finger('touchStart', end, { x: 310, y: 410 })
       } else {
         await page.mouse.move(start.x, start.y)
@@ -158,6 +209,18 @@ for (const touch of [false, true]) {
           ),
         )
         .toBe(1)
+      await expect(page.getByText('Pull a piece onto the map')).toBeHidden()
+      await expect(
+        page.getByText('Double-tap a piece to paint with it.'),
+      ).toBeVisible()
+      await expect
+        .poll(() =>
+          page.evaluate(() => [
+            localStorage.getItem('dock-placement-hint-seen'),
+            localStorage.getItem('dock-paint-hint-seen'),
+          ]),
+        )
+        .toEqual(['1', '1'])
       timestamp = Date.now() / 1000
       if (touch) {
         for (let i = 0; i < 2; i++) {
@@ -166,6 +229,16 @@ for (const touch of [false, true]) {
         }
       } else await tile.dblclick()
       await expect(page.getByText('Stop painting')).toBeVisible()
+      await expect
+        .poll(() =>
+          page
+            .locator('.active-stock')
+            .evaluate((element) => getComputedStyle(element).backgroundColor),
+        )
+        .not.toBe(idleActiveColor)
+      await expect(
+        page.getByText('Double-tap a piece to paint with it.'),
+      ).toBeHidden()
       await page.keyboard.press('Escape')
       await expect(page.getByText('Stop painting')).toBeHidden()
       await waitForStillMap(page)
@@ -226,6 +299,18 @@ for (const touch of [false, true]) {
         }
       } else await one.dblclick()
       await expect(page.getByText('Stop painting')).toBeVisible()
+      await expect(
+        page.locator('.active-stock').getByText('Painting 1-hex Grass'),
+      ).toBeVisible()
+      await expect(
+        page.locator('.active-stock').getByText('Double-tap to stop'),
+      ).toBeVisible()
+      await expect(
+        page.getByText('Double-tap a piece to paint with it.'),
+      ).toBeHidden()
+      await expect
+        .poll(() => page.locator('.active-stock').getAttribute('data-paint'))
+        .toBe('true')
       const points = await page.evaluate(() =>
         [0, 1].map((q) =>
           window.__TEST__?.screenPosOfHex({ q, r: 4, altitude: 0 }),
@@ -255,3 +340,75 @@ for (const touch of [false, true]) {
     })
   })
 }
+
+test.describe('responsive dock', () => {
+  test.use({
+    hasTouch: true,
+    viewport: { width: 360, height: 640 },
+  })
+
+  test('keeps the active piece clear of dock controls on phones', async ({
+    page,
+  }) => {
+    await page.goto(FIXTURE_URL)
+    await waitForAppReady(page)
+    await waitForStillMap(page)
+
+    for (const viewport of [
+      { width: 360, height: 640, name: 'dock-360x640' },
+      { width: 800, height: 360, name: 'dock-800x360' },
+    ]) {
+      await page.setViewportSize({
+        width: viewport.width,
+        height: viewport.height,
+      })
+      await waitForStillMap(page)
+      const active = page.locator('.active-stock')
+      await expect(active).toBeVisible()
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await expect
+        .poll(() =>
+          active
+            .locator('.stock > svg')
+            .evaluate((svg) => getComputedStyle(svg).animationName),
+        )
+        .toBe('none')
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      const activeBounds = await active.boundingBox()
+      const toolbarBounds = await page.locator('.dock-actions').boundingBox()
+      if (!activeBounds || !toolbarBounds)
+        throw new Error('Missing active piece or dock controls')
+      const activeButtonBounds = await active.locator('.stock').boundingBox()
+      const rowButtonBounds = await page
+        .locator('.stock-row .stock')
+        .first()
+        .boundingBox()
+      if (!activeButtonBounds || !rowButtonBounds)
+        throw new Error('Missing active piece or stock row item')
+      expect(activeButtonBounds.width).toBeGreaterThan(rowButtonBounds.width)
+      expect(overlaps(activeBounds, toolbarBounds)).toBe(false)
+
+      if (viewport.width === 360) {
+        const levelBounds = await page
+          .locator('.dock-actions .viewing-level-control')
+          .boundingBox()
+        const cameraBounds = await page
+          .locator('.camera-controls-mobile')
+          .boundingBox()
+        if (!levelBounds || !cameraBounds)
+          throw new Error('Missing level or camera controls')
+        expect(overlaps(activeBounds, levelBounds)).toBe(false)
+        expect(overlaps(activeBounds, cameraBounds)).toBe(false)
+      }
+
+      await setTheme(page, 'Light')
+      await saveEvidence(page, viewport.name, { animations: 'disabled' })
+      await setTheme(page, 'Dark')
+      await saveEvidence(page, `${viewport.name}-dark`, {
+        animations: 'disabled',
+      })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+      await expect(active).toBeVisible()
+    }
+  })
+})
