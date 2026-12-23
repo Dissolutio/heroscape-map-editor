@@ -313,7 +313,7 @@ describe('selection menu pure actions', () => {
     )
   })
 
-  it('finds supported pieces on a 5,000-piece board in under a second', () => {
+  it('caches the support graph across selection changes on a 5,000-piece board', () => {
     const table = makeTable(8)
     const center = table.center
     const boardPieces = Array.from({ length: 5000 }, (_, index) =>
@@ -336,7 +336,14 @@ describe('selection menu pure actions', () => {
     expect(
       selectWithEverythingOnTop(boardPieces, boardHexes, ['floor']),
     ).toEqual(['floor', 'top'])
-    expect(performance.now() - start).toBeLessThan(1000)
+    const coldElapsed = performance.now() - start
+    const cachedStart = performance.now()
+    expect(
+      selectWithEverythingOnTop(boardPieces, boardHexes, ['piece-1']),
+    ).toEqual(['piece-1'])
+    const cachedElapsed = performance.now() - cachedStart
+    expect(coldElapsed).toBeLessThan(1000)
+    expect(cachedElapsed).toBeLessThan(5)
   })
 
   it('selects land with the same prefix across sizes, but exact IDs for other pieces', () => {

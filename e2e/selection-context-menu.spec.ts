@@ -312,6 +312,10 @@ test('selecting everything on top moves a three-piece stack in one undo', async 
     Number((await undo.getAttribute('aria-label'))?.match(/\d+/)?.[0])
   const originalUndoCount = await undoCount()
 
+  await clickPiece(page, stack[0])
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual([stack[0]])
   await rightClickPiece(page, stack[0])
   await chooseAction(page, 'Select with everything on top')
   await expect

@@ -527,14 +527,20 @@ export function selectConnectedSameLevel(ctx: SelectionMenuContext) {
   ]
 }
 
-export function selectWithEverythingOnTop(
+type SupportGraph = Map<string, string[]>
+
+const supportGraphCache = new WeakMap<
+  readonly BoardPiece[],
+  WeakMap<BoardHexes, SupportGraph>
+>()
+
+function buildSupportGraph(
   boardPieces: readonly BoardPiece[],
   boardHexes: BoardHexes,
-  seedPieceIDs: readonly string[],
-) {
+): SupportGraph {
   const supportBoardPieces = [...boardPieces]
   const supportBoard = { boardHexes, boardPieces: supportBoardPieces }
-  const supportedPiecesByUID = new Map<string, string[]>()
+  const supportedPiecesByUID: SupportGraph = new Map()
   const attachedPieces = supportBoardPieces.filter((piece) =>
     isAttachedPieceID(piece.inventoryID),
   )
@@ -556,6 +562,25 @@ export function selectWithEverythingOnTop(
       if (supportedPieces) supportedPieces.push(piece.uid)
       else supportedPiecesByUID.set(uid, [piece.uid])
     }
+  }
+
+  return supportedPiecesByUID
+}
+
+export function selectWithEverythingOnTop(
+  boardPieces: readonly BoardPiece[],
+  boardHexes: BoardHexes,
+  seedPieceIDs: readonly string[],
+) {
+  let graphByHexes = supportGraphCache.get(boardPieces)
+  if (!graphByHexes) {
+    graphByHexes = new WeakMap()
+    supportGraphCache.set(boardPieces, graphByHexes)
+  }
+  let supportedPiecesByUID = graphByHexes.get(boardHexes)
+  if (!supportedPiecesByUID) {
+    supportedPiecesByUID = buildSupportGraph(boardPieces, boardHexes)
+    graphByHexes.set(boardHexes, supportedPiecesByUID)
   }
 
   const selected = new Set(seedPieceIDs)
