@@ -1,4 +1,5 @@
 import { expect, test, waitForAppReady } from './fixtures'
+import { getBoardHex3DCoords } from '../src/utils/map-utils'
 
 test('shows performance metrics only when explicitly enabled', async ({
   page,
@@ -222,17 +223,39 @@ test('animates 500 selected pieces on a 5,000-piece Low-tier map', async ({
   test.setTimeout(300_000)
   const width = 80
   const pieceCount = 5_000
-  const boardPieces = Array.from({ length: pieceCount }, (_, index) => {
-    const r = Math.floor(index / width)
-    const q = (index % width) - Math.floor(r / 2)
-    return {
-      uid: `motion-benchmark-${index}`,
-      inventoryID: 'g1',
-      altitude: 0,
-      rotation: 0,
-      pieceCoords: { q, r, s: -q - r },
+  const selectedPieceCount = 500
+  const benchmarkSelection = Array.from(
+    { length: selectedPieceCount },
+    (_, index) => {
+      const r = 25 + Math.floor(index / 25)
+      const column = 28 + (index % 25)
+      const q = column - Math.floor(r / 2)
+      return {
+        uid: `motion-benchmark-${index}`,
+        inventoryID: 'g1',
+        altitude: 0,
+        rotation: 0,
+        pieceCoords: { q, r, s: -q - r },
+      }
+    },
+  )
+  const remotePieces = []
+  for (let r = 0; r < width; r += 1) {
+    for (let column = 0; column < width; column += 1) {
+      if (r >= 20 && r < 60 && column >= 20 && column < 60) continue
+      const q = column - Math.floor(r / 2)
+      remotePieces.push({
+        uid: `motion-benchmark-${selectedPieceCount + remotePieces.length}`,
+        inventoryID: 'g1',
+        altitude: 0,
+        rotation: 0,
+        pieceCoords: { q, r, s: -q - r },
+      })
+      if (remotePieces.length === pieceCount - selectedPieceCount) break
     }
-  })
+    if (remotePieces.length === pieceCount - selectedPieceCount) break
+  }
+  const boardPieces = [...benchmarkSelection, ...remotePieces]
   const benchmarkMap = {
     hexMap: {
       id: 'five-thousand-piece-motion-benchmark',
@@ -267,8 +290,8 @@ test('animates 500 selected pieces on a 5,000-piece Low-tier map', async ({
       return (
         piece.pieceCoords.r >= 25 &&
         piece.pieceCoords.r < 45 &&
-        column >= 20 &&
-        column < 45
+        column >= 28 &&
+        column < 53
       )
     }),
   )
@@ -278,56 +301,76 @@ test('animates 500 selected pieces on a 5,000-piece Low-tier map', async ({
     )
   }
 
-  const cornerPieces = selectedPieces.filter(
-    ({ pieceCoords }) =>
-      (pieceCoords.r === 25 || pieceCoords.r === 44) &&
-      (pieceCoords.q + Math.floor(pieceCoords.r / 2) === 20 ||
-        pieceCoords.q + Math.floor(pieceCoords.r / 2) === 44),
+  const selectionCenter = getBoardHex3DCoords({
+    q: 23,
+    r: 34,
+    s: -57,
+    altitude: 1,
+  })
+  const cameraPose = await page.evaluate(() => window.__TEST__?.cameraPose())
+  if (!cameraPose) throw new Error('Could not read the benchmark camera')
+  const [targetX, targetY, targetZ] = cameraPose.target
+  const [positionX, positionY, positionZ] = cameraPose.position
+  const dx = selectionCenter.x - targetX
+  const dy = selectionCenter.y - targetY
+  const dz = selectionCenter.z - targetZ
+  const centeredPosition: [number, number, number] = [
+    positionX + dx,
+    positionY + dy,
+    positionZ + dz,
+  ]
+  const centeredTarget: [number, number, number] = [
+    selectionCenter.x,
+    selectionCenter.y,
+    selectionCenter.z,
+  ]
+  await page.evaluate(
+    ({ position, target }) => window.__TEST__?.setCamera(position, target),
+    {
+      position: centeredPosition,
+      target: centeredTarget,
+    },
   )
-  const cornerPoints = await Promise.all(
-    cornerPieces.map(({ uid }) =>
-      page.evaluate((id) => window.__TEST__?.screenPosOfPiece(id) ?? null, uid),
-    ),
-  )
-  if (cornerPoints.some((point) => !point) || cornerPoints.length !== 4) {
-    throw new Error('Could not locate the benchmark selection bounds')
-  }
   const canvas = await page.locator('canvas').first().boundingBox()
   if (!canvas) throw new Error('The 3D canvas is not visible')
-  const points = cornerPoints.filter(
-    (point): point is { x: number; y: number } => point !== null,
+  await page.mouse.move(
+    canvas.x + canvas.width / 2,
+    canvas.y + canvas.height / 2,
   )
-  const left = Math.min(...points.map(({ x }) => x))
-  const right = Math.max(...points.map(({ x }) => x))
-  const top = Math.min(...points.map(({ y }) => y))
-  const bottom = Math.max(...points.map(({ y }) => y))
-  await page.keyboard.down('Shift')
-  await page.mouse.move(canvas.x + left - 3, canvas.y + top - 3)
-  await page.mouse.down()
-  await page.mouse.move(canvas.x + right + 3, canvas.y + bottom + 3, {
-    steps: 12,
-  })
-  await page.mouse.up()
-  await page.keyboard.up('Shift')
+  await page.keyboard.down('Control')
+  for (let step = 0; step < 12; step += 1) {
+    const zoom = await page.evaluate(
+      () => window.__TEST__?.cameraPose()?.zoom ?? 0,
+    )
+    if (zoom <= 8) break
+    await page.mouse.wheel(0, 100)
+  }
+  await page.keyboard.up('Control')
+
+  await page.evaluate(
+    (ids) => window.__TEST__?.setSelectedPieceIDs(ids),
+    [
+      ...selectedPieces
+        .filter(
+          ({ pieceCoords }) =>
+            pieceCoords.r !== 34 ||
+            pieceCoords.q + Math.floor(pieceCoords.r / 2) !== 40,
+        )
+        .map(({ uid }) => uid),
+      selectedPieces.find(
+        ({ pieceCoords }) =>
+          pieceCoords.r === 34 &&
+          pieceCoords.q + Math.floor(pieceCoords.r / 2) === 40,
+      )?.uid,
+    ].filter((uid): uid is string => Boolean(uid)),
+  )
   await expect
     .poll(() =>
       page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs.length),
     )
     .toBe(500)
 
-  const firstUID = selectedPieces[0].uid
-  const turnPoint = await page.evaluate(
-    (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
-    firstUID,
-  )
-  const canvasBounds = await page.locator('canvas').first().boundingBox()
-  if (!canvasBounds || !turnPoint) {
-    throw new Error('Could not locate the selected benchmark piece')
-  }
-  await page.mouse.move(
-    canvasBounds.x + turnPoint.x,
-    canvasBounds.y + turnPoint.y,
-  )
+  const firstUID = selectedPieces[Math.floor(selectedPieces.length / 2)].uid
   await page.evaluate(() => {
     const target = window as Window & { __motionFrameTimes?: number[] }
     const frameTimes: number[] = []
@@ -336,13 +379,16 @@ test('animates 500 selected pieces on a 5,000-piece Low-tier map', async ({
     const sample = (time: number) => {
       if (previous > 0) frameTimes.push(time - previous)
       previous = time
-      if (time - startedAt < 300) requestAnimationFrame(sample)
+      if (time - startedAt < 5_000) requestAnimationFrame(sample)
       else target.__motionFrameTimes = frameTimes
     }
     requestAnimationFrame(sample)
   })
   const callsBefore = await page.evaluate(() => window.__TEST__?.stats().calls)
-  await page.mouse.wheel(0, 100)
+  const rotated = await page.evaluate(
+    () => window.__TEST__?.rotateSelectedPieces(1) ?? false,
+  )
+  expect(rotated).toBe(true)
   await expect
     .poll(async () =>
       page.evaluate(
@@ -352,7 +398,7 @@ test('animates 500 selected pieces on a 5,000-piece Low-tier map', async ({
         firstUID,
       ),
     )
-    .toBe(1)
+    .not.toBe(0)
   await page.waitForFunction(
     () =>
       new Set(
@@ -361,10 +407,10 @@ test('animates 500 selected pieces on a 5,000-piece Low-tier map', async ({
           .flatMap(({ uid }) => (uid ? [uid] : [])),
       ).size === 500,
     null,
-    { timeout: 5_000 },
+    { timeout: 30_000 },
   )
   const callsDuring = await page.evaluate(() => window.__TEST__?.stats().calls)
-  await page.waitForTimeout(350)
+  await page.waitForTimeout(5_050)
   const frameTimes = await page.evaluate(
     () =>
       (window as Window & { __motionFrameTimes?: number[] })

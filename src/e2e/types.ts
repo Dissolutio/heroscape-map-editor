@@ -204,6 +204,8 @@ export type E2ETestBridge = {
   /** Whether the requested tier's texture load and renderer switch are done. */
   isGraphicsTierReady: (tier: 'low' | 'medium' | 'high') => boolean
   listPieces: () => E2EPieceSummary[]
+  setSelectedPieceIDs: (ids: string[]) => void
+  rotateSelectedPieces: (direction: 1 | -1) => boolean
   listMountedPieceGhosts: () => Array<{
     inventoryID: string
     kind: 'drag' | 'operation' | 'pen'
