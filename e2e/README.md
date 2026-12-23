@@ -99,6 +99,8 @@ on the Models renderer.
 `birds-eye-visibility.spec.ts` checks distance-based fading through the test
 bridge, onion-skin visibility, and picking through ghosts at both looks.
 It also checks that each objective marker above is drawn exactly once.
+`birds-eye-lower-fade.spec.ts` samples grass pixels one level below the viewed
+level in both looks and themes, comparing one tile with a five-tile stack.
 
 `touch-edge-pan.spec.ts` holds a dragged piece at the screen edge on a phone and
 follows where another piece is drawn: the map must move during the hold, not on
@@ -406,6 +408,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Copying an oversized map as a reduced share link without changing the editor map                                                                                                                                                     | `e2e/share-url-fallback.spec.ts`                                                    |
 | Ship Wall symbols remain in the 2D view after a water tile takes their origin hex                                                                                                                                                    | `e2e/origin-symbol-overlap.spec.ts`                                                 |
 | Empty-hex deselection, pen placement, moved camera releases over pieces, and selection safety                                                                                                                                        | `e2e/empty-hex-selection.spec.ts`                                                   |
+| Shift-drag box selection, preview, cancellation, Shift-click toggling, and Shift hotkeys in Free and Bird's-eye views                                                                                                                | `e2e/box-selection.spec.ts`                                                         |
 | Right-click selection actions, keyboard dismissal, moved camera-release safety, and graphics-tier coverage                                                                                                                           | `e2e/selection-context-menu.spec.ts`                                                |
 | Hiding placed start zones in the 3D view                                                                                                                                                                                             | `e2e/start-zone-visibility.spec.ts`                                                 |
 | Hiding glyphs in 3D while preserving SVG downloads                                                                                                                                                                                   | `e2e/glyph-visibility.spec.ts`                                                      |

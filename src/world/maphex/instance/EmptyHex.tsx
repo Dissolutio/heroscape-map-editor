@@ -19,6 +19,7 @@ import type {
   BoardHexPieceProps,
   CylinderGeometryArgs,
   DreiCapProps,
+  InstanceRefType,
 } from '../instance-hex'
 
 const baseEmptyCapCylinderArgs: CylinderGeometryArgs = [
@@ -40,12 +41,21 @@ const EmptyHexes = ({
 }: DreiCapProps & {
   onClick: (event: ThreeEvent<MouseEvent>, boardHex: BoardHex) => void
 }) => {
+  const ref = React.useRef<InstanceRefType>(null)
+  React.useLayoutEffect(() => {
+    if (ref.current) {
+      ref.current.userData.boxSelectionInstanceUIDs = boardHexArr.map(
+        (hex) => hex.boardPieceUID,
+      )
+    }
+  }, [boardHexArr])
   if (boardHexArr.length === 0) return null
   return (
     <group userData={{ voidMatDragTable: true }}>
       <Instances
         range={boardHexArr.length}
         limit={INSTANCE_LIMIT}
+        ref={ref}
         frustumCulled={false} // BUG: otherwise they disappear from view at unexpected angless
         castShadow={false}
         receiveShadow={false}

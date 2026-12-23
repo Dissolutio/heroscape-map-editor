@@ -236,7 +236,7 @@ test('Flat tiles keep level visibility and prioritize the active level for picki
     .poll(async () => (await layers())?.current?.pieceUIDs)
     .toContain(rock)
   expect((await layers())?.lower?.pieceUIDs).toContain(grass)
-  expect((await layers())?.lower?.materialOpacities).toContain(0.45)
+  expect((await layers())?.lower?.materialOpacities).toContain(1)
   expect((await layers())?.ghost).toBeNull()
 
   await page.keyboard.press('PageDown')

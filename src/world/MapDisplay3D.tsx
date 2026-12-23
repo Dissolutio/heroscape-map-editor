@@ -462,24 +462,26 @@ export default function MapDisplay3D({
           boardPieces
             .filter((bp) => !hiddenPieceUIDs.has(bp.uid))
             .map((bp) => (
-              <MapBoardPiece3D
-                key={bp.uid}
-                bp={bp}
-                isUnsupported={
-                  unsupportedUIDSet.has(bp.uid) && !dragUIDSet.has(bp.uid)
-                }
-                onPointerUpPaintPiece={onPointerUpPaintPiece}
-              />
+              <group key={bp.uid} userData={{ boardPieceUID: bp.uid }}>
+                <MapBoardPiece3D
+                  bp={bp}
+                  isUnsupported={
+                    unsupportedUIDSet.has(bp.uid) && !dragUIDSet.has(bp.uid)
+                  }
+                  onPointerUpPaintPiece={onPointerUpPaintPiece}
+                />
+              </group>
             ))}
         {!isBirdsEye &&
           boardHexesArr
             .filter((bh) => !hiddenPieceUIDs.has(bh.boardPieceUID ?? ''))
             .map((bh) => (
-              <MapHex3D
-                key={bh.id}
-                boardHex={bh}
-                onPointerUpPaintPiece={onPointerUpPaintPiece}
-              />
+              <group key={bh.id} userData={{ boardPieceUID: bh.boardPieceUID }}>
+                <MapHex3D
+                  boardHex={bh}
+                  onPointerUpPaintPiece={onPointerUpPaintPiece}
+                />
+              </group>
             ))}
         {visibilityByUID && (
           <BirdsEyeMapGeometry

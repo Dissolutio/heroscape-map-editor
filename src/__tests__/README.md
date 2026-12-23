@@ -20,9 +20,9 @@ attachments.
 eligibility; `settings.test.ts` covers wheel preference persistence and reset.
 `rotation-hotkey.test.ts` covers selected-piece wheel rotation skipping blocked
 angles.
-`world/birdsEyeAppearance.test.ts` covers private faded materials, invisible
-raycastable hit-test materials, late model mounts, cleanup, and active-level
-hit priority.
+`world/birdsEyeAppearance.test.ts` covers private faded materials, fixed
+table-color mixing and opaque lower-level depth writes, invisible raycastable
+hit-test materials, late model mounts, cleanup, and active-level hit priority.
 `world/birdsEyeTroika.test.ts` protects faded text shaders and outlined labels.
 
 `birds-eye-level-commands.test.ts` covers the starting level of an empty map, empty-level navigation, half-levels,
@@ -37,6 +37,9 @@ conversion, previews, fixed pieces, seated bases, and fixed-level dragging.
 including cancellation and stale-hover protection.
 `drag-move.test.ts` covers direct castle base/wall drag pairing and exclusions;
 `store-undo-redo.test.ts` covers paired movement, rotation, deletion, and undo.
+`box-selection.test.ts` covers rectangle hit testing for multi-hex and
+center-only pieces, hidden-level filtering, empty boxes, inclusive edges, and
+all four drag directions, plus additive expansion of selected seated groups.
 
 `unsupported-presentation.test.ts` covers support explanations, marker
 surfaces, visibility-aware selection, load warnings and drag simulation.
