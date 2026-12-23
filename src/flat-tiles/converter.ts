@@ -1087,10 +1087,10 @@ const artworkDecorationsForPiece = (
     return [
       ...polygonsToDecorations([outerBorder], svgColors.battlementBorder),
       ...polygonsToDecorations([innerFill], fillColor),
-      ...bands.flatMap((band, index) =>
+      ...bands.flatMap((band) =>
         polygonsToDecorations(
           [band],
-          index % 2 === 0 ? svgColors.battlementBorder : fillColor,
+          '#ffffff',
         ),
       ),
     ]

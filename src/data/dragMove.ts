@@ -35,7 +35,10 @@ import { getPieceSupport } from './pieceSupport'
 import { getTableHex } from './tableHex'
 import { getUnsupportedReasonText } from './supportReasonText'
 import { isAttachedPieceID } from './attachedPieceSupport'
-import { includeFortressBannerPairs } from './fortressBanner'
+import {
+  getFortressBannerBattlement,
+  includeFortressBannerPairs,
+} from './fortressBanner'
 import {
   hasCastleBaseWallPair,
   includeCastleBaseWallPairs,
@@ -455,6 +458,10 @@ export function evaluateDragTarget(
     const memberPiece =
       member.uid === bp.uid ? piece : piecesSoFar[member.inventoryID]
     if (!memberPiece) continue
+    const pairedBattlement =
+      member.inventoryID === Pieces.fortressBanner
+        ? getFortressBannerBattlement(member, board.boardPieces)
+        : undefined
     const rigidCoords = {
       q: member.pieceCoords.q + delta.q,
       r: member.pieceCoords.r + delta.r,
@@ -471,6 +478,7 @@ export function evaluateDragTarget(
             member.rotation,
             ignoredUIDs,
             policy,
+            pairedBattlement?.uid,
           )
     const memberEvaluation =
       member.uid === bp.uid
@@ -1103,7 +1111,15 @@ function resolveRigidMemberPlacement(
   rotation: number,
   ignoredUIDs: IgnoredPieceUIDs,
   policy?: PlacementPolicy,
+  pairedBattlementUID?: string,
 ): PlacementResolution {
+  if (
+    piece.id === Pieces.fortressBanner &&
+    pairedBattlementUID &&
+    toIgnoredPieceUIDSet(ignoredUIDs).has(pairedBattlementUID)
+  ) {
+    return { piece, coords, altitude, rotation, rule: 'fortressBanner' }
+  }
   if (!isEdgeDragPiece(piece)) {
     return { piece, coords, altitude, rotation, rule: 'default' }
   }

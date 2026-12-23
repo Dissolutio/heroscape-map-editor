@@ -1148,7 +1148,7 @@ export const SvgFortressBanner = ({
         <polygon
           key={index}
           points={band.map(({ x, y }) => `${x},${y}`).join(' ')}
-          fill={index % 2 === 0 ? borderColor : fillColor}
+          fill="#ffffff"
           stroke={borderColor}
           strokeWidth={SVG_BORDER_WIDTH / 4}
         />
