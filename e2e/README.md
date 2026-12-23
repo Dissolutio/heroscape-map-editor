@@ -115,6 +115,8 @@ bridge, onion-skin visibility, and picking through ghosts at both looks.
 It also checks that each objective marker above is drawn exactly once.
 `birds-eye-lower-fade.spec.ts` samples grass pixels one level below the viewed
 level in both looks and themes, comparing one tile with a five-tile stack.
+`birds-eye-grid-lines.spec.ts` pixel-checks the current, one-below, and deep
+states in both looks, themes, and fixed/infinite maps.
 
 `touch-edge-pan.spec.ts` holds a dragged piece at the screen edge on a phone and
 follows where another piece is drawn: the map must move during the hold, not on
@@ -129,7 +131,8 @@ far-away placement, selected-piece drag, one-finger pan from empty table,
 touch edge-panning on infinite and fixed maps with the real camera and screen
 positions checked during the hold and through the drop in Free and Bird's eye,
 and undo at desktop and phone sizes. `infinite-grid-visual.spec.ts` also
-verifies that infinite maps show the fading grid with the preview setting off.
+verifies that infinite maps show the fading grid with the preview setting off
+and in Bird's-eye at level 1; fixed maps honor the grid setting in Bird's-eye.
 `infinite-map-empty.spec.ts` checks an infinite map with nothing on it, in Free
 and Bird's eye: the camera stays usable on creation, on Zoom to map and on the
 first pen preview; land can be placed; and both the hex highlight and the pen

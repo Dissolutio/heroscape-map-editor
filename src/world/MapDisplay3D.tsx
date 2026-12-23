@@ -59,6 +59,7 @@ import { isPointerReleaseMoved } from '../utils/pointerGesture'
 import { BirdsEyeAppearance } from './birdsEyeAppearance.tsx'
 import { filterBirdsEyeIntersections } from './birdsEyePicking.ts'
 import type { GenericTerrainColorSettings } from './maphex/genericTerrainColors.ts'
+import { BirdsEyeGridLines } from './BirdsEyeGridLines.tsx'
 
 // `?cells=1` only: the module is never loaded otherwise.
 const WallCellsOverlay = isCellsOverlay
@@ -416,6 +417,15 @@ export default function MapDisplay3D({
           isShowGlyphs={isShowGlyphs}
           onPointerUpPaintPiece={onPointerUpPaintPiece}
         />
+        {isBirdsEye && displayedLevelsByUID && (
+          <BirdsEyeGridLines
+            boardHexes={boardHexes}
+            displayedLevels={displayedLevelsByUID}
+            viewingLevel={viewingLevel}
+            includeEmptyTable={hexMap.shape !== 'infinite' && !isHideTableTop}
+            enabled={!hideGridForTransparentCapture}
+          />
+        )}
         {typeof getComputedStyle !== 'undefined' && (
           <>
             <PieceOutlineLayer

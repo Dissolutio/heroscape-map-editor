@@ -16,6 +16,8 @@ Infinite-map regressions extend the existing `table-hex`, `placement`,
 `birds-eye-visibility.test.ts` covers level visibility classes, half-level
 fluid surfaces, distance-based ghost opacity and grouping, overlays, and
 attachments.
+`birds-eye-grid.test.ts` covers the exposed stack surface, half-level grid
+eligibility, overhang clearances, and empty fixed-table cells.
 `piece-wheel-rotation.test.ts` covers wheel routing and placement rotation
 eligibility; `settings.test.ts` covers wheel preference persistence and reset.
 `rotation-hotkey.test.ts` covers selected-piece wheel rotation skipping blocked
