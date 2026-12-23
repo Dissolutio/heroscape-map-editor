@@ -99,17 +99,12 @@ export function VoidPylon({
   onPointerUp: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
 }) {
   const { body, beam } = usePylonMeshes(PYLON_GLB[bp.inventoryID])
-  const isSelected = useBoundStore((s) => s.selectedPieceIDs.includes(bp.uid))
-  const isHovered = useBoundStore((s) => s.hoveredPieceID === bp.uid)
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
   const { onPointerEnter, onPointerOut } = usePieceHoverState()
   const hitHex = getPylonHitHex(bp)
-  const color =
-    isSelected || isHovered
-      ? HIGHLIGHT_COLOR
-      : hexTerrainColor[HexTerrain.voidPylon]
+  const color = hexTerrainColor[HexTerrain.voidPylon]
   return (
     <group
       onPointerUp={(e) => onPointerUp(e, hitHex)}
@@ -216,8 +211,6 @@ export function DeflectorShieldAddon({
   const { onPointerEnter, onPointerOut } = usePieceHoverState()
   const penMode = useBoundStore((s) => s.penMode)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
-  const isSelected = useBoundStore((s) => s.selectedPieceIDs.includes(bp.uid))
-  const isHovered = useBoundStore((s) => s.hoveredPieceID === bp.uid)
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
     if (event.button !== 0) {
       event.stopPropagation()
@@ -241,11 +234,7 @@ export function DeflectorShieldAddon({
       onPointerOut={(e) => onPointerOut(e)}
     >
       <DeflectorShieldModel
-        color={
-          isSelected || isHovered
-            ? HIGHLIGHT_COLOR
-            : hexTerrainColor[HexTerrain.deflectorShield]
-        }
+        color={hexTerrainColor[HexTerrain.deflectorShield]}
         opacity={SHIELD_OPACITY}
       />
     </group>

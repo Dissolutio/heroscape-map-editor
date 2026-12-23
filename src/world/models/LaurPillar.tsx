@@ -19,7 +19,6 @@ export default function LaurWallPillar({
   bp: BoardPiece
   onPointerUp: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
 }) {
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const { nodes } = useDisposableGLTF(
     '/laur-pillar-from-hs-blendfile.glb',
@@ -28,11 +27,7 @@ export default function LaurWallPillar({
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnter, onPointerOut } = usePieceHoverState()
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(bp.uid)
-  const isHighlighted = hoveredPieceID === bp.uid || isSelected
   const partialHex = {
     ...bp.pieceCoords,
     boardPieceUID: bp.uid,
@@ -44,8 +39,8 @@ export default function LaurWallPillar({
   } as BoardHex
   const pillarColor = hexTerrainColor[HexTerrain.laurWall]
   const interiorPillarColor = hexTerrainColor.laurModelColor2
-  const color = isHighlighted ? yellowColor : pillarColor
-  const interiorColor = isHighlighted ? yellowColor : interiorPillarColor
+  const color = pillarColor
+  const interiorColor = interiorPillarColor
   const hasSupportingPillar = hasSupportingLaurPillar(boardPieces, bp)
   const isShowBaseMesh = !hasSupportingPillar
   return (

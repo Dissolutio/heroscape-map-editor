@@ -1,3 +1,4 @@
+import { replayWithConflictContacts as rebuildBoardStateFromPieces } from './helpers/replayWithConflictContacts'
 /**
  * LAUR JUNGLE: BLOCKED CELLS (`blocked-hexes` in data/hexGrid/pieceFeatures.ts)
  *
@@ -18,7 +19,6 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { piecesSoFar } from '../data/pieces'
-import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
 import type { BoardPiece, CubeCoordinate } from '../types'
 import { Pieces } from '../types'
 import { HEX_DIRECTIONS, hexUtilsAdd } from '../utils/hex-utils'

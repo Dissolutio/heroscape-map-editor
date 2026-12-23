@@ -984,6 +984,7 @@ describe('settings persistence', () => {
       'isShowGlyphs',
       'isBirdsEyeOnionSkin',
       'isTouchFirst',
+      'isPhoneMultiSelect',
       'isShowObjectiveMarkers',
       'is2DOpen',
       'isPdfOpen',

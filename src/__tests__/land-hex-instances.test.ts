@@ -32,6 +32,7 @@ import {
   getLandHexPieceRotationCapStep,
   getLandHexSideUV,
   getLandHexSideVisibilityMask,
+  getLandPieceEdgeMask,
   getLandSelectionStyleOptions,
   getLandHexTextureLayers,
   getLandHexWorldFillUV,
@@ -1251,4 +1252,38 @@ describe('land hex colors', () => {
       side: 'yellow',
     })
   })
+})
+
+it('keeps seams between pieces and levels while omitting internal edges', () => {
+  const table = makeTable(9)
+  const single = place({
+    board: table,
+    pieceID: Pieces.rock1,
+    at: table.center,
+    altitude: 0,
+    uid: 'single',
+  })
+  const hex = Object.values(single.board.boardHexes).find(
+    (hex) => hex.boardPieceUID === 'single',
+  )
+  if (!hex) throw new Error('Missing rock hex')
+  const next = hexUtilsAdd(hex, HEX_DIRECTIONS[0])
+  const adjacent = {
+    ...hex,
+    ...next,
+    id: genBoardHexID({ ...next, altitude: hex.altitude }),
+  }
+  const higher = {
+    ...adjacent,
+    altitude: hex.altitude + 1,
+    id: genBoardHexID({ ...next, altitude: hex.altitude + 1 }),
+  }
+  expect(getLandPieceEdgeMask(hex, single.board.boardHexes)).toBe(63)
+  expect(getLandPieceEdgeMask(hex, { [adjacent.id]: adjacent })).toBe(62)
+  expect(
+    getLandPieceEdgeMask(hex, {
+      [adjacent.id]: { ...adjacent, boardPieceUID: 'other' },
+    }),
+  ).toBe(63)
+  expect(getLandPieceEdgeMask(hex, { [higher.id]: higher })).toBe(63)
 })

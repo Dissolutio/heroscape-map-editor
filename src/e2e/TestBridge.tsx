@@ -750,9 +750,22 @@ function TestBridgeInner() {
             })
           }
         })
+        const pieceOutlineUIDs: string[] = []
+        const problemOutlineUIDs: string[] = []
+        const inspectionPieceUIDs: string[] = []
         let tableHighlight: { q: number; r: number } | null = null
         get().scene.traverse((object) => {
-          if (!object.userData.tableHexHighlight || !object.visible) return
+          if (!object.visible) return
+          if (Array.isArray(object.userData.pieceOutlineUIDs)) {
+            pieceOutlineUIDs.push(...object.userData.pieceOutlineUIDs)
+          }
+          if (Array.isArray(object.userData.problemOutlineUIDs)) {
+            problemOutlineUIDs.push(...object.userData.problemOutlineUIDs)
+          }
+          if (typeof object.userData.conflictInspectionUID === 'string') {
+            inspectionPieceUIDs.push(object.userData.conflictInspectionUID)
+          }
+          if (!object.userData.tableHexHighlight) return
           const { q, r } = object.userData.tableHexHighlight
           tableHighlight = { q, r }
         })
@@ -765,6 +778,10 @@ function TestBridgeInner() {
           mapOriginQ: s.hexMap.originQ ?? 0,
           mapOriginR: s.hexMap.originR ?? 0,
           conflictedPieceCount: s.conflictedPieceUIDs.length,
+          undoCount: useBoundStore.temporal.getState().pastStates.length,
+          pieceOutlineUIDs,
+          problemOutlineUIDs,
+          inspectionPieceUIDs,
           unsupportedPieceUIDs: [...s.unsupportedPieceUIDs],
           pieceCount: s.boardPieces.length,
           glyphs: s.boardPieces
@@ -831,6 +848,8 @@ function TestBridgeInner() {
           birdsEyeLook: s.birdsEyeLook,
           penMode: s.penMode,
           penPieceID: getPieceIDForPenMode(s.penMode, s.pieceSize),
+          penModeRotation: s.penModeRotation,
+          pieceSize: s.pieceSize,
           selectedPieceIDs: [...s.selectedPieceIDs],
           rotationPivot: isRotationPivotEnabled(s)
             ? (resolveRotationPivot(

@@ -15,7 +15,6 @@ import {
   pressPieceForDrag,
   reportDragTargetHex,
 } from '../../drag/dragController'
-import { applyUnlitInstanceHighlight } from '../../models/instanceHighlightShader'
 import { LIT_STANDARD_MATERIAL_DEFAULTS } from '../../models/materials'
 import { hexTerrainColor } from '../hexColors'
 import { getDreiInstanceUIDs } from '../instance-hex'
@@ -83,14 +82,9 @@ const FluidCaps = ({
           {...LIT_STANDARD_MATERIAL_DEFAULTS}
           transparent
           opacity={FLUID_CAP_OPACITY}
-          onBeforeCompile={applyUnlitInstanceHighlight}
         />
       ) : (
-        <meshLambertMaterial
-          transparent
-          opacity={FLUID_CAP_OPACITY}
-          onBeforeCompile={applyUnlitInstanceHighlight}
-        />
+        <meshLambertMaterial transparent opacity={FLUID_CAP_OPACITY} />
       )}
       {boardHexArr.map((hex, i) => (
         <FluidCap
@@ -122,7 +116,6 @@ function FluidCap({
   // biome-ignore lint/suspicious/noExplicitAny: <Type too weird>
   const ref = React.useRef<any>(null)
   const { onPointerEnter, onPointerOut, onPointerMove } = usePieceHoverState()
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const color =
     boardHex.terrain === HexTerrain.genericFluid
       ? genericFluidCapColor
@@ -141,15 +134,6 @@ function FluidCap({
     )
   }, [boardHex, color])
 
-  // update color when piece is hovered
-  React.useEffect(() => {
-    if (hoveredPieceID === boardHex?.boardPieceUID) {
-      // ref.current.color.set('yellow')
-    } else {
-      ref.current.color.set(color)
-    }
-  }, [boardHex.boardPieceUID, hoveredPieceID, color])
-
   const handlePointerEnter = (e: ThreeEvent<PointerEvent>) => {
     if (!isVisible) {
       return
@@ -158,13 +142,11 @@ function FluidCap({
     if (isDragPassThrough(boardHex.boardPieceUID)) return
     e.stopPropagation() // prevent this hover from passing through and affecting behind
     onPointerEnter(e, boardHex)
-    ref?.current?.color?.set?.('yellow')
   }
   const handlePointerOut = (e: ThreeEvent<PointerEvent>) => {
     if (!isVisible) {
       return
     }
-    ref?.current?.color?.set?.(color)
     onPointerOut(e)
   }
   const handlePointerUp = (e: ThreeEvent<PointerEvent>) => {

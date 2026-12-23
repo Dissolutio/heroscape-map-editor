@@ -139,11 +139,8 @@ export function ShipWall({ pid, bp, onPointerUp }: ShipWallProps) {
     }
   }, [hoveredBuildableSection, activeDeckSection])
 
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(pid ?? '')
-  const isHighlighted = hoveredPieceID === pid || isSelected
-  const color = isHighlighted ? yellowColor : hexTerrainColor.shipWood
+  const isHighlighted = false
+  const color = hexTerrainColor.shipWood
   // Hovering either deck section lights both (one colour for the two decks)
   const buildableColor = shipDeckColor(
     isHighlighted,

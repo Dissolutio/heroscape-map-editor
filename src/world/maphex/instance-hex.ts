@@ -33,7 +33,7 @@ export type InstanceRefType = InstancedMesh<
 >
 
 export function getDreiInstanceUIDs(
-  mesh: InstanceRefType,
+  mesh: InstancedMesh,
   count = Number.POSITIVE_INFINITY,
 ) {
   const instances = mesh.userData.instances

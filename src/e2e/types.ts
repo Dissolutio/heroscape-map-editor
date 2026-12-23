@@ -10,6 +10,10 @@ export type E2ESnapshot = {
   mapOriginQ: number
   mapOriginR: number
   conflictedPieceCount: number
+  undoCount: number
+  pieceOutlineUIDs: string[]
+  problemOutlineUIDs: string[]
+  inspectionPieceUIDs: string[]
   /** The derived amber (unsupported) set, in board order. Read-only. */
   unsupportedPieceUIDs: string[]
   pieceCount: number
@@ -104,6 +108,8 @@ export type E2ESnapshot = {
   birdsEyeLook: 'models' | 'flatTiles'
   penMode: string
   penPieceID: string
+  penModeRotation: number
+  pieceSize: number
   selectedPieceIDs: string[]
   rotationPivot: {
     coords: { q: number; r: number; s: number }

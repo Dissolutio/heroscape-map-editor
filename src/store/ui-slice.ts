@@ -157,6 +157,8 @@ export interface UISlice {
 
   // WORLD STATE
   selectedPieceIDs: string[]
+  isPhoneMultiSelect: boolean
+  setIsPhoneMultiSelect: (enabled: boolean) => void
   selectedObjectiveMarkerUID: string | null
   setSelectedObjectiveMarkerUID: (uid: string | null) => void
   hoveredObjectiveMarkerUID: string | null
@@ -437,6 +439,8 @@ const createUISlice: StateCreator<
   dismissScrollWheelRotationHint: () =>
     set({ hasDismissedScrollWheelRotationHint: true }),
   selectedPieceIDs: [],
+  isPhoneMultiSelect: false,
+  setIsPhoneMultiSelect: (enabled) => set({ isPhoneMultiSelect: enabled }),
   selectedObjectiveMarkerUID: null,
   setSelectedObjectiveMarkerUID: (uid) => {
     if (isPointerReleaseMoved()) return
@@ -530,7 +534,11 @@ const createUISlice: StateCreator<
     if (isPointerReleaseMoved()) return
     set(
       produce((state) => {
+        const isPhoneMultiSelect =
+          state.isPhoneMultiSelect && state.penMode === SELECT_PEN_MODE
+        if (isPhoneMultiSelect && !pieceID) return
         state.selectedObjectiveMarkerUID = null
+        if (isPhoneMultiSelect) multiSelect = true
         // in pick pen mode a click is an eyedropper, not a selection
         if (pieceID && state.penMode === PICK_PEN_MODE) {
           return
@@ -745,6 +753,7 @@ const createUISlice: StateCreator<
         const startsPlacement =
           !shouldTrackHoveredWorldPoint(state.penMode) &&
           shouldTrackHoveredWorldPoint(mode)
+        if (mode !== SELECT_PEN_MODE) state.isPhoneMultiSelect = false
         // when we switch terrains, we have different size options available and must update smartly
         // Keep the active painting mode and size available after a reload.
         if (isPlacementPenMode(mode)) {
