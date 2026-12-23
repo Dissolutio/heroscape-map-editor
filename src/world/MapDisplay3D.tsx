@@ -57,6 +57,7 @@ import { isPointerReleaseMoved } from '../utils/pointerGesture'
 import { BirdsEyeAppearance } from './birdsEyeAppearance.tsx'
 import { filterBirdsEyeIntersections } from './birdsEyePicking.ts'
 import type { GenericTerrainColorSettings } from './maphex/genericTerrainColors.ts'
+import { BirdsEyeGridLines } from './BirdsEyeGridLines.tsx'
 
 // `?cells=1` only: the module is never loaded otherwise.
 const WallCellsOverlay = isCellsOverlay
@@ -397,7 +398,9 @@ export default function MapDisplay3D({
           visibilityByUID={visibilityByUID}
         />
       )}
-      {(hexMap.shape === 'infinite' || isShowInfiniteGrid) &&
+      {(hexMap.shape === 'infinite'
+        ? !isBirdsEye || viewingLevel >= 2
+        : isShowInfiniteGrid && !isBirdsEye) &&
         !isHideTableTop &&
         !hideGridForTransparentCapture && <InfiniteGrid />}
       <group ref={mapGroupRef}>
@@ -417,6 +420,14 @@ export default function MapDisplay3D({
           isShowGlyphs={isShowGlyphs}
           onPointerUpPaintPiece={onPointerUpPaintPiece}
         />
+        {isBirdsEye && displayedLevelsByUID && (
+          <BirdsEyeGridLines
+            boardHexes={boardHexes}
+            displayedLevels={displayedLevelsByUID}
+            viewingLevel={viewingLevel}
+            includeEmptyTable={hexMap.shape !== 'infinite' && !isHideTableTop}
+          />
+        )}
         <UnsupportedOverlay />
         {WallCellsOverlay && (
           <Suspense fallback={null}>
