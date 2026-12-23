@@ -48,7 +48,7 @@ const UndoRedoButtonGroup = ({ compact = false }: { compact?: boolean }) => {
             ? `(ctrl/cmd + Y) (${futureStates.length} redoable actions)`
             : `${futureStates.length} redoable actions`
         }
-        aria-label={`Redo (${compact ? futureStates.length : pastStates.length} undoable actions)`}
+        aria-label={`Redo (${futureStates.length} undoable actions)`}
         onClick={() => redoWithSelectionRestore()}
         size="sm"
         disabled={compact && futureStates.length === 0}

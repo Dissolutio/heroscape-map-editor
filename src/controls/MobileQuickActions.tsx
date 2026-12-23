@@ -1,4 +1,4 @@
-import { Button, IconButton } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/button'
 import { MdAdd, MdRemove } from 'react-icons/md'
 import useBoundStore from '../store/store'
 import type { useApplyHotkeys } from './useApplyHotkeys'
@@ -9,6 +9,7 @@ export function MobileQuickActions({
 }: {
   actions: ReturnType<typeof useApplyHotkeys>
 }) {
+  const is2DOpen = useBoundStore((s) => s.is2DOpen)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
 
   return (
@@ -17,7 +18,7 @@ export function MobileQuickActions({
       aria-label="Mobile build actions"
       className="mobile-quick-actions"
     >
-      <UndoRedoButtonGroup compact />
+      {is2DOpen && <UndoRedoButtonGroup compact />}
       <IconButton
         aria-label="Level Down"
         className="size-11"

@@ -252,3 +252,7 @@ authoritative when behavior changes.
 - [ ] The bridge is for setup and read-only state; drive real UI actions for
       the behavior under test. E2E screenshots are opt-in and should not be
       committed by default.
+
+Register each piece in its family in
+[src/data/buildPickerFamilies.ts](../src/data/buildPickerFamilies.ts).
+The Build dock catalogue test checks that every registered piece has one family.

@@ -7,7 +7,7 @@ import {
   test,
   waitForAppReady,
 } from './fixtures'
-import { openBuildPicker } from './build-tools'
+import { openBuildPicker, pickPieceByName } from './build-tools'
 import { openDrawer } from './drawer'
 import { openSettingsTab } from './settings'
 import { openResizeShift } from './build-tools'
@@ -191,9 +191,7 @@ test.describe('touch help on phones', () => {
   test('shows the current glyph description beside the picker', async ({
     page,
   }) => {
-    const dock = await openBuildPicker(page)
-    await dock.getByRole('combobox', { name: 'Pen Mode' }).click()
-    await page.getByRole('option', { name: /Wannok/ }).click()
+    const dock = await pickPieceByName(page, 'Glyph of Wannok')
 
     const help = dock.getByRole('button', {
       name: 'Help: Glyph of Wannok',
@@ -211,13 +209,17 @@ test.describe('touch help on phones', () => {
     page,
   }) => {
     const dock = await openBuildPicker(page)
-    await dock.getByRole('combobox', { name: 'Pen Mode' }).click()
+    await dock.getByRole('button', { name: 'Map marks' }).click()
 
     await expect(
-      page.getByRole('option', { name: /Select Piece as Pen Mode/ }),
+      dock
+        .getByRole('region', { name: 'Piece picker' })
+        .getByRole('button', { name: 'Pick from map', exact: true }),
     ).toHaveAttribute('title', 'Tap a piece to make it the pen mode')
     await expect(
-      page.getByRole('option', { name: 'Objective Marker' }).locator('[title]'),
+      dock
+        .getByRole('button', { name: 'Objective Marker', exact: true })
+        .locator('[title]'),
     ).toHaveCount(0)
   })
 

@@ -1,6 +1,9 @@
+import { getPieceSizeLabel } from './pieceSizeLabel'
+import { PieceFootprintPreview } from './PieceFootprintPreview'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
   getPieceVariantForPenMode,
+  getPieceIDForPenMode,
   isObstacleVariantFamily,
 } from '../data/flatPieceSizes'
 import { PEN_MODE_ACTION_TARGETS } from '../data/hotkeys'
@@ -32,58 +35,61 @@ export default function PieceSizeSelect() {
   const handleChange = (value: string) => {
     togglePieceSize(Number.parseInt(value))
   }
-  const isSizes = flatPieceSizes?.length > 0
+  if (flatPieceSizes.length <= 1) return null
   return (
-    <div className="rounded-md border p-2">
+    <div className="build-size-control rounded-md border p-2">
       <ToggleGroup
-        disabled={!isSizes}
         value={`${pieceSize}`}
         onValueChange={handleChange}
         aria-label="piece select for current pen mode"
         className="flex-wrap items-center gap-1 border-0"
       >
-        <span>Piece size:</span>
+        <span className="build-size-label">Piece size:</span>
         {familyHotkey && <HotkeyText text={familyHotkey} />}
-        <span className="flex w-full flex-wrap gap-1">
-          {isSizes ? (
-            flatPieceSizes.map((s) => {
-              const key = hotkeyMap.get(String(s)) ?? ''
-              const hotkeyText = key
-                ? (hotkeyLookup[`togglePieceSize${key}`] ?? key)
-                : ''
-              const variant = isVariantFamily
-                ? getPieceVariantForPenMode(penMode, s)
-                : undefined
-              const label = variant
-                ? `${variant.size} hex, ${variant.variantLabel ?? variant.title}`
-                : `${s}-hex sized piece`
+        <span className="build-size-options flex w-full flex-wrap gap-1">
+          {flatPieceSizes.map((s) => {
+            const key = hotkeyMap.get(String(s)) ?? ''
+            const hotkeyText = key
+              ? (hotkeyLookup[`togglePieceSize${key}`] ?? key)
+              : ''
+            const variant = isVariantFamily
+              ? getPieceVariantForPenMode(penMode, s)
+              : undefined
+            const { description, accessibleName } = getPieceSizeLabel(
+              s,
+              variant,
+            )
 
-              return (
-                <ToggleGroupItem
-                  key={s}
-                  className="min-w-10 rounded-md border"
-                  value={`${s}`}
-                  aria-label={`${s}, ${label}`}
-                  title={
-                    showHotkeyHints
-                      ? `${label} [hotkey ${key || 'none'}]`
-                      : label
-                  }
-                >
-                  {variant ? `${s}. ${label}` : s}
-                  <HotkeyText text={hotkeyText} />
-                </ToggleGroupItem>
-              )
-            })
-          ) : (
-            <ToggleGroupItem
-              value={`${0}`}
-              disabled
-              className="min-w-10 rounded-md border"
-            >
-              -
-            </ToggleGroupItem>
-          )}
+            return (
+              <ToggleGroupItem
+                key={s}
+                className="build-size-button relative min-h-11 min-w-11 rounded-md border px-1"
+                value={`${s}`}
+                aria-label={accessibleName}
+                title={
+                  showHotkeyHints
+                    ? `${description} [hotkey ${key || 'none'}]`
+                    : description
+                }
+              >
+                <PieceFootprintPreview
+                  inventoryID={getPieceIDForPenMode(penMode, s)}
+                  rotation={0}
+                  sized
+                />
+                {variant && (
+                  <span className="build-variant-label text-xs">
+                    {variant.variantLabel ?? variant.title}
+                  </span>
+                )}
+                {showHotkeyHints && hotkeyText && (
+                  <span className="build-size-hint">
+                    <HotkeyText text={hotkeyText} />
+                  </span>
+                )}
+              </ToggleGroupItem>
+            )
+          })}
           {cyclesVariants && showHotkeyHints && (
             <span>
               {hotkeyLookup.togglePieceSize1} cycles forward;{' '}

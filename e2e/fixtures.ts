@@ -1,3 +1,4 @@
+export { pickPieceByName } from './build-tools'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { type Locator, type Page, test as base, expect } from '@playwright/test'
 import JSONCrush from 'jsoncrush'
@@ -181,7 +182,7 @@ export async function clickPiece(page: Page, uid: string) {
  * traces aren't always at hand; its log is.
  */
 export async function clickPieceAndExpectSelected(page: Page, uid: string) {
-  await waitForAppReady(page)
+  await waitForStillMap(page)
   await page.evaluate((id) => {
     const log: string[] = []
     const note = (text: string) =>
@@ -309,8 +310,7 @@ export async function clickShipDeck(
 }
 
 /**
- * Pick an option from the open dropdown (a Select such as Pen Mode or the
- * graphics tier), then wait until the menu is fully gone. The listbox turns
+ * Pick an option from the open dropdown (a Select such as the graphics tier), then wait until the menu is fully gone. The listbox turns
  * aria-hidden (so "hidden") as soon as the menu starts to close, but its
  * full-screen root and invisible backdrop stay over the canvas through the
  * exit transition. A hover or click made before then lands on that layer and
@@ -649,4 +649,36 @@ export async function recordRotationPresentations(page: Page) {
           }
         ).__rotationFrames ?? [],
     )
+}
+
+/**
+ * Waits until the map has kept its size and place for 300 ms. On phones the
+ * dock changes height with the piece, which resizes the map a moment later;
+ * a point read before that is stale.
+ */
+export async function waitForStillMap(page: Page) {
+  await waitForAppReady(page)
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let last = ''
+        let since = performance.now()
+        const check = () => {
+          const box = document
+            .querySelector('canvas[data-engine]')
+            ?.getBoundingClientRect()
+          const now = JSON.stringify([
+            box && [box.top, box.left, box.width, box.height],
+            window.__TEST__?.screenPosOfHex({ q: 0, r: 0, altitude: 0 }),
+          ])
+          if (now !== last) {
+            last = now
+            since = performance.now()
+          }
+          if (performance.now() - since >= 300) resolve()
+          else requestAnimationFrame(check)
+        }
+        check()
+      }),
+  )
 }

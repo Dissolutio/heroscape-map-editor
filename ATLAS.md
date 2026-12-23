@@ -11,7 +11,7 @@ and dependencies are intentionally omitted.
 - **Core Entry Points:** [`/flat-preview`](./src/flat-tiles/FlatPreviewPage.tsx) is an unlinked, lazy-loaded SVG-to-geometry catalogue preview; the pure recipe/cache lives in [`src/flat-tiles/converter.ts`](./src/flat-tiles/converter.ts).
 - **Core Entry Points:** [`src/hooks/useEvent.tsx`](./src/hooks/useEvent.tsx) provides the app event context; [`src/controls/useControlWidth.tsx`](./src/controls/useControlWidth.tsx) provides responsive control sizing.
 - **Key Call Sites:** `HomePage` mounts the header, dialogs, build dock, settings panel, and active 3D / SVG / PDF view; [`src/layout/MapMenu.tsx`](./src/layout/MapMenu.tsx) owns the hamburger drawer and its Resize / Shift tools.
-- **Core Entry Points:** [`src/controls/BuildDock.tsx`](./src/controls/BuildDock.tsx) provides the desktop build controls and collapsible mobile picker; [`src/controls/SelectedPieceToolbox.tsx`](./src/controls/SelectedPieceToolbox.tsx) provides touch-first selected-piece actions in the dock; [`src/controls/MobileQuickActions.tsx`](./src/controls/MobileQuickActions.tsx) exposes undo, redo, and viewing-level commands on phones.
+- **Core Entry Points:** [BuildDock](./src/controls/BuildDock.tsx) hosts the desktop dock and compact phone bar. [PiecePicker](./src/controls/PiecePicker.tsx) searches the [piece families](./src/data/buildPickerFamilies.ts), and [PieceFootprintPreview](./src/controls/PieceFootprintPreview.tsx) supplies the SVG shapes for size, rotation, and the [selected-piece toolbox](./src/controls/SelectedPieceToolbox.tsx). [HomePage](./src/layout/HomePage.tsx) mounts the phone history buttons over the map.
 
 ## 3D Scene & R3F Rendering
 
