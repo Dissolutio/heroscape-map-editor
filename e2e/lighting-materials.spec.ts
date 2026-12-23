@@ -78,16 +78,19 @@ function sampleColor(
   x: number,
   y: number,
 ): [number, number, number] {
-  const totals: [number, number, number] = [0, 0, 0]
+  const channels: [number[], number[], number[]] = [[], [], []]
   for (let dy = -2; dy <= 2; dy += 1) {
     for (let dx = -2; dx <= 2; dx += 1) {
       const offset = (Math.round(y + dy) * image.width + Math.round(x + dx)) * 4
-      totals[0] += image.data[offset]
-      totals[1] += image.data[offset + 1]
-      totals[2] += image.data[offset + 2]
+      channels[0].push(image.data[offset])
+      channels[1].push(image.data[offset + 1])
+      channels[2].push(image.data[offset + 2])
     }
   }
-  return [totals[0] / 25, totals[1] / 25, totals[2] / 25]
+  return channels.map((channel) => {
+    channel.sort((left, right) => left - right)
+    return channel[Math.floor(channel.length / 2)]
+  }) as [number, number, number]
 }
 
 function findOutlinePixels(
@@ -351,6 +354,8 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
             page.evaluate(() => window.__TEST__?.snapshot().hoveredPieceID),
           )
           .toBe(landUID)
+        await page.mouse.move(10, 700)
+        await waitForAppReady(page)
 
         const image = PNG.sync.read(await page.screenshot())
         if (lightsOn && process.env.E2E_EVIDENCE === '1') {

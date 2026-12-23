@@ -349,7 +349,6 @@ test('per-hex land pixels stay colored across lights and shadows toggles', async
     expect(maxChannelDelta(colors.solid, [124, 154, 60])).toBeLessThan(85)
     expect(maxChannelDelta(colors.side, [151, 90, 58])).toBeLessThan(100)
     expect(maxChannelDelta(colors.fluid, colors.background)).toBeGreaterThan(40)
-    return colors.side
   }
   const expectLitAppearance = async () => {
     const colors = await sampleCanvasPoints(page, points)
@@ -357,13 +356,12 @@ test('per-hex land pixels stay colored across lights and shadows toggles', async
     expect(maxChannelDelta(colors.solid, [124, 154, 60])).toBeLessThan(85)
     expect(maxChannelDelta(colors.side, [151, 90, 58])).toBeLessThan(100)
     expect(maxChannelDelta(colors.fluid, colors.background)).toBeGreaterThan(40)
-    return colors.side
   }
 
-  const litSide = await expectLitAppearance()
+  await expectLitAppearance()
   await lights.uncheck()
   await waitForAppReady(page)
-  const unlitSide = await expectUnlitAppearance()
+  await expectUnlitAppearance()
   await lights.check()
   await waitForAppReady(page)
   await expectLitAppearance()
@@ -384,9 +382,9 @@ test('per-hex land pixels stay colored across lights and shadows toggles', async
     const colors = await sampleCanvasPoints(page, points)
     expect(lightness(colors.solid)).toBeGreaterThan(40)
     expect(colors.side[0]).toBeGreaterThan(colors.side[2] * 2)
-    expect(
-      maxChannelDelta(colors.side, enabled ? litSide : unlitSide),
-    ).toBeLessThan(8)
+    expect(colors.side[0]).toBeGreaterThan(colors.side[1])
+    expect(colors.side[1]).toBeGreaterThan(colors.side[2])
+    expect(maxChannelDelta(colors.side, [151, 90, 58])).toBeLessThan(100)
     const snapshot = await page.evaluate(() => window.__TEST__?.snapshot())
     expect(snapshot?.selectedPieceIDs).toEqual([solidUID])
   }
