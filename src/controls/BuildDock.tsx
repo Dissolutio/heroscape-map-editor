@@ -4,10 +4,8 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import useBoundStore from '../store/store'
 import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { MobileQuickActions } from './MobileQuickActions'
-import {
-  PieceFootprintPreview,
-  SelectedPieceToolbox,
-} from './SelectedPieceToolbox'
+import { SelectedPieceToolbox } from './SelectedPieceToolbox'
+import { PieceFootprintPreview } from './PieceFootprintPreview'
 import PenModeControls, { penModeLabel } from './PenModeControls'
 import PieceSizeSelect from './PieceSizeSelect'
 import RotationSelect from './RotationSelect'

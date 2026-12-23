@@ -1,6 +1,8 @@
+import { PieceFootprintPreview } from './PieceFootprintPreview'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
   getPieceVariantForPenMode,
+  getPieceIDForPenMode,
   isObstacleVariantFamily,
 } from '../data/flatPieceSizes'
 import { PEN_MODE_ACTION_TARGETS } from '../data/hotkeys'
@@ -32,11 +34,10 @@ export default function PieceSizeSelect() {
   const handleChange = (value: string) => {
     togglePieceSize(Number.parseInt(value))
   }
-  const isSizes = flatPieceSizes?.length > 0
+  if (flatPieceSizes.length <= 1) return null
   return (
-    <div className="rounded-md border p-2">
+    <div className="build-size-control rounded-md border p-2">
       <ToggleGroup
-        disabled={!isSizes}
         value={`${pieceSize}`}
         onValueChange={handleChange}
         aria-label="piece select for current pen mode"
@@ -45,45 +46,42 @@ export default function PieceSizeSelect() {
         <span>Piece size:</span>
         {familyHotkey && <HotkeyText text={familyHotkey} />}
         <span className="flex w-full flex-wrap gap-1">
-          {isSizes ? (
-            flatPieceSizes.map((s) => {
-              const key = hotkeyMap.get(String(s)) ?? ''
-              const hotkeyText = key
-                ? (hotkeyLookup[`togglePieceSize${key}`] ?? key)
-                : ''
-              const variant = isVariantFamily
-                ? getPieceVariantForPenMode(penMode, s)
-                : undefined
-              const label = variant
-                ? `${variant.size} hex, ${variant.variantLabel ?? variant.title}`
-                : `${s}-hex sized piece`
+          {flatPieceSizes.map((s) => {
+            const key = hotkeyMap.get(String(s)) ?? ''
+            const hotkeyText = key
+              ? (hotkeyLookup[`togglePieceSize${key}`] ?? key)
+              : ''
+            const variant = isVariantFamily
+              ? getPieceVariantForPenMode(penMode, s)
+              : undefined
+            const label = variant
+              ? `${variant.size} hex, ${variant.variantLabel ?? variant.title}`
+              : `${s}-hex sized piece`
 
-              return (
-                <ToggleGroupItem
-                  key={s}
-                  className="min-w-10 rounded-md border"
-                  value={`${s}`}
-                  aria-label={`${s}, ${label}`}
-                  title={
-                    showHotkeyHints
-                      ? `${label} [hotkey ${key || 'none'}]`
-                      : label
-                  }
-                >
-                  {variant ? `${s}. ${label}` : s}
-                  <HotkeyText text={hotkeyText} />
-                </ToggleGroupItem>
-              )
-            })
-          ) : (
-            <ToggleGroupItem
-              value={`${0}`}
-              disabled
-              className="min-w-10 rounded-md border"
-            >
-              -
-            </ToggleGroupItem>
-          )}
+            return (
+              <ToggleGroupItem
+                key={s}
+                className="build-size-button min-h-11 min-w-11 rounded-md border px-1"
+                value={`${s}`}
+                aria-label={`${s}, ${label}`}
+                title={
+                  showHotkeyHints ? `${label} [hotkey ${key || 'none'}]` : label
+                }
+              >
+                <PieceFootprintPreview
+                  inventoryID={getPieceIDForPenMode(penMode, s)}
+                  rotation={0}
+                  sized
+                />
+                {variant && (
+                  <span className="text-xs">
+                    {variant.variantLabel ?? variant.title}
+                  </span>
+                )}
+                {showHotkeyHints && <HotkeyText text={hotkeyText} />}
+              </ToggleGroupItem>
+            )
+          })}
           {cyclesVariants && showHotkeyHints && (
             <span>
               {hotkeyLookup.togglePieceSize1} cycles forward;{' '}
