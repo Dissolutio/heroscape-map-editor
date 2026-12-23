@@ -81,6 +81,46 @@ export function shouldRotateDragWithWheel(piece: Piece, memberCount: number) {
   return !isEdgePiece || memberCount > 1
 }
 
+export function shouldRotatePlacementWithWheel(piece: Piece) {
+  return (
+    shouldRotateDragWithWheel(piece, 1) &&
+    !(piece.size === 1 && (piece.isHexTerrainPiece || piece.isOverlayPiece))
+  )
+}
+
+export type PieceWheelAction = 'drag' | 'place' | 'selection' | 'zoom'
+
+export function getPieceWheelAction({
+  isEnabled,
+  ctrlOrMeta,
+  isDragging,
+  isPlacing,
+  isValidPlacement,
+  isRotatablePlacement,
+  isSelectMode,
+  selectedPieceCount,
+  hasSelectedObjectiveMarker,
+}: {
+  isEnabled: boolean
+  ctrlOrMeta: boolean
+  isDragging: boolean
+  isPlacing: boolean
+  isValidPlacement: boolean
+  isRotatablePlacement: boolean
+  isSelectMode: boolean
+  selectedPieceCount: number
+  hasSelectedObjectiveMarker: boolean
+}): PieceWheelAction {
+  if (!isEnabled) return isDragging ? 'drag' : 'zoom'
+  if (ctrlOrMeta) return 'zoom'
+  if (isDragging) return 'drag'
+  if (isPlacing && isValidPlacement && isRotatablePlacement) return 'place'
+  if (isSelectMode && (selectedPieceCount > 0 || hasSelectedObjectiveMarker)) {
+    return 'selection'
+  }
+  return 'zoom'
+}
+
 export function shouldShowWheelHint(
   piece: Piece,
   memberCount: number,

@@ -191,8 +191,11 @@ for (const look of ['Models', 'Flat tiles'] as const) {
     )
     await setPen(page, Pieces.voidMarker, 0)
     await clickHex(page, { q: 0, r: 2, altitude: 1 })
+    // The label by the pointer can say the same thing, so name the snackbar
     await expect(
-      page.getByText('This piece cannot be placed exactly on that level.'),
+      page.locator('#notistack-snackbar').filter({
+        hasText: 'This piece cannot be placed exactly on that level.',
+      }),
     ).toBeVisible()
     expect(
       await page.evaluate(() => window.__TEST__?.snapshot().pieceCount),

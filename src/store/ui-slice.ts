@@ -2,6 +2,7 @@ import { isVCPieceID } from '../data/vcContent'
 import { produce } from 'immer'
 import { enqueueSnackbar } from 'notistack'
 import type { StateCreator } from 'zustand'
+import { getStartingViewingLevel } from '../data/birdsEyeLevelCommands'
 import type { DragPreview } from '../data/dragMove'
 import {
   getNewPieceSizeForPenMode,
@@ -107,6 +108,10 @@ export interface UISlice {
   toggleIncludeVCContent: (include: boolean) => void
   isShowActionLog: boolean
   toggleIsShowActionLog: (show: boolean) => void
+  isScrollWheelRotatesPieces: boolean
+  toggleIsScrollWheelRotatesPieces: (enabled: boolean) => void
+  hasDismissedScrollWheelRotationHint: boolean
+  dismissScrollWheelRotationHint: () => void
   resetSettings: () => void
   resetLightPositions: () => void
   genericSolidCapColor: string
@@ -252,6 +257,7 @@ export interface UISlice {
   consumePendingUndoSelectionRestore: () => UndoSelectionRestoreRecord | null
   clearPendingUndoSelectionRestore: () => void
   pushUndoSelectionRestore: (record: UndoSelectionRestoreRecord) => void
+  discardUndoSelectionRestoreAt: (index: number) => void
   popPendingUndoSelectionRestore: () => UndoSelectionRestoreRecord | null
   peekPendingUndoSelectionRestore: () => UndoSelectionRestoreRecord | null
   pushPendingUndoSelectionRestoreFromRedo: (
@@ -422,6 +428,10 @@ const createUISlice: StateCreator<
       }),
     ),
   toggleIsShowActionLog: (show) => set({ isShowActionLog: show }),
+  toggleIsScrollWheelRotatesPieces: (enabled) =>
+    set({ isScrollWheelRotatesPieces: enabled }),
+  dismissScrollWheelRotationHint: () =>
+    set({ hasDismissedScrollWheelRotationHint: true }),
   selectedPieceIDs: [],
   selectedObjectiveMarkerUID: null,
   setSelectedObjectiveMarkerUID: (uid) => {
@@ -849,6 +859,12 @@ const createUISlice: StateCreator<
         }
       }),
     ),
+  discardUndoSelectionRestoreAt: (index) =>
+    set(
+      produce((s) => {
+        s.pendingUndoSelectionRestoreStack.splice(index, 1)
+      }),
+    ),
   popPendingUndoSelectionRestore: () => {
     let popped: UndoSelectionRestoreRecord | null = null
     set(
@@ -1021,10 +1037,15 @@ const createUISlice: StateCreator<
         key: 'settings-storage-error',
       })
     }
-    set({
+    set((state) => ({
       cameraMode,
-      ...(cameraMode === 'birdsEye' ? { rotationPivot: null } : {}),
-    })
+      ...(cameraMode === 'birdsEye'
+        ? {
+            rotationPivot: null,
+            viewingLevel: getStartingViewingLevel(state),
+          }
+        : {}),
+    }))
   },
   setBirdsEyeLook: (birdsEyeLook) => set({ birdsEyeLook }),
   toggleIsCameraDisabled: (b: boolean) =>

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   getBirdsEyeLevels,
+  getStartingViewingLevel,
   planBirdsEyeLevelMove,
 } from '../data/birdsEyeLevelCommands'
 import { stepBirdsEyeLevel } from '../controls/birdsEyeLevelCommands'
@@ -205,5 +206,27 @@ describe('Bird’s eye level commands', () => {
       ['zone', 2],
     ])
     expect(useBoundStore.getState().viewingLevel).toBe(2)
+  })
+})
+
+describe('getStartingViewingLevel', () => {
+  it('opens an empty map where land can be placed, and leaves others alone', () => {
+    expect(getStartingViewingLevel({ boardPieces: [], viewingLevel: 0 })).toBe(
+      1,
+    )
+    // left over from the map that was open before
+    expect(getStartingViewingLevel({ boardPieces: [], viewingLevel: 5 })).toBe(
+      1,
+    )
+    const piece = {
+      uid: 'grass',
+      inventoryID: 'g1',
+      altitude: 0,
+      rotation: 0,
+      pieceCoords: { q: 0, r: 0, s: 0 },
+    }
+    expect(
+      getStartingViewingLevel({ boardPieces: [piece], viewingLevel: 3 }),
+    ).toBe(3)
   })
 })

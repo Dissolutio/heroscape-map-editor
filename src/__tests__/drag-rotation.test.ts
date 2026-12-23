@@ -1,4 +1,7 @@
+import type { CameraControls } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
+import type { RootState } from '@react-three/fiber'
+import type { RefObject } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { decideDrop, evaluateDragTarget } from '../data/dragMove'
 import {
@@ -23,6 +26,7 @@ import {
   commitMoveDecision,
   getDragState,
   pressPieceForDrag,
+  registerDragContext,
   reportDragTargetHex,
   rotateDragWithHotkey,
 } from '../world/drag/dragController'
@@ -574,11 +578,24 @@ describe('drag rotation transforms', () => {
 describe('drag wheel listener lifecycle', () => {
   let windowTarget: EventTarget
   let removeListener: ReturnType<typeof vi.spyOn>
+  let removeDragContext: (() => void) | undefined
 
   beforeEach(() => {
     windowTarget = new EventTarget()
     vi.stubGlobal('window', windowTarget)
+    vi.stubGlobal('Node', EventTarget)
     removeListener = vi.spyOn(windowTarget, 'removeEventListener')
+    const canvas = Object.assign(new EventTarget(), {
+      contains: () => true,
+    }) as unknown as HTMLCanvasElement
+    removeDragContext = registerDragContext(
+      { current: null } as RefObject<CameraControls>,
+      () =>
+        ({
+          gl: { domElement: canvas },
+          internal: { hovered: new Map() },
+        }) as unknown as RootState,
+    )
 
     const result = place({
       board: makeTable(8),
@@ -619,6 +636,8 @@ describe('drag wheel listener lifecycle', () => {
     const up = Object.assign(new Event('pointerup'), { button: 0 })
     windowTarget.dispatchEvent(up)
     windowTarget.dispatchEvent(new Event('click'))
+    removeDragContext?.()
+    removeDragContext = undefined
     vi.unstubAllGlobals()
   })
 

@@ -77,6 +77,8 @@ not included in this pixel sweep.
 shadow maps, fit/lock, placement, phone tap/pan/pinch gestures, selected-piece
 drag cancellation, and long-press actions including cancellation and opening
 the menu only after release.
+`piece-wheel-rotation.spec.ts` covers placement/selection wheel rotation,
+zoom modifiers, grouped undo, and the persistent first-use hint.
 `birds-eye-editing.spec.ts` covers exact-level placement, selected-piece
 level commands, fixed-level drag with unchanged store state until release,
 undo/redo, and Bird's-eye rotation without a pivot hex in both Models and Flat
@@ -93,6 +95,10 @@ far-away placement, selected-piece drag, one-finger pan from empty table,
 touch edge-panning and dropping at the updated footprint in Free and Bird's
 eye, and undo at desktop and phone sizes. `infinite-grid-visual.spec.ts` also
 verifies that infinite maps show the fading grid with the preview setting off.
+`infinite-map-empty.spec.ts` checks an infinite map with nothing on it, in Free
+and Bird's eye: the camera stays usable on creation, on Zoom to map and on the
+first pen preview; land can be placed; and both the hex highlight and the pen
+preview follow the pointer from hex to hex.
 
 `flat-preview.spec.ts` opens the unlinked `/flat-preview` route, waits for the
 R3F scene to report rendered meshes, advances its rotation control, and checks

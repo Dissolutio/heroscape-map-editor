@@ -38,6 +38,8 @@ const BURIED_MARKS_TOOLTIP =
 const SETTINGS_HELP_TEXT = {
   legacy:
     'Enable/disable rendering start zones as circles and with classic colors',
+  scrollWheelRotation:
+    'While placing a piece or with pieces selected, the wheel rotates them. Hold Ctrl (Cmd on Mac) to zoom.',
   pictureOptions: 'Open picture capture options',
   birdsEyeColorBorders:
     'Enable showing a different colored border around different sized terrain pieces',
@@ -118,6 +120,12 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const setTheme = useBoundStore((s) => s.setTheme)
   const legacy = useBoundStore((s) => s.useLegacyStartZones)
   const setLegacy = useBoundStore((s) => s.toggleUseLegacyStartZones)
+  const scrollWheelRotatesPieces = useBoundStore(
+    (s) => s.isScrollWheelRotatesPieces,
+  )
+  const setScrollWheelRotatesPieces = useBoundStore(
+    (s) => s.toggleIsScrollWheelRotatesPieces,
+  )
   const { enqueueSnackbar } = useSnackbar()
   const resetSettings = useBoundStore((s) => s.resetSettings)
   const [hotkeys, setHotkeys] = React.useState(false)
@@ -182,6 +190,29 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                   { value: 'dark', label: 'Dark' },
                 ]}
               />
+              <TouchHelp
+                label="Scroll wheel rotates pieces"
+                text={SETTINGS_HELP_TEXT.scrollWheelRotation}
+              >
+                <SimpleTooltip
+                  title={SETTINGS_HELP_TEXT.scrollWheelRotation}
+                  describeChild
+                >
+                  <ControlLabel
+                    label="Scroll wheel rotates pieces"
+                    title={SETTINGS_HELP_TEXT.scrollWheelRotation}
+                    control={
+                      <Switch
+                        size="sm"
+                        checked={scrollWheelRotatesPieces}
+                        onChange={(e) =>
+                          setScrollWheelRotatesPieces(e.target.checked)
+                        }
+                      />
+                    }
+                  />
+                </SimpleTooltip>
+              </TouchHelp>
               <TouchHelp
                 label="Use Legacy Start Zones"
                 text={SETTINGS_HELP_TEXT.legacy}

@@ -125,6 +125,9 @@ export type E2ESnapshot = {
     altitude: number | null
     rotation: number | null
   } | null
+  hoveredHex: { q: number; r: number } | null
+  /** Infinite maps: the empty table hex that is lit under the pointer. */
+  tableHighlight: { q: number; r: number } | null
   placementGhosts: Array<{
     pieceID: string
     coords: { q: number; r: number; s: number }

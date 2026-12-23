@@ -562,20 +562,27 @@ describe('Virtualscape binary import', () => {
     // blocks the Concrete-6 beside it. The rope ladder clears the table
     // and the Wood-2 when mounted from the intended side of the edge.
     // The long wall and corner-angle short wall project into the same hex.
-    expect(conflicts).toEqual([
-      'c6',
-      'cbc',
-      'cbe',
-      'cbs',
-      'cwc',
-      'cwe',
-      'cws',
-      'fw',
-      'fw',
-      'lwl',
-      'lws',
-      'rw',
+    // Three castle walls stand directly on their bases: no conflict.
+    const castlePairs = loaded.boardPieces
+      .filter(({ inventoryID }) => /^cw[ecs]$/.test(inventoryID))
+      .map((wall) => [
+        wall.inventoryID,
+        loaded.boardPieces.find(
+          (base) =>
+            /^cb[ecs]$/.test(base.inventoryID) &&
+            base.altitude === wall.altitude - 1 &&
+            base.pieceCoords.q === wall.pieceCoords.q &&
+            base.pieceCoords.r === wall.pieceCoords.r,
+        )?.inventoryID,
+      ])
+      .filter(([, base]) => base)
+      .sort()
+    expect(castlePairs).toEqual([
+      ['cwc', 'cbc'],
+      ['cwe', 'cbe'],
+      ['cws', 'cbs'],
     ])
+    expect(conflicts).toEqual(['c6', 'fw', 'fw', 'lwl', 'lws', 'rw'])
     // The short wall lacks its required support features.
     expect(unsupported).toEqual(['lws'])
   })
