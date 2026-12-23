@@ -1,0 +1,268 @@
+{
+  "global": {
+    "camera": {
+      "turn": 30,
+      "tilt": 45,
+      "zoom": 1,
+      "vertical": 0,
+      "familyScale": 0,
+      "perspective": false
+    },
+    "light": {
+      "direction": -50,
+      "height": 55,
+      "key": 3.4,
+      "fill": 1.4
+    },
+    "shadow": {
+      "darkness": 0.28,
+      "softness": 1.5,
+      "contact": 0.45
+    },
+    "pop": {
+      "brightness": 1.08,
+      "contrast": 1.1,
+      "saturation": 1.1,
+      "outlineWidth": 1.2,
+      "outlineColor": "#ffffff"
+    }
+  },
+  "families": {
+    "Trees and plants": {
+      "camera": {
+        "tilt": 35,
+        "zoom": 1.04,
+        "familyScale": 1
+      }
+    },
+    "Rocks": {
+      "camera": {
+        "familyScale": 0.5
+      }
+    },
+    "Laur Wall": {
+      "camera": {
+        "turn": 25,
+        "familyScale": 0.7
+      },
+      "pop": {
+        "contrast": 1.3
+      }
+    },
+    "Ruins": {
+      "camera": {
+        "familyScale": 0.7
+      }
+    },
+    "Fortress": {
+      "camera": {
+        "familyScale": 0.5
+      },
+      "light": {
+        "fill": 0.9
+      },
+      "pop": {
+        "brightness": 0.9,
+        "contrast": 1.35
+      }
+    }
+  },
+  "pieces": {
+    "tr10": {
+      "camera": {
+        "zoom": 1.5
+      }
+    },
+    "tr11": {
+      "camera": {
+        "zoom": 1.5
+      }
+    },
+    "tr12": {
+      "camera": {
+        "zoom": 1.5
+      }
+    },
+    "tr15": {
+      "camera": {
+        "zoom": 1,
+        "familyScale": 0
+      }
+    },
+    "str10": {
+      "camera": {
+        "zoom": 1.5
+      }
+    },
+    "str12": {
+      "camera": {
+        "zoom": 1.5
+      }
+    },
+    "lp14": {
+      "camera": {
+        "turn": 100
+      }
+    },
+    "lp15": {
+      "camera": {
+        "turn": -50
+      }
+    },
+    "tp15": {
+      "camera": {
+        "turn": 110
+      }
+    },
+    "tp16": {
+      "camera": {
+        "turn": -60
+      }
+    },
+    "sb10": {
+      "camera": {
+        "zoom": 1.4
+      }
+    },
+    "lb10": {
+      "camera": {
+        "zoom": 1.4
+      }
+    },
+    "tb9": {
+      "camera": {
+        "zoom": 1.4
+      }
+    },
+    "m7": {
+      "camera": {
+        "zoom": 1.4
+      }
+    },
+    "m10": {
+      "camera": {
+        "zoom": 1.4
+      }
+    },
+    "m13": {
+      "camera": {
+        "zoom": 1,
+        "familyScale": 0
+      }
+    },
+    "og1": {
+      "pop": {
+        "brightness": 0.88,
+        "contrast": 1.35
+      }
+    },
+    "og3": {
+      "pop": {
+        "brightness": 0.88,
+        "contrast": 1.35
+      }
+    },
+    "og4": {
+      "pop": {
+        "brightness": 0.88,
+        "contrast": 1.35
+      }
+    },
+    "og6": {
+      "pop": {
+        "brightness": 0.88,
+        "contrast": 1.35
+      }
+    },
+    "lwp2": {
+      "pop": {
+        "outlineWidth": 3,
+        "outlineColor": "#f5a623"
+      }
+    },
+    "lws2": {
+      "pop": {
+        "outlineWidth": 3,
+        "outlineColor": "#f5a623"
+      }
+    },
+    "lwl2": {
+      "pop": {
+        "outlineWidth": 3,
+        "outlineColor": "#f5a623"
+      }
+    },
+    "lwr2": {
+      "camera": {
+        "turn": -35
+      }
+    },
+    "lwr3": {
+      "camera": {
+        "turn": 155
+      }
+    },
+    "cbe": {
+      "camera": {
+        "turn": 65,
+        "familyScale": 0.25
+      }
+    },
+    "cbs": {
+      "camera": {
+        "turn": 90,
+        "familyScale": 0.25
+      }
+    },
+    "cbc": {
+      "camera": {
+        "turn": -90,
+        "familyScale": 0.25
+      }
+    },
+    "cwe": {
+      "camera": {
+        "turn": 65
+      }
+    },
+    "cws": {
+      "camera": {
+        "turn": 90
+      }
+    },
+    "cwc": {
+      "camera": {
+        "turn": -90
+      }
+    },
+    "bt": {
+      "camera": {
+        "turn": 60,
+        "familyScale": 0.2
+      }
+    },
+    "ld": {
+      "camera": {
+        "turn": -30,
+        "familyScale": 0.2
+      }
+    },
+    "vc2": {
+      "camera": {
+        "turn": 60
+      }
+    },
+    "vc3": {
+      "camera": {
+        "turn": -20
+      }
+    },
+    "vc4": {
+      "pop": {
+        "brightness": 0.85,
+        "contrast": 1.3,
+        "saturation": 1.5
+      }
+    }
+  }
+}

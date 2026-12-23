@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   GiAnchor,
   GiAncientRuins,
@@ -6,6 +7,7 @@ import {
   GiPineTree,
   GiStoneWall,
 } from 'react-icons/gi'
+import type { IconType } from 'react-icons'
 import { MdPlace } from 'react-icons/md'
 import {
   buildPickerGroups,
@@ -13,6 +15,7 @@ import {
   pickerGlyphs,
 } from '../data/buildPickerFamilies'
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkerConstants'
+import { pieceIconUrl } from '../data/pieceIcons'
 import { piecesSoFar } from '../data/pieces'
 import useBoundStore from '../store/store'
 import { PiecePrefixes, Pieces } from '../types'
@@ -111,5 +114,47 @@ export function PiecePickerIcon({
     )
   }
   const Icon = icons[family as keyof typeof icons] ?? MdPlace
-  return <Icon aria-hidden="true" className="size-6 shrink-0" />
+  const url = pieceIconUrl(id, family)
+  if (!url) return <Icon aria-hidden="true" className="size-6 shrink-0" />
+  return <PiecePicture key={url} url={url} isFamily={!id} fallback={Icon} />
+}
+
+/** Pictures this page has shown, so a remounted button doesn't blink. */
+const loadedUrls = new Set<string>()
+
+/**
+ * A picture of the 3D model (docs/icon-studio.md). The family's symbol holds
+ * the same space until the picture has loaded, and stays if it can't.
+ */
+function PiecePicture({
+  url,
+  isFamily,
+  fallback: Icon,
+}: {
+  url: string
+  isFamily: boolean
+  fallback: IconType
+}) {
+  const [isLoaded, setIsLoaded] = useState(loadedUrls.has(url))
+  return (
+    <span
+      aria-hidden="true"
+      className="piece-picture"
+      data-family={isFamily}
+      data-loaded={isLoaded}
+    >
+      {!isLoaded && <Icon className="size-6" />}
+      <img
+        src={url}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        onLoad={() => {
+          loadedUrls.add(url)
+          setIsLoaded(true)
+        }}
+      />
+    </span>
+  )
 }

@@ -62,6 +62,9 @@ loads, and separation from mobile build controls in portrait and landscape.
 on desktop and a 360 × 640 touch viewport, repeated compact rotation taps on a
 phone, camera-aligned rotation, level entry, remembered size selection while
 Select is active, and the first-visit Grass pen after the default map loads.
+`piece-pictures.spec.ts` checks that the Build dock shows pictures of the
+models, that Land and Map marks keep their flat shapes, and that a piece whose
+file is missing keeps its symbol in the same space.
 `mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
 the selected-piece toolbox (including selecting everything on top), drag-target
 support reasons, condensed landscape layout, stable map positions as the phone
