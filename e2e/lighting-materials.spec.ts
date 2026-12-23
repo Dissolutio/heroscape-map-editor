@@ -77,10 +77,11 @@ function sampleColor(
   image: PNG,
   x: number,
   y: number,
+  radius = 2,
 ): [number, number, number] {
   const channels: [number[], number[], number[]] = [[], [], []]
-  for (let dy = -2; dy <= 2; dy += 1) {
-    for (let dx = -2; dx <= 2; dx += 1) {
+  for (let dy = -radius; dy <= radius; dy += 1) {
+    for (let dx = -radius; dx <= radius; dx += 1) {
       const offset = (Math.round(y + dy) * image.width + Math.round(x + dx)) * 4
       channels[0].push(image.data[offset])
       channels[1].push(image.data[offset + 1])
@@ -201,6 +202,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
   test.setTimeout(300_000)
   await page.goto(MIXED_LIGHTING_MAP_URL)
   await waitForAppReady(page)
+  await page.getByRole('button', { name: 'Dismiss' }).click()
   await openSettingsTab(page, '3D View')
 
   const graphics = page.getByTestId('graphics-tier-select')
@@ -277,16 +279,21 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
           landUID,
         )
         if (!landPoint) throw new Error('Land piece is not on screen')
+        const landSamplePoint = {
+          x: landPoint.x + 12,
+          y: landPoint.y - 8,
+        }
         const bounds = await page.locator('canvas').first().boundingBox()
         if (!bounds) throw new Error('The WebGL canvas is not visible')
         const image = PNG.sync.read(await page.screenshot())
         landColorsBeforeSelection.set(lightsOn, {
           color: sampleColor(
             image,
-            bounds.x + landPoint.x,
-            bounds.y + landPoint.y,
+            bounds.x + landSamplePoint.x,
+            bounds.y + landSamplePoint.y,
+            3,
           ),
-          point: landPoint,
+          point: landSamplePoint,
         })
       }
       const landPoint = landColorsBeforeSelection.get(false)?.point
@@ -322,8 +329,9 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
         string,
         [number, number, number]
       >()
-      let highlightedModelColorWithLights: [number, number, number] | null =
-        null
+      let modelOutlinePixelsWithLights: ReturnType<
+        typeof findOutlinePixels
+      > | null = null
       let landOutlinePixelsWithLights: ReturnType<
         typeof findOutlinePixels
       > | null = null
@@ -400,28 +408,53 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
             `${piece.label} should not be black at ${tier}, ${preset}, lights ${lightsOn ? 'on' : 'off'}`,
           ).toBeGreaterThan(12)
           if (piece.label === 'ruin') {
-            const highlightColor = sampleColor(
-              image,
-              bounds.x + point.x,
-              bounds.y + point.y,
+            const outlinePoint = await page.evaluate(
+              (target: { q: number; r: number }) =>
+                window.__TEST__?.screenPosOfHex({
+                  ...target,
+                  altitude: 0,
+                }) ?? null,
+              piece,
             )
+            if (!outlinePoint) {
+              throw new Error('Selected model outline is not on screen')
+            }
+            const outlinePixels = findOutlinePixels(image, bounds, outlinePoint)
+            expect(
+              outlinePixels.length,
+              'selected model outline remains visible',
+            ).toBeGreaterThan(0)
             if (lightsOn) {
-              highlightedModelColorWithLights = highlightColor
+              modelOutlinePixelsWithLights = outlinePixels
             } else {
-              if (!highlightedModelColorWithLights) {
-                throw new Error('Missing lit model-highlight pixel sample')
+              if (!modelOutlinePixelsWithLights) {
+                throw new Error('Missing lit selected-model outline pixels')
               }
-              const largestChannelDelta = Math.max(
-                ...highlightColor.map((channel, channelIndex) =>
-                  Math.abs(
-                    channel - highlightedModelColorWithLights![channelIndex],
-                  ),
-                ),
+              const unlitOutlineColors = new Map(
+                outlinePixels.map(({ x, y, color }) => [`${x},${y}`, color]),
+              )
+              const sharedOutlinePixels = modelOutlinePixelsWithLights.flatMap(
+                (pixel) => {
+                  const unlitColor = unlitOutlineColors.get(
+                    `${pixel.x},${pixel.y}`,
+                  )
+                  return unlitColor ? [{ ...pixel, unlitColor }] : []
+                },
               )
               expect(
-                largestChannelDelta,
-                'selected model highlight stays unlit when scene lights toggle',
-              ).toBeLessThan(8)
+                sharedOutlinePixels.length,
+                'selected model outline remains at shared pixels',
+              ).toBeGreaterThan(0)
+              for (const { color, unlitColor } of sharedOutlinePixels) {
+                expect(
+                  Math.max(
+                    ...color.map((channel, channelIndex) =>
+                      Math.abs(channel - unlitColor[channelIndex]),
+                    ),
+                  ),
+                  'selected model outline stays unlit when scene lights toggle',
+                ).toBeLessThan(8)
+              }
             }
           }
         }
@@ -434,6 +467,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
           image,
           bounds.x + landColorBeforeSelection.point.x,
           bounds.y + landColorBeforeSelection.point.y,
+          3,
         )
         expect(
           Math.max(
