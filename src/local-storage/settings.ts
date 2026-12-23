@@ -30,6 +30,7 @@ export type SettingsValues = {
   graphicsTier: GraphicsTier
   cameraMode: CameraMode
   birdsEyeLook: BirdsEyeLook
+  isBirdsEyeLookExplicit: boolean
   isShowBirdsEyeColorBorders: boolean
   isOrthoCam: boolean
   isLightsAndShadowsRender: boolean
@@ -83,7 +84,8 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   theme: 'system',
   graphicsTier: 'low',
   cameraMode: 'free',
-  birdsEyeLook: 'models',
+  birdsEyeLook: 'flatTiles',
+  isBirdsEyeLookExplicit: false,
   isShowBirdsEyeColorBorders: false,
   isOrthoCam: true,
   isLightsAndShadowsRender: true,
@@ -204,6 +206,7 @@ const validSettingValue = (
       'isTopOutlinedInterlockHexes',
       'isObjectiveMarkerNumbersFaceCamera',
       'isShowBirdsEyeColorBorders',
+      'isBirdsEyeLookExplicit',
       'includeVCContent',
       'useHighQualityForPicture',
       'isDisplayCapHeights',
@@ -304,6 +307,12 @@ function validatedSettings(
       Object.assign(result, { [key]: value })
     }
   }
+  if (
+    Object.prototype.hasOwnProperty.call(values, 'birdsEyeLook') &&
+    validSettingValue('birdsEyeLook', values.birdsEyeLook) !== undefined
+  ) {
+    result.isBirdsEyeLookExplicit = true
+  }
   return result
 }
 
@@ -335,6 +344,9 @@ export function serializeSettings(values: SettingsValues): SettingsBlob | null {
     if (!isEqual(values[key], SETTINGS_DEFAULTS[key])) {
       Object.assign(differences, { [key]: values[key] })
     }
+  }
+  if (values.isBirdsEyeLookExplicit) {
+    differences.birdsEyeLook = values.birdsEyeLook
   }
   return Object.keys(differences).length ? { v: 1, values: differences } : null
 }

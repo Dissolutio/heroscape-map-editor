@@ -33,6 +33,7 @@ import MapDisplay3D from './MapDisplay3D'
 import AutoZoomToMap from './camera/AutoZoomToMap'
 import MyCameraControls from './camera/MyCameraControls'
 import { DragContext } from './drag/DragContext'
+import { BoxSelectionController } from './BoxSelectionController'
 import TakeAPictureBox from './camera/TakeAPictureBox'
 import PerspectiveFovApplier from './camera/PerspectiveFovApplier'
 import SelectionContextMenu from '../selection/SelectionContextMenu'
@@ -617,6 +618,15 @@ const World = ({
             speed={1}
           /> */}
         <PieceWheelRotation />
+        <BoxSelectionController
+          enabled={
+            !isResizing &&
+            !isHidden &&
+            !isTakingPicture &&
+            !is2DOpen &&
+            !isPdfOpen
+          }
+        />
         {isResizing && <PausePiecePicking />}
         <LookSettingsApplier />
         <PerspectiveCamera

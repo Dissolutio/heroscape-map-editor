@@ -35,6 +35,8 @@ for (const viewport of [
     await settings.getByRole('combobox', { name: 'Camera mode' }).click()
     await page.getByRole('option', { name: "Bird's eye" }).click()
     await settings.getByRole('combobox', { name: "Bird's eye look" }).click()
+    await page.getByRole('option', { name: 'Models' }).click()
+    await settings.getByRole('combobox', { name: "Bird's eye look" }).click()
     await page.getByRole('option', { name: 'Flat tiles' }).click()
     await settings.getByRole('button', { name: 'Close settings' }).click()
     await waitForAppReady(page)
@@ -234,7 +236,7 @@ test('Flat tiles keep level visibility and prioritize the active level for picki
     .poll(async () => (await layers())?.current?.pieceUIDs)
     .toContain(rock)
   expect((await layers())?.lower?.pieceUIDs).toContain(grass)
-  expect((await layers())?.lower?.materialOpacities).toContain(0.45)
+  expect((await layers())?.lower?.materialOpacities).toContain(1)
   expect((await layers())?.ghost).toBeNull()
 
   await page.keyboard.press('PageDown')

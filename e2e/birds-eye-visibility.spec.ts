@@ -36,6 +36,8 @@ for (const renderer of ['legacy', 'per-hex'] as const) {
     let settings = await openSettingsTab(page, '3D View')
     await settings.getByRole('combobox', { name: 'Camera mode' }).click()
     await page.getByRole('option', { name: "Bird's eye" }).click()
+    await settings.getByRole('combobox', { name: "Bird's eye look" }).click()
+    await page.getByRole('option', { name: 'Models' }).click()
     await settings.getByRole('button', { name: 'Close settings' }).click()
     await waitForAppReady(page)
 
@@ -44,7 +46,8 @@ for (const renderer of ['legacy', 'per-hex'] as const) {
       .poll(async () => (await layers())?.current?.pieceUIDs)
       .toContain(rock)
     expect((await layers())?.lower?.pieceUIDs).toContain(grass)
-    expect((await layers())?.lower?.materialOpacities).toContain(0.45)
+    expect((await layers())?.lower?.materialOpacities).toContain(1)
+    expect((await layers())?.lower?.pieceOpacities[grass]).toBe(0.45)
     expect((await layers())?.ghost).toBeNull()
 
     await page.keyboard.press('PageDown')

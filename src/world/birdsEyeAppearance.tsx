@@ -14,6 +14,7 @@ import {
   getBirdsEyeGhostOpacity,
   type BirdsEyeVisibility,
 } from '../data/birdsEyeVisibility'
+import { useSceneColors } from '../hooks/useSceneColors'
 
 type MaterialState = {
   source: Material | Material[]
@@ -42,7 +43,24 @@ function materials(value: Material | Material[]) {
   return Array.isArray(value) ? value : [value]
 }
 
-function fadeMaterial(source: Material, opacity: number, hitTestOnly: boolean) {
+export function mixBirdsEyeColor(
+  color: Color,
+  tableColor: Color,
+  opacity: number,
+) {
+  return color.clone().lerp(tableColor, 1 - opacity)
+}
+
+function glslColor(color: Color) {
+  return `vec3(${color.r.toFixed(5)}, ${color.g.toFixed(5)}, ${color.b.toFixed(5)})`
+}
+
+function fadeMaterial(
+  source: Material,
+  opacity: number,
+  hitTestOnly: boolean,
+  fadeToColor?: Color,
+) {
   const faded = source.clone()
   if (
     Reflect.get(source, 'isDerivedMaterial') !== true &&
@@ -50,13 +68,32 @@ function fadeMaterial(source: Material, opacity: number, hitTestOnly: boolean) {
   ) {
     faded.onBeforeCompile = source.onBeforeCompile
   }
-  if (faded.customProgramCacheKey() !== source.customProgramCacheKey()) {
+  if (fadeToColor && !hitTestOnly) {
+    const compile = faded.onBeforeCompile
+    const fadeColor = fadeToColor.clone()
+    faded.onBeforeCompile = (shader, renderer) => {
+      compile.call(faded, shader, renderer)
+      const toneMappingFragment = '#include <tonemapping_fragment>'
+      if (shader.fragmentShader.includes(toneMappingFragment)) {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          toneMappingFragment,
+          `gl_FragColor.a = 1.0;\ngl_FragColor.rgb = mix(${glslColor(fadeColor)}, gl_FragColor.rgb, ${opacity.toFixed(5)});\n${toneMappingFragment}`,
+        )
+      }
+    }
+    faded.customProgramCacheKey = () =>
+      `${source.customProgramCacheKey()}|birdsEyeLower:${opacity}:${fadeColor.r}:${fadeColor.g}:${fadeColor.b}`
+  } else if (faded.customProgramCacheKey() !== source.customProgramCacheKey()) {
     faded.customProgramCacheKey = () => source.customProgramCacheKey()
   }
-  faded.opacity = hitTestOnly ? source.opacity : source.opacity * opacity
-  faded.transparent = hitTestOnly ? source.transparent : true
+  faded.opacity = hitTestOnly
+    ? source.opacity
+    : fadeToColor
+      ? 1
+      : source.opacity * opacity
+  faded.transparent = hitTestOnly ? source.transparent : !fadeToColor
   faded.colorWrite = hitTestOnly ? false : source.colorWrite
-  faded.depthWrite = false
+  faded.depthWrite = hitTestOnly ? false : !!fadeToColor
   faded.visible = hitTestOnly ? false : source.visible
   faded.needsUpdate = true
   return faded
@@ -98,6 +135,7 @@ function makeState(
   source: Material | Material[],
   opacity: number,
   hitTestOnly: boolean,
+  fadeToColor?: Color,
 ) {
   const sourceMaterials = materials(source)
   const textMaterial = sourceMaterials[sourceMaterials.length - 1]
@@ -108,9 +146,9 @@ function makeState(
     : undefined
   const owned =
     textBase instanceof Material
-      ? [fadeMaterial(textBase, opacity, hitTestOnly)]
+      ? [fadeMaterial(textBase, opacity, hitTestOnly, fadeToColor)]
       : sourceList.map((material) =>
-          fadeMaterial(material, opacity, hitTestOnly),
+          fadeMaterial(material, opacity, hitTestOnly, fadeToColor),
         )
   const assignment = Array.isArray(source) && !isText ? owned : owned[0]
   object.material = assignment
@@ -131,8 +169,13 @@ function disposeMaterial(material: Material | Material[]) {
   }
 }
 
-function syncMaterial(source: Material, faded: Material, opacity: number) {
-  faded.opacity = source.opacity * opacity
+function syncMaterial(
+  source: Material,
+  faded: Material,
+  opacity: number,
+  fadeToColor?: Color,
+) {
+  faded.opacity = fadeToColor ? 1 : source.opacity * opacity
   for (const key of COLOR_KEYS) {
     const sourceColor: unknown = Reflect.get(source, key)
     const fadedColor: unknown = Reflect.get(faded, key)
@@ -150,6 +193,7 @@ export function createBirdsEyeAppearance(
   opacity: number,
   hitTestOnly = false,
   fadeLines = false,
+  fadeToColor?: Color,
 ) {
   const meshes = new Map<MaterialObject, MaterialState>()
   const objects = new Set<Object3D>()
@@ -166,7 +210,12 @@ export function createBirdsEyeAppearance(
       }
       if (!changed) {
         for (let index = 0; index < state.sourceList.length; index++) {
-          syncMaterial(state.sourceList[index], state.fadedList[index], opacity)
+          syncMaterial(
+            state.sourceList[index],
+            state.fadedList[index],
+            opacity,
+            fadeToColor,
+          )
         }
         continue
       }
@@ -174,7 +223,10 @@ export function createBirdsEyeAppearance(
         ? state.source
         : current
       disposeMaterial(state.owned)
-      meshes.set(object, makeState(object, source, opacity, hitTestOnly))
+      meshes.set(
+        object,
+        makeState(object, source, opacity, hitTestOnly, fadeToColor),
+      )
     }
   }
   const add = (object: Object3D) => {
@@ -189,7 +241,10 @@ export function createBirdsEyeAppearance(
         (fadeLines && object instanceof Line))
     ) {
       const source = object.material
-      meshes.set(object, makeState(object, source, opacity, hitTestOnly))
+      meshes.set(
+        object,
+        makeState(object, source, opacity, hitTestOnly, fadeToColor),
+      )
     }
     for (const child of object.children) add(child)
   }
@@ -245,21 +300,23 @@ export function BirdsEyeAppearance({
       : visibility === 'lower'
         ? 0.45
         : 1)
+  const { tableColor } = useSceneColors()
+  const fadeToColor = visibility === 'lower' ? tableColor : undefined
   useLayoutEffect(() => {
     if (!group.current || visibility === 'current' || !enabled) return
     const manager = createBirdsEyeAppearance(
       group.current,
       resolvedOpacity,
       false,
-      // Full-strength outlines would make far ghosts as busy as near ones.
-      visibility === 'ghost',
+      true,
+      fadeToColor ? new Color(fadeToColor) : undefined,
     )
     appearance.current = manager
     return () => {
       appearance.current = undefined
       manager.dispose()
     }
-  }, [visibility, enabled, resolvedOpacity])
+  }, [visibility, enabled, resolvedOpacity, fadeToColor])
   useFrame(() => appearance.current?.refresh())
   return (
     <group

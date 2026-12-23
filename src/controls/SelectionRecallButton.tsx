@@ -10,9 +10,9 @@ import useBoundStore from '../store/store'
 import { SELECT_PEN_MODE } from '../types'
 
 export const SELECTION_RECALL_TOOLTIP =
-  'Click to select these pieces again (Shift-click adds to your selection). Pieces that are gone are skipped.'
+  'Click to select these pieces again (Shift-click adds or removes one piece; Shift-drag adds visible pieces in a box). Pieces that are gone are skipped.'
 const SELECTION_RECALL_TOUCH_TOOLTIP = SELECTION_RECALL_TOOLTIP.replace(
-  ' (Shift-click adds to your selection)',
+  ' (Shift-click adds or removes one piece; Shift-drag adds visible pieces in a box)',
   '',
 ).replace('Click to select', 'Tap to select')
 const EMPTY_OBJECTIVE_MARKERS: NonNullable<

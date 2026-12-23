@@ -49,10 +49,17 @@ const FluidCaps = ({
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const genericFluidCapColor = useBoundStore((s) => s.genericFluidCapColor)
 
-  if (boardHexArr.length === 0) return null
   const range = showAll
     ? boardHexArr.length
     : boardHexArr.filter((bh) => bh.altitude <= viewingLevel).length
+  React.useLayoutEffect(() => {
+    if (ref.current) {
+      ref.current.userData.boxSelectionInstanceUIDs = boardHexArr
+        .slice(0, range)
+        .map((hex) => hex.boardPieceUID)
+    }
+  }, [boardHexArr, range])
+  if (boardHexArr.length === 0) return null
   return (
     <Instances
       limit={INSTANCE_LIMIT}

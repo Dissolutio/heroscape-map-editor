@@ -78,6 +78,8 @@ describe('settings persistence', () => {
 
   it('uses defaults when no settings are stored', () => {
     expect(loadSettings()).toEqual(SETTINGS_DEFAULTS)
+    expect(SETTINGS_DEFAULTS.lastPenMode).toBe('g')
+    expect(SETTINGS_DEFAULTS.lastPenSize).toBe(1)
     expect(SETTINGS_DEFAULTS.isLightsAndShadowsRender).toBe(true)
     expect(SETTINGS_DEFAULTS.isShowInfiniteGrid).toBe(false)
     expect(SETTINGS_DEFAULTS).toMatchObject({
@@ -123,11 +125,22 @@ describe('settings persistence', () => {
     ).toEqual({ v: 1, values: { isShowInfiniteGrid: true } })
   })
 
-  it('defaults the Bird’s eye look to Models and persists Flat tiles', () => {
-    expect(SETTINGS_DEFAULTS.birdsEyeLook).toBe('models')
+  it('defaults the Bird’s eye look to Flat tiles and preserves saved choices', () => {
+    expect(SETTINGS_DEFAULTS.birdsEyeLook).toBe('flatTiles')
+    expect(SETTINGS_DEFAULTS.isBirdsEyeLookExplicit).toBe(false)
     expect(
-      serializeSettings({ ...SETTINGS_DEFAULTS, birdsEyeLook: 'flatTiles' }),
-    ).toEqual({ v: 1, values: { birdsEyeLook: 'flatTiles' } })
+      serializeSettings({
+        ...SETTINGS_DEFAULTS,
+        birdsEyeLook: 'flatTiles',
+        isBirdsEyeLookExplicit: true,
+      }),
+    ).toEqual({
+      v: 1,
+      values: {
+        isBirdsEyeLookExplicit: true,
+        birdsEyeLook: 'flatTiles',
+      },
+    })
     storage.setItem(
       LS_KEYS.settings,
       JSON.stringify({
@@ -135,15 +148,81 @@ describe('settings persistence', () => {
         values: { birdsEyeLook: 'flatTiles' },
       }),
     )
-    expect(loadSettings().birdsEyeLook).toBe('flatTiles')
+    expect(loadSettings()).toMatchObject({
+      birdsEyeLook: 'flatTiles',
+      isBirdsEyeLookExplicit: true,
+    })
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({
+        v: 1,
+        values: { birdsEyeLook: 'models' },
+      }),
+    )
+    expect(loadSettings().birdsEyeLook).toBe('models')
 
     storage.setItem(
       LS_KEYS.settings,
       JSON.stringify({ v: 1, values: { birdsEyeLook: 'invalid' } }),
     )
-    expect(loadSettings().birdsEyeLook).toBe('models')
+    expect(loadSettings().birdsEyeLook).toBe('flatTiles')
     expect(resetSettings()).toBe(true)
-    expect(loadSettings().birdsEyeLook).toBe('models')
+    expect(loadSettings().birdsEyeLook).toBe('flatTiles')
+  })
+
+  it('persists a deliberate Flat tiles choice even though it is the default', async () => {
+    vi.useFakeTimers()
+    vi.resetModules()
+    const { default: store } = await import('../store/store')
+    store.getState().setBirdsEyeLook('flatTiles')
+    vi.advanceTimersByTime(300)
+
+    expect(safeGetJSON(LS_KEYS.settings)).toMatchObject({
+      values: {
+        birdsEyeLook: 'flatTiles',
+        isBirdsEyeLookExplicit: true,
+      },
+    })
+  })
+
+  it('starts new users with Grass and keeps terrain set limits in force', async () => {
+    vi.resetModules()
+    const { default: store } = await import('../store/store')
+    const mapWithSets = (setsUsed: string[]) => ({
+      hexMap: {
+        id: 'first-visit',
+        name: 'First visit',
+        author: '',
+        shape: 'rectangle',
+        width: 3,
+        length: 3,
+        setsUsed,
+      },
+      boardPieces: [],
+      boardHexes: {},
+    })
+
+    expect(store.getState()).toMatchObject({
+      penMode: 'select',
+      lastPenMode: 'g',
+      lastPenSize: 1,
+    })
+
+    store.getState().loadMap(mapWithSets(['C']))
+    expect(store.getState().lastPenMode).toBe('g')
+    expect(store.getState().lastPenSize).toBe(1)
+
+    const grasslessSet = Object.keys(terrainSetsByShortID).find(
+      (id) => !getAvailableLandPrefixesForSets([id]).has('g'),
+    )
+    if (!grasslessSet) throw new Error('Expected a set without Grass')
+    store.getState().loadMap(mapWithSets([grasslessSet]))
+    expect(
+      getAvailableLandPrefixesForSets([grasslessSet]).has(
+        store.getState().lastPenMode,
+      ),
+    ).toBe(true)
+    expect(store.getState().lastPenMode).not.toBe('g')
   })
 
   it('defaults Bird’s eye color borders off and persists/resets the preference', () => {

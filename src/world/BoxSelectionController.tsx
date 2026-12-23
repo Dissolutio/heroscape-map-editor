@@ -1,0 +1,651 @@
+import { useThree } from '@react-three/fiber'
+import { useEffect, type CSSProperties } from 'react'
+import {
+  Box3,
+  Raycaster,
+  Vector2,
+  Vector3,
+  type Camera,
+  type Scene,
+} from 'three'
+import {
+  classifyBirdsEyeLevel,
+  getBirdsEyeDisplayedLevels,
+} from '../data/birdsEyeVisibility'
+import { worldToCube } from '../data/dragMove'
+import { piecesSoFar } from '../data/pieces'
+import { isVoidMatPieceID } from '../data/voidMat'
+import { getSeatedGroupUIDs } from '../data/seatedObstacles'
+import { getVisibleSelectionPieces } from '../selection/selectionMenuActions'
+import useBoundStore from '../store/store'
+import { HexTerrain, PICK_PEN_MODE } from '../types'
+import { CLICK_DRAG_TOLERANCE_PX } from '../utils/constants'
+import { getBoardHex3DCoords } from '../utils/map-utils'
+import {
+  addBoxSelectionGroups,
+  excludeBoxSelectionMarkers,
+  getBoxSelectionMode,
+  hasAdditionalNonTouchButtons,
+  getPieceUIDsInRectangle,
+  normalizeScreenRectangle,
+  type BoxSelectionMode,
+  type BoxSelectionCandidate,
+  type ScreenPoint,
+} from './boxSelection'
+import { filterBirdsEyeIntersections } from './birdsEyePicking'
+import {
+  createBoxSelectionRenderResources,
+  disposeBoxSelectionRenderResources,
+  getProjectedPieceTriangles,
+  renderVisiblePieceUIDsInRectangle,
+} from './boxSelectionRendering'
+
+const overlayStyle: CSSProperties = {
+  position: 'fixed',
+  zIndex: 5,
+  overflow: 'hidden',
+  pointerEvents: 'none',
+  display: 'none',
+}
+
+const boxStyle: CSSProperties = {
+  position: 'absolute',
+  border: '1px solid var(--primary)',
+  background: 'color-mix(in srgb, var(--primary) 16%, transparent)',
+  boxSizing: 'border-box',
+}
+
+const xrayBoxStyle: CSSProperties = {
+  borderStyle: 'dashed',
+  background: 'color-mix(in srgb, var(--secondary) 10%, transparent)',
+}
+
+const previewStyle: CSSProperties = {
+  position: 'absolute',
+  width: 15,
+  height: 15,
+  border: '2px solid var(--primary)',
+  borderRadius: '50%',
+  background: 'color-mix(in srgb, var(--primary) 30%, transparent)',
+  boxSizing: 'border-box',
+  transform: 'translate(-50%, -50%)',
+}
+
+type BoxSession = {
+  pointerId: number
+  start: ScreenPoint
+  currentEnd: ScreenPoint
+  moved: boolean
+  releasePending: boolean
+  mode: BoxSelectionMode
+  canvasRect: DOMRect
+  candidates: BoxSelectionCandidate[]
+  candidateByUID: Map<string, BoxSelectionCandidate>
+  selectableUIDs: Set<string>
+}
+
+function createScreenProjector(camera: Camera) {
+  const point = new Vector3()
+  return (world: { x: number; y: number; z: number }): ScreenPoint => {
+    point.set(world.x, world.y, world.z).project(camera)
+    return {
+      x: (point.x + 1) * 0.5,
+      y: (1 - point.y) * 0.5,
+    }
+  }
+}
+
+function getSelectionCandidates(
+  camera: Camera,
+  scene: Scene,
+  canvasRect: DOMRect,
+): BoxSelectionCandidate[] {
+  const state = useBoundStore.getState()
+  const selectableBoardPieces = excludeBoxSelectionMarkers(state.boardPieces)
+  const visibleUIDs = new Set(
+    getVisibleSelectionPieces(
+      selectableBoardPieces,
+      state.boardHexes,
+      state.viewingLevel,
+      state.isShowStartZones,
+      state.isShowGlyphs,
+    )
+      .filter(
+        (piece) =>
+          piecesSoFar[piece.inventoryID]?.terrain !== HexTerrain.startZone,
+      )
+      .map((piece) => piece.uid),
+  )
+  for (const piece of selectableBoardPieces) {
+    if (
+      isVoidMatPieceID(piece.inventoryID) &&
+      piece.altitude <= state.viewingLevel
+    ) {
+      visibleUIDs.add(piece.uid)
+    }
+  }
+  const selectable = selectableBoardPieces.filter(
+    (piece) =>
+      visibleUIDs.has(piece.uid) &&
+      piecesSoFar[piece.inventoryID]?.terrain !== HexTerrain.startZone,
+  )
+  const birdsEyeLevels =
+    state.cameraMode === 'birdsEye'
+      ? getBirdsEyeDisplayedLevels({
+          boardPieces: state.boardPieces,
+          boardHexes: state.boardHexes,
+        })
+      : undefined
+  const selectableUIDs = new Set(
+    selectable
+      .filter((piece) => {
+        if (!birdsEyeLevels) return true
+        const level = birdsEyeLevels.get(piece.uid)
+        return (
+          level !== undefined &&
+          classifyBirdsEyeLevel(level, state.viewingLevel, false) === 'current'
+        )
+      })
+      .map((piece) => piece.uid),
+  )
+  if (!selectableUIDs.size) return []
+
+  const normalizedProject = createScreenProjector(camera)
+  const projectWorld = (world: { x: number; y: number; z: number }) => {
+    const point = normalizedProject(world)
+    return {
+      x: point.x * canvasRect.width,
+      y: point.y * canvasRect.height,
+    }
+  }
+  const hexCentersByUID = new Map<string, ScreenPoint[]>()
+  for (const hex of Object.values(state.boardHexes)) {
+    const uid = hex.boardPieceUID
+    if (!uid || !selectableUIDs.has(uid) || hex.isVerticalClearanceHex) {
+      continue
+    }
+    const center = projectWorld(getBoardHex3DCoords(hex))
+    const centers = hexCentersByUID.get(uid)
+    if (centers) centers.push(center)
+    else hexCentersByUID.set(uid, [center])
+  }
+
+  const missingHexUIDs = new Set(
+    selectable
+      .filter((piece) => !hexCentersByUID.get(piece.uid)?.length)
+      .map((piece) => piece.uid),
+  )
+  const renderedCenterByUID = new Map<string, ScreenPoint>()
+  const bounds = new Box3()
+  const center = new Vector3()
+  scene.traverse((object) => {
+    const uid = object.userData.boardPieceUID
+    if (typeof uid !== 'string' || !missingHexUIDs.has(uid)) return
+    bounds.setFromObject(object)
+    if (bounds.isEmpty()) return
+    bounds.getCenter(center)
+    renderedCenterByUID.set(
+      uid,
+      projectWorld({ x: center.x, y: center.y, z: center.z }),
+    )
+    missingHexUIDs.delete(uid)
+  })
+
+  return selectable
+    .filter((piece) => selectableUIDs.has(piece.uid))
+    .map((piece) => ({
+      uid: piece.uid,
+      hexCenters: hexCentersByUID.get(piece.uid) ?? [],
+      fallbackCenter:
+        renderedCenterByUID.get(piece.uid) ??
+        projectWorld(
+          getBoardHex3DCoords({
+            ...piece.pieceCoords,
+            altitude:
+              piece.altitude + (isVoidMatPieceID(piece.inventoryID) ? 0 : 1),
+          }),
+        ),
+      visible: true,
+    }))
+}
+
+export function BoxSelectionController({
+  enabled = true,
+}: {
+  enabled?: boolean
+}) {
+  const { camera, gl, scene } = useThree()
+
+  useEffect(() => {
+    const canvas = gl.domElement
+    const renderResources = createBoxSelectionRenderResources()
+    const overlay = document.createElement('div')
+    overlay.setAttribute('aria-hidden', 'true')
+    overlay.dataset.testid = 'box-selection-overlay'
+    overlay.dataset.state = 'idle'
+    Object.assign(overlay.style, overlayStyle)
+    const box = document.createElement('div')
+    box.dataset.boxSelectionRectangle = ''
+    Object.assign(box.style, boxStyle, { display: 'none' })
+    const previewRoot = document.createElement('div')
+    previewRoot.dataset.boxSelectionPreviews = ''
+    Object.assign(previewRoot.style, { position: 'absolute', inset: '0' })
+    overlay.append(box, previewRoot)
+    document.body.appendChild(overlay)
+
+    const raycaster = new Raycaster()
+    const pointer = new Vector2()
+    const previewMarkers = new Map<string, HTMLSpanElement>()
+    let session: BoxSession | null = null
+    let previewFrameId = 0
+
+    const clearPreview = () => {
+      if (previewFrameId) cancelAnimationFrame(previewFrameId)
+      previewFrameId = 0
+      previewMarkers.clear()
+      previewRoot.replaceChildren()
+    }
+
+    const hideOverlay = () => {
+      overlay.style.display = 'none'
+      box.style.display = 'none'
+      overlay.dataset.state = 'idle'
+      clearPreview()
+    }
+
+    const cancel = (releaseCapture = true) => {
+      const active = session
+      session = null
+      hideOverlay()
+      if (
+        releaseCapture &&
+        active &&
+        canvas.hasPointerCapture(active.pointerId)
+      ) {
+        canvas.releasePointerCapture(active.pointerId)
+      }
+    }
+
+    const localPoint = (event: PointerEvent, active: BoxSession) => ({
+      x: Math.max(
+        0,
+        Math.min(
+          active.canvasRect.width,
+          event.clientX - active.canvasRect.left,
+        ),
+      ),
+      y: Math.max(
+        0,
+        Math.min(
+          active.canvasRect.height,
+          event.clientY - active.canvasRect.top,
+        ),
+      ),
+    })
+
+    const getShapeHits = (
+      active: BoxSession,
+      first: ScreenPoint,
+      second: ScreenPoint,
+    ) => {
+      const rectangle = normalizeScreenRectangle(first, second)
+      const trianglesByUID = getProjectedPieceTriangles(
+        scene,
+        camera,
+        active.canvasRect,
+        active.selectableUIDs,
+        rectangle,
+      )
+      const candidates = active.candidates.map((candidate) => ({
+        ...candidate,
+        screenTriangles: trianglesByUID.get(candidate.uid) ?? [],
+      }))
+      return getPieceUIDsInRectangle(candidates, first, second, active.mode)
+    }
+
+    const updatePreview = (
+      active: BoxSession,
+      end: ScreenPoint,
+      selectedUIDs: readonly string[],
+    ) => {
+      const rectangle = normalizeScreenRectangle(active.start, end)
+      const inside = new Set(selectedUIDs)
+      for (const uid of inside) {
+        if (previewMarkers.has(uid)) continue
+        const candidate = active.candidateByUID.get(uid)
+        if (!candidate) continue
+        const center =
+          candidate.hexCenters.find(
+            (point) =>
+              point.x >= rectangle.left &&
+              point.x <= rectangle.right &&
+              point.y >= rectangle.top &&
+              point.y <= rectangle.bottom,
+          ) ?? candidate.fallbackCenter
+        const marker = document.createElement('span')
+        marker.setAttribute('aria-hidden', 'true')
+        marker.dataset.previewPieceUid = uid
+        Object.assign(marker.style, previewStyle, {
+          left: `${center.x}px`,
+          top: `${center.y}px`,
+        })
+        previewMarkers.set(uid, marker)
+        previewRoot.appendChild(marker)
+      }
+      for (const [uid, marker] of previewMarkers) {
+        if (!inside.has(uid)) {
+          marker.remove()
+          previewMarkers.delete(uid)
+        }
+      }
+    }
+
+    const getSelectedUIDs = (active: BoxSession, end: ScreenPoint) =>
+      active.mode === 'shift'
+        ? [
+            ...renderVisiblePieceUIDsInRectangle(
+              gl,
+              scene,
+              camera,
+              active.canvasRect,
+              normalizeScreenRectangle(active.start, end),
+              active.selectableUIDs,
+              renderResources,
+            ),
+          ]
+        : getShapeHits(active, active.start, end)
+
+    const commitSelection = (
+      active: BoxSession,
+      selectedUIDs: readonly string[],
+    ) => {
+      const state = useBoundStore.getState()
+      const nextSelection = addBoxSelectionGroups(
+        state.selectedPieceIDs,
+        selectedUIDs,
+        (uid) =>
+          getSeatedGroupUIDs(
+            uid,
+            state.boardHexes,
+            state.boardPieces,
+            state.hexMap.setsUsed,
+          ),
+      )
+      if (nextSelection.length !== state.selectedPieceIDs.length) {
+        state.setSelectedPieceIDs(nextSelection)
+      }
+      if (session === active) cancel(false)
+    }
+
+    const schedulePreview = (active: BoxSession) => {
+      if (previewFrameId) return
+      previewFrameId = requestAnimationFrame(() => {
+        previewFrameId = 0
+        if (session !== active || !active.moved) return
+        const selectedUIDs = getSelectedUIDs(active, active.currentEnd)
+        updatePreview(active, active.currentEnd, selectedUIDs)
+        if (active.releasePending) commitSelection(active, selectedUIDs)
+      })
+    }
+
+    const updateBox = (event: PointerEvent, active: BoxSession) => {
+      const end = localPoint(event, active)
+      active.currentEnd = end
+      if (
+        !active.moved &&
+        Math.hypot(
+          event.clientX - (active.start.x + active.canvasRect.left),
+          event.clientY - (active.start.y + active.canvasRect.top),
+        ) >= CLICK_DRAG_TOLERANCE_PX
+      ) {
+        active.moved = true
+        overlay.style.display = 'block'
+        box.style.display = 'block'
+        overlay.dataset.state = 'selecting'
+        overlay.dataset.mode = active.mode
+        Object.assign(
+          box.style,
+          active.mode === 'xray' ? xrayBoxStyle : boxStyle,
+        )
+      }
+      if (!active.moved) return
+
+      const rectangle = normalizeScreenRectangle(active.start, end)
+      box.style.left = `${rectangle.left}px`
+      box.style.top = `${rectangle.top}px`
+      box.style.width = `${rectangle.right - rectangle.left}px`
+      box.style.height = `${rectangle.bottom - rectangle.top}px`
+
+      schedulePreview(active)
+    }
+
+    const findPieceAt = (
+      event: PointerEvent,
+      visibleUIDs: ReadonlySet<string>,
+    ) => {
+      const bounds = canvas.getBoundingClientRect()
+      pointer.set(
+        ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
+        -((event.clientY - bounds.top) / bounds.height) * 2 + 1,
+      )
+      camera.updateMatrixWorld()
+      scene.updateMatrixWorld(true)
+      raycaster.params.Line.threshold = 0.02
+      raycaster.setFromCamera(pointer, camera)
+      const state = useBoundStore.getState()
+      const rawIntersections = raycaster.intersectObject(scene, true)
+      const intersections =
+        state.cameraMode === 'birdsEye'
+          ? filterBirdsEyeIntersections(rawIntersections)
+          : rawIntersections
+      let uid: string | undefined
+      let hitPoint: Vector3 | undefined
+      for (const intersection of intersections) {
+        hitPoint ??= intersection.point
+        let object: (typeof intersection)['object'] | null = intersection.object
+        while (object) {
+          const instanceUIDs = object.userData.boxSelectionInstanceUIDs
+          const instanceUID =
+            typeof intersection.instanceId === 'number' &&
+            Array.isArray(instanceUIDs)
+              ? instanceUIDs[intersection.instanceId]
+              : undefined
+          if (typeof instanceUID === 'string') {
+            uid = instanceUID
+            break
+          }
+          const candidateUID = object.userData.boardPieceUID
+          if (typeof candidateUID === 'string') {
+            uid = candidateUID
+            break
+          }
+          object = object.parent
+        }
+        if (uid) break
+      }
+      if (
+        !uid &&
+        hitPoint &&
+        [hitPoint.x, hitPoint.y, hitPoint.z].every(Number.isFinite)
+      ) {
+        const pointerHex = worldToCube(hitPoint.x, hitPoint.z)
+        uid = Object.values(state.boardHexes)
+          .filter(
+            (hex) =>
+              hex.q === pointerHex.q &&
+              hex.r === pointerHex.r &&
+              hex.boardPieceUID &&
+              visibleUIDs.has(hex.boardPieceUID),
+          )
+          .sort(
+            (first, second) =>
+              Math.abs(getBoardHex3DCoords(first).y - hitPoint.y) -
+              Math.abs(getBoardHex3DCoords(second).y - hitPoint.y),
+          )[0]?.boardPieceUID
+      }
+      if (uid && !visibleUIDs.has(uid)) uid = undefined
+      return { uid, hitPoint }
+    }
+
+    const consume = (event: PointerEvent) => {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (session) {
+        consume(event)
+        cancel()
+        return
+      }
+      if (
+        event.button !== 0 ||
+        event.pointerType === 'touch' ||
+        !getBoxSelectionMode(event.shiftKey, event.ctrlKey, event.metaKey) ||
+        !enabled ||
+        useBoundStore.getState().isTakingPicture
+      ) {
+        return
+      }
+      consume(event)
+      const canvasRect = canvas.getBoundingClientRect()
+      camera.updateMatrixWorld()
+      scene.updateMatrixWorld(true)
+      const start = {
+        x: Math.max(
+          0,
+          Math.min(canvasRect.width, event.clientX - canvasRect.left),
+        ),
+        y: Math.max(
+          0,
+          Math.min(canvasRect.height, event.clientY - canvasRect.top),
+        ),
+      }
+      const candidates = getSelectionCandidates(camera, scene, canvasRect)
+      const mode = getBoxSelectionMode(
+        event.shiftKey,
+        event.ctrlKey,
+        event.metaKey,
+      )
+      if (!mode) return
+      session = {
+        pointerId: event.pointerId,
+        start,
+        currentEnd: start,
+        moved: false,
+        releasePending: false,
+        mode,
+        canvasRect,
+        candidates,
+        candidateByUID: new Map(
+          candidates.map((candidate) => [candidate.uid, candidate]),
+        ),
+        selectableUIDs: new Set(candidates.map((candidate) => candidate.uid)),
+      }
+      overlay.dataset.state = 'pressed'
+      overlay.dataset.mode = mode
+      overlay.style.left = `${canvasRect.left}px`
+      overlay.style.top = `${canvasRect.top}px`
+      overlay.style.width = `${canvasRect.width}px`
+      overlay.style.height = `${canvasRect.height}px`
+      canvas.setPointerCapture(event.pointerId)
+      const state = useBoundStore.getState()
+      state.toggleHoveredPieceID('')
+      state.toggleHoveredHex(undefined)
+      state.toggleHoveredWorldPoint(undefined)
+    }
+
+    const onPointerMove = (event: PointerEvent) => {
+      const active = session
+      if (!active || active.pointerId !== event.pointerId) return
+      consume(event)
+      if (hasAdditionalNonTouchButtons(event.pointerType, event.buttons)) {
+        cancel()
+        return
+      }
+      updateBox(event, active)
+    }
+
+    const onPointerUp = (event: PointerEvent) => {
+      const active = session
+      if (!active || active.pointerId !== event.pointerId) return
+      consume(event)
+      if (active.moved) {
+        const end = localPoint(event, active)
+        active.currentEnd = end
+        active.releasePending = true
+        const rectangle = normalizeScreenRectangle(active.start, end)
+        box.style.left = `${rectangle.left}px`
+        box.style.top = `${rectangle.top}px`
+        box.style.width = `${rectangle.right - rectangle.left}px`
+        box.style.height = `${rectangle.bottom - rectangle.top}px`
+        schedulePreview(active)
+        return
+      } else if (useBoundStore.getState().penMode !== PICK_PEN_MODE) {
+        const { uid, hitPoint } = findPieceAt(
+          event,
+          new Set(active.candidates.map((candidate) => candidate.uid)),
+        )
+        if (uid) {
+          useBoundStore
+            .getState()
+            .toggleSelectedPieceID(
+              uid,
+              true,
+              hitPoint && [hitPoint.x, hitPoint.z].every(Number.isFinite)
+                ? { x: hitPoint.x, z: hitPoint.z }
+                : undefined,
+            )
+        }
+      }
+      cancel()
+    }
+
+    const onPointerCancel = (event: PointerEvent) => {
+      if (!session || session.pointerId !== event.pointerId) return
+      consume(event)
+      cancel()
+    }
+
+    const onLostPointerCapture = (event: PointerEvent) => {
+      if (session?.pointerId === event.pointerId && !session.releasePending) {
+        cancel(false)
+      }
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!session || event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      cancel()
+    }
+
+    const onBlur = () => cancel()
+
+    canvas.addEventListener('pointerdown', onPointerDown, true)
+    canvas.addEventListener('pointermove', onPointerMove, true)
+    canvas.addEventListener('pointerup', onPointerUp, true)
+    canvas.addEventListener('pointercancel', onPointerCancel, true)
+    canvas.addEventListener('lostpointercapture', onLostPointerCapture, true)
+    window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      cancel()
+      canvas.removeEventListener('pointerdown', onPointerDown, true)
+      canvas.removeEventListener('pointermove', onPointerMove, true)
+      canvas.removeEventListener('pointerup', onPointerUp, true)
+      canvas.removeEventListener('pointercancel', onPointerCancel, true)
+      canvas.removeEventListener(
+        'lostpointercapture',
+        onLostPointerCapture,
+        true,
+      )
+      window.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener('blur', onBlur)
+      disposeBoxSelectionRenderResources(renderResources)
+      overlay.remove()
+    }
+  }, [camera, enabled, gl, scene])
+
+  return null
+}
