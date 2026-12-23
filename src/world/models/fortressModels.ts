@@ -81,8 +81,12 @@ export const CLASSIC_HEIGHTS = {
   fortressArch: { bottom: 0, top: 3.6 },
   fortressLadder: { bottom: 0, top: 0.7 },
   fortressBattlement: { bottom: 0.1, top: 1.75 },
-  // The banner is a seven-level obstruction fitted from the piece origin.
-  fortressBanner: { bottom: 0, top: 7 * HEXGRID_HEX_HEIGHT },
+  // 10 levels tall in all: 7 above the battlement's level, and 3 that hang
+  // down over the wall outside it.
+  fortressBanner: {
+    bottom: -3 * HEXGRID_HEX_HEIGHT,
+    top: 7 * HEXGRID_HEX_HEIGHT,
+  },
 } as const
 
 export type VsFitTarget = {

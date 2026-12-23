@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { Box3, Euler, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { getPieceEdgeId } from '../data/hexGrid/pieceFeatures'
 import {
@@ -8,6 +11,7 @@ import { resolvePlacement } from '../data/placement'
 import { rotateGroupAroundPivot } from '../data/rotateGroup'
 import { piecesSoFar } from '../data/pieces'
 import { Pieces } from '../types'
+import { FORTRESS_BANNER_ON_EDGE } from '../world/models/FortressBanner'
 import { getFortressBannerStripePolygons } from '../pdf-svg-shared/hexPolygonPoints'
 import { hexAt, makeTable, place, withGrassFloor } from './helpers/board'
 
@@ -112,10 +116,38 @@ describe('Fortress Banner placement', () => {
 })
 
 describe('Fortress Banner export geometry', () => {
-  it('creates six bands within the battlement silhouette', () => {
-    const bands = getFortressBannerStripePolygons(10)
-    expect(bands).toHaveLength(6)
-    for (const band of bands) expect(band).toHaveLength(4)
-    expect(bands[0][0].y).toBeLessThan(bands[5][3].y)
+  it('leaves battlement showing between three stripes', () => {
+    const stripes = getFortressBannerStripePolygons(10)
+    expect(stripes).toHaveLength(3)
+    for (const stripe of stripes) expect(stripe).toHaveLength(4)
+    // Along the long outer side, each stripe ends before the next one starts.
+    for (const index of [0, 1]) {
+      expect(stripes[index][2].y).toBeLessThan(stripes[index + 1][1].y)
+    }
+  })
+})
+
+/** Bounds over every mesh, read from the GLB's own position accessors. */
+function glbCenter(file: string) {
+  const data = readFileSync(resolve(process.cwd(), 'public', file))
+  const json = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)))
+  const box = new Box3()
+  for (const accessor of json.accessors) {
+    if (accessor.type !== 'VEC3' || !accessor.min) continue
+    box.expandByPoint(new Vector3(...accessor.min))
+    box.expandByPoint(new Vector3(...accessor.max))
+  }
+  return box.getCenter(new Vector3())
+}
+
+describe('Fortress Banner model', () => {
+  it('stands on the same edge as its battlement', () => {
+    const { position, rotation } = FORTRESS_BANNER_ON_EDGE
+    const banner = glbCenter('vs-fortress-banner.glb')
+      .applyEuler(new Euler(...rotation))
+      .add(new Vector3(...position))
+    const battlement = glbCenter('vs-fortress-battlement.glb')
+    expect(Math.abs(banner.x - battlement.x)).toBeLessThan(0.15)
+    expect(Math.abs(banner.z - battlement.z)).toBeLessThan(0.05)
   })
 })

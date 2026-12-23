@@ -1139,6 +1139,10 @@ export const SvgFortressBanner = ({
   const borderColor = isSubLevel
     ? svgSubLevelColors.battlementBorder
     : svgColors.battlementBorder
+  const borderPolygons = getBattlementSvgStrokePolygons(
+    SVG_HEX_RADIUS,
+    SVG_BORDER_WIDTH / 2,
+  )
   const { points } = getBattlementSvgPolygonPoints(SVG_HEX_RADIUS, 0)
   const bands = getFortressBannerStripePolygons(SVG_HEX_RADIUS)
   return (
@@ -1149,10 +1153,9 @@ export const SvgFortressBanner = ({
           key={index}
           points={band.map(({ x, y }) => `${x},${y}`).join(' ')}
           fill="#ffffff"
-          stroke={borderColor}
-          strokeWidth={SVG_BORDER_WIDTH / 4}
         />
       ))}
+      <SvgStrokePolygons polygons={borderPolygons} fill={borderColor} />
     </>
   )
 }

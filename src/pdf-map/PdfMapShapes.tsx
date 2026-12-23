@@ -1103,21 +1103,20 @@ export const PdfFortressBanner = ({
   const bands = getFortressBannerStripePolygons(SVG_HEX_RADIUS)
   return (
     <>
-      <Polygon
-        points={points}
-        fill={fillColor}
-        stroke={borderColor}
-        strokeWidth={PDF_BORDER_WIDTH / 2}
-      />
+      <Polygon points={points} fill={fillColor} />
       {bands.map((band, index) => (
         <Polygon
           key={index}
           points={band.map(({ x, y }) => `${x},${y}`).join(' ')}
           fill="#ffffff"
-          stroke={borderColor}
-          strokeWidth={PDF_BORDER_WIDTH / 4}
         />
       ))}
+      <Polygon
+        points={points}
+        fill="none"
+        stroke={borderColor}
+        strokeWidth={PDF_BORDER_WIDTH / 2}
+      />
     </>
   )
 }

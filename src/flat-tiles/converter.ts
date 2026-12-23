@@ -1083,11 +1083,13 @@ const artworkDecorationsForPiece = (
       HEXGRID_HEX_RADIUS,
       width / 2,
     )
-    const bands = getFortressBannerStripePolygons(HEXGRID_HEX_RADIUS)
     return [
-      ...polygonsToDecorations([outerBorder], svgColors.battlementBorder),
       ...polygonsToDecorations([innerFill], fillColor),
-      ...bands.flatMap((band) => polygonsToDecorations([band], '#ffffff')),
+      ...polygonsToDecorations(
+        getFortressBannerStripePolygons(HEXGRID_HEX_RADIUS),
+        '#ffffff',
+      ),
+      ...polygonsToDecorations([outerBorder], svgColors.battlementBorder),
     ]
   }
   if (inventoryID === Pieces.ladder) {
