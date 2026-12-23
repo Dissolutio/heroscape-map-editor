@@ -9,6 +9,7 @@ import {
   setPen,
   test,
   waitForAppReady,
+  waitForStillMap,
 } from './fixtures'
 import { openSettingsTab } from './settings'
 
@@ -94,12 +95,25 @@ test('pen preview rotation is presentation-only before placement', async ({
   const previousPiece = { q: 0, r: 2, altitude: 0 }
   await clickHex(page, previousPiece)
   await setPen(page, 'g', 1, 0)
+  await waitForStillMap(page)
   const target = { q: 1, r: 3, altitude: 0 }
   const point = await page.evaluate(
     (hex) => window.__TEST__?.screenPosOfHex(hex) ?? null,
     target,
   )
   await moveToCanvasPoint(page, point)
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().hoveredHex))
+    .toEqual({ q: target.q, r: target.r })
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.__TEST__
+          ?.rotationPresentations()
+          .some((presentation) => presentation.kind === 'preview'),
+      ),
+    )
+    .toBe(true)
   const turnFrames = await recordRotationPresentations(page)
   // A 1-hex tile has no rotation buttons: it looks the same at every turn.
   await page.keyboard.press('q')
