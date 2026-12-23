@@ -10,6 +10,7 @@ import {
   findPieceUid,
   mapUrl,
   test,
+  waitForStillCamera,
   waitForStillMap,
 } from './fixtures'
 import { openSettingsTab } from './settings'
@@ -46,6 +47,7 @@ for (const shape of ['infinite', 'rectangle'] as const) {
         ),
       )
       await waitForStillMap(page)
+      await unlockCamera(page)
       const settings = await openSettingsTab(page, '3D View')
       await settings.getByRole('combobox', { name: 'Camera mode' }).click()
       await page.getByRole('option', { name: mode }).click()
@@ -59,6 +61,7 @@ for (const shape of ['infinite', 'rectangle'] as const) {
           ),
         { x, z, isBirdsEye: mode === "Bird's eye" },
       )
+      await waitForStillCamera(page)
       await waitForStillMap(page)
       const rockUID = await findPieceUid(page, { inventoryID: 'r1' })
       const landmarkUID = await findPieceUid(page, { inventoryID: 'g1' })
@@ -143,6 +146,7 @@ for (const shape of ['infinite', 'rectangle'] as const) {
 async function startFixedBorderDrag(
   page: Page,
   mode: "Bird's eye" | 'Free camera',
+  unlock = true,
 ) {
   await page.addInitScript(() => {
     const calls: (number | number[])[] = []
@@ -168,10 +172,25 @@ async function startFixedBorderDrag(
     ),
   )
   await waitForStillMap(page)
+  if (unlock) await unlockCamera(page)
+  else
+    await expect(
+      page.getByRole('button', { name: 'Unlock camera' }),
+    ).toBeVisible()
   const settings = await openSettingsTab(page, '3D View')
   await settings.getByRole('combobox', { name: 'Camera mode' }).click()
   await page.getByRole('option', { name: mode }).click()
   await settings.getByRole('button', { name: 'Close settings' }).click()
+  const uid = await findPieceUid(page, { inventoryID: 'r1' })
+  const general = await openSettingsTab(page, 'General')
+  await expect(
+    general.getByRole('checkbox', { name: 'Vibration' }),
+  ).toBeVisible()
+  await general.getByRole('tab', { name: '3D View' }).click()
+  await general.getByRole('button', { name: 'Close settings' }).click()
+  await clickPiece(page, uid)
+  await waitForStillCamera(page)
+  await waitForStillMap(page)
   const { x, z } = getBoardHex3DCoords({ q: 5, r: 10, s: -15, altitude: 0 })
   await page.evaluate(
     ({ x, z, isBirdsEye }) =>
@@ -182,15 +201,7 @@ async function startFixedBorderDrag(
       ]),
     { x, z, isBirdsEye: mode === "Bird's eye" },
   )
-  await waitForStillMap(page)
-  const uid = await findPieceUid(page, { inventoryID: 'r1' })
-  const general = await openSettingsTab(page, 'General')
-  await expect(
-    general.getByRole('checkbox', { name: 'Vibration' }),
-  ).toBeVisible()
-  await general.getByRole('tab', { name: '3D View' }).click()
-  await general.getByRole('button', { name: 'Close settings' }).click()
-  await clickPiece(page, uid)
+  await waitForStillCamera(page)
   await waitForStillMap(page)
   const origin = await page.evaluate(
     (id) => window.__TEST__?.screenPosOfPiece(id),
@@ -220,7 +231,15 @@ async function startFixedBorderDrag(
     drag,
     cdp,
     edgePoint: { x: 388, y: canvas.y + canvas.height / 2 },
+    camera: () => page.evaluate(() => window.__TEST__?.cameraPose()),
   }
+}
+
+async function unlockCamera(page: Page) {
+  const unlock = page.getByRole('button', { name: 'Unlock camera' })
+  if (!(await unlock.isVisible())) return
+  await unlock.click()
+  await page.keyboard.press('Escape')
 }
 
 function getDropCoords(
@@ -233,11 +252,67 @@ function getDropCoords(
   return {
     q: initial.q + drag.grabbedHex.q - drag.startHex.q,
     r: initial.r + drag.grabbedHex.r - drag.startHex.r,
-    s: initial.s + drag.grabbedHex.s - drag.startHex.s,
+    s: initial.s + drag.grabbedHex.s - drag.startHex.s || 0,
   }
 }
 
 for (const mode of ["Bird's eye", 'Free camera'] as const) {
+  test(`${mode}: locked edge panning yields slowly and returns on drop`, async ({
+    page,
+  }) => {
+    const { uid, touch, drag, cdp, edgePoint, camera } =
+      await startFixedBorderDrag(page, mode, false)
+    const initialCoords = await page.evaluate(
+      (id) =>
+        window.__TEST__?.listPieces().find((piece) => piece.uid === id)
+          ?.pieceCoords,
+      uid,
+    )
+    const initialCamera = await camera()
+    const landmarkUID = await findPieceUid(page, { inventoryID: 'g1' })
+    await touch('touchMove', edgePoint)
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-camera-resistance-edge',
+      /right/,
+    )
+    const before = await page.evaluate(
+      (id) => window.__TEST__?.screenPosOfPiece(id)?.x,
+      landmarkUID,
+    )
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (id) => window.__TEST__?.screenPosOfPiece(id)?.x,
+          landmarkUID,
+        ),
+      )
+      .not.toBe(before)
+    const held = await drag()
+    if (!held || !initialCoords || !initialCamera) {
+      throw new Error('The resisted drag did not produce a camera pose')
+    }
+    const expectedCoords = getDropCoords(initialCoords, held)
+    await touch('touchEnd')
+    await expect.poll(drag).toBeNull()
+    await expect
+      .poll(() =>
+        page.evaluate((id) => {
+          const coords = window.__TEST__
+            ?.listPieces()
+            .find((piece) => piece.uid === id)?.pieceCoords
+          return coords ? { ...coords, s: coords.s || 0 } : coords
+        }, uid),
+      )
+      .toEqual(expectedCoords)
+    await waitForStillMap(page)
+    await expect.poll(camera).toEqual(initialCamera)
+    await expect(page.locator('html')).not.toHaveAttribute(
+      'data-camera-resistance-edge',
+      /.+/,
+    )
+    await cdp.detach()
+  })
+
   test(`${mode}: a fixed-map drag can return inside after reaching the border`, async ({
     page,
   }) => {

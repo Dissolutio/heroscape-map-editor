@@ -128,6 +128,7 @@ let pendingLongPress: {
   uid: string
   x: number
   y: number
+  startedAt: number
   timeout: number
 } | null = null
 let longPressPointerId: number | null = null
@@ -145,6 +146,7 @@ const touchPlane = new Plane()
 const touchPlanePoint = new Vector3()
 const touchOffsetPoint = new Vector3()
 const touchPlaneNormal = new Vector3(0, 1, 0)
+const LONG_PRESS_DURATION_MS = 500
 
 function stopLongPressTracking() {
   window.removeEventListener('pointermove', onLongPressPointerMove, true)
@@ -189,6 +191,12 @@ function onLongPressPointerMove(event: PointerEvent) {
     Math.hypot(event.clientX - pending.x, event.clientY - pending.y) >
       CLICK_DRAG_TOLERANCE_PX
   ) {
+    if (
+      performance.now() - pending.startedAt >= LONG_PRESS_DURATION_MS &&
+      stroke?.start.pointerId === event.pointerId
+    ) {
+      finishStroke()
+    }
     clearPendingLongPress()
     stopLongPressTracking()
     return
@@ -268,6 +276,7 @@ function startLongPress(event: PointerEvent, uid: string | undefined) {
   clearPendingLongPress()
   longPressPointerId = null
   const { pointerId, clientX: x, clientY: y } = event
+  const startedAt = performance.now()
   const timeout = window.setTimeout(() => {
     const pending = pendingLongPress
     if (!pending || pending.pointerId !== pointerId) return
@@ -283,11 +292,12 @@ function startLongPress(event: PointerEvent, uid: string | undefined) {
     }
     toggleHoveredPieceID(uid)
     triggerHaptic('longPress', useBoundStore.getState().isVibrationEnabled)
+    if (stroke?.start.pointerId === pointerId) finishStroke()
     if (activePointerId === pointerId && state.phase !== 'idle') {
       cancel('longpress')
     }
-  }, 500)
-  pendingLongPress = { pointerId, uid, x, y, timeout }
+  }, LONG_PRESS_DURATION_MS)
+  pendingLongPress = { pointerId, uid, x, y, startedAt, timeout }
   window.addEventListener('pointermove', onLongPressPointerMove, true)
   window.addEventListener('pointerup', onLongPressPointerUp, true)
   window.addEventListener('pointercancel', onLongPressPointerCancel, true)
@@ -331,6 +341,18 @@ function beginStroke(event: PointerEvent) {
 function moveStroke(event: PointerEvent) {
   if (!stroke || stroke.start.pointerId !== event.pointerId) return
   const { start } = stroke
+  const pending = pendingLongPress
+  if (
+    pending?.pointerId === event.pointerId &&
+    performance.now() - pending.startedAt >= LONG_PRESS_DURATION_MS &&
+    Math.hypot(event.clientX - pending.x, event.clientY - pending.y) >
+      CLICK_DRAG_TOLERANCE_PX
+  ) {
+    clearPendingLongPress()
+    stopLongPressTracking()
+    finishStroke()
+    return
+  }
   if (
     Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) >
     CLICK_DRAG_TOLERANCE_PX
@@ -543,6 +565,7 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
           controls: cameraControlsRef.current,
           get: getR3F,
           getHexMap: () => useBoundStore.getState().hexMap,
+          resisted: useBoundStore.getState().isCameraDisabled,
           onError: () => cancel('pointercancel'),
         })
       }
@@ -858,6 +881,10 @@ export function pressPieceForDrag(
   uid: string | undefined,
   hex?: BoardHex,
 ) {
+  if (uid) {
+    event.stopPropagation()
+    startLongPress(event.nativeEvent, uid)
+  }
   if (stroke && uid && useBoundStore.getState().selectedPieceIDs.includes(uid))
     finishStroke()
   if (stroke) {
@@ -872,8 +899,6 @@ export function pressPieceForDrag(
     taps = undefined
     return
   }
-  event.stopPropagation()
-  startLongPress(event.nativeEvent, uid)
   if (event.button !== 0 || state.phase !== 'idle') return
   const {
     selectedPieceIDs,

@@ -18,6 +18,8 @@ import {
   pickSettings,
   resetSettings,
   resetGenericTerrainColorSettings,
+  loadCameraLockPreference,
+  saveCameraLockPreference,
   saveCameraModePreference,
   serializeSettings,
   SETTINGS_DEFAULTS,
@@ -55,6 +57,28 @@ describe('settings persistence', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+  })
+
+  it('defaults camera lock to touch devices and remembers an explicit choice', () => {
+    vi.stubGlobal('window', {
+      matchMedia: (query: string) => ({
+        matches: query === '(pointer: coarse) and (hover: none)',
+      }),
+    })
+    expect(loadCameraLockPreference()).toBe(true)
+    expect(saveCameraLockPreference(false).ok).toBe(true)
+    expect(loadCameraLockPreference()).toBe(false)
+    expect(saveCameraLockPreference(true).ok).toBe(true)
+    expect(loadCameraLockPreference()).toBe(true)
+    expect(resetSettings()).toBe(true)
+    expect(loadCameraLockPreference()).toBe(true)
+  })
+
+  it('defaults camera lock to unlocked on desktop', () => {
+    vi.stubGlobal('window', {
+      matchMedia: () => ({ matches: false }),
+    })
+    expect(loadCameraLockPreference()).toBe(false)
   })
 
   it('defaults and validates the shared SVG/PDF padding when loading settings', () => {

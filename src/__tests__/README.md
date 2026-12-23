@@ -46,6 +46,8 @@ including cancellation and stale-hover protection.
 `drag-boundary.test.ts` covers the nearest fitting target for grouped
 multi-hex drags at every side and corner of rectangle and hexagon maps;
 `haptics.test.ts` covers disabled and unsupported vibration.
+`settings.test.ts` covers touch-first camera lock defaults and persistence;
+`touch-edge-pan.test.ts` covers the reduced panning speed under lock resistance.
 `box-selection.test.ts` covers rectangle hit testing for multi-hex and
 center-only pieces, hidden-level filtering, invisible render geometry, empty
 boxes, inclusive edges, and all four drag directions, plus additive expansion
