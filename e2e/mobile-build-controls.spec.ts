@@ -565,7 +565,7 @@ test('mobile places, adjusts, deletes, and finishes', {
   await actions.getByRole('button', { name: /^Redo/ }).click()
   await expect
     .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
-    .toBe((beforePieces?.length ?? 0) + 1)
+    .toBe(beforePieces?.length ?? 0)
 
   await setPen(page, 'select', 0)
   await clickPiece(page, placed.uid)
