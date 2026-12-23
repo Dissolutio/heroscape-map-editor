@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/dialog'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import React from 'react'
+import { CommunityContentSwitch } from '../layout/CommunityContentSwitch'
 import useBoundStore from '../store/store'
 import { getCollectionLandSupply } from '../utils/adaptToCollection'
 import {
@@ -28,6 +29,9 @@ const SetsToBuildMapDialog = ({ onClose }: { onClose: () => void }) => {
   )
 
   const includeVCContent = useBoundStore((state) => state.includeVCContent)
+  const toggleIncludeVCContent = useBoundStore(
+    (state) => state.toggleIncludeVCContent,
+  )
   const catalog = React.useMemo(
     () =>
       getSetsToBuildMapCatalog(boardPieces, undefined, {
@@ -61,6 +65,12 @@ const SetsToBuildMapDialog = ({ onClose }: { onClose: () => void }) => {
           <DialogTitle>Sets to build this map</DialogTitle>
         </DialogHeader>
         <DialogBody>
+          <div className="mb-4">
+            <CommunityContentSwitch
+              checked={includeVCContent}
+              onCheckedChange={toggleIncludeVCContent}
+            />
+          </div>
           {catalog?.categories.map((category) => {
             const expanded = expandedCategories[category.id] ?? false
             const visibleOptions = expanded
@@ -80,10 +90,7 @@ const SetsToBuildMapDialog = ({ onClose }: { onClose: () => void }) => {
                 )}
                 {visibleOptions.map((option, index) => {
                   const sets = option.sets
-                    .map(
-                      (set) =>
-                        `${set.count}× ${set.name} (${set.abbreviation})`,
-                    )
+                    .map((set) => `${set.count}× ${set.name}`)
                     .join(' + ')
                   const total = formatSetKindTotals(option.sets)
                   return (
