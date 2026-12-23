@@ -34,3 +34,20 @@ and where to place the text (we do the math for each rotation). Users can
 adjust each rotation or leave it automatic. They choose fill color, border
 color and thickness; sub-level colors are automatic (like 50% opacity on
 white) or manual. The same 2D shape is used in the build instructions.
+
+**Everything a piece needs.** A user-made piece is only part of Hexoscape
+when it has all of this, and so is a piece we add ourselves:
+
+- a model at a usable size, with its position and scale set in 3D
+- its origin hex, the other hexes it covers, and its possible rotations
+- which solid or fluid hexes may touch it
+- support: can it sit at a half level, or does it count as a full level up
+  while still being drawn half a level lower
+- the 2D and PDF look: fill, border, text for each hex, with position, scale
+  and rotation, adjustable for each rotation
+- a dock icon, and a tiny low-poly version for the spinning Active Piece
+
+**Sharing.** A map that uses a user-made piece carries it along, so people
+who don't have the piece still see it. Later maybe a shared library of
+pieces. That needs a rule that uploaders own the model or may share it, the
+model's license and credit shown with it, and a way to report and remove one.
