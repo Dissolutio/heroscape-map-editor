@@ -39,6 +39,11 @@ export const getBoardHexesRectangularMapDimensions = (
   hexLength: number
   hexWidth: number
 } => {
+  // An empty infinite map has no hexes. The sums below would give NaN, and a
+  // camera that is moved by NaN never comes back.
+  if (Object.keys(boardHexes).length === 0) {
+    return { width: 0, length: 0, apex: 0, hexLength: 0, hexWidth: 0 }
+  }
   // Gets the top-most, bottom-most, left-most, and right-most hexes, then calculates the difference for the map width and height
   const qPlusSMax = Math.max(
     ...Object.keys(boardHexes).map(

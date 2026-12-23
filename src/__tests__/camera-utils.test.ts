@@ -12,7 +12,10 @@ import {
 } from '../utils/camera-utils'
 import { Pieces } from '../types'
 import type { BoardHexes, BoardPiece } from '../types'
-import { getBoardHex3DCoords } from '../utils/map-utils'
+import {
+  getBoardHex3DCoords,
+  getBoardHexesRectangularMapDimensions,
+} from '../utils/map-utils'
 
 const makePiece = (
   uid: string,
@@ -73,6 +76,31 @@ const zoomAndGetBounds = (
 }
 
 describe('zoomToMap', () => {
+  it('never moves the camera to NaN on an empty infinite map', () => {
+    const { width, length } = getBoardHexesRectangularMapDimensions({})
+    expect([width, length]).toEqual([0, 0])
+    const controls = {
+      fitToBox: vi.fn(),
+      rotateTo: vi.fn(),
+      setPosition: vi.fn(),
+    }
+    zoomToMap(
+      { current: new Group() },
+      { current: controls as unknown as CameraControls },
+      width,
+      length,
+      false,
+      getContentBounds([]),
+    )
+    const [x, y, z] = controls.setPosition.mock.calls[0]
+    expect([x, y, z].every(Number.isFinite)).toBe(true)
+    expect(y).toBeGreaterThan(0)
+    const box = controls.fitToBox.mock.calls[0][0] as Box3
+    expect(
+      [...box.min.toArray(), ...box.max.toArray()].every(Number.isFinite),
+    ).toBe(true)
+  })
+
   it('frames padded content on an infinite map', () => {
     const group = new Group()
     const controls = {

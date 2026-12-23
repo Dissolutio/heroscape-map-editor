@@ -562,6 +562,12 @@ function TestBridgeInner() {
             })
           }
         })
+        let tableHighlight: { q: number; r: number } | null = null
+        get().scene.traverse((object) => {
+          if (!object.userData.tableHexHighlight || !object.visible) return
+          const { q, r } = object.userData.tableHexHighlight
+          tableHighlight = { q, r }
+        })
         return {
           ready: getReady(),
           mapId: s.hexMap.id,
@@ -651,6 +657,10 @@ function TestBridgeInner() {
           cameraFov: camera instanceof PerspectiveCamera ? camera.fov : null,
           lighting: getLightingSnapshot(),
           placementPreview: getPlacementPreview(),
+          hoveredHex: s.hoveredHex
+            ? { q: s.hoveredHex.q, r: s.hoveredHex.r }
+            : null,
+          tableHighlight,
           placementGhosts,
           drag: getDragSnapshot(get().scene),
           dragCancelReason: getLastDragCancelReason(),

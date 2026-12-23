@@ -20,7 +20,7 @@ raycastable hit-test materials, late model mounts, cleanup, and active-level
 hit priority.
 `world/birdsEyeTroika.test.ts` protects faded text shaders and outlined labels.
 
-`birds-eye-level-commands.test.ts` covers empty-level navigation, half-levels,
+`birds-eye-level-commands.test.ts` covers the starting level of an empty map, empty-level navigation, half-levels,
 rigid group moves, and fixed Void Marker refusals.
 
 `birds-eye-placement.test.ts` covers exact-level placement, fluid surface

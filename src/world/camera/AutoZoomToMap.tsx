@@ -42,13 +42,20 @@ export default function AutoZoomToMap({
     invalidate()
     const group = mapGroupRef.current
     if (!group || !cameraControlsRef.current) return
+    const state = useBoundStore.getState()
+    const contentBounds = getInfiniteMapContentBounds(
+      state.hexMap,
+      state.boardPieces,
+    )
+    // An empty infinite map has nothing to wait for. Waiting would frame the
+    // first pen preview instead, moving the view as the user starts to build.
     if (
+      !contentBounds?.empty &&
       tracker.update(getMapBoundsSize(group), performance.now()) !== 'ready'
     ) {
       return
     }
     pendingRef.current = null
-    const state = useBoundStore.getState()
     const { width, length } = getBoardHexesRectangularMapDimensions(
       state.boardHexes,
     )
@@ -58,7 +65,7 @@ export default function AutoZoomToMap({
       width,
       length,
       state.cameraMode === 'birdsEye',
-      getInfiniteMapContentBounds(state.hexMap, state.boardPieces),
+      contentBounds,
     )
   })
 
