@@ -161,6 +161,10 @@ The CI job splits the five shards by individual test (`fullyParallel: true`)
 and runs one worker per shard to avoid starving software WebGL. Local runs keep
 the configured worker count.
 
+The full suite runs on `dev` after each merge, and on release PRs into
+`main`. A PR into `dev` runs `e2e-smoke` and, in the job `e2e-changed`, the
+specs it adds or changes. So a red `dev` run needs a prompt look.
+
 On a PR, the e2e workflow skips the browser tests when only docs changed
 (Markdown, `docs/`, `LICENSE`, `.github/agents/`; `release-notes.md` still
 counts as app code).
