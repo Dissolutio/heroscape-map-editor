@@ -663,3 +663,24 @@ body > .stats-panel {
 .settings-panel [data-slot="list-item-button"] > span:nth-child(2) {
   font-size: 0.875rem;
 }
+
+.build-map-history {
+  display: none;
+}
+@media (width < 600px), (height <= 500px) {
+  .build-dock-history {
+    display: none;
+  }
+  .build-map-history {
+    position: absolute;
+    z-index: 6;
+    inset: 8px auto auto 8px;
+    display: flex;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+  }
+  .build-map-history .desktop-undo-redo {
+    display: block;
+  }
+}

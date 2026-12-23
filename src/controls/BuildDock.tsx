@@ -11,6 +11,7 @@ import {
 import PenModeControls, { penModeLabel } from './PenModeControls'
 import PieceSizeSelect from './PieceSizeSelect'
 import RotationSelect from './RotationSelect'
+import UndoRedoButtonGroup from './UndoRedoButtonGroup'
 import ViewingLevelInput from './ViewingLevelInput'
 import ObjectiveMarkerControls from './ObjectiveMarkerControls'
 import type { useApplyHotkeys } from './useApplyHotkeys'
@@ -142,6 +143,11 @@ export function BuildDock({
         }
       }}
     >
+      {!is2DOpen && (
+        <div className="build-dock-history p-2">
+          <UndoRedoButtonGroup />
+        </div>
+      )}
       <MobileQuickActions actions={actions} />
       <Button
         ref={handleRef}
