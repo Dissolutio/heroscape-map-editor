@@ -83,6 +83,27 @@ export async function waitForAppReady(page: Page, timeout = READY_TIMEOUT_MS) {
     await page.waitForFunction(() => window.__APP_READY__ === true, null, {
       timeout,
     })
+    // Settings, or a taller dock on a phone, changes the space for the map at
+    // once, but the drawn map follows up to a second later on a slow machine.
+    // Until then every projected point is stale.
+    await page.waitForFunction(
+      () => {
+        const canvas = document.querySelector('canvas[data-engine]')
+        const space = canvas?.parentElement?.getBoundingClientRect()
+        const map = canvas?.getBoundingClientRect()
+        return (
+          !space ||
+          !map ||
+          (Math.abs(space.width - map.width) < 1 &&
+            Math.abs(space.height - map.height) < 1)
+        )
+      },
+      null,
+      { timeout },
+    )
+    await page.waitForFunction(() => window.__APP_READY__ === true, null, {
+      timeout,
+    })
   } catch (error) {
     if (!String(error).includes('Timeout')) throw error
     let snapshot: unknown
