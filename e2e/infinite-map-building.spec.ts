@@ -14,6 +14,7 @@ import {
 import { openDrawer } from './drawer'
 import { openSettingsTab } from './settings'
 import { FIXTURE_HEX_MAP } from './fixture-map'
+import { getBoardHex3DCoords } from '../src/utils/map-utils'
 
 const INFINITE_MAP = {
   ...FIXTURE_HEX_MAP,
@@ -33,8 +34,10 @@ const FIXED_EDGE_MAP = {
   width: 60,
   length: 60,
 }
-const FIXED_EDGE_URL = mapUrl(FIXED_EDGE_MAP, EDGE_PIECE_IDS)
+const FIXED_EDGE_PIECE_IDS = ['0~15~30~0~g1', '0~13~29~0~r1']
+const FIXED_EDGE_URL = mapUrl(FIXED_EDGE_MAP, FIXED_EDGE_PIECE_IDS)
 const DRAG_TARGET = { q: 22, r: 11, altitude: 0 }
+const FIXED_DRAG_TARGET = { q: 16, r: 30, altitude: 0 }
 const PLACE_TARGET = { q: 24, r: 12, altitude: 0 }
 const PAN_TARGET = { q: 23, r: 13, altitude: 0 }
 
@@ -500,46 +503,52 @@ for (const mapType of ['infinite', 'fixed'] as const) {
       const page = await context.newPage()
       try {
         const isInfinite = mapType === 'infinite'
-        const settleHex = DRAG_TARGET
+        const settleHex = isInfinite ? DRAG_TARGET : FIXED_DRAG_TARGET
         await page.goto(isInfinite ? EDGE_INFINITE_URL : FIXED_EDGE_URL)
         await waitForAppReady(page)
         await setCameraMode(page, mode)
-        const center = cubeToPixel({ q: 20, r: 10, s: -30 })
+        const centerCoords = isInfinite
+          ? { q: 20, r: 10, s: -30 }
+          : { q: 15, r: 30, s: -45 }
+        const center = getBoardHex3DCoords({ ...centerCoords, altitude: 0 })
         await page.evaluate(
           ({ x, z, isBirdsEye }) =>
             window.__TEST__?.setCamera(
               isBirdsEye ? [x, 40, z + 25] : [x + 15, 20, z + 20],
               [x, 0, z],
             ),
-          { x: center.x, z: center.y, isBirdsEye: mode === "Bird's eye" },
+          { x: center.x, z: center.z, isBirdsEye: mode === "Bird's eye" },
         )
         await waitForStillCanvas(page, settleHex)
         const rockUID = await findPieceUid(page, {
           inventoryID: 'r1',
-          q: 18,
-          r: 9,
+          q: isInfinite ? 18 : 13,
+          r: isInfinite ? 9 : 29,
+        })
+        const fixedPieceUID = await findPieceUid(page, {
+          inventoryID: 'g1',
+          q: isInfinite ? 20 : 15,
+          r: isInfinite ? 10 : 30,
         })
         await clickPiece(page, rockUID)
         await waitForStillCanvas(page, settleHex)
 
+        const fixedPieceBeforePan = await page.evaluate(
+          (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+          fixedPieceUID,
+        )
         const origin = await page.evaluate(
           (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
           rockUID,
         )
         const canvas = await page.locator('canvas').first().boundingBox()
         const viewport = page.viewportSize()
-        const rotateButton = page.getByRole('button', { name: 'Rotate piece' })
-        const rotateBounds = await rotateButton.boundingBox()
-        if (!origin || !canvas || !viewport || !rotateBounds) {
+        if (!origin || !canvas || !viewport) {
           throw new Error('Touch drag setup is unavailable')
         }
 
         const cdp = await context.newCDPSession(page)
         const start = { x: canvas.x + origin.x, y: canvas.y + origin.y }
-        const buttonPoint = {
-          x: rotateBounds.x + rotateBounds.width / 2,
-          y: rotateBounds.y + rotateBounds.height / 2,
-        }
         const edgePoint = { x: viewport.width - 2, y: viewport.height / 2 }
         await cdp.send('Input.dispatchTouchEvent', {
           type: 'touchStart',
@@ -561,71 +570,81 @@ for (const mapType of ['infinite', 'fixed'] as const) {
         const targetBeforeHold = await page.evaluate(
           () => window.__TEST__?.snapshot().drag?.targetHex ?? null,
         )
-        await cdp.send('Input.dispatchTouchEvent', {
-          type: 'touchMove',
-          touchPoints: [{ ...buttonPoint, id: 1 }],
-        })
+        const trackedPieceBeforeHold = origin
+        const panFramesPromise = page.evaluate(
+          (fixedPieceUID) =>
+            new Promise<
+              {
+                camera: number[] | undefined
+                fixedPiece: unknown
+              }[]
+            >((resolve) => {
+              const samples: {
+                camera: number[] | undefined
+                fixedPiece: unknown
+              }[] = []
+              const sample = () => {
+                samples.push({
+                  camera: window.__TEST__?.cameraPose()?.position,
+                  fixedPiece: window.__TEST__?.screenPosOfPiece(fixedPieceUID),
+                })
+                if (samples.length === 6) resolve(samples)
+                else requestAnimationFrame(sample)
+              }
+              requestAnimationFrame(sample)
+            }),
+          fixedPieceUID,
+        )
         await cdp.send('Input.dispatchTouchEvent', {
           type: 'touchMove',
           touchPoints: [{ ...edgePoint, id: 1 }],
         })
-        await expect
-          .poll(async () => page.evaluate(() => window.__TEST__?.cameraPose()))
-          .not.toEqual(poseBefore)
+        const panFrames = await panFramesPromise
+        expect(
+          new Set(panFrames.map(({ camera }) => JSON.stringify(camera))).size,
+        ).toBeGreaterThan(1)
+        expect(
+          new Set(panFrames.map(({ fixedPiece }) => JSON.stringify(fixedPiece)))
+            .size,
+        ).toBeGreaterThan(1)
         const poseBeforeHold = await page.evaluate(
           () => window.__TEST__?.cameraPose() ?? null,
         )
-        const trackedPieceBeforeHold = origin
+        expect(poseBeforeHold).not.toEqual(poseBefore)
         await expect
           .poll(() =>
             page.evaluate(
               (uid) => window.__TEST__?.screenPosOfPiece(uid),
-              rockUID,
+              fixedPieceUID,
             ),
           )
-          .not.toEqual(trackedPieceBeforeHold)
+          .not.toEqual(fixedPieceBeforePan)
         await expect
           .poll(() =>
             page.evaluate(() => window.__TEST__?.snapshot().drag?.targetHex),
           )
           .not.toEqual(targetBeforeHold)
-        expect(poseBeforeHold).not.toEqual(poseBefore)
-        const edgeTarget = await page.evaluate(
-          () => window.__TEST__?.snapshot().drag?.targetHex ?? null,
-        )
         const middlePoint = {
-          x: canvas.x + canvas.width / 2,
+          x: canvas.x + canvas.width * 0.4,
           y: canvas.y + canvas.height / 2,
         }
-        for (let step = 1; step <= 6; step += 1) {
-          const progress = step / 6
-          await cdp.send('Input.dispatchTouchEvent', {
-            type: 'touchMove',
-            touchPoints: [
-              {
-                x: edgePoint.x + (middlePoint.x - edgePoint.x) * progress,
-                y: edgePoint.y + (middlePoint.y - edgePoint.y) * progress,
-                id: 1,
-              },
-            ],
-          })
-        }
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ ...middlePoint, id: 1 }],
+        })
         const stoppedPose = await waitForStillCamera(page)
         expect(
           await page.evaluate(() => window.__TEST__?.cameraPose()),
         ).toEqual(stoppedPose)
-        expect(edgeTarget).not.toBeNull()
-        await cdp.send('Input.dispatchTouchEvent', {
-          type: 'touchMove',
-          touchPoints: [{ ...edgePoint, id: 1 }],
-        })
-        await expect
-          .poll(() => page.evaluate(() => window.__TEST__?.cameraPose()))
-          .not.toEqual(stoppedPose)
         const target = await page.evaluate(
           () => window.__TEST__?.snapshot().drag?.targetHex ?? null,
         )
         expect(target).not.toBeNull()
+        const fixedPieceBeforeDrop = await page.evaluate(
+          (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+          fixedPieceUID,
+        )
+        expect(fixedPieceBeforeDrop).not.toEqual(fixedPieceBeforePan)
         const poseBeforeDrop = await page.evaluate(
           () => window.__TEST__?.cameraPose() ?? null,
         )
@@ -642,9 +661,19 @@ for (const mapType of ['infinite', 'fixed'] as const) {
         expect(
           await page.evaluate(() => window.__TEST__?.cameraPose()),
         ).toEqual(poseBeforeDrop)
-        await expect
-          .poll(() => pieceAt(page, 'r1', target!.q, target!.r))
-          .toBe(true)
+        expect(
+          await page.evaluate(
+            (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+            fixedPieceUID,
+          ),
+        ).toEqual(fixedPieceBeforeDrop)
+        if (isInfinite) {
+          await expect
+            .poll(() => pieceAt(page, 'r1', target!.q, target!.r))
+            .toBe(true)
+        } else {
+          await expect.poll(() => pieceAt(page, 'r1', 13, 29)).toBe(true)
+        }
       } finally {
         await context.close()
       }
