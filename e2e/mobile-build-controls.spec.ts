@@ -6,6 +6,7 @@ import {
   expect,
   findPieceUid,
   FIXTURE_URL,
+  mapUrl,
   pickFromMenu,
   setPen,
   startDrag,
@@ -14,6 +15,28 @@ import {
   waitForStillMap,
 } from './fixtures'
 import { openSettingsTab } from './settings'
+import { FIXTURE_HEX_MAP } from './fixture-map'
+
+async function setBirdsEyeAtLevel(
+  page: import('@playwright/test').Page,
+  level: number,
+) {
+  const settings = await openSettingsTab(page, '3D View')
+  await settings.getByRole('combobox', { name: 'Camera mode' }).click()
+  await page.getByRole('option', { name: "Bird's eye" }).click()
+  await settings.getByRole('button', { name: 'Close settings' }).click()
+  await waitForAppReady(page)
+  let currentLevel =
+    (await page.evaluate(() => window.__TEST__?.snapshot().viewingLevel)) ?? 0
+  while (currentLevel !== level) {
+    const nextLevel = currentLevel < level ? currentLevel + 1 : currentLevel - 1
+    await page.keyboard.press(currentLevel < level ? 'PageUp' : 'PageDown')
+    await expect
+      .poll(() => page.evaluate(() => window.__TEST__?.snapshot().viewingLevel))
+      .toBe(nextLevel)
+    currentLevel = nextLevel
+  }
+}
 
 test('mobile picker retains its selection through collapse and Settings', async ({
   page,
@@ -302,6 +325,45 @@ test('portrait selected-piece toolbox replaces the floating readout', async ({
   ]) {
     await expect(toolbox.getByRole('button', { name })).toBeVisible()
   }
+})
+
+test('phone toolbox selects everything resting on the selected piece', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const map = {
+    ...FIXTURE_HEX_MAP,
+    id: 'e2e-phone-select-everything-on-top',
+    name: 'E2E Phone Select Everything on Top',
+    width: 8,
+    length: 8,
+  }
+  await page.goto(mapUrl(map, ['0~0~2~0~g1', '1~0~2~0~g1', '2~0~2~0~g1']))
+  await waitForAppReady(page)
+  await setBirdsEyeAtLevel(page, 1)
+  await setPen(page, 'select', 0)
+  const stack = await Promise.all(
+    [0, 1, 2].map((altitude) =>
+      findPieceUid(page, {
+        inventoryID: 'g1',
+        q: 0,
+        r: 2,
+        altitude,
+      }),
+    ),
+  )
+  await clickPiece(page, stack[0])
+
+  const action = page
+    .getByTestId('selected-piece-toolbox')
+    .getByRole('button', { name: 'Select with everything on top' })
+  await expect(action).toBeEnabled()
+  await action.click()
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
+    )
+    .toEqual(stack)
 })
 
 test('short landscape layout keeps the dock and selected piece visible', async ({

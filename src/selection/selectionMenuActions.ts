@@ -1,4 +1,11 @@
+import {
+  buildLadderIndex,
+  getDerivedPieceSupport,
+  isAttachedPieceID,
+} from '../data/attachedPieceSupport'
+import { buildPillarPortIndex } from '../data/laurAddonSupport'
 import { getPortAddonEnds, isPortAddonPieceID } from '../data/portPieces'
+import { buildShipDeckIndex } from '../data/shipDeck'
 import {
   getPieceEdgeId,
   getPieceFeatureIds,
@@ -520,11 +527,62 @@ export function selectConnectedSameLevel(ctx: SelectionMenuContext) {
   ]
 }
 
+export function selectWithEverythingOnTop(
+  boardPieces: readonly BoardPiece[],
+  boardHexes: BoardHexes,
+  seedPieceIDs: readonly string[],
+) {
+  const supportBoardPieces = [...boardPieces]
+  const supportBoard = { boardHexes, boardPieces: supportBoardPieces }
+  const supportedPiecesByUID = new Map<string, string[]>()
+  const attachedPieces = supportBoardPieces.filter((piece) =>
+    isAttachedPieceID(piece.inventoryID),
+  )
+  const options = {
+    ladderIndex: buildLadderIndex(attachedPieces),
+    pillarPortIndex: buildPillarPortIndex(supportBoardPieces),
+    shipDeckIndex: buildShipDeckIndex(supportBoardPieces),
+  }
+
+  for (const piece of boardPieces) {
+    const supportProviders = new Set<string>()
+    const support = getDerivedPieceSupport(supportBoard, piece, {
+      ...options,
+      onSupportProvider: (uid) => supportProviders.add(uid),
+    })
+    if (!support.supported) continue
+    for (const uid of supportProviders) {
+      const supportedPieces = supportedPiecesByUID.get(uid)
+      if (supportedPieces) supportedPieces.push(piece.uid)
+      else supportedPiecesByUID.set(uid, [piece.uid])
+    }
+  }
+
+  const selected = new Set(seedPieceIDs)
+  const queue = [...selected]
+  for (let index = 0; index < queue.length; index += 1) {
+    for (const uid of supportedPiecesByUID.get(queue[index]) ?? []) {
+      if (selected.has(uid)) continue
+      selected.add(uid)
+      queue.push(uid)
+    }
+  }
+  return [...selected]
+}
+
 const hasVisibleSeeds = (ctx: SelectionMenuContext) =>
   getVisibleSeeds(ctx).length > 0
 
 const seedRequired = (ctx: SelectionMenuContext) =>
   hasVisibleSeeds(ctx) ? undefined : 'Select a visible piece first.'
+
+const getPiecesOnTop = (ctx: SelectionMenuContext) =>
+  selectWithEverythingOnTop(ctx.boardPieces, ctx.boardHexes, ctx.seedPieceIDs)
+
+const hasPiecesOnTop = (ctx: SelectionMenuContext) => {
+  const selected = new Set(ctx.seedPieceIDs)
+  return getPiecesOnTop(ctx).some((uid) => !selected.has(uid))
+}
 
 function getUseAsPenPieceUID(ctx: SelectionMenuContext) {
   const pieceUID = ctx.contextPieceUID || ctx.selectedPieceIDs[0]
@@ -588,6 +646,16 @@ export const selectionMenuActions: SelectionMenuAction[] = [
     isEnabled: hasVisibleSeeds,
     disabledReason: seedRequired,
     run: (ctx) => ctx.setSelectedPieceIDs(selectConnectedSameLevel(ctx)),
+  },
+  {
+    id: 'everything-on-top',
+    label: 'Select with everything on top',
+    group: 'selection',
+    tooltip:
+      'Includes pieces supported directly or through other pieces, even if they also rest on something outside the selection.',
+    isEnabled: hasPiecesOnTop,
+    disabledReason: () => 'Nothing is resting on the selected pieces.',
+    run: (ctx) => ctx.setSelectedPieceIDs(getPiecesOnTop(ctx)),
   },
   {
     id: 'same-level',

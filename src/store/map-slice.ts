@@ -24,6 +24,7 @@ import { getNewPieceSizeForPenMode } from '../data/flatPieceSizes'
 import { getPieceEdgeId } from '../data/hexGrid/pieceFeatures'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import { type MovePieceArgs, applyPieceMoves } from '../data/movePieces'
+import { moveObjectiveMarkersWithPieces } from '../data/moveObjectiveMarkers'
 import { filterVisibleObjectiveMarkerUIDs } from '../data/objectiveMarkerVisibility'
 import { floatOverlaysWithChangedLand } from '../data/floatingOverlays'
 import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement'
@@ -1014,6 +1015,15 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           draft.isOverlayPiecesFollowLand,
         )
         if (!moved) return
+        const movedObjectiveMarkers = moveObjectiveMarkersWithPieces(
+          draft.hexMap.objectiveMarkers,
+          state.boardPieces,
+          state.boardHexes,
+          effectiveMoves,
+        )
+        if (movedObjectiveMarkers !== draft.hexMap.objectiveMarkers) {
+          draft.hexMap.objectiveMarkers = movedObjectiveMarkers
+        }
         if (
           preserveExactLevels &&
           effectiveMoves.some((move) => {

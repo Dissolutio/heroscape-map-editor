@@ -4,6 +4,7 @@ import { hexesForEdge } from '../data/hexGrid/edgesAndNodes'
 import { getLaurAddonFeatureId } from '../data/laurAddonPlacement'
 import { piecesSoFar } from '../data/pieces'
 import { getVoidMatHexes } from '../data/voidMat'
+import getPieceTemplateCoords from '../data/rotationTransforms'
 import {
   getHiddenSelectionPieces,
   getSelectionMenuItems,
@@ -13,6 +14,7 @@ import {
   selectConnectedSameLevel,
   selectSameLevel,
   selectSameType,
+  selectWithEverythingOnTop,
   selectionMenuActions,
   type SelectionMenuAction,
   type SelectionMenuContext,
@@ -136,6 +138,158 @@ function twoLevelHillBoard() {
 }
 
 describe('selection menu pure actions', () => {
+  it('selects the stack resting on the seed, but not side-by-side land', () => {
+    const table = makeTable(16)
+    const center = table.center
+    const neighbor = hexUtilsAdd(center, HEX_DIRECTIONS[0])
+    const floor = put(table, Pieces.grass1, center, 0, 'floor')
+    const side = put(floor, Pieces.sand1, neighbor, 0, 'side')
+    const middle = put(side, Pieces.grass1, center, 1, 'middle')
+    const top = put(middle, Pieces.sand1, center, 2, 'top')
+
+    expect(
+      selectWithEverythingOnTop(top.boardPieces, top.boardHexes, ['floor']),
+    ).toEqual(['floor', 'middle', 'top'])
+  })
+
+  it('includes a bridge resting on one of two selected-height supports', () => {
+    const table = makeTable(16)
+    const center = table.center
+    const bridgeCoords = getPieceTemplateCoords({
+      clickedHex: center,
+      rotation: 0,
+      template: piecesSoFar[Pieces.road5].template,
+      isVsTile: false,
+    })
+    const firstTower = put(table, Pieces.grass1, bridgeCoords[0], 0, 'tower-a')
+    const secondTower = put(
+      firstTower,
+      Pieces.grass1,
+      bridgeCoords[4],
+      0,
+      'tower-b',
+    )
+    const bridge = put(secondTower, Pieces.road5, center, 1, 'bridge')
+
+    expect(
+      selectWithEverythingOnTop(bridge.boardPieces, bridge.boardHexes, [
+        'tower-a',
+      ]),
+    ).toEqual(['tower-a', 'bridge'])
+  })
+
+  it('cascades through Castle walls, overlays, and half-level fluid', () => {
+    const table = makeTable(16)
+    const center = table.center
+    const base = put(table, Pieces.castleBaseEnd, center, 0, 'base')
+    const wall = selectionBoard(
+      [...base.boardPieces, piece('wall', Pieces.castleWallEnd, center, 1)],
+      Object.values(base.boardHexes),
+    )
+    expect(
+      selectWithEverythingOnTop(wall.boardPieces, wall.boardHexes, ['base']),
+    ).toEqual(['base', 'wall'])
+
+    const battlementCoords = hexUtilsAdd(center, HEX_DIRECTIONS[0])
+    const battlementLand = put(
+      table,
+      Pieces.grass1,
+      battlementCoords,
+      0,
+      'battlement-land',
+    )
+    const castleStack = selectionBoard(
+      [
+        ...base.boardPieces,
+        ...battlementLand.boardPieces,
+        piece('wall', Pieces.castleWallEnd, center, 1),
+        piece('battlement', Pieces.battlement, center, 0),
+      ],
+      Object.values({
+        ...base.boardHexes,
+        ...battlementLand.boardHexes,
+      }),
+    )
+    expect(
+      selectWithEverythingOnTop(
+        castleStack.boardPieces,
+        castleStack.boardHexes,
+        ['base', 'battlement-land'],
+      ),
+    ).toEqual(['base', 'battlement-land', 'wall', 'battlement'])
+
+    const floor = put(table, Pieces.grass1, center, 0, 'floor')
+    const overlays = selectionBoard(
+      [
+        ...floor.boardPieces,
+        piece('glyph', Pieces.glyphPower, center, 1),
+        piece('start-zone', Pieces.startZone1, center, 1),
+      ],
+      Object.values(floor.boardHexes),
+    )
+    expect(
+      selectWithEverythingOnTop(overlays.boardPieces, overlays.boardHexes, [
+        'floor',
+      ]),
+    ).toEqual(['floor', 'glyph', 'start-zone'])
+
+    const water = put(table, Pieces.water1, center, 0, 'water')
+    const stackedWater = put(water, Pieces.water1, center, 1, 'stacked-water')
+    const grass = put(stackedWater, Pieces.grass1, center, 1.5, 'grass')
+    expect(
+      selectWithEverythingOnTop(grass.boardPieces, grass.boardHexes, ['water']),
+    ).toEqual(['water', 'stacked-water', 'grass'])
+  })
+
+  it('selects hidden higher pieces and reports when there is nothing above', () => {
+    const table = makeTable(12)
+    const floor = put(table, Pieces.grass1, table.center, 0, 'floor')
+    const higher = put(floor, Pieces.sand1, table.center, 1, 'higher')
+    const ctx = context(higher, ['floor'], ['floor'], 1)
+    const action = selectionMenuActions.find(
+      ({ id }) => id === 'everything-on-top',
+    )
+    if (!action) throw new Error('test setup: missing selection action')
+
+    expect(action.isEnabled(ctx)).toBe(true)
+    expect(
+      selectWithEverythingOnTop(higher.boardPieces, higher.boardHexes, [
+        'floor',
+      ]),
+    ).toEqual(['floor', 'higher'])
+
+    expect(action.isEnabled(context(floor, ['floor']))).toBe(false)
+    expect(action.disabledReason(context(floor, ['floor']))).toBe(
+      'Nothing is resting on the selected pieces.',
+    )
+  })
+
+  it('finds supported pieces on a 5,000-piece board in under a second', () => {
+    const table = makeTable(8)
+    const center = table.center
+    const boardPieces = Array.from({ length: 5000 }, (_, index) =>
+      piece(
+        `piece-${index}`,
+        Pieces.grass1,
+        { q: index + 10, r: 0, s: -index - 10 },
+        0,
+      ),
+    )
+    boardPieces[0] = piece('floor', Pieces.grass1, center, 0)
+    boardPieces[1] = piece('top', Pieces.sand1, center, 1)
+    const floorHex = occupiedHex('floor', Pieces.grass1, center, 1)
+    const boardHexes = Object.fromEntries([
+      ...Object.entries(table.boardHexes),
+      [floorHex.id, floorHex],
+    ])
+    const start = performance.now()
+
+    expect(
+      selectWithEverythingOnTop(boardPieces, boardHexes, ['floor']),
+    ).toEqual(['floor', 'top'])
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+
   it('selects land with the same prefix across sizes, but exact IDs for other pieces', () => {
     const table = makeTable(20)
     const first = put(table, Pieces.grass1, table.center, 0, 'grass-1')
@@ -276,7 +430,10 @@ describe('selection menu pure actions', () => {
           selected = pieceIDs
         },
       })
-      if (action.id === 'connected-same-level') {
+      if (
+        action.id === 'connected-same-level' ||
+        action.id === 'everything-on-top'
+      ) {
         expect(selected).toContain('glyph')
       } else {
         expect(selected).not.toContain('glyph')
@@ -691,6 +848,7 @@ describe('selection menu action registry', () => {
       'same-type',
       'connected',
       'connected-same-level',
+      'everything-on-top',
       'same-level',
       'convert-terrain',
       'delete',
@@ -705,17 +863,21 @@ describe('selection menu action registry', () => {
       false,
       false,
       false,
+      false,
       true,
     ])
     expect(items[0].disabledReason).toBe('Select a visible piece first.')
     expect(items[2].action.isEnabled(ctx)).toBe(items[1].action.isEnabled(ctx))
     expect(items[2].disabledReason).toBe(items[1].disabledReason)
-    expect(items[4].disabledReason).toBe('No eligible pieces selected')
-    expect(items[5].disabledReason).toBe('Select a piece to delete.')
-    expect(items[6].disabledReason).toBe('Select one piece to use as pen.')
+    expect(items[3].disabledReason).toBe(
+      'Nothing is resting on the selected pieces.',
+    )
+    expect(items[5].disabledReason).toBe('No eligible pieces selected')
+    expect(items[6].disabledReason).toBe('Select a piece to delete.')
+    expect(items[7].disabledReason).toBe('Select one piece to use as pen.')
     expect(items[0].action.group).toBe('selection')
-    expect(items[4].action.group).toBe('piece-actions')
-    expect(items[7].action.group).toBe('global')
+    expect(items[5].action.group).toBe('piece-actions')
+    expect(items[8].action.group).toBe('global')
   })
 
   it('runs shared terrain, delete, and pen actions and disables invalid choices', () => {

@@ -92,7 +92,7 @@ export function buildLadderIndex(boardPieces: BoardPieces): LadderIndex {
 
 export type AttachedPieceSupportOptions = Pick<
   PieceSupportOptions,
-  'isSupportedProvider'
+  'isSupportedProvider' | 'onSupportProvider'
 > & {
   /** Prebuilt once per board; built here when omitted. */
   ladderIndex?: LadderIndex
@@ -163,11 +163,16 @@ export function getAttachedPieceSupport(
   }
 
   const { isSupportedProvider } = options
-  const isLand = (hex: BoardHex | undefined) =>
-    hex !== undefined &&
-    !hex.isVerticalClearanceHex &&
-    (isSolidTerrainHex(hex.terrain) || isFluidTerrainHex(hex.terrain)) &&
-    (!isSupportedProvider || isSupportedProvider(hex.boardPieceUID ?? ''))
+  const isLand = (hex: BoardHex | undefined) => {
+    const uid = hex?.boardPieceUID ?? ''
+    const isLand =
+      hex !== undefined &&
+      !hex.isVerticalClearanceHex &&
+      (isSolidTerrainHex(hex.terrain) || isFluidTerrainHex(hex.terrain)) &&
+      (!isSupportedProvider || isSupportedProvider(uid))
+    if (isLand && uid) options.onSupportProvider?.(uid)
+    return isLand
+  }
   const isHeldAt = (hex: SupportLevelHex) =>
     isLand(board.boardHexes[genBoardHexID(hex)])
   const unsupported = (reason: SupportReason): PieceSupport => ({
@@ -178,7 +183,7 @@ export function getAttachedPieceSupport(
   if (inventoryID === Pieces.ladder) {
     const index = options.ladderIndex ?? buildLadderIndex(board.boardPieces)
     const hexes = getLadderStack(candidate, index).flatMap(getLadderInterlocks)
-    return hexes.some(isHeldAt)
+    return hexes.map(isHeldAt).some(Boolean)
       ? { supported: true }
       : unsupported({ code: 'ladderStackNotAnchored', inventoryID, hexes })
   }

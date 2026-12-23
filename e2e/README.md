@@ -56,8 +56,8 @@ loads, and separation from mobile build controls in portrait and landscape.
 `build-dock.spec.ts` checks piece selection and placement from all eight families
 on desktop and a 360 × 640 touch viewport, plus camera-aligned rotation and level entry.
 `mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
-the selected-piece toolbox, drag-target support reasons, and condensed
-landscape layout.
+the selected-piece toolbox (including selecting everything on top), drag-target
+support reasons, and condensed landscape layout.
 `touch-help.spec.ts` checks touch-only setting and glyph help, popup dismissal,
 settings-row alignment, hotkey hint visibility, and disabled trim reasons on
 phone and desktop viewports.
@@ -405,7 +405,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Copying an oversized map as a reduced share link without changing the editor map                                                                                                                                                     | `e2e/share-url-fallback.spec.ts`                                                    |
 | Ship Wall symbols remain in the 2D view after a water tile takes their origin hex                                                                                                                                                    | `e2e/origin-symbol-overlap.spec.ts`                                                 |
 | Empty-hex deselection, pen placement, moved camera releases over pieces, and selection safety                                                                                                                                        | `e2e/empty-hex-selection.spec.ts`                                                   |
-| Right-click selection actions, keyboard dismissal, moved camera-release safety, and graphics-tier coverage                                                                                                                           | `e2e/selection-context-menu.spec.ts`                                                |
+| Right-click selection actions, including moving a selected stack together with one undo, keyboard dismissal, moved camera-release safety, and graphics-tier coverage                                                                  | `e2e/selection-context-menu.spec.ts`                                                |
 | Hiding placed start zones in the 3D view                                                                                                                                                                                             | `e2e/start-zone-visibility.spec.ts`                                                 |
 | Hiding glyphs in 3D while preserving SVG downloads                                                                                                                                                                                   | `e2e/glyph-visibility.spec.ts`                                                      |
 | Glyph altitude follows land placement and undo restores both pieces                                                                                                                                                                  | `e2e/floating-overlays.spec.ts`                                                     |
