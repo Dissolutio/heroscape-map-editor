@@ -94,6 +94,28 @@ function sampleColor(
   }) as [number, number, number]
 }
 
+async function movePointerOffCanvas(
+  page: Page,
+  bounds: { x: number; y: number },
+) {
+  await page.mouse.move(Math.max(0, bounds.x - 1), Math.max(0, bounds.y - 1))
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().hoveredHex))
+    .toBeNull()
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().hoveredPieceID))
+    .toBe('')
+}
+
+async function dismissMapFitNotice(page: Page) {
+  const dismiss = page.getByRole('alert').getByRole('button', {
+    name: 'Dismiss',
+  })
+  if (!(await dismiss.isVisible())) return
+  await dismiss.click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+}
+
 function findOutlinePixels(
   image: PNG,
   canvas: { x: number; y: number },
@@ -202,7 +224,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
   test.setTimeout(300_000)
   await page.goto(MIXED_LIGHTING_MAP_URL)
   await waitForAppReady(page)
-  await page.getByRole('button', { name: 'Dismiss' }).click()
+  await dismissMapFitNotice(page)
   await openSettingsTab(page, '3D View')
 
   const graphics = page.getByTestId('graphics-tier-select')
@@ -274,6 +296,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
           else await lights.uncheck()
         }
         await waitForAppReady(page)
+        await dismissMapFitNotice(page)
         const landPoint = await page.evaluate(
           (uid: string) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
           landUID,
@@ -285,6 +308,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
         }
         const bounds = await page.locator('canvas').first().boundingBox()
         if (!bounds) throw new Error('The WebGL canvas is not visible')
+        await movePointerOffCanvas(page, bounds)
         const image = PNG.sync.read(await page.screenshot())
         landColorsBeforeSelection.set(lightsOn, {
           color: sampleColor(
@@ -324,6 +348,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
           ),
         )
         .toEqual(['objective-ground', 'objective-stacked'])
+      await dismissMapFitNotice(page)
 
       const overlayColorsWithLights = new Map<
         string,
@@ -341,6 +366,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
           else await lights.uncheck()
         }
         await waitForAppReady(page)
+        await dismissMapFitNotice(page)
 
         const canvas = page.locator('canvas').first()
         const bounds = await canvas.boundingBox()
@@ -368,7 +394,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
             page.evaluate(() => window.__TEST__?.snapshot().hoveredPieceID),
           )
           .toBe(landUID)
-        await page.mouse.move(10, 700)
+        await movePointerOffCanvas(page, bounds)
         await waitForAppReady(page)
 
         const image = PNG.sync.read(await page.screenshot())

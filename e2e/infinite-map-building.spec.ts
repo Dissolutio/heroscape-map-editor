@@ -44,9 +44,10 @@ const pieceAt = (page: Page, inventoryID: string, q: number, r: number) =>
     { inventoryID, q, r },
   )
 
-async function openFarMap(page: Page) {
+async function openFarMap(page: Page, unlock = false) {
   await page.goto(URL)
   await waitForAppReady(page)
+  if (unlock) await unlockCamera(page)
   const center = cubeToPixel({ q: 20, r: 10, s: -30 })
   await page.evaluate(
     ({ x, z }) => window.__TEST__?.setCamera([x, 40, z + 25], [x, 0, z]),
@@ -97,6 +98,13 @@ async function setCameraMode(page: Page, mode: "Bird's eye" | 'Free camera') {
   await page.getByRole('option', { name: mode }).click()
   await settings.getByRole('button', { name: 'Close settings' }).click()
   await waitForAppReady(page)
+}
+
+async function unlockCamera(page: Page) {
+  const unlock = page.getByRole('button', { name: 'Unlock camera' }).last()
+  if (!(await unlock.isVisible())) return
+  await unlock.click()
+  await page.keyboard.press('Escape')
 }
 
 async function dispatchTouchTap(
@@ -318,7 +326,7 @@ async function pinchFromEmptyTable(context: BrowserContext, page: Page) {
 }
 
 async function buildOnInfiniteMap(page: Page, touchContext?: BrowserContext) {
-  await openFarMap(page)
+  await openFarMap(page, !!touchContext)
   await waitForStillCanvas(page, DRAG_TARGET)
   const pose = await page.evaluate(() => window.__TEST__?.cameraPose())
   if (!pose) throw new Error('Camera pose unavailable')
@@ -473,6 +481,7 @@ for (const mode of ["Bird's eye", 'Free camera'] as const) {
     try {
       await page.goto(URL)
       await waitForAppReady(page)
+      await unlockCamera(page)
       await setCameraMode(page, mode)
       const center = cubeToPixel({ q: 20, r: 10, s: -30 })
       await page.evaluate(
