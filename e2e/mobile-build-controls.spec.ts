@@ -255,6 +255,7 @@ test.describe('phone multi-select', () => {
     await tapPiece(page, first)
     const activeSelect = buildDock(page).getByRole('button', {
       name: 'Select',
+      exact: true,
     })
     await expect(activeSelect).toHaveAttribute('aria-pressed', 'true')
     await activeSelect.tap()
