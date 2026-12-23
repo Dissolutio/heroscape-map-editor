@@ -22,14 +22,12 @@ export function filterBirdsEyeIntersections<T extends Intersection>(
   intersections: T[],
 ): T[] {
   const current: T[] = []
-  const lower: T[] = []
   const other: T[] = []
   for (const hit of intersections) {
     const visibility = getBirdsEyeObjectVisibility(hit.object)
-    if (visibility === 'ghost') continue
+    if (visibility === 'ghost' || visibility === 'lower') continue
     if (visibility === 'current') current.push(hit)
-    else if (visibility === 'lower') lower.push(hit)
     else other.push(hit)
   }
-  return [...current, ...lower, ...other]
+  return [...current, ...other]
 }

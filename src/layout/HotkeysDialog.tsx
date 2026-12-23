@@ -261,6 +261,11 @@ export default function HotkeysDialog({
             Close
           </Button>
         </div>
+        <p className="m-0 text-muted-foreground text-sm">
+          Hold Shift and drag to add the pieces you can see in a box. Hold Ctrl
+          (Cmd on a Mac) and drag to add hidden pieces too. Shift-click or
+          Ctrl-click adds or removes one piece.
+        </p>
         <TextField
           label="Search hotkeys"
           size="sm"

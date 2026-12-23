@@ -188,6 +188,13 @@ function SubterrainSizeGroup({
   const fluidSettings = fluidMaterialClass
     ? getLandHexFluidMaterialSettings(fluidMaterialClass)
     : { opacity: 1, transparent: false }
+  React.useLayoutEffect(() => {
+    if (ref.current) {
+      ref.current.userData.boxSelectionInstanceUIDs = items.map(
+        (item) => item.uid,
+      )
+    }
+  }, [items])
   // biome-ignore lint/suspicious/noExplicitAny: <mesh names from Blender>
   const { nodes } = useDisposableGLTF(GEOMETRY_FILE_BY_SIZE[size]) as any
   const geometry = nodes[GEOMETRY_NODE_BY_SIZE[size]]?.geometry

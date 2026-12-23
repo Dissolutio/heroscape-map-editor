@@ -42,6 +42,8 @@ export function clickWithPen({
   shiftKey = false,
   selectedObjectiveMarkerUID = null,
   isShowObjectiveMarkers = true,
+  cameraMode = 'free',
+  viewingLevel = 30,
 }: {
   board: Board
   pieceID: string
@@ -50,6 +52,8 @@ export function clickWithPen({
   shiftKey?: boolean
   selectedObjectiveMarkerUID?: string | null
   isShowObjectiveMarkers?: boolean
+  cameraMode?: 'birdsEye' | 'free'
+  viewingLevel?: number
 }): ClickResult {
   // The store freezes what it holds (Immer), and tests reuse their boards.
   const { boardHexes, boardPieces } = structuredClone(board)
@@ -62,7 +66,8 @@ export function clickWithPen({
     penMode: pieceID,
     pieceSize: 0,
     penModeRotation: rotation,
-    viewingLevel: 30,
+    cameraMode: 'free' as const,
+    viewingLevel,
     isShowObjectiveMarkers,
   }
 
@@ -77,6 +82,7 @@ export function clickWithPen({
   const captured = takeCapturedHandler()
   const capturedClick = takeCapturedClickHandler()
   if (!captured) throw new Error('test helper: handler was not captured')
+  if (cameraMode !== 'free') useBoundStore.setState({ cameraMode })
   const before = new Set(board.boardPieces.map((bp) => bp.uid))
   captured(
     {

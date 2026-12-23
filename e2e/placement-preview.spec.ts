@@ -98,10 +98,22 @@ test('an attached-piece preview shows its support reason until land holds it', a
   await page.goto(mapUrl({ ...SHIP_LADDER_MAP, width: 6, length: 6 }, []))
   await waitForAppReady(page)
   await setPen(page, 'g', 2, 3)
+  const pieceCountBefore = await page.evaluate(
+    () => window.__TEST__?.snapshot().pieceCount,
+  )
   await hoverHex(page, { q: 0, r: 0, altitude: 0 })
   await expect(page.getByTestId('placement-preview-reason')).toHaveText(
     'That piece would hang off the edge of the map.',
   )
+  await clickHex(page, { q: 0, r: 0, altitude: 0 })
+  await expect(
+    page
+      .getByRole('alert')
+      .filter({ hasText: 'That piece would hang off the edge of the map.' }),
+  ).toBeVisible()
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().pieceCount))
+    .toBe(pieceCountBefore)
 })
 
 test('a Ship Wall with no land beside it previews amber (unsupported)', async ({

@@ -276,6 +276,7 @@ export type E2ETestBridge = {
     q: number
     r: number
     altitude: number
+    surface?: 'solid' | 'fluid'
   }) => ScreenPoint | null
   /** A point just inside one of a hex's six edges. */
   screenPosOfHexEdge: (hex: {
@@ -283,6 +284,7 @@ export type E2ETestBridge = {
     r: number
     altitude: number
     edge: number
+    surface?: 'solid' | 'fluid'
   }) => ScreenPoint | null
   /**
    * Instantly (no animation) move the camera. Resolves once the move has been

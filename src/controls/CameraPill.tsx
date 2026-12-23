@@ -15,6 +15,7 @@ import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import { getInfiniteMapContentBounds } from '../data/infiniteMap'
 import useBoundStore from '../store/store'
 import { zoomToMap } from '../utils/camera-utils'
+import { triggerHaptic } from '../utils/haptics'
 import { getBoardHexesRectangularMapDimensions } from '../utils/map-utils'
 import { useHotkeyConfig } from './useHotkeyConfig'
 
@@ -213,9 +214,10 @@ export function CameraPill({
             holdTimer.current = window.setTimeout(() => {
               longPressTriggered.current = true
               openDial()
-              if (typeof navigator.vibrate === 'function') {
-                navigator.vibrate(35)
-              }
+              triggerHaptic(
+                'cameraActions',
+                useBoundStore.getState().isVibrationEnabled,
+              )
             }, 400)
           }}
           onPointerUp={clearHoldTimer}

@@ -110,6 +110,8 @@ export interface UISlice {
   toggleIsShowActionLog: (show: boolean) => void
   isScrollWheelRotatesPieces: boolean
   toggleIsScrollWheelRotatesPieces: (enabled: boolean) => void
+  isVibrationEnabled: boolean
+  toggleIsVibrationEnabled: (enabled: boolean) => void
   hasDismissedScrollWheelRotationHint: boolean
   dismissScrollWheelRotationHint: () => void
   resetSettings: () => void
@@ -220,6 +222,7 @@ export interface UISlice {
   cameraMode: CameraMode
   setCameraMode: (mode: CameraMode) => void
   birdsEyeLook: BirdsEyeLook
+  isBirdsEyeLookExplicit: boolean
   setBirdsEyeLook: (look: BirdsEyeLook) => void
   isOrthoCam: boolean
   toggleIsOrthoCam: (b: boolean) => void
@@ -430,6 +433,7 @@ const createUISlice: StateCreator<
   toggleIsShowActionLog: (show) => set({ isShowActionLog: show }),
   toggleIsScrollWheelRotatesPieces: (enabled) =>
     set({ isScrollWheelRotatesPieces: enabled }),
+  toggleIsVibrationEnabled: (enabled) => set({ isVibrationEnabled: enabled }),
   dismissScrollWheelRotationHint: () =>
     set({ hasDismissedScrollWheelRotationHint: true }),
   selectedPieceIDs: [],
@@ -1047,7 +1051,8 @@ const createUISlice: StateCreator<
         : {}),
     }))
   },
-  setBirdsEyeLook: (birdsEyeLook) => set({ birdsEyeLook }),
+  setBirdsEyeLook: (birdsEyeLook) =>
+    set({ birdsEyeLook, isBirdsEyeLookExplicit: true }),
   toggleIsCameraDisabled: (b: boolean) =>
     set(
       produce((s) => {
@@ -1232,6 +1237,10 @@ const createUISlice: StateCreator<
     set(
       produce((s) => {
         s.viewingLevel = level
+        if (s.cameraMode === 'birdsEye') {
+          s.hoveredPieceID = ''
+          s.hoveredObjectiveMarkerUID = null
+        }
       }),
     ),
   toggleIsShowLightControls: (b: boolean) =>

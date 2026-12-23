@@ -140,6 +140,7 @@ function buildChunkGeometry(
 ) {
   const positions: number[] = []
   const colors: number[] = []
+  const vertexUIDs: string[] = []
   const faceRanges: FaceRange[] = []
   for (const instance of instances) {
     const recipe = getFlatTileRecipe(instance.inventoryID, showColorBorders)
@@ -168,6 +169,7 @@ function buildChunkGeometry(
           instance.transform.position[2] - x * sin + z * cos,
         )
         colors.push(tileColor.r, tileColor.g, tileColor.b)
+        vertexUIDs.push(instance.uid)
       }
       if (index) {
         for (let vertex = 0; vertex < index.count; vertex += 1) {
@@ -199,7 +201,7 @@ function buildChunkGeometry(
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
   geometry.computeVertexNormals()
-  return { geometry, faceRanges }
+  return { geometry, faceRanges, vertexUIDs }
 }
 
 function FlatTileLabels({
@@ -272,6 +274,7 @@ function FlatTileChunk({
         dispose={null}
         userData={{
           birdsEyeVisibility: visibility,
+          flatTileVertexUIDs: renderData.vertexUIDs,
           flatTilePieceUIDs: renderData.faceRanges.map(
             ({ instance }) => instance.uid,
           ),
@@ -351,12 +354,13 @@ export function FlatBirdsEyeGeometry(props: Props) {
         />
       ))}
       {partitioned.fallback.map((piece) => (
-        <MapBoardPiece3D
-          key={piece.uid}
-          bp={piece}
-          forceVisible
-          onPointerUpPaintPiece={props.onPointerUpPaintPiece}
-        />
+        <group key={piece.uid} userData={{ boardPieceUID: piece.uid }}>
+          <MapBoardPiece3D
+            bp={piece}
+            forceVisible
+            onPointerUpPaintPiece={props.onPointerUpPaintPiece}
+          />
+        </group>
       ))}
     </>
   )

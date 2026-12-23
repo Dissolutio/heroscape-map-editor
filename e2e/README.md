@@ -54,10 +54,11 @@ own drops.
 `snackbars.spec.ts` checks persistent load summaries, replacement on repeated
 loads, and separation from mobile build controls in portrait and landscape.
 `build-dock.spec.ts` checks piece selection and placement from all eight families
-on desktop and a 360 × 640 touch viewport, plus camera-aligned rotation and level entry.
+on desktop and a 360 × 640 touch viewport, repeated compact rotation taps on a
+phone, camera-aligned rotation, and level entry.
 `mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
-the selected-piece toolbox, drag-target support reasons, and condensed
-landscape layout.
+the selected-piece toolbox (including selecting everything on top), drag-target
+support reasons, and condensed landscape layout.
 `touch-help.spec.ts` checks touch-only setting and glyph help, popup dismissal,
 settings-row alignment, hotkey hint visibility, and disabled trim reasons on
 phone and desktop viewports.
@@ -83,26 +84,31 @@ not included in this pixel sweep.
 `birds-eye-camera.spec.ts`, `birds-eye-projection.spec.ts`, and
 `birds-eye-touch.spec.ts` cover the opt-in camera, Free restoration,
 shadow maps, fit/lock, placement, phone tap/pan/pinch gestures, selected-piece
-drag cancellation, and long-press actions including cancellation and opening
-the menu only after release.
+drag cancellation, long-press actions, and viewed-level-only touch in both
+Bird's-eye looks.
 `piece-wheel-rotation.spec.ts` covers placement/selection wheel rotation,
 zoom modifiers, grouped undo, the persistent first-use hint, immediate
 canonical rotation with a transient scene tween, and pen-preview rotation.
-`birds-eye-editing.spec.ts` covers exact-level placement, selected-piece
-level commands, fixed-level drag with unchanged store state until release,
-undo/redo, and Bird's-eye rotation without a pivot hex in both Models and Flat
-tiles; Free smart placement remains a separate check.
+`birds-eye-editing.spec.ts` covers viewed-level-only mouse interaction and
+placement in both looks, empty-hex selection clearing, view-only level
+navigation with a selection, selected-piece elevation, fixed-level drag with
+unchanged store state until release, undo/redo, and Bird's-eye rotation without
+a pivot hex; Free smart placement remains a separate check.
 `birds-eye-flat-look.spec.ts` checks that Flat tiles geometry is mounted and
 pickable at desktop and phone sizes, the look survives reload, and Free remains
 on the Models renderer.
 `birds-eye-visibility.spec.ts` checks distance-based fading through the test
 bridge, onion-skin visibility, and picking through ghosts at both looks.
 It also checks that each objective marker above is drawn exactly once.
+`birds-eye-lower-fade.spec.ts` samples grass pixels one level below the viewed
+level in both looks and themes, comparing one tile with a five-tile stack.
 
 `touch-edge-pan.spec.ts` holds a dragged piece at the screen edge on a phone and
 follows where another piece is drawn: the map must move during the hold, not on
-drop. The camera controls are off during a drag, so what they were told to do
-proves nothing.
+drop. It also checks fixed-map drags stay active at the border, can move back
+inside, or drop at the last fitting spot with one undo; border vibration is
+stubbed and counted. The camera controls are off during a drag, so what they
+were told to do proves nothing.
 
 `infinite-map-building.spec.ts` creates an infinite map from the New Map dialog,
 checks its default shape, and builds beyond the origin. It also checks
@@ -405,7 +411,8 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Copying an oversized map as a reduced share link without changing the editor map                                                                                                                                                     | `e2e/share-url-fallback.spec.ts`                                                    |
 | Ship Wall symbols remain in the 2D view after a water tile takes their origin hex                                                                                                                                                    | `e2e/origin-symbol-overlap.spec.ts`                                                 |
 | Empty-hex deselection, pen placement, moved camera releases over pieces, and selection safety                                                                                                                                        | `e2e/empty-hex-selection.spec.ts`                                                   |
-| Right-click selection actions, keyboard dismissal, moved camera-release safety, and graphics-tier coverage                                                                                                                           | `e2e/selection-context-menu.spec.ts`                                                |
+| Shift-drag box selection, preview, cancellation, Shift-click toggling, and Shift hotkeys in Free and Bird's-eye views                                                                                                                | `e2e/box-selection.spec.ts`                                                         |
+| Right-click selection actions, including moving a selected stack together with one undo, keyboard dismissal, moved camera-release safety, and graphics-tier coverage                                                                 | `e2e/selection-context-menu.spec.ts`                                                |
 | Hiding placed start zones in the 3D view                                                                                                                                                                                             | `e2e/start-zone-visibility.spec.ts`                                                 |
 | Hiding glyphs in 3D while preserving SVG downloads                                                                                                                                                                                   | `e2e/glyph-visibility.spec.ts`                                                      |
 | Glyph altitude follows land placement and undo restores both pieces                                                                                                                                                                  | `e2e/floating-overlays.spec.ts`                                                     |
