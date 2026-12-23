@@ -43,6 +43,10 @@ import type { GenericTerrainColorSettings } from './maphex/genericTerrainColors'
 import type { BirdsEyeVisibility } from '../data/birdsEyeVisibility'
 import { BirdsEyeAppearance } from './birdsEyeAppearance'
 import { lazyWithRetry } from '../utils/lazyWithRetry'
+import {
+  notifyShadowUpdateRequested,
+  shouldRefreshShadowAfterMotion,
+} from './shadowInvalidation'
 
 import { useConflictInspection } from './conflictInspection'
 import {
@@ -202,11 +206,24 @@ type PieceMotionLayerProps = {
 export function PieceMotionLayer(props: PieceMotionLayerProps) {
   const refs = useRef(new Map<string, Group>())
   const inspection = useConflictInspection()
+  const previousMotionCount = useRef(0)
   const motions = useSyncExternalStore(
     subscribeToMotions,
     getMotionSnapshot,
     getMotionSnapshot,
   )
+
+  useEffect(() => {
+    if (
+      shouldRefreshShadowAfterMotion(
+        previousMotionCount.current,
+        motions.length,
+      )
+    ) {
+      notifyShadowUpdateRequested('motion-settled')
+    }
+    previousMotionCount.current = motions.length
+  }, [motions.length])
 
   useEffect(
     () =>
@@ -359,6 +376,7 @@ function PieceMotionFrame({
 }) {
   useFrame(({ invalidate }) => {
     if (!motionSnapshot.length) return
+    notifyShadowUpdateRequested('motion')
     const now = performance.now()
     let completed = false
     for (const motion of motionSnapshot) {
