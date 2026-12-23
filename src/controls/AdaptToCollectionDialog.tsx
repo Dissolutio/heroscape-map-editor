@@ -24,6 +24,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { MdInfoOutline } from 'react-icons/md'
 import { piecesSoFar } from '../data/pieces'
 import { isPieceOfferedForVC } from '../data/vcContent'
+import { CommunityContentSwitch } from '../layout/CommunityContentSwitch'
 import { MapAuthorNotesFields } from '../layout/MapAuthorNotesFields'
 import { MapNameField } from '../layout/MapNameField'
 import useBoundStore from '../store/store'
@@ -110,6 +111,9 @@ export function AdaptToCollectionDialog({
     [analysis, supply],
   )
   const includeVCContent = useBoundStore((state) => state.includeVCContent)
+  const toggleIncludeVCContent = useBoundStore(
+    (state) => state.toggleIncludeVCContent,
+  )
   // Community custom (VC) pylons are offered only with Include VC on
   const obstacleRows = useMemo(
     () =>
@@ -354,6 +358,12 @@ export function AdaptToCollectionDialog({
                 until you name and confirm the adapted map. Undo restores the
                 original map as one action.
               </p>
+              <div className="mb-4">
+                <CommunityContentSwitch
+                  checked={includeVCContent}
+                  onCheckedChange={toggleIncludeVCContent}
+                />
+              </div>
               <p className="mt-0 mb-4 text-sm">
                 Surface pieces are allocated first, in terrain-name order, then
                 buried pieces. Pieces within each terrain are allocated by

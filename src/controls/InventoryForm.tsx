@@ -8,6 +8,7 @@ import { useSnackbar } from 'notistack'
 import { unparse } from 'papaparse'
 import { piecesSoFar } from '../data/pieces'
 import { isPieceOfferedForVC } from '../data/vcContent'
+import { CommunityContentSwitch } from '../layout/CommunityContentSwitch'
 import useBoundStore from '../store/store'
 import { blankPieceInventory } from '../inventory/blankInventory'
 import { useLocalPieceInventory } from '../local-storage/useLocalPieceInventory'
@@ -42,6 +43,9 @@ const InventoryForm = () => {
   )
 
   const includeVCContent = useBoundStore((state) => state.includeVCContent)
+  const toggleIncludeVCContent = useBoundStore(
+    (state) => state.toggleIncludeVCContent,
+  )
   // VC pieces are listed only with Include VC unit/terrain data on; their
   // counts stay in the inventory either way.
   const inventoryPieceIDs = useMemo(
@@ -331,6 +335,10 @@ const InventoryForm = () => {
           Add terrain sets and fine-tune piece counts here. Nothing changes your
           current inventory until you submit.
         </p>
+        <CommunityContentSwitch
+          checked={includeVCContent}
+          onCheckedChange={toggleIncludeVCContent}
+        />
 
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={startDraftFromBlank}>
