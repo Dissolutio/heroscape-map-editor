@@ -40,9 +40,15 @@ export function BuildDock({
   const isMarker = penMode === OBJECTIVE_MARKER_PEN_MODE
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const isShowingToolbox = isTouchFirst && selectedPieceIDs.length > 0
+  const isPhoneMultiSelect = useBoundStore((s) => s.isPhoneMultiSelect)
   const [pickerOpen, setPickerOpen] = useState(false)
   const recent = useRecentPieces()
   const rememberedSizes = useRef(new Map<string, number>())
+  const savedPhonePen = useRef<{
+    mode: string
+    size: number
+    rotation: number
+  } | null>(null)
   useEffect(() => {
     rememberedSizes.current.set(penMode, pieceSize)
   }, [penMode, pieceSize])
@@ -57,6 +63,56 @@ export function BuildDock({
     if (document.activeElement instanceof HTMLElement)
       document.activeElement.blur()
   }
+  const finishPhoneSelection = () => {
+    const state = useBoundStore.getState()
+    const saved = savedPhonePen.current
+    state.setIsPhoneMultiSelect(false)
+    state.setSelectedPieceIDs([])
+    savedPhonePen.current = null
+    setPickerOpen(false)
+    if (!saved) return
+    state.togglePenMode(saved.mode, {
+      preferredSize: saved.size,
+      preserveSelection: true,
+    })
+    state.togglePenModeRotation(saved.rotation)
+  }
+  const togglePhoneSelection = () => {
+    if (isPhoneMultiSelect) {
+      finishPhoneSelection()
+      return
+    }
+    const state = useBoundStore.getState()
+    const isInSelectMode = state.penMode === SELECT_PEN_MODE
+    savedPhonePen.current = {
+      mode: isInSelectMode ? state.lastPenMode : state.penMode,
+      size: isInSelectMode ? state.lastPenSize : state.pieceSize,
+      rotation: state.penModeRotation,
+    }
+    state.setIsPhoneMultiSelect(true)
+    state.togglePenMode(SELECT_PEN_MODE, { preserveSelection: true })
+    setPickerOpen(false)
+  }
+  const selectButton = (
+    <Button
+      variant="ghost"
+      className="build-select-tool"
+      aria-label="Select"
+      title="Select pieces on the map"
+      aria-pressed={
+        isTouchFirst ? isPhoneMultiSelect : penMode === SELECT_PEN_MODE
+      }
+      onClick={() =>
+        isTouchFirst ? togglePhoneSelection() : choose(SELECT_PEN_MODE)
+      }
+    >
+      {isPhoneMultiSelect && selectedPieceIDs.length > 0 ? (
+        <span aria-hidden="true">{selectedPieceIDs.length}</span>
+      ) : (
+        <GiArrowCursor />
+      )}
+    </Button>
+  )
   const lastPenMode = useBoundStore((s) => s.lastPenMode)
   const displayMode =
     penMode === SELECT_PEN_MODE || penMode === PICK_PEN_MODE
@@ -134,10 +190,8 @@ export function BuildDock({
       <div className="build-picker-contents">
         {isShowingToolbox ? (
           <SelectedPieceToolbox
-            onDone={() => {
-              useBoundStore.getState().setSelectedPieceIDs([])
-              setPickerOpen(false)
-            }}
+            onDone={finishPhoneSelection}
+            selectButton={isTouchFirst ? selectButton : undefined}
           />
         ) : (
           <>
@@ -145,16 +199,7 @@ export function BuildDock({
               <>
                 {!isMarker && <PieceSizeSelect penMode={displayMode} />}
                 <div className="build-piece-tools">
-                  <Button
-                    variant="ghost"
-                    className="build-select-tool"
-                    aria-label="Select"
-                    title="Select pieces on the map"
-                    aria-pressed={penMode === SELECT_PEN_MODE}
-                    onClick={() => choose(SELECT_PEN_MODE)}
-                  >
-                    <GiArrowCursor />
-                  </Button>
+                  {selectButton}
                   <TouchHelp
                     label={pieceName}
                     text={pickerGlyphs.get(displayMode)?.description}
@@ -196,9 +241,9 @@ export function BuildDock({
                 />
               </>
             )}
-            <ViewingLevelInput actions={actions} />
           </>
         )}
+        <ViewingLevelInput actions={actions} />
       </div>
       {pickerOpen && !isShowingToolbox && !is2DOpen && (
         <section

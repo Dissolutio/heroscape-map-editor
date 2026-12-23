@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import {
   getConflictPeerNames,
   openConflictInspection,
@@ -16,7 +16,6 @@ import { piecesSoFar } from '../data/pieces'
 import { PieceFootprintPreview } from './PieceFootprintPreview'
 import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode'
 import useBoundStore from '../store/store'
-import { SELECT_PEN_MODE } from '../types'
 import { rotateSelectedPieces } from './rotateSelectedPieces'
 import {
   hasCastleBaseWallPair,
@@ -27,7 +26,13 @@ import { getSelectedPieceProblem } from '../data/selectedPieceProblem'
 import { getMostImportantPlacementPreviewProblem } from '../data/placementPreview'
 import { selectWithEverythingOnTop } from '../selection/selectionMenuActions'
 
-export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
+export function SelectedPieceToolbox({
+  onDone,
+  selectButton,
+}: {
+  onDone: () => void
+  selectButton?: ReactNode
+}) {
   const boardPieces = useBoundStore((state) => state.boardPieces)
   const boardHexes = useBoundStore((state) => state.boardHexes)
   const selectedPieceIDs = useBoundStore((state) => state.selectedPieceIDs)
@@ -179,15 +184,10 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
             <span>Alt {firstPiece.altitude} · Drag the piece on the map</span>
           )}
         </div>
-        <Button
-          className="build-toolbox-done"
-          onClick={() => {
-            useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
-            onDone()
-          }}
-        >
+        <Button className="build-toolbox-done" onClick={onDone}>
           Done
         </Button>
+        {selectButton}
       </div>
       <div className="build-toolbox-actions">
         <Button
