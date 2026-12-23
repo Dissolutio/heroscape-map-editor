@@ -1,6 +1,7 @@
 import { PNG } from 'pngjs'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 import {
+  clickHex,
   clickPiece,
   expect,
   findPieceUid,
@@ -63,6 +64,12 @@ for (const viewport of [
     expect(
       await page.evaluate(() => window.__TEST__?.snapshot().birdsEyeLook),
     ).toBe('flatTiles')
+
+    const viewingLevel = () =>
+      page.evaluate(() => window.__TEST__?.snapshot().viewingLevel ?? 0)
+    while ((await viewingLevel()) > 1) await page.keyboard.press('PageDown')
+    while ((await viewingLevel()) < 1) await page.keyboard.press('PageUp')
+    await expect.poll(viewingLevel).toBe(1)
 
     await setPen(page, 'select', 0)
     await clickPiece(page, uid)
@@ -264,6 +271,21 @@ test('Flat tiles keep level visibility and prioritize the active level for picki
       page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
     )
     .toContain(grass)
+
+  await clickHex(page, { q: 3, r: 3, altitude: 1 })
+  await setPen(page, 's', 1)
+  const pieceCount = await page.evaluate(
+    () => window.__TEST__?.snapshot().pieceCount,
+  )
+  await clickPiece(page, grass)
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
+    )
+    .toContain(grass)
+  expect(
+    await page.evaluate(() => window.__TEST__?.snapshot().pieceCount),
+  ).toBe(pieceCount)
 })
 
 test('Flat tiles draw readable, upright labels', async ({ page }) => {

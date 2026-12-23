@@ -182,7 +182,7 @@ describe("Bird's eye appearance", () => {
     expect(mesh.material.opacity).toBe(1)
   })
 
-  it('ignores higher ghosts and prioritizes the current level over lower hits', () => {
+  it('only returns current-level hits and unclassified surfaces', () => {
     const makeHit = (visibility: string, distance: number) => {
       const group = new Group()
       group.userData.birdsEyeVisibility = visibility
@@ -196,6 +196,6 @@ describe("Bird's eye appearance", () => {
     const ground = { object: new Group(), distance: 4, point: new Vector3() }
     expect(
       filterBirdsEyeIntersections([ghost, lower, current, ground]),
-    ).toEqual([current, lower, ground])
+    ).toEqual([current, ground])
   })
 })

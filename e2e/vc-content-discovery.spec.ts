@@ -4,6 +4,7 @@ import { openBuildPicker } from './build-tools'
 import { openDrawer } from './drawer'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 import { expect, mapUrl, test, waitForAppReady } from './fixtures'
+import { openSettingsTab } from './settings'
 
 const VC_MAP = {
   ...FIXTURE_HEX_MAP,
@@ -27,8 +28,9 @@ test('the piece picker exposes Void and Pylons where its pieces are hidden', asy
   await expect(includeVC).not.toBeChecked()
   const voidMat = dock.getByRole('button', { name: 'Void Mat', exact: true })
   await expect(voidMat).toHaveCount(0)
-  await includeVC.check()
+  await includeVC.click()
   await expect(voidMat).toBeVisible()
+  await expect(includeVC).toHaveCount(0)
 })
 
 test('the personal inventory switch reveals community sets and pieces', async ({
@@ -48,12 +50,37 @@ test('the personal inventory switch reveals community sets and pieces', async ({
     dialog.getByRole('button', { name: 'Add one Void and Pylons set' }),
   ).toHaveCount(0)
 
-  await includeVC.check()
+  await includeVC.click()
   await expect(
     dialog.getByRole('button', { name: 'Add one Void and Pylons set' }),
   ).toBeVisible()
   await expect(
     dialog.getByRole('spinbutton', { name: 'Void Mat' }),
+  ).toBeVisible()
+  await expect(includeVC).toHaveCount(0)
+})
+
+test('Settings keeps the VC switch available to turn content off', async ({
+  page,
+}) => {
+  await page.goto('/hs?e2e=1')
+  await waitForAppReady(page)
+
+  const settings = await openSettingsTab(page, 'General')
+  const includeVC = settings.getByRole('checkbox', {
+    name: 'Include VC unit/terrain data',
+  })
+  await expect(includeVC).not.toBeChecked()
+  await includeVC.check()
+  await expect(includeVC).toBeChecked()
+  await includeVC.uncheck()
+  await expect(includeVC).not.toBeChecked()
+  await settings.getByRole('button', { name: 'Close settings' }).click()
+
+  const dock = await openBuildPicker(page)
+  await dock.getByRole('button', { name: 'Ship and gear' }).click()
+  await expect(
+    dock.getByRole('checkbox', { name: 'Include VC unit/terrain data' }),
   ).toBeVisible()
 })
 
@@ -70,11 +97,7 @@ test('the Sets to build dialog updates recommendations and shows full set names'
   const includeVC = dialog.getByRole('checkbox', {
     name: 'Include VC unit/terrain data',
   })
-  await expect(includeVC).toBeChecked()
-  await includeVC.uncheck()
-  await expect(dialog.getByText(/Void and Pylons/)).toHaveCount(0)
-
-  await includeVC.check()
+  await expect(includeVC).toHaveCount(0)
   await expect(dialog.getByText(/Void and Pylons/).first()).toBeVisible()
   const text = await dialog.innerText()
   for (const { abbreviation } of Object.values(terrainSetsByShortID)) {
@@ -108,7 +131,8 @@ test('objective marker names reveal community units without losing input', async
     page.getByRole('option', { name: 'Hrognak (1.0)', exact: true }),
   ).toHaveCount(0)
 
-  await includeVC.check()
+  await includeVC.click()
+  await expect(includeVC).toHaveCount(0)
   await expect(nameInput).toHaveValue('Hro')
   await nameInput.click()
   await expect(
@@ -130,12 +154,7 @@ test('map inventory and pieces grid can reveal community pieces', async ({
   const inventorySwitch = inventoryDialog.getByRole('checkbox', {
     name: 'Include VC unit/terrain data',
   })
-  await expect(inventorySwitch).toBeChecked()
-  await inventorySwitch.uncheck()
-  await expect(
-    inventoryDialog.getByRole('button', { name: 'Set Void Mat as pen mode' }),
-  ).toHaveCount(0)
-  await inventorySwitch.check()
+  await expect(inventorySwitch).toHaveCount(0)
   await expect(
     inventoryDialog.getByRole('button', { name: 'Set Void Mat as pen mode' }),
   ).toBeVisible()
@@ -147,10 +166,7 @@ test('map inventory and pieces grid can reveal community pieces', async ({
   const gridSwitch = gridDialog.getByRole('checkbox', {
     name: 'Include VC unit/terrain data',
   })
-  await expect(gridSwitch).toBeChecked()
-  await gridSwitch.uncheck()
-  await expect(gridDialog.getByText('Void Mat', { exact: true })).toHaveCount(0)
-  await gridSwitch.check()
+  await expect(gridSwitch).toHaveCount(0)
   await expect(
     gridDialog.getByText('Void Mat', { exact: true }).first(),
   ).toBeVisible()
@@ -173,12 +189,6 @@ test('the collection adaptation dialog can reveal community obstacles', async ({
   const includeVC = dialog.getByRole('checkbox', {
     name: 'Include VC unit/terrain data',
   })
-  await expect(includeVC).toBeChecked()
-  await expect(dialog.getByText('Two-Way Pylon', { exact: true })).toBeVisible()
-  await includeVC.uncheck()
-  await expect(dialog.getByText('Two-Way Pylon', { exact: true })).toHaveCount(
-    0,
-  )
-  await includeVC.check()
+  await expect(includeVC).toHaveCount(0)
   await expect(dialog.getByText('Two-Way Pylon', { exact: true })).toBeVisible()
 })

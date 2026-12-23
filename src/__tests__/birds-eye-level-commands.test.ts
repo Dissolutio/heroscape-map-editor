@@ -4,7 +4,10 @@ import {
   getStartingViewingLevel,
   planBirdsEyeLevelMove,
 } from '../data/birdsEyeLevelCommands'
-import { stepBirdsEyeLevel } from '../controls/birdsEyeLevelCommands'
+import {
+  moveSelectedBirdsEyeLevel,
+  navigateBirdsEyeLevel,
+} from '../controls/birdsEyeLevelCommands'
 import { applyPieceMoves } from '../data/movePieces'
 import useBoundStore from '../store/store'
 import { Pieces } from '../types'
@@ -134,7 +137,7 @@ describe('Bird’s eye level commands', () => {
     })
     const history = useBoundStore.temporal.getState()
     history.clear()
-    stepBirdsEyeLevel(1)
+    moveSelectedBirdsEyeLevel(1)
     expect(useBoundStore.getState().boardPieces[0].altitude).toBe(1)
     expect(useBoundStore.getState().viewingLevel).toBe(2)
     history.undo()
@@ -145,7 +148,40 @@ describe('Bird’s eye level commands', () => {
     expect(useBoundStore.getState().viewingLevel).toBe(2)
   })
 
-  it('navigates to an empty level without creating an undo entry', () => {
+  it('changes only the viewed level when a piece is selected', () => {
+    const table = makeTable()
+    const { board } = place({
+      board: table,
+      pieceID: 'g1',
+      at: table.center,
+      altitude: 0,
+      uid: 'tile',
+    })
+    useBoundStore.setState({
+      ...board,
+      conflictedPieceUIDs: [],
+      unsupportedPieceUIDs: [],
+      selectedPieceIDs: ['tile'],
+      selectedObjectiveMarkerUID: null,
+      viewingLevel: 1,
+      cameraMode: 'birdsEye',
+    })
+    const history = useBoundStore.temporal.getState()
+    history.clear()
+
+    navigateBirdsEyeLevel(1)
+    expect(useBoundStore.getState().viewingLevel).toBe(2)
+    expect(useBoundStore.getState().boardPieces[0].altitude).toBe(0)
+    expect(useBoundStore.getState().selectedPieceIDs).toEqual(['tile'])
+    expect(useBoundStore.temporal.getState().pastStates).toHaveLength(0)
+
+    navigateBirdsEyeLevel(-1)
+    expect(useBoundStore.getState().viewingLevel).toBe(1)
+    expect(useBoundStore.getState().boardPieces[0].altitude).toBe(0)
+    expect(useBoundStore.getState().selectedPieceIDs).toEqual(['tile'])
+  })
+
+  it('navigates an empty map without creating an undo entry', () => {
     const table = makeTable()
     useBoundStore.setState({
       boardHexes: table.boardHexes,
@@ -159,12 +195,12 @@ describe('Bird’s eye level commands', () => {
     })
     const history = useBoundStore.temporal.getState()
     history.clear()
-    stepBirdsEyeLevel(1)
+    navigateBirdsEyeLevel(1)
     expect(useBoundStore.getState().viewingLevel).toBe(1)
     expect(useBoundStore.temporal.getState().pastStates).toHaveLength(0)
-    stepBirdsEyeLevel(1)
+    navigateBirdsEyeLevel(1)
     expect(useBoundStore.getState().viewingLevel).toBe(1)
-    stepBirdsEyeLevel(-1)
+    navigateBirdsEyeLevel(-1)
     expect(useBoundStore.getState().viewingLevel).toBe(0)
   })
 
@@ -196,7 +232,7 @@ describe('Bird’s eye level commands', () => {
       isOverlayPiecesFollowLand: true,
     })
     useBoundStore.temporal.getState().clear()
-    stepBirdsEyeLevel(1)
+    moveSelectedBirdsEyeLevel(1)
     expect(
       useBoundStore
         .getState()

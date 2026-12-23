@@ -1237,6 +1237,10 @@ const createUISlice: StateCreator<
     set(
       produce((s) => {
         s.viewingLevel = level
+        if (s.cameraMode === 'birdsEye') {
+          s.hoveredPieceID = ''
+          s.hoveredObjectiveMarkerUID = null
+        }
       }),
     ),
   toggleIsShowLightControls: (b: boolean) =>

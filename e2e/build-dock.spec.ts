@@ -24,10 +24,12 @@ const samples = [
 
 const supportedMap = mapUrl(
   FIXTURE_HEX_MAP,
-  Array.from({ length: 36 }, (_, index) => {
-    const r = Math.floor(index / 6)
-    return `0~${(index % 6) - Math.floor(r / 2)}~${r}~0~${Pieces.grass1}`
-  }),
+  Array.from({ length: 36 }, (_, index) => index)
+    .filter((index) => index !== 15)
+    .map((index) => {
+      const r = Math.floor(index / 6)
+      return `0~${(index % 6) - Math.floor(r / 2)}~${r}~0~${Pieces.grass1}`
+    }),
 )
 
 for (const phone of [false, true]) {
