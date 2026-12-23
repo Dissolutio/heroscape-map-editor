@@ -281,7 +281,7 @@ export function InputSetsUsedCard({
           return (
             <section key={value} aria-label={label}>
               <h3 className="mb-2 font-medium text-sm">{label}</h3>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {sets.map((set) => {
                   const count = setCounts[set.id] ?? 0
                   return (
