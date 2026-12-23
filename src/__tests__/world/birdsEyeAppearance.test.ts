@@ -6,14 +6,94 @@ import {
   LineBasicMaterial,
   Mesh,
   MeshBasicMaterial,
+  Color,
   Raycaster,
   Vector3,
 } from 'three'
-import { createBirdsEyeAppearance } from '../../world/birdsEyeAppearance'
+import {
+  createBirdsEyeAppearance,
+  mixBirdsEyeColor,
+} from '../../world/birdsEyeAppearance'
 import { filterBirdsEyeIntersections } from '../../world/birdsEyePicking'
 import { ghostMapDuringVoidMatDrag } from '../../world/voidMatDragGhosting'
 
 describe("Bird's eye appearance", () => {
+  it('mixes lower colors toward the table by one fixed amount', () => {
+    const tableColor = new Color('#ffffff')
+    const oneLevel = mixBirdsEyeColor(new Color('#00ff00'), tableColor, 0.45)
+    const fiveLevels = mixBirdsEyeColor(new Color('#00ff00'), tableColor, 0.45)
+
+    expect(oneLevel.equals(fiveLevels)).toBe(true)
+    expect(oneLevel.g).toBeGreaterThan(oneLevel.r)
+    expect(oneLevel.g).toBeGreaterThan(oneLevel.b)
+    expect(oneLevel.r).toBeCloseTo(0.55)
+    expect(oneLevel.g).toBeCloseTo(1)
+  })
+
+  it('keeps lower materials opaque and depth-writing while mixing final color', () => {
+    const root = new Group()
+    const original = new MeshBasicMaterial({ color: 'red' })
+    const mesh = new Mesh(new BoxGeometry(), original)
+    root.add(mesh)
+    const manager = createBirdsEyeAppearance(
+      root,
+      0.45,
+      false,
+      true,
+      new Color('#ffffff'),
+    )
+    const faded = mesh.material as MeshBasicMaterial
+    const shader = {
+      fragmentShader:
+        '#include <opaque_fragment>\n#include <tonemapping_fragment>',
+      uniforms: {},
+    }
+
+    expect(faded).not.toBe(original)
+    expect(faded.opacity).toBe(1)
+    expect(faded.transparent).toBe(false)
+    expect(faded.depthWrite).toBe(true)
+    faded.onBeforeCompile(shader as never, {} as never)
+    expect(shader.fragmentShader).toContain(
+      'gl_FragColor.a = 1.0;\ngl_FragColor.rgb = mix(vec3(1.00000, 1.00000, 1.00000), gl_FragColor.rgb, 0.45000)',
+    )
+
+    manager.dispose()
+    expect(mesh.material).toBe(original)
+  })
+
+  it('mixes after source shader color adjustments', () => {
+    const root = new Group()
+    const original = new MeshBasicMaterial()
+    original.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        '#include <opaque_fragment>\ngl_FragColor.rgb = vec3(0.0, 0.0, 1.0);',
+      )
+    }
+    const mesh = new Mesh(new BoxGeometry(), original)
+    root.add(mesh)
+    const manager = createBirdsEyeAppearance(
+      root,
+      0.45,
+      false,
+      true,
+      new Color('#ffffff'),
+    )
+    const shader = {
+      fragmentShader:
+        '#include <opaque_fragment>\n#include <tonemapping_fragment>',
+      uniforms: {},
+    }
+
+    mesh.material.onBeforeCompile(shader as never, {} as never)
+    expect(
+      shader.fragmentShader.indexOf('gl_FragColor.rgb = vec3'),
+    ).toBeLessThan(shader.fragmentShader.indexOf('gl_FragColor.rgb = mix'))
+
+    manager.dispose()
+  })
+
   it('uses private faded materials and restores shared originals', () => {
     const root = new Group()
     const original = new MeshBasicMaterial({ color: 'red', opacity: 0.8 })

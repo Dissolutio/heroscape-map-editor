@@ -44,7 +44,8 @@ for (const renderer of ['legacy', 'per-hex'] as const) {
       .poll(async () => (await layers())?.current?.pieceUIDs)
       .toContain(rock)
     expect((await layers())?.lower?.pieceUIDs).toContain(grass)
-    expect((await layers())?.lower?.materialOpacities).toContain(0.45)
+    expect((await layers())?.lower?.materialOpacities).toContain(1)
+    expect((await layers())?.lower?.pieceOpacities[grass]).toBe(0.45)
     expect((await layers())?.ghost).toBeNull()
 
     await page.keyboard.press('PageDown')

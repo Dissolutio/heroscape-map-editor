@@ -20,9 +20,10 @@ attachments.
 eligibility; `settings.test.ts` covers wheel preference persistence and reset.
 `rotation-hotkey.test.ts` covers selected-piece wheel rotation skipping blocked
 angles.
-`world/birdsEyeAppearance.test.ts` covers private faded materials, invisible
-raycastable hit-test materials, late model mounts, cleanup, and current-level-only
-picking.
+`world/birdsEyeAppearance.test.ts` covers private faded materials, fixed
+table-color mixing and opaque lower-level depth writes, invisible raycastable
+hit-test materials, late model mounts, cleanup, and current-level-only picking
+with active-level hit priority.
 `world/birdsEyeTroika.test.ts` protects faded text shaders and outlined labels.
 
 `birds-eye-level-commands.test.ts` covers the starting level of an empty map,
