@@ -10,13 +10,25 @@ export function MapSizeDisplay({
   hexMap,
   showDiagram = false,
   hint,
+  builtArea,
 }: {
   hexMap: MapPhysicalSizeInput
   showDiagram?: boolean
   hint?: string
+  builtArea?: { width: number; length: number }
 }) {
-  const size = useMemo(() => getMapPhysicalSize(hexMap), [hexMap])
-  const summary = formatMapPhysicalSize(size)
+  const size = useMemo(
+    () =>
+      hexMap.shape === 'infinite' ? undefined : getMapPhysicalSize(hexMap),
+    [hexMap],
+  )
+  const summary = size
+    ? formatMapPhysicalSize(size)
+    : `Infinite${
+        builtArea
+          ? ` · Built area ${builtArea.width} × ${builtArea.length} hexes`
+          : ''
+      }`
 
   return (
     <div className="flex flex-col gap-1">
@@ -27,7 +39,7 @@ export function MapSizeDisplay({
       >
         {summary}
       </p>
-      {showDiagram && (
+      {showDiagram && size && (
         <div className="flex w-full justify-center">
           <MapSizeDiagram
             ariaLabel={summary}
@@ -36,7 +48,9 @@ export function MapSizeDisplay({
           />
         </div>
       )}
-      {hint && <span className="text-muted-foreground text-xs">{hint}</span>}
+      {hint && size && (
+        <span className="text-muted-foreground text-xs">{hint}</span>
+      )}
     </div>
   )
 }

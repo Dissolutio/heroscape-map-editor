@@ -11,6 +11,7 @@ import {
   test,
   waitForAppReady,
 } from './fixtures'
+import { openDrawer } from './drawer'
 import { openSettingsTab } from './settings'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 
@@ -391,6 +392,48 @@ async function buildOnInfiniteMap(page: Page, touchContext?: BrowserContext) {
 
 const undoButton = (page: Page) =>
   page.getByRole('button', { name: /^Undo/ }).first()
+
+test('creates an infinite map by default and builds beyond the origin', async ({
+  page,
+}) => {
+  await page.goto('/hs?e2e=1')
+  await waitForAppReady(page)
+  await openDrawer(page)
+  await page.getByRole('button', { name: 'Create New Map' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'New Map' })
+  await expect(dialog.getByRole('radio', { name: 'Infinite' })).toBeChecked()
+  await expect(
+    dialog.getByText('Infinite: the grid grows as you build'),
+  ).toHaveCount(0)
+  await expect(dialog.getByTestId('infinite-map-diagram')).toHaveAttribute(
+    'aria-label',
+    'Infinite map showing a small built area on an expanding grid',
+  )
+  await expect(dialog.getByRole('slider')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Create' }).click()
+  await waitForAppReady(page)
+
+  await openDrawer(page)
+  await expect(
+    page.getByRole('button', { name: 'Resize / Shift' }),
+  ).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Trim map' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(page.getByRole('navigation', { name: 'Map menu' })).toBeHidden()
+
+  const placed = await page.evaluate(
+    () =>
+      window.__TEST__?.paintPiece('g1', { q: 90, r: -44, s: -46 }, 0) ?? false,
+  )
+  expect(placed).toBe(true)
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().pieceCount))
+    .toBe(1)
+  expect(
+    await page.evaluate(() => window.__TEST__?.listPieces()[0]?.pieceCoords),
+  ).toEqual({ q: 90, r: -44, s: -46 })
+})
 
 test('builds and drags on an infinite map far from the origin, then undoes', async ({
   page,

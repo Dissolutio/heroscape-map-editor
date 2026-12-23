@@ -14,6 +14,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Slider } from '@/components/ui/slider'
+import { SimpleTooltip } from '@/components/ui/tooltip'
+import { TouchHelp } from '@/components/ui/touch-help'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useSnackbar } from 'notistack'
 import * as React from 'react'
@@ -28,9 +30,14 @@ import {
   MAX_RECTANGLE_MAP_DIMENSION,
 } from '../utils/constants'
 import { genRandomMapName } from '../utils/genRandomMapName'
-import { makeHexagonScenario, makeRectangleScenario } from '../utils/map-gen'
+import {
+  makeHexagonScenario,
+  makeInfiniteScenario,
+  makeRectangleScenario,
+} from '../utils/map-gen'
 import type { MapPhysicalSizeInput } from '../utils/mapPhysicalSize'
 import { DIALOGS } from './dialogNames'
+import { InfiniteMapDiagram } from './InfiniteMapDiagram'
 import { MapSizeDisplay } from './MapSizeDisplay'
 import { terrainSetsByShortID } from '../data/terrainSets'
 import {
@@ -44,6 +51,11 @@ import {
 } from './MapAuthorNotesFields'
 import { MapNameField } from './MapNameField'
 
+const INFINITE_MAP_HELP = 'The grid expands as needed while you build.'
+
+// One line lower, so it never runs into its neighbors on a phone
+const LOWERED_MEDIUM_LABEL = <span className="relative top-5">Medium</span>
+
 const hexagonMarks = [
   {
     value: 8,
@@ -51,7 +63,7 @@ const hexagonMarks = [
   },
   {
     value: 10,
-    label: 'Medium',
+    label: LOWERED_MEDIUM_LABEL,
   },
   {
     value: 14,
@@ -65,7 +77,7 @@ const rectangleMarks = [
   },
   {
     value: 20,
-    label: 'Medium',
+    label: LOWERED_MEDIUM_LABEL,
   },
   {
     value: 25,
@@ -76,11 +88,13 @@ const rectangleMarks = [
 export default function CreateMapFormDialog() {
   const [, navigate] = useLocation()
   const fullScreen = useMediaQuery('(max-width:900px)')
+  // Too narrow for the three shapes and the help icon on one line
+  const isPhoneWidth = useMediaQuery('(max-width:480px)')
   // new map form state
   const [mapName, setMapName] = React.useState(() => genRandomMapName())
-  const [mapShape, setMapShape] = React.useState<'rectangle' | 'hexagon'>(
-    'rectangle',
-  )
+  const [mapShape, setMapShape] = React.useState<
+    'infinite' | 'rectangle' | 'hexagon'
+  >('infinite')
   const [mapWidth, setMapWidth] = React.useState(
     DEFAULT_NEW_RECTANGLE_MAP_WIDTH,
   )
@@ -138,7 +152,9 @@ export default function CreateMapFormDialog() {
   }
   const handleChangeMapShape = (event: React.ChangeEvent<HTMLInputElement>) => {
     const shape = event.target.value
-    if (shape === 'rectangle' || shape === 'hexagon') setMapShape(shape)
+    if (shape === 'infinite' || shape === 'rectangle' || shape === 'hexagon') {
+      setMapShape(shape)
+    }
   }
   const physicalSizeMap = React.useMemo<MapPhysicalSizeInput>(
     () => ({
@@ -168,20 +184,26 @@ export default function CreateMapFormDialog() {
     const newSetsUsed =
       terrainConstraintSource === 'setsUsed' ? getSetsUsedFormData() : []
     const blankMap =
-      mapShape === 'rectangle'
-        ? makeRectangleScenario({
+      mapShape === 'infinite'
+        ? makeInfiniteScenario({
             mapName,
-            width: mapWidth,
-            length: mapLength,
             author: newMapAuthor,
             mapNotes: newMapNotes,
           })
-        : makeHexagonScenario({
-            mapName,
-            size: mapSize,
-            author: newMapAuthor,
-            mapNotes: newMapNotes,
-          })
+        : mapShape === 'rectangle'
+          ? makeRectangleScenario({
+              mapName,
+              width: mapWidth,
+              length: mapLength,
+              author: newMapAuthor,
+              mapNotes: newMapNotes,
+            })
+          : makeHexagonScenario({
+              mapName,
+              size: mapSize,
+              author: newMapAuthor,
+              mapNotes: newMapNotes,
+            })
     const editedMapState = {
       ...blankMap,
       hexMap: {
@@ -227,71 +249,110 @@ export default function CreateMapFormDialog() {
         </DialogHeader>
         <DialogBody>
           <MapNameField value={mapName} onChange={setMapName} />
-          <ChoiceGroup label="Map Shape" labelId="map-shape-label" row>
-            {(['rectangle', 'hexagon'] as const).map((shape) => (
-              <ControlLabel
-                key={shape}
-                control={
-                  <Radio
-                    name="map-shape-radio-buttons-group"
-                    value={shape}
-                    checked={mapShape === shape}
-                    onChange={handleChangeMapShape}
-                  />
-                }
-                label={shape === 'rectangle' ? 'Rectangle' : 'Hexagon'}
-                className="text-base"
-              />
-            ))}
+          <ChoiceGroup
+            label="Map Shape"
+            labelId="map-shape-label"
+            row={!isPhoneWidth}
+          >
+            {(['infinite', 'rectangle', 'hexagon'] as const).map((shape) => {
+              const control = (
+                <ControlLabel
+                  key={shape}
+                  control={
+                    <Radio
+                      name="map-shape-radio-buttons-group"
+                      value={shape}
+                      checked={mapShape === shape}
+                      onChange={handleChangeMapShape}
+                    />
+                  }
+                  label={
+                    shape === 'infinite'
+                      ? 'Infinite'
+                      : shape === 'rectangle'
+                        ? 'Rectangle'
+                        : 'Hexagon'
+                  }
+                  className="text-base"
+                />
+              )
+              return shape === 'infinite' ? (
+                <TouchHelp
+                  key={shape}
+                  label="Infinite"
+                  text={INFINITE_MAP_HELP}
+                  className={
+                    isPhoneWidth ? undefined : 'w-auto grid-cols-[auto_2.75rem]'
+                  }
+                >
+                  <SimpleTooltip title={INFINITE_MAP_HELP} describeChild>
+                    {control}
+                  </SimpleTooltip>
+                </TouchHelp>
+              ) : (
+                <React.Fragment key={shape}>{control}</React.Fragment>
+              )
+            })}
           </ChoiceGroup>
           <div className="flex flex-col gap-4">
-            <div className="w-full">
-              {mapShape === 'rectangle' ? (
-                <>
-                  <div className="my-4">
-                    <div>Map length: </div>
-                    <Slider
-                      aria-label="Map length"
-                      min={1}
-                      max={MAX_RECTANGLE_MAP_DIMENSION}
-                      value={mapLength}
-                      onValueChange={setMapLength}
-                      step={1}
-                      showValue
-                      marks={rectangleMarks}
-                    />
-                  </div>
-                  <div className="my-4">
-                    <div>Map width: </div>
-                    <Slider
-                      aria-label="Map width"
-                      min={1}
-                      max={MAX_RECTANGLE_MAP_DIMENSION}
-                      value={mapWidth}
-                      onValueChange={setMapWidth}
-                      step={1}
-                      showValue
-                      marks={rectangleMarks}
-                    />
-                  </div>
-                </>
-              ) : (
-                <div className="my-4">
-                  <div>Map radius/side-length: </div>
-                  <Slider
-                    aria-label="Map radius"
-                    min={1}
-                    max={MAX_HEXAGON_MAP_DIMENSION}
-                    value={mapSize}
-                    onValueChange={setMapSize}
-                    step={1}
-                    showValue
-                    marks={hexagonMarks}
-                  />
+            {mapShape === 'infinite' ? (
+              <div className="flex w-full justify-center">
+                <InfiniteMapDiagram ariaLabel="Infinite map showing a small built area on an expanding grid" />
+              </div>
+            ) : (
+              <>
+                <div className="w-full">
+                  {mapShape === 'rectangle' ? (
+                    <>
+                      <div className="my-4">
+                        <div>Map length: </div>
+                        <Slider
+                          aria-label="Map length"
+                          className="pb-12"
+                          min={1}
+                          max={MAX_RECTANGLE_MAP_DIMENSION}
+                          value={mapLength}
+                          onValueChange={setMapLength}
+                          step={1}
+                          showValue
+                          marks={rectangleMarks}
+                        />
+                      </div>
+                      <div className="my-4">
+                        <div>Map width: </div>
+                        <Slider
+                          aria-label="Map width"
+                          className="pb-12"
+                          min={1}
+                          max={MAX_RECTANGLE_MAP_DIMENSION}
+                          value={mapWidth}
+                          onValueChange={setMapWidth}
+                          step={1}
+                          showValue
+                          marks={rectangleMarks}
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <div className="my-4">
+                      <div>Hexes per side: </div>
+                      <Slider
+                        aria-label="Hexes per side"
+                        className="pb-12"
+                        min={1}
+                        max={MAX_HEXAGON_MAP_DIMENSION}
+                        value={mapSize}
+                        onValueChange={setMapSize}
+                        step={1}
+                        showValue
+                        marks={hexagonMarks}
+                      />
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-            <MapSizeDisplay hexMap={physicalSizeMap} showDiagram />
+                <MapSizeDisplay hexMap={physicalSizeMap} showDiagram />
+              </>
+            )}
           </div>
           {/* TERRAIN SETS */}
           <InputSetsUsedCard isCreateNewMap />

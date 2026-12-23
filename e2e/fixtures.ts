@@ -174,6 +174,83 @@ export async function clickPiece(page: Page, uid: string) {
   await clickCanvasAt(page, point, `Piece ${uid}`)
 }
 
+/**
+ * Click a piece and check that it is, and stays, selected. If not, the error
+ * lists what the page saw: pointer events with their targets, and each change
+ * of selection, canvas box, camera and piece position. CI's screenshots and
+ * traces aren't always at hand; its log is.
+ */
+export async function clickPieceAndExpectSelected(page: Page, uid: string) {
+  await waitForAppReady(page)
+  await page.evaluate((id) => {
+    const log: string[] = []
+    const note = (text: string) =>
+      log.push(`${Math.round(performance.now())} ${text}`)
+    const onEvent = (event: Event) => {
+      const { clientX, clientY, target } = event as PointerEvent
+      note(
+        `${event.type} ${Math.round(clientX)},${Math.round(clientY)} on ${
+          target instanceof Element
+            ? `${target.tagName} ${target.getAttribute('aria-label') ?? ''}`
+            : 'window'
+        }`,
+      )
+    }
+    const types = ['pointerdown', 'pointerup', 'pointercancel', 'click']
+    for (const type of types) window.addEventListener(type, onEvent, true)
+    let last = ''
+    let frame = 0
+    const watch = () => {
+      const box = document.querySelector('canvas')?.getBoundingClientRect()
+      const now = JSON.stringify({
+        selected: window.__TEST__?.snapshot().selectedPieceIDs,
+        canvas: box && [box.top, box.width, box.height].map(Math.round),
+        piece: window.__TEST__?.screenPosOfPiece(id),
+        camera: window.__TEST__?.cameraPose(),
+        ready: window.__APP_READY__,
+      })
+      if (now !== last) note(now)
+      last = now
+      frame = requestAnimationFrame(watch)
+    }
+    watch()
+    Object.assign(window, {
+      __STOP_CLICK_LOG__: () => {
+        cancelAnimationFrame(frame)
+        for (const type of types) {
+          window.removeEventListener(type, onEvent, true)
+        }
+        return log
+      },
+    })
+  }, uid)
+  await clickPiece(page, uid)
+  const isSelected = () =>
+    page.evaluate(
+      (id) => window.__TEST__?.snapshot().selectedPieceIDs.includes(id),
+      uid,
+    )
+  let selected = false
+  try {
+    await expect.poll(isSelected, { timeout: 10_000 }).toBe(true)
+    // Long enough to see a selection that is taken away again
+    await page.waitForTimeout(500)
+    selected = Boolean(await isSelected())
+  } catch {
+    // reported below, with the log
+  }
+  const log = await page.evaluate(() =>
+    (
+      window as unknown as { __STOP_CLICK_LOG__: () => string[] }
+    ).__STOP_CLICK_LOG__(),
+  )
+  if (!selected) {
+    throw new Error(
+      `Piece ${uid} is not selected after a click:\n${log.slice(0, 60).join('\n')}`,
+    )
+  }
+}
+
 /** Left-click the top surface of a hex. */
 export async function clickHex(
   page: Page,
