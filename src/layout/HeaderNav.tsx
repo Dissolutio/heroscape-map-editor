@@ -2,6 +2,7 @@ import { Button, IconButton } from '@/components/ui/button'
 import { MdFullscreen, MdFullscreenExit, MdSettings } from 'react-icons/md'
 import { getViewMode } from '../controls/viewMode'
 import { useFullscreen } from '../hooks/useFullscreen'
+import { isDesktop } from '../platform'
 import useBoundStore from '../store/store'
 import { MapMenu } from './MapMenu'
 
@@ -35,6 +36,9 @@ export function HeaderNav({
   const toggle2D = useBoundStore((s) => s.toggleIs2DOpen)
   const active = getViewMode(is2DOpen, isPdfOpen)
   const { isFullscreen, toggleFullscreen } = useFullscreen()
+  const canFullscreen =
+    isDesktop ||
+    typeof document.documentElement.requestFullscreen === 'function'
   return (
     <header
       data-slot="app-bar"
@@ -88,14 +92,16 @@ export function HeaderNav({
         >
           <MdSettings />
         </IconButton>
-        <IconButton
-          className="max-[599px]:hidden"
-          aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-          title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-          onClick={toggleFullscreen}
-        >
-          {isFullscreen ? <MdFullscreenExit /> : <MdFullscreen />}
-        </IconButton>
+        {canFullscreen && (
+          <IconButton
+            className="size-11 min-h-11 min-w-11"
+            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            onClick={toggleFullscreen}
+          >
+            {isFullscreen ? <MdFullscreenExit /> : <MdFullscreen />}
+          </IconButton>
+        )}
       </div>
     </header>
   )
