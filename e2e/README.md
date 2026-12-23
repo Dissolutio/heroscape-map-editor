@@ -59,7 +59,8 @@ phone, camera-aligned rotation, and level entry.
 `mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
 the selected-piece toolbox (including selecting everything on top), drag-target
 support reasons, condensed landscape layout, stable map positions as the phone
-dock changes, and touch multi-select pen restoration.
+dock changes, viewing-level visibility while a piece is selected at 360 × 640
+and 800 × 360, and touch multi-select pen restoration.
 `touch-help.spec.ts` checks touch-only setting and glyph help, popup dismissal,
 settings-row alignment, hotkey hint visibility, and disabled trim reasons on
 phone and desktop viewports.

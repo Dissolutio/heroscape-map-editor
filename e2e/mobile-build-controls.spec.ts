@@ -163,6 +163,17 @@ for (const viewport of [
       )
       await tapPiece(page, selectedUID)
       await expect(page.getByTestId('selected-piece-toolbox')).toBeVisible()
+      const viewingLevel = page.getByRole('status', {
+        name: 'Viewing level',
+      })
+      await expect(viewingLevel).toBeVisible()
+      const levelBounds = await viewingLevel.boundingBox()
+      const dockBounds = await buildDock(page).boundingBox()
+      if (!levelBounds || !dockBounds)
+        throw new Error('Viewing level or build dock is not visible')
+      expect(levelBounds.y + levelBounds.height).toBeLessThanOrEqual(
+        dockBounds.y + dockBounds.height,
+      )
       await waitForStillMap(page)
       expect(await screenPosition()).toEqual(initial)
       await page

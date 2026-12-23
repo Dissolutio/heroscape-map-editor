@@ -241,9 +241,9 @@ export function BuildDock({
                 />
               </>
             )}
-            <ViewingLevelInput actions={actions} />
           </>
         )}
+        <ViewingLevelInput actions={actions} />
       </div>
       {pickerOpen && !isShowingToolbox && !is2DOpen && (
         <section

@@ -50,6 +50,7 @@ test('saved selections survive map-file reload and recall with replace or Shift-
 
   page.once('dialog', (dialog) => dialog.accept('Pinned group'))
   await page.getByRole('button', { name: /Save selection/ }).click()
+  await page.getByRole('button', { name: 'Show action log' }).click()
   await expect(
     page.getByRole('button', { name: 'Recall saved selection Pinned group' }),
   ).toBeVisible()
@@ -66,6 +67,7 @@ test('saved selections survive map-file reload and recall with replace or Shift-
 
   await page.locator('#jsonupload').setInputFiles(filePath)
   await waitForAppReady(page)
+  await page.getByRole('button', { name: 'Show action log' }).click()
   await expect(
     page.getByRole('button', { name: 'Recall saved selection Pinned group' }),
   ).toBeVisible()
@@ -81,6 +83,7 @@ test('saved selections survive map-file reload and recall with replace or Shift-
     r: 0,
   })
   await selectAt(reloadedOther)
+  await page.getByRole('button', { name: 'Show action log' }).click()
   const savedLink = page.getByRole('button', {
     name: 'Recall saved selection Pinned group',
   })
@@ -90,6 +93,7 @@ test('saved selections survive map-file reload and recall with replace or Shift-
     .toEqual(reloadedGroup)
 
   await selectAt(reloadedOther)
+  await page.getByRole('button', { name: 'Show action log' }).click()
   await savedLink.click({ modifiers: ['Shift'] })
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)

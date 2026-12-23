@@ -913,4 +913,8 @@ canvas {
     top: 12px;
     bottom: auto;
   }
+  .camera-dial-actions {
+    top: calc(100% + 8px);
+    bottom: auto;
+  }
 }
