@@ -65,7 +65,8 @@ export const getPieceKeyShapeLayout = (
     entry.inventoryID === Pieces.roadWall ||
     entry.inventoryID === Pieces.shipWall ||
     entry.inventoryID === Pieces.shipBow ||
-    entry.inventoryID === Pieces.battlement
+    entry.inventoryID === Pieces.battlement ||
+    entry.inventoryID === Pieces.fortressBanner
       ? []
       : positions.length
         ? positions.flatMap(({ x, y }) => [
@@ -106,7 +107,8 @@ export const getPieceKeyShapeLayout = (
           : getLaurWallRuinSvgPolygonPoints(SVG_HEX_RADIUS).corners
     : entry.inventoryID === Pieces.roadWall
       ? getRoadWallSvgPolygonPoints(SVG_HEX_RADIUS, 0).corners
-      : entry.inventoryID === Pieces.battlement
+      : entry.inventoryID === Pieces.battlement ||
+          entry.inventoryID === Pieces.fortressBanner
         ? getBattlementSvgPolygonPoints(SVG_HEX_RADIUS, 0).corners
         : []
   const addonCenterX = addonBounds.length
@@ -179,7 +181,9 @@ export const getPieceKeyShapeLayout = (
     center: { x: (minX + maxX) / 2, y: (minY + maxY) / 2 },
     minX,
     minY:
-      renderer === 'pdf' && entry.inventoryID === Pieces.battlement
+      renderer === 'pdf' &&
+      (entry.inventoryID === Pieces.battlement ||
+        entry.inventoryID === Pieces.fortressBanner)
         ? minY - PDF_BATTLEMENT_KEY_DOWNWARD_OFFSET
         : minY,
     width: maxX - minX,

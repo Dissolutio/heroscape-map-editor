@@ -36,6 +36,10 @@ import { getTableHex } from './tableHex'
 import { getUnsupportedReasonText } from './supportReasonText'
 import { isAttachedPieceID } from './attachedPieceSupport'
 import {
+  getFortressBannerBattlement,
+  includeFortressBannerPairs,
+} from './fortressBanner'
+import {
   hasCastleBaseWallPair,
   includeCastleBaseWallPairs,
 } from './castleBaseWallPairing'
@@ -123,7 +127,10 @@ export function getDraggableSelectionGroup(
       group.push(above)
     }
   }
-  return includeCastleBaseWallPairs(group, boardPieces)
+  return includeFortressBannerPairs(
+    includeCastleBaseWallPairs(group, boardPieces),
+    boardPieces,
+  )
 }
 
 /** Include automatically coupled seated bases in exact previews and drops. */
@@ -451,6 +458,10 @@ export function evaluateDragTarget(
     const memberPiece =
       member.uid === bp.uid ? piece : piecesSoFar[member.inventoryID]
     if (!memberPiece) continue
+    const pairedBattlement =
+      member.inventoryID === Pieces.fortressBanner
+        ? getFortressBannerBattlement(member, board.boardPieces)
+        : undefined
     const rigidCoords = {
       q: member.pieceCoords.q + delta.q,
       r: member.pieceCoords.r + delta.r,
@@ -467,6 +478,7 @@ export function evaluateDragTarget(
             member.rotation,
             ignoredUIDs,
             policy,
+            pairedBattlement?.uid,
           )
     const memberEvaluation =
       member.uid === bp.uid
@@ -1087,6 +1099,7 @@ export function getDragPreview(
 
 const isEdgeDragPiece = (piece: Piece) =>
   piece.id === Pieces.battlement ||
+  piece.id === Pieces.fortressBanner ||
   piece.id === Pieces.roadWall ||
   piece.id === Pieces.ropeLadder
 
@@ -1098,7 +1111,15 @@ function resolveRigidMemberPlacement(
   rotation: number,
   ignoredUIDs: IgnoredPieceUIDs,
   policy?: PlacementPolicy,
+  pairedBattlementUID?: string,
 ): PlacementResolution {
+  if (
+    piece.id === Pieces.fortressBanner &&
+    pairedBattlementUID &&
+    toIgnoredPieceUIDSet(ignoredUIDs).has(pairedBattlementUID)
+  ) {
+    return { piece, coords, altitude, rotation, rule: 'fortressBanner' }
+  }
   if (!isEdgeDragPiece(piece)) {
     return { piece, coords, altitude, rotation, rule: 'default' }
   }

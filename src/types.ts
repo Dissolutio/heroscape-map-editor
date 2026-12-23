@@ -303,6 +303,7 @@ export const Pieces = {
   // EdgeAddons -- rendered from BoardPieces not BoardHexes
   roadWall: 'rw',
   battlement: 'bt',
+  fortressBanner: 'fb',
   ladder: 'ld', //rendered from BoardHexes
   // LaurWall -- rendered from BoardPieces not BoardHexes
   laurWallSquarePillar: `${PiecePrefixes.laurWall}p`, //rendered from BoardHexes

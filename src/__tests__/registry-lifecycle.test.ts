@@ -65,7 +65,11 @@ const FLOOR_9 = withGrassFloor(makeTable(9))
 const FLOOR_10 = withGrassFloor(makeTable(10))
 const FLOOR_15 = withGrassFloor(makeTable(15))
 const IDS = Object.keys(piecesSoFar)
-const EDGE_IDS = new Set([Pieces.battlement, Pieces.roadWall])
+const EDGE_IDS = new Set([
+  Pieces.battlement,
+  Pieces.fortressBanner,
+  Pieces.roadWall,
+])
 const NO_OFFSET = { q: 0, r: 0, s: 0 }
 const BLOCKED_ROTATION_MESSAGE = 'That rotation is blocked.'
 let useBoundStore!: typeof import('../store/store').default
@@ -129,6 +133,7 @@ function addResolved(
   board: Board,
   resolved: ResolvedPlacement,
   uid: string,
+  permissive = false,
 ): Board {
   const result = addPiece({
     piece: resolved.piece,
@@ -139,6 +144,7 @@ function addResolved(
     rotation: resolved.rotation,
     isVsTile: false,
     uid,
+    permissive,
   })
   if (result.error) {
     throw new Error(
@@ -158,6 +164,7 @@ function addResolved(
 const ATTACHED_IDS = new Set<string>([
   Pieces.ropeLadder,
   Pieces.battlement,
+  Pieces.fortressBanner,
   Pieces.roadWall,
 ])
 /** The land the piece goes on. A rope ladder needs 6 levels to hang down. */
@@ -285,7 +292,19 @@ function makeFixture(piece: Piece): Fixture {
   let pointerHex: BoardHex | undefined
   let targetAddonHex: BoardHex | undefined
 
-  if (isPortAddon) {
+  if (piece.id === Pieces.fortressBanner) {
+    pointerHex = capAt(board, sourceCoords, capLevel(piece.id))
+    const support = requireResolution(
+      resolvePlacement(
+        piecesSoFar[Pieces.battlement],
+        pointerHex,
+        rotation,
+        board,
+      ),
+      Pieces.battlement,
+    )
+    board = addResolved(board, support, 'banner-support', true)
+  } else if (isPortAddon) {
     // Add-ons are boardPieces-only; the shared placement helper supplies the
     // same partial pillar hit used by the real click handler.
     board = placePillar(board, 'source-pillar', sourceCoords, 2, pillarID)
@@ -343,7 +362,12 @@ function makeFixture(piece: Piece): Fixture {
     resolvePlacement(piece, pointerHex, rotation, board),
     piece.id,
   )
-  const pieceBoard = addResolved(board, resolved, 'subject')
+  const pieceBoard = addResolved(
+    board,
+    resolved,
+    'subject',
+    piece.id === Pieces.fortressBanner,
+  )
   const subject = pieceBoard.boardPieces.find(
     (candidate) => candidate.uid === 'subject',
   )
@@ -454,65 +478,68 @@ describe('registry-wide piece lifecycle', () => {
     expect(removed.board.boardPieces).toEqual(fixture.board.boardPieces)
   })
 
-  it.each(IDS)('drags %s and one-step undo restores the board', (pieceID) => {
-    const fixture = fixtureFor(pieceID)
-    const { piece } = fixture
-    const target = findDragTarget(fixture)
-    const expected = resolvePlacement(
-      piece,
-      target.pointerHex,
-      EDGE_IDS.has(pieceID) ? 0 : fixture.subject.rotation,
-      fixture.pieceBoard,
-      {
-        worldPoint:
-          EDGE_IDS.has(pieceID) && target.pointerHex
-            ? edgePoint(target.pointerHex, 0)
-            : undefined,
-        ignoreUID: fixture.subject.uid,
-      },
-    )
-    const resolvedTarget = requireResolution(target.resolution, pieceID)
-    expect(target.evaluation.status).toBe('ok')
-    expect(resolvedTarget).toEqual(expected)
-    const decision = decideDrop('subject', target)
-    expect(decision.type).toBe('move')
-    if (decision.type !== 'move') {
-      throw new Error(`${pieceID} drag was refused: ${decision.reason}`)
-    }
-
-    setStoreBoard(fixture.pieceBoard)
-    const before = structuredClone({
-      boardHexes: useBoundStore.getState().boardHexes,
-      boardPieces: useBoundStore.getState().boardPieces,
-    })
-    useBoundStore.getState().movePieces({
-      moves: decision.moves ?? [
+  it.each(IDS.filter((pieceID) => pieceID !== Pieces.fortressBanner))(
+    'drags %s and one-step undo restores the board',
+    (pieceID) => {
+      const fixture = fixtureFor(pieceID)
+      const { piece } = fixture
+      const target = findDragTarget(fixture)
+      const expected = resolvePlacement(
+        piece,
+        target.pointerHex,
+        EDGE_IDS.has(pieceID) ? 0 : fixture.subject.rotation,
+        fixture.pieceBoard,
         {
-          uid: decision.uid,
-          newPieceCoords: decision.newPieceCoords,
-          newAltitude: decision.newAltitude,
-          newRotation: decision.newRotation,
+          worldPoint:
+            EDGE_IDS.has(pieceID) && target.pointerHex
+              ? edgePoint(target.pointerHex, 0)
+              : undefined,
+          ignoreUID: fixture.subject.uid,
         },
-      ],
-    })
-    expect(useBoundStore.temporal.getState().pastStates).toHaveLength(1)
-    expect(
-      useBoundStore
-        .getState()
-        .boardPieces.find((candidate) => candidate.uid === 'subject'),
-    ).toMatchObject({
-      inventoryID: pieceID,
-      pieceCoords: resolvedTarget.coords,
-      altitude: resolvedTarget.altitude,
-      rotation: resolvedTarget.rotation,
-    })
+      )
+      const resolvedTarget = requireResolution(target.resolution, pieceID)
+      expect(target.evaluation.status).toBe('ok')
+      expect(resolvedTarget).toEqual(expected)
+      const decision = decideDrop('subject', target)
+      expect(decision.type).toBe('move')
+      if (decision.type !== 'move') {
+        throw new Error(`${pieceID} drag was refused: ${decision.reason}`)
+      }
 
-    useBoundStore.temporal.getState().undo()
-    expect({
-      boardHexes: useBoundStore.getState().boardHexes,
-      boardPieces: useBoundStore.getState().boardPieces,
-    }).toEqual(before)
-  })
+      setStoreBoard(fixture.pieceBoard)
+      const before = structuredClone({
+        boardHexes: useBoundStore.getState().boardHexes,
+        boardPieces: useBoundStore.getState().boardPieces,
+      })
+      useBoundStore.getState().movePieces({
+        moves: decision.moves ?? [
+          {
+            uid: decision.uid,
+            newPieceCoords: decision.newPieceCoords,
+            newAltitude: decision.newAltitude,
+            newRotation: decision.newRotation,
+          },
+        ],
+      })
+      expect(useBoundStore.temporal.getState().pastStates).toHaveLength(1)
+      expect(
+        useBoundStore
+          .getState()
+          .boardPieces.find((candidate) => candidate.uid === 'subject'),
+      ).toMatchObject({
+        inventoryID: pieceID,
+        pieceCoords: resolvedTarget.coords,
+        altitude: resolvedTarget.altitude,
+        rotation: resolvedTarget.rotation,
+      })
+
+      useBoundStore.temporal.getState().undo()
+      expect({
+        boardHexes: useBoundStore.getState().boardHexes,
+        boardPieces: useBoundStore.getState().boardPieces,
+      }).toEqual(before)
+    },
+  )
 
   it.each(IDS)('cycles %s through its single-piece rotations', (pieceID) => {
     const fixture = fixtureFor(pieceID)

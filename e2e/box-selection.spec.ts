@@ -230,22 +230,33 @@ async function rayOracle(
       const rows = Math.ceil(
         (rectangle.bottom - rectangle.top) * window.devicePixelRatio,
       )
+      const sample = (column: number, row: number) => {
+        const point = {
+          x:
+            rectangle.left +
+            (column * (rectangle.right - rectangle.left)) / columns,
+          y: rectangle.top + (row * (rectangle.bottom - rectangle.top)) / rows,
+        }
+        for (const uid of window.__TEST__?.raycastPieceUIDsAt(
+          point,
+          includeOccluded,
+        ) ?? []) {
+          if (eligible.has(uid)) hits.add(uid)
+        }
+      }
       for (let y = 0; y < rows; y += 1) {
-        for (let x = 0; x < columns; x += 1) {
-          const point = {
-            x:
-              rectangle.left +
-              ((x + 0.5) * (rectangle.right - rectangle.left)) / columns,
-            y:
-              rectangle.top +
-              ((y + 0.5) * (rectangle.bottom - rectangle.top)) / rows,
-          }
-          for (const uid of window.__TEST__?.raycastPieceUIDsAt(
-            point,
-            includeOccluded,
-          ) ?? []) {
-            if (eligible.has(uid)) hits.add(uid)
-          }
+        for (let x = 0; x < columns; x += 1) sample(x + 0.5, y + 0.5)
+      }
+      // X-ray compares exact shapes, not pixels, so a piece that only touches
+      // the box's edge counts too.
+      if (includeOccluded) {
+        for (let x = 0; x <= columns; x += 0.5) {
+          sample(x, 0)
+          sample(x, rows)
+        }
+        for (let y = 0; y <= rows; y += 0.5) {
+          sample(0, y)
+          sample(columns, y)
         }
       }
       return [...hits].sort()
@@ -274,7 +285,6 @@ async function rayHitPoint(page: Page, uid: string) {
   }, uid)
 }
 
-// Flat tiles is missing here: the ray oracle finds no flat pieces yet.
 const REAL_MAP_CASES = [
   {
     name: 'Shattered Table, Low, Free camera, DPR 1',
@@ -311,6 +321,24 @@ const REAL_MAP_CASES = [
     cameraMode: 'Free camera' as const,
     birdsEyeLook: undefined,
     deviceScaleFactor: 1,
+  },
+  {
+    name: 'Shattered Table, Medium, Bird’s eye Flat tiles, DPR 2',
+    mapFile: undefined,
+    inventoryIDs: ['g1', 'g2', 's1', 's2'],
+    tier: 'medium' as const,
+    cameraMode: "Bird's eye" as const,
+    birdsEyeLook: 'Flat tiles' as const,
+    deviceScaleFactor: 2,
+  },
+  {
+    name: 'Uncharted Isle, High, Bird’s eye Flat tiles, DPR 2',
+    mapFile: 'Web_2_Uncharted_Isle.json',
+    inventoryIDs: ['g1', 'g2', 's1', 's2'],
+    tier: 'high' as const,
+    cameraMode: "Bird's eye" as const,
+    birdsEyeLook: 'Flat tiles' as const,
+    deviceScaleFactor: 2,
   },
 ] as const
 

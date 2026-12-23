@@ -48,6 +48,7 @@ import { LaurAddonPreview } from './LaurAddonPreview'
 import { PlacementFootprint } from './PlacementFootprint'
 import { PlacementPreviewReason } from './PlacementPreviewReason'
 import { BattlementPreview } from './models/Battlement'
+import { FortressBannerPreview } from './models/FortressBanner'
 import BigTree415 from './models/BigTree415'
 import Cannon from './models/Cannon'
 import ForestTree from './models/ForestTree'
@@ -398,6 +399,11 @@ export default function PiecePreview() {
                 ? resolution
                 : undefined
             }
+            fortressBannerPlacement={
+              !('blocked' in resolution) && piece.id === Pieces.fortressBanner
+                ? resolution
+                : undefined
+            }
           />
         </PieceRotationPresentation>
       )}
@@ -412,6 +418,7 @@ function PiecePreviewModel({
   roadWallPlacement,
   canShowGenericGhost,
   exactBattlementPlacement,
+  fortressBannerPlacement,
 }: {
   hoveredHexOverride?: BoardHex
   rotationOverride?: number
@@ -419,6 +426,7 @@ function PiecePreviewModel({
   roadWallPlacement?: Pick<ResolvedPlacement, 'coords' | 'altitude'>
   canShowGenericGhost: boolean
   exactBattlementPlacement?: Pick<ResolvedPlacement, 'coords' | 'altitude'>
+  fortressBannerPlacement?: Pick<ResolvedPlacement, 'coords' | 'altitude'>
 }) {
   const hoveredHex = useBoundStore((s) => s.hoveredHex)
   const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
@@ -503,6 +511,7 @@ function PiecePreviewModel({
 
   const isRoadWall = pieceID === Pieces.roadWall
   const isBattlement = pieceID === Pieces.battlement
+  const isFortressBanner = pieceID === Pieces.fortressBanner
   const mirrorRotation = (penModeRotation + 3) % 6
   const { x, y, z, yWithBase, yBase, yBaseCap, yGlyph, yGlyphFluidUnder } =
     getBoardHex3DCoords(hoveredHexForPreview)
@@ -1309,6 +1318,27 @@ function PiecePreviewModel({
         >
           <Suspense fallback={<ModelLoader />}>
             <BattlementPreview />
+          </Suspense>
+        </group>
+      )
+    }
+    if (isFortressBanner && fortressBannerPlacement) {
+      const options = getLadderBattlementOptions(resolvedRotation)
+      const position = getBoardHex3DCoords({
+        ...fortressBannerPlacement.coords,
+        altitude: fortressBannerPlacement.altitude + 1,
+      })
+      return (
+        <group
+          position={[
+            position.x + options.xAdd,
+            position.y - HEXGRID_HEX_HEIGHT + HEXGRID_HEXCAP_HEIGHT / 2,
+            position.z + options.zAdd,
+          ]}
+          rotation={[0, (resolvedRotation * -Math.PI) / 3, 0]}
+        >
+          <Suspense fallback={<ModelLoader />}>
+            <FortressBannerPreview />
           </Suspense>
         </group>
       )

@@ -8,6 +8,7 @@ import {
   hasCastleBaseWallPair,
   includeCastleBaseWallPairs,
 } from '../data/castleBaseWallPairing'
+import { includeFortressBannerPairs } from '../data/fortressBanner'
 import {
   getIsBelowTable,
   HANGS_INTO_TABLE_MESSAGE,
@@ -338,8 +339,8 @@ export function SelectedPieceControls({
   const selectedBoardPieces = boardPieces.filter((bp) =>
     selectedPieceIDs.includes(bp.uid),
   )
-  const selectedTransformPieces = includeCastleBaseWallPairs(
-    selectedBoardPieces,
+  const selectedTransformPieces = includeFortressBannerPairs(
+    includeCastleBaseWallPairs(selectedBoardPieces, boardPieces),
     boardPieces,
   )
   const hasCastlePair = hasCastleBaseWallPair(

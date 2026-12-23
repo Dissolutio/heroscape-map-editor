@@ -391,6 +391,7 @@ describe('the declarations', () => {
       [
         'bt:blocked-hexes',
         'cn:hex-center',
+        'fb:blocked-hexes',
         'fw:edges-and-nodes',
         'lb10:blocked-hexes',
         'ld:blocked-hexes',

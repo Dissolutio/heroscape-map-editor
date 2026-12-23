@@ -23,6 +23,7 @@ const shapeFixtures: Record<keyof typeof shapeFunctions, ShapeFixture> = {
   genWoodPlankPath2: withBorderWidth(),
   genWoodPlankPath3: withBorderWidth(),
   getBattlementSvgPolygonPoints: withBorderWidth(),
+  getFortressBannerStripePolygons: { args: [100], scaleArgs: [0] },
   getBattlementSvgStrokePolygons: {
     args: [100, 8],
     scaleArgs: [0, 1],

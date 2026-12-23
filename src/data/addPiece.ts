@@ -46,6 +46,7 @@ import {
 } from './hexGrid/pieceCells'
 import { GLYPH_SURFACE_MESSAGE, isOverlaySurface } from './overlayCellConflicts'
 import { findIdenticalPiece, IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
+import { getFortressBannerBattlement } from './fortressBanner'
 
 import { type ReportConflict, hexConflictContact } from './conflictContact'
 
@@ -162,7 +163,9 @@ export function addPiece({
   // Ship Walls. The query still reports their support accurately for derived
   // diagnostics; changing this policy is a separate step.
   const isLegacyStrictSupportException =
-    isPortAddonPieceID(piece.id) || piece.id === Pieces.shipWall
+    isPortAddonPieceID(piece.id) ||
+    piece.id === Pieces.shipWall ||
+    piece.id === Pieces.fortressBanner
   const isSupportAcceptedByStrictPlacement =
     pieceSupport.supported || isLegacyStrictSupportException
   // For VS tiles, store the Hexoscape-native origin in the BoardPiece so that
@@ -190,8 +193,7 @@ export function addPiece({
     ladderBattlementPieceRotation,
   )
   const storedRotation =
-    piece.terrain === HexTerrain.ladder ||
-    piece.terrain === HexTerrain.battlement
+    piece.terrain === HexTerrain.ladder || piece.id === Pieces.battlement
       ? ladderBattlementPieceRotation
       : rotation
   const underHexIds = piecePlaneCoords.map((cubeCoord) =>
@@ -285,7 +287,7 @@ export function addPiece({
     isVerticalClearanceForPiece &&
     isSupportAcceptedByStrictPlacement
   const isLadderPieceID = piece.terrain === HexTerrain.ladder
-  const isBattlementPieceID = piece.terrain === HexTerrain.battlement
+  const isBattlementPieceID = piece.id === Pieces.battlement
   const isRoadWallPieceID = piece.terrain === HexTerrain.roadWall
   const isRoadWallPieceSupported_true = true // TODO: validate pieces
   const isPlacingBattlement =
@@ -389,6 +391,27 @@ export function addPiece({
       addBoardPiece(ladderBattlementPieceRotation)
     } catch (error) {
       addPieceError = { message: 'Unable to place battlement', error }
+    }
+  }
+  // FORTRESS BANNER: a separate piece which clips onto its exact battlement.
+  else if (piece.id === Pieces.fortressBanner) {
+    const hasBattlement = Boolean(
+      getFortressBannerBattlement(
+        {
+          inventoryID: piece.id,
+          pieceCoords: originOfTile,
+          altitude: placementAltitude,
+          rotation,
+        },
+        newBoardPieces,
+      ),
+    )
+    if (hasBattlement || permissive) {
+      addBoardPiece(rotation)
+    } else {
+      addPieceError = {
+        message: 'Fortress Banner can only be placed on a battlement.',
+      }
     }
   }
 

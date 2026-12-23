@@ -23,6 +23,7 @@ import {
   hasCastleBaseWallPair,
   includeCastleBaseWallPairs,
 } from '../data/castleBaseWallPairing'
+import { includeFortressBannerPairs } from '../data/fortressBanner'
 import { moveSelectedBirdsEyeLevel } from './birdsEyeLevelCommands'
 import { getSelectedPieceProblem } from '../data/selectedPieceProblem'
 import { getMostImportantPlacementPreviewProblem } from '../data/placementPreview'
@@ -47,8 +48,8 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
         : [],
     [boardPieces, boardHexes, selectedPieceIDs],
   )
-  const transformPieces = includeCastleBaseWallPairs(
-    selectedPieces,
+  const transformPieces = includeFortressBannerPairs(
+    includeCastleBaseWallPairs(selectedPieces, boardPieces),
     boardPieces,
   )
   const hasCastlePair = hasCastleBaseWallPair(transformPieces, boardPieces)

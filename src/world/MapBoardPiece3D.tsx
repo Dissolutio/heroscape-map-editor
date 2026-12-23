@@ -41,6 +41,7 @@ import {
 import { reportObjectiveMarkerDragTarget } from './drag/objectiveMarkerDragController'
 import { hexTerrainColor } from './maphex/hexColors'
 import { Battlement } from './models/Battlement'
+import { FortressBanner } from './models/FortressBanner'
 import BigTree415 from './models/BigTree415'
 import Cannon from './models/Cannon'
 import ForestTree from './models/ForestTree'
@@ -431,6 +432,25 @@ const MapBoardPiece3DModel = ({
       >
         <Suspense fallback={<ModelLoader />}>
           <Battlement pid={uid} />
+        </Suspense>
+      </group>
+    )
+  }
+
+  // FORTRESS BANNER: mounted to a battlement on the same edge.
+  if (inventoryID === Pieces.fortressBanner) {
+    return (
+      <group
+        position={[
+          x + getLadderBattlementOptions(rotation).xAdd,
+          y - HEXGRID_HEX_HEIGHT + HEXGRID_HEXCAP_HEIGHT / 2,
+          z + getLadderBattlementOptions(rotation).zAdd,
+        ]}
+        rotation={[0, (rotation * -Math.PI) / 3, 0]}
+        userData={{ fortressUID: uid }}
+      >
+        <Suspense fallback={<ModelLoader />}>
+          <FortressBanner pid={uid} />
         </Suspense>
       </group>
     )

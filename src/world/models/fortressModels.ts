@@ -11,6 +11,7 @@ export type FortressModelPart =
   | 'fortressArch'
   | 'fortressLadder'
   | 'fortressBattlement'
+  | 'fortressBanner'
 
 export const FORTRESS_MODEL_URLS: Record<FortressModelPart, string> = {
   castleBase: '/vs-castle-base.glb',
@@ -19,6 +20,7 @@ export const FORTRESS_MODEL_URLS: Record<FortressModelPart, string> = {
   fortressArch: '/vs-fortress-arch.glb',
   fortressLadder: '/vs-fortress-ladder.glb',
   fortressBattlement: '/vs-fortress-battlement.glb',
+  fortressBanner: '/vs-fortress-banner.glb',
 }
 
 /** The model parts each fortress piece draws (the arch with a door adds it). */
@@ -33,6 +35,7 @@ export const FORTRESS_PIECE_PARTS: Record<string, FortressModelPart[]> = {
   [Pieces.castleArchNoDoor]: ['fortressArch'],
   [Pieces.ladder]: ['fortressLadder'],
   [Pieces.battlement]: ['fortressBattlement'],
+  [Pieces.fortressBanner]: ['fortressBanner'],
 }
 
 /** The GLB files a placed piece loads, or [] if none. */
@@ -41,8 +44,8 @@ export function getFortressModelUrlsForPiece(inventoryID: string) {
   return [...new Set(parts.map((part) => getFortressModelUrl(part)))]
 }
 
-/** Not a piece yet: converted Virtualscape banner GLB. */
-export const VS_FORTRESS_BANNER_URL = '/vs-fortress-banner.glb'
+/** Converted VirtualScape banner GLB. */
+export const VS_FORTRESS_BANNER_URL = FORTRESS_MODEL_URLS.fortressBanner
 
 export function getFortressModelUrl(part: FortressModelPart) {
   return FORTRESS_MODEL_URLS[part]
@@ -78,6 +81,12 @@ export const CLASSIC_HEIGHTS = {
   fortressArch: { bottom: 0, top: 3.6 },
   fortressLadder: { bottom: 0, top: 0.7 },
   fortressBattlement: { bottom: 0.1, top: 1.75 },
+  // 10 levels tall: its clip slides 3 levels down over the top of the
+  // 5-level battlement, and 7 levels stand above it.
+  fortressBanner: {
+    bottom: 2 * HEXGRID_HEX_HEIGHT,
+    top: 12 * HEXGRID_HEX_HEIGHT,
+  },
 } as const
 
 export type VsFitTarget = {

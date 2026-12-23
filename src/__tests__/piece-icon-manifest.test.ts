@@ -1,0 +1,63 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { pickerFamilyNames } from '../data/buildPickerFamilies'
+import manifest from '../data/pieceIconManifest.json'
+import {
+  pictureFamilies,
+  pictureFamilyPiece,
+  pieceIconUrl,
+} from '../data/pieceIcons'
+import { Pieces } from '../types'
+
+const directory = resolve(process.cwd(), 'public/piece-icons')
+const files = readdirSync(directory)
+const pieces = pictureFamilies.flatMap(({ ids }) => ids)
+
+// A failure here usually means: run `npm run icons:build`.
+describe('piece pictures', () => {
+  it('covers every family except land and map marks', () => {
+    expect(pictureFamilies.map(({ family }) => family)).toEqual(
+      pickerFamilyNames.filter(
+        (family) => family !== 'Land' && family !== 'Map marks',
+      ),
+    )
+  })
+
+  it('has a picture for every piece in those families', () => {
+    expect(Object.keys(manifest)).toEqual(pieces)
+  })
+
+  it('has every file in the manifest, and no file left over', () => {
+    expect([...files].sort()).toEqual(Object.values(manifest).sort())
+  })
+
+  it('has names that differ on disks that ignore upper and lower case', () => {
+    expect(new Set(files.map((file) => file.toLowerCase())).size).toBe(
+      files.length,
+    )
+  })
+
+  it('keeps the files small', () => {
+    const sizes = files.map((file) => {
+      const content = readFileSync(resolve(directory, file))
+      expect(content.toString('latin1', 8, 12), file).toBe('WEBP')
+      return content.length
+    })
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(8 * 1024)
+    expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThan(
+      1.5 * 1024 * 1024,
+    )
+  })
+
+  it('gives a picture to pieces and family buttons that have one', () => {
+    expect(pieceIconUrl(Pieces.tree10)).toBe('/piece-icons/tr10.webp')
+    for (const { family, ids } of pictureFamilies) {
+      expect(ids).toContain(pictureFamilyPiece[family])
+      expect(pieceIconUrl('', family)).toBeDefined()
+    }
+    expect(pieceIconUrl(Pieces.grass1, 'Land')).toBeUndefined()
+    expect(pieceIconUrl('', 'Land')).toBeUndefined()
+    expect(pieceIconUrl('', 'Map marks')).toBeUndefined()
+  })
+})

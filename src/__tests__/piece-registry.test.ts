@@ -25,6 +25,7 @@ import tileTemplates from '../data/tileTemplates'
 import { pieceGroups } from '../data/pieceGroups'
 import { blankPieceInventory } from '../inventory/blankInventory'
 import { Pieces } from '../types'
+import { getSetConstrainedInventory } from '../utils/terrain-constraints'
 
 const allPieces = Object.values(piecesSoFar)
 
@@ -83,6 +84,16 @@ describe('piece registry', () => {
       }
     }
     expect(problems).toEqual([])
+  })
+
+  it('includes one Fortress Banner only in Fortress of the Archkyrie', () => {
+    expect(blankPieceInventory[Pieces.fortressBanner]).toBe(0)
+    expect(getSetConstrainedInventory(['N'])[Pieces.fortressBanner]).toBe(1)
+
+    for (const [setID, set] of Object.entries(terrainSetsByShortID)) {
+      if (setID === 'N') continue
+      expect(set.inventory?.[Pieces.fortressBanner] ?? 0).toBe(0)
+    }
   })
 
   it('every land piece has as many template hexes as its declared size', () => {

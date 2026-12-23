@@ -58,10 +58,14 @@ unsupported-file warnings, and verifies that the feedback dialog handles its
 own drops.
 `snackbars.spec.ts` checks persistent load summaries, replacement on repeated
 loads, and separation from mobile build controls in portrait and landscape.
-`build-dock.spec.ts` checks piece selection and placement from all eight families
+`build-dock.spec.ts` checks piece selection and placement from all eight families,
+including attaching Fortress Banner to an existing battlement,
 on desktop and a 360 × 640 touch viewport, repeated compact rotation taps on a
 phone, camera-aligned rotation, level entry, remembered size selection while
 Select is active, and the first-visit Grass pen after the default map loads.
+`piece-pictures.spec.ts` checks that the Build dock shows pictures of the
+models, that Land and Map marks keep their flat shapes, and that a piece whose
+file is missing keeps its symbol in the same space.
 `mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
 the selected-piece toolbox (including selecting everything on top), drag-target
 support reasons, condensed landscape layout, stable map positions as the phone
@@ -444,6 +448,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Single-piece rotation around a clicked footprint hex                                                                                                                                                                                 | `e2e/single-rotate-pivot.spec.ts`                                                   |
 | Deleting unrelated water beside a permissively overlapped Ship Wall and reloading its share link                                                                                                                                     | `e2e/conflicted-delete.spec.ts`                                                     |
 | Deleting support and undoing, plus load warning, selected readout, and right-click selection for unsupported land                                                                                                                    | `e2e/unsupported-land.spec.ts`                                                      |
+| Bold unsupported/conflict bands on every exposed edge at desktop and phone sizes, across Models/Flat tiles and graphics tiers; selected pieces retain blue beside yellow, and five terrain colors are pixel-checked in both themes   | `e2e/unsupported-outline.spec.ts`                                                   |
 | Attached-piece preview support reasons, clearing amber beside land, refusal text, and desktop label bounds/hit testing                                                                                                               | `e2e/placement-preview.spec.ts`                                                     |
 | Copying an oversized map as a reduced share link without changing the editor map                                                                                                                                                     | `e2e/share-url-fallback.spec.ts`                                                    |
 | Ship Wall symbols remain in the 2D view after a water tile takes their origin hex                                                                                                                                                    | `e2e/origin-symbol-overlap.spec.ts`                                                 |

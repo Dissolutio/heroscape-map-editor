@@ -189,6 +189,7 @@ export const buildPickerGroups: Group[] = [
       Pieces.castleWallStraight,
       Pieces.castleWallCorner,
       Pieces.battlement,
+      Pieces.fortressBanner,
       Pieces.ladder,
       Pieces.roadWall,
     ],

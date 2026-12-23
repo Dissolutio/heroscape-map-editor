@@ -91,7 +91,7 @@ function edgePiecePlacement(
   support: CubeCoordinate,
   edgeIndex: number,
 ) {
-  if (pieceID === Pieces.battlement) {
+  if (pieceID === Pieces.battlement || pieceID === Pieces.fortressBanner) {
     return {
       pieceID,
       pieceCoords: hexUtilsAdd(support, HEX_DIRECTIONS[edgeIndex]),
@@ -113,7 +113,7 @@ function edgePieceAtRotation(
   support: CubeCoordinate,
   rotation: number,
 ) {
-  if (pieceID === Pieces.battlement) {
+  if (pieceID === Pieces.battlement || pieceID === Pieces.fortressBanner) {
     return {
       pieceID,
       pieceCoords: hexUtilsAdd(support, HEX_DIRECTIONS[(rotation + 3) % 6]),
@@ -135,7 +135,7 @@ describe('piece topology declarations and adapters', () => {
     expect([...Object.keys(pieceTopologyDeclarations)].sort()).toEqual(
       [...topologyPieceIDs].sort(),
     )
-    expect(topologyPieces).toHaveLength(17)
+    expect(topologyPieces).toHaveLength(18)
 
     for (const piece of topologyPieces) {
       const declaration =
