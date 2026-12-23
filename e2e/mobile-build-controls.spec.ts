@@ -11,6 +11,7 @@ import {
   startDrag,
   test,
   waitForAppReady,
+  waitForStillMap,
 } from './fixtures'
 import { openSettingsTab } from './settings'
 
@@ -173,6 +174,7 @@ test('mobile places first, then adjusts, repeats, deletes, and finishes', async 
     dock.getByRole('button', { name: 'Build picker' }),
   ).toHaveAttribute('aria-expanded', 'false')
   const beforePieces = await page.evaluate(() => window.__TEST__?.listPieces())
+  await waitForStillMap(page)
   await clickHex(page, { q: 3, r: 2, altitude: 0 })
   await expect
     .poll(() =>
@@ -228,6 +230,7 @@ test('mobile places first, then adjusts, repeats, deletes, and finishes', async 
     .toBe(1)
 
   await toolbox.getByRole('button', { name: 'Place another' }).click()
+  await waitForStillMap(page)
   await clickHex(page, { q: 4, r: 3, altitude: 0 })
   await expect
     .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
@@ -324,6 +327,7 @@ test('short landscape layout keeps the dock and selected piece visible', async (
   expect(cameraBounds.width).toBeLessThanOrEqual(40)
 
   await pickPieceByName(page, 'Sand')
+  await waitForStillMap(page)
   await clickHex(page, { q: 3, r: 2, altitude: 0 })
   await expect
     .poll(() =>
@@ -333,13 +337,21 @@ test('short landscape layout keeps the dock and selected piece visible', async (
   await expect(page.getByTestId('selected-piece-readout')).toHaveCount(0)
   const toolbox = page.getByTestId('selected-piece-toolbox')
   await expect(toolbox).toBeVisible()
-  const toolboxBounds = await toolbox.boundingBox()
-  const dockBounds = await dock.boundingBox()
-  if (!toolboxBounds || !dockBounds)
-    throw new Error('Selected piece toolbox is not visible')
-  expect(toolboxBounds.y + toolboxBounds.height).toBeLessThanOrEqual(
-    dockBounds.y + dockBounds.height,
-  )
+  // The toolbox slides in, so give it time to settle inside the dock.
+  await expect
+    .poll(async () => {
+      const [toolboxBounds, dockBounds] = await Promise.all([
+        page.getByTestId('selected-piece-toolbox').boundingBox(),
+        dock.boundingBox(),
+      ])
+      if (!toolboxBounds || !dockBounds) return Number.POSITIVE_INFINITY
+      return (
+        toolboxBounds.y +
+        toolboxBounds.height -
+        (dockBounds.y + dockBounds.height)
+      )
+    })
+    .toBeLessThanOrEqual(0)
 })
 
 test('sheet gestures belong to their starting surface', async ({ page }) => {

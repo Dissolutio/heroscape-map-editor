@@ -8,6 +8,7 @@ import {
   mapUrl,
   test,
   waitForAppReady,
+  waitForStillMap,
 } from './fixtures'
 
 const samples = [
@@ -58,8 +59,7 @@ for (const phone of [false, true]) {
         } else {
           await expect(picker).toBeVisible()
         }
-        // The size row can come or go with the piece, which resizes the map.
-        await waitForAppReady(page)
+        await waitForStillMap(page)
         const target = { q: 2, r: 2, altitude: 0 }
         if (phone) {
           const point = await page.evaluate(
