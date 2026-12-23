@@ -45,8 +45,9 @@ including cancellation and stale-hover protection.
 multi-hex drags at every side and corner of rectangle and hexagon maps;
 `haptics.test.ts` covers disabled and unsupported vibration.
 `box-selection.test.ts` covers rectangle hit testing for multi-hex and
-center-only pieces, hidden-level filtering, empty boxes, inclusive edges, and
-all four drag directions, plus additive expansion of selected seated groups.
+center-only pieces, hidden-level filtering, invisible render geometry, empty
+boxes, inclusive edges, and all four drag directions, plus additive expansion
+of selected seated groups.
 `world/boxSelectionRendering.test.ts` checks that presentation-only objects are
 hidden during ID rendering and restored even if rendering fails.
 

@@ -29,7 +29,10 @@ import {
   reportDragTargetHex,
 } from '../drag/dragController'
 import { hexTerrainColor } from '../maphex/hexColors'
-import type { InstanceRefType } from '../maphex/instance-hex'
+import {
+  type InstanceRefType,
+  getDreiInstanceUIDs,
+} from '../maphex/instance-hex'
 import {
   getLandHexFluidMaterialClass,
   getLandHexFluidMaterialSettings,
@@ -190,8 +193,9 @@ function SubterrainSizeGroup({
     : { opacity: 1, transparent: false }
   React.useLayoutEffect(() => {
     if (ref.current) {
-      ref.current.userData.boxSelectionInstanceUIDs = items.map(
-        (item) => item.uid,
+      ref.current.userData.boxSelectionInstanceUIDs = getDreiInstanceUIDs(
+        ref.current,
+        items.length,
       )
     }
   }, [items])
@@ -305,6 +309,7 @@ function SubterrainInstance({
   return (
     <Instance
       ref={ref}
+      userData={{ boxSelectionPieceUID: item.uid }}
       color={baseColor}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerOut}
