@@ -7,6 +7,7 @@ import {
   FIXTURE_URL,
   mapUrl,
   test,
+  setPen,
   waitForAppReady,
   waitForStillMap,
 } from './fixtures'
@@ -31,6 +32,61 @@ const supportedMap = mapUrl(
       return `0~${(index % 6) - Math.floor(r / 2)}~${r}~0~${Pieces.grass1}`
     }),
 )
+
+test('a first visit keeps Grass 1 active after loading the default map', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: 'http://localhost:5173',
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await context.newPage()
+  try {
+    await page.goto('/hs?e2e=1')
+    await waitForAppReady(page)
+    const dock = buildDock(page)
+    await expect(
+      dock.getByRole('button', { name: 'Build picker' }),
+    ).toContainText('Grass')
+    await expect(
+      dock.getByRole('button', { name: 'Active Piece 1-hex Grass' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      await page.evaluate(() => window.__TEST__?.snapshot().pieceCount),
+    ).toBeGreaterThan(0)
+  } finally {
+    await context.close()
+  }
+})
+
+test('Leaving paint remembers the size and double-clicking another size paints it', async ({
+  page,
+}) => {
+  await page.goto(FIXTURE_URL)
+  await waitForAppReady(page)
+  const dock = buildDock(page)
+  await setPen(page, 'g', 3)
+  await setPen(page, 'select', 0)
+  await expect(dock.locator('[data-stock=g3]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await dock.locator('[data-stock=g1]').dblclick()
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().penPieceID))
+    .toBe('g1')
+
+  await setPen(page, 'select', 0)
+  await setPen(page, 'gn', 1)
+  await setPen(page, 'select', 0)
+  await expect(dock.locator('[data-stock=gn2]')).toBeVisible()
+  await dock.locator('[data-stock=gn2]').dblclick()
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().penPieceID))
+    .toBe('gn2')
+})
 
 for (const phone of [false, true]) {
   test.describe(phone ? '360px touch dock' : 'desktop dock', () => {

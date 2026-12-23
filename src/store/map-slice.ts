@@ -119,7 +119,15 @@ function getPreferredConstrainedPenMode(setsUsed?: string[]) {
   const preferred = preferredConstrainedPenModes.find((prefix) =>
     availablePrefixes.has(prefix),
   )
-  return preferred ?? [...availablePrefixes][0]
+  return (
+    preferred ??
+    [...availablePrefixes].find(
+      (prefix) =>
+        prefix !== PiecePrefixes.generic &&
+        prefix !== PiecePrefixes.genericFluid,
+    ) ??
+    [...availablePrefixes].find((prefix) => prefix === PiecePrefixes.generic)
+  )
 }
 
 function getPreferredConstrainedPenModeFromInventory(
@@ -134,7 +142,15 @@ function getPreferredConstrainedPenModeFromInventory(
   const preferred = preferredConstrainedPenModes.find((prefix) =>
     availablePrefixes.has(prefix),
   )
-  return preferred ?? [...availablePrefixes][0]
+  return (
+    preferred ??
+    [...availablePrefixes].find(
+      (prefix) =>
+        prefix !== PiecePrefixes.generic &&
+        prefix !== PiecePrefixes.genericFluid,
+    ) ??
+    [...availablePrefixes].find((prefix) => prefix === PiecePrefixes.generic)
+  )
 }
 
 function getDefaultSizeForLandPrefix(prefix: string) {
@@ -1356,6 +1372,9 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           customConstraintInventory: draft.customConstraintInventory,
           userPieceInventory: draft.userPieceInventory,
         })
+        if (draft.terrainConstraintSource === 'setsUsed' && val.length === 0) {
+          return
+        }
         const constrainedPenMode =
           draft.terrainConstraintSource === 'setsUsed'
             ? getPreferredConstrainedPenMode(val)
@@ -1378,6 +1397,12 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
   syncTerrainConstraintPenMode: () =>
     set((state) => {
       return produce(state, (draft) => {
+        if (
+          draft.terrainConstraintSource === 'setsUsed' &&
+          !draft.hexMap.setsUsed?.length
+        ) {
+          return
+        }
         const constrainedInventory = getEffectiveTerrainConstraintInventory({
           setsUsed: draft.hexMap.setsUsed,
           terrainConstraintSource: draft.terrainConstraintSource,
@@ -1483,6 +1508,8 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           userPieceInventory: draft.userPieceInventory,
         })
         if (
+          (draft.terrainConstraintSource !== 'setsUsed' ||
+            (mapState.hexMap?.setsUsed?.length ?? 0) > 0) &&
           !getAvailableLandPrefixesForInventory(constrainedInventory).has(
             draft.lastPenMode,
           )
