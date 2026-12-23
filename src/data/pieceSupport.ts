@@ -88,6 +88,12 @@ export type SupportReason =
       inventoryID: string
       hexes: SupportLevelHex[]
     }
+  | {
+      /** The banner's matching battlement is absent. */
+      code: 'missingFortressBannerBattlement'
+      inventoryID: string
+      hexes: SupportLevelHex[]
+    }
 
 export type SupportRequirement =
   | 'tableOrOneSolidOrDeckOrValidFluidContact'

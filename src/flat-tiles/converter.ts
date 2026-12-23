@@ -18,6 +18,7 @@ import {
   get3HexSvgPolygonPointsAt00,
   get3HexStraightSvgPolygonPointsAt00,
   getBattlementSvgStrokePolygons,
+  getFortressBannerStripePolygons,
   getCastleArchSvgFilledSilhouettePoints,
   getCastleCornerShapeSvgPolygonPoints,
   getCastleEndShapeSvgPolygonPoints,
@@ -1075,6 +1076,23 @@ const artworkDecorationsForPiece = (
     return [
       ...polygonsToDecorations([outerBorder], svgColors.battlementBorder),
       ...polygonsToDecorations([innerFill], fillColor),
+    ]
+  }
+  if (inventoryID === Pieces.fortressBanner) {
+    const [outerBorder, innerFill] = getBattlementSvgStrokePolygons(
+      HEXGRID_HEX_RADIUS,
+      width / 2,
+    )
+    const bands = getFortressBannerStripePolygons(HEXGRID_HEX_RADIUS)
+    return [
+      ...polygonsToDecorations([outerBorder], svgColors.battlementBorder),
+      ...polygonsToDecorations([innerFill], fillColor),
+      ...bands.flatMap((band, index) =>
+        polygonsToDecorations(
+          [band],
+          index % 2 === 0 ? svgColors.battlementBorder : fillColor,
+        ),
+      ),
     ]
   }
   if (inventoryID === Pieces.ladder) {

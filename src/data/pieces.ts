@@ -1962,6 +1962,16 @@ export const piecesSoFar: Dictionary<Piece> = {
     template: Pieces.battlement,
     height: 5, // see example 8, pg 3 of Fortress rulebook https://github.com/Dissolutio/heroscape-map-editor/issues/1
   },
+  [Pieces.fortressBanner]: {
+    id: Pieces.fortressBanner,
+    title: 'Fortress Banner',
+    terrain: HexTerrain.battlement,
+    isHexTerrainPiece: false,
+    isObstaclePiece: true,
+    size: 1,
+    template: Pieces.fortressBanner,
+    height: 7,
+  },
   [Pieces.roadWall]: {
     id: Pieces.roadWall,
     title: 'Stone Wall',

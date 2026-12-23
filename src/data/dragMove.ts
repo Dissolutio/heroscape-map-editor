@@ -35,6 +35,7 @@ import { getPieceSupport } from './pieceSupport'
 import { getTableHex } from './tableHex'
 import { getUnsupportedReasonText } from './supportReasonText'
 import { isAttachedPieceID } from './attachedPieceSupport'
+import { includeFortressBannerPairs } from './fortressBanner'
 import {
   hasCastleBaseWallPair,
   includeCastleBaseWallPairs,
@@ -123,7 +124,10 @@ export function getDraggableSelectionGroup(
       group.push(above)
     }
   }
-  return includeCastleBaseWallPairs(group, boardPieces)
+  return includeFortressBannerPairs(
+    includeCastleBaseWallPairs(group, boardPieces),
+    boardPieces,
+  )
 }
 
 /** Include automatically coupled seated bases in exact previews and drops. */
@@ -1087,6 +1091,7 @@ export function getDragPreview(
 
 const isEdgeDragPiece = (piece: Piece) =>
   piece.id === Pieces.battlement ||
+  piece.id === Pieces.fortressBanner ||
   piece.id === Pieces.roadWall ||
   piece.id === Pieces.ropeLadder
 

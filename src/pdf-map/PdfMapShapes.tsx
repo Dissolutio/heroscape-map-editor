@@ -26,6 +26,7 @@ import {
   get9HexWallWalkPdfPolygonPointsAt00,
   get24HexPdfPolygonPointsAt00,
   getBattlementSvgPolygonPoints,
+  getFortressBannerStripePolygons,
   getCastleArchShapeSvgPolygonPoints,
   getCastleCornerShapeSvgPolygonPoints,
   getCastleEndShapeSvgPolygonPoints,
@@ -1085,6 +1086,39 @@ export const PdfBattlement = ({
       stroke={borderColor}
       strokeWidth={PDF_BORDER_WIDTH / 2}
     />
+  )
+}
+export const PdfFortressBanner = ({
+  piece,
+  isSubLevel,
+}: {
+  piece: DecodedPieceID
+  isSubLevel?: boolean
+}) => {
+  const fillColor = getPdfHexFillForView(piece, isSubLevel)
+  const borderColor = isSubLevel
+    ? svgSubLevelColors.battlementBorder
+    : svgColors.battlementBorder
+  const { points } = getBattlementSvgPolygonPoints(SVG_HEX_RADIUS, 0)
+  const bands = getFortressBannerStripePolygons(SVG_HEX_RADIUS)
+  return (
+    <>
+      <Polygon
+        points={points}
+        fill={fillColor}
+        stroke={borderColor}
+        strokeWidth={PDF_BORDER_WIDTH / 2}
+      />
+      {bands.map((band, index) => (
+        <Polygon
+          key={index}
+          points={band.map(({ x, y }) => `${x},${y}`).join(' ')}
+          fill={index % 2 === 0 ? borderColor : fillColor}
+          stroke={borderColor}
+          strokeWidth={PDF_BORDER_WIDTH / 4}
+        />
+      ))}
+    </>
   )
 }
 export const PdfLadder = ({

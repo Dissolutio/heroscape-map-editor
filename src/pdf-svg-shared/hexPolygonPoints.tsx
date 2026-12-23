@@ -335,6 +335,27 @@ export function getBattlementSvgPolygonPoints(
   const points = corners.map((point) => `${point.x},${point.y}`).join(' ')
   return { points, corners }
 }
+
+/** Alternating bands fitted inside the battlement's trapezoid for banner art. */
+export function getFortressBannerStripePolygons(radius: number) {
+  const { corners } = getBattlementSvgPolygonPoints(radius, 0)
+  const [topRight, topLeft, bottomLeft, bottomRight] = corners
+  const bands = 6
+  return Array.from({ length: bands }, (_, index) => {
+    const topT = index / bands
+    const bottomT = (index + 1) / bands
+    const at = (from: Point, to: Point, t: number): Point => ({
+      x: from.x + (to.x - from.x) * t,
+      y: from.y + (to.y - from.y) * t,
+    })
+    return [
+      at(topLeft, bottomLeft, topT),
+      at(topRight, bottomRight, topT),
+      at(topRight, bottomRight, bottomT),
+      at(topLeft, bottomLeft, bottomT),
+    ]
+  })
+}
 // Identical in both the SVG (2D) and PDF render branches.
 export function getLadderSvgPolygonPoints(
   radius: number,

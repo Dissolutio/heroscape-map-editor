@@ -47,7 +47,7 @@ const nodeBounds = (glb: GlbJson, name: string) => {
 }
 
 describe('which GLB each fortress piece uses', () => {
-  it('maps all six fortress pieces to their Virtualscape GLBs', () => {
+  it('maps fortress pieces to their Virtualscape GLBs', () => {
     for (const id of [
       Pieces.castleBaseCorner,
       Pieces.castleBaseStraight,
@@ -75,6 +75,10 @@ describe('which GLB each fortress piece uses', () => {
     expect(getFortressModelUrlsForPiece(Pieces.battlement)).toEqual([
       '/vs-fortress-battlement.glb',
     ])
+    expect(getFortressModelUrlsForPiece(Pieces.fortressBanner)).toEqual([
+      '/vs-fortress-banner.glb',
+    ])
+    expect(vsFitTarget('fortressBanner').dstTop).toBeCloseTo(7 * 0.35)
   })
 
   it('leaves other pieces alone, including the rope ladder', () => {
@@ -89,7 +93,7 @@ describe('which GLB each fortress piece uses', () => {
         true,
       )
     }
-    expect(Object.keys(FORTRESS_PIECE_PARTS)).toHaveLength(10)
+    expect(Object.keys(FORTRESS_PIECE_PARTS)).toHaveLength(11)
   })
 })
 

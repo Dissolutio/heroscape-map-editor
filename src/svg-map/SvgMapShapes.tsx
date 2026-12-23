@@ -28,6 +28,7 @@ import {
   get24HexSvgPolygonPointsAt00,
   getBattlementSvgPolygonPoints,
   getBattlementSvgStrokePolygons,
+  getFortressBannerStripePolygons,
   getCastleArchShapeSvgPolygonPoints,
   getCastleArchSvgFilledSilhouettePoints,
   getCastleCornerShapeSvgPolygonPoints,
@@ -1122,6 +1123,36 @@ export const SvgBattlement = ({
     <>
       <polygon points={points} fill={fillColor} />
       <SvgStrokePolygons polygons={borderPolygons} fill={borderColor} />
+    </>
+  )
+}
+export const SvgFortressBanner = ({
+  piece,
+  isSubLevel,
+}: {
+  piece: DecodedPieceID
+  isSubLevel?: boolean
+}) => {
+  const fillColor = isSubLevel
+    ? getSvgHexSubLevelFillColor(piece)
+    : getSvgHexFillColor(piece)
+  const borderColor = isSubLevel
+    ? svgSubLevelColors.battlementBorder
+    : svgColors.battlementBorder
+  const { points } = getBattlementSvgPolygonPoints(SVG_HEX_RADIUS, 0)
+  const bands = getFortressBannerStripePolygons(SVG_HEX_RADIUS)
+  return (
+    <>
+      <polygon points={points} fill={fillColor} />
+      {bands.map((band, index) => (
+        <polygon
+          key={index}
+          points={band.map(({ x, y }) => `${x},${y}`).join(' ')}
+          fill={index % 2 === 0 ? borderColor : fillColor}
+          stroke={borderColor}
+          strokeWidth={SVG_BORDER_WIDTH / 4}
+        />
+      ))}
     </>
   )
 }

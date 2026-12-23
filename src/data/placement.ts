@@ -50,6 +50,7 @@ import { getSmartPlacementAltitude } from './smartPlacement'
 import { getPlacementAltitudeForDisplayedLevel } from './placementLevels'
 import { getTemplateTopLevel } from './vertical-obstruction-templates'
 import { type HexEdgeId, edgeIdFromHex } from './hexGrid/edgesAndNodes'
+import { getPieceEdgeId } from './hexGrid/pieceFeatures'
 import {
   getBlockedHexIDs,
   getEdgeNodePieceColumns,
@@ -97,6 +98,7 @@ export type PlacementRule =
   | 'voidMat' // a Void Mat or Marker: always on the table, level 0
   | 'castleCap' // a castle wall or wall walk on a castle wall/arch top
   | 'battlement' // the edge toward the pen rotation, one level down
+  | 'fortressBanner' // the matching battlement edge and level
   | 'roadWall' // the edge two steps clockwise of it, one level down
   | 'ropeLadder' // the clicked hex, one level down
   | 'ladderStack' // a ladder on a ladder: one level up, same rotation
@@ -106,6 +108,8 @@ export type PlacementRule =
 
 export type PlacementBlockedReason =
   | 'notOnCastleWallTop' // only a castle wall or wall walk fits on one
+  | 'notOnFortressBannerBattlement'
+  | 'fortressBannerAlreadyPlaced'
   | 'castleArchNeedsLand' // an arch's bases are attached: not on a wall top
   | 'pillarShapesDiffer' // square and triangle pillars do not stack
   | 'offMap' // part of the footprint is outside the map
@@ -125,6 +129,10 @@ export const placementBlockedMessages: Partial<
   Record<PlacementBlockedReason, string>
 > = {
   notOnCastleWallTop: 'Only a castle wall or wall walk fits on a castle wall.',
+  notOnFortressBannerBattlement:
+    'Fortress Banner can only be placed on a battlement.',
+  fortressBannerAlreadyPlaced:
+    'Only one Fortress Banner can be attached to a battlement.',
   castleArchNeedsLand: 'A castle arch has its own bases; place it on land.',
   pillarShapesDiffer: 'Triangle and square pillars do not stack.',
   offMap: 'That piece would hang off the edge of the map.',
@@ -195,6 +203,7 @@ export function resolvePlacement(
   }
   const isEdgePiece =
     piece.id === Pieces.battlement ||
+    piece.id === Pieces.fortressBanner ||
     piece.id === Pieces.roadWall ||
     piece.id === Pieces.ropeLadder
   const edgeId = isEdgePiece
@@ -241,6 +250,7 @@ function resolveExactPlacement(
   const level = options.policy.displayedLevel
   const edgePiece =
     piece.id === Pieces.battlement ||
+    piece.id === Pieces.fortressBanner ||
     piece.id === Pieces.roadWall ||
     piece.id === Pieces.ropeLadder
   // Edge rules use the support hex on the displayed level, while ordinary
@@ -729,6 +739,33 @@ function resolveByRule(
       clickedAltitude - 1,
       mirrorRotation,
       getBattlementClickedHexCoords(clickedHex, rotation),
+    )
+  }
+  if (piece.id === Pieces.fortressBanner) {
+    const battlement = boardPieces.find(
+      (candidate) =>
+        candidate.inventoryID === Pieces.battlement &&
+        candidate.altitude === clickedAltitude - 1 &&
+        getPieceEdgeId(candidate) === edgeId,
+    )
+    if (!battlement) return { blocked: 'notOnFortressBannerBattlement' }
+    const ignoredUIDs = toIgnoredPieceUIDSet(ignoreUID)
+    const alreadyHasBanner = boardPieces.some(
+      (candidate) =>
+        candidate.inventoryID === Pieces.fortressBanner &&
+        !ignoredUIDs.has(candidate.uid) &&
+        candidate.altitude === battlement.altitude &&
+        candidate.rotation === battlement.rotation &&
+        candidate.pieceCoords.q === battlement.pieceCoords.q &&
+        candidate.pieceCoords.r === battlement.pieceCoords.r &&
+        candidate.pieceCoords.s === battlement.pieceCoords.s,
+    )
+    if (alreadyHasBanner) return { blocked: 'fortressBannerAlreadyPlaced' }
+    return at(
+      'fortressBanner',
+      battlement.altitude,
+      battlement.rotation,
+      battlement.pieceCoords,
     )
   }
   if (piece.id === Pieces.roadWall) {
