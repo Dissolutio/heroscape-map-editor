@@ -8,7 +8,6 @@ import {
   OrthographicCamera,
   PerspectiveCamera,
   Stars,
-  Stats,
   Text,
 } from '@react-three/drei'
 import { Canvas, events, useThree } from '@react-three/fiber'
@@ -643,10 +642,6 @@ const World = ({
           position={[100, 1000, 100]}
           zoom={30}
         />
-        {/* Stats displays the fps */}
-        {!isHidden && import.meta.env.DEV && (
-          <Stats className="stats-panel" parent={worldContainerRef} />
-        )}
         <Bvh firstHitOnly>
           {isPerformanceEnabled ? (
             <Profiler

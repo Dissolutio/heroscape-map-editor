@@ -96,6 +96,11 @@ on the Models renderer.
 bridge, onion-skin visibility, and picking through ghosts at both looks.
 It also checks that each objective marker above is drawn exactly once.
 
+`touch-edge-pan.spec.ts` holds a dragged piece at the screen edge on a phone and
+follows where another piece is drawn: the map must move during the hold, not on
+drop. The camera controls are off during a drag, so what they were told to do
+proves nothing.
+
 `infinite-map-building.spec.ts` creates an infinite map from the New Map dialog,
 checks its default shape, and builds beyond the origin. It also checks
 far-away placement, selected-piece drag, one-finger pan from empty table,

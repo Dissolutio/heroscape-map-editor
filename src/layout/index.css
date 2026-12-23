@@ -109,18 +109,6 @@ canvas {
   animation: fade-in 0.3s ease;
 }
 
-.stats-panel {
-  position: absolute !important;
-  margin: 6px;
-}
-
-/* Drei can mount the development FPS monitor before the canvas ref is ready. */
-body > .stats-panel {
-  top: 68px !important;
-  left: 50% !important;
-  pointer-events: none;
-}
-
 /* This gets the debug panel looking normal again, the water.css styles were messing with the button sizes, some colors */
 /* 40px overrides the 20px that the panel currently has */
 
