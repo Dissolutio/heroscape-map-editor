@@ -29,6 +29,9 @@ Use `openSettingsTab(page, name)` from `./settings` for General, 3D View,
 
 `sets-to-build-map.spec.ts` loads the standard fixture map and verifies the
 catalog dialog, its set recommendations, and the Map Inventory separation.
+`convert-map-shape.spec.ts` covers shape conversions from Edit Map Details and
+the Map menu, including piece preservation, one-step undo, and phone/desktop
+menu layouts in both light and dark themes.
 `vc-content-discovery.spec.ts` checks local VC switches in piece and inventory
 pickers, set recommendations, objective-marker unit names, and map-piece lists.
 `terrain-set-picker.spec.ts` covers the three-tap create/edit flow, local

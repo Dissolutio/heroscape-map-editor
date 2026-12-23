@@ -8,7 +8,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { TextField } from '@/components/ui/input'
-import { SimpleTooltip } from '@/components/ui/tooltip'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import * as React from 'react'
 import { useSnackbar } from 'notistack'
@@ -23,10 +22,10 @@ import {
 import { InputSetsUsedCard } from './InputSetsUsedCard'
 import { DIALOGS } from './dialogNames'
 import { MapSizeDisplay } from './MapSizeDisplay'
-import { useConvertMapShape } from '../hooks/useConvertMapShape'
 
 import SetsToBuildMapDialog from '../inventory/SetsToBuildMapDialog'
 import { useTerrainSetConstraintDraft } from './useTerrainSetConstraintDraft'
+import { MapShapeControls } from './MapShapeControls'
 
 export default function EditMapFormDialog() {
   const [showSets, setShowSets] = React.useState(false)
@@ -64,7 +63,6 @@ export default function EditMapFormDialog() {
   })
   const handleClose = () => toggleIsEditMapDialogOpen(false)
   const { enqueueSnackbar } = useSnackbar()
-  const convertMap = useConvertMapShape()
   const contentBounds = React.useMemo(
     () => getContentBounds(boardPieces, hexMap.objectiveMarkers),
     [boardPieces, hexMap.objectiveMarkers],
@@ -153,62 +151,7 @@ export default function EditMapFormDialog() {
               showDiagram
               builtArea={builtArea}
             />
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <span>
-                Shape:{' '}
-                {hexMap.shape === 'infinite'
-                  ? 'Infinite'
-                  : hexMap.shape === 'hexagon'
-                    ? 'Hexagon'
-                    : 'Rectangle'}
-              </span>
-              {hexMap.shape === 'infinite' ? (
-                <div className="flex flex-wrap justify-end gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => convertMap('rectangle')}
-                  >
-                    Convert to rectangle map
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => convertMap('hexagon')}
-                  >
-                    Convert to hexagon map
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex flex-wrap justify-end gap-2">
-                  <SimpleTooltip
-                    describeChild
-                    title="Changes only the empty table under your map. Pieces stay where they are."
-                  >
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() =>
-                        convertMap(
-                          hexMap.shape === 'hexagon' ? 'rectangle' : 'hexagon',
-                        )
-                      }
-                    >
-                      {hexMap.shape === 'hexagon'
-                        ? 'Convert to rectangle map'
-                        : 'Convert to hexagon map'}
-                    </Button>
-                  </SimpleTooltip>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => convertMap('infinite')}
-                  >
-                    Convert to infinite
-                  </Button>
-                </div>
-              )}
-            </div>
+            <MapShapeControls />
           </div>
 
           {/* TERRAIN SETS */}
