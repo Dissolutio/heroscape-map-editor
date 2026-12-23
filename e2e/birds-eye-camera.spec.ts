@@ -5,6 +5,7 @@ import {
   setPen,
   test,
   waitForAppReady,
+  waitForStillCamera,
 } from './fixtures'
 import { openSettingsTab } from './settings'
 
@@ -13,6 +14,7 @@ test('Bird’s eye switches cameras, pans, zooms and preserves Free', async ({
 }) => {
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
+  await waitForStillCamera(page)
   const free = await page.evaluate(() => window.__TEST__?.cameraPose())
   expect(await page.evaluate(() => window.__TEST__?.shadowMapEnabled())).toBe(
     true,
@@ -29,6 +31,7 @@ test('Bird’s eye switches cameras, pans, zooms and preserves Free', async ({
     .toBe(false)
   await settings.getByRole('button', { name: 'Close settings' }).click()
   await waitForAppReady(page)
+  await waitForStillCamera(page)
 
   await expect
     .poll(async () => {
@@ -94,6 +97,7 @@ test('Bird’s eye switches cameras, pans, zooms and preserves Free', async ({
   await controls.getByRole('button', { name: 'Unlock camera' }).click()
   await controls.getByRole('button', { name: 'Zoom to map' }).click()
   await waitForAppReady(page)
+  await waitForStillCamera(page)
   const fitted = await page.evaluate(() => window.__TEST__?.cameraPose())
   if (!fitted) throw new Error('Fitted camera unavailable')
   expect(Math.abs(fitted.position[0] - fitted.target[0])).toBeLessThan(0.01)
@@ -122,6 +126,7 @@ test('Bird’s eye switches cameras, pans, zooms and preserves Free', async ({
   await expect
     .poll(async () => page.evaluate(() => window.__TEST__?.shadowMapEnabled()))
     .toBe(true)
+  await waitForStillCamera(page)
   await expect
     .poll(
       async () =>
