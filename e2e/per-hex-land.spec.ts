@@ -116,6 +116,40 @@ async function sampleCanvasTextureVariation(
   ) as Record<string, number>
 }
 
+function countChangedPixels(
+  before: PNG,
+  after: PNG,
+  point: ScreenPoint,
+  radius: number,
+) {
+  let changed = 0
+  for (
+    let y = Math.max(0, Math.round(point.y - radius));
+    y < Math.min(before.height, Math.round(point.y + radius));
+    y += 1
+  ) {
+    for (
+      let x = Math.max(0, Math.round(point.x - radius));
+      x < Math.min(before.width, Math.round(point.x + radius));
+      x += 1
+    ) {
+      const offset = (y * before.width + x) * 4
+      const beforeColor: RGB = [
+        before.data[offset],
+        before.data[offset + 1],
+        before.data[offset + 2],
+      ]
+      const afterColor: RGB = [
+        after.data[offset],
+        after.data[offset + 1],
+        after.data[offset + 2],
+      ]
+      if (maxChannelDelta(beforeColor, afterColor) > 24) changed += 1
+    }
+  }
+  return changed
+}
+
 test('per-hex land mode loads without console errors and selects a hex', async ({
   page,
 }) => {
@@ -315,6 +349,7 @@ test('per-hex land pixels stay colored across lights and shadows toggles', async
     expect(maxChannelDelta(colors.solid, [124, 154, 60])).toBeLessThan(85)
     expect(maxChannelDelta(colors.side, [151, 90, 58])).toBeLessThan(100)
     expect(maxChannelDelta(colors.fluid, colors.background)).toBeGreaterThan(40)
+    return colors.side
   }
   const expectLitAppearance = async () => {
     const colors = await sampleCanvasPoints(page, points)
@@ -322,12 +357,13 @@ test('per-hex land pixels stay colored across lights and shadows toggles', async
     expect(maxChannelDelta(colors.solid, [124, 154, 60])).toBeLessThan(85)
     expect(maxChannelDelta(colors.side, [151, 90, 58])).toBeLessThan(100)
     expect(maxChannelDelta(colors.fluid, colors.background)).toBeGreaterThan(40)
+    return colors.side
   }
 
-  await expectLitAppearance()
+  const litSide = await expectLitAppearance()
   await lights.uncheck()
   await waitForAppReady(page)
-  await expectUnlitAppearance()
+  const unlitSide = await expectUnlitAppearance()
   await lights.check()
   await waitForAppReady(page)
   await expectLitAppearance()
@@ -348,7 +384,9 @@ test('per-hex land pixels stay colored across lights and shadows toggles', async
     const colors = await sampleCanvasPoints(page, points)
     expect(lightness(colors.solid)).toBeGreaterThan(40)
     expect(colors.side[0]).toBeGreaterThan(colors.side[2] * 2)
-    expect(colors.side[1]).toBeGreaterThan(colors.side[2] * 2)
+    expect(
+      maxChannelDelta(colors.side, enabled ? litSide : unlitSide),
+    ).toBeLessThan(8)
     const snapshot = await page.evaluate(() => window.__TEST__?.snapshot())
     expect(snapshot?.selectedPieceIDs).toEqual([solidUID])
   }
@@ -473,10 +511,37 @@ test('diffuse textures survive tier and lighting changes', async ({ page }) => {
   await waitForAppReady(page)
   await expectVisibleTiles()
   await expectTexturedCaps()
-  await page.mouse.move(canvas.x + points.grass.x, canvas.y + points.grass.y)
+  await page.mouse.move(10, 10)
   await waitForAppReady(page)
-  const hovered = await sampleCanvasPoints(page, { grass: points.grass })
-  expect(maxChannelDelta(hovered.grass, [255, 255, 0])).toBeLessThan(80)
+  const grassPoint = {
+    x: canvas.x + points.grass.x,
+    y: canvas.y + points.grass.y,
+  }
+  const imageBeforeHover = PNG.sync.read(await page.screenshot())
+  const grassColorBeforeHover = samplePixel(
+    imageBeforeHover,
+    grassPoint.x,
+    grassPoint.y,
+  )
+  await page.mouse.move(canvas.x + points.grass.x, canvas.y + points.grass.y)
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().hoveredPieceID))
+    .toBe(grassUID)
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__TEST__?.snapshot().pieceOutlineUIDs),
+    )
+    .toContain(grassUID)
+  const imageWithHover = PNG.sync.read(await page.screenshot())
+  expect(
+    countChangedPixels(imageBeforeHover, imageWithHover, grassPoint, 50),
+  ).toBeGreaterThan(10)
+  expect(
+    maxChannelDelta(
+      samplePixel(imageWithHover, grassPoint.x, grassPoint.y),
+      grassColorBeforeHover,
+    ),
+  ).toBeLessThan(8)
 
   await lights.check()
   await waitForAppReady(page)
