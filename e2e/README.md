@@ -160,6 +160,9 @@ small: it is the quick check that runs on every PR (job `e2e-smoke`) and
 the one local agents may run. Run a single spec with
 `npx playwright test <spec>`.
 
+`pull-to-build.spec.ts` covers dock gestures, first-use hints, painting state,
+and active-piece placement at portrait phone, landscape phone, and desktop sizes.
+
 The CI job splits the five shards by individual test (`fullyParallel: true`)
 and runs one worker per shard to avoid starving software WebGL. Local runs keep
 the configured worker count.
