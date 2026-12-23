@@ -10,6 +10,7 @@ import {
   setPen,
   test,
   waitForAppReady,
+  waitForStillCamera,
 } from './fixtures'
 import { openDrawer } from './drawer'
 import { openSettingsTab } from './settings'
@@ -86,27 +87,6 @@ async function waitForStillCanvas(
         requestAnimationFrame(check)
       }),
     hex,
-  )
-}
-
-async function waitForStillCamera(page: Page) {
-  return page.evaluate(
-    () =>
-      new Promise<ReturnType<NonNullable<Window['__TEST__']>['cameraPose']>>(
-        (resolve) => {
-          let previous = ''
-          let stillFrames = 0
-          const check = () => {
-            const pose = window.__TEST__?.cameraPose() ?? null
-            const current = JSON.stringify(pose)
-            stillFrames = current === previous ? stillFrames + 1 : 0
-            previous = current
-            if (stillFrames >= 10) resolve(pose)
-            else requestAnimationFrame(check)
-          }
-          requestAnimationFrame(check)
-        },
-      ),
   )
 }
 
@@ -595,6 +575,11 @@ for (const mode of ["Bird's eye", 'Free camera'] as const) {
       await expect
         .poll(async () => page.evaluate(() => window.__TEST__?.cameraPose()))
         .not.toEqual(stoppedPose)
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: viewport.width / 2, y: viewport.height / 2, id: 1 }],
+      })
+      await waitForStillCamera(page)
       const target = await page.evaluate(
         () => window.__TEST__?.snapshot().drag?.targetHex ?? null,
       )

@@ -27,7 +27,7 @@ export function PieceRotationPresentation({
   const fromAngle = useRef(targetRotation)
   const currentAngle = useRef(targetRotation)
   const targetAngle = useRef(targetRotation)
-  const startedAt = useRef(0)
+  const startedAt = useRef<number | null>(null)
   const pivotRef = useRef(pivot)
   pivotRef.current = pivot
 
@@ -53,7 +53,7 @@ export function PieceRotationPresentation({
       previousCanonical,
       targetRotation,
     )
-    startedAt.current = performance.now()
+    startedAt.current = null
     const reduce =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -73,6 +73,12 @@ export function PieceRotationPresentation({
       fromAngle.current = targetAngle.current
       currentAngle.current = targetAngle.current
       updateMatrix(currentAngle.current)
+      return
+    }
+    if (startedAt.current === null) {
+      startedAt.current = performance.now()
+      updateMatrix(fromAngle.current)
+      invalidate()
       return
     }
     const linear = Math.max(
