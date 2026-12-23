@@ -441,6 +441,8 @@ test('touch builds, pans from empty infinite table, and undoes', async ({
   const page = await context.newPage()
   try {
     const { pose } = await buildOnInfiniteMap(page, context)
+    // Pull-to-build owns one-finger drags while a land pen is active.
+    await setPen(page, 'select', 0)
     await panFromEmptyTable(context, page)
     await pinchFromEmptyTable(context, page)
     await undoButton(page).click()
