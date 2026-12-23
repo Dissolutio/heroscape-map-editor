@@ -31,3 +31,21 @@ export type InstanceRefType = InstancedMesh<
   Material | Material[],
   InstancedMeshEventMap
 >
+
+export function getDreiInstanceUIDs(
+  mesh: InstanceRefType,
+  count = Number.POSITIVE_INFINITY,
+) {
+  const instances = mesh.userData.instances
+  if (!Array.isArray(instances)) return []
+  return instances
+    .slice(0, count)
+    .map(
+      (instance: {
+        current?: { userData: { boxSelectionPieceUID?: unknown } }
+      }) => {
+        const uid = instance.current?.userData.boxSelectionPieceUID
+        return typeof uid === 'string' ? uid : undefined
+      },
+    )
+}

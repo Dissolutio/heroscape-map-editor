@@ -17,6 +17,7 @@ import {
 import { applyUnlitInstanceHighlight } from '../../models/instanceHighlightShader'
 import { LIT_STANDARD_MATERIAL_DEFAULTS } from '../../models/materials'
 import { terrainCapColors } from '../hexColors'
+import { getDreiInstanceUIDs } from '../instance-hex'
 import type {
   BoardHexPieceProps,
   CylinderGeometryArgs,
@@ -56,9 +57,10 @@ const SolidCaps = ({
     : boardHexArr.filter((bh) => bh.altitude <= viewingLevel).length
   React.useLayoutEffect(() => {
     if (ref.current) {
-      ref.current.userData.boxSelectionInstanceUIDs = boardHexArr
-        .slice(0, range)
-        .map((hex) => hex.boardPieceUID)
+      ref.current.userData.boxSelectionInstanceUIDs = getDreiInstanceUIDs(
+        ref.current,
+        range,
+      )
     }
   }, [boardHexArr, range])
   if (boardHexArr.length === 0) return null
@@ -177,6 +179,7 @@ function SolidCapInstance({
   return (
     <Instance
       ref={ref}
+      userData={{ boxSelectionPieceUID: boardHex.boardPieceUID }}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerOut}
       onPointerUp={handlePointerUp}

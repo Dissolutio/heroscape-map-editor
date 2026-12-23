@@ -252,6 +252,10 @@ export type E2ETestBridge = {
   cameraQuaternion: () => [number, number, number, number]
   /** Where to click the canvas to hit a placed piece, or null. */
   screenPosOfPiece: (uid: string) => ScreenPoint | null
+  /** Piece UIDs hit by a screen-space ray, nearest first. */
+  raycastPieceUIDsAt: (point: ScreenPoint, includeOccluded: boolean) => string[]
+  /** Pieces eligible for selection at the current viewing level. */
+  selectionEligibleUIDs: () => string[]
   /**
    * A point on a Void Mat's printed half hexes (outside its full hexes, inside
    * its outline), or null. Follows the mat's rotation.

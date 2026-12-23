@@ -74,6 +74,7 @@ const previewStyle: CSSProperties = {
 type BoxSession = {
   pointerId: number
   start: ScreenPoint
+  startClient: ScreenPoint
   currentEnd: ScreenPoint
   moved: boolean
   releasePending: boolean
@@ -283,6 +284,43 @@ export function BoxSelectionController({
       ),
     })
 
+    const refreshCanvasRect = (active: BoxSession) => {
+      const previous = active.canvasRect
+      const current = canvas.getBoundingClientRect()
+      const sizeChanged =
+        current.width !== previous.width || current.height !== previous.height
+      if (
+        current.left !== previous.left ||
+        current.top !== previous.top ||
+        sizeChanged
+      ) {
+        active.canvasRect = current
+        active.start = {
+          x: Math.max(
+            0,
+            Math.min(current.width, active.startClient.x - current.left),
+          ),
+          y: Math.max(
+            0,
+            Math.min(current.height, active.startClient.y - current.top),
+          ),
+        }
+        overlay.style.left = `${current.left}px`
+        overlay.style.top = `${current.top}px`
+        overlay.style.width = `${current.width}px`
+        overlay.style.height = `${current.height}px`
+        if (sizeChanged) {
+          active.candidates = getSelectionCandidates(camera, scene, current)
+          active.candidateByUID = new Map(
+            active.candidates.map((candidate) => [candidate.uid, candidate]),
+          )
+          active.selectableUIDs = new Set(
+            active.candidates.map((candidate) => candidate.uid),
+          )
+        }
+      }
+    }
+
     const getShapeHits = (
       active: BoxSession,
       first: ScreenPoint,
@@ -310,18 +348,39 @@ export function BoxSelectionController({
     ) => {
       const rectangle = normalizeScreenRectangle(active.start, end)
       const inside = new Set(selectedUIDs)
+      const projectWorld = createScreenProjector(camera)
       for (const uid of inside) {
         if (previewMarkers.has(uid)) continue
         const candidate = active.candidateByUID.get(uid)
-        if (!candidate) continue
+        const piece = candidate
+          ? undefined
+          : useBoundStore
+              .getState()
+              .boardPieces.find((boardPiece) => boardPiece.uid === uid)
+        if (!candidate && !piece) continue
         const center =
-          candidate.hexCenters.find(
+          candidate?.hexCenters.find(
             (point) =>
               point.x >= rectangle.left &&
               point.x <= rectangle.right &&
               point.y >= rectangle.top &&
               point.y <= rectangle.bottom,
-          ) ?? candidate.fallbackCenter
+          ) ??
+          candidate?.fallbackCenter ??
+          (() => {
+            if (!piece) return undefined
+            const point = projectWorld(
+              getBoardHex3DCoords({
+                ...piece.pieceCoords,
+                altitude: piece.altitude + 1,
+              }),
+            )
+            return {
+              x: point.x * active.canvasRect.width,
+              y: point.y * active.canvasRect.height,
+            }
+          })()
+        if (!center) continue
         const marker = document.createElement('span')
         marker.setAttribute('aria-hidden', 'true')
         marker.dataset.previewPieceUid = uid
@@ -355,6 +414,18 @@ export function BoxSelectionController({
           ]
         : getShapeHits(active, active.start, end)
 
+    const expandSeatedGroups = (selectedUIDs: readonly string[]) => {
+      const state = useBoundStore.getState()
+      return addBoxSelectionGroups(selectedUIDs, selectedUIDs, (uid) =>
+        getSeatedGroupUIDs(
+          uid,
+          state.boardHexes,
+          state.boardPieces,
+          state.hexMap.setsUsed,
+        ),
+      )
+    }
+
     const commitSelection = (
       active: BoxSession,
       selectedUIDs: readonly string[],
@@ -383,7 +454,11 @@ export function BoxSelectionController({
         previewFrameId = 0
         if (session !== active || !active.moved) return
         const selectedUIDs = getSelectedUIDs(active, active.currentEnd)
-        updatePreview(active, active.currentEnd, selectedUIDs)
+        updatePreview(
+          active,
+          active.currentEnd,
+          expandSeatedGroups(selectedUIDs),
+        )
         if (active.releasePending) commitSelection(active, selectedUIDs)
       })
     }
@@ -394,9 +469,9 @@ export function BoxSelectionController({
       if (
         !active.moved &&
         Math.hypot(
-          event.clientX - (active.start.x + active.canvasRect.left),
-          event.clientY - (active.start.y + active.canvasRect.top),
-        ) >= CLICK_DRAG_TOLERANCE_PX
+          event.clientX - active.startClient.x,
+          event.clientY - active.startClient.y,
+        ) > CLICK_DRAG_TOLERANCE_PX
       ) {
         active.moved = true
         overlay.style.display = 'block'
@@ -444,6 +519,11 @@ export function BoxSelectionController({
         hitPoint ??= intersection.point
         let object: (typeof intersection)['object'] | null = intersection.object
         while (object) {
+          const directInstanceUID = object.userData.boxSelectionPieceUID
+          if (typeof directInstanceUID === 'string') {
+            uid = directInstanceUID
+            break
+          }
           const instanceUIDs = object.userData.boxSelectionInstanceUIDs
           const instanceUID =
             typeof intersection.instanceId === 'number' &&
@@ -531,6 +611,7 @@ export function BoxSelectionController({
       session = {
         pointerId: event.pointerId,
         start,
+        startClient: { x: event.clientX, y: event.clientY },
         currentEnd: start,
         moved: false,
         releasePending: false,
@@ -563,6 +644,7 @@ export function BoxSelectionController({
         cancel()
         return
       }
+      refreshCanvasRect(active)
       updateBox(event, active)
     }
 
@@ -570,6 +652,7 @@ export function BoxSelectionController({
       const active = session
       if (!active || active.pointerId !== event.pointerId) return
       consume(event)
+      refreshCanvasRect(active)
       if (active.moved) {
         const end = localPoint(event, active)
         active.currentEnd = end
