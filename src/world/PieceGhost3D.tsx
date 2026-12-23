@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useCallback, useEffect, useRef, type ReactNode } from 'react'
+import { Suspense, useCallback, useEffect, useRef, type ReactNode } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { Group, Mesh } from 'three'
 import type { BoardHex, BoardPiece } from '../types'
@@ -202,7 +202,10 @@ export function PieceGhost3D({
         pieceGhost: { uid: bp.uid, inventoryID: bp.inventoryID, kind },
       }}
     >
-      {content}
+      {/* A ghost's model may still be loading. Without this boundary the wait
+          reaches the canvas, which remounts the scene: the camera controls
+          reset and the drag is lost. */}
+      <Suspense fallback={null}>{content}</Suspense>
     </group>
   )
 }

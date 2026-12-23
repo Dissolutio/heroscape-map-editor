@@ -287,6 +287,9 @@ test('dragging and rotating a castle wall moves its base as one undoable group',
     .toEqual([wall, base])
   const undos = await undoCount(page)
 
+  // A ghost whose model is still loading must not remount the scene, which
+  // would reset the camera controls and lose the drag.
+  const cameraBefore = await cameraPose(page)
   await startDrag(page, wall, { q: 2, r: 3, altitude: 0 })
   await expect
     .poll(async () => (await snapshot(page))?.drag?.state)
@@ -301,6 +304,7 @@ test('dragging and rotating a castle wall moves its base as one undoable group',
       page.evaluate(() => window.__TEST__?.dragPreviewMemberUIDs() ?? []),
     )
     .toEqual([wall, base])
+  expect(await cameraPose(page)).toEqual(cameraBefore)
   await expect
     .poll(async () => (await snapshot(page))?.drag)
     .toMatchObject({
