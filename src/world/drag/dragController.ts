@@ -1,3 +1,14 @@
+import {
+  doubleTap,
+  flickDown,
+  sample,
+  visitHex,
+  type Tap,
+  type Sample,
+} from '../../data/buildGestures'
+import { getPlacementPreviewState } from '../../data/placementPreview'
+import { placeFromGesture } from '../mapDisplayClickHandler'
+import { getPieceIDForPenMode } from '../../data/flatPieceSizes'
 import type { CameraControls } from '@react-three/drei'
 import type { RootState, ThreeEvent } from '@react-three/fiber'
 import { enqueueSnackbar } from 'notistack'
@@ -41,7 +52,7 @@ import {
 import { mapTableHexes } from '../../data/fitMapToPieces'
 import { piecesSoFar } from '../../data/pieces'
 import { getPieceDisplayedLevel } from '../../data/placementLevels'
-import { getPlacementPolicy } from '../../data/placement'
+import { getPlacementPolicy, isPlacementBlocked } from '../../data/placement'
 import {
   GLYPHS_HIDDEN_MESSAGE,
   START_ZONES_HIDDEN_MESSAGE,
@@ -62,6 +73,7 @@ import {
   type BoardHex,
   type BoardPiece,
   type HexMap,
+  SELECT_PEN_MODE,
   Pieces,
 } from '../../types'
 import { CLICK_DRAG_TOLERANCE_PX } from '../../utils/constants'
@@ -284,13 +296,101 @@ function startLongPress(event: PointerEvent, uid: string | undefined) {
 }
 
 /** World.tsx registers the camera controls and the R3F state. */
+
+let stroke:
+  | {
+      first?: { hex: BoardHex; point: { x: number; z: number } }
+      start: PointerEvent
+      seen: Set<string>
+      id: string
+      moving: boolean
+      placed: boolean
+    }
+  | undefined
+function beginStroke(event: PointerEvent) {
+  if (
+    !isCanvasEvent(event) ||
+    event.button !== 0 ||
+    !event.isPrimary ||
+    stroke ||
+    event.shiftKey ||
+    event.ctrlKey ||
+    event.metaKey
+  )
+    return
+  const store = useBoundStore.getState()
+  const id = getPieceIDForPenMode(store.penMode, store.pieceSize)
+  if (piecesSoFar[id]?.size !== 1) return
+  stroke = { start: event, id, seen: new Set(), moving: false, placed: false }
+  lockCamera()
+  window.addEventListener('pointermove', moveStroke, true)
+  window.addEventListener('pointerup', finishStroke, true)
+  window.addEventListener('pointercancel', finishStroke, true)
+  window.addEventListener('blur', finishStroke)
+}
+function moveStroke(event: PointerEvent) {
+  if (!stroke || stroke.start.pointerId !== event.pointerId) return
+  const { start } = stroke
+  if (
+    Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) >
+    CLICK_DRAG_TOLERANCE_PX
+  ) {
+    stroke.moving = true
+    if (stroke.first) {
+      const { hex, point } = stroke.first
+      stroke.first = undefined
+      paintStroke(hex, point)
+    }
+  }
+}
+function finishStroke(event?: Event) {
+  if (
+    !stroke ||
+    (event instanceof PointerEvent &&
+      event.pointerId !== stroke.start.pointerId)
+  )
+    return
+  if (stroke.moving && event?.type === 'pointerup') {
+    event.stopPropagation()
+    swallowNextClick()
+  }
+  stroke = undefined
+  restoreCamera()
+  window.removeEventListener('pointermove', moveStroke, true)
+  window.removeEventListener('pointerup', finishStroke, true)
+  window.removeEventListener('pointercancel', finishStroke, true)
+  window.removeEventListener('blur', finishStroke)
+}
+function paintStroke(hex: BoardHex, worldPoint?: { x: number; z: number }) {
+  if (!stroke?.moving) return false
+  const key = visitHex(stroke.seen, hex.q, hex.r)
+  if (!key) return true
+  stroke.seen.add(key)
+  const store = useBoundStore.getState()
+  if (getPieceIDForPenMode(store.penMode, store.pieceSize) !== stroke.id)
+    return false
+  const history = useBoundStore.temporal.getState()
+  const batch = stroke.placed && history.isTracking
+  if (batch) history.pause()
+  try {
+    placeFromGesture(stroke.id, store.penModeRotation, hex, worldPoint)
+    if (store.boardPieces !== useBoundStore.getState().boardPieces)
+      stroke.placed = true
+  } finally {
+    if (batch) history.resume()
+  }
+  return true
+}
 export function registerDragContext(
   controlsRef: React.RefObject<CameraControls>,
   get: () => RootState,
 ) {
   cameraControlsRef = controlsRef
   getR3F = get
+  window.addEventListener('pointerdown', beginStroke, true)
   return () => {
+    window.removeEventListener('pointerdown', beginStroke, true)
+    finishStroke()
     end()
     cameraControlsRef = null
     getR3F = null
@@ -411,6 +511,8 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
   const startedAt = startPerformanceTiming()
   try {
     // before R3F handles this move: nothing has reported a target yet
+    trail = trail.filter((p) => event.timeStamp - p.t <= 110)
+    trail.push(sample(event))
     hitThisMove = false
     const origin =
       state.phase === 'pressed'
@@ -497,18 +599,47 @@ function onWindowPointerMove(event: PointerEvent) {
   }
 }
 
+export function isDockDrop(event: PointerEvent) {
+  const dock = globalThis.document
+    ?.querySelector('[data-return-zone]')
+    ?.getBoundingClientRect()
+  const overDock =
+    dock &&
+    event.clientY >= dock.top &&
+    event.clientY <= dock.bottom &&
+    event.clientX >= dock.left &&
+    event.clientX <= dock.right
+  return !!overDock
+}
 function onWindowPointerUpCapture(event: PointerEvent) {
   if (event.pointerId !== activePointerId) return
   if (event.button !== 0) return
-  const swallow = shouldSwallowRelease(state)
+  let swallow = shouldSwallowRelease(state)
+  if (dragged && state.phase === 'pressed') {
+    const tap = { ...sample(event), id: dragged.bp.uid }
+    if (doubleTap(taps, tap)) {
+      returnPieces(dragged.bp, event)
+      swallow = true
+      taps = undefined
+    } else taps = tap
+  }
   const outcome = dispatch({ type: 'release' })
   if (outcome.type === 'drop' && dragged) {
-    drop(
-      isCanvasEvent(event) ||
-        useBoundStore.getState().hexMap.shape !== 'infinite'
-        ? dragged.target
-        : null,
-    )
+    taps = undefined
+    // Touch edge pan temporarily disables pointer events outside the canvas.
+    const overDock = isDockDrop(event)
+    if (
+      overDock ||
+      (dragged.bp.uid !== NEW_UID && flickDown(trail[0], sample(event)))
+    ) {
+      if (dragged.bp.uid !== NEW_UID) returnPieces(dragged.bp, event)
+    } else
+      drop(
+        isCanvasEvent(event) ||
+          useBoundStore.getState().hexMap.shape !== 'infinite'
+          ? dragged.target
+          : null,
+      )
   }
   if (swallow) {
     // runs before R3F's listeners: no model, cap, pen paint or "clicked
@@ -588,6 +719,17 @@ function applyRotationStep(step: -1 | 1) {
 function onWindowKeyDownCapture(event: KeyboardEvent) {
   const startedAt = startPerformanceTiming()
   try {
+    if (
+      state.phase === 'dragging' &&
+      event.key.toLowerCase() === 'r' &&
+      !event.ctrlKey &&
+      !event.metaKey
+    ) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (!event.repeat) applyRotationStep(event.shiftKey ? -1 : 1)
+      return
+    }
     if (event.key !== 'Escape' || state.phase === 'idle') return
     // no other Escape handling (hotkeys, dialogs) during a press
     event.preventDefault()
@@ -609,6 +751,12 @@ function onWindowPointerDownCapture(event: PointerEvent) {
     event.pointerId !== activePointerId &&
     event.pointerType === 'touch'
   ) {
+    if (state.phase === 'dragging') {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      applyRotationStep(1)
+      return
+    }
     cancelledForSecondPointer = true
     cancel('secondpointer')
   }
@@ -702,17 +850,31 @@ function unlisten() {
 
 /**
  * onPointerDown on any rendering of a placed piece. Starts a press only
- * for the selected draggable piece(s) with the left button; otherwise the
- * press is today's (the camera may orbit). Always stops propagation so only
+ * for the hit piece or its selection group. Stops propagation so only
  * the front-most piece decides.
  */
 export function pressPieceForDrag(
   event: ThreeEvent<PointerEvent>,
   uid: string | undefined,
+  hex?: BoardHex,
 ) {
+  if (stroke && uid && useBoundStore.getState().selectedPieceIDs.includes(uid))
+    finishStroke()
+  if (stroke) {
+    const first = hex ?? (uid ? findPieceHexAt(uid, event.point) : undefined)
+    if (first) {
+      stroke.first = { hex: first, point: event.point.clone() }
+      event.stopPropagation()
+    }
+    return
+  }
+  if (!uid) {
+    taps = undefined
+    return
+  }
   event.stopPropagation()
   startLongPress(event.nativeEvent, uid)
-  if (!uid || event.button !== 0 || state.phase !== 'idle') return
+  if (event.button !== 0 || state.phase !== 'idle') return
   const {
     selectedPieceIDs,
     boardPieces,
@@ -722,8 +884,16 @@ export function pressPieceForDrag(
     isShowStartZones,
     isShowGlyphs,
   } = useBoundStore.getState()
+  if (
+    (useBoundStore.getState().penMode !== SELECT_PEN_MODE &&
+      !selectedPieceIDs.includes(uid)) ||
+    event.shiftKey ||
+    event.ctrlKey ||
+    event.metaKey
+  )
+    return
   const selectedMembers = getDraggableSelectionGroup(
-    selectedPieceIDs,
+    selectedPieceIDs.includes(uid) ? selectedPieceIDs : [uid],
     uid,
     boardPieces,
     isShowStartZones,
@@ -741,10 +911,27 @@ export function pressPieceForDrag(
   const piece = bp && piecesSoFar[bp.inventoryID]
   if (!bp || !isDraggablePiece(piece)) return
 
+  beginPress(
+    event.nativeEvent,
+    bp,
+    members,
+    getGrabOffset(piece, bp, event.point),
+  )
+}
+export const NEW_UID = 'dock:preview'
+let taps: Tap | undefined
+let trail: Sample[] = []
+function beginPress(
+  event: PointerEvent,
+  bp: BoardPiece,
+  members: BoardPiece[],
+  offset: BoardPiece['pieceCoords'],
+) {
+  trail = [sample(event)]
   lockCamera()
   stopSwallowingClicks()
-  activePointerId = event.nativeEvent.pointerId
-  activePointerType = event.nativeEvent.pointerType
+  activePointerId = event.pointerId
+  activePointerType = event.pointerType
   dragged = { bp, members, target: null }
   atMapBoundary = false
   edgeBumpKey = 0
@@ -756,15 +943,73 @@ export function pressPieceForDrag(
   wheelAccumulator = initialWheelRotationAccumulator
   dispatch({
     type: 'press',
-    uid,
-    x: event.nativeEvent.clientX,
-    y: event.nativeEvent.clientY,
-    grabOffset: getGrabOffset(piece, bp, event.point),
+    uid: bp.uid,
+    x: event.clientX,
+    y: event.clientY,
+    grabOffset: offset,
   })
   useBoundStore.getState().setDragState(true, null)
   listen()
 }
 
+export function pullPiece(
+  start: PointerEvent,
+  event: PointerEvent,
+  inventoryID: string,
+) {
+  const canvas = getR3F?.().gl.domElement
+  if (!canvas || state.phase !== 'idle' || !piecesSoFar[inventoryID]) return
+  const zero = { q: 0, r: 0, s: 0 }
+  const bp = {
+    uid: NEW_UID,
+    inventoryID,
+    rotation: useBoundStore.getState().penModeRotation,
+    altitude: 0,
+    pieceCoords: zero,
+  }
+  canvas.setPointerCapture(event.pointerId)
+  beginPress(start, bp, [bp], zero)
+  onWindowPointerMoveCapture(event)
+}
+function returnPieces(bp: BoardPiece, event: PointerEvent) {
+  const store = useBoundStore.getState()
+  const ids = store.selectedPieceIDs.includes(bp.uid)
+    ? store.selectedPieceIDs
+    : [bp.uid]
+  store.pushPendingUndoSelectionRestore([...ids])
+  const history = useBoundStore.temporal.getState()
+  try {
+    for (const [i, id] of ids.entries()) {
+      const item = store.boardPieces.find((p) => p.uid === id)
+      if (!item) continue
+      const view = getR3F?.()
+      const rect = view?.gl.domElement.getBoundingClientRect()
+      const center = getBoardHex3DCoords({
+        ...item.pieceCoords,
+        altitude: item.altitude,
+      })
+      const projected =
+        view && new Vector3(center.x, center.y, center.z).project(view.camera)
+      const origin =
+        rect && projected && ids.length > 1
+          ? {
+              x: rect.x + ((projected.x + 1) * rect.width) / 2,
+              y: rect.y + ((1 - projected.y) * rect.height) / 2,
+            }
+          : sample(event)
+      window.dispatchEvent(
+        new CustomEvent('dock-return', {
+          detail: { ...origin, id: item.inventoryID, index: i },
+        }),
+      )
+      if (i === 1) history.pause()
+      store.unpaintTile(id)
+    }
+  } finally {
+    if (ids.length > 1) history.resume()
+  }
+  store.setSelectedPieceIDs([])
+}
 /** A drag is in progress (cheap; check it before costly lookups). */
 export const isDragging = () => state.phase === 'dragging'
 export const isVoidMatDragging = () =>
@@ -792,6 +1037,7 @@ export function reportDragTargetHex(
   worldPoint?: { x: number; z: number },
   screenPoint?: { x: number; y: number },
 ): boolean {
+  if (hex && paintStroke(hex, worldPoint)) return true
   if (state.phase !== 'dragging' || !dragged || !hex) return false
   const shifted = getTouchOffsetTarget(hex, worldPoint, screenPoint)
   const shiftedOwnerUID =
@@ -1001,7 +1247,7 @@ function setTarget(
   const original =
     store.boardPieces.find((bp) => bp.uid === dragged?.bp.uid) ?? dragged.bp
   const displayedLevel =
-    store.cameraMode === 'birdsEye'
+    store.cameraMode === 'birdsEye' && dragged.bp.uid !== NEW_UID
       ? getPieceDisplayedLevel(piece, original, {
           boardHexes: store.boardHexes,
           boardPieces: store.boardPieces,
@@ -1036,7 +1282,67 @@ function setTarget(
     hexMap,
     setsUsed: hexMap.setsUsed,
   }
-  const target = evaluateDragTarget(
+  function evaluate(
+    ...args: Parameters<typeof evaluateDragTarget>
+  ): DragTarget {
+    const [board, piece, bp, pointerHex, , , worldPoint, policy] = args
+    if (bp.uid !== NEW_UID) return evaluateDragTarget(...args)
+    const {
+      resolution,
+      evaluation,
+      unsupported,
+      unsupportedReason,
+      automaticBases,
+    } = getPlacementPreviewState(
+      piece,
+      pointerHex,
+      bp.rotation,
+      board,
+      worldPoint,
+      store.isOverlayPiecesFollowLand,
+      policy,
+    )
+    const grabbedHex = isPlacementBlocked(resolution)
+      ? null
+      : { ...resolution.coords, altitude: resolution.altitude }
+    return {
+      pointerHex,
+      grabbedHex,
+      resolution,
+      evaluation,
+      members: [
+        {
+          uid: bp.uid,
+          bp,
+          piece,
+          resolution,
+          evaluation,
+          previewHex: grabbedHex ?? pointerHex,
+          unsupported,
+          unsupportedReason,
+        },
+        ...(automaticBases ?? []).map((base, index) => {
+          const uid = `${NEW_UID}:base:${index}`
+          return {
+            uid,
+            piece: base.piece,
+            bp: {
+              uid,
+              inventoryID: base.piece.id,
+              pieceCoords: base.coords,
+              altitude: base.altitude,
+              rotation: base.rotation,
+            },
+            resolution: base,
+            evaluation: { ...evaluation, footprintHexes: [] },
+            previewHex: { ...base.coords, altitude: base.altitude },
+            unsupported,
+          }
+        }),
+      ],
+    }
+  }
+  const target = evaluate(
     placementBoard,
     piece,
     transformed.bp,
@@ -1076,7 +1382,7 @@ function setTarget(
             ? { ...candidateHex, pieceRotation: transformed.bp.rotation }
             : candidateHex
         return !isOffMap(
-          evaluateDragTarget(
+          evaluate(
             placementBoard,
             piece,
             transformed.bp,
@@ -1189,6 +1495,16 @@ export function commitMoveDecision(
 
 function drop(target: DragTarget | null) {
   if (!dragged) return
+  if (dragged.bp.uid === NEW_UID) {
+    if (target)
+      placeFromGesture(
+        dragged.bp.inventoryID,
+        normalizeRotationSteps(dragged.bp.rotation + rotationSteps),
+        target.pointerHex,
+        dragged.targetWorldPoint,
+      )
+    return
+  }
   const decision = decideDrop(dragged.bp.uid, target)
   if (decision.type === 'move') {
     commitMoveDecision(decision)

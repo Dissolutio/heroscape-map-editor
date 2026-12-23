@@ -549,6 +549,24 @@ export async function setPen(
   rotation?: number,
   preserveSelection?: boolean,
 ) {
+  // Use the visible stock button for ordinary paint setup. The bridge
+  // also supports exact rotations, hidden families and preserved selections.
+  if (
+    rotation === undefined &&
+    !preserveSelection &&
+    /^[a-zA-Z0-9_-]+$/.test(penMode)
+  ) {
+    const id = penMode + (size || '')
+    const tile = page.locator(`[data-stock="${id}"]`)
+    if ((await tile.isVisible()) && (await tile.isEnabled())) {
+      if (
+        (await tile.getAttribute('aria-pressed')) !== 'true' ||
+        !(await page.getByText('Stop painting', { exact: true }).isVisible())
+      )
+        await tile.dblclick()
+      return
+    }
+  }
   await page.evaluate(
     ({ mode, pieceSize, penRotation, preserveSelection: preserve }) =>
       window.__TEST__?.setPen(mode, pieceSize, penRotation, preserve),

@@ -301,10 +301,10 @@ test('desktop build dock changes the active piece, size, rotation and level', as
   await waitForAppReady(page)
   const dock = await pickPieceByName(page, 'Sand')
   const size = dock.getByRole('button', {
-    name: '2, 2-hex sized piece',
+    name: '2-hex Sand',
     exact: true,
   })
-  await size.click()
+  await size.dblclick()
   await expect(size).toHaveAttribute('aria-pressed', 'true')
   const rotation = dock.getByRole('button', {
     name: '1-times rotated 60 degrees',

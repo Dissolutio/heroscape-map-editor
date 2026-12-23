@@ -56,8 +56,9 @@ test('mobile picker retains its selection through collapse and Settings', async 
   await expect(handle).toHaveAttribute('aria-expanded', 'true')
 
   await pickPieceByName(page, 'Sand')
-  const size = dock.getByRole('button', { name: '2, 2-hex sized piece' })
-  await size.click()
+  await dock.locator('[data-family=Land]').click()
+  const size = dock.locator('[data-stock=s2]')
+  await size.dblclick()
   await openBuildPicker(page)
   await handle.focus()
   await page.keyboard.press('Space')

@@ -61,6 +61,9 @@ for (const phone of [false, true]) {
         } else {
           await expect(picker).toBeVisible()
         }
+        const active = dock.getByRole('button', { name: /^Active Piece / })
+        await expect(active).toContainText(name)
+        await active.dblclick()
         await waitForStillMap(page)
         const target = { q: 2, r: 2, altitude: 0 }
         if (phone) {

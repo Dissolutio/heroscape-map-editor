@@ -375,21 +375,23 @@ test('dragging and rotating a castle wall moves its base as one undoable group',
 test('b. a press and release without moving still toggles the selection', async ({
   page,
 }) => {
+  await page.clock.install()
   const rock = await selectRock(page)
-  // on the selected piece: deselects (today's toggle), nothing moves
+  // Space the taps outside the removal gesture.
+  await page.clock.fastForward(400)
   await clickPiece(page, rock)
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([])
   expect((await piece(page, rock))?.pieceCoords).toEqual({ q: 1, r: 2, s: -3 })
-  // on an unselected piece: selects
+  await page.clock.fastForward(400)
   await clickPiece(page, rock)
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([rock])
 })
 
-test('c. dragging an unselected piece orbits the camera and moves nothing', async ({
+test('c. dragging an unselected piece moves only that piece and holds the camera', async ({
   page,
 }) => {
   await useView(page, true)
@@ -397,10 +399,14 @@ test('c. dragging an unselected piece orbits the camera and moves nothing', asyn
   const pieces = await page.evaluate(() => window.__TEST__?.listPieces())
   const pose = await cameraPose(page)
   await dragPiece(page, rock, { q: 2, r: 2, altitude: 1 })
-  await expect.poll(() => cameraPose(page)).not.toEqual(pose)
-  expect(await page.evaluate(() => window.__TEST__?.listPieces())).toEqual(
-    pieces,
-  )
+  expect(await cameraPose(page)).toEqual(pose)
+  await expect
+    .poll(async () => (await piece(page, rock))?.pieceCoords)
+    .toEqual({ q: 2, r: 2, s: -4 })
+  await undoButton(page).click()
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.listPieces()))
+    .toEqual(pieces)
   expect((await snapshot(page))?.drag).toBeNull()
 })
 

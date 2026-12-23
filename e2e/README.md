@@ -313,6 +313,15 @@ test. `paintPiece(inventoryID, coords, altitude, rotation?)` invokes the real
 paint action for cases where an existing model occludes the target hex.
 `hoverHex` in `e2e/fixtures.ts` moves the mouse to the projected hex position.
 
+### Pulling and painting
+
+`pull-to-build.spec.ts` pulls stock from the dock with mouse and touch,
+turns with R and a second finger, selects on the first tap, returns on
+the second and checks that a stroke undoes as one change. The stock row
+uses `data-stock` with the exact inventory ID. On phones open the family
+first. `activePieceID` and `activeMode` describe the Active Piece even
+when the internal `penMode` is `select` and taps only select.
+
 ## Clicking the canvas
 
 Never click guessed coordinates. Ask the app where something is:
@@ -339,8 +348,7 @@ or to read `snapshot().drag` mid-drag; finish with `page.mouse.up()`). The one
 selected piece or an all-draggable selected group drags in any pen mode,
 including start zones. A press that stays within the click tolerance keeps
 that pen's usual click behavior. Dropping a start zone onto an occupied
-start-zone position is refused so it cannot disappear. A drag that starts
-anywhere else or with a non-draggable member orbits the camera. While dragging,
+start-zone position is refused so it cannot disappear. Dragging an unselected piece moves it immediately. Drag empty space to move the camera. While dragging,
 the moving pieces are see-through to the pointer, so
 `drag.targetHex` over their own spots is the hex under them.
 For a target that is itself a model (for example, a Laur pillar port), use

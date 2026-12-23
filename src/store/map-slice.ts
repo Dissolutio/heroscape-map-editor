@@ -168,7 +168,11 @@ export interface MapSlice extends MapState {
       Pick<ObjectiveMarker, 'size' | 'rotation' | 'style' | 'content' | 'name'>
     >,
   ) => void
-  moveObjectiveMarker: (uid: string, anchor: ObjectiveMarkerAnchor) => void
+  moveObjectiveMarker: (
+    uid: string,
+    anchor: ObjectiveMarkerAnchor,
+    rotation?: ObjectiveMarker['rotation'],
+  ) => void
   removeObjectiveMarker: (uid: string) => void
   loadMap: (
     map: MapState & { dimensionsAdjusted?: boolean },
@@ -1243,13 +1247,13 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
       selection: { pieceUIDs: [], objectiveMarkerUID: uid },
     })
   },
-  moveObjectiveMarker: (uid, anchor) => {
+  moveObjectiveMarker: (uid, anchor, rotation) => {
     const existing = get().hexMap.objectiveMarkers ?? []
     const state = get()
     const current = existing.find((marker) => marker.uid === uid)
     if (!current) return
     const [normalized] = normalizeObjectiveMarkers([
-      { ...current, anchor, uid },
+      { ...current, anchor, uid, rotation: rotation ?? current.rotation },
     ])
     if (!normalized) return
     const placement = getObjectiveMarkerPlacementStatus({

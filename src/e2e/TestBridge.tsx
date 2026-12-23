@@ -710,6 +710,8 @@ function TestBridgeInner() {
           viewingLevel: s.viewingLevel,
           cameraMode: s.cameraMode,
           birdsEyeLook: s.birdsEyeLook,
+          activePieceID: getPieceIDForPenMode(s.lastPenMode, s.lastPenSize),
+          activeMode: s.lastPenMode,
           penMode: s.penMode,
           penPieceID: getPieceIDForPenMode(s.penMode, s.pieceSize),
           selectedPieceIDs: [...s.selectedPieceIDs],
