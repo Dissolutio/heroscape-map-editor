@@ -375,16 +375,19 @@ test('dragging and rotating a castle wall moves its base as one undoable group',
 test('b. a press and release without moving still toggles the selection', async ({
   page,
 }) => {
-  await page.clock.install()
+  // Native pointer timestamps keep advancing independently of page.clock.
+  const outsideDoubleTapWindow = async () => {
+    const start = await page.evaluate(() => performance.now())
+    await page.waitForFunction((t) => performance.now() - t > 350, start)
+  }
   const rock = await selectRock(page)
-  // Space the taps outside the removal gesture.
-  await page.clock.fastForward(400)
+  await outsideDoubleTapWindow()
   await clickPiece(page, rock)
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([])
   expect((await piece(page, rock))?.pieceCoords).toEqual({ q: 1, r: 2, s: -3 })
-  await page.clock.fastForward(400)
+  await outsideDoubleTapWindow()
   await clickPiece(page, rock)
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
