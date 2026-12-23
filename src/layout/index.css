@@ -415,6 +415,9 @@ canvas {
   }
 }
 @media (width < 600px) {
+  .build-toolbox-actions {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
   .camera-controls-desktop {
     display: none;
   }

@@ -357,7 +357,20 @@ test('phone toolbox selects everything resting on the selected piece', async ({
   const action = page
     .getByTestId('selected-piece-toolbox')
     .getByRole('button', { name: 'Select with everything on top' })
+  await expect(action).toContainText('Stack')
   await expect(action).toBeEnabled()
+  const actions = page.locator('.build-toolbox-actions')
+  for (const viewport of [
+    { width: 360, height: 640 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport)
+    await waitForAppReady(page)
+    const height = await actions.evaluate(
+      (element) => element.getBoundingClientRect().height,
+    )
+    expect(height).toBe(44)
+  }
   await action.click()
   await expect
     .poll(() =>

@@ -175,7 +175,7 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
           onClick={() => setSelectedPieceIDs(piecesOnTop)}
           variant="outline"
         >
-          Select with everything on top
+          Stack
         </Button>
         <Button
           aria-label="Rotate piece"
