@@ -37,6 +37,9 @@ conversion, previews, fixed pieces, seated bases, and fixed-level dragging.
 including cancellation and stale-hover protection.
 `drag-move.test.ts` covers direct castle base/wall drag pairing and exclusions;
 `store-undo-redo.test.ts` covers paired movement, rotation, deletion, and undo.
+`box-selection.test.ts` covers rectangle hit testing for multi-hex and
+center-only pieces, hidden-level filtering, empty boxes, inclusive edges, and
+all four drag directions, plus additive expansion of selected seated groups.
 
 `unsupported-presentation.test.ts` covers support explanations, marker
 surfaces, visibility-aware selection, load warnings and drag simulation.

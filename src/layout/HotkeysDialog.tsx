@@ -261,6 +261,10 @@ export default function HotkeysDialog({
             Close
           </Button>
         </div>
+        <p className="m-0 text-muted-foreground text-sm">
+          Hold Shift and drag to add visible pieces in a box. Shift-click
+          toggles one piece.
+        </p>
         <TextField
           label="Search hotkeys"
           size="sm"
