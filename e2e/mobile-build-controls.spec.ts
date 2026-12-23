@@ -567,8 +567,10 @@ test('mobile places, adjusts, deletes, and finishes', {
     .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
     .toBe(beforePieces?.length ?? 0)
 
-  await setPen(page, 'select', 0)
-  await clickPiece(page, placed.uid)
+  await actions.getByRole('button', { name: /^Undo/ }).click()
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
+    .toBe((beforePieces?.length ?? 0) + 1)
   const doneToolbox = page.getByTestId('selected-piece-toolbox')
   await expect(doneToolbox).toBeVisible()
   await doneToolbox.getByRole('button', { name: 'Done' }).click()
