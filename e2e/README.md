@@ -54,7 +54,8 @@ own drops.
 `snackbars.spec.ts` checks persistent load summaries, replacement on repeated
 loads, and separation from mobile build controls in portrait and landscape.
 `build-dock.spec.ts` checks piece selection and placement from all eight families
-on desktop and a 360 × 640 touch viewport, plus camera-aligned rotation and level entry.
+on desktop and a 360 × 640 touch viewport, repeated compact rotation taps on a
+phone, camera-aligned rotation, and level entry.
 `mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
 the selected-piece toolbox, drag-target support reasons, and condensed
 landscape layout.

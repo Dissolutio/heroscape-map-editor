@@ -2,7 +2,7 @@
   "hexMap": {
     "id": "1736912556053",
     "name": "The Shattered Table",
-    "shape": "rectangle",
+    "shape": "infinite",
     "width": 19,
     "length": 15
   },

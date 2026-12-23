@@ -88,6 +88,36 @@ for (const phone of [false, true]) {
   })
 }
 
+test.describe('phone compact rotation', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test('keeps the rotation footprint visible through repeated taps', async ({
+    page,
+  }) => {
+    await page.goto(FIXTURE_URL)
+    await waitForAppReady(page)
+    const dock = await pickPieceByName(page, 'Cannon')
+    const grid = dock.getByTestId('rotation-grid')
+    const rotate = dock.getByRole('button', { name: 'Rotate piece' })
+    const footprint = grid.locator('svg > g[opacity="1"] path')
+
+    await expect(footprint).toHaveCount(1)
+    let transform = await footprint.getAttribute('transform')
+    for (let turn = 0; turn < 5; turn += 1) {
+      await rotate.tap()
+      await expect
+        .poll(() => footprint.getAttribute('transform'))
+        .not.toBe(transform)
+      transform = await footprint.getAttribute('transform')
+    }
+
+    const backgroundColor = await rotate.evaluate(
+      (button) => getComputedStyle(button).backgroundColor,
+    )
+    expect(backgroundColor).toMatch(/rgba\([^)]*,\s*0(?:\.\d+)?\)$/)
+  })
+})
+
 test('camera turn moves rotation sectors with the footprint', async ({
   page,
 }) => {
