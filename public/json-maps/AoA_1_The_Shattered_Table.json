@@ -4,8 +4,7 @@
     "name": "The Shattered Table",
     "shape": "infinite",
     "width": 19,
-    "length": 15,
-    "setsUsed": ["C"]
+    "length": 15
   },
   "boardPieces": {
     "0~-2~14~4~g24": "g24",

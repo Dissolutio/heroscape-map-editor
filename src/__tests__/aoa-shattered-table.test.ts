@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import { convertMapShape } from '../data/convertMapShape'
 import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
-import { getSetConstrainedInventory } from '../utils/terrain-constraints'
 import type { BoardPiece, HexMap } from '../types'
 import { normalizeBoardPieces } from '../utils/map-utils'
 
@@ -28,11 +27,11 @@ const pieceEntries = Object.entries(mapData.boardPieces).sort(([a], [b]) =>
 const withoutUID = ({ uid: _uid, ...piece }: BoardPiece) => piece
 
 describe('default Age of Annihilation map', () => {
-  it('is infinite with one AoA master set and preserves its original pieces', () => {
+  it('is infinite and preserves its original pieces', () => {
     expect(mapData.hexMap).toMatchObject({
       shape: 'infinite',
-      setsUsed: ['C'],
     })
+    expect(mapData.hexMap.setsUsed).toBeUndefined()
     expect(pieceEntries).toHaveLength(68)
     expect(
       createHash('sha256').update(JSON.stringify(pieceEntries)).digest('hex'),
@@ -51,23 +50,12 @@ describe('default Age of Annihilation map', () => {
     )
   })
 
-  it('loads without conflicts or exceeding the AoA set inventory', () => {
+  it('loads without conflicts', () => {
     const boardPieces = normalizeBoardPieces(Object.keys(mapData.boardPieces))
     const loaded = buildupJsonFileMap(boardPieces, mapData.hexMap)
-    const setInventory = getSetConstrainedInventory(loaded.hexMap.setsUsed)
-    const usedInventory = loaded.boardPieces.reduce<Record<string, number>>(
-      (counts, piece) => {
-        counts[piece.inventoryID] = (counts[piece.inventoryID] ?? 0) + 1
-        return counts
-      },
-      {},
-    )
 
     expect(loaded.droppedPieces).toEqual([])
     expect(loaded.boardPieces).toHaveLength(68)
     expect(computeConflictedPieceUIDs(loaded.boardPieces)).toEqual([])
-    for (const [pieceID, count] of Object.entries(usedInventory)) {
-      expect(setInventory[pieceID] ?? 0).toBeGreaterThanOrEqual(count)
-    }
   })
 })
