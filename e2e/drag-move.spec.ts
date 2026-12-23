@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { TestInfo } from '@playwright/test'
+import { mapTableHexes } from '../src/data/fitMapToPieces'
+import { genBoardHexID } from '../src/utils/map-utils'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 import {
   clickPiece,
@@ -641,7 +643,7 @@ test('Laur add-on drag preview shows its unsupported amber state', async ({
   })
 })
 
-test('g. a drop that would hang off the map is refused with the message', async ({
+test('g. a two-hex drag to the corner holds a fitting spot and undo restores it', async ({
   page,
 }) => {
   // a g2 at (2, 2) pointing west covers (2, 2) and (1, 2)
@@ -661,28 +663,61 @@ test('g. a drop that would hang off the map is refused with the message', async 
   )
   await waitForAppReady(page)
   const g2 = await findPieceUid(page, { inventoryID: 'g2' })
+  const undos = await undoCount(page)
   await clickPiece(page, g2)
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([g2])
-  // grabbed at its origin and dropped on the corner, its west hex is off
+  // The pointer reaches the corner, while the held origin keeps the west hex
+  // on the map.
   await startDrag(page, g2, { q: 0, r: 0, altitude: 0 })
   await expect
     .poll(async () => (await snapshot(page))?.drag)
-    // the whole g2 footprint, the hex off the map included
     .toMatchObject({
-      targetStatus: 'blocked',
-      reason: 'offMap',
+      state: 'dragging',
+      targetStatus: 'ok',
       footprintCount: 2,
+      targetHex: { q: 1, r: 0, altitude: 0 },
     })
+  const heldCoords = { q: 1, r: 0, s: -1 }
+  const tableHexes = mapTableHexes({
+    ...FIXTURE_HEX_MAP,
+    shape: 'rectangle',
+    width: 6,
+    length: 6,
+  })
+  expect(tableHexes.has(genBoardHexID({ ...heldCoords, altitude: 0 }))).toBe(
+    true,
+  )
+  expect(
+    tableHexes.has(
+      genBoardHexID({
+        q: heldCoords.q - 1,
+        r: heldCoords.r,
+        s: heldCoords.s + 1,
+        altitude: 0,
+      }),
+    ),
+  ).toBe(true)
   await page.mouse.up()
+  await expect
+    .poll(async () => (await piece(page, g2))?.pieceCoords)
+    .toEqual(heldCoords)
   await expect(
     page
       .getByRole('alert')
       .filter({ hasText: 'That piece would hang off the edge of the map.' }),
-  ).toBeVisible()
-  expect((await piece(page, g2))?.pieceCoords).toEqual({ q: 2, r: 2, s: -4 })
+  ).toHaveCount(0)
+  expect(await undoCount(page)).toBe(undos + 1)
   expect((await snapshot(page))?.drag).toBeNull()
+  await undoButton(page).click()
+  await expect
+    .poll(async () => (await piece(page, g2))?.pieceCoords)
+    .toEqual({
+      q: 2,
+      r: 2,
+      s: -4,
+    })
 })
 
 test('h. dropping a piece on a stack taller than the view raises the viewing level', async ({
