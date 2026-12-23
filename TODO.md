@@ -30,6 +30,18 @@ Same text as the Project doc `claude/roadmap.md`.
 - 👤 Flat tiles look: try it on a phone; make it the default?
 - 👤 One switch: Bird's eye, Free or Print (owner is designing it)
 - Flat tiles: draw the last 11 partial pieces in full
+- Onion skin: each level further up is fainter, 7+ very faint (0.2 today)
+- Remove the red and blue axis lines from the 3D view
+- Bird's eye replaces the 2D view: remove its page in one clean commit
+- "Download SVG" group in the menu: today's options, plus chosen levels
+
+### Build dock (mockup first, shared with the owner)
+
+- 👤 Piece picker: families, then icon tiles, with recent pieces on top
+- Piece icons: small pictures of the real models, with a quality setting
+- Rotation: mini-grid of the footprint at the camera's angle; tap to turn
+- Viewing level: one big number
+- 👤 Undo/Redo: move from the top right to the dock?
 
 ### Terrain sets
 
