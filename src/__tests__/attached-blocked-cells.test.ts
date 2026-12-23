@@ -1,3 +1,4 @@
+import { replayWithConflictContacts as rebuildBoardStateFromPieces } from './helpers/replayWithConflictContacts'
 /**
  * ATTACHED PIECES: BLOCKED CELLS (`blocked-hexes` in data/hexGrid/pieceFeatures.ts)
  *
@@ -22,7 +23,6 @@ import {
 } from '../data/hexGrid/pieceCells'
 import { evaluatePlacement } from '../data/placement'
 import { piecesSoFar } from '../data/pieces'
-import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import type { BoardPiece, CubeCoordinate, HexMap } from '../types'
 import { Pieces } from '../types'

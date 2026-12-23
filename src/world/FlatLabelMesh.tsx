@@ -230,7 +230,7 @@ export function FlatLabelMesh({
       raycast={() => null}
       frustumCulled={false}
       renderOrder={12}
-      userData={userData}
+      userData={{ ...userData, boxSelectionIgnore: true }}
       dispose={null}
     />
   )

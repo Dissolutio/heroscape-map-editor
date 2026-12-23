@@ -17,7 +17,6 @@ export function StartZone3D({
   pid?: string
   inventoryID: string
 }) {
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const useLegacyStartZones = useBoundStore((s) => s.useLegacyStartZones)
@@ -34,14 +33,8 @@ export function StartZone3D({
       { x: event.point.x, z: event.point.z },
     )
   }
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const yellowColor = 'yellow'
-  const isSelected = pid ? selectedPieceIDs.includes(pid) : false
-  const isHighlighted = (pid && hoveredPieceID === pid) || isSelected
   const colorScheme = useLegacyStartZones ? hexTerrainColor : svgColors
-  const color = isHighlighted
-    ? yellowColor
-    : colorScheme[inventoryID as keyof typeof colorScheme]
+  const color = colorScheme[inventoryID as keyof typeof colorScheme]
   return (
     <mesh
       onPointerUp={pid ? onPointerUp : undefined}

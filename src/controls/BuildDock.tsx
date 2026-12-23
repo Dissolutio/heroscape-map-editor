@@ -197,7 +197,7 @@ export function BuildDock({
           <>
             {!is2DOpen && (
               <>
-                {!isMarker && <PieceSizeSelect />}
+                {!isMarker && <PieceSizeSelect penMode={displayMode} />}
                 <div className="build-piece-tools">
                   {selectButton}
                   <TouchHelp

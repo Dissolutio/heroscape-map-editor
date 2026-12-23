@@ -343,6 +343,21 @@ canvas {
   pointer-events: none;
   box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
 }
+.placement-preview-reason--action,
+.build-toolbox-conflict-button {
+  min-height: 44px;
+  pointer-events: auto;
+  cursor: pointer;
+  text-align: left;
+}
+.conflict-inspection-label {
+  position: absolute;
+  top: 0.5rem;
+  left: 50%;
+  z-index: 30;
+  transform: translateX(-50%);
+  text-align: center;
+}
 .placement-preview-reason--unsupported {
   color: var(--warning);
 }
@@ -608,7 +623,7 @@ canvas {
   }
 }
 @media (pointer: coarse) {
-  .placement-preview-reason {
+  .placement-preview-reason:not(.conflict-inspection-label) {
     display: none;
   }
   .viewing-level-desktop {

@@ -7,6 +7,7 @@ import {
   FIXTURE_URL,
   mapUrl,
   test,
+  setPen,
   waitForAppReady,
   waitForStillMap,
 } from './fixtures'
@@ -31,6 +32,69 @@ const supportedMap = mapUrl(
       return `0~${(index % 6) - Math.floor(r / 2)}~${r}~0~${Pieces.grass1}`
     }),
 )
+
+test('a first visit keeps the Grass 1 pen after loading the default map', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: 'http://localhost:5173',
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await context.newPage()
+  try {
+    await page.goto('/hs?e2e=1')
+    await waitForAppReady(page)
+    const dock = buildDock(page)
+    await expect(
+      dock.getByRole('button', { name: 'Build picker' }),
+    ).toContainText('Grass')
+    const sizes = dock.getByRole('group', {
+      name: 'piece select for current pen mode',
+    })
+    await expect(
+      sizes.getByRole('button', { name: '1, 1-hex sized piece' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      await page.evaluate(() => window.__TEST__?.snapshot().pieceCount),
+    ).toBeGreaterThan(0)
+  } finally {
+    await context.close()
+  }
+})
+
+test('Select shows remembered sizes and choosing one restores that pen', async ({
+  page,
+}) => {
+  await page.goto(FIXTURE_URL)
+  await waitForAppReady(page)
+  const dock = buildDock(page)
+  const sizes = dock.getByRole('group', {
+    name: 'piece select for current pen mode',
+  })
+
+  await setPen(page, 'g', 3)
+  await setPen(page, 'select', 0)
+  await expect(
+    sizes.getByRole('button', { name: '3, 3-hex sized piece' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await sizes.getByRole('button', { name: '1, 1-hex sized piece' }).click()
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().penPieceID))
+    .toBe('g1')
+
+  await setPen(page, 'select', 0)
+  await setPen(page, 'gn', 1)
+  await setPen(page, 'select', 0)
+  await expect(
+    sizes.getByRole('button', { name: '2, 2-hex sized piece' }),
+  ).toBeVisible()
+  await sizes.getByRole('button', { name: '2, 2-hex sized piece' }).click()
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().penPieceID))
+    .toBe('gn2')
+})
 
 for (const phone of [false, true]) {
   test.describe(phone ? '360px touch dock' : 'desktop dock', () => {

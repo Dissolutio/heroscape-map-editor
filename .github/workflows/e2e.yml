@@ -4,16 +4,22 @@ on:
   pull_request:
     branches: [dev, main]
   push:
-    branches: [main]
+    branches: [dev, main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A newer push to the same PR or branch makes the older run pointless.
+# What runs when:
+# - PR into dev: e2e-smoke and the specs the PR adds or changes.
+# - Push to dev (a merge), PR into main, push to main: the full suite.
+#
+# A newer push to a PR makes the older run pointless. On dev the running suite
+# finishes, so quick merges can't keep it from ever reporting; only the newest
+# waiting run is kept.
 concurrency:
   group: e2e-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Decides whether the browser tests are worth running. A PR that only
@@ -23,6 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       app: ${{ steps.diff.outputs.app }}
+      specs: ${{ steps.diff.outputs.specs }}
     steps:
       - name: Checkout repository
         if: ${{ github.event_name == 'pull_request' }}
@@ -39,6 +46,11 @@ jobs:
             exit 0
           fi
           files=$(git diff --name-only HEAD^1 HEAD)
+          # Added or changed spec files, on one line. Only plain file names,
+          # because they end up in a command.
+          specs=$(git diff --name-only --diff-filter=d HEAD^1 HEAD -- e2e \
+            | grep -E '^e2e/[A-Za-z0-9._/-]+\.spec\.ts$' | tr '\n' ' ' || true)
+          echo "specs=$specs" >> "$GITHUB_OUTPUT"
           echo "Changed files:"
           echo "$files"
           # Docs: any Markdown file, docs/, LICENSE and the agent notes.
@@ -63,7 +75,8 @@ jobs:
     needs: changes
     # Skipped counts as passing for a required check, so skip only when the
     # changes job said "docs only", never because it failed.
-    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
+    # The full suite already contains these tests, so a push doesn't need them.
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.app != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -96,10 +109,50 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # The specs a PR into dev adds or changes. Not a required check.
+  e2e-changed:
+    name: e2e-changed
+    needs: changes
+    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'dev' && needs.changes.outputs.specs != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the changed specs
+        env:
+          SPECS: ${{ needs.changes.outputs.specs }}
+        # unquoted on purpose: one argument per file
+        run: npx playwright test $SPECS
+
+      - name: Upload Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-changed
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
   e2e-shard:
     name: e2e (shard ${{ matrix.shard }}/5)
     needs: changes
-    if: ${{ needs.changes.outputs.app == 'true' }}
+    if: ${{ needs.changes.outputs.app == 'true' && (github.event_name != 'pull_request' || github.base_ref == 'main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -143,7 +196,8 @@ jobs:
   e2e:
     name: e2e
     needs: [changes, e2e-shard]
-    if: ${{ always() }}
+    # PRs into dev don't run the shards, so this must not report a pass there.
+    if: ${{ always() && (github.event_name != 'pull_request' || github.base_ref == 'main') }}
     runs-on: ubuntu-latest
     steps:
       - name: All shards passed

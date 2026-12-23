@@ -49,15 +49,15 @@ test('shows live map size controls and conversion across map dialogs', async ({
   await page.goto(mapUrl(rectangleMap, []))
   await waitForAppReady(page)
 
-  await openResizeShift(page)
-  const editSummary = page.getByTestId('map-size-summary')
+  const resizePanel = await openResizeShift(page)
+  const editSummary = resizePanel.getByTestId('map-size-summary')
   await expect(editSummary).toHaveCount(0)
   const lengthValue = page.getByTestId('map-size-length-value')
   const widthValue = page.getByTestId('map-size-width-value')
   await expect(lengthValue).toHaveText('3')
   await expect(widthValue).toHaveText('4')
   await expect(
-    page.getByRole('button', { name: 'Convert to hexagon map' }),
+    resizePanel.getByRole('button', { name: 'Convert to hexagon map' }),
   ).toHaveCount(0)
 
   await page

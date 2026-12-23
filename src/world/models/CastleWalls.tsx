@@ -48,16 +48,12 @@ export function CastleWall({ boardHex, onPointerUp }: Props) {
     ),
   )
   const capUserData = fortressCapUserData(boardHex.boardPieceUID ?? '')
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
   const { onPointerEnter, onPointerOut } = usePieceHoverState()
-  const isHighlighted =
-    hoveredPieceID === boardHex?.boardPieceUID ||
-    selectedPieceIDs.includes(boardHex?.boardPieceUID ?? '')
+  const isHighlighted = false
   const scaleYAdjust = 0.01 // just a little to get it out of the subterrain
   // castle walls are 10 levels tall, UNLESS stacked on another wall, then they are 9 (they have a 1-level bottom base when on land)
   const scaleY = (boardHex?.obstacleHeight ?? 9) + (1 - scaleYAdjust)
