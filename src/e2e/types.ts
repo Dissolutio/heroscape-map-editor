@@ -10,6 +10,10 @@ export type E2ESnapshot = {
   mapOriginQ: number
   mapOriginR: number
   conflictedPieceCount: number
+  undoCount: number
+  pieceOutlineUIDs: string[]
+  problemOutlineUIDs: string[]
+  inspectionPieceUIDs: string[]
   /** The derived amber (unsupported) set, in board order. Read-only. */
   unsupportedPieceUIDs: string[]
   pieceCount: number
@@ -219,6 +223,7 @@ export type E2ETestBridge = {
     matrix: number[]
     rotationOffset?: number
   }>
+  pieceOutlineSample: (uid: string) => number[] | null
   /** Show every catalogue piece as a drag ghost and an operation preview. */
   showPieceGhostCatalog: () => string[]
   dragPreviewMemberUIDs: () => string[]

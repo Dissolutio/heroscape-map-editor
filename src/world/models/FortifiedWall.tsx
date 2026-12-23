@@ -14,7 +14,6 @@ export function FortifiedWall({ pid }: { pid: string }) {
     (s) => s.isLightsAndShadowsRender,
   )
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation() // prevent pass through
@@ -28,11 +27,7 @@ export function FortifiedWall({ pid }: { pid: string }) {
       { x: event.point.x, z: event.point.z },
     )
   }
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(pid)
-  const isHighlighted = hoveredPieceID === pid || isSelected
-  const color = isHighlighted ? yellowColor : hexTerrainColor[HexTerrain.ruin]
+  const color = hexTerrainColor[HexTerrain.ruin]
   return (
     <mesh
       receiveShadow={isLightsAndShadowsRender}

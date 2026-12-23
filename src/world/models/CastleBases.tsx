@@ -47,15 +47,12 @@ export default function CastleBase({ boardHex, onPointerUp }: Props) {
   )
   const capUserData = fortressCapUserData(boardHex.boardPieceUID ?? '')
   const pieceID = boardHex.pieceID
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
-  const isSelected = selectedPieceIDs.includes(boardHex?.boardPieceUID ?? '')
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
   const { onPointerEnter, onPointerOut } = usePieceHoverState()
-  const isHighlighted = hoveredPieceID === boardHex?.boardPieceUID || isSelected
+  const isHighlighted = false
   const capGeometry = pieceID.includes(Pieces.castleBaseEnd)
     ? nodes.CastleWallEndCap.geometry
     : pieceID.includes(Pieces.castleBaseStraight)

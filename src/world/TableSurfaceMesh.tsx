@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useMemo } from 'react'
 import { useSceneColors } from '../hooks/useSceneColors'
 import {
   type ContentBounds,
@@ -6,6 +7,11 @@ import {
 import useBoundStore from '../store/store'
 import { HEXGRID_HEX_APOTHEM, HEXGRID_HEX_RADIUS } from '../utils/constants'
 import { LIT_STANDARD_MATERIAL_DEFAULTS } from './models/materials'
+import {
+  applyTableSurfaceGrain,
+  createTableSurfaceGrainTexture,
+  TABLE_SURFACE_GRAIN_CACHE_KEY,
+} from './tableSurfaceGrain'
 
 const MIN_INFINITE_TABLE = 20
 
@@ -30,6 +36,20 @@ export function TableSurfaceMesh({
         s.lookSettings.transparentPictureBackground),
   )
   const { tableColor } = useSceneColors()
+  const grainTexture = useMemo(
+    () =>
+      isLightsAndShadowsRender && !isHideTableTop
+        ? createTableSurfaceGrainTexture()
+        : null,
+    [isHideTableTop, isLightsAndShadowsRender],
+  )
+  const compileGrainShader = useCallback(
+    (shader: Parameters<typeof applyTableSurfaceGrain>[0]) => {
+      if (grainTexture) applyTableSurfaceGrain(shader, grainTexture)
+    },
+    [grainTexture],
+  )
+  useEffect(() => () => grainTexture?.dispose(), [grainTexture])
   if (
     !isLightsAndShadowsRender ||
     isHideTableTop ||
@@ -64,6 +84,8 @@ export function TableSurfaceMesh({
       <meshStandardMaterial
         {...LIT_STANDARD_MATERIAL_DEFAULTS}
         color={tableColor}
+        onBeforeCompile={compileGrainShader}
+        customProgramCacheKey={() => TABLE_SURFACE_GRAIN_CACHE_KEY}
       />
     </mesh>
   )

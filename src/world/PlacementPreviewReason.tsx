@@ -15,6 +15,7 @@ type Props = {
   footprintHexes: (CubeCoordinate & { altitude: number })[]
   fallbackHex: CubeCoordinate & { altitude: number }
   anchor: { x: number; z: number }
+  onActivate?: () => void
 }
 
 export function PlacementPreviewReason({
@@ -22,8 +23,9 @@ export function PlacementPreviewReason({
   footprintHexes,
   fallbackHex,
   anchor,
+  onActivate,
 }: Props) {
-  const labelRef = useRef<HTMLDivElement>(null)
+  const labelRef = useRef<HTMLElement | null>(null)
   const footprint = useMemo(
     () => (footprintHexes.length ? footprintHexes : [fallbackHex]),
     [fallbackHex, footprintHexes],
@@ -118,14 +120,36 @@ export function PlacementPreviewReason({
       position={[anchor.x, position.y, anchor.z]}
       zIndexRange={[100, 100]}
     >
-      <div
-        ref={labelRef}
-        className={`placement-preview-reason placement-preview-reason--${problem.kind}`}
-        data-testid="placement-preview-reason"
-        role="status"
-      >
-        {problem.text}
-      </div>
+      {onActivate ? (
+        <button
+          ref={(element) => {
+            labelRef.current = element
+          }}
+          type="button"
+          className="placement-preview-reason placement-preview-reason--action"
+          data-conflict-inspection-button=""
+          aria-label={`Inspect conflict. ${problem.text}`}
+          onPointerDown={(event) => event.stopPropagation()}
+          onPointerUp={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation()
+            onActivate()
+          }}
+        >
+          {problem.text}
+        </button>
+      ) : (
+        <div
+          ref={(element) => {
+            labelRef.current = element
+          }}
+          className={`placement-preview-reason placement-preview-reason--${problem.kind}`}
+          data-testid="placement-preview-reason"
+          role="status"
+        >
+          {problem.text}
+        </div>
+      )}
     </Html>
   )
 }

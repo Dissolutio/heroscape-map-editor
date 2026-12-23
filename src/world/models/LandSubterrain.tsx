@@ -1,5 +1,5 @@
 import type { ThreeEvent } from '@react-three/fiber'
-import React, { type PropsWithChildren } from 'react'
+import type { PropsWithChildren } from 'react'
 import usePieceHoverState from '../../hooks/usePieceHoverState'
 import useBoundStore from '../../store/store'
 import { HexTerrain, Pieces } from '../../types'
@@ -25,11 +25,7 @@ export default function LandSubterrain({
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const isSelected = selectedPieceIDs.includes(uid)
-  const isHovered = hoveredPieceID === uid
   const isDirtSubterrain =
     terrain === HexTerrain.grass ||
     terrain === HexTerrain.sand ||
@@ -47,11 +43,9 @@ export default function LandSubterrain({
     (isDirtSubterrain
       ? hexTerrainColor[HexTerrain.dirt]
       : hexTerrainColor[terrain as keyof typeof hexTerrainColor])
-  const [color, setColor] = React.useState('red')
   const regex = /\d+/g
 
   let pieceSize = inventoryID.match(regex)?.[0] ?? ''
-  const isHighlighted = isHovered || isSelected
   if (pieceSize === '7' && inventoryID === Pieces.wallWalk7) {
     pieceSize = '7B'
   }
@@ -59,14 +53,6 @@ export default function LandSubterrain({
   if (pieceSize === '6' && inventoryID === Pieces.concrete6) {
     pieceSize = '6B'
   }
-  // update color when piece is hovered/selected
-  React.useEffect(() => {
-    if (isHighlighted) {
-      setColor('yellow')
-    } else {
-      setColor(baseColor)
-    }
-  }, [baseColor, isHighlighted])
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation() // prevent pass through
@@ -82,15 +68,12 @@ export default function LandSubterrain({
   }
   const material = () => {
     const isFluid = isFluidOverride || isFluidTerrainHex(terrain)
-    if (isHighlighted) {
-      return <meshBasicMaterial color={color} transparent={isFluid} />
-    }
     if (isLightsAndShadowsRender) {
       if (isFluid) {
         return (
           <meshStandardMaterial
             {...LIT_STANDARD_MATERIAL_DEFAULTS}
-            color={color}
+            color={baseColor}
             transparent
             // opacity={FLUID_CAP_OPACITY}
           />
@@ -99,7 +82,7 @@ export default function LandSubterrain({
       return (
         <meshStandardMaterial
           {...LIT_STANDARD_MATERIAL_DEFAULTS}
-          color={color}
+          color={baseColor}
         />
       )
     }
@@ -107,13 +90,13 @@ export default function LandSubterrain({
     if (isFluid) {
       return (
         <meshBasicMaterial
-          color={color}
+          color={baseColor}
           transparent
           // opacity={FLUID_CAP_OPACITY}
         />
       )
     }
-    return <meshMatcapMaterial color={color} />
+    return <meshMatcapMaterial color={baseColor} />
   }
   const getMesh = () => {
     if (inventoryID === Pieces.tree415) {

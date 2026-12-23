@@ -68,7 +68,6 @@ export function SnowEvergreenTree({ pid }: { pid?: string }) {
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
@@ -85,11 +84,7 @@ export function SnowEvergreenTree({ pid }: { pid?: string }) {
       )
     }
   }
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(pid ?? '')
-  const isHighlighted = hoveredPieceID === pid || isSelected
-  const color = isHighlighted ? yellowColor : hexTerrainColor[HexTerrain.tree]
+  const color = hexTerrainColor[HexTerrain.tree]
 
   return (
     <>

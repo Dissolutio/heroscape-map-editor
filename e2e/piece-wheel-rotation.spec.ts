@@ -366,6 +366,10 @@ for (const view of [
       uids[0],
     )
     await moveToCanvasPoint(page, point)
+    const outlineBefore = await page.evaluate(
+      (uid) => window.__TEST__?.pieceOutlineSample(uid) ?? null,
+      uids[0],
+    )
     const turnFrames = await recordRotationPresentations(page)
     await page.mouse.wheel(0, 100)
     await page.waitForTimeout(20)
@@ -399,6 +403,14 @@ for (const view of [
         }
       })
       .toMatchObject({ seenUIDs: uids.length, hasIntermediate: true })
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (uid) => window.__TEST__?.pieceOutlineSample(uid) ?? null,
+          uids[0],
+        ),
+      )
+      .not.toEqual(outlineBefore)
   })
 }
 
@@ -442,6 +454,10 @@ test('80-piece selection animates on Low', async ({ page }) => {
     pieces[0].uid,
   )
   await moveToCanvasPoint(page, firstPosition)
+  const outlineBefore = await page.evaluate(
+    (uid) => window.__TEST__?.pieceOutlineSample(uid) ?? null,
+    pieces[0].uid,
+  )
   const turnFrames = await recordRotationPresentations(page)
   await page.mouse.wheel(0, 100)
 
@@ -460,6 +476,14 @@ test('80-piece selection animates on Low', async ({ page }) => {
       }
     })
     .toEqual({ seenUIDs: 80, hasIntermediate: true })
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (uid) => window.__TEST__?.pieceOutlineSample(uid) ?? null,
+        pieces[0].uid,
+      ),
+    )
+    .not.toEqual(outlineBefore)
 })
 
 test('selection turns back to its starting angle leave no undo step', async ({

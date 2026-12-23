@@ -17,7 +17,6 @@ Same text as the Project doc `claude/roadmap.md`.
 ### Bugs
 
 - Tiles inside a ladder's hex don't render (one owner per hex; KNOWN GAP)
-- A preview can leave its shadow behind at an earlier spot
 
 ### Pieces and rules
 
@@ -27,7 +26,6 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ### Bird's eye ([plan](docs/birds-eye-plan.md))
 
-- 👤 Flat tiles look: try it on a phone; make it the default?
 - 👤 One switch: Bird's eye, Free or Print (owner is designing it)
 - Flat tiles: draw the last 11 partial pieces in full
 - Bird's eye replaces the 2D view: remove its page in one clean commit
@@ -38,25 +36,33 @@ Same text as the Project doc `claude/roadmap.md`.
 - Piece icons: small pictures of the real models, with a quality setting
 - Final styling of the dock (owner's call once it has been used)
 
-### Bird's eye rules
-
-- Only the viewed level can be hovered, selected or picked
-- Clicking a piece selects it with any pen; empty hexes paint
-- Changing the view level never moves the selected piece
-
 ### Readability (Free and Bird's eye)
 
 - Selected piece: a clear outline, not solid yellow
 - Solid land in Medium and High: a clear seam between pieces
 - Conflicts: click the badge to slide the pieces apart; no X's
-- Table top: a cheap texture
+- Table top: a cheap texture (#721)
 
 ### Phones
 
-- Dragging to the edge pans; fullscreen button; leftover shadows (#689)
 - Multi-select: the Select button becomes a switch; the pen comes back after
-- The map must not shift when the dock changes height
+- The map must not shift when the dock changes height (#720)
 - Action log: a tiny light that pulses in the action's color; tap for the log
+
+### Map menu
+
+- Convert the map shape from the menu in one tap (#722)
+- Personal Inventory: its own "User" section, once there are accounts
+
+### Map pictures
+
+- 👤 Camera mode: you are the camera, settings around the edges (mockup)
+- The picture becomes the camera's screen: crop, map portrait, download
+
+### First visit
+
+- 👤 Default map: has 1 sand and 1 rock more than one AoA set; which is wrong?
+- 👤 A new default map before the next release?
 
 ### Terrain sets
 
@@ -70,7 +76,6 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ### Code and tests
 
-- CI: balance the e2e shards (try `fullyParallel`)
 - CI: 8 to 10 shards for the release PR only
 - CI: run a PR's new or edited specs first, in their own job
 - Move browser tests that need no browser to Vitest, one spec at a time

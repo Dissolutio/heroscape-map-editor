@@ -43,14 +43,15 @@ function getInstanceUIDs(mesh: InstancedMesh): UIDList | undefined {
   return uids as UIDList
 }
 
-function isNonSelectablePreview(object: Object3D) {
+function isExcludedFromBoxSelection(object: Object3D) {
   let current: Object3D | null = object
   while (current) {
     const userData = current.userData
     if (
       userData.placementGhost ||
       userData.pieceGhost ||
-      userData.penPreviewPieceID
+      userData.penPreviewPieceID ||
+      userData.boxSelectionIgnore
     ) {
       return true
     }
@@ -60,7 +61,7 @@ function isNonSelectablePreview(object: Object3D) {
 }
 
 function isObjectVisible(object: Object3D) {
-  if (isNonSelectablePreview(object)) return false
+  if (isExcludedFromBoxSelection(object)) return false
   let current: Object3D | null = object
   while (current) {
     if (!current.visible) return false
@@ -391,7 +392,7 @@ export function renderVisiblePieceUIDsInRectangle(
   const oldShadowAutoUpdate = renderer.shadowMap.autoUpdate
   const originalObjectCallbacks = new Map<Mesh, Mesh['onBeforeRender']>()
   const originalMaterials = new Map<Mesh, Mesh['material']>()
-  const originalVisibility = new Map<Mesh, boolean>()
+  const originalVisibility = new Map<Object3D, boolean>()
   const originalInstanceColors = new Map<
     InstancedMesh,
     InstancedMesh['instanceColor']
@@ -443,12 +444,13 @@ export function renderVisiblePieceUIDsInRectangle(
   }
 
   scene.traverse((object) => {
-    if (!(object instanceof Mesh)) return
-    originalVisibility.set(object, object.visible)
-    if (isNonSelectablePreview(object)) {
+    if (isExcludedFromBoxSelection(object)) {
+      originalVisibility.set(object, object.visible)
       object.visible = false
       return
     }
+    if (!(object instanceof Mesh)) return
+    originalVisibility.set(object, object.visible)
     originalMaterials.set(object, object.material)
     const sourceMaterials = getMaterials(object)
     const isLandHexRenderer = object.userData.landHexRenderer === true

@@ -1,7 +1,15 @@
 import { openResizeShift } from './build-tools'
 import { openDrawer } from './drawer'
-import { expect, mapUrl, saveEvidence, test, waitForAppReady } from './fixtures'
+import {
+  expect,
+  mapUrl,
+  saveEvidence,
+  saveLocatorEvidence,
+  test,
+  waitForAppReady,
+} from './fixtures'
 import { FIXTURE_HEXAGON_MAP, FIXTURE_PIECE_IDS } from './fixture-map'
+import { openSettingsTab } from './settings'
 
 async function mapPieces(page: import('@playwright/test').Page) {
   return page.evaluate(() => window.__TEST__?.listPieces() ?? [])
@@ -10,6 +18,7 @@ async function mapPieces(page: import('@playwright/test').Page) {
 async function expectUniformPieceTranslation(
   page: import('@playwright/test').Page,
   previousPieces: Awaited<ReturnType<typeof mapPieces>>,
+  expectZeroOrigin = true,
 ) {
   const nextPieces = await mapPieces(page)
   expect(nextPieces).toHaveLength(previousPieces.length)
@@ -44,8 +53,10 @@ async function expectUniformPieceTranslation(
     })
   }
   const snapshot = await page.evaluate(() => window.__TEST__?.snapshot())
-  expect(snapshot?.mapOriginQ).toBe(0)
-  expect(snapshot?.mapOriginR).toBe(0)
+  if (expectZeroOrigin) {
+    expect(snapshot?.mapOriginQ).toBe(0)
+    expect(snapshot?.mapOriginR).toBe(0)
+  }
   return { nextPieces, offset }
 }
 
@@ -69,6 +80,30 @@ async function undoCount(page: import('@playwright/test').Page) {
 
 const undoButton = (page: import('@playwright/test').Page) =>
   page.getByRole('button', { name: /^Undo/ }).first()
+const redoButton = (page: import('@playwright/test').Page) =>
+  page.getByRole('button', { name: /^Redo/ }).first()
+
+async function setTheme(
+  page: import('@playwright/test').Page,
+  theme: 'Light' | 'Dark',
+) {
+  const settings = await openSettingsTab(page, 'General')
+  await settings.getByRole('combobox', { name: 'Theme' }).click()
+  await page.getByRole('option', { name: theme, exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-theme',
+    theme.toLowerCase(),
+  )
+  await settings.getByRole('button', { name: 'Close settings' }).click()
+  await page.evaluate(() => window.scrollTo(0, 0))
+}
+
+async function waitForMenuAnimation(page: import('@playwright/test').Page) {
+  const menu = page.getByRole('dialog', {
+    name: 'Convert Map Shape Fixture',
+  })
+  await expect.poll(async () => (await menu.boundingBox())?.x).toBe(0)
+}
 
 test('normalizes piece coordinates when converting to rectangle and hexagon', async ({
   page,
@@ -81,10 +116,11 @@ test('normalizes piece coordinates when converting to rectangle and hexagon', as
   const originalUndoCount = await undoCount(page)
   await openResizeShift(page)
 
+  const drawer = await openDrawer(page)
+  const shapeControls = drawer.getByRole('region', { name: 'Map shape' })
   await expect(
-    page.getByRole('button', { name: 'Convert to rectangle map' }),
-  ).toHaveCount(0)
-  await openDrawer(page)
+    shapeControls.getByRole('button', { name: 'Convert to rectangle map' }),
+  ).toBeVisible()
   await page.getByRole('button', { name: 'Edit Map Details' }).click()
   const detailsDialog = page.getByRole('dialog', { name: 'Edit Map' })
   await detailsDialog
@@ -210,3 +246,109 @@ test('converts to and from infinite without moving content or the camera', async
     await page.evaluate(() => window.__TEST__?.cameraPose() ?? null),
   ).toEqual(originalCameraPose)
 })
+
+for (const viewport of [
+  { name: 'phone', width: 360, height: 640 },
+  { name: 'desktop', width: 1280, height: 800 },
+]) {
+  test(`converts map shapes from the menu at ${viewport.name} size`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000)
+    await page.setViewportSize({
+      width: viewport.width,
+      height: viewport.height,
+    })
+    await page.goto(mapUrl(FIXTURE_HEXAGON_MAP, FIXTURE_PIECE_IDS))
+    await waitForAppReady(page)
+    await setTheme(page, 'Light')
+    const lightDrawer = await openDrawer(page)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect.poll(() => page.evaluate(() => window.scrollX)).toBe(0)
+    const lightShapeControls = lightDrawer.getByRole('region', {
+      name: 'Map shape',
+    })
+    await expect(lightShapeControls.getByText('Shape: Hexagon')).toBeVisible()
+    await expect(
+      lightShapeControls.getByRole('button', {
+        name: 'Convert to rectangle map',
+      }),
+    ).toBeVisible()
+    await waitForMenuAnimation(page)
+    await saveLocatorEvidence(
+      page.getByRole('dialog', { name: 'Convert Map Shape Fixture' }),
+      `map-menu-shape-${viewport.name}-light`,
+    )
+    await page.keyboard.press('Escape')
+    await setTheme(page, 'Dark')
+    const drawer = await openDrawer(page)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect.poll(() => page.evaluate(() => window.scrollX)).toBe(0)
+    const shapeControls = drawer.getByRole('region', { name: 'Map shape' })
+    await expect(shapeControls.getByText('Shape: Hexagon')).toBeVisible()
+    for (const name of [
+      'Edit Map Details',
+      'Edit Personal Inventory',
+      'View Map Inventory',
+      'View Pieces Grid',
+      'Adapt to my Collection',
+    ]) {
+      await expect(drawer.getByRole('button', { name })).toBeVisible()
+    }
+    await expect(
+      shapeControls.getByRole('button', { name: 'Convert to rectangle map' }),
+    ).toBeVisible()
+    await expect(
+      shapeControls.getByRole('button', { name: 'Convert to infinite' }),
+    ).toBeVisible()
+    await waitForMenuAnimation(page)
+    await saveLocatorEvidence(
+      page.getByRole('dialog', { name: 'Convert Map Shape Fixture' }),
+      `map-menu-shape-${viewport.name}-dark`,
+    )
+
+    const conversions = [
+      { from: 'Hexagon', to: 'Rectangle', button: 'Convert to rectangle map' },
+      { from: 'Rectangle', to: 'Hexagon', button: 'Convert to hexagon map' },
+      { from: 'Hexagon', to: 'Infinite', button: 'Convert to infinite' },
+      { from: 'Infinite', to: 'Rectangle', button: 'Convert to rectangle map' },
+      { from: 'Rectangle', to: 'Infinite', button: 'Convert to infinite' },
+      { from: 'Infinite', to: 'Hexagon', button: 'Convert to hexagon map' },
+    ] as const
+
+    for (const [index, { from, to, button }] of conversions.entries()) {
+      const originalPieces = await mapPieces(page)
+      await expect(shapeControls.getByText(`Shape: ${from}`)).toBeVisible()
+      await shapeControls.getByRole('button', { name: button }).click()
+      await expect(shapeControls.getByText(`Shape: ${to}`)).toBeVisible()
+      await waitForAppReady(page)
+      await expectUniformPieceTranslation(page, originalPieces, false)
+
+      await page.keyboard.press('Escape')
+      await expect(drawer).toBeHidden()
+      await undoButton(page).click()
+      await waitForAppReady(page)
+      expect(await mapPieces(page)).toEqual(originalPieces)
+      const reopenedDrawer = await openDrawer(page)
+      const reopenedShapeControls = reopenedDrawer.getByRole('region', {
+        name: 'Map shape',
+      })
+      await expect(
+        reopenedShapeControls.getByText(`Shape: ${from}`),
+      ).toBeVisible()
+
+      if (index < conversions.length - 1) {
+        await page.keyboard.press('Escape')
+        await expect(reopenedDrawer).toBeHidden()
+        await redoButton(page).click()
+        await waitForAppReady(page)
+        const redoneDrawer = await openDrawer(page)
+        await expect(
+          redoneDrawer
+            .getByRole('region', { name: 'Map shape' })
+            .getByText(`Shape: ${to}`),
+        ).toBeVisible()
+      }
+    }
+  })
+}

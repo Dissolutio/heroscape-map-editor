@@ -28,7 +28,6 @@ import {
   pressPieceForDrag,
   reportDragTargetHex,
 } from '../drag/dragController'
-import { applyUnlitInstanceHighlight } from './instanceHighlightShader'
 import { hexTerrainColor } from '../maphex/hexColors'
 import type { InstanceRefType } from '../maphex/instance-hex'
 import {
@@ -217,16 +216,14 @@ function SubterrainSizeGroup({
           {...LIT_STANDARD_MATERIAL_DEFAULTS}
           transparent={fluidSettings.transparent}
           opacity={fluidSettings.opacity}
-          onBeforeCompile={applyUnlitInstanceHighlight}
         />
       ) : fluidMaterialClass ? (
         <meshMatcapMaterial
           transparent={fluidSettings.transparent}
           opacity={fluidSettings.opacity}
-          onBeforeCompile={applyUnlitInstanceHighlight}
         />
       ) : (
-        <meshMatcapMaterial onBeforeCompile={applyUnlitInstanceHighlight} />
+        <meshMatcapMaterial />
       )}
       {items.map((item) => (
         <SubterrainInstance
@@ -249,8 +246,6 @@ function SubterrainInstance({
   // biome-ignore lint/suspicious/noExplicitAny: <drei Instance ref type>
   const ref = React.useRef<any>(null)
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
 
   const isDirtSubterrain =
@@ -268,8 +263,6 @@ function SubterrainInstance({
     ? hexTerrainColor[HexTerrain.dirt]
     : (genericSideColor ??
       hexTerrainColor[item.terrain as keyof typeof hexTerrainColor])
-  const isSelected = selectedPieceIDs.includes(item.uid)
-  const displayColor = isSelected ? 'yellow' : baseColor
 
   // Subterrain-6B model is authored off-center from its hex origin (needs rotating with the piece)
   const xOffset = item.size === '6B' ? -2 * HEXGRID_HEX_APOTHEM : 0
@@ -290,21 +283,13 @@ function SubterrainInstance({
     ref.current.scale.set(1, item.isFluid ? HEXGRID_HEXCAP_FLUID_SCALE : 1, 1)
   }, [item.x, item.y, item.z, item.pieceRotation, item.isFluid, xOffset])
 
-  // Effect: color, reacting to hover/selection changes from anywhere (not just this instance's pointer events)
-  React.useEffect(() => {
-    if (!ref.current) return
-    ref.current.color.set(hoveredPieceID === item.uid ? 'yellow' : displayColor)
-  }, [item.uid, hoveredPieceID, displayColor])
-
   const handlePointerEnter = (e: ThreeEvent<PointerEvent>) => {
     // the pointer sees through a piece being dragged
     if (isDragPassThrough(item.uid)) return
     e.stopPropagation() // prevent this hover from passing through and affecting behind
     onPointerEnterPID(e, item.uid)
-    ref?.current?.color?.set?.('yellow')
   }
   const handlePointerOut = (e: ThreeEvent<PointerEvent>) => {
-    ref?.current?.color?.set?.(displayColor)
     onPointerOut(e)
   }
   const handlePointerUp = (e: ThreeEvent<PointerEvent>) => {
@@ -320,6 +305,7 @@ function SubterrainInstance({
   return (
     <Instance
       ref={ref}
+      color={baseColor}
       userData={{ pieceMotionInstanceUID: item.uid }}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerOut}

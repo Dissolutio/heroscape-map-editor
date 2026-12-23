@@ -1,8 +1,14 @@
+import {
+  type ConflictContact,
+  type ReportConflict,
+  hexConflictContact,
+} from './conflictContact'
+import getPieceTemplateCoords from './rotationTransforms'
 import { HexTerrain, type MapState } from '../types'
 import { normalizeBoardPieces } from '../utils/map-utils'
 import { addPiece } from './addPiece'
 import { piecesSoFar } from './pieces'
-import { getIsBelowTable } from './hexGrid/pieceCells'
+import { getIsBelowTable, getPieceFootprintCells } from './hexGrid/pieceCells'
 import { evaluateLaurAddonConflicts } from './laurAddonConflicts'
 import { getPieceIdentityKey } from './duplicatePieces'
 import type { ObjectiveMarker } from './objectiveMarkers'
@@ -46,6 +52,7 @@ export function rebuildBoardStateFromPieces(
   initialBoardHexes: MapState['boardHexes'] = {},
   glyphsFollowLand = true,
   objectiveMarkers: readonly ObjectiveMarker[] = [],
+  reportConflict?: ReportConflict,
 ) {
   const conflicts = new Set<string>()
   let workingHexes: MapState['boardHexes'] = Object.fromEntries(
@@ -57,6 +64,9 @@ export function rebuildBoardStateFromPieces(
       ]),
   )
   let workingPieces: MapState['boardPieces'] = []
+  const duplicateGroups = reportConflict
+    ? new Map<string, string[]>()
+    : undefined
   const firstPieceByIdentity = new Map<string, string>()
 
   for (const boardPiece of normalizeBoardPieces(boardPieces)) {
@@ -67,8 +77,34 @@ export function rebuildBoardStateFromPieces(
     if (earlierUID) {
       conflicts.add(earlierUID)
       conflicts.add(boardPiece.uid)
+      if (reportConflict) {
+        const cells = getPieceFootprintCells(boardPiece)
+        const contacts = cells.length
+          ? cells
+          : getPieceTemplateCoords({
+              clickedHex: boardPiece.pieceCoords,
+              rotation: boardPiece.rotation,
+              template: piece.template,
+              isVsTile: false,
+            }).map((hex) => hexConflictContact(hex, boardPiece.altitude))
+        for (const previous of duplicateGroups?.get(identity) ?? [earlierUID]) {
+          for (const contact of contacts.length
+            ? contacts
+            : [
+                hexConflictContact(boardPiece.pieceCoords, boardPiece.altitude),
+              ]) {
+            reportConflict(previous, boardPiece.uid, contact)
+          }
+        }
+      }
     } else {
       firstPieceByIdentity.set(identity, boardPiece.uid)
+    }
+
+    if (duplicateGroups) {
+      const group = duplicateGroups.get(identity)
+      if (group) group.push(boardPiece.uid)
+      else duplicateGroups.set(identity, [boardPiece.uid])
     }
 
     const result = addPiece({
@@ -83,6 +119,7 @@ export function rebuildBoardStateFromPieces(
       permissive: true,
       allowDuplicate: true,
       glyphsFollowLand,
+      reportConflict,
     })
 
     workingHexes = result.newBoardHexes
@@ -91,10 +128,28 @@ export function rebuildBoardStateFromPieces(
       conflicts.add(displacedUID)
       conflicts.add(boardPiece.uid)
     }
-    if (getIsBelowTable(boardPiece)) conflicts.add(boardPiece.uid)
+    if (getIsBelowTable(boardPiece)) {
+      conflicts.add(boardPiece.uid)
+      if (reportConflict) {
+        for (const { cell, bottom, top } of getPieceFootprintCells(
+          boardPiece,
+        )) {
+          if (Math.floor(bottom) < 0)
+            reportConflict(boardPiece.uid, null, {
+              cell,
+              bottom,
+              top: Math.min(top, 0),
+            })
+        }
+      }
+    }
   }
 
-  for (const uid of evaluateLaurAddonConflicts(workingPieces, workingHexes)) {
+  for (const uid of evaluateLaurAddonConflicts(
+    workingPieces,
+    workingHexes,
+    reportConflict,
+  )) {
     conflicts.add(uid)
   }
   for (const uid of getOverlayCellConflicts({
@@ -102,6 +157,7 @@ export function rebuildBoardStateFromPieces(
     boardHexes: workingHexes,
     objectiveMarkers,
     followLand: glyphsFollowLand,
+    reportConflict,
   })) {
     conflicts.add(uid)
   }
@@ -111,4 +167,43 @@ export function rebuildBoardStateFromPieces(
     boardPieces: workingPieces,
     conflictedPieceUIDs: [...conflicts],
   }
+}
+
+export type PieceConflict = {
+  otherUID: string | null
+  contacts: readonly ConflictContact[]
+}
+
+/** Replay the canonical rules with contact reporting enabled for one piece. */
+export function getPieceConflicts(
+  boardPieces: MapState['boardPieces'],
+  uid: string,
+  glyphsFollowLand = true,
+  objectiveMarkers: readonly ObjectiveMarker[] = [],
+): PieceConflict[] {
+  const contactsByOtherUID = new Map<
+    string | null,
+    Map<string, ConflictContact>
+  >()
+  rebuildBoardStateFromPieces(
+    boardPieces,
+    {},
+    glyphsFollowLand,
+    objectiveMarkers,
+    (first, second, contact) => {
+      if (uid !== first && uid !== second) return
+      const other = uid === first ? second : first
+      let contacts = contactsByOtherUID.get(other)
+      if (!contacts) {
+        contacts = new Map()
+        contactsByOtherUID.set(other, contacts)
+      }
+      const { cell, bottom, top } = contact
+      contacts.set(`${cell}/${bottom}/${top}`, { cell, bottom, top })
+    },
+  )
+  return [...contactsByOtherUID].map(([otherUID, contacts]) => ({
+    otherUID,
+    contacts: [...contacts.values()],
+  }))
 }

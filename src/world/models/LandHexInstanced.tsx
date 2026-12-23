@@ -39,20 +39,19 @@ import {
   FLUID_CAP_BORDER_BLEND_WIDTH,
   FLUID_CAP_BORDER_INSET,
   FLUID_CAP_FILL_UV_WINDOW,
-  LAND_SELECTION_EDGE_BAND_RATIO,
   LAND_HEX_FLUID_MATERIAL_CLASSES,
   LAND_HEX_FLUID_VISIBILITY_FLAG,
+  LAND_HEX_PIECE_EDGE_SHIFT,
+  LAND_HEX_PIECE_SEAMS_FLAG,
+  LAND_PIECE_SEAM_WIDTH,
   type LandHexFluidMaterialClass,
   type LandHexHoverTarget,
   type LandHexInstanceDatum,
   type LandHexInstanceIndex,
-  buildLandHexInstanceData,
   buildLandHexInstanceIndex,
+  buildLandHexInstanceData,
   getLandHexFluidMaterialClass,
   getLandHexFluidMaterialSettings,
-  getLandHexHighlightValue,
-  getLandSelectionStyleOptions,
-  getLandHexHoverTransition,
   getLandHexSideUV,
   isUnrotatedSolidCapRimEnabled,
   packLandHexPbrTextureLayers,
@@ -196,10 +195,6 @@ function buildGeometry(
       new InstancedBufferAttribute(new Float32Array(instanceCount), 1),
     ],
     [
-      'landHighlight',
-      new InstancedBufferAttribute(new Float32Array(instanceCount), 1),
-    ],
-    [
       'landTextureData',
       new InstancedBufferAttribute(new Float32Array(instanceCount * 4), 4),
     ],
@@ -242,7 +237,6 @@ function makeLandMaterial(
     sideOrm: DataArrayTexture
   },
 ) {
-  const selectionStyle = getLandSelectionStyleOptions()
   const material = isLightsAndShadowsRender
     ? new MeshStandardMaterial({ ...LIT_STANDARD_MATERIAL_DEFAULTS })
     : new MeshMatcapMaterial()
@@ -425,12 +419,22 @@ function makeLandMaterial(
         );
         float landCapMinEdgeDistance =
          ${glslFloat((Math.sqrt(3) * HEXGRID_HEX_RADIUS) / 2)};
+        float landPieceEdgeDistance = landCapMinEdgeDistance;
+        float landJoinedEdgeDistance = landCapMinEdgeDistance;
+        vec2 landJoinedNormal = vec2(0.0);
         for (int edge = 0; edge < 6; edge++) {
          float edgeAngle = float(edge) * 1.0471975512;
+         vec2 edgeNormal = vec2(cos(edgeAngle), sin(edgeAngle));
          float edgeDistance =
            ${glslFloat((Math.sqrt(3) * HEXGRID_HEX_RADIUS) / 2)} -
-           dot(vLandCapLocalPosition, vec2(cos(edgeAngle), sin(edgeAngle)));
+           dot(vLandCapLocalPosition, edgeNormal);
          landCapMinEdgeDistance = min(landCapMinEdgeDistance, edgeDistance);
+         if (mod(floor(vLandPieceEdgeMask / exp2(float(edge))), 2.0) > 0.5) {
+           landPieceEdgeDistance = min(landPieceEdgeDistance, edgeDistance);
+         } else if (edgeDistance < landJoinedEdgeDistance) {
+           landJoinedEdgeDistance = edgeDistance;
+           landJoinedNormal = edgeNormal;
+         }
         }
         float landCapEdgeBlend = smoothstep(
          ${glslFloat(((FLUID_CAP_BORDER_INSET - FLUID_CAP_BORDER_BLEND_WIDTH) * HEXGRID_HEX_RADIUS * Math.sqrt(3)) / 2)},
@@ -446,14 +450,23 @@ function makeLandMaterial(
          vLandTextureUv,
          landCapInteriorBlend
         );
+        // Sample just inside the moulded rim at edges shared by the same tile.
+        if (vLandPieceSeams > 0.5 && vLandSurfaceKind > 0.5) {
+          float inset = ${glslFloat(LAND_PIECE_SEAM_WIDTH * 1.8)};
+          float joined = smoothstep(0.0, inset, landPieceEdgeDistance - landJoinedEdgeDistance);
+          float insetAmount = (1.0 - smoothstep(0.0, inset, landJoinedEdgeDistance)) * inset * joined;
+          float angle = vLandCapRotationSteps * 1.0471975512 * landCapInteriorBlend;
+          vec2 inward = -mat2(cos(angle), -sin(angle), sin(angle), cos(angle)) * landJoinedNormal;
+          landCapCellUv += inward * insetAmount / vec2(
+            ${glslFloat(Math.sqrt(3) * HEXGRID_HEX_RADIUS)}, ${glslFloat(2 * HEXGRID_HEX_RADIUS)}
+          );
+        }
         vec2 landCapTextureUv = mix(
          landCapCellUv,
          landFluidFillUv,
          landFluidFillBlend
         );`
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uLandSelectionTint = { value: selectionStyle.tint }
-    shader.uniforms.uLandSelectionEdge = { value: selectionStyle.edge }
     shader.uniforms.uLandCapRimUnrotated = {
       value: unrotatedSolidCapRim,
     }
@@ -486,13 +499,11 @@ function makeLandMaterial(
         attribute vec3 landCapColor;
         attribute vec3 landSideColor;
         attribute float landVisibility;
-        attribute float landHighlight;
         attribute float landDirection;
         attribute vec2 landSideUv;
         attribute vec4 landTextureData;
         varying vec3 vBoxSelectionColor;
         varying vec3 vLandSurfaceColor;
-        varying float vLandHighlight;
         varying vec2 vLandTextureUv;
         varying vec2 vLandUnrotatedTextureUv;
         varying float vLandTextureLayer;
@@ -501,6 +512,9 @@ function makeLandMaterial(
         varying float vLandSurfaceKind;
         varying float vLandIsFluid;
         varying float vLandFluidJoinMask;
+        varying float vLandPieceEdgeMask;
+        varying float vLandPieceSeams;
+        varying float vLandSideNeighborEdges;
         varying vec2 vLandCapLocalPosition;
         varying vec2 vLandWorldFillUv;
         varying vec3 vLandTangent;
@@ -530,11 +544,18 @@ function makeLandMaterial(
         } else if (landCapVisible < 0.5) {
           transformed = vec3(0.0);
         }
+        vLandPieceEdgeMask = mod(floor(landVisibility / ${glslFloat(LAND_HEX_PIECE_EDGE_SHIFT)}), 64.0);
+        vLandPieceSeams = floor(landVisibility / ${glslFloat(LAND_HEX_PIECE_SEAMS_FLAG)});
+        vLandSideNeighborEdges = 0.0;
+        if (landDirection >= 0.0 && vLandPieceEdgeMask > 0.0) {
+          float before = mod(landDirection + 5.0, 6.0);
+          float after = mod(landDirection + 1.0, 6.0);
+          vLandSideNeighborEdges =
+            mod(floor(vLandPieceEdgeMask / exp2(before)), 2.0) +
+            2.0 * mod(floor(vLandPieceEdgeMask / exp2(after)), 2.0);
+        }
         vLandSurfaceColor =
           landSurfaceKind > 0.5 ? landCapColor : landSideColor;
-        vLandHighlight = landSurfaceKind > 0.5
-          ? mod(landHighlight, 4.0)
-          : mod(floor(landHighlight / 4.0), 4.0);
         float capAngle = landTextureData.z * 1.0471975512;
         vec2 capPosition = vec2(
           position.x * cos(capAngle) + position.z * sin(capAngle),
@@ -599,13 +620,10 @@ function makeLandMaterial(
             ? 'uniform float uLookShine;'
             : ''
         }
-        uniform float uLandSelectionTint;
-        uniform float uLandSelectionEdge;
         uniform float uLandCapRimUnrotated;
         varying vec3 vLandSurfaceColor;
         uniform float uBoxSelectionMode;
         varying vec3 vBoxSelectionColor;
-        varying float vLandHighlight;
         varying vec2 vLandTextureUv;
         varying vec2 vLandUnrotatedTextureUv;
         varying float vLandTextureLayer;
@@ -614,6 +632,9 @@ function makeLandMaterial(
         varying float vLandSurfaceKind;
         varying float vLandIsFluid;
         varying float vLandFluidJoinMask;
+        varying float vLandPieceEdgeMask;
+        varying float vLandPieceSeams;
+        varying float vLandSideNeighborEdges;
         varying vec2 vLandCapLocalPosition;
         varying vec2 vLandWorldFillUv;
         varying vec3 vLandTangent;
@@ -640,29 +661,22 @@ function makeLandMaterial(
         ${sideNormalSample}
         ${capOrmSample}
         ${sideOrmSample}
-        float landHoverHighlight = mod(vLandHighlight, 2.0);
-        float landSelectedHighlight = step(1.5, vLandHighlight);
-        float landSelectionTint = uLandSelectionTint;
-        if (vLandSurfaceKind > 0.5 && landSelectedHighlight > 0.5) {
-          float landSelectionEdgeBand = 1.0 - smoothstep(
-            0.0,
-            ${glslFloat(
-              LAND_SELECTION_EDGE_BAND_RATIO *
-                ((Math.sqrt(3) * HEXGRID_HEX_RADIUS) / 2),
-            )},
-            landCapMinEdgeDistance
-          );
-          landSelectionTint = min(
-            1.0,
-            landSelectionTint + uLandSelectionEdge * landSelectionEdgeBand
-          );
+        if (vLandPieceEdgeMask > 0.0) {
+          float seamDistance = landPieceEdgeDistance;
+          if (vLandSurfaceKind < 0.5) {
+            seamDistance = min(
+              mod(vLandSideNeighborEdges, 2.0) > 0.5 ? 1.0 - vLandTextureUv.x : 1.0,
+              vLandSideNeighborEdges > 1.5 ? vLandTextureUv.x : 1.0
+            ) * ${glslFloat(HEXGRID_HEX_RADIUS)};
+          }
+          float width = ${glslFloat(LAND_PIECE_SEAM_WIDTH)};
+          float aa = max(fwidth(seamDistance), width * 0.08);
+          float seam = 1.0 - smoothstep(max(0.0, width - aa), width + aa, seamDistance);
+          float bevel = 1.0 - smoothstep(width, width * 1.8 + aa, seamDistance);
+          landTextureColor = mix(landTextureColor * (1.0 + 0.13 * bevel),
+            landTextureColor * 0.24, seam);
         }
-        float landSelectedTint = landSelectionTint * landSelectedHighlight;
-        diffuseColor.rgb = mix(
-          landTextureColor,
-          vec3(1.0, 1.0, 0.0),
-          mix(landSelectedTint, 1.0, landHoverHighlight)
-        );`,
+        diffuseColor.rgb = landTextureColor;`,
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -728,15 +742,6 @@ function makeLandMaterial(
       .replace(
         '#include <colorspace_fragment>',
         `#include <colorspace_fragment>
-          if (landHoverHighlight > 0.5) {
-            gl_FragColor.rgb = vec3(1.0, 1.0, 0.0);
-          } else if (landSelectedHighlight > 0.5) {
-            gl_FragColor.rgb = mix(
-              gl_FragColor.rgb,
-              vec3(1.0, 1.0, 0.0),
-              landSelectionTint
-            );
-          }
           if (uBoxSelectionMode > 0.5) {
             gl_FragColor = vec4(vBoxSelectionColor, 1.0);
           }`,
@@ -756,9 +761,6 @@ function updateInstanceMesh(
   mesh: InstancedMesh | null,
   geometry: BufferGeometry,
   items: LandHexInstanceDatum[],
-  selectedIDs: Set<string>,
-  hovered: LandHexHoverTarget,
-  surface: 'cap' | 'side' | 'both',
 ) {
   if (!mesh) return
 
@@ -770,9 +772,6 @@ function updateInstanceMesh(
   ) as InstancedBufferAttribute
   const visibilityAttribute = geometry.getAttribute(
     'landVisibility',
-  ) as InstancedBufferAttribute
-  const highlightAttribute = geometry.getAttribute(
-    'landHighlight',
   ) as InstancedBufferAttribute
   const textureDataAttribute = geometry.getAttribute(
     'landTextureData',
@@ -792,11 +791,8 @@ function updateInstanceMesh(
         item.capVisible,
         item.fluidCapJoinMask,
         item.isFluid,
+        item.pieceEdgeMask,
       ),
-    )
-    highlightAttribute.setX(
-      index,
-      getFiniteLandHexHighlightValue(item, hovered, selectedIDs, surface),
     )
     textureDataAttribute.setXYZW(
       index,
@@ -823,7 +819,6 @@ function updateInstanceMesh(
     capColorAttribute,
     sideColorAttribute,
     visibilityAttribute,
-    highlightAttribute,
     textureDataAttribute,
   ]) {
     attribute.clearUpdateRanges()
@@ -831,42 +826,6 @@ function updateInstanceMesh(
   }
   mesh.instanceMatrix.clearUpdateRanges()
   mesh.instanceMatrix.needsUpdate = true
-}
-
-function getFiniteLandHexHighlightValue(
-  item: LandHexInstanceDatum,
-  hovered: LandHexHoverTarget,
-  selectedIDs: Set<string>,
-  surface: 'cap' | 'side' | 'both',
-) {
-  const value = getLandHexHighlightValue(item, hovered, selectedIDs, surface)
-  return Number.isFinite(value) ? value : 0
-}
-
-function writeLandHighlightValues(
-  geometry: BufferGeometry,
-  items: LandHexInstanceDatum[],
-  indices: Iterable<number>,
-  selectedIDs: Set<string>,
-  hovered: LandHexHoverTarget,
-  surface: 'cap' | 'side' | 'both',
-) {
-  const attribute = geometry.getAttribute(
-    'landHighlight',
-  ) as InstancedBufferAttribute
-  const updatedIndices = [...indices]
-  if (updatedIndices.length === 0) return
-  const validIndices = updatedIndices.filter((index) => items[index])
-  if (validIndices.length === 0) return
-  for (const index of validIndices) {
-    const item = items[index]
-    attribute.setX(
-      index,
-      getFiniteLandHexHighlightValue(item, hovered, selectedIDs, surface),
-    )
-  }
-  mergeLandHexHighlightUpdateRanges(attribute, validIndices)
-  attribute.needsUpdate = true
 }
 
 export function mergeLandHexHighlightUpdateRanges(
@@ -887,19 +846,6 @@ export function mergeLandHexHighlightUpdateRanges(
   attribute.clearUpdateRanges()
   attribute.addUpdateRange(start, end - start)
   return true
-}
-
-function getHoverAffectedIndices(
-  transition: ReturnType<typeof getLandHexHoverTransition>,
-  surface: 'cap' | 'side' | 'both',
-) {
-  const updates =
-    surface === 'cap'
-      ? transition.capUpdates
-      : surface === 'side'
-        ? transition.sideUpdates
-        : [...transition.sideUpdates, ...transition.capUpdates]
-  return new Set(updates.map(({ index }) => index))
 }
 
 function handleSideSelection(
@@ -943,7 +889,6 @@ export default function LandHexInstanced({
     (s) => s.isLightsAndShadowsRender,
   )
   const shine = useBoundStore((s) => s.lookSettings.shine)
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const isWebGL2 = useThree((state) => state.gl.capabilities.isWebGL2)
   const maxTextureImageUnits = useThree(
@@ -1149,13 +1094,8 @@ export default function LandHexInstanced({
   const fluidRefs = React.useRef<
     Record<LandHexFluidMaterialClass, InstancedMesh | null>
   >({ opaque: null, ice: null })
-  const selectedIDs = React.useMemo(
-    () => new Set(selectedPieceIDs),
-    [selectedPieceIDs],
-  )
   const hoverTargetRef = React.useRef<LandHexHoverTarget>(null)
   const hoverLeaveFrameRef = React.useRef<number | null>(null)
-  const previousSelectedIDsRef = React.useRef(selectedIDs)
   const shadowProps = {
     receiveShadow: isLightsAndShadowsRender,
     castShadow: isLightsAndShadowsRender,
@@ -1215,99 +1155,16 @@ export default function LandHexInstanced({
   })
 
   React.useEffect(() => {
-    const currentSelectedIDs = new Set(
-      useBoundStore.getState().selectedPieceIDs,
-    )
-    updateInstanceMesh(
-      capRef.current,
-      capGeometry,
-      solidData,
-      currentSelectedIDs,
-      hoverTargetRef.current,
-      'cap',
-    )
-    updateInstanceMesh(
-      sideRef.current,
-      sideGeometry,
-      solidData,
-      currentSelectedIDs,
-      hoverTargetRef.current,
-      'side',
-    )
+    updateInstanceMesh(capRef.current, capGeometry, solidData)
+    updateInstanceMesh(sideRef.current, sideGeometry, solidData)
     for (const materialClass of LAND_HEX_FLUID_MATERIAL_CLASSES) {
       updateInstanceMesh(
         fluidRefs.current[materialClass],
         fluidGeometries[materialClass],
         fluidDataByClass[materialClass],
-        currentSelectedIDs,
-        hoverTargetRef.current,
-        'both',
       )
     }
   }, [capGeometry, fluidDataByClass, fluidGeometries, sideGeometry, solidData])
-
-  React.useEffect(() => {
-    const previousSelectedIDs = previousSelectedIDsRef.current
-    const changedUIDs = new Set([...previousSelectedIDs, ...selectedIDs])
-    for (const uid of [...changedUIDs]) {
-      if (previousSelectedIDs.has(uid) === selectedIDs.has(uid)) {
-        changedUIDs.delete(uid)
-      }
-    }
-
-    if (changedUIDs.size > 0) {
-      const updateSelection = (
-        mesh: InstancedMesh | null,
-        geometry: BufferGeometry,
-        items: LandHexInstanceDatum[],
-        index: LandHexInstanceIndex,
-        surface: 'cap' | 'side' | 'both',
-      ) => {
-        if (!mesh) return
-        const indices = new Set<number>()
-        for (const uid of changedUIDs) {
-          for (const instanceIndex of index.indicesByUID.get(uid) ?? []) {
-            indices.add(instanceIndex)
-          }
-        }
-        writeLandHighlightValues(
-          geometry,
-          items,
-          indices,
-          selectedIDs,
-          hoverTargetRef.current,
-          surface,
-        )
-      }
-      updateSelection(capRef.current, capGeometry, solidData, solidIndex, 'cap')
-      updateSelection(
-        sideRef.current,
-        sideGeometry,
-        solidData,
-        solidIndex,
-        'side',
-      )
-      for (const materialClass of LAND_HEX_FLUID_MATERIAL_CLASSES) {
-        updateSelection(
-          fluidRefs.current[materialClass],
-          fluidGeometries[materialClass],
-          fluidDataByClass[materialClass],
-          fluidIndices[materialClass],
-          'both',
-        )
-      }
-    }
-    previousSelectedIDsRef.current = selectedIDs
-  }, [
-    capGeometry,
-    fluidDataByClass,
-    fluidGeometries,
-    fluidIndices,
-    selectedIDs,
-    sideGeometry,
-    solidData,
-    solidIndex,
-  ])
 
   React.useEffect(
     () => () => {
@@ -1326,39 +1183,6 @@ export default function LandHexInstanced({
       previous?.isCap === next?.isCap
     ) {
       return
-    }
-    const selected = new Set(useBoundStore.getState().selectedPieceIDs)
-    const updateHover = (
-      mesh: InstancedMesh | null,
-      geometry: BufferGeometry,
-      items: LandHexInstanceDatum[],
-      index: LandHexInstanceIndex,
-      surface: 'cap' | 'side' | 'both',
-    ) => {
-      if (!mesh) return
-      const transition = getLandHexHoverTransition(previous, next, index)
-      const indices = getHoverAffectedIndices(transition, surface)
-      if (indices.size > 0) {
-        writeLandHighlightValues(
-          geometry,
-          items,
-          indices,
-          selected,
-          next,
-          surface,
-        )
-      }
-    }
-    updateHover(capRef.current, capGeometry, solidData, solidIndex, 'cap')
-    updateHover(sideRef.current, sideGeometry, solidData, solidIndex, 'side')
-    for (const materialClass of LAND_HEX_FLUID_MATERIAL_CLASSES) {
-      updateHover(
-        fluidRefs.current[materialClass],
-        fluidGeometries[materialClass],
-        fluidDataByClass[materialClass],
-        fluidIndices[materialClass],
-        'both',
-      )
     }
     hoverTargetRef.current = next
   }

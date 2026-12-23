@@ -78,16 +78,66 @@ function sampleColor(
   x: number,
   y: number,
 ): [number, number, number] {
-  const totals: [number, number, number] = [0, 0, 0]
+  const channels: [number[], number[], number[]] = [[], [], []]
   for (let dy = -2; dy <= 2; dy += 1) {
     for (let dx = -2; dx <= 2; dx += 1) {
       const offset = (Math.round(y + dy) * image.width + Math.round(x + dx)) * 4
-      totals[0] += image.data[offset]
-      totals[1] += image.data[offset + 1]
-      totals[2] += image.data[offset + 2]
+      channels[0].push(image.data[offset])
+      channels[1].push(image.data[offset + 1])
+      channels[2].push(image.data[offset + 2])
     }
   }
-  return [totals[0] / 25, totals[1] / 25, totals[2] / 25]
+  return channels.map((channel) => {
+    channel.sort((left, right) => left - right)
+    return channel[Math.floor(channel.length / 2)]
+  }) as [number, number, number]
+}
+
+function findOutlinePixels(
+  image: PNG,
+  canvas: { x: number; y: number },
+  point: { x: number; y: number },
+) {
+  const radius = 60
+  const pixels: Array<{
+    x: number
+    y: number
+    color: [number, number, number]
+  }> = []
+  const outlineColors: [number, number, number][] = [
+    [0, 110, 214],
+    [40, 169, 255],
+  ]
+  for (
+    let y = Math.max(0, Math.round(canvas.y + point.y - radius));
+    y < Math.min(image.height, Math.round(canvas.y + point.y + radius));
+    y += 1
+  ) {
+    for (
+      let x = Math.max(0, Math.round(canvas.x + point.x - radius));
+      x < Math.min(image.width, Math.round(canvas.x + point.x + radius));
+      x += 1
+    ) {
+      const offset = (y * image.width + x) * 4
+      const color: [number, number, number] = [
+        image.data[offset],
+        image.data[offset + 1],
+        image.data[offset + 2],
+      ]
+      const isBlueOutline = outlineColors.some(
+        ([red, green, blue]) =>
+          Math.max(
+            Math.abs(color[0] - red),
+            Math.abs(color[1] - green),
+            Math.abs(color[2] - blue),
+          ) < 4,
+      )
+      if (isBlueOutline) {
+        pixels.push({ x, y, color })
+      }
+    }
+  }
+  return pixels
 }
 
 async function sampleHex(
@@ -174,23 +224,11 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
     landUID,
   )
   if (!landPoint) throw new Error('Selected land piece is not on screen')
-  await page
-    .locator('canvas')
-    .first()
-    .click({
-      position: landPoint,
-      modifiers: ['Shift'],
-    })
   await expect
     .poll(() =>
       page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs ?? []),
     )
-    .toContain(modelUIDs[2])
-  await expect
-    .poll(() =>
-      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs ?? []),
-    )
-    .toContain(landUID)
+    .toEqual([modelUIDs[2]])
   await expect
     .poll(() =>
       page.evaluate(() => window.__TEST__?.listRenderedObjectiveMarkerUIDs()),
@@ -229,13 +267,60 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
         await pickFromMenu(page, tierLabel)
       }
 
+      const landColorsBeforeSelection = new Map<
+        boolean,
+        [number, number, number]
+      >()
+      for (const lightsOn of [true, false]) {
+        if ((await lights.isChecked()) !== lightsOn) {
+          if (lightsOn) await lights.check()
+          else await lights.uncheck()
+        }
+        await waitForAppReady(page)
+        const bounds = await page.locator('canvas').first().boundingBox()
+        if (!bounds) throw new Error('The WebGL canvas is not visible')
+        const image = PNG.sync.read(await page.screenshot())
+        landColorsBeforeSelection.set(
+          lightsOn,
+          sampleColor(image, bounds.x + landPoint.x, bounds.y + landPoint.y),
+        )
+      }
+      await page
+        .locator('canvas')
+        .first()
+        .click({
+          position: landPoint,
+          modifiers: ['Shift'],
+        })
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => window.__TEST__?.snapshot().selectedPieceIDs ?? [],
+          ),
+        )
+        .toContain(landUID)
+      await expect
+        .poll(() =>
+          page.evaluate(() => window.__TEST__?.snapshot().pieceOutlineUIDs),
+        )
+        .toContain(landUID)
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            window.__TEST__?.listRenderedObjectiveMarkerUIDs(),
+          ),
+        )
+        .toEqual(['objective-ground', 'objective-stacked'])
+
       const overlayColorsWithLights = new Map<
         string,
         [number, number, number]
       >()
       let highlightedModelColorWithLights: [number, number, number] | null =
         null
-      let highlightedLandColorWithLights: [number, number, number] | null = null
+      let landOutlinePixelsWithLights: ReturnType<
+        typeof findOutlinePixels
+      > | null = null
       for (const lightsOn of [true, false]) {
         if ((await lights.isChecked()) !== lightsOn) {
           if (lightsOn) await lights.check()
@@ -269,6 +354,8 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
             page.evaluate(() => window.__TEST__?.snapshot().hoveredPieceID),
           )
           .toBe(landUID)
+        await page.mouse.move(10, 700)
+        await waitForAppReady(page)
 
         const image = PNG.sync.read(await page.screenshot())
         if (lightsOn && process.env.E2E_EVIDENCE === '1') {
@@ -338,21 +425,50 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
           bounds.x + selectedLandPoint.x,
           bounds.y + selectedLandPoint.y,
         )
-        if (lightsOn) {
-          highlightedLandColorWithLights = selectedLandColor
-        } else {
-          if (!highlightedLandColorWithLights) {
-            throw new Error('Missing lit land-highlight pixel sample')
-          }
-          const largestChannelDelta = Math.max(
+        const landColorBeforeSelection = landColorsBeforeSelection.get(lightsOn)
+        if (!landColorBeforeSelection) {
+          throw new Error('Missing unselected land color sample')
+        }
+        expect(
+          Math.max(
             ...selectedLandColor.map((channel, channelIndex) =>
-              Math.abs(channel - highlightedLandColorWithLights![channelIndex]),
+              Math.abs(channel - landColorBeforeSelection[channelIndex]),
             ),
-          )
-          expect(
-            largestChannelDelta,
-            'selected land highlight stays unlit when scene lights toggle',
-          ).toBeLessThan(8)
+          ),
+          'selected land keeps its terrain color',
+        ).toBeLessThan(8)
+
+        const outlinePixels = findOutlinePixels(
+          image,
+          bounds,
+          selectedLandPoint,
+        )
+        expect(
+          outlinePixels.length,
+          'selected land outline remains visible',
+        ).toBeGreaterThan(10)
+        if (lightsOn) {
+          landOutlinePixelsWithLights = outlinePixels
+        } else {
+          if (!landOutlinePixelsWithLights) {
+            throw new Error('Missing lit selected-land outline pixels')
+          }
+          for (const { x, y, color } of landOutlinePixelsWithLights) {
+            const offset = (y * image.width + x) * 4
+            const unlitColor: [number, number, number] = [
+              image.data[offset],
+              image.data[offset + 1],
+              image.data[offset + 2],
+            ]
+            expect(
+              Math.max(
+                ...color.map((channel, channelIndex) =>
+                  Math.abs(channel - unlitColor[channelIndex]),
+                ),
+              ),
+              'selected land outline stays unlit when scene lights toggle',
+            ).toBeLessThan(8)
+          }
         }
 
         for (const [index, piece] of UNLIT_OVERLAYS.entries()) {
@@ -418,6 +534,23 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
           'overlay colors remain distinct independently of the light rig',
         ).toBeGreaterThan(100)
       }
+
+      await page
+        .locator('canvas')
+        .first()
+        .click({
+          position: landPoint,
+          modifiers: ['Shift'],
+        })
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => window.__TEST__?.snapshot().selectedPieceIDs ?? [],
+          ),
+        )
+        .toEqual([modelUIDs[2]])
+      await page.mouse.move(10, 700)
+      await waitForAppReady(page)
     }
   }
 })
