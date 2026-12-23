@@ -16,16 +16,13 @@ export function RoadWall({ pid }: { pid: string }) {
   const road = nodes.RoadWallRoad
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
   const effectiveGraphicsTier = useBoundStore((s) => s.effectiveGraphicsTier)
   const textureLoadStatus = useBoundStore((s) => s.textureLoadStatus)
-  const isSelected = selectedPieceIDs.includes(pid)
-  const isHighlighted = hoveredPieceID === pid || isSelected
-  const color = isHighlighted ? 'yellow' : hexTerrainColor[HexTerrain.roadWall]
+  const isHighlighted = false
+  const color = hexTerrainColor[HexTerrain.roadWall]
   const wallMaterial = useTexturedModelMaterial({
     sourceMaterial: wall.material as MeshStandardMaterial,
     tier: effectiveGraphicsTier,

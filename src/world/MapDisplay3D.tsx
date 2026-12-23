@@ -32,6 +32,7 @@ import PiecePreview from './PiecePreview.tsx'
 import { TableSurfaceMesh } from './TableSurfaceMesh.tsx'
 import InfiniteGrid from './InfiniteGrid.tsx'
 import { DragPreview3D } from './drag/DragPreview3D.tsx'
+import { PieceOutlineLayer } from './PieceOutlineLayer'
 import { PieceMotionLayer, usePieceMotionUIDs } from './PieceMotionLayer.tsx'
 import { clearLastPointerWorldPoint } from './hoverWorldPoint.ts'
 import { getInstanceBoardHexes } from './instanceBoardHexes.ts'
@@ -416,6 +417,7 @@ export default function MapDisplay3D({
           isShowGlyphs={isShowGlyphs}
           onPointerUpPaintPiece={onPointerUpPaintPiece}
         />
+        <PieceOutlineLayer flat={isFlatBirdsEye} visibility={visibilityByUID} />
         <UnsupportedOverlay />
         {WallCellsOverlay && (
           <Suspense fallback={null}>

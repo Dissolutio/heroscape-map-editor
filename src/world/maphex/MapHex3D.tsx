@@ -35,7 +35,6 @@ export const MapHex3D = ({
   forceVisible?: boolean
   hitTestOnly?: boolean
 }) => {
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const isTopOutlinedInterlockHexes = useBoundStore(
     (s) => s.isTopOutlinedInterlockHexes,
   )
@@ -45,7 +44,6 @@ export const MapHex3D = ({
     boardHex.isVerticalClearanceHex ||
     boardHex.altitude <= viewingLevel
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const { x, y, z, yBase, yBaseCap } = getBoardHex3DCoords(boardHex)
   const isLowGraphicsTier = useBoundStore((s) => s.graphicsTier === 'low')
   const isHeightRingedHex = shouldShowHeightRing(
@@ -152,12 +150,7 @@ export const MapHex3D = ({
             x={x}
             y={yBaseCap}
             z={z}
-            color={
-              hoveredPieceID === boardHex?.boardPieceUID ||
-              selectedPieceIDs.includes(boardHex?.boardPieceUID ?? '')
-                ? 'yellow'
-                : hexTerrainColor[HexTerrain.castleBase]
-            }
+            color={hexTerrainColor[HexTerrain.castleBase]}
           />
         </>
       )}
@@ -182,12 +175,7 @@ export const MapHex3D = ({
               x={x}
               y={yBaseCap}
               z={z}
-              color={
-                hoveredPieceID === boardHex?.boardPieceUID ||
-                selectedPieceIDs.includes(boardHex?.boardPieceUID ?? '')
-                  ? 'yellow'
-                  : hexTerrainColor[HexTerrain.castleWall]
-              }
+              color={hexTerrainColor[HexTerrain.castleWall]}
             />
           )}
         </>

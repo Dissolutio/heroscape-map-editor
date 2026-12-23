@@ -17,12 +17,10 @@ export default function Ruins3({ pid }: { pid: string }) {
   )
   const effectiveGraphicsTier = useBoundStore((s) => s.effectiveGraphicsTier)
   const textureLoadStatus = useBoundStore((s) => s.textureLoadStatus)
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const isHighlighted = hoveredPieceID === pid || selectedPieceIDs.includes(pid)
-  const color = isHighlighted ? 'yellow' : hexTerrainColor[HexTerrain.ruin]
+  const isHighlighted = false
+  const color = hexTerrainColor[HexTerrain.ruin]
   const face = nodes.Ruin_Large_Face
   const columns = nodes.Ruin_Large_Columns
   const faceMaterial = useTexturedModelMaterial({

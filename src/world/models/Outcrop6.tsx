@@ -18,7 +18,6 @@ export default function Outcrop6({
     '/uncolored-decimated-glacier-outcrop-6.glb',
     // biome-ignore lint/suspicious/noExplicitAny: <mesh names from Blender>
   ) as any
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
@@ -36,16 +35,8 @@ export default function Outcrop6({
       { x: event.point.x, z: event.point.z },
     )
   }
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(pid)
-  const isHighlighted = hoveredPieceID === pid || isSelected
-  const iceColor = isHighlighted
-    ? yellowColor
-    : hexTerrainColor[HexTerrain.glacier]
-  const outcropColor = isHighlighted
-    ? yellowColor
-    : hexTerrainColor[HexTerrain.outcrop]
+  const iceColor = hexTerrainColor[HexTerrain.glacier]
+  const outcropColor = hexTerrainColor[HexTerrain.outcrop]
   const color = isGlacier ? iceColor : outcropColor
 
   return (

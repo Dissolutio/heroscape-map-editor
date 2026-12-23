@@ -26,11 +26,10 @@ import useBoundStore from '../store/store'
 import { FlatLabelMesh } from './FlatLabelMesh'
 import { MapBoardPiece3D } from './MapBoardPiece3D'
 
+const emptyUIDs = new Set<string>()
 const FLAT_GEOMETRY_CHUNK_SIZE = 128
 const DESTRUCTIVE = new Color('#f44336')
 const WARNING = new Color('#ffa726')
-const SELECTED = new Color('#fff59d')
-const HOVERED = new Color('#fff176')
 const materials: Record<BirdsEyeVisibility, MeshBasicMaterial> = {
   current: new MeshBasicMaterial({
     side: DoubleSide,
@@ -133,8 +132,6 @@ function makeLowerMaterial() {
 function getTint(color: string) {
   if (color === '#f44336') return DESTRUCTIVE
   if (color === '#ffa726') return WARNING
-  if (color === '#fff59d') return SELECTED
-  if (color === '#fff176') return HOVERED
   return undefined
 }
 
@@ -279,16 +276,12 @@ function FlatTileChunk({
   pieces,
   boardHexes,
   visibility,
-  selectedUIDs,
-  hoveredUID,
   conflictedUIDs,
   unsupportedUIDSet,
 }: {
   pieces: BoardPiece[]
   boardHexes: BoardHexes
   visibility: Exclude<BirdsEyeVisibility, 'hidden'>
-  selectedUIDs: ReadonlySet<string>
-  hoveredUID: string
   conflictedUIDs: ReadonlySet<string>
   unsupportedUIDSet: ReadonlySet<string>
 }) {
@@ -307,13 +300,13 @@ function FlatTileChunk({
         ...instance,
         color: getFlatBirdsEyePieceColor(
           instance.uid,
-          selectedUIDs,
-          hoveredUID,
+          emptyUIDs,
+          '',
           conflictedUIDs,
           unsupportedUIDSet,
         ),
       })),
-    [instances, selectedUIDs, hoveredUID, conflictedUIDs, unsupportedUIDSet],
+    [instances, conflictedUIDs, unsupportedUIDSet],
   )
   const previous = useRef<FlatBirdsEyeInstanceState[]>([])
   const previousGeometry = useRef<BufferGeometry>()
@@ -372,14 +365,8 @@ function FlatTileChunk({
 }
 
 export function FlatBirdsEyeGeometry(props: Props) {
-  const selectedPieceIDs = useBoundStore((state) => state.selectedPieceIDs)
-  const hoveredPieceID = useBoundStore((state) => state.hoveredPieceID)
   const conflictedPieceUIDs = useBoundStore(
     (state) => state.conflictedPieceUIDs,
-  )
-  const selectedUIDs = useMemo(
-    () => new Set(selectedPieceIDs),
-    [selectedPieceIDs],
   )
   const conflictedUIDs = useMemo(
     () => new Set(conflictedPieceUIDs),
@@ -446,8 +433,6 @@ export function FlatBirdsEyeGeometry(props: Props) {
           pieces={pieces}
           boardHexes={props.boardHexes}
           visibility={props.visibility}
-          selectedUIDs={selectedUIDs}
-          hoveredUID={hoveredPieceID}
           conflictedUIDs={conflictedUIDs}
           unsupportedUIDSet={props.unsupportedUIDSet}
         />

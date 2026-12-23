@@ -295,8 +295,6 @@ const MapBoardPiece3DModel = ({
     : yWithBase - pillarStackYOffset
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const cameraMode = useBoundStore((s) => s.cameraMode)
-  const isSelected = useBoundStore((s) => s.selectedPieceIDs.includes(uid))
-  const isHovered = useBoundStore((s) => s.hoveredPieceID === uid)
   const isVisible =
     forceVisible || isPlacedPieceVisibleAtLevel(bp, viewingLevel, cameraMode)
   const isPowerGlyph = inventoryID === Pieces.glyphPower
@@ -433,16 +431,10 @@ const MapBoardPiece3DModel = ({
       >
         <Suspense
           fallback={
-            <VoidMatFallback
-              isHighlighted={isSelected || isHovered}
-              isMarker={isMarker}
-            />
+            <VoidMatFallback isHighlighted={false} isMarker={isMarker} />
           }
         >
-          <VoidMat3D
-            isHighlighted={isSelected || isHovered}
-            isMarker={isMarker}
-          />
+          <VoidMat3D isHighlighted={false} isMarker={isMarker} />
         </Suspense>
       </group>
     )

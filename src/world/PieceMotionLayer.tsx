@@ -1,3 +1,4 @@
+import { getSurfaceAltitudeByPieceUID } from '../utils/map-utils'
 import { useFrame } from '@react-three/fiber'
 import {
   Suspense,
@@ -95,6 +96,25 @@ export function usePieceMotionUIDs() {
     getMotionSnapshot,
   )
   return useMemo(() => new Set(motions.map(({ uid }) => uid)), [motions])
+}
+
+const motionSurfaces = new WeakMap<ActiveMotion, ReadonlyMap<string, number>>()
+
+export function getOutlineMotion(uid: string) {
+  const motion = activeMotions.get(uid)
+  if (!motion) return undefined
+  return {
+    piece: motion.visualFrom,
+    get surfaces() {
+      let surfaces = motionSurfaces.get(motion)
+      if (!surfaces) {
+        surfaces = getSurfaceAltitudeByPieceUID(motion.sourceBoardHexes)
+        motionSurfaces.set(motion, surfaces)
+      }
+      return surfaces
+    },
+    matrix: () => getMotionMatrix(motion, performance.now()),
+  }
 }
 
 function prefersReducedMotion() {
