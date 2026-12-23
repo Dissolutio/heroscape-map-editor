@@ -262,8 +262,9 @@ export default function HotkeysDialog({
           </Button>
         </div>
         <p className="m-0 text-muted-foreground text-sm">
-          Hold Shift and drag to add visible pieces in a box. Shift-click
-          toggles one piece.
+          Hold Shift and drag to add the pieces you can see in a box. Hold Ctrl
+          (Cmd on a Mac) and drag to add hidden pieces too. Shift-click or
+          Ctrl-click adds or removes one piece.
         </p>
         <TextField
           label="Search hotkeys"
