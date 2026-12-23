@@ -41,6 +41,23 @@ Same text as the Project doc `claude/roadmap.md`.
 - Viewing level: one big number
 - 👤 Undo/Redo: move from the top right to the dock?
 
+- Only the viewed level can be hovered, selected or picked
+- Clicking a piece selects it with any pen; empty hexes paint
+- Changing the view level never moves the selected piece
+
+### Readability (Free and Bird's eye)
+
+- 👤 Selected piece: a clear outline, not solid yellow
+- 👤 Visible gaps between pieces, so neighbours don't merge
+- 👤 Conflicts: show both pieces pushed apart where they collide, no X's
+- Table top: a cheap texture
+
+### Phones
+
+- Dragging to the edge pans; fullscreen button; leftover shadows (#689)
+- 👤 Multi-select button, beside the action log
+- Action log: a tiny light that pulses in the action's color; tap for the log
+
 ### Terrain sets
 
 - 👤 Set pictures in the picker: ask Renegade
