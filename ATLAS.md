@@ -16,6 +16,7 @@ and dependencies are intentionally omitted.
 ## 3D Scene & R3F Rendering
 
 - **Setup / Providers:** [`src/world/World.tsx`](./src/world/World.tsx) owns the R3F `Canvas`, scene lighting, camera, drag context, and scene-level overlays.
+- **Core Entry Points:** [`src/world/BoxSelectionController.tsx`](./src/world/BoxSelectionController.tsx) arbitrates Shift+pointer box selection and its clipped DOM preview; [`src/world/boxSelection.ts`](./src/world/boxSelection.ts) owns pure screen-rectangle hit testing.
 - **Core Entry Points:** [`src/world/MapDisplay3D.tsx`](./src/world/MapDisplay3D.tsx) renders board pieces, hexes, previews, and selection/placement interactions.
 - **Core Entry Points:** [`src/world/pieceWheelRotation.ts`](./src/world/pieceWheelRotation.ts) routes 3D canvas wheel input to placement/selection rotation and groups selection turns for undo.
 - **Core Entry Points:** [`src/world/FlatBirdsEyeGeometry.tsx`](./src/world/FlatBirdsEyeGeometry.tsx) batches cached SVG-derived recipes for the optional Flat tiles Bird’s-eye look. [`src/world/FlatLabelMesh.tsx`](./src/world/FlatLabelMesh.tsx) draws all their text, here and on `/flat-preview`.
