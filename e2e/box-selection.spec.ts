@@ -727,7 +727,7 @@ for (const mode of ["Bird's eye", 'Free camera'] as const) {
     await page.keyboard.press('Shift+s')
     await expect
       .poll(async () =>
-        page.evaluate(() => window.__TEST__?.snapshot().penMode),
+        page.evaluate(() => window.__TEST__?.snapshot().activeMode),
       )
       .toBe('sl')
   })
