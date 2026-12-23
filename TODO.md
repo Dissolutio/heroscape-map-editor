@@ -30,8 +30,6 @@ Same text as the Project doc `claude/roadmap.md`.
 - 👤 Flat tiles look: try it on a phone; make it the default?
 - 👤 One switch: Bird's eye, Free or Print (owner is designing it)
 - Flat tiles: draw the last 11 partial pieces in full
-- Onion skin: each level further up is fainter, 7+ very faint (0.2 today)
-- Remove the red and blue axis lines from the 3D view
 - Bird's eye replaces the 2D view: remove its page in one clean commit
 - "Download SVG" group in the menu: today's options, plus chosen levels
 
@@ -43,9 +41,25 @@ Same text as the Project doc `claude/roadmap.md`.
 - Viewing level: one big number
 - 👤 Undo/Redo: move from the top right to the dock?
 
+- Only the viewed level can be hovered, selected or picked
+- Clicking a piece selects it with any pen; empty hexes paint
+- Changing the view level never moves the selected piece
+
+### Readability (Free and Bird's eye)
+
+- 👤 Selected piece: a clear outline, not solid yellow
+- 👤 Visible gaps between pieces, so neighbours don't merge
+- 👤 Conflicts: show both pieces pushed apart where they collide, no X's
+- Table top: a cheap texture
+
+### Phones
+
+- Dragging to the edge pans; fullscreen button; leftover shadows (#689)
+- 👤 Multi-select button, beside the action log
+- Action log: a tiny light that pulses in the action's color; tap for the log
+
 ### Terrain sets
 
-- VC switch wherever VC content is hidden; full set names everywhere
 - 👤 Set pictures in the picker: ask Renegade
 
 ### Edges and nodes ([design](docs/edges-and-nodes-design.md))
