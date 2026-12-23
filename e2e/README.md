@@ -75,6 +75,8 @@ not included in this pixel sweep.
 shadow maps, fit/lock, placement, phone tap/pan/pinch gestures, selected-piece
 drag cancellation, and long-press actions including cancellation and opening
 the menu only after release.
+`piece-wheel-rotation.spec.ts` covers placement/selection wheel rotation,
+zoom modifiers, grouped undo, and the persistent first-use hint.
 `birds-eye-editing.spec.ts` covers exact-level placement, selected-piece
 level commands, fixed-level drag with unchanged store state until release,
 undo/redo, and Bird's-eye rotation without a pivot hex in both Models and Flat

@@ -178,7 +178,7 @@ export function rotateSelectedPieces(
     if (hasNonOriginPivot && !hasIntegerRotationSteps(firstBp.inventoryID)) {
       showBlockedRotation()
       setPiecePreviews(null)
-      return
+      return false
     }
 
     const moves = rotateGroupBySteps(

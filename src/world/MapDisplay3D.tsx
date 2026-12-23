@@ -53,7 +53,6 @@ import { UnsupportedOverlay } from './UnsupportedOverlay.tsx'
 import { isPointerReleaseMoved } from '../utils/pointerGesture'
 import { BirdsEyeAppearance } from './birdsEyeAppearance.tsx'
 import { filterBirdsEyeIntersections } from './birdsEyePicking.ts'
-import { installPieceWheelRotation } from './pieceWheelRotation.tsx'
 import type { GenericTerrainColorSettings } from './maphex/genericTerrainColors.ts'
 
 // `?cells=1` only: the module is never loaded otherwise.
@@ -65,12 +64,6 @@ const FlatBirdsEyeGeometry = lazyWithRetry(() =>
     default: module.FlatBirdsEyeGeometry,
   })),
 )
-
-function PieceWheelRotation() {
-  const canvas = useThree((state) => state.gl.domElement)
-  useEffect(() => installPieceWheelRotation(canvas), [canvas])
-  return null
-}
 
 function RightClickPieceCapture({
   boardHexes,
@@ -374,7 +367,6 @@ export default function MapDisplay3D({
   const { length, width } = getBoardHexesRectangularMapDimensions(boardHexes)
   return (
     <>
-      <PieceWheelRotation />
       {onRightClickPiece && (
         <RightClickPieceCapture
           boardHexes={boardHexes}

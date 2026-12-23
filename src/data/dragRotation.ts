@@ -88,11 +88,7 @@ export function shouldRotatePlacementWithWheel(piece: Piece) {
   )
 }
 
-export type PieceWheelAction =
-  | 'drag'
-  | 'place'
-  | 'selection'
-  | 'zoom'
+export type PieceWheelAction = 'drag' | 'place' | 'selection' | 'zoom'
 
 export function getPieceWheelAction({
   isEnabled,
@@ -119,10 +115,7 @@ export function getPieceWheelAction({
   if (ctrlOrMeta) return 'zoom'
   if (isDragging) return 'drag'
   if (isPlacing && isValidPlacement && isRotatablePlacement) return 'place'
-  if (
-    isSelectMode &&
-    (selectedPieceCount > 0 || hasSelectedObjectiveMarker)
-  ) {
+  if (isSelectMode && (selectedPieceCount > 0 || hasSelectedObjectiveMarker)) {
     return 'selection'
   }
   return 'zoom'

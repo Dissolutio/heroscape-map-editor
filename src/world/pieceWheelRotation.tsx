@@ -25,15 +25,9 @@ import useBoundStore, {
 } from '../store/store'
 import { SELECT_PEN_MODE } from '../types'
 import { isPlacementPenMode } from '../data/penMode'
-import {
-  hasDragRotationPress,
-  isDragging,
-} from './drag/dragController'
+import { hasDragRotationPress, isDragging } from './drag/dragController'
 
-type WheelHistoryState = Pick<
-  AppState,
-  'boardPieces' | 'hexMap' | 'selectedPieceIDs' | 'selectedObjectiveMarkerUID'
->
+type WheelHistoryState = Pick<AppState, 'boardPieces' | 'hexMap'>
 
 type WheelUndoGroup = {
   initialState: WheelHistoryState
@@ -49,29 +43,14 @@ function getWheelHistoryState(state: AppState): WheelHistoryState {
   return {
     boardPieces: state.boardPieces,
     hexMap: state.hexMap,
-    selectedPieceIDs: state.selectedPieceIDs,
-    selectedObjectiveMarkerUID: state.selectedObjectiveMarkerUID,
   }
 }
 
 function hasWheelChanges(state: WheelHistoryState, current: AppState) {
-  const selectedPieces = current.boardPieces.filter((piece) =>
-    state.selectedPieceIDs.includes(piece.uid),
+  return (
+    !isEqual(state.boardPieces, current.boardPieces) ||
+    !isEqual(state.hexMap, current.hexMap)
   )
-  const initialPieces = state.boardPieces.filter((piece) =>
-    state.selectedPieceIDs.includes(piece.uid),
-  )
-  if (!isEqual(initialPieces, selectedPieces)) return true
-
-  const markerUID = state.selectedObjectiveMarkerUID
-  if (!markerUID) return false
-  const initialMarker = state.hexMap.objectiveMarkers?.find(
-    (marker) => marker.uid === markerUID,
-  )
-  const currentMarker = current.hexMap.objectiveMarkers?.find(
-    (marker) => marker.uid === markerUID,
-  )
-  return !isEqual(initialMarker, currentMarker)
 }
 
 function isValidPlacement(state: AppState, pieceID: string, rotation: number) {
@@ -98,18 +77,36 @@ function isValidPlacement(state: AppState, pieceID: string, rotation: number) {
   )
 }
 
+function hasValidPlacementRotation(
+  state: AppState,
+  pieceID: string,
+  piece: (typeof piecesSoFar)[string],
+) {
+  const pointerHex = state.hoveredHex
+  if (!pointerHex) return false
+  const rotations =
+    getLaurAddonAllowedRotations(piece.id, pointerHex) ??
+    getPossibleRotationsForPenMode(piece.id)
+  return rotations.some((rotation) =>
+    isValidPlacement(state, pieceID, rotation),
+  )
+}
+
 function getNextAllowedRotation(
   rotations: readonly number[],
   currentRotation: number,
   direction: 1 | -1,
 ) {
-  const nextIndex =
-    direction === 1
-      ? rotations.findIndex((rotation) => rotation > currentRotation)
-      : rotations.findIndex((rotation) => rotation >= currentRotation) - 1
-  return direction === 1
-    ? rotations[nextIndex < 0 ? 0 : nextIndex]
-    : rotations[nextIndex < 0 ? rotations.length - 1 : nextIndex]
+  const currentIndex = rotations.indexOf(currentRotation)
+  if (currentIndex >= 0) {
+    return rotations[
+      (currentIndex + direction + rotations.length) % rotations.length
+    ]
+  }
+  if (direction === -1) return rotations[rotations.length - 1]
+  return (
+    rotations.find((rotation) => rotation > currentRotation) ?? rotations[0]
+  )
 }
 
 function rotatePlacementWithWheel(direction: 1 | -1) {
@@ -117,11 +114,7 @@ function rotatePlacementWithWheel(direction: 1 | -1) {
   const pieceID = getPieceIDForPenMode(state.penMode, state.pieceSize)
   const piece = piecesSoFar[pieceID]
   const pointerHex = state.hoveredHex
-  if (
-    !piece ||
-    !pointerHex ||
-    !shouldRotatePlacementWithWheel(piece)
-  ) {
+  if (!piece || !pointerHex || !shouldRotatePlacementWithWheel(piece)) {
     return false
   }
   const rotations =
@@ -146,9 +139,7 @@ function showWheelRotationHint() {
   const isMac =
     typeof navigator !== 'undefined' &&
     /Mac|iPhone|iPad/.test(navigator.platform)
-  const modifier = isMac
-    ? 'Cmd'
-    : 'Ctrl'
+  const modifier = isMac ? 'Cmd' : 'Ctrl'
   enqueueSnackbar(
     `Scrolling rotates your piece. Hold ${modifier} to zoom. You can change this in Settings.`,
     {
@@ -211,8 +202,7 @@ export function installPieceWheelRotation(canvas: HTMLCanvasElement) {
       state.boardPieces !== previous.boardPieces ||
       state.hexMap !== previous.hexMap ||
       state.selectedPieceIDs !== previous.selectedPieceIDs ||
-      state.selectedObjectiveMarkerUID !==
-        previous.selectedObjectiveMarkerUID
+      state.selectedObjectiveMarkerUID !== previous.selectedObjectiveMarkerUID
     ) {
       finishUndoGroup(previous)
     }
@@ -230,15 +220,21 @@ export function installPieceWheelRotation(canvas: HTMLCanvasElement) {
 
     const pieceID = getPieceIDForPenMode(state.penMode, state.pieceSize)
     const piece = piecesSoFar[pieceID]
+    const isPlacing = isPlacementPenMode(state.penMode)
+    const isRotatablePlacement =
+      piece !== undefined && shouldRotatePlacementWithWheel(piece)
     const action = getPieceWheelAction({
       isEnabled: state.isScrollWheelRotatesPieces,
       ctrlOrMeta,
       isDragging: dragging,
-      isPlacing: isPlacementPenMode(state.penMode),
-      isValidPlacement: Boolean(state.hoveredHex),
-      isRotatablePlacement: piece
-        ? shouldRotatePlacementWithWheel(piece)
-        : false,
+      isPlacing,
+      isValidPlacement: Boolean(
+        isPlacing &&
+          isRotatablePlacement &&
+          piece &&
+          hasValidPlacementRotation(state, pieceID, piece),
+      ),
+      isRotatablePlacement,
       isSelectMode: state.penMode === SELECT_PEN_MODE,
       selectedPieceCount: state.selectedPieceIDs.length,
       hasSelectedObjectiveMarker: Boolean(state.selectedObjectiveMarkerUID),
@@ -266,10 +262,10 @@ export function installPieceWheelRotation(canvas: HTMLCanvasElement) {
     }
 
     let didRotate = false
-    const shouldPauseHistory = Boolean(undoGroup?.historySnapshot)
     const beforeRotation = getWheelHistoryState(state)
     const temporal = useBoundStore.temporal.getState()
-    if (shouldPauseHistory) temporal.pause()
+    const historyBefore = temporal.pastStates
+    const lastHistoryBefore = historyBefore[historyBefore.length - 1]
     try {
       applyingWheelRotation = true
       if (action === 'place') {
@@ -298,21 +294,26 @@ export function installPieceWheelRotation(canvas: HTMLCanvasElement) {
       }
     } finally {
       applyingWheelRotation = false
-      if (shouldPauseHistory) temporal.resume()
     }
 
     if (didRotate) {
-      const currentGroup = undoGroup
-      if (!currentGroup) {
-        const history = useBoundStore.temporal.getState().pastStates
-        undoGroup = {
-          initialState: beforeRotation,
-          historySnapshot: history[history.length - 1],
-          timeout: setTimeout(() => finishUndoGroup(), 1500),
+      const historyAfter = useBoundStore.temporal.getState().pastStates
+      const historySnapshot = historyAfter[historyAfter.length - 1]
+      const createdHistoryEntry =
+        historySnapshot !== undefined &&
+        (historyAfter.length > historyBefore.length ||
+          historySnapshot !== lastHistoryBefore)
+      if (createdHistoryEntry) {
+        if (undoGroup?.historySnapshot) {
+          discardTemporalHistoryEntry(historySnapshot)
+        } else {
+          undoGroup = {
+            initialState: undoGroup?.initialState ?? beforeRotation,
+            historySnapshot,
+            timeout:
+              undoGroup?.timeout ?? setTimeout(() => finishUndoGroup(), 1500),
+          }
         }
-      } else if (!currentGroup.historySnapshot) {
-        const history = useBoundStore.temporal.getState().pastStates
-        currentGroup.historySnapshot = history[history.length - 1]
       }
       if (
         undoGroup &&
@@ -331,11 +332,7 @@ export function installPieceWheelRotation(canvas: HTMLCanvasElement) {
     onPointerDown,
     true,
   )
-  canvas.ownerDocument.defaultView?.addEventListener(
-    'keydown',
-    onKeyDown,
-    true,
-  )
+  canvas.ownerDocument.defaultView?.addEventListener('keydown', onKeyDown, true)
   canvas.ownerDocument.defaultView?.addEventListener('wheel', onWheel, {
     capture: true,
     passive: false,
@@ -352,7 +349,11 @@ export function installPieceWheelRotation(canvas: HTMLCanvasElement) {
       onKeyDown,
       true,
     )
-    canvas.ownerDocument.defaultView?.removeEventListener('wheel', onWheel, true)
+    canvas.ownerDocument.defaultView?.removeEventListener(
+      'wheel',
+      onWheel,
+      true,
+    )
     unsubscribe()
     finishUndoGroup()
   }
