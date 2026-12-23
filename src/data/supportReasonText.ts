@@ -16,6 +16,7 @@ export function getSupportReasonText(code: SupportReason['code']): string {
     missingLandInterlock: 'No land for it to hold onto',
     ladderStackNotAnchored: 'No land beside the ladder to hold it',
     missingRoadWallInterlocks: 'Road wall needs land along its whole side',
+    missingFortressBannerBattlement: 'Fortress Banner needs a battlement',
   }
   return messages[code]
 }

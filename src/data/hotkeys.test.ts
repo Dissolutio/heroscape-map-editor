@@ -282,6 +282,7 @@ describe('hotkey overrides', () => {
     }
 
     for (const id of obstacleAndCastlePieces) {
+      if (id === Pieces.fortressBanner) continue // Build dock-only attachment.
       const piece = piecesSoFar[id]
       const hasAction = targets.some((target) => {
         if (piece.pieceSizeFamily) {

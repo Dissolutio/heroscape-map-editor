@@ -47,7 +47,7 @@ const RULES_HEIGHT_PIECES = [
 const DEV_PHYSICAL_HEIGHTS = `
 a1:1,a2:1,a24:1,a3:1,a7:1,at1:1,at2:1,at24:1,at3:1,at7:1,bt:5,c1:1,c2:1,
 c24:1,c3:1,c6:1,c7:1,ca:9,cab:9,cbc:1,cbe:1,cbs:1,cg1:1,cg7:1,cg9:1,cn:3,
-cwc:9,cwe:9,cws:9,d1:1,d2:1,d24:1,d3:1,d7:1,fw:9,g1:1,g2:1,g24:1,g3:1,
+cwc:9,cwe:9,cws:9,d1:1,d2:1,d24:1,d3:1,d7:1,fb:7,fw:9,g1:1,g2:1,g24:1,g3:1,
 g7:1,gf1:0,gf2:0,gf24:0,gf3:0,gf7:0,gn1:1,gn2:1,gn24:1,gn3:1,gn7:1,h:17,
 i1:0,i3:0,i4:0,i6:0,l1:0,l3:0,lb10:10,ld:2,lf1:1,lf2:1,lf24:1,lf3:1,lf7:1,
 lp13:13,lp14:14,lp15:15,lwa:12,lwl:12,lwl2:12,lwp:12,lwp2:12,lwr:8,lwr2:12,

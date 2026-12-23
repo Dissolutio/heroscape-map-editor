@@ -403,6 +403,7 @@ const tileTemplates: Dictionary<CubeCoordinate[]> = {
   [Pieces.castleWallEnd]: basic1,
   [Pieces.ladder]: basic1,
   [Pieces.battlement]: basic1,
+  [Pieces.fortressBanner]: basic1,
 
   [Pieces.roadWall]: straight4,
   // Void and Pylons (VC)

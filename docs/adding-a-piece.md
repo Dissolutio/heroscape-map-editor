@@ -159,6 +159,9 @@ authoritative when behavior changes.
       [`src/__tests__/textures-pack.test.ts`](../src/__tests__/textures-pack.test.ts).
 - [ ] Preserve the 14 vertex-attribute limit in
       [`src/__tests__/land-hex-geometry.test.ts`](../src/__tests__/land-hex-geometry.test.ts).
+- [ ] For a piece outside Land and Map marks, make its Build dock picture:
+      `npm run icons:build -- --piece <id>`. See
+      [icon-studio.md](icon-studio.md).
 - [ ] Compare placement, hover, selection and drag in Low and per-hex modes.
       Preserve `usePieceHoverState()` and hit-hex behavior where applicable.
 

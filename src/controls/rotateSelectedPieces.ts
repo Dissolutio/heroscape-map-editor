@@ -1,6 +1,7 @@
 import { enqueueSnackbar } from 'notistack'
 import { getGroupRotationBlockedReason } from '../data/evaluateGroupRotation'
 import { includeCastleBaseWallPairs } from '../data/castleBaseWallPairing'
+import { includeFortressBannerPairs } from '../data/fortressBanner'
 import { piecesSoFar } from '../data/pieces'
 import { rotatePiecesInPlace } from '../data/rotateInPlace'
 import type { BoardPiece } from '../types'
@@ -123,8 +124,11 @@ export function rotateSelectedPieces(
     movePieces,
     setPiecePreviews,
   } = useBoundStore.getState()
-  const selectedBoardPieces = includeCastleBaseWallPairs(
-    boardPieces.filter((piece) => selectedPieceIDs.includes(piece.uid)),
+  const selectedBoardPieces = includeFortressBannerPairs(
+    includeCastleBaseWallPairs(
+      boardPieces.filter((piece) => selectedPieceIDs.includes(piece.uid)),
+      boardPieces,
+    ),
     boardPieces,
   )
   const groupRotationPivot = resolveRotationPivot(

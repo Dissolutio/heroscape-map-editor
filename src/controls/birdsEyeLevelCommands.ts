@@ -1,5 +1,6 @@
 import { enqueueSnackbar } from 'notistack'
 import { includeCastleBaseWallPairs } from '../data/castleBaseWallPairing'
+import { includeFortressBannerPairs } from '../data/fortressBanner'
 import {
   getBirdsEyeLevels,
   planBirdsEyeLevelMove,
@@ -33,9 +34,12 @@ export function moveSelectedBirdsEyeLevel(direction: 1 | -1) {
     setsUsed: state.hexMap.setsUsed,
     conflictedPieceUIDs: state.conflictedPieceUIDs,
   }
-  const selected = includeCastleBaseWallPairs(
-    state.boardPieces.filter((piece) =>
-      state.selectedPieceIDs.includes(piece.uid),
+  const selected = includeFortressBannerPairs(
+    includeCastleBaseWallPairs(
+      state.boardPieces.filter((piece) =>
+        state.selectedPieceIDs.includes(piece.uid),
+      ),
+      state.boardPieces,
     ),
     state.boardPieces,
   )

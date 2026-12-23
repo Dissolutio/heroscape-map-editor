@@ -254,6 +254,72 @@ canvas {
   border-radius: 9999px;
   background: var(--card);
 }
+html::after {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  inset: 0;
+  content: "";
+  background:
+    linear-gradient(
+      90deg,
+      var(--camera-edge-left, transparent),
+      transparent 72px
+    ),
+    linear-gradient(
+      270deg,
+      var(--camera-edge-right, transparent),
+      transparent 72px
+    ),
+    linear-gradient(
+      180deg,
+      var(--camera-edge-top, transparent),
+      transparent 72px
+    ),
+    linear-gradient(
+      0deg,
+      var(--camera-edge-bottom, transparent),
+      transparent 72px
+    );
+}
+html[data-camera-resistance-edge~="left"] {
+  --camera-edge-left: rgba(220, 38, 38, 0.16);
+}
+html[data-camera-resistance-edge~="right"] {
+  --camera-edge-right: rgba(220, 38, 38, 0.16);
+}
+html[data-camera-resistance-edge~="top"] {
+  --camera-edge-top: rgba(220, 38, 38, 0.16);
+}
+html[data-camera-resistance-edge~="bottom"] {
+  --camera-edge-bottom: rgba(220, 38, 38, 0.16);
+}
+html[data-camera-lock-wiggle] .camera-dial-lock {
+  animation: camera-lock-wiggle 420ms ease-in-out;
+}
+html .camera-dial-lock[data-active] {
+  color: #dc2626;
+}
+html .camera-dial-lock:not([data-active]) {
+  color: #2f9a55;
+}
+html[data-camera-resistance-edge] .camera-dial-lock {
+  animation: camera-lock-pulse 700ms ease-in-out infinite;
+}
+@keyframes camera-lock-wiggle {
+  25% {
+    transform: translateX(-3px) rotate(-7deg);
+  }
+  65% {
+    transform: translateX(3px) rotate(7deg);
+  }
+}
+@keyframes camera-lock-pulse {
+  50% {
+    color: #dc2626;
+    box-shadow: 0 0 0 5px rgba(220, 38, 38, 0.18);
+  }
+}
 #resize-shift-panel {
   width: min(290px, 100%);
 }
@@ -614,6 +680,9 @@ canvas {
   .camera-dial-actions {
     transition: none;
   }
+  .camera-dial-lock {
+    animation: none !important;
+  }
   .build-toolbox,
   .build-piece-flight {
     animation: none;
@@ -693,6 +762,29 @@ canvas {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
+}
+/* A picture of a piece's 3D model, or its symbol in the same space. */
+.piece-picture {
+  position: relative;
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+}
+.piece-picture[data-family="true"] {
+  width: 28px;
+  height: 28px;
+}
+.piece-picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.piece-picture[data-loaded="true"] img {
+  opacity: 1;
 }
 .picker-tile-help {
   grid-template-columns: minmax(0, 1fr);
@@ -1050,6 +1142,17 @@ canvas {
 .active-stock .stock > span {
   display: block;
   overflow: visible;
+}
+/* These rows style every span as text; a picture is not text. */
+.pull-dock .stock > .piece-picture {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+}
+.active-stock .active-stock-help .stock > .piece-picture {
+  width: 52px;
+  height: 52px;
 }
 .active-stock-stop {
   display: block;

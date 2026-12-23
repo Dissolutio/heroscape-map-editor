@@ -109,6 +109,12 @@ export const pieceTopologyDeclarations = {
     rotation: 'whole-step',
     source: 'attachment',
   },
+  [Pieces.fortressBanner]: {
+    featureKinds: ['edge'],
+    anchor: 'battlement-offset',
+    rotation: 'whole-step',
+    source: 'attachment',
+  },
   [Pieces.roadWall]: {
     featureKinds: ['edge'],
     anchor: 'road-wall-offset',
@@ -309,6 +315,12 @@ const battlementBlocks: BlockedHexFootprint = {
   // Over the land it holds (level 1).
   'hex:1,0,-1': { from: 2, to: 6 },
 }
+const fortressBannerBlocks: BlockedHexFootprint = {
+  // The banner's 7-level obstruction starts at the battlement's level.
+  'hex:0,0,0': { from: 1, to: 7 },
+  // It also reaches over the land held by the battlement.
+  'hex:1,0,-1': { from: 2, to: 7, overHeldLand: true },
+}
 /**
  * Road wall: 4 footprint hexes and one past each end (f), and the 5 land
  * hexes it interlocks with (i), which it blocks from one level up. Seated on
@@ -425,6 +437,10 @@ export const pieceCellDeclarations: Readonly<
     stopsAtTable: true,
   },
   [Pieces.battlement]: { fills: 'blocked-hexes', footprint: battlementBlocks },
+  [Pieces.fortressBanner]: {
+    fills: 'blocked-hexes',
+    footprint: fortressBannerBlocks,
+  },
   [Pieces.laurPalm13]: {
     fills: 'blocked-hexes',
     footprint: laurPalm13Blocks,
