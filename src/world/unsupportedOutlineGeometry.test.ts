@@ -1,6 +1,9 @@
 import { Color } from 'three'
 import { describe, expect, it } from 'vitest'
-import { appendProblemOutlineBand } from './unsupportedOutlineGeometry'
+import {
+  appendProblemOutlineBand,
+  getOutlineMiters,
+} from './unsupportedOutlineGeometry'
 
 describe('unsupported outline bands', () => {
   it('builds a real-width, outward-facing triangle strip with vertex opacity', () => {
@@ -50,5 +53,31 @@ describe('unsupported outline bands', () => {
 
     expect(positions).toEqual([])
     expect(colors).toEqual([])
+  })
+})
+
+describe('getOutlineMiters', () => {
+  const at = (x: number, z: number) => ({ x, y: 0, z })
+  // An L: five outside corners and one inside corner.
+  const corners = [at(0, 0), at(0, 2), at(1, 2), at(1, 1), at(2, 1), at(2, 0)]
+  const edges = corners.map((start, index) => ({
+    start,
+    end: corners[(index + 1) % corners.length],
+  }))
+
+  it('gives both edges of a corner the same joint', () => {
+    const miters = getOutlineMiters(edges)
+    for (const [index, miter] of miters.entries()) {
+      const next = miters[(index + 1) % miters.length]
+      expect(miter.end.x).toBeCloseTo(next.start.x)
+      expect(miter.end.z).toBeCloseTo(next.start.z)
+      expect(Math.hypot(miter.end.x, miter.end.z)).toBeCloseTo(Math.SQRT2)
+    }
+  })
+
+  it('keeps an end without a neighbor square', () => {
+    const [miter] = getOutlineMiters([edges[0]])
+    expect(Math.hypot(miter.start.x, miter.start.z)).toBeCloseTo(1)
+    expect(miter.end).toEqual(miter.start)
   })
 })

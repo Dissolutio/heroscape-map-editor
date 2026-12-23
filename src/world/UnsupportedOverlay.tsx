@@ -26,7 +26,10 @@ import {
 import { ConflictContactMarks } from './ConflictInspectionVisual'
 import { getPieceOutlineEdges } from './pieceOutlineGeometry'
 import { PlacementPreviewReason } from './PlacementPreviewReason'
-import { appendProblemOutlineBand } from './unsupportedOutlineGeometry'
+import {
+  appendProblemOutlineBand,
+  getOutlineMiters,
+} from './unsupportedOutlineGeometry'
 import { getUnsupportedMarkerHexes } from './unsupportedMarker'
 
 const noRaycast = () => undefined
@@ -98,7 +101,9 @@ export function UnsupportedOverlay({
           ? SELECTED_OUTLINE_GAP
           : OUTLINE_GAP
       const color = isConflict ? destructive : warning
-      for (const edge of getPieceOutlineEdges(piece, pieceSurfaces, flat)) {
+      const edges = getPieceOutlineEdges(piece, pieceSurfaces, flat)
+      const miters = getOutlineMiters(edges)
+      for (const [index, edge] of edges.entries()) {
         if (!isConflict) {
           appendProblemOutlineBand(
             positions,
@@ -108,6 +113,7 @@ export function UnsupportedOverlay({
             alpha,
             gap + OUTLINE_BAND_WIDTH,
             OUTLINE_EDGE_WIDTH,
+            miters[index],
           )
         }
         appendProblemOutlineBand(
@@ -118,6 +124,7 @@ export function UnsupportedOverlay({
           alpha,
           gap,
           OUTLINE_BAND_WIDTH,
+          miters[index],
         )
       }
     }
