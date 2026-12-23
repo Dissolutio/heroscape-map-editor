@@ -41,6 +41,8 @@ wall through its rendered-model click target.
 altitude before and after undo in the snapshot.
 `export-padding.spec.ts` checks that SVG and PDF share persisted crop padding
 without moving the map's pieces.
+`crop-map-picture.spec.ts` checks picture cropping and verifies transparent
+captures of an empty map contain no tabletop pixels.
 `pdf-viewer.spec.ts` verifies the generated PDF canvas, paging, keyboard
 navigation, responsive controls, setting updates, and named downloads.
 
@@ -80,6 +82,9 @@ castle wall, and other model surfaces at Low and High under Midday and Evening.
 It checks selected-model highlight stability, shadow-rig toggle state,
 glyph/start-zone pixels, and distinct unlit objective-marker colors. Medium is
 not included in this pixel sweep.
+`table-surface-grain.spec.ts` samples the table in Free and both Bird's-eye
+looks in light and dark themes, checking that the grain stays subtle around the
+chosen table color.
 
 `birds-eye-camera.spec.ts`, `birds-eye-projection.spec.ts`, and
 `birds-eye-touch.spec.ts` cover the opt-in camera, Free restoration,
