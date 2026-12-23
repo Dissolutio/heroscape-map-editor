@@ -35,6 +35,8 @@ for (const viewport of [
     await settings.getByRole('combobox', { name: 'Camera mode' }).click()
     await page.getByRole('option', { name: "Bird's eye" }).click()
     await settings.getByRole('combobox', { name: "Bird's eye look" }).click()
+    await page.getByRole('option', { name: 'Models' }).click()
+    await settings.getByRole('combobox', { name: "Bird's eye look" }).click()
     await page.getByRole('option', { name: 'Flat tiles' }).click()
     await settings.getByRole('button', { name: 'Close settings' }).click()
     await waitForAppReady(page)

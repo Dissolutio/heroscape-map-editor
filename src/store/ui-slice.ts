@@ -220,6 +220,7 @@ export interface UISlice {
   cameraMode: CameraMode
   setCameraMode: (mode: CameraMode) => void
   birdsEyeLook: BirdsEyeLook
+  isBirdsEyeLookExplicit: boolean
   setBirdsEyeLook: (look: BirdsEyeLook) => void
   isOrthoCam: boolean
   toggleIsOrthoCam: (b: boolean) => void
@@ -1047,7 +1048,8 @@ const createUISlice: StateCreator<
         : {}),
     }))
   },
-  setBirdsEyeLook: (birdsEyeLook) => set({ birdsEyeLook }),
+  setBirdsEyeLook: (birdsEyeLook) =>
+    set({ birdsEyeLook, isBirdsEyeLookExplicit: true }),
   toggleIsCameraDisabled: (b: boolean) =>
     set(
       produce((s) => {

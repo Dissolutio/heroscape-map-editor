@@ -98,7 +98,7 @@ test.describe('phone compact rotation', () => {
     await waitForAppReady(page)
     const dock = await pickPieceByName(page, 'Cannon')
     const grid = dock.getByTestId('rotation-grid')
-    const rotate = grid.getByRole('button', { name: 'Rotate piece' })
+    const rotate = dock.getByRole('button', { name: 'Rotate piece' })
     const footprint = grid.locator('svg > g[opacity="1"] path')
 
     await expect(footprint).toHaveCount(1)

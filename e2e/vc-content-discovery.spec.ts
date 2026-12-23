@@ -16,6 +16,12 @@ const VC_MAP_URL = mapUrl(VC_MAP, [`0~4~0~0~${Pieces.voidMat}`])
 test('the piece picker exposes Void and Pylons where its pieces are hidden', async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'settings',
+      JSON.stringify({ v: 1, values: { terrainConstraintSource: 'none' } }),
+    )
+  })
   await page.goto('/hs?e2e=1')
   await waitForAppReady(page)
 

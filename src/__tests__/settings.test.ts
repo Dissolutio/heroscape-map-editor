@@ -127,9 +127,31 @@ describe('settings persistence', () => {
 
   it('defaults the Bird’s eye look to Flat tiles and preserves saved choices', () => {
     expect(SETTINGS_DEFAULTS.birdsEyeLook).toBe('flatTiles')
+    expect(SETTINGS_DEFAULTS.isBirdsEyeLookExplicit).toBe(false)
     expect(
-      serializeSettings({ ...SETTINGS_DEFAULTS, birdsEyeLook: 'models' }),
-    ).toEqual({ v: 1, values: { birdsEyeLook: 'models' } })
+      serializeSettings({
+        ...SETTINGS_DEFAULTS,
+        birdsEyeLook: 'flatTiles',
+        isBirdsEyeLookExplicit: true,
+      }),
+    ).toEqual({
+      v: 1,
+      values: {
+        isBirdsEyeLookExplicit: true,
+        birdsEyeLook: 'flatTiles',
+      },
+    })
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({
+        v: 1,
+        values: { birdsEyeLook: 'flatTiles' },
+      }),
+    )
+    expect(loadSettings()).toMatchObject({
+      birdsEyeLook: 'flatTiles',
+      isBirdsEyeLookExplicit: true,
+    })
     storage.setItem(
       LS_KEYS.settings,
       JSON.stringify({
@@ -146,6 +168,21 @@ describe('settings persistence', () => {
     expect(loadSettings().birdsEyeLook).toBe('flatTiles')
     expect(resetSettings()).toBe(true)
     expect(loadSettings().birdsEyeLook).toBe('flatTiles')
+  })
+
+  it('persists a deliberate Flat tiles choice even though it is the default', async () => {
+    vi.useFakeTimers()
+    vi.resetModules()
+    const { default: store } = await import('../store/store')
+    store.getState().setBirdsEyeLook('flatTiles')
+    vi.advanceTimersByTime(300)
+
+    expect(safeGetJSON(LS_KEYS.settings)).toMatchObject({
+      values: {
+        birdsEyeLook: 'flatTiles',
+        isBirdsEyeLookExplicit: true,
+      },
+    })
   })
 
   it('starts new users with Grass and keeps terrain set limits in force', async () => {

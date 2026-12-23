@@ -5,9 +5,7 @@
     "shape": "infinite",
     "width": 19,
     "length": 15,
-    "setsUsed": [
-      "C"
-    ]
+    "setsUsed": ["C"]
   },
   "boardPieces": {
     "0~-2~14~4~g24": "g24",

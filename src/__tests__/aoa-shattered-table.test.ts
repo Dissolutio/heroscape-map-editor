@@ -35,9 +35,7 @@ describe('default Age of Annihilation map', () => {
     })
     expect(pieceEntries).toHaveLength(68)
     expect(
-      createHash('sha256')
-        .update(JSON.stringify(pieceEntries))
-        .digest('hex'),
+      createHash('sha256').update(JSON.stringify(pieceEntries)).digest('hex'),
     ).toBe('657bf84b496ffc38d8776fe1e09ccdb83d7c56834e45be468a39b5b2cbfdc9d1')
 
     const boardPieces = normalizeBoardPieces(Object.keys(mapData.boardPieces))
