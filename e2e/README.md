@@ -29,6 +29,9 @@ Use `openSettingsTab(page, name)` from `./settings` for General, 3D View,
 
 `sets-to-build-map.spec.ts` loads the standard fixture map and verifies the
 catalog dialog, its set recommendations, and the Map Inventory separation.
+`convert-map-shape.spec.ts` covers shape conversions from Edit Map Details and
+the Map menu, including piece preservation, one-step undo, and phone/desktop
+menu layouts in both light and dark themes.
 `vc-content-discovery.spec.ts` checks local VC switches in piece and inventory
 pickers, set recommendations, objective-marker unit names, and map-piece lists.
 `terrain-set-picker.spec.ts` covers the three-tap create/edit flow, local
@@ -41,6 +44,8 @@ wall through its rendered-model click target.
 altitude before and after undo in the snapshot.
 `export-padding.spec.ts` checks that SVG and PDF share persisted crop padding
 without moving the map's pieces.
+`crop-map-picture.spec.ts` checks picture cropping and verifies transparent
+captures of an empty map contain no tabletop pixels.
 `pdf-viewer.spec.ts` verifies the generated PDF canvas, paging, keyboard
 navigation, responsive controls, setting updates, and named downloads.
 
@@ -55,7 +60,8 @@ own drops.
 loads, and separation from mobile build controls in portrait and landscape.
 `build-dock.spec.ts` checks piece selection and placement from all eight families
 on desktop and a 360 × 640 touch viewport, repeated compact rotation taps on a
-phone, camera-aligned rotation, and level entry.
+phone, camera-aligned rotation, level entry, remembered size selection while
+Select is active, and the first-visit Grass pen after the default map loads.
 `mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
 the selected-piece toolbox (including selecting everything on top), drag-target
 support reasons, and condensed landscape layout.
@@ -80,12 +86,15 @@ castle wall, and other model surfaces at Low and High under Midday and Evening.
 It checks selected-model highlight stability, shadow-rig toggle state,
 glyph/start-zone pixels, and distinct unlit objective-marker colors. Medium is
 not included in this pixel sweep.
+`table-surface-grain.spec.ts` samples the table in Free and both Bird's-eye
+looks in light and dark themes, checking that the grain stays subtle around the
+chosen table color.
 
 `birds-eye-camera.spec.ts`, `birds-eye-projection.spec.ts`, and
 `birds-eye-touch.spec.ts` cover the opt-in camera, Free restoration,
-shadow maps, fit/lock, placement, phone tap/pan/pinch gestures, selected-piece
-drag cancellation, long-press actions, and viewed-level-only touch in both
-Bird's-eye looks.
+shadow maps, fit/lock, placement, phone tap/pan/pinch gestures (including
+pinch-scale tracking in Bird's-eye and Free), selected-piece drag cancellation,
+long-press actions, and viewed-level-only touch in both Bird's-eye looks.
 `piece-wheel-rotation.spec.ts` covers placement/selection wheel rotation,
 zoom modifiers, grouped undo, the persistent first-use hint, immediate
 canonical rotation with a transient scene tween, and pen-preview rotation.
@@ -118,7 +127,8 @@ far-away placement, selected-piece drag, one-finger pan from empty table,
 touch edge-panning on infinite and fixed maps with the real camera and screen
 positions checked during the hold and through the drop in Free and Bird's eye,
 and undo at desktop and phone sizes. `infinite-grid-visual.spec.ts` also
-verifies that infinite maps show the fading grid with the preview setting off.
+verifies that infinite maps show the fading grid with the preview setting off
+and in Bird's-eye at level 1; fixed maps honor the grid setting in Bird's-eye.
 `infinite-map-empty.spec.ts` checks an infinite map with nothing on it, in Free
 and Bird's eye: the camera stays usable on creation, on Zoom to map and on the
 first pen preview; land can be placed; and both the hex highlight and the pen
@@ -154,6 +164,10 @@ the one local agents may run. Run a single spec with
 The CI job splits the five shards by individual test (`fullyParallel: true`)
 and runs one worker per shard to avoid starving software WebGL. Local runs keep
 the configured worker count.
+
+The full suite runs on `dev` after each merge, and on release PRs into
+`main`. A PR into `dev` runs `e2e-smoke` and, in the job `e2e-changed`, the
+specs it adds or changes. So a red `dev` run needs a prompt look.
 
 On a PR, the e2e workflow skips the browser tests when only docs changed
 (Markdown, `docs/`, `LICENSE`, `.github/agents/`; `release-notes.md` still
@@ -437,3 +451,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 The map-settle tracker also feeds the app's startup UI in normal runs. The
 window bridge, hidden status element, deterministic rotation, and other
 browser-only hooks remain gated by `isE2E.ts`.
+
+`readable-map.spec.ts` checks footprint and problem outlines, conflict
+inspection in Free and both Bird's-eye looks, a 360 × 640 touch dismissal,
+map and undo preservation, and relative rock seam brightness.

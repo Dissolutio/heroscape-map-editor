@@ -30,7 +30,6 @@ export default function MarroHive6({ pid }: { pid?: string }) {
     const apothem = HEXGRID_HEX_APOTHEM * HEXGRID_SPACING
     return center ? [2 * center.x + apothem, 0, 2 * center.z] : [0, 0, 0]
   }, [mesh.geometry])
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
@@ -38,10 +37,8 @@ export default function MarroHive6({ pid }: { pid?: string }) {
   const textureLoadStatus = useBoundStore((s) => s.textureLoadStatus)
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const isSelected = selectedPieceIDs.includes(pid ?? '')
-  const isHighlighted = hoveredPieceID === pid || isSelected
-  const color = isHighlighted ? 'yellow' : hexTerrainColor.hiveModel1
+  const isHighlighted = false
+  const color = hexTerrainColor.hiveModel1
   const texturedMaterial = useTexturedModelMaterial({
     sourceMaterial: gltfMaterial,
     tier: effectiveGraphicsTier,

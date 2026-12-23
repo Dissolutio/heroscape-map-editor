@@ -196,17 +196,27 @@ for (const shape of ['rectangle', 'infinite'] as const) {
           .toBe(3)
         await waitForAppReady(page)
         const deepGridPixels = await sampleHexEdges(page, deep)
-        expect(
-          Math.min(
-            ...deepGridPixels.map((pixel) => colorDistance(pixel, gridColor)),
-          ),
-        ).toBeLessThan(
-          Math.min(
-            ...oneLevelBelowPixels.map((pixel) =>
-              colorDistance(pixel, gridColor),
+        if (shape === 'rectangle') {
+          expect(
+            Math.min(
+              ...deepGridPixels.map((pixel) => colorDistance(pixel, gridColor)),
             ),
-          ) - 5,
-        )
+          ).toBeLessThan(
+            Math.min(
+              ...oneLevelBelowPixels.map((pixel) =>
+                colorDistance(pixel, gridColor),
+              ),
+            ) - 5,
+          )
+        } else {
+          expect(
+            deepGridPixels.some(
+              (pixel, index) =>
+                colorDistance(pixel, gridColor) + 20 <
+                colorDistance(oneLevelBelowPixels[index], gridColor),
+            ),
+          ).toBe(true)
+        }
         expect(
           colorDistance(
             await sampleHex(page, current, false),

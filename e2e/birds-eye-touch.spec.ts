@@ -312,6 +312,98 @@ test('phone touch pans and pinches without placing a piece', async ({
   }
 })
 
+for (const cameraMode of ['birdsEye', 'free'] as const) {
+  test(`phone pinch zoom tracks finger distance in ${cameraMode}`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      baseURL: 'http://localhost:5173',
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 390, height: 844 },
+    })
+    const page = await context.newPage()
+    try {
+      await page.goto(FIXTURE_URL)
+      await waitForAppReady(page)
+      const settings = await openSettingsTab(page, '3D View')
+      await settings.getByRole('combobox', { name: 'Camera mode' }).click()
+      await page
+        .getByRole('option', {
+          name: cameraMode === 'birdsEye' ? "Bird's eye" : 'Free camera',
+        })
+        .click()
+      await settings.getByRole('button', { name: 'Close settings' }).click()
+      await waitForAppReady(page)
+
+      const bounds = await page.locator('canvas').first().boundingBox()
+      const point = await page.evaluate(
+        () =>
+          window.__TEST__?.screenPosOfHex({ q: 1, r: 4, altitude: 0 }) ?? null,
+      )
+      const before = await page.evaluate(() => window.__TEST__?.cameraPose())
+      const isOrthoCamera =
+        cameraMode === 'birdsEye' ||
+        (await page.evaluate(
+          () => window.__TEST__?.snapshot().isOrthoCam ?? false,
+        ))
+      const countBefore = await page.evaluate(
+        () => window.__TEST__?.snapshot().pieceCount,
+      )
+      if (!bounds || !point || !before || countBefore === undefined)
+        throw new Error('Pinch target unavailable')
+
+      const centerX = bounds.x + point.x
+      const centerY = bounds.y + point.y
+      const cdp = await context.newCDPSession(page)
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [
+          { x: centerX - 30, y: centerY, id: 1 },
+          { x: centerX + 30, y: centerY, id: 2 },
+        ],
+      })
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [
+          { x: centerX - 90, y: centerY, id: 1 },
+          { x: centerX + 30, y: centerY, id: 2 },
+        ],
+      })
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      })
+
+      const radius = (pose: typeof before) =>
+        pose
+          ? Math.hypot(
+              pose.position[0] - pose.target[0],
+              pose.position[1] - pose.target[1],
+              pose.position[2] - pose.target[2],
+            )
+          : 0
+      const magnification = async () => {
+        const after = await page.evaluate(
+          () => window.__TEST__?.cameraPose() ?? null,
+        )
+        if (!after) return 0
+        return isOrthoCamera
+          ? after.zoom / before.zoom
+          : radius(before) / radius(after)
+      }
+      await expect.poll(magnification).toBeGreaterThan(1.8)
+      expect(await magnification()).toBeLessThan(2.2)
+      expect(
+        await page.evaluate(() => window.__TEST__?.snapshot().pieceCount),
+      ).toBe(countBefore)
+      await cdp.detach()
+    } finally {
+      await context.close()
+    }
+  })
+}
+
 test('a second finger cancels a selected-piece touch drag without dropping', async ({
   browser,
 }) => {

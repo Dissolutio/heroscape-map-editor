@@ -32,6 +32,8 @@ import PiecePreview from './PiecePreview.tsx'
 import { TableSurfaceMesh } from './TableSurfaceMesh.tsx'
 import InfiniteGrid from './InfiniteGrid.tsx'
 import { DragPreview3D } from './drag/DragPreview3D.tsx'
+import { useConflictInspection } from './conflictInspection'
+import { PieceOutlineLayer } from './PieceOutlineLayer'
 import { PieceMotionLayer, usePieceMotionUIDs } from './PieceMotionLayer.tsx'
 import { clearLastPointerWorldPoint } from './hoverWorldPoint.ts'
 import { getInstanceBoardHexes } from './instanceBoardHexes.ts'
@@ -200,14 +202,6 @@ export default function MapDisplay3D({
       unsupportedPieceUIDs,
     ],
   )
-  const dragUIDSet = useMemo(
-    () =>
-      new Set(
-        dragPreview?.members?.map((member) => member.uid) ??
-          (dragPreview ? [dragPreview.uid] : []),
-      ),
-    [dragPreview],
-  )
   const dragGhostUIDSet = useMemo(
     () =>
       new Set(
@@ -222,9 +216,15 @@ export default function MapDisplay3D({
     [dragPreview],
   )
   const motionUIDs = usePieceMotionUIDs()
+  const inspection = useConflictInspection()
   const hiddenPieceUIDs = useMemo(
-    () => new Set([...dragGhostUIDSet, ...motionUIDs]),
-    [dragGhostUIDSet, motionUIDs],
+    () =>
+      new Set([
+        ...dragGhostUIDSet,
+        ...motionUIDs,
+        ...(inspection?.pieces.map(({ piece }) => piece.uid) ?? []),
+      ]),
+    [dragGhostUIDSet, motionUIDs, inspection?.pieces],
   )
   const infiniteContentBounds = useMemo(
     () => getInfiniteMapContentBounds(hexMap, boardPieces),
@@ -398,9 +398,7 @@ export default function MapDisplay3D({
           visibilityByUID={visibilityByUID}
         />
       )}
-      {(hexMap.shape === 'infinite'
-        ? !isBirdsEye || viewingLevel >= 2
-        : isShowInfiniteGrid && !isBirdsEye) &&
+      {(hexMap.shape === 'infinite' || isShowInfiniteGrid) &&
         !isHideTableTop &&
         !hideGridForTransparentCapture && <InfiniteGrid />}
       <group ref={mapGroupRef}>
@@ -415,7 +413,6 @@ export default function MapDisplay3D({
           viewingLevel={viewingLevel}
           genericColors={genericColors}
           visibilityByUID={visibilityByUID}
-          unsupportedUIDSet={unsupportedUIDSet}
           isShowStartZones={isShowStartZones}
           isShowGlyphs={isShowGlyphs}
           onPointerUpPaintPiece={onPointerUpPaintPiece}
@@ -425,13 +422,23 @@ export default function MapDisplay3D({
             boardHexes={boardHexes}
             displayedLevels={displayedLevelsByUID}
             viewingLevel={viewingLevel}
-            includeEmptyTable={
-              hexMap.shape !== 'infinite' && !isHideTableTop
-            }
+            includeEmptyTable={hexMap.shape !== 'infinite' && !isHideTableTop}
             enabled={!hideGridForTransparentCapture}
           />
         )}
-        <UnsupportedOverlay />
+        {typeof getComputedStyle !== 'undefined' && (
+          <>
+            <PieceOutlineLayer
+              flat={isFlatBirdsEye}
+              visibility={visibilityByUID}
+            />
+            <UnsupportedOverlay
+              unsupportedUIDs={unsupportedUIDSet}
+              flat={isFlatBirdsEye}
+              visibility={visibilityByUID}
+            />
+          </>
+        )}
         {WallCellsOverlay && (
           <Suspense fallback={null}>
             <WallCellsOverlay />
@@ -480,9 +487,6 @@ export default function MapDisplay3D({
               <group key={bp.uid} userData={{ boardPieceUID: bp.uid }}>
                 <MapBoardPiece3D
                   bp={bp}
-                  isUnsupported={
-                    unsupportedUIDSet.has(bp.uid) && !dragUIDSet.has(bp.uid)
-                  }
                   onPointerUpPaintPiece={onPointerUpPaintPiece}
                 />
               </group>
@@ -510,8 +514,6 @@ export default function MapDisplay3D({
             isPerHexLand={isPerHexLand}
             isFlatLook={isFlatBirdsEye}
             genericColors={genericColors}
-            unsupportedUIDSet={unsupportedUIDSet}
-            dragUIDSet={dragUIDSet}
             hiddenPieceUIDs={hiddenPieceUIDs}
             isShowStartZones={isShowStartZones}
             isShowGlyphs={isShowGlyphs}
@@ -534,8 +536,6 @@ function BirdsEyeMapGeometry({
   isPerHexLand,
   isFlatLook,
   genericColors,
-  unsupportedUIDSet,
-  dragUIDSet,
   hiddenPieceUIDs,
   isShowStartZones,
   isShowGlyphs,
@@ -551,8 +551,6 @@ function BirdsEyeMapGeometry({
   isPerHexLand: boolean
   isFlatLook: boolean
   genericColors: GenericTerrainColorSettings
-  unsupportedUIDSet: ReadonlySet<string>
-  dragUIDSet: ReadonlySet<string>
   hiddenPieceUIDs: ReadonlySet<string>
   isShowStartZones: boolean
   isShowGlyphs: boolean
@@ -613,7 +611,7 @@ function BirdsEyeMapGeometry({
             (a, b) => a.altitude - b.altitude,
           )
           const ids = new Set(
-            isPerHexLand
+            isPerHexLand && !isFlatLook
               ? getLandHexInstanceIDs(hexes, pieces, Infinity, hiddenPieceUIDs)
               : [],
           )
@@ -652,8 +650,6 @@ function BirdsEyeMapGeometry({
                       pieces={pieces}
                       visibility={visibility}
                       hiddenPieceUIDs={hiddenPieceUIDs}
-                      unsupportedUIDSet={unsupportedUIDSet}
-                      dragUIDSet={dragUIDSet}
                       isShowStartZones={isShowStartZones}
                       isShowGlyphs={isShowGlyphs}
                       onPointerUpPaintPiece={onPointerUpPaintPiece}
@@ -686,10 +682,6 @@ function BirdsEyeMapGeometry({
                         bp={bp}
                         forceVisible
                         hitTestOnly
-                        isUnsupported={
-                          unsupportedUIDSet.has(bp.uid) &&
-                          !dragUIDSet.has(bp.uid)
-                        }
                         onPointerUpPaintPiece={onPointerUpPaintPiece}
                       />
                     ))}
@@ -740,10 +732,6 @@ function BirdsEyeMapGeometry({
                         key={bp.uid}
                         bp={bp}
                         forceVisible
-                        isUnsupported={
-                          unsupportedUIDSet.has(bp.uid) &&
-                          !dragUIDSet.has(bp.uid)
-                        }
                         onPointerUpPaintPiece={onPointerUpPaintPiece}
                       />
                     ))}

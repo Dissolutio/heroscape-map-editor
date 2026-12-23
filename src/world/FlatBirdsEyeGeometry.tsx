@@ -8,9 +8,6 @@ import {
   MeshBasicMaterial,
 } from 'three'
 import {
-  updateFlatBirdsEyeColorAttribute,
-  getChangedFlatBirdsEyeInstanceUIDs,
-  getFlatBirdsEyePieceColor,
   partitionFlatBirdsEyePieces,
   type FlatBirdsEyeInstanceState,
 } from '../data/flatBirdsEye'
@@ -27,10 +24,6 @@ import { FlatLabelMesh } from './FlatLabelMesh'
 import { MapBoardPiece3D } from './MapBoardPiece3D'
 
 const FLAT_GEOMETRY_CHUNK_SIZE = 128
-const DESTRUCTIVE = new Color('#f44336')
-const WARNING = new Color('#ffa726')
-const SELECTED = new Color('#fff59d')
-const HOVERED = new Color('#fff176')
 const materials: Record<BirdsEyeVisibility, MeshBasicMaterial> = {
   current: new MeshBasicMaterial({
     side: DoubleSide,
@@ -55,8 +48,6 @@ type Props = {
   pieces: BoardPiece[]
   visibility: Exclude<BirdsEyeVisibility, 'hidden'>
   hiddenPieceUIDs: ReadonlySet<string>
-  unsupportedUIDSet: ReadonlySet<string>
-  dragUIDSet: ReadonlySet<string>
   isShowStartZones: boolean
   isShowGlyphs: boolean
   onPointerUpPaintPiece: (
@@ -130,14 +121,6 @@ function makeLowerMaterial() {
   return material
 }
 
-function getTint(color: string) {
-  if (color === '#f44336') return DESTRUCTIVE
-  if (color === '#ffa726') return WARNING
-  if (color === '#fff59d') return SELECTED
-  if (color === '#fff176') return HOVERED
-  return undefined
-}
-
 function buildInstanceStates(
   pieces: readonly BoardPiece[],
   boardHexes: BoardHexes,
@@ -162,7 +145,6 @@ function buildChunkGeometry(
   for (const instance of instances) {
     const recipe = getFlatTileRecipe(instance.inventoryID, showColorBorders)
     if (!recipe) continue
-    const baseTint = getTint(instance.color)
     const colorSpans: FaceRange['colorSpans'] = []
     const appendGeometry = (
       geometry: BufferGeometry | undefined,
@@ -178,7 +160,6 @@ function buildChunkGeometry(
       const cos = Math.cos(rotationY)
       const sin = Math.sin(rotationY)
       const tileColor = new Color(baseColor)
-      if (baseTint) tileColor.lerp(baseTint, 0.68)
       const appendVertex = (vertexIndex: number) => {
         const x = position.getX(vertexIndex)
         const z = position.getZ(vertexIndex)
@@ -223,29 +204,6 @@ function buildChunkGeometry(
   return { geometry, faceRanges, vertexUIDs }
 }
 
-function updateChunkColors(
-  geometry: BufferGeometry,
-  faceRanges: FaceRange[],
-  instances: readonly FlatBirdsEyeInstanceState[],
-  changedUIDs: ReadonlySet<string>,
-) {
-  if (changedUIDs.size === 0) return
-  const instanceByUID = new Map(
-    instances.map((instance) => [instance.uid, instance]),
-  )
-  const attribute = geometry.getAttribute('color')
-  for (const range of faceRanges) {
-    if (!changedUIDs.has(range.instance.uid)) continue
-    const instance = instanceByUID.get(range.instance.uid)
-    if (!instance) continue
-    updateFlatBirdsEyeColorAttribute(
-      attribute,
-      range.colorSpans,
-      getTint(instance.color),
-    )
-  }
-}
-
 function FlatTileLabels({
   instances,
   visibility,
@@ -281,18 +239,10 @@ function FlatTileChunk({
   pieces,
   boardHexes,
   visibility,
-  selectedUIDs,
-  hoveredUID,
-  conflictedUIDs,
-  unsupportedUIDSet,
 }: {
   pieces: BoardPiece[]
   boardHexes: BoardHexes
   visibility: Exclude<BirdsEyeVisibility, 'hidden'>
-  selectedUIDs: ReadonlySet<string>
-  hoveredUID: string
-  conflictedUIDs: ReadonlySet<string>
-  unsupportedUIDSet: ReadonlySet<string>
 }) {
   const showColorBorders = useBoundStore(
     (state) => state.isShowBirdsEyeColorBorders,
@@ -303,45 +253,10 @@ function FlatTileChunk({
     () => buildInstanceStates(pieces, boardHexesRef.current),
     [pieces],
   )
-  const styledInstances = useMemo(
-    () =>
-      instances.map((instance) => ({
-        ...instance,
-        color: getFlatBirdsEyePieceColor(
-          instance.uid,
-          selectedUIDs,
-          hoveredUID,
-          conflictedUIDs,
-          unsupportedUIDSet,
-        ),
-      })),
-    [instances, selectedUIDs, hoveredUID, conflictedUIDs, unsupportedUIDSet],
-  )
-  const previous = useRef<FlatBirdsEyeInstanceState[]>([])
-  const previousGeometry = useRef<BufferGeometry>()
   const renderData = useMemo(
     () => buildChunkGeometry(instances, showColorBorders),
     [instances, showColorBorders],
   )
-  const stylesByUID = new Map(
-    styledInstances.map((instance) => [instance.uid, instance.color]),
-  )
-
-  useLayoutEffect(() => {
-    const geometryChanged = previousGeometry.current !== renderData.geometry
-    const changed = geometryChanged
-      ? new Set(styledInstances.map(({ uid }) => uid))
-      : getChangedFlatBirdsEyeInstanceUIDs(previous.current, styledInstances)
-    previous.current = styledInstances
-    previousGeometry.current = renderData.geometry
-    updateChunkColors(
-      renderData.geometry,
-      renderData.faceRanges,
-      styledInstances,
-      changed,
-    )
-  }, [renderData, styledInstances])
-
   useLayoutEffect(
     () => () => renderData.geometry.dispose(),
     [renderData.geometry],
@@ -365,7 +280,7 @@ function FlatTileChunk({
           ),
           flatTilePieceStyles: renderData.faceRanges.map(({ instance }) => ({
             uid: instance.uid,
-            color: stylesByUID.get(instance.uid) ?? instance.color,
+            color: instance.color,
           })),
         }}
       />
@@ -375,19 +290,6 @@ function FlatTileChunk({
 }
 
 export function FlatBirdsEyeGeometry(props: Props) {
-  const selectedPieceIDs = useBoundStore((state) => state.selectedPieceIDs)
-  const hoveredPieceID = useBoundStore((state) => state.hoveredPieceID)
-  const conflictedPieceUIDs = useBoundStore(
-    (state) => state.conflictedPieceUIDs,
-  )
-  const selectedUIDs = useMemo(
-    () => new Set(selectedPieceIDs),
-    [selectedPieceIDs],
-  )
-  const conflictedUIDs = useMemo(
-    () => new Set(conflictedPieceUIDs),
-    [conflictedPieceUIDs],
-  )
   const partitioned = useMemo(
     () =>
       partitionFlatBirdsEyePieces(
@@ -449,10 +351,6 @@ export function FlatBirdsEyeGeometry(props: Props) {
           pieces={pieces}
           boardHexes={props.boardHexes}
           visibility={props.visibility}
-          selectedUIDs={selectedUIDs}
-          hoveredUID={hoveredPieceID}
-          conflictedUIDs={conflictedUIDs}
-          unsupportedUIDSet={props.unsupportedUIDSet}
         />
       ))}
       {partitioned.fallback.map((piece) => (
@@ -460,10 +358,6 @@ export function FlatBirdsEyeGeometry(props: Props) {
           <MapBoardPiece3D
             bp={piece}
             forceVisible
-            isUnsupported={
-              props.unsupportedUIDSet.has(piece.uid) &&
-              !props.dragUIDSet.has(piece.uid)
-            }
             onPointerUpPaintPiece={props.onPointerUpPaintPiece}
           />
         </group>

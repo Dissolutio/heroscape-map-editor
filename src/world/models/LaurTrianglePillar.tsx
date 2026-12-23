@@ -22,21 +22,16 @@ export default function LaurWallTrianglePillar({
   pieceRotation: number
   onPointerUp?: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
 }) {
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const { nodes } = useDisposableGLTF(
     '/laur-triangle-pillar-from-hs-blendfile.glb',
     // biome-ignore lint/suspicious/noExplicitAny: <mesh names from Blender>
   ) as any
   // const { nodes } = useDisposableGLTF('/laur-triangle-pillar.glb') as any
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnter, onPointerOut } = usePieceHoverState()
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(bp.uid)
-  const isHighlighted = hoveredPieceID === bp.uid || isSelected
   const partialHex = {
     ...bp.pieceCoords,
     boardPieceUID: bp.uid,
@@ -46,12 +41,8 @@ export default function LaurWallTrianglePillar({
     pieceRotation: bp.rotation,
     terrain: HexTerrain.laurWall,
   } as BoardHex
-  const color = isHighlighted
-    ? yellowColor
-    : hexTerrainColor[HexTerrain.laurWall]
-  const interiorColor = isHighlighted
-    ? yellowColor
-    : hexTerrainColor.laurModelColor2
+  const color = hexTerrainColor[HexTerrain.laurWall]
+  const interiorColor = hexTerrainColor.laurModelColor2
   const hasSupportingPillar = hasSupportingLaurPillar(boardPieces, bp)
   const isShowBaseMesh = !hasSupportingPillar
   const helpMaterialNeedsBlenderWork = isLightsAndShadowsRender ? (

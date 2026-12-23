@@ -21,7 +21,6 @@ export default function Outcrop4({
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
@@ -36,16 +35,8 @@ export default function Outcrop4({
       { x: event.point.x, z: event.point.z },
     )
   }
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(pid)
-  const isHighlighted = hoveredPieceID === pid || isSelected
-  const iceColor = isHighlighted
-    ? yellowColor
-    : hexTerrainColor[HexTerrain.glacier]
-  const outcropColor = isHighlighted
-    ? yellowColor
-    : hexTerrainColor[HexTerrain.outcrop]
+  const iceColor = hexTerrainColor[HexTerrain.glacier]
+  const outcropColor = hexTerrainColor[HexTerrain.outcrop]
   const color = isGlacier ? iceColor : outcropColor
 
   return (

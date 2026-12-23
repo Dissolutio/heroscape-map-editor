@@ -1,3 +1,4 @@
+import { useConflictInspection } from '../conflictInspection'
 import { Billboard, Text } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useMemo } from 'react'
@@ -92,6 +93,7 @@ export default function ObjectiveMarkers3D({
   /** Only the ghosts in this fade group, so each marker is drawn once. */
   ghostDistance?: number
 }) {
+  const inspection = useConflictInspection()
   const markers = useBoundStore((state) => state.hexMap.objectiveMarkers)
   const boardHexes = useBoundStore((state) => state.boardHexes)
   const boardPieces = useBoundStore((state) => state.boardPieces)
@@ -110,6 +112,10 @@ export default function ObjectiveMarkers3D({
     <>
       {shouldRenderObjectiveMarker(isShowObjectiveMarkers) &&
         (markers ?? EMPTY_MARKERS).map((marker) => {
+          if (
+            inspection?.pieces.some((item) => item.marker?.uid === marker.uid)
+          )
+            return null
           if (
             birdsEyeVisibility
               ? classifyBirdsEyeLevel(
@@ -149,16 +155,38 @@ export default function ObjectiveMarkers3D({
   )
 }
 
+export function InspectionObjectiveMarker({
+  marker,
+}: {
+  marker: ObjectiveMarker
+}) {
+  const boardHexes = useBoundStore((state) => state.boardHexes)
+  const boardPieces = useBoundStore((state) => state.boardPieces)
+  const position = getObjectiveMarker3DPosition(marker, boardHexes, boardPieces)
+  if (!position) return null
+  return (
+    <ObjectiveMarkerToken
+      marker={marker}
+      position={position}
+      faceCamera={false}
+      isConflicted
+      presentationOnly
+    />
+  )
+}
+
 function ObjectiveMarkerToken({
   marker,
   position,
   faceCamera,
   isConflicted,
+  presentationOnly = false,
 }: {
   marker: ObjectiveMarker
   position: ObjectiveMarker3DPosition
   faceCamera: boolean
   isConflicted: boolean
+  presentationOnly?: boolean
 }) {
   const selectedUID = useBoundStore((state) => state.selectedObjectiveMarkerUID)
   const setSelectedObjectiveMarkerUID = useBoundStore(
@@ -170,7 +198,7 @@ function ObjectiveMarkerToken({
   const toggleSelectedPieceID = useBoundStore(
     (state) => state.toggleSelectedPieceID,
   )
-  const isSelected = selectedUID === marker.uid
+  const isSelected = !presentationOnly && selectedUID === marker.uid
   const background = marker.style === 'black' ? '#111111' : '#ffffff'
   const foreground = marker.style === 'black' ? '#ffffff' : '#111111'
   const text = useMemo(
@@ -251,6 +279,7 @@ function ObjectiveMarkerToken({
         <mesh
           position={[0, -0.0125, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
+          raycast={presentationOnly ? () => undefined : undefined}
           onPointerDown={(event) =>
             pressObjectiveMarkerForDrag(event, marker.uid)
           }

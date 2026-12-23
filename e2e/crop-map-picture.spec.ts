@@ -2,7 +2,8 @@ import { openSettingsTab } from './settings'
 import { openDrawer } from './drawer'
 import { readFile } from 'node:fs/promises'
 import { PNG } from 'pngjs'
-import { expect, test, waitForAppReady } from './fixtures'
+import { expect, mapUrl, test, waitForAppReady } from './fixtures'
+import { FIXTURE_HEX_MAP } from './fixture-map'
 
 const storedPortrait = (page: import('@playwright/test').Page) =>
   page.evaluate(() => {
@@ -130,4 +131,44 @@ test('one-shot transparent pictures preserve alpha without changing the default'
 
   await savePicture()
   expect(await downloadPngAlphaAtCorner()).toEqual([255, 255, 255, 255])
+})
+
+test('transparent pictures omit the table when the map has no pieces', async ({
+  page,
+}) => {
+  await page.goto(mapUrl(FIXTURE_HEX_MAP, []))
+  await waitForAppReady(page)
+  await openSettingsTab(page, '3D View')
+  await page.getByRole('button', { name: 'Take map picture' }).click()
+  await page
+    .getByRole('button', {
+      name: 'With transparent background',
+      exact: true,
+    })
+    .click()
+
+  const cropDialog = page.getByRole('dialog', { name: 'Crop map picture' })
+  await expect(cropDialog).toBeVisible()
+  await cropDialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(cropDialog).toBeHidden()
+
+  await openDrawer(page)
+  const downloadPng = page.getByRole('button', {
+    name: 'Download map picture as .PNG',
+  })
+  if (!(await downloadPng.isVisible())) {
+    await page.getByRole('button', { name: 'Download Map Picture' }).click()
+  }
+  const downloadPromise = page.waitForEvent('download')
+  await downloadPng.click()
+  const download = await downloadPromise
+  const path = await download.path()
+  if (!path) throw new Error('Expected downloaded map picture')
+  const image = PNG.sync.read(await readFile(path))
+  let opaquePixels = 0
+  for (let offset = 3; offset < image.data.length; offset += 4) {
+    if (image.data[offset] > 0) opaquePixels += 1
+  }
+
+  expect(opaquePixels).toBe(0)
 })

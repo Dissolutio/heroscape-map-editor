@@ -18,6 +18,9 @@
  */
 :root {
   color-scheme: dark;
+  --piece-outline: #28a9ff;
+  --placement-ok: #16a34a;
+  --piece-outline-contrast: #fff;
   --background: #121212;
   --foreground: #ffffff;
   --card: #1e1e1e;
@@ -121,6 +124,7 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
+  --piece-outline: #006ed6;
   --background: #f4f4ed;
   --foreground: #20342c;
   --card: #fffef9;

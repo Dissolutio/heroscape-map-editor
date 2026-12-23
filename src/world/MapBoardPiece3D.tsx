@@ -23,7 +23,6 @@ import { type BoardHex, type BoardPiece, HexTerrain, Pieces } from '../types'
 import {
   getShipPlacementAltitude,
   isFluidTerrainHex,
-  isSolidTerrainHex,
 } from '../utils/board-utils'
 import {
   HEXGRID_HEXCAP_FLUID_HEIGHT,
@@ -34,7 +33,6 @@ import {
   HEXGRID_OBSTACLE_BASE_HEIGHT,
 } from '../utils/constants'
 import { genBoardHexID, getBoardHex3DCoords } from '../utils/map-utils'
-import { PlacementFootprint } from './PlacementFootprint'
 import {
   isDragging,
   pressPieceForDrag,
@@ -99,7 +97,6 @@ import { HexRingMarker } from './HexRingMarker'
 
 type MapBoardPiece3DProps = {
   bp: BoardPiece
-  isUnsupported?: boolean
   forceVisible?: boolean
   hitTestOnly?: boolean
   presentationOnly?: boolean
@@ -114,7 +111,6 @@ type MapBoardPiece3DProps = {
  */
 export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
   const { uid, pieceCoords, altitude } = props.bp
-  const isUnsupported = props.isUnsupported ?? false
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const cameraMode = useBoundStore((s) => s.cameraMode)
   const isTouchFirst = useBoundStore((s) => s.isTouchFirst)
@@ -160,9 +156,6 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
     ...pieceCoords,
     altitude: altitude + 1,
   })
-  const isRoadWallSeatedOnFluid =
-    props.bp.inventoryID === Pieces.roadWall &&
-    isPieceSeatedOnFluid(props.bp, boardHexes, boardPieces)
   const isPivotVisible = pivotAltitude <= viewingLevel
   const onPointerMove = (e: ThreeEvent<PointerEvent>) => {
     const { boardHexes } = useBoundStore.getState()
@@ -232,22 +225,6 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
           />
         </group>
       )}
-      {/* Outside the piece's group: anything that measures the group (the e2e
-          screenPosOfPiece hook) must get the model's bounds, not the marker's. */}
-      {isUnsupported &&
-        !isSolidTerrainHex(piecesSoFar[props.bp.inventoryID]?.terrain) &&
-        !isFluidTerrainHex(piecesSoFar[props.bp.inventoryID]?.terrain) &&
-        altitude + 1 <= viewingLevel && (
-          <PlacementFootprint
-            status="ok"
-            unsupported
-            footprintHexes={[]}
-            hoveredHex={{
-              ...pieceCoords,
-              altitude: altitude - (isRoadWallSeatedOnFluid ? 0.5 : 0),
-            }}
-          />
-        )}
     </>
   )
   return props.hitTestOnly ? (
@@ -295,8 +272,6 @@ const MapBoardPiece3DModel = ({
     : yWithBase - pillarStackYOffset
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const cameraMode = useBoundStore((s) => s.cameraMode)
-  const isSelected = useBoundStore((s) => s.selectedPieceIDs.includes(uid))
-  const isHovered = useBoundStore((s) => s.hoveredPieceID === uid)
   const isVisible =
     forceVisible || isPlacedPieceVisibleAtLevel(bp, viewingLevel, cameraMode)
   const isPowerGlyph = inventoryID === Pieces.glyphPower
@@ -433,16 +408,10 @@ const MapBoardPiece3DModel = ({
       >
         <Suspense
           fallback={
-            <VoidMatFallback
-              isHighlighted={isSelected || isHovered}
-              isMarker={isMarker}
-            />
+            <VoidMatFallback isHighlighted={false} isMarker={isMarker} />
           }
         >
-          <VoidMat3D
-            isHighlighted={isSelected || isHovered}
-            isMarker={isMarker}
-          />
+          <VoidMat3D isHighlighted={false} isMarker={isMarker} />
         </Suspense>
       </group>
     )

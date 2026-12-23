@@ -54,9 +54,9 @@ describe("Bird's eye grid lines", () => {
     }).board
     const levels = getBirdsEyeDisplayedLevels(board)
 
-    expect(
-      getBirdsEyeGridHexes(board.boardHexes, levels, 3.49, false),
-    ).toEqual([])
+    expect(getBirdsEyeGridHexes(board.boardHexes, levels, 3.49, false)).toEqual(
+      [],
+    )
     expect(
       getBirdsEyeGridHexes(board.boardHexes, levels, 3.5, false).map(
         (hex) => hex.boardPieceUID,
@@ -109,8 +109,8 @@ describe("Bird's eye grid lines", () => {
     expect(
       getBirdsEyeGridHexes(table.boardHexes, new Map(), 2, true),
     ).toHaveLength(Object.keys(table.boardHexes).length)
-    expect(
-      getBirdsEyeGridHexes(table.boardHexes, new Map(), 2, false),
-    ).toEqual([])
+    expect(getBirdsEyeGridHexes(table.boardHexes, new Map(), 2, false)).toEqual(
+      [],
+    )
   })
 })

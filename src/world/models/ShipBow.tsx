@@ -150,10 +150,7 @@ export function ShipBow({ pid, bp, onPointerUp }: ShipBowProps) {
     }
   }, [hoveredBuildableSection, activeDeckSection])
 
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(pid ?? '')
-  const isHighlighted = hoveredPieceID === pid || isSelected
+  const isHighlighted = false
 
   // Determine colors for buildable sections
   const forwardBuildableColor = shipDeckColor(
@@ -164,34 +161,16 @@ export function ShipBow({ pid, bp, onPointerUp }: ShipBowProps) {
     isHighlighted,
     activeDeckSection === 'aft',
   )
-  const color = isHighlighted ? yellowColor : hexTerrainColor.shipWood
-  const colorShipBowIron = isHighlighted
-    ? yellowColor
-    : hexTerrainColor.shipBowIron
-  const colorShipBowFigureheadBody = isHighlighted
-    ? yellowColor
-    : hexTerrainColor.shipBowFigureheadBody
-  const colorShipBowFigureheadWings = isHighlighted
-    ? yellowColor
-    : hexTerrainColor.shipBowFigureheadWings
-  const colorShipBowFigureheadEyes = isHighlighted
-    ? yellowColor
-    : hexTerrainColor.shipBowFigureheadEyes
-  const colorShipBowFigureheadTongue = isHighlighted
-    ? yellowColor
-    : hexTerrainColor.shipBowFigureheadTongue
-  const colorShipBowFigureheadBeak = isHighlighted
-    ? yellowColor
-    : hexTerrainColor.shipBowFigureheadBeak
-  const colorShipBowFigureheadTail = isHighlighted
-    ? yellowColor
-    : hexTerrainColor.shipBowFigureheadTail
-  const colorShipBowFigureheadMane = isHighlighted
-    ? yellowColor
-    : hexTerrainColor.shipBowFigureheadMane
-  const colorShipBowFigureheadHooves = isHighlighted
-    ? yellowColor
-    : hexTerrainColor.shipBowFigureheadHooves
+  const color = hexTerrainColor.shipWood
+  const colorShipBowIron = hexTerrainColor.shipBowIron
+  const colorShipBowFigureheadBody = hexTerrainColor.shipBowFigureheadBody
+  const colorShipBowFigureheadWings = hexTerrainColor.shipBowFigureheadWings
+  const colorShipBowFigureheadEyes = hexTerrainColor.shipBowFigureheadEyes
+  const colorShipBowFigureheadTongue = hexTerrainColor.shipBowFigureheadTongue
+  const colorShipBowFigureheadBeak = hexTerrainColor.shipBowFigureheadBeak
+  const colorShipBowFigureheadTail = hexTerrainColor.shipBowFigureheadTail
+  const colorShipBowFigureheadMane = hexTerrainColor.shipBowFigureheadMane
+  const colorShipBowFigureheadHooves = hexTerrainColor.shipBowFigureheadHooves
   return (
     <>
       <mesh

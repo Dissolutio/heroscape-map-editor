@@ -26,6 +26,7 @@ import { getCollectionLandSupply } from '../utils/adaptToCollection'
 import { FeedbackDialog } from './FeedbackDialog'
 import { DIALOGS } from './dialogNames'
 import { MdGridView, MdChecklist, MdOpenWith } from 'react-icons/md'
+import { MapShapeControls } from './MapShapeControls'
 
 type Props = {
   unread: number
@@ -137,6 +138,7 @@ export function MapMenu({
                   )}
                 </>
               )}
+              <MapShapeControls />
               <Row
                 primary="Edit Map Details"
                 icon={<MdEdit />}

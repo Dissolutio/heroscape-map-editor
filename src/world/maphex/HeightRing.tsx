@@ -69,8 +69,10 @@ export default function HeightRing({ position }: { position: Vector3 }) {
 export function TopOutlineInterlockHex({
   position,
   boardHex,
+  pieceEdgeMask,
 }: {
   position: Vector3
+  pieceEdgeMask?: number
   boardHex: BoardHex
 }) {
   // SITE OF STRANGE BUG: somehow, pieceRotation is a string, sometimes, not a number, and throws off the geo logic (no idea how!)
@@ -84,14 +86,25 @@ export function TopOutlineInterlockHex({
       6,
     [boardHex.interlockRotation, boardHex.pieceRotation],
   )
-  const geos = getGeo(boardHex?.interlockType ?? '', interlockRotation)
-  if (boardHex.interlockType === '0') {
-    return null
+  if (pieceEdgeMask !== undefined) {
+    if (pieceEdgeMask === 0) return null
+    return (
+      <lineSegments
+        geometry={pieceOutlineGeometries[pieceEdgeMask]}
+        position={[position.x, position.y + 0.01, position.z]}
+        raycast={() => undefined}
+      >
+        <lineBasicMaterial color={color} />
+      </lineSegments>
+    )
   }
+  const geos = getGeo(boardHex?.interlockType ?? '', interlockRotation)
+  if (boardHex.interlockType === '0') return null
   return geos.map((g, index) => (
     <line_
       key={`${boardHex.id}${index}`}
       geometry={g}
+      raycast={() => undefined}
       position={new Vector3(position.x, position.y + 0.01, position.z)}
       frustumCulled={false}
     >
@@ -99,6 +112,16 @@ export function TopOutlineInterlockHex({
     </line_>
   ))
 }
+const pieceOutlineGeometries = Array.from({ length: 64 }, (_, mask) =>
+  new BufferGeometry().setFromPoints(
+    hexPoints
+      .slice(0, 6)
+      .flatMap((point, edge) =>
+        (mask & (1 << edge)) !== 0 ? [point, hexPoints[edge + 1]] : [],
+      ),
+  ),
+)
+
 // Cache for interlock geometries to avoid GPU memory leaks
 const interlockGeoCache = new Map<number, BufferGeometry[]>()
 

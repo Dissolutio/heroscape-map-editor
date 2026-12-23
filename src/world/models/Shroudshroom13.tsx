@@ -16,7 +16,6 @@ export default function Shroudshroom13({ pid }: { pid?: string }) {
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
@@ -33,22 +32,10 @@ export default function Shroudshroom13({ pid }: { pid?: string }) {
       )
     }
   }
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(pid ?? '')
-  const isHighlighted = hoveredPieceID === pid || isSelected
-  const colorCap = isHighlighted
-    ? yellowColor
-    : hexTerrainColor.shroudshroomDarkPurple
-  const colorStipe = isHighlighted
-    ? yellowColor
-    : hexTerrainColor.shroudshroomLightPurple
-  const colorGills = isHighlighted
-    ? yellowColor
-    : hexTerrainColor.shroudshroomMediumPurple
-  const colorBase = isHighlighted
-    ? yellowColor
-    : hexTerrainColor.shroudshroomGray
+  const colorCap = hexTerrainColor.shroudshroomDarkPurple
+  const colorStipe = hexTerrainColor.shroudshroomLightPurple
+  const colorGills = hexTerrainColor.shroudshroomMediumPurple
+  const colorBase = hexTerrainColor.shroudshroomGray
   return (
     <>
       <mesh

@@ -623,22 +623,20 @@ describe('placement preview state', () => {
 })
 
 describe('placement preview styles', () => {
-  it('maps each status to a distinct color and pattern', () => {
+  it('distinguishes ready, conflicting, blocked and unsupported footprints', () => {
     const statuses: PlacementStatus[] = ['ok', 'conflict', 'blocked']
     const styles = statuses.map((status) => getPlacementPreviewStyle(status))
-    expect(new Set(styles.map((style) => style.color)).size).toBe(3)
-    expect(new Set(styles.map((style) => style.pattern)).size).toBe(3)
-  })
-
-  it('keeps the conflict style and adds a cross for unsupported support', () => {
+    styles.push(getPlacementPreviewStyle('ok', true))
+    expect(
+      new Set(styles.map(({ color, pattern }) => `${color}:${pattern}`)).size,
+    ).toBe(4)
     expect(getPlacementPreviewStyle('ok', true)).toMatchObject({
-      color: '#d97706',
-      secondaryPattern: 'cross',
+      color: '--warning',
+      pattern: 'dashed',
     })
     expect(getPlacementPreviewStyle('conflict', true)).toMatchObject({
-      color: '#ea580c',
-      pattern: 'dashed',
-      secondaryPattern: 'cross',
+      color: '--destructive',
+      pattern: 'solid',
     })
   })
 })

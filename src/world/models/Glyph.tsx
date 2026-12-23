@@ -19,13 +19,7 @@ import { useDisposableGLTF } from './useDisposableGLTF'
 
 const glyphStickerGeometry = makeGlyphStickerGeometry()
 
-function GlyphSticker({
-  url,
-  isHighlighted,
-}: {
-  url: string
-  isHighlighted: boolean
-}) {
+function GlyphSticker({ url }: { url: string }) {
   const texture = useTexture(url)
   const material = useMemo(() => {
     texture.colorSpace = THREE.SRGBColorSpace
@@ -39,7 +33,7 @@ function GlyphSticker({
     })
   }, [texture])
   useEffect(() => () => material.dispose(), [material])
-  material.color.set(isHighlighted ? STICKER_HIGHLIGHT_TINT : 'white')
+  material.color.set('white')
   return (
     <mesh
       geometry={glyphStickerGeometry}
@@ -49,18 +43,12 @@ function GlyphSticker({
   )
 }
 
-function GlyphLetter({
-  letter,
-  isHighlighted,
-}: {
-  letter: string
-  isHighlighted: boolean
-}) {
+function GlyphLetter({ letter }: { letter: string }) {
   return (
     <Text
       font="/fonts/Inter_18pt-Bold.ttf"
       fontSize={glyphLetterFontSize(letter)}
-      color={isHighlighted ? 'black' : 'white'}
+      color={'white'}
       anchorX="center"
       anchorY="middle"
       position={[0, GLYPH_TOP_Y + 0.002, 0]}
@@ -75,22 +63,14 @@ function GlyphLetter({
  * What sits on a glyph's top face: its sticker art if it has some, otherwise
  * its letter ('?' for the generic power and treasure glyphs, as in 2D).
  */
-function GlyphTop({
-  inventoryID,
-  isHighlighted,
-}: {
-  inventoryID: string
-  isHighlighted: boolean
-}) {
+function GlyphTop({ inventoryID }: { inventoryID: string }) {
   const url = getGlyphImageUrl(inventoryID)
   const letter = piecesSoFar[inventoryID]?.glyphLetter ?? '?'
-  const letterTop = (
-    <GlyphLetter letter={letter} isHighlighted={isHighlighted} />
-  )
+  const letterTop = <GlyphLetter letter={letter} />
   if (!url) return letterTop
   return (
     <Suspense fallback={letterTop}>
-      <GlyphSticker url={url} isHighlighted={isHighlighted} />
+      <GlyphSticker url={url} />
     </Suspense>
   )
 }
@@ -107,12 +87,10 @@ export function GlyphModel({
   // biome-ignore lint/suspicious/noExplicitAny: <mesh names from Blender>
   const { nodes } = useDisposableGLTF('/glyph-with-logo.glb') as any
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation() // prevent pass through
     // Early out right clicks(event.button=2), middle mouse clicks(1)
@@ -126,10 +104,7 @@ export function GlyphModel({
     )
   }
   const glyphColor = hexTerrainColor[terrain as keyof typeof hexTerrainColor]
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(pid)
-  const isHighlighted = hoveredPieceID === pid || isSelected
-  const color = isHighlighted ? yellowColor : glyphColor
+  const color = glyphColor
   return (
     <group
       userData={{ glyphPieceUID: pid }}
@@ -143,7 +118,7 @@ export function GlyphModel({
         geometry={nodes.Glyph.geometry}
         material={unlitModelMaterial(color)}
       />
-      <GlyphTop inventoryID={inventoryID} isHighlighted={isHighlighted} />
+      <GlyphTop inventoryID={inventoryID} />
     </group>
   )
 }
@@ -169,7 +144,7 @@ export function GlyphModelPreview({ inventoryID }: { inventoryID: string }) {
         geometry={nodes.Glyph.geometry}
         material={unlitModelMaterial(color)}
       />
-      <GlyphTop inventoryID={inventoryID} isHighlighted={false} />
+      <GlyphTop inventoryID={inventoryID} />
     </group>
   )
 }
