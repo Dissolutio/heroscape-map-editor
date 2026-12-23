@@ -128,7 +128,7 @@ not CC0, except where the table says so.** File names are piece IDs (`src/types.
 | `lwp`, `lwp2`, `lwt`, `lwl`, `lwl2`, `lwa` | SkyWhaIe: CC BY-NC-SA |
 | `str10`, `str12` | aschlauch, Evergreen Trees: public domain (CC0) |
 | `o1`, `o3`, `ol1`, `ol3`, `ot1`, `ot3`, `og1`, `og3`, `og4`, `og6` | aschlauch, Glaciers: CC BY, credit aschlauch |
-| `tr10`, `tr11`, `tr12`, `tr15`, `h`, `rs2`, `rs3`, `rm`, `rmb`, `rmn`, `rmnb`, `rw`, `cbe`, `cbs`, `cbc`, `cwe`, `cws`, `cwc`, `ca`, `cab`, `bt`, `ld` | VirtualScape: free to share, no commercial use |
+| `tr10`, `tr11`, `tr12`, `tr15`, `h`, `rs2`, `rs3`, `rm`, `rmb`, `rmn`, `rmnb`, `rw`, `cbe`, `cbs`, `cbc`, `cwe`, `cws`, `cwc`, `ca`, `cab`, `bt`, `fb`, `ld` | VirtualScape: free to share, no commercial use |
 | `lp13`, `lp14`, `lp15`, `tp14`, `tp15`, `tp16`, `lb10`, `sb10`, `tb9` | Jungle models: superfrog and LeafIt, ask before reuse |
 | `vc1`, `vc2`, `vc3`, `vc4`, `vc5` | Void and Pylons: LeafIt, ask before reuse |
 | `lws`, `lws2`, `lwr`, `lwr2`, `lwr3` | Hexoscape's own work: CC0 |

@@ -78,7 +78,11 @@ describe('which GLB each fortress piece uses', () => {
     expect(getFortressModelUrlsForPiece(Pieces.fortressBanner)).toEqual([
       '/vs-fortress-banner.glb',
     ])
-    expect(vsFitTarget('fortressBanner').dstTop).toBeCloseTo(7 * 0.35)
+    // Its clip covers the battlement's top 3 levels; 7 stand above it.
+    const banner = vsFitTarget('fortressBanner')
+    const battlementTop = vsFitTarget('fortressBattlement').dstTop
+    expect(banner.dstTop - battlementTop).toBeCloseTo(7 * 0.35)
+    expect(battlementTop - banner.dstBottom).toBeCloseTo(3 * 0.35)
   })
 
   it('leaves other pieces alone, including the rope ladder', () => {

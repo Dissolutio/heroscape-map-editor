@@ -81,11 +81,11 @@ export const CLASSIC_HEIGHTS = {
   fortressArch: { bottom: 0, top: 3.6 },
   fortressLadder: { bottom: 0, top: 0.7 },
   fortressBattlement: { bottom: 0.1, top: 1.75 },
-  // 10 levels tall in all: 7 above the battlement's level, and 3 that hang
-  // down over the wall outside it.
+  // 10 levels tall: its clip slides 3 levels down over the top of the
+  // 5-level battlement, and 7 levels stand above it.
   fortressBanner: {
-    bottom: -3 * HEXGRID_HEX_HEIGHT,
-    top: 7 * HEXGRID_HEX_HEIGHT,
+    bottom: 2 * HEXGRID_HEX_HEIGHT,
+    top: 12 * HEXGRID_HEX_HEIGHT,
   },
 } as const
 
