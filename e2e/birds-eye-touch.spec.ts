@@ -5,6 +5,7 @@ import {
   setPen,
   test,
   waitForAppReady,
+  waitForStillMap,
 } from './fixtures'
 import { openSettingsTab } from './settings'
 
@@ -150,6 +151,7 @@ test('a second finger cancels a selected-piece touch drag without dropping', asy
     await page.goto(FIXTURE_URL)
     await waitForAppReady(page)
     await setPen(page, 'select', 0)
+    await waitForStillMap(page)
     const uid = await findPieceUid(page, {
       inventoryID: 'g1',
       q: 0,
