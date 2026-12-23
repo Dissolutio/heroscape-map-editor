@@ -47,3 +47,45 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Upload dev web build
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-web-build
+          path: dist/
+          retention-days: 1
+          include-hidden-files: true
+
+  deploy-dev:
+    needs: checks
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: netlify-dev
+    permissions:
+      contents: read
+    steps:
+      - name: Download dev web build
+        uses: actions/download-artifact@v4
+        with:
+          name: dev-web-build
+          path: dist
+
+      - name: Install Netlify CLI
+        run: npm install --global netlify-cli@27.33.0
+
+      - name: Deploy draft to Netlify
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
+            echo "::notice::Skipping dev deployment: configure NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID in the netlify-dev environment."
+            echo "Dev Netlify deployment skipped. Configure NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID in the netlify-dev environment." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          netlify deploy --dir=dist --no-build --alias=dev --json > deploy.json
+          site_name="$(jq -er '.site_name' deploy.json)"
+          echo "Dev site: https://dev--${site_name}.netlify.app" >> "$GITHUB_STEP_SUMMARY"

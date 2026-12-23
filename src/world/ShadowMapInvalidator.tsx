@@ -7,6 +7,7 @@ import {
   requestShadowUpdate,
   shouldInvalidateShadowMap,
   subscribeToModelMounts,
+  subscribeToShadowUpdateRequests,
   updateShadowSettleWindow,
 } from './shadowInvalidation'
 
@@ -48,7 +49,12 @@ export default function ShadowMapInvalidator() {
       noteShadowTrigger(gl, 'model-mount')
       requestShadowUpdate(shadowMap, settleWindow.current)
     })
-
+    const unsubscribeShadowUpdates = subscribeToShadowUpdateRequests(
+      (reason) => {
+        noteShadowTrigger(gl, reason)
+        requestShadowUpdate(shadowMap, settleWindow.current)
+      },
+    )
     let restoreRender: (() => void) | undefined
     if (isE2EDeterministic) {
       const originalRender = shadowMap.render
@@ -82,6 +88,7 @@ export default function ShadowMapInvalidator() {
     return () => {
       unsubscribe()
       unsubscribeModelMounts()
+      unsubscribeShadowUpdates()
       unsubscribeProgress()
       restoreRender?.()
       shadowMap.autoUpdate = originalAutoUpdate

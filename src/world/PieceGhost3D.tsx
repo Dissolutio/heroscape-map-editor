@@ -68,6 +68,7 @@ export function PieceGhost3D({
     if (!groupRef.current) return
     const cloner = clonerRef.current
     groupRef.current.traverse((child) => {
+      child.castShadow = false
       const mesh = child as Mesh
       if (!mesh.isMesh) return
       if (mesh.raycast !== ignoreRaycast) mesh.raycast = ignoreRaycast
