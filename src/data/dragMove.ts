@@ -1,6 +1,6 @@
 import type { BoardHex, BoardPiece, CubeCoordinate, Piece } from '../types'
 import { isGlyphBoardPiece, isStartZoneBoardPiece } from './startZoneVisibility'
-import { HexTerrain, Pieces } from '../types'
+import { HexTerrain, PiecePrefixes, Pieces } from '../types'
 import { isPortAddonPieceID } from './portPieces'
 import { CLICK_DRAG_TOLERANCE_PX, HEXGRID_HEX_RADIUS } from '../utils/constants'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
@@ -35,6 +35,10 @@ import { getPieceSupport } from './pieceSupport'
 import { getTableHex } from './tableHex'
 import { getUnsupportedReasonText } from './supportReasonText'
 import { isAttachedPieceID } from './attachedPieceSupport'
+import {
+  hasCastleBaseWallPair,
+  includeCastleBaseWallPairs,
+} from './castleBaseWallPairing'
 
 /**
  * Drag-to-move for selected pieces already on the board: the pure parts
@@ -119,7 +123,7 @@ export function getDraggableSelectionGroup(
       group.push(above)
     }
   }
-  return group
+  return includeCastleBaseWallPairs(group, boardPieces)
 }
 
 /** Include automatically coupled seated bases in exact previews and drops. */
@@ -371,7 +375,7 @@ export function evaluateDragTarget(
   const ignoredUIDs = members.map((member) => member.uid)
   // Like the pen hover, resolve a target that hangs off the map anyway, so
   // its whole footprint shows; evaluation blocks it (offMap).
-  const resolution = resolvePlacement(
+  let resolution = resolvePlacement(
     piece,
     dropHex,
     edgeTarget?.rotation ?? groupEdgeTarget?.rotation ?? bp.rotation,
@@ -384,6 +388,47 @@ export function evaluateDragTarget(
       policy,
     },
   )
+  const castlePairBase = bp.inventoryID.startsWith(PiecePrefixes.castleWall)
+    ? members.find(
+        (member) =>
+          member.inventoryID.startsWith(PiecePrefixes.castleBase) &&
+          member.altitude + 1 === bp.altitude &&
+          member.pieceCoords.q === bp.pieceCoords.q &&
+          member.pieceCoords.r === bp.pieceCoords.r &&
+          member.pieceCoords.s === bp.pieceCoords.s,
+      )
+    : undefined
+  if (castlePairBase) {
+    const basePiece = piecesSoFar[castlePairBase.inventoryID]
+    const baseTargetHex =
+      policy?.mode === 'exact'
+        ? { ...dropHex, altitude: dropHex.altitude - 1 }
+        : dropHex
+    if (basePiece) {
+      const baseResolution = resolvePlacement(
+        basePiece,
+        baseTargetHex,
+        castlePairBase.rotation,
+        board,
+        {
+          ignoreUID: ignoredUIDs,
+          deferOffMapCheck: true,
+          policy,
+        },
+      )
+      if (!isPlacementBlocked(baseResolution)) {
+        resolution = {
+          piece,
+          coords: baseResolution.coords,
+          altitude: baseResolution.altitude + 1,
+          rotation: isPlacementBlocked(resolution)
+            ? bp.rotation
+            : resolution.rotation,
+          rule: 'default',
+        }
+      }
+    }
+  }
   const evaluation = evaluatePlacement(board, resolution, {
     ignoreUID: ignoredUIDs,
     checkHeightBounds: members.length > 1 || policy?.mode === 'exact',
@@ -496,13 +541,14 @@ export function evaluateDragTarget(
   const hasMovingLadderStack = targetMembers.some((member) =>
     hasMovingLadderSupport(member, targetMembers),
   )
-  const hasMovingSupportedFamily = targetMembers.some(
-    (member) =>
-      isAttachedPieceID(member.bp.inventoryID) ||
-      isSolidTerrainHex(member.piece.terrain) ||
-      isFluidTerrainHex(member.piece.terrain) ||
-      member.piece.id === Pieces.shipWall,
-  )
+  const hasMovingSupportedFamily =
+    targetMembers.some(
+      (member) =>
+        isAttachedPieceID(member.bp.inventoryID) ||
+        isSolidTerrainHex(member.piece.terrain) ||
+        isFluidTerrainHex(member.piece.terrain) ||
+        member.piece.id === Pieces.shipWall,
+    ) || hasCastleBaseWallPair(members, board.boardPieces)
   if (
     (policy?.mode === 'exact' ||
       hasLaurWallAddon ||
@@ -640,6 +686,30 @@ export function evaluateDragTarget(
           reason: 'exactLevelUnavailable',
         }
       }
+    }
+  }
+
+  for (const wall of targetMembers) {
+    if (!wall.bp.inventoryID.startsWith(PiecePrefixes.castleWall)) continue
+    const base = targetMembers.find(
+      (member) =>
+        member.bp.inventoryID.startsWith(PiecePrefixes.castleBase) &&
+        member.bp.altitude + 1 === wall.bp.altitude &&
+        member.bp.pieceCoords.q === wall.bp.pieceCoords.q &&
+        member.bp.pieceCoords.r === wall.bp.pieceCoords.r &&
+        member.bp.pieceCoords.s === wall.bp.pieceCoords.s,
+    )
+    if (
+      !base ||
+      wall.evaluation.reason !==
+        'Castle wall must be supported by solid terrain, the table, or existing castle pieces'
+    ) {
+      continue
+    }
+    wall.evaluation = {
+      ...wall.evaluation,
+      status: base.evaluation.status,
+      reason: base.evaluation.reason,
     }
   }
 

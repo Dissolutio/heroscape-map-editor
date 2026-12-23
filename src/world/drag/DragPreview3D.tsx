@@ -8,18 +8,12 @@ import { isPortAddonPieceID } from '../../data/portPieces'
 import { isRotationPivotEnabled } from '../../data/rotationPivot'
 import useBoundStore from '../../store/store'
 import type { BoardPiece } from '../../types'
-import { HexTerrain } from '../../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../../utils/board-utils'
-import { genBoardHexID, getBoardHex3DCoords } from '../../utils/map-utils'
+import { getBoardHex3DCoords } from '../../utils/map-utils'
 import { getDragPointerLift, getDragPointerWorldPoint } from './dragController'
-import { LandPieceGhost } from '../LandPieceGhost'
-import { getLandPieceGhostSupport } from '../landPieceGhostSupport'
-import { LaurAddonPreview } from '../LaurAddonPreview'
 import { HexRingMarker } from '../HexRingMarker'
-import {
-  OperationPiecePreviewItem,
-  PreviewArrow,
-} from '../OperationPiecePreviews'
+import { PreviewArrow } from '../OperationPiecePreviews'
+import { PieceGhost3D } from '../PieceGhost3D'
 import { PlacementFootprint } from '../PlacementFootprint'
 import { PlacementPreviewReason } from '../PlacementPreviewReason'
 
@@ -33,7 +27,6 @@ import { PlacementPreviewReason } from '../PlacementPreviewReason'
 export function DragPreview3D() {
   const dragPreview = useBoundStore((s) => s.dragPreview)
   const boardPieces = useBoundStore((s) => s.boardPieces)
-  const boardHexes = useBoundStore((s) => s.boardHexes)
   const cameraMode = useBoundStore((s) => s.cameraMode)
   const isTouchFirst = useBoundStore((s) => s.isTouchFirst)
   if (!dragPreview) return null
@@ -97,43 +90,8 @@ export function DragPreview3D() {
       )}
       {members.map((member) => {
         const originalBp = boardPieces.find((bp) => bp.uid === member.uid)
-        const piece = piecesSoFar[originalBp?.inventoryID ?? '']
-        const isLand =
-          isSolidTerrainHex(piece?.terrain) || isFluidTerrainHex(piece?.terrain)
         const showGhost =
           member.status !== 'blocked' && !!originalBp && !!member.previewBp
-        const landGhost = () => {
-          if (!member.previewBp || !piece) return null
-          const { pieceCoords, altitude, rotation } = member.previewBp
-          const support =
-            boardHexes[genBoardHexID({ ...pieceCoords, altitude })]
-          const ghostSupport = getLandPieceGhostSupport({
-            boardHexes,
-            boardPieces,
-            piece,
-            pieceCoords,
-            altitude,
-            rotation,
-          })
-          return (
-            <PointerFollower pointerHex={pointerHex}>
-              <LandPieceGhost
-                piece={piece}
-                supportHex={{
-                  ...pieceCoords,
-                  altitude,
-                  terrain: support?.terrain ?? HexTerrain.empty,
-                }}
-                underHexes={member.previewUnderHexes ?? ghostSupport.underHexes}
-                isShipDeckUnder={
-                  member.previewIsShipDeckUnder ?? ghostSupport.isShipDeckUnder
-                }
-                rotation={rotation}
-                isRaycastable={false}
-              />
-            </PointerFollower>
-          )
-        }
         return (
           <group key={member.uid} userData={{ voidMatDragPreview: true }}>
             <PlacementFootprint
@@ -147,36 +105,17 @@ export function DragPreview3D() {
               hoveredHex={member.pointerHex}
               edgeRotation={member.edgeIndex}
             />
-            {showGhost && isLand && landGhost()}
-            {showGhost &&
-              piece &&
-              isPortAddonPieceID(piece.id) &&
-              member.previewBp && (
-                <PointerFollower pointerHex={pointerHex}>
-                  <LaurAddonPreview
-                    piece={piece}
-                    coords={member.previewBp.pieceCoords}
-                    altitude={member.previewBp.altitude}
-                    rotation={member.previewBp.rotation}
-                    unsupported={member.unsupported && member.status === 'ok'}
-                    isRaycastable={false}
-                  />
-                </PointerFollower>
-              )}
-            {showGhost &&
-              !isLand &&
-              !(piece && isPortAddonPieceID(piece.id)) &&
-              originalBp &&
-              member.previewBp && (
-                <PointerFollower pointerHex={pointerHex}>
-                  <OperationPiecePreviewItem
-                    originalBp={originalBp}
-                    previewBp={member.previewBp}
-                    isRaycastable={false}
-                    showArrow={false}
-                  />
-                </PointerFollower>
-              )}
+            {showGhost && member.previewBp && (
+              <PointerFollower pointerHex={pointerHex}>
+                <PieceGhost3D
+                  bp={member.previewBp}
+                  kind="drag"
+                  unsupported={member.unsupported && member.status === 'ok'}
+                  underHexes={member.previewUnderHexes}
+                  isShipDeckUnder={member.previewIsShipDeckUnder}
+                />
+              </PointerFollower>
+            )}
           </group>
         )
       })}

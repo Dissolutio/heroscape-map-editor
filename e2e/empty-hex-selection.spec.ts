@@ -14,6 +14,10 @@ import {
 } from './fixtures'
 
 const URL = mapUrl(FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS)
+const CASTLE_WALL_URL = mapUrl(
+  { ...FIXTURE_HEX_MAP, id: 'e2e-castle-hover', name: 'E2E Castle Hover' },
+  ['0~1~2~0~cbc', '1~1~2~0~cwc', '0~2~2~0~cbc', '1~2~2~0~cwc'],
+)
 const snapshot = (page: import('@playwright/test').Page) =>
   page.evaluate(() => window.__TEST__?.snapshot())
 
@@ -166,6 +170,48 @@ test('a camera drag ending over a piece keeps the current selection', async ({
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([sand])
+})
+
+test('castle wall hover follows neighboring walls and clears on a quick exit', async ({
+  page,
+}) => {
+  await page.goto(CASTLE_WALL_URL)
+  await waitForAppReady(page)
+
+  const walls = await page.evaluate(() =>
+    window.__TEST__
+      ?.listPieces()
+      .filter((piece) => piece.inventoryID === 'cwc')
+      .map((piece) => piece.uid),
+  )
+  if (!walls || walls.length !== 2) {
+    throw new Error('Castle wall hover fixture is incomplete')
+  }
+  const canvas = await page.locator('canvas').first().boundingBox()
+  const first = await page.evaluate(
+    (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+    walls[0],
+  )
+  const second = await page.evaluate(
+    (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+    walls[1],
+  )
+  if (!canvas || !first || !second) {
+    throw new Error('Castle wall hover target is not on screen')
+  }
+
+  await page.mouse.move(canvas.x + first.x, canvas.y + first.y)
+  await expect
+    .poll(async () => (await snapshot(page))?.hoveredPieceID)
+    .toBe(walls[0])
+
+  await page.mouse.move(canvas.x + second.x, canvas.y + second.y)
+  await expect
+    .poll(async () => (await snapshot(page))?.hoveredPieceID)
+    .toBe(walls[1])
+
+  await page.mouse.move(canvas.x - 5, canvas.y - 5)
+  await expect.poll(async () => (await snapshot(page))?.hoveredPieceID).toBe('')
 })
 
 test('a moved release on a piece does not select it', async ({ page }) => {

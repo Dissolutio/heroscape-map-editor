@@ -29,6 +29,10 @@ rigid group moves, and fixed Void Marker refusals.
 
 `birds-eye-placement.test.ts` covers exact-level placement, fluid surface
 conversion, previews, fixed pieces, seated bases, and fixed-level dragging.
+`pieceHoverTimer.test.ts` covers delayed piece and selection-menu hover clearing,
+including cancellation and stale-hover protection.
+`drag-move.test.ts` covers direct castle base/wall drag pairing and exclusions;
+`store-undo-redo.test.ts` covers paired movement, rotation, deletion, and undo.
 
 `unsupported-presentation.test.ts` covers support explanations, marker
 surfaces, visibility-aware selection, load warnings and drag simulation.

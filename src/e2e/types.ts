@@ -175,9 +175,8 @@ export type E2EPieceSummary = {
 }
 
 /**
- * Read-only view of the app for browser automation, installed on
- * `window.__TEST__` (only when `isE2E` is true). Every return value is
- * JSON-serializable so it can cross `page.evaluate`.
+ * Browser-automation hooks installed on `window.__TEST__` only in e2e mode.
+ * Every return value is JSON-serializable so it can cross `page.evaluate`.
  */
 export type E2ETestBridge = {
   snapshot: () => E2ESnapshot
@@ -201,6 +200,15 @@ export type E2ETestBridge = {
   /** Whether the requested tier's texture load and renderer switch are done. */
   isGraphicsTierReady: (tier: 'low' | 'medium' | 'high') => boolean
   listPieces: () => E2EPieceSummary[]
+  listMountedPieceGhosts: () => Array<{
+    inventoryID: string
+    kind: 'drag' | 'operation' | 'pen'
+    meshCount: number
+  }>
+  /** Show every catalogue piece as a drag ghost and an operation preview. */
+  showPieceGhostCatalog: () => string[]
+  dragPreviewMemberUIDs: () => string[]
+  selectedDragMemberUIDs: (grabbedUID: string) => string[]
   listPieceHexes: (
     uid: string,
   ) => Array<{ q: number; r: number; altitude: number; terrain: string }>

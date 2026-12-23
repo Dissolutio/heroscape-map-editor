@@ -13,6 +13,10 @@ import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode'
 import useBoundStore from '../store/store'
 import { SELECT_PEN_MODE } from '../types'
 import { rotateSelectedPieces } from './rotateSelectedPieces'
+import {
+  hasCastleBaseWallPair,
+  includeCastleBaseWallPairs,
+} from '../data/castleBaseWallPairing'
 import { stepBirdsEyeLevel } from './birdsEyeLevelCommands'
 import { getSelectedPieceProblem } from '../data/selectedPieceProblem'
 import { getMostImportantPlacementPreviewProblem } from '../data/placementPreview'
@@ -75,6 +79,11 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
   const selectedPieces = boardPieces.filter((piece) =>
     selectedPieceIDs.includes(piece.uid),
   )
+  const transformPieces = includeCastleBaseWallPairs(
+    selectedPieces,
+    boardPieces,
+  )
+  const hasCastlePair = hasCastleBaseWallPair(transformPieces, boardPieces)
   const boardHexes = useBoundStore((state) => state.boardHexes)
   const conflictedPieceUIDs = useBoundStore(
     (state) => state.conflictedPieceUIDs,
@@ -126,7 +135,9 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
       cameraMode === 'birdsEye' ? 'exact' : 'smart',
     )?.problem ?? null
   const visibleProblem = isPhoneDrag ? dragProblem : problem
-  const canMoveDown = selectedPieces.some((selected) => selected.altitude > 0)
+  const canMoveDown = hasCastlePair
+    ? transformPieces.every((selected) => selected.altitude > 0)
+    : selectedPieces.some((selected) => selected.altitude > 0)
   const moveLevel = (delta: 1 | -1) => {
     // Bird's eye moves pieces to exact levels, explains refusals and keeps
     // the piece's level in view.
@@ -134,8 +145,14 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
       stepBirdsEyeLevel(delta)
       return
     }
+    if (
+      hasCastlePair &&
+      transformPieces.some((selected) => selected.altitude + delta < 0)
+    ) {
+      return
+    }
     movePieces({
-      moves: selectedPieces
+      moves: transformPieces
         .filter((selected) => selected.altitude + delta >= 0)
         .map((selected) => ({
           uid: selected.uid,

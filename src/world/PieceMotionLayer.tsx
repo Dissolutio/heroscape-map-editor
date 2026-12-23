@@ -271,7 +271,6 @@ function MotionPieceVisual({ motion }: { motion: ActiveMotion }) {
     <OperationPiecePreviewItem
       originalBp={motion.from}
       previewBp={motion.from}
-      isRaycastable={false}
       showArrow={false}
       opacity={1}
     />

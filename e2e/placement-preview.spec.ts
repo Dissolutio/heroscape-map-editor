@@ -25,6 +25,35 @@ const SHIP_LADDER_PIECES = [
   '1~0~1~0~g1',
 ]
 
+test('a Cannon pen preview is visible on the bare table when placement is valid', async ({
+  page,
+}) => {
+  await page.goto(mapUrl(FIXTURE_HEX_MAP, []))
+  await waitForAppReady(page)
+  await setPen(page, 'sl', 4)
+  await hoverHex(page, { q: 0, r: 0, altitude: 0 })
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__TEST__?.snapshot().placementPreview?.status),
+    )
+    .toBe('ok')
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.__TEST__
+          ?.listMountedPieceGhosts()
+          .some(
+            (ghost) =>
+              ghost.kind === 'pen' &&
+              ghost.inventoryID === 'cn' &&
+              ghost.meshCount > 0,
+          ),
+      ),
+    )
+    .toBe(true)
+})
+
 test('an attached-piece preview shows its support reason until land holds it', async ({
   page,
 }) => {

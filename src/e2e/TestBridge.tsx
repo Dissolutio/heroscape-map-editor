@@ -16,6 +16,7 @@ import {
 } from 'three'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
 import { isPieceSeatedOnFluid } from '../data/hexGrid/pieceCells'
+import { getDraggableSelectionGroup } from '../data/dragMove'
 import { getLaurAddonFeaturePoint } from '../data/laurAddonPlacement'
 import { piecesSoFar } from '../data/pieces'
 import {
@@ -97,9 +98,8 @@ const getDragSnapshot = (scene: Object3D): E2EDragSnapshot | null => {
 }
 
 /**
- * Installs `window.__TEST__`, a read-only view of the app (plus camera
- * control) for browser automation. Reads the store with getState() so it
- * never causes a re-render. See e2e/README.md.
+ * Installs `window.__TEST__`, a view of the app plus test-only controls for
+ * browser automation. See e2e/README.md.
  */
 export function TestBridge() {
   if (!isE2E) return null
@@ -697,6 +697,82 @@ function TestBridgeInner() {
           rotation: bp.rotation,
           pieceCoords: { ...bp.pieceCoords },
         })),
+      listMountedPieceGhosts: () => {
+        const ghosts: Array<{
+          inventoryID: string
+          kind: 'drag' | 'operation' | 'pen'
+          meshCount: number
+        }> = []
+        get().scene.traverse((object) => {
+          const ghost = object.userData.pieceGhost
+          const inventoryID =
+            ghost?.inventoryID ?? object.userData.penPreviewPieceID
+          if (!inventoryID) return
+          let meshCount = 0
+          object.traverse((child) => {
+            if (child instanceof Mesh) meshCount += 1
+          })
+          ghosts.push({
+            inventoryID,
+            kind: ghost?.kind ?? 'pen',
+            meshCount,
+          })
+        })
+        return ghosts
+      },
+      showPieceGhostCatalog: () => {
+        const pieceCoords = { q: 0, r: 0, s: 0 }
+        const catalogPieces = Object.keys(piecesSoFar).map(
+          (inventoryID): BoardPiece => ({
+            uid: `ghost-${inventoryID}`,
+            inventoryID,
+            altitude: 0,
+            rotation: 0,
+            pieceCoords,
+          }),
+        )
+        const pointerHex = { ...pieceCoords, altitude: 0 }
+        useBoundStore.setState({
+          boardPieces: catalogPieces,
+          piecePreviews: catalogPieces,
+          dragPreview: {
+            uid: catalogPieces[0].uid,
+            startHex: pointerHex,
+            grabbedHex: pointerHex,
+            pointerHex,
+            status: 'ok',
+            reason: null,
+            footprintHexes: [],
+            previewBp: catalogPieces[0],
+            members: catalogPieces.map((bp) => ({
+              uid: bp.uid,
+              pointerHex,
+              status: 'ok',
+              reason: null,
+              footprintHexes: [],
+              previewBp: bp,
+              unsupported: false,
+            })),
+          },
+        })
+        return catalogPieces.map((bp) => bp.inventoryID)
+      },
+      dragPreviewMemberUIDs: () =>
+        useBoundStore
+          .getState()
+          .dragPreview?.members?.map((member) => member.uid) ?? [],
+      selectedDragMemberUIDs: (grabbedUID) => {
+        const state = useBoundStore.getState()
+        return (
+          getDraggableSelectionGroup(
+            state.selectedPieceIDs,
+            grabbedUID,
+            state.boardPieces,
+            state.isShowStartZones,
+            state.isShowGlyphs,
+          )?.map((member) => member.uid) ?? []
+        )
+      },
       listPieceHexes: (uid) =>
         Object.values(useBoundStore.getState().boardHexes)
           .filter((hex) => hex.boardPieceUID === uid)

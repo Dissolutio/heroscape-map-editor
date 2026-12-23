@@ -1,6 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import type { ThreeEvent } from '@react-three/fiber'
-import { useCallback, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import {
   CylinderGeometry,
   type Group,
@@ -12,11 +11,10 @@ import {
 import type { Mesh as ThreeMesh } from 'three'
 import useBoundStore from '../store/store'
 import type { BoardPiece } from '../types'
-import type { BoardHex, CubeCoordinate } from '../types'
+import type { CubeCoordinate } from '../types'
 import { HEXGRID_HEX_HEIGHT } from '../utils/constants'
 import { getBoardHex3DCoords } from '../utils/map-utils'
-import { createMaterialCloner } from '../utils/materialClones'
-import { MapBoardPiece3D } from './MapBoardPiece3D'
+import { PieceGhost3D } from './PieceGhost3D'
 
 // Ghost pieces use a lower opacity so the arrow pops against them
 const OPERATION_PREVIEW_OPACITY = 0.35
@@ -151,69 +149,20 @@ export function PreviewArrow({
   )
 }
 
-const ignoreRaycast = () => undefined
-
 export function OperationPiecePreviewItem({
   originalBp,
   previewBp,
-  isRaycastable = true,
   showArrow = true,
   opacity = OPERATION_PREVIEW_OPACITY,
 }: {
   originalBp: BoardPiece
   previewBp: BoardPiece
-  /** false: the pointer passes through the ghost (a drag ghost sits under it) */
-  isRaycastable?: boolean
   showArrow?: boolean
   opacity?: number
 }) {
-  const groupRef = useRef<Group>(null)
-  // The ghost's models use the same cached materials as the real pieces, so
-  // it gets private clones to make see-through (see createMaterialCloner).
-  const clonerRef = useRef(createMaterialCloner())
-  useEffect(() => {
-    const cloner = clonerRef.current
-    return () => cloner.dispose()
-  }, [])
-
-  // On every frame, traverse this group's children and ensure all mesh
-  // materials are semi-transparent clones. Using useFrame handles async GLTF
-  // loads, and re-renders that put the shared material back.
-  useFrame(() => {
-    if (!groupRef.current) return
-    const cloner = clonerRef.current
-    groupRef.current.traverse((child) => {
-      const mesh = child as ThreeMesh
-      if (!mesh.isMesh) return
-      if (!isRaycastable) mesh.raycast = ignoreRaycast
-      const current = Array.isArray(mesh.material)
-        ? mesh.material
-        : [mesh.material]
-      if (!current.every(cloner.isClone)) {
-        mesh.material = cloner.cloneMaterial(mesh.material)
-      }
-      const mats = Array.isArray(mesh.material)
-        ? mesh.material
-        : [mesh.material]
-      for (const mat of mats) {
-        if (!mat.transparent || mat.opacity !== opacity) {
-          mat.transparent = true
-          mat.opacity = opacity
-          mat.needsUpdate = true
-        }
-      }
-    })
-  })
-
-  // Preview pieces are read-only — no painting interaction needed.
-  const noop: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void =
-    useCallback((_e, _hex) => undefined, [])
-
   return (
     <>
-      <group ref={groupRef}>
-        <MapBoardPiece3D bp={previewBp} onPointerUpPaintPiece={noop} />
-      </group>
+      <PieceGhost3D bp={previewBp} kind="operation" opacity={opacity} />
       {showArrow && (
         <PreviewArrow
           start={{ ...originalBp.pieceCoords, altitude: originalBp.altitude }}
