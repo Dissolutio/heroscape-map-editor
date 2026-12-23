@@ -303,12 +303,12 @@ function TestBridgeInner() {
             pieceStyles: {},
             chunkCount: 0,
             materialOpacities: [],
+            pieceOpacities: {},
           }
-          layer.pieceUIDs.push(
-            ...pieceUIDs.filter(
-              (uid): uid is string => typeof uid === 'string',
-            ),
+          const validUIDs = pieceUIDs.filter(
+            (uid): uid is string => typeof uid === 'string',
           )
+          layer.pieceUIDs.push(...validUIDs)
           const styles = object.userData.flatTilePieceStyles
           if (Array.isArray(styles)) {
             for (const style of styles) {
@@ -322,10 +322,14 @@ function TestBridgeInner() {
           }
           layer.chunkCount += 1
           if (object instanceof Mesh) {
-            for (const material of Array.isArray(object.material)
-              ? object.material
-              : [object.material]) {
-              layer.materialOpacities.push(round4(material.opacity))
+            const opacities = (
+              Array.isArray(object.material)
+                ? object.material
+                : [object.material]
+            ).map((material) => round4(material.opacity))
+            layer.materialOpacities.push(...opacities)
+            for (const uid of validUIDs) {
+              layer.pieceOpacities[uid] = opacities[0] ?? 1
             }
           }
           layers[level] = layer
@@ -342,14 +346,27 @@ function TestBridgeInner() {
           const level: unknown = object.userData.birdsEyeVisibility
           if (level !== 'lower' && level !== 'current' && level !== 'ghost')
             return
-          const layer = {
-            pieceUIDs: [] as string[],
-            materialOpacities: [] as number[],
+          const opacity: unknown = object.userData.birdsEyeOpacity
+          if (typeof opacity !== 'number') return
+          const layer = layers[level] ?? {
+            pieceUIDs: [],
+            materialOpacities: [],
             instanceCount: 0,
+            pieceOpacities: {},
           }
           object.traverse((child) => {
             if (typeof child.userData.boardPieceUID === 'string') {
-              layer.pieceUIDs.push(child.userData.boardPieceUID)
+              const uid = child.userData.boardPieceUID
+              layer.pieceUIDs.push(uid)
+              layer.pieceOpacities[uid] = round4(opacity)
+            }
+            const flatUIDs = child.userData.flatTilePieceUIDs
+            if (Array.isArray(flatUIDs)) {
+              for (const uid of flatUIDs) {
+                if (typeof uid !== 'string') continue
+                layer.pieceUIDs.push(uid)
+                layer.pieceOpacities[uid] = round4(opacity)
+              }
             }
             if (!(child instanceof Mesh)) return
             for (const material of Array.isArray(child.material)
@@ -361,7 +378,10 @@ function TestBridgeInner() {
               layer.instanceCount += child.count
             }
           })
-          layers[level] = layer
+          layers[level] = {
+            ...layer,
+            pieceUIDs: [...new Set(layer.pieceUIDs)],
+          }
         })
         return layers
       },

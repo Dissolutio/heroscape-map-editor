@@ -187,6 +187,7 @@ export type E2ETestBridge = {
       pieceStyles: Record<string, string>
       chunkCount: number
       materialOpacities: number[]
+      pieceOpacities: Record<string, number>
     } | null
   >
   birdsEyeLayers: () => Record<
@@ -195,6 +196,7 @@ export type E2ETestBridge = {
       pieceUIDs: string[]
       materialOpacities: number[]
       instanceCount: number
+      pieceOpacities: Record<string, number>
     } | null
   >
   /** Whether the requested tier's texture load and renderer switch are done. */

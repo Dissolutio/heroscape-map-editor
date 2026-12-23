@@ -9,7 +9,10 @@ import {
   type Object3DEventMap,
 } from 'three'
 import type { PropsWithChildren } from 'react'
-import type { BirdsEyeVisibility } from '../data/birdsEyeVisibility'
+import {
+  getBirdsEyeGhostOpacity,
+  type BirdsEyeVisibility,
+} from '../data/birdsEyeVisibility'
 
 type MaterialState = {
   source: Material | Material[]
@@ -218,29 +221,41 @@ export function BirdsEyeHitTestOnly({ children }: PropsWithChildren) {
 
 export function BirdsEyeAppearance({
   visibility,
+  opacity,
   enabled = true,
   children,
 }: PropsWithChildren<{
   visibility: Exclude<BirdsEyeVisibility, 'hidden'>
+  opacity?: number
   enabled?: boolean
 }>) {
   const group = useRef<Group>(null)
   const appearance = useRef<ReturnType<typeof createBirdsEyeAppearance>>()
+  const resolvedOpacity =
+    opacity ??
+    (visibility === 'ghost'
+      ? getBirdsEyeGhostOpacity(1)
+      : visibility === 'lower'
+        ? 0.45
+        : 1)
   useLayoutEffect(() => {
     if (!group.current || visibility === 'current' || !enabled) return
-    const manager = createBirdsEyeAppearance(
-      group.current,
-      visibility === 'ghost' ? 0.2 : 0.45,
-    )
+    const manager = createBirdsEyeAppearance(group.current, resolvedOpacity)
     appearance.current = manager
     return () => {
       appearance.current = undefined
       manager.dispose()
     }
-  }, [visibility, enabled])
+  }, [visibility, enabled, resolvedOpacity])
   useFrame(() => appearance.current?.refresh())
   return (
-    <group ref={group} userData={{ birdsEyeVisibility: visibility }}>
+    <group
+      ref={group}
+      userData={{
+        birdsEyeVisibility: visibility,
+        birdsEyeOpacity: resolvedOpacity,
+      }}
+    >
       {children}
     </group>
   )

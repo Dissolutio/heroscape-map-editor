@@ -6,7 +6,9 @@ import { worldToCube } from '../data/dragMove.ts'
 import { getInfiniteMapContentBounds } from '../data/infiniteMap.ts'
 import { getFlatTileRecipe } from '../flat-tiles/converter.ts'
 import {
-  classifyBirdsEyePieces,
+  classifyBirdsEyeLevel,
+  getBirdsEyeDisplayedLevels,
+  getBirdsEyeGhostOpacity,
   partitionBirdsEyeGeometry,
   type BirdsEyeVisibility,
 } from '../data/birdsEyeVisibility.ts'
@@ -234,16 +236,24 @@ export default function MapDisplay3D({
   const pieceSize = useBoundStore((s) => s.pieceSize)
   const penModeRotation = useBoundStore((s) => s.penModeRotation)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
-  const visibilityByUID = useMemo(
+  const displayedLevelsByUID = useMemo(
     () =>
       isBirdsEye
-        ? classifyBirdsEyePieces(
-            { boardHexes, boardPieces },
-            viewingLevel,
-            onionSkin,
+        ? getBirdsEyeDisplayedLevels({ boardHexes, boardPieces })
+        : undefined,
+    [boardHexes, boardPieces, isBirdsEye],
+  )
+  const visibilityByUID = useMemo(
+    () =>
+      displayedLevelsByUID
+        ? new Map(
+            [...displayedLevelsByUID].map(([uid, level]) => [
+              uid,
+              classifyBirdsEyeLevel(level, viewingLevel, onionSkin),
+            ]),
           )
         : undefined,
-    [boardHexes, boardPieces, isBirdsEye, onionSkin, viewingLevel],
+    [displayedLevelsByUID, onionSkin, viewingLevel],
   )
   const effectiveGraphicsTier = useBoundStore((s) => s.effectiveGraphicsTier)
   const genericSolidCapColor = useBoundStore((s) => s.genericSolidCapColor)
@@ -463,7 +473,9 @@ export default function MapDisplay3D({
           <BirdsEyeMapGeometry
             boardHexes={boardHexes}
             boardPieces={boardPieces}
+            displayedLevelsByUID={displayedLevelsByUID}
             visibilityByUID={visibilityByUID}
+            viewingLevel={viewingLevel}
             onionSkin={onionSkin}
             suspendAppearance={ghostOtherPieces}
             isPerHexLand={isPerHexLand}
@@ -485,7 +497,9 @@ export default function MapDisplay3D({
 function BirdsEyeMapGeometry({
   boardHexes,
   boardPieces,
+  displayedLevelsByUID,
   visibilityByUID,
+  viewingLevel,
   onionSkin,
   suspendAppearance,
   isPerHexLand,
@@ -500,7 +514,9 @@ function BirdsEyeMapGeometry({
 }: {
   boardHexes: BoardHexes
   boardPieces: BoardPiece[]
+  displayedLevelsByUID: ReadonlyMap<string, number> | undefined
   visibilityByUID: ReadonlyMap<string, BirdsEyeVisibility>
+  viewingLevel: number
   onionSkin: boolean
   suspendAppearance: boolean
   isPerHexLand: boolean
@@ -516,14 +532,40 @@ function BirdsEyeMapGeometry({
   >['onPointerUpPaintPiece']
 }) {
   const groups = useMemo(() => {
-    return partitionBirdsEyeGeometry(boardHexes, boardPieces, visibilityByUID)
-  }, [boardHexes, boardPieces, visibilityByUID])
+    return partitionBirdsEyeGeometry(
+      boardHexes,
+      boardPieces,
+      visibilityByUID,
+      displayedLevelsByUID,
+      viewingLevel,
+    )
+  }, [
+    boardHexes,
+    boardPieces,
+    displayedLevelsByUID,
+    visibilityByUID,
+    viewingLevel,
+  ])
+  const renderGroups: Array<{
+    visibility: Exclude<BirdsEyeVisibility, 'hidden'>
+    pieces: BoardPiece[]
+    hexes: BoardHexes
+    opacity?: number
+  }> = [
+    { visibility: 'lower', ...groups.lower },
+    { visibility: 'current', ...groups.current },
+    ...(onionSkin
+      ? [...groups.ghostsByDistance].map(([distance, group]) => ({
+          visibility: 'ghost' as const,
+          ...group,
+          opacity: getBirdsEyeGhostOpacity(distance),
+        }))
+      : []),
+  ]
 
   return (
     <>
-      {(['lower', 'current', 'ghost'] as const).map((visibility) => {
-        if (visibility === 'ghost' && !onionSkin) return null
-        const { pieces, hexes } = groups[visibility]
+      {renderGroups.map(({ visibility, pieces, hexes, opacity }) => {
         const hexArray = Object.values(hexes).sort(
           (a, b) => a.altitude - b.altitude,
         )
@@ -550,8 +592,9 @@ function BirdsEyeMapGeometry({
             )
         return (
           <BirdsEyeAppearance
-            key={visibility}
+            key={`${visibility}-${opacity ?? ''}`}
             visibility={visibility}
+            opacity={opacity}
             enabled={!suspendAppearance}
           >
             <ObjectiveMarkers3D birdsEyeVisibility={visibility} />
