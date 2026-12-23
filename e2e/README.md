@@ -123,6 +123,18 @@ at all six rotations in normal and sublevel views.
 
 ## Running
 
+`npm run test:e2e:smoke` runs the five tests tagged `@smoke` (about a
+minute of tests): load the fixture map, select a piece, use it as the pen,
+the phone place/adjust/delete flow, and dropping JSON and VirtualScape maps.
+Tag a test with `{ tag: '@smoke' }` as its second argument. Keep the set
+small: it is the quick check that runs on every PR (job `e2e-smoke`) and
+the one local agents may run. Run a single spec with
+`npx playwright test <spec>`.
+
+On a PR, the e2e workflow skips the browser tests when only docs changed
+(Markdown, `docs/`, `LICENSE`, `.github/agents/`; `release-notes.md` still
+counts as app code).
+
 Evidence screenshots are temporary review aids and are off by default. The
 `saveEvidence` and `saveLocatorEvidence` helpers in `e2e/fixtures.ts` only save
 screenshots locally under the ignored `docs/evidence/` directory when
