@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest'
 import { FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS } from '../../e2e/fixture-map'
 import { buildupJsonFileMap } from '../data/buildupMap'
+import { getPieceSupport } from '../data/pieceSupport'
 import type { HexMap } from '../types'
 import {
   encodeBoardPiecesToIds,
@@ -31,6 +32,30 @@ describe('e2e fixture map', () => {
     )
     expect(map.droppedPieces).toEqual([])
     expect(map.boardPieces).toHaveLength(FIXTURE_PIECE_IDS.length)
+  })
+
+  it('keeps strict support results from the whole-map baseline fixture', () => {
+    const map = buildupJsonFileMap(
+      inflateBoardPiecesFromIds(FIXTURE_PIECE_IDS),
+      hexMap,
+    )
+    expect(
+      map.boardPieces.map((piece) => {
+        const support = getPieceSupport(map, piece)
+        return [
+          piece.inventoryID,
+          piece.altitude,
+          support.supported,
+          support.supported ? undefined : support.reason.code,
+        ]
+      }),
+    ).toEqual([
+      ['g1', 0, true, undefined],
+      ['g1', 0, true, undefined],
+      ['g1', 0, true, undefined],
+      ['s1', 0, true, undefined],
+      ['r1', 1, true, undefined],
+    ])
   })
 
   it('every piece owns the hex on top of it (none displaced, none off the grid)', () => {

@@ -327,6 +327,7 @@ test('a second finger cancels a selected-piece touch drag without dropping', asy
     await waitForAppReady(page)
     await viewLevel(page, 1)
     await setPen(page, 'select', 0)
+    await waitForStillMap(page)
     const uid = await findPieceUid(page, {
       inventoryID: 'g1',
       q: 0,
