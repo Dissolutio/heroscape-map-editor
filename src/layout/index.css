@@ -684,3 +684,44 @@ body > .stats-panel {
     display: block;
   }
 }
+
+.build-controls-container {
+  position: relative;
+}
+.build-piece-tools {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px;
+}
+.piece-picker-panel {
+  position: absolute;
+  z-index: 10;
+  inset: 0 auto auto 100%;
+  width: min(400px, calc(100vw - 320px));
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--foreground) 20%, transparent);
+}
+.picker-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.picker-tile-help {
+  grid-template-columns: minmax(0, 1fr);
+}
+.picker-tile-help > button {
+  min-height: 44px;
+  justify-self: center;
+}
+@media (width < 1000px) {
+  .piece-picker-panel {
+    inset: auto auto 100% 0;
+    width: min(400px, 100vw);
+    max-height: 55dvh;
+  }
+}

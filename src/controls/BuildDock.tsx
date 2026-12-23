@@ -8,7 +8,12 @@ import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { MobileQuickActions } from './MobileQuickActions'
 import { SelectedPieceToolbox } from './SelectedPieceToolbox'
 import { PieceFootprintPreview } from './PieceFootprintPreview'
-import PenModeControls, { penModeLabel } from './PenModeControls'
+import { penModeLabel } from '../data/buildPickerFamilies'
+import { PICK_PEN_MODE, SELECT_PEN_MODE } from '../types'
+import { getPieceIDForPenMode } from '../data/flatPieceSizes'
+import { MdMouse, MdColorize } from 'react-icons/md'
+import { PiecePicker, useRecentPieces } from './PiecePicker'
+import { PiecePickerIcon } from './PiecePickerIcon'
 import PieceSizeSelect from './PieceSizeSelect'
 import RotationSelect from './RotationSelect'
 import UndoRedoButtonGroup from './UndoRedoButtonGroup'
@@ -34,6 +39,28 @@ export function BuildDock({
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const isShowingToolbox = isTouchFirst && selectedPieceIDs.length > 0
   const [expanded, setExpanded] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const recent = useRecentPieces()
+  const rememberedSizes = useRef(new Map<string, number>())
+  useEffect(() => {
+    rememberedSizes.current.set(penMode, pieceSize)
+  }, [penMode, pieceSize])
+  const choose = (mode: string) => {
+    const state = useBoundStore.getState()
+    const preferredSize =
+      mode === state.lastPenMode
+        ? state.lastPenSize
+        : rememberedSizes.current.get(mode)
+    state.togglePenMode(mode, { preferredSize })
+    if (document.activeElement instanceof HTMLElement)
+      document.activeElement.blur()
+  }
+  const pieceName =
+    penMode === SELECT_PEN_MODE
+      ? 'Select'
+      : penMode === PICK_PEN_MODE
+        ? 'Pick from map'
+        : penModeLabel(penMode)
   const [flight, setFlight] = useState<{
     x: number
     y: number
@@ -188,7 +215,40 @@ export function BuildDock({
           />
         ) : !is2DOpen ? (
           <>
-            <PenModeControls />
+            <div className="build-piece-tools">
+              <Button
+                variant="ghost"
+                aria-label="Select"
+                aria-pressed={penMode === SELECT_PEN_MODE}
+                onClick={() => choose(SELECT_PEN_MODE)}
+              >
+                <MdMouse />
+              </Button>
+              <Button
+                variant="outline"
+                className="build-current-piece min-w-0 justify-start"
+                aria-label="Choose piece"
+                aria-expanded={pickerOpen}
+                aria-controls="piece-picker"
+                onClick={() => setPickerOpen((open) => !open)}
+              >
+                <PiecePickerIcon
+                  id={getPieceIDForPenMode(penMode, pieceSize)}
+                />
+                <span className="truncate">{pieceName}</span>
+              </Button>
+              <Button
+                variant="ghost"
+                aria-label="Pick from map"
+                aria-pressed={penMode === PICK_PEN_MODE}
+                onClick={() => {
+                  choose(PICK_PEN_MODE)
+                  setPickerOpen(false)
+                }}
+              >
+                <MdColorize />
+              </Button>
+            </div>
             {penMode === OBJECTIVE_MARKER_PEN_MODE ? (
               <ObjectiveMarkerControls />
             ) : (
@@ -201,6 +261,15 @@ export function BuildDock({
         ) : null}
         {!isShowingToolbox && <ViewingLevelInput actions={actions} />}
       </div>
+      {pickerOpen && !isShowingToolbox && !is2DOpen && (
+        <section
+          id="piece-picker"
+          aria-label="Piece picker"
+          className="piece-picker-panel"
+        >
+          <PiecePicker choose={choose} recent={recent} />
+        </section>
+      )}
       {flight && (
         <span
           aria-hidden="true"
