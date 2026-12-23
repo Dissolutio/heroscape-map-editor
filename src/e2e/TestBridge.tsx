@@ -12,6 +12,7 @@ import {
   Raycaster,
   Vector2,
   Vector3,
+  type Intersection,
   type Object3D,
 } from 'three'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
@@ -20,13 +21,18 @@ import { getDraggableSelectionGroup } from '../data/dragMove'
 import { getLaurAddonFeaturePoint } from '../data/laurAddonPlacement'
 import { piecesSoFar } from '../data/pieces'
 import {
+  classifyBirdsEyeLevel,
+  getBirdsEyeDisplayedLevels,
+} from '../data/birdsEyeVisibility'
+import {
   isRotationPivotEnabled,
   resolveRotationPivot,
 } from '../data/rotationPivot'
 import { isGlyphBoardPiece } from '../data/startZoneVisibility'
+import { getVisibleSelectionPieces } from '../selection/selectionMenuActions'
 import { isVoidMatPieceID } from '../data/voidMat'
 import useBoundStore from '../store/store'
-import { type BoardHex, type BoardPiece, Pieces } from '../types'
+import { HexTerrain, type BoardHex, type BoardPiece, Pieces } from '../types'
 import { getPortAddonEnds } from '../data/portPieces'
 import { isLaurWallAddonPieceID } from '../utils/board-utils'
 import {
@@ -42,6 +48,7 @@ import {
   getLastDragCancelReason,
   isVoidMatDragging,
 } from '../world/drag/dragController'
+import { filterBirdsEyeIntersections } from '../world/birdsEyePicking'
 import { getLandRendererMode } from '../world/landRendererTier'
 import { getLandSubterrainInstanceData } from '../world/models/LandSubterrainInstanced'
 import { buildLandHexInstanceData } from '../world/models/landHexInstances'
@@ -223,6 +230,143 @@ function TestBridgeInner() {
         }
       })
       return point
+    }
+
+    const raycastPieceUIDsAt = (
+      screenPoint: ScreenPoint,
+      includeOccluded: boolean,
+    ) => {
+      const { camera, scene, size } = get()
+      camera.updateMatrixWorld()
+      scene.updateMatrixWorld(true)
+      const raycaster = new Raycaster()
+      raycaster.params.Line.threshold = 0.02
+      raycaster.setFromCamera(
+        new Vector2(
+          (screenPoint.x / size.width) * 2 - 1,
+          -(screenPoint.y / size.height) * 2 + 1,
+        ),
+        camera,
+      )
+      const rawIntersections = raycaster.intersectObject(scene, true)
+      const flatTileIntersections: Intersection[] = []
+      scene.traverse((object) => {
+        if (
+          object instanceof Mesh &&
+          Array.isArray(object.userData.flatTileVertexUIDs)
+        ) {
+          Mesh.prototype.raycast.call(object, raycaster, flatTileIntersections)
+        }
+      })
+      rawIntersections.push(...flatTileIntersections)
+      rawIntersections.sort((first, second) => first.distance - second.distance)
+      const state = useBoundStore.getState()
+      const intersections =
+        state.cameraMode === 'birdsEye'
+          ? filterBirdsEyeIntersections(rawIntersections)
+          : rawIntersections
+      const pieceUIDs = new Set<string>()
+      for (const intersection of intersections) {
+        let current: Object3D | null = intersection.object
+        let visible = true
+        while (current) {
+          if (
+            !current.visible ||
+            current.userData.placementGhost ||
+            current.userData.pieceGhost ||
+            current.userData.penPreviewPieceID
+          ) {
+            visible = false
+            break
+          }
+          current = current.parent
+        }
+        if (!visible) continue
+
+        const object = intersection.object
+        if (
+          object instanceof Mesh &&
+          object.userData.landHexRenderer &&
+          intersection.instanceId !== undefined &&
+          intersection.face
+        ) {
+          const directions = object.geometry.getAttribute('landDirection')
+          const visibility = object.geometry.getAttribute('landVisibility')
+          if (directions && visibility) {
+            const packedVisibility = visibility.getX(intersection.instanceId)
+            const triangleIsVisible = [
+              intersection.face.a,
+              intersection.face.b,
+              intersection.face.c,
+            ].every((vertex) => {
+              const direction = directions.getX(vertex)
+              if (direction < 0) {
+                return Math.floor(packedVisibility / 64) % 2 === 1
+              }
+              const sideMask = packedVisibility % 64
+              return Math.floor(sideMask / 2 ** direction) % 2 === 1
+            })
+            if (!triangleIsVisible) continue
+          }
+        }
+        let visibleMaterial = true
+        for (
+          let materialObject: Object3D | null = object;
+          materialObject;
+          materialObject = materialObject.parent
+        ) {
+          if (!(materialObject instanceof Mesh)) continue
+          const materials = Array.isArray(materialObject.material)
+            ? materialObject.material
+            : [materialObject.material]
+          const materialIndex = intersection.face?.materialIndex ?? 0
+          const material = materials[materialIndex]
+          if (
+            !material?.visible ||
+            !material.colorWrite ||
+            material.opacity <= 0
+          ) {
+            visibleMaterial = false
+            break
+          }
+        }
+        if (!visibleMaterial) continue
+
+        let uid: unknown
+        current = object
+        while (typeof uid !== 'string' && current) {
+          const instanceUIDs = current.userData.boxSelectionInstanceUIDs
+          if (
+            typeof intersection.instanceId === 'number' &&
+            Array.isArray(instanceUIDs)
+          ) {
+            uid = instanceUIDs[intersection.instanceId]
+          }
+          if (
+            typeof uid !== 'string' &&
+            Array.isArray(current.userData.flatTileVertexUIDs) &&
+            intersection.face
+          ) {
+            const vertexUIDs = current.userData.flatTileVertexUIDs
+            uid = [
+              intersection.face.a,
+              intersection.face.b,
+              intersection.face.c,
+            ]
+              .map((index) => vertexUIDs[index])
+              .find((candidate) => typeof candidate === 'string')
+          }
+          const ownerUID = current.userData.boardPieceUID
+          if (typeof uid !== 'string' && typeof ownerUID === 'string') {
+            uid = ownerUID
+          }
+          current = current.parent
+        }
+        if (typeof uid !== 'string') continue
+        pieceUIDs.add(uid)
+        if (!includeOccluded) break
+      }
+      return [...pieceUIDs]
     }
 
     // Ruin origin hexes can be offset from the wall meshes, so target a
@@ -951,6 +1095,57 @@ function TestBridgeInner() {
           round4(quaternion.z),
           round4(quaternion.w),
         ]
+      },
+      raycastPieceUIDsAt,
+      selectionEligibleUIDs: () => {
+        const state = useBoundStore.getState()
+        const visibleUIDs = new Set(
+          getVisibleSelectionPieces(
+            state.boardPieces,
+            state.boardHexes,
+            state.viewingLevel,
+            state.isShowStartZones,
+            state.isShowGlyphs,
+          )
+            .filter(
+              (piece) =>
+                piecesSoFar[piece.inventoryID]?.terrain !==
+                HexTerrain.startZone,
+            )
+            .map((piece) => piece.uid),
+        )
+        for (const piece of state.boardPieces) {
+          if (
+            isVoidMatPieceID(piece.inventoryID) &&
+            piece.altitude <= state.viewingLevel
+          ) {
+            visibleUIDs.add(piece.uid)
+          }
+        }
+        const birdsEyeLevels =
+          state.cameraMode === 'birdsEye'
+            ? getBirdsEyeDisplayedLevels({
+                boardPieces: state.boardPieces,
+                boardHexes: state.boardHexes,
+              })
+            : undefined
+        return state.boardPieces
+          .filter((piece) => {
+            if (!visibleUIDs.has(piece.uid)) return false
+            if (
+              piecesSoFar[piece.inventoryID]?.terrain === HexTerrain.startZone
+            ) {
+              return false
+            }
+            if (!birdsEyeLevels) return true
+            const level = birdsEyeLevels.get(piece.uid)
+            return (
+              level !== undefined &&
+              classifyBirdsEyeLevel(level, state.viewingLevel, false) ===
+                'current'
+            )
+          })
+          .map((piece) => piece.uid)
       },
       screenPosOfHex: ({ q, r, altitude, surface = 'solid' }) => {
         const {

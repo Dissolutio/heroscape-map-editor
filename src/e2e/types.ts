@@ -259,6 +259,10 @@ export type E2ETestBridge = {
   } | null
   /** The camera's world quaternion. */
   cameraQuaternion: () => [number, number, number, number]
+  /** Piece UIDs hit by a screen-space ray, nearest first. */
+  raycastPieceUIDsAt: (point: ScreenPoint, includeOccluded: boolean) => string[]
+  /** Pieces eligible for selection at the current viewing level. */
+  selectionEligibleUIDs: () => string[]
   /** Where to click the canvas to hit a placed piece, or null. */
   screenPosOfPiece: (uid: string) => ScreenPoint | null
   /**
