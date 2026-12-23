@@ -103,33 +103,36 @@ async function compareTablePixelsNearAndFar(page: Page) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`infinite table has no edge in every look and graphics tier (${theme})`, async ({
-    page,
-  }) => {
-    test.setTimeout(300_000)
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.emulateMedia({ colorScheme: theme })
-    await page.addInitScript((tableColor) => {
-      const settings = JSON.parse(localStorage.getItem('settings') ?? '{}')
-      settings.values = {
-        ...settings.values,
-        lookSettings: {
-          ...settings.values?.lookSettings,
-          tableColor,
-          customTableColor: true,
-        },
-      }
-      localStorage.setItem('settings', JSON.stringify(settings))
-    }, TABLE_COLOR)
-    await page.goto(INFINITE_MAP_URL)
-    await waitForAppReady(page)
+  for (const width of [390, 360]) {
+    test(`infinite table has no edge in every look and tier (${theme}, ${width}px)`, async ({
+      page,
+    }) => {
+      test.setTimeout(300_000)
+      await page.setViewportSize({ width, height: 844 })
+      await page.emulateMedia({ colorScheme: theme })
+      await page.addInitScript((tableColor) => {
+        const settings = JSON.parse(localStorage.getItem('settings') ?? '{}')
+        settings.v = 1
+        settings.values = {
+          ...settings.values,
+          lookSettings: {
+            ...settings.values?.lookSettings,
+            tableColor,
+            customTableColor: true,
+          },
+        }
+        localStorage.setItem('settings', JSON.stringify(settings))
+      }, TABLE_COLOR)
+      await page.goto(INFINITE_MAP_URL)
+      await waitForAppReady(page)
 
-    for (const view of VIEWS) {
-      await setView(page, view.mode, view.look)
-      for (const tier of TIERS) {
-        await setGraphicsTier(page, tier)
-        await compareTablePixelsNearAndFar(page)
+      for (const view of VIEWS) {
+        await setView(page, view.mode, view.look)
+        for (const tier of TIERS) {
+          await setGraphicsTier(page, tier)
+          await compareTablePixelsNearAndFar(page)
+        }
       }
-    }
-  })
+    })
+  }
 }
