@@ -1,3 +1,4 @@
+import { closeBuildPicker } from './build-tools'
 import { buildDock } from './build-tools'
 import { openDrawer } from './drawer'
 import { openSettingsTab } from './settings'
@@ -444,6 +445,7 @@ test('derives objective marker numbers unless the number is pinned', async ({
   )
   if (!secondMarkerUID) throw new Error('Replaced marker is not rendered')
 
+  await closeBuildPicker(page)
   await canvas.click({ position: { x: 2, y: 2 } })
   await expect
     .poll(() =>
@@ -482,6 +484,7 @@ test('derives objective marker numbers unless the number is pinned', async ({
   })
   await selectedNumberInput.fill('8')
   await expect(selectedNumberInput).toHaveValue('8')
+  await closeBuildPicker(page)
   await canvas.click({ position: { x: 2, y: 2 } })
   await expect
     .poll(() =>
@@ -655,6 +658,7 @@ test('places, edits, drags, deletes, and undoes an objective marker', async ({
     )
     .toEqual([pieceUID])
 
+  await closeBuildPicker(page)
   await page
     .locator('canvas')
     .first()

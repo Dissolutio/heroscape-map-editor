@@ -100,12 +100,9 @@ test('pen preview rotation is presentation-only before placement', async ({
     target,
   )
   await moveToCanvasPoint(page, point)
-  const nextRotation = page.getByRole('button', {
-    name: '1-times rotated 60 degrees',
-  })
   const turnFrames = await recordRotationPresentations(page)
-  await nextRotation.evaluate((button) => (button as HTMLButtonElement).click())
-  await expect(nextRotation).toHaveAttribute('aria-pressed', 'true')
+  // A 1-hex tile has no rotation buttons: it looks the same at every turn.
+  await page.keyboard.press('q')
   await expect
     .poll(async () =>
       (await turnFrames()).some(

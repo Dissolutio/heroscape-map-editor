@@ -14,6 +14,16 @@ export async function openBuildPicker(page: Page) {
   return dock
 }
 
+/** On desktop the open picker covers part of the map; close it to click there. */
+export async function closeBuildPicker(page: Page) {
+  const handle = buildDock(page).getByRole('button', { name: 'Build picker' })
+  if ((await handle.getAttribute('aria-expanded')) === 'true')
+    await handle.click()
+  await buildDock(page)
+    .getByRole('region', { name: 'Piece picker' })
+    .waitFor({ state: 'hidden' })
+}
+
 export async function pickPieceByName(page: Page, name: string) {
   const dock = await openBuildPicker(page)
   const picker = dock.getByRole('region', { name: 'Piece picker' })
