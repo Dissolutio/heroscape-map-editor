@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { Alert } from '@/components/ui/misc'
+import { cn } from '@/lib/utils'
 import { useSnackbar } from 'notistack'
 import { terrainSetsByShortID } from '../data/terrainSets'
 import type { TerrainConstraintSource } from '../types'
@@ -284,48 +285,48 @@ export function InputSetsUsedCard({
                 {sets.map((set) => {
                   const count = setCounts[set.id] ?? 0
                   return (
+                    // One short row, so a whole era fits with little scrolling.
+                    // The name keeps to 4 lines at most beside "−" and the
+                    // count, so picking a set doesn't resize its tile.
                     <div
                       key={set.id}
-                      className="grid min-h-[88px] grid-rows-[minmax(44px,1fr)_44px] overflow-hidden rounded-md border border-border bg-background"
+                      className={cn(
+                        'flex min-h-14 overflow-hidden rounded-md border',
+                        count > 0
+                          ? 'border-primary bg-primary/15'
+                          : 'border-border bg-background',
+                      )}
                     >
+                      {count > 0 && (
+                        <button
+                          type="button"
+                          className="w-11 shrink-0 border-border border-r text-lg hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2"
+                          aria-label={`Remove one ${set.name}, ${count} selected`}
+                          onClick={() => removeSet(set.id)}
+                        >
+                          −
+                        </button>
+                      )}
                       <button
                         ref={(element) => {
                           if (element) tileRefs.current.set(set.id, element)
                           else tileRefs.current.delete(set.id)
                         }}
                         type="button"
-                        className={`min-h-11 whitespace-normal break-words px-2 py-1 text-left text-xs leading-tight focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-ring ${
-                          count > 0
-                            ? 'bg-primary/15 text-foreground'
-                            : 'hover:bg-accent'
-                        }`}
+                        className="flex min-w-0 grow items-center gap-1 px-2 text-left text-xs leading-[14px] hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2"
                         aria-label={`Add one ${set.name}, ${count} selected`}
                         onClick={() => addSet(set.id)}
                       >
-                        <span
-                          aria-hidden="true"
-                          className="mb-1 size-5 shrink-0"
-                        />
-                        <span>{set.name}</span>
-                      </button>
-                      <div className="grid grid-cols-[1fr_44px] items-center">
-                        <span className="px-2 text-muted-foreground text-xs">
-                          {count > 0 ? `${count} selected` : ''}
-                        </span>
-                        {count > 0 ? (
-                          <Button
-                            type="button"
-                            variant="plain"
-                            className="size-11 min-h-11 rounded-none p-0 text-lg"
-                            aria-label={`Remove one ${set.name}, ${count} selected`}
-                            onClick={() => removeSet(set.id)}
+                        <span className="min-w-0 grow">{set.name}</span>
+                        {count > 0 && (
+                          <span
+                            aria-hidden="true"
+                            className="shrink-0 font-semibold text-base text-primary"
                           >
-                            −
-                          </Button>
-                        ) : (
-                          <span aria-hidden="true" className="size-11" />
+                            {count}
+                          </span>
                         )}
-                      </div>
+                      </button>
                     </div>
                   )
                 })}
