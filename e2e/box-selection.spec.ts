@@ -567,11 +567,16 @@ test('a covered piece with a visible cap is selected by both Shift and X-ray', a
   const pose = await page.evaluate(() => window.__TEST__?.cameraPose())
   if (!pose) throw new Error('No camera pose')
   const [targetX, targetY, targetZ] = pose.target
+  const position: [number, number, number] = [
+    targetX - 3.6,
+    targetY + 1.5,
+    targetZ + 2.6,
+  ]
   await page.evaluate(
     ({ position, target }) => window.__TEST__?.setCamera(position, target),
     {
-      position: [targetX - 3.6, targetY + 1.5, targetZ + 2.6],
-      target: [targetX, targetY, targetZ],
+      position,
+      target: pose.target,
     },
   )
   await waitForAppReady(page)
