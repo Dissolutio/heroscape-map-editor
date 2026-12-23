@@ -104,6 +104,8 @@ export type E2ESnapshot = {
   birdsEyeLook: 'models' | 'flatTiles'
   penMode: string
   penPieceID: string
+  penModeRotation: number
+  pieceSize: number
   selectedPieceIDs: string[]
   rotationPivot: {
     coords: { q: number; r: number; s: number }

@@ -58,12 +58,13 @@ on desktop and a 360 × 640 touch viewport, repeated compact rotation taps on a
 phone, camera-aligned rotation, and level entry.
 `mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
 the selected-piece toolbox (including selecting everything on top), drag-target
-support reasons, and condensed landscape layout.
+support reasons, condensed landscape layout, stable map positions as the phone
+dock changes, and touch multi-select pen restoration.
 `touch-help.spec.ts` checks touch-only setting and glyph help, popup dismissal,
 settings-row alignment, hotkey hint visibility, and disabled trim reasons on
 phone and desktop viewports.
-`action-log.spec.ts` also checks the phone action-log indicator and tap-to-toggle
-behavior.
+`action-log.spec.ts` checks the action-color dot, its one-shot pulse, click-only
+open/close behavior, dismissal, reduced motion, and visible history.
 
 `graphics-tier.spec.ts` verifies the lights default at every tier, persistent
 opt-out, and the fixture map's directional shadow-camera fit.

@@ -857,3 +857,60 @@ canvas {
     gap: 2px;
   }
 }
+
+@media (width < 600px), (height <= 500px) {
+  .build-controls-container {
+    z-index: 8;
+    flex: 0 0 calc(56px + env(safe-area-inset-bottom));
+    height: calc(56px + env(safe-area-inset-bottom));
+    min-height: calc(56px + env(safe-area-inset-bottom));
+    overflow: visible;
+  }
+  .build-picker-contents,
+  .build-controls-container[data-piece-selected="true"] .build-picker-contents {
+    position: relative;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 56px auto;
+    align-items: center;
+    height: 56px;
+    padding: 2px 4px;
+    overflow: visible;
+  }
+  .build-size-control {
+    position: absolute;
+    z-index: 1;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    background: var(--card);
+  }
+  .build-piece-tools {
+    grid-column: 1 / 3;
+  }
+  .build-picker-contents > .rotation-grid {
+    grid-column: 3;
+  }
+  .build-picker-contents > .viewing-level-control {
+    grid-column: 4;
+  }
+  .build-toolbox {
+    position: absolute;
+    z-index: 2;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-bottom: 0;
+    background: var(--card);
+    box-shadow: 0 -4px 12px
+      color-mix(in srgb, var(--foreground) 20%, transparent);
+  }
+  .build-toolbox-actions {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .camera-controls-mobile {
+    top: 12px;
+    bottom: auto;
+  }
+}
