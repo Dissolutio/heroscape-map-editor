@@ -76,7 +76,7 @@ const zoomAndGetBounds = (
 }
 
 describe('zoomToMap', () => {
-  it('never moves the camera to NaN on an empty infinite map', () => {
+  it('fits an empty infinite map without competing camera animations', () => {
     const { width, length } = getBoardHexesRectangularMapDimensions({})
     expect([width, length]).toEqual([0, 0])
     const controls = {
@@ -92,10 +92,10 @@ describe('zoomToMap', () => {
       false,
       getContentBounds([]),
     )
-    const [x, y, z] = controls.setPosition.mock.calls[0]
-    expect([x, y, z].every(Number.isFinite)).toBe(true)
-    expect(y).toBeGreaterThan(0)
+    expect(controls.setPosition).not.toHaveBeenCalled()
+    expect(controls.rotateTo).not.toHaveBeenCalled()
     const box = controls.fitToBox.mock.calls[0][0] as Box3
+    expect(box.getCenter(new Vector3()).toArray()).toEqual([0, 0, 0])
     expect(
       [...box.min.toArray(), ...box.max.toArray()].every(Number.isFinite),
     ).toBe(true)

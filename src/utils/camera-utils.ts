@@ -62,7 +62,7 @@ export const zoomToMap = (
 ) => {
   if (mapGroupRef.current) {
     refreshInstancedBounds(mapGroupRef.current)
-    if (!isBirdsEye) {
+    if (!isBirdsEye && !contentBounds?.empty) {
       // An empty map has no size: still start above the table, not on it
       const x = Math.max(1, width)
       const z = Math.max(1, length)

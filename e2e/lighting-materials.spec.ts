@@ -77,10 +77,11 @@ function sampleColor(
   image: PNG,
   x: number,
   y: number,
+  radius = 2,
 ): [number, number, number] {
   const channels: [number[], number[], number[]] = [[], [], []]
-  for (let dy = -2; dy <= 2; dy += 1) {
-    for (let dx = -2; dx <= 2; dx += 1) {
+  for (let dy = -radius; dy <= radius; dy += 1) {
+    for (let dx = -radius; dx <= radius; dx += 1) {
       const offset = (Math.round(y + dy) * image.width + Math.round(x + dx)) * 4
       channels[0].push(image.data[offset])
       channels[1].push(image.data[offset + 1])
@@ -91,6 +92,28 @@ function sampleColor(
     channel.sort((left, right) => left - right)
     return channel[Math.floor(channel.length / 2)]
   }) as [number, number, number]
+}
+
+async function movePointerOffCanvas(
+  page: Page,
+  bounds: { x: number; y: number },
+) {
+  await page.mouse.move(Math.max(0, bounds.x - 1), Math.max(0, bounds.y - 1))
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().hoveredHex))
+    .toBeNull()
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().hoveredPieceID))
+    .toBe('')
+}
+
+async function dismissMapFitNotice(page: Page) {
+  const dismiss = page.getByRole('alert').getByRole('button', {
+    name: 'Dismiss',
+  })
+  if (!(await dismiss.isVisible())) return
+  await dismiss.click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
 }
 
 function findOutlinePixels(
@@ -201,6 +224,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
   test.setTimeout(300_000)
   await page.goto(MIXED_LIGHTING_MAP_URL)
   await waitForAppReady(page)
+  await dismissMapFitNotice(page)
   await openSettingsTab(page, '3D View')
 
   const graphics = page.getByTestId('graphics-tier-select')
@@ -219,11 +243,6 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
     UNLIT_OVERLAYS.map((piece) => findPieceUid(page, piece)),
   )
   await clickPiece(page, modelUIDs[2])
-  const landPoint = await page.evaluate(
-    (uid: string) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
-    landUID,
-  )
-  if (!landPoint) throw new Error('Selected land piece is not on screen')
   await expect
     .poll(() =>
       page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs ?? []),
@@ -269,7 +288,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
 
       const landColorsBeforeSelection = new Map<
         boolean,
-        [number, number, number]
+        { color: [number, number, number]; point: { x: number; y: number } }
       >()
       for (const lightsOn of [true, false]) {
         if ((await lights.isChecked()) !== lightsOn) {
@@ -277,14 +296,32 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
           else await lights.uncheck()
         }
         await waitForAppReady(page)
+        await dismissMapFitNotice(page)
+        const landPoint = await page.evaluate(
+          (uid: string) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
+          landUID,
+        )
+        if (!landPoint) throw new Error('Land piece is not on screen')
+        const landSamplePoint = {
+          x: landPoint.x + 12,
+          y: landPoint.y - 8,
+        }
         const bounds = await page.locator('canvas').first().boundingBox()
         if (!bounds) throw new Error('The WebGL canvas is not visible')
+        await movePointerOffCanvas(page, bounds)
         const image = PNG.sync.read(await page.screenshot())
-        landColorsBeforeSelection.set(
-          lightsOn,
-          sampleColor(image, bounds.x + landPoint.x, bounds.y + landPoint.y),
-        )
+        landColorsBeforeSelection.set(lightsOn, {
+          color: sampleColor(
+            image,
+            bounds.x + landSamplePoint.x,
+            bounds.y + landSamplePoint.y,
+            3,
+          ),
+          point: landSamplePoint,
+        })
       }
+      const landPoint = landColorsBeforeSelection.get(false)?.point
+      if (!landPoint) throw new Error('Missing land selection point')
       await page
         .locator('canvas')
         .first()
@@ -311,13 +348,15 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
           ),
         )
         .toEqual(['objective-ground', 'objective-stacked'])
+      await dismissMapFitNotice(page)
 
       const overlayColorsWithLights = new Map<
         string,
         [number, number, number]
       >()
-      let highlightedModelColorWithLights: [number, number, number] | null =
-        null
+      let modelOutlinePixelsWithLights: ReturnType<
+        typeof findOutlinePixels
+      > | null = null
       let landOutlinePixelsWithLights: ReturnType<
         typeof findOutlinePixels
       > | null = null
@@ -327,6 +366,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
           else await lights.uncheck()
         }
         await waitForAppReady(page)
+        await dismissMapFitNotice(page)
 
         const canvas = page.locator('canvas').first()
         const bounds = await canvas.boundingBox()
@@ -354,7 +394,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
             page.evaluate(() => window.__TEST__?.snapshot().hoveredPieceID),
           )
           .toBe(landUID)
-        await page.mouse.move(10, 700)
+        await movePointerOffCanvas(page, bounds)
         await waitForAppReady(page)
 
         const image = PNG.sync.read(await page.screenshot())
@@ -394,45 +434,71 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
             `${piece.label} should not be black at ${tier}, ${preset}, lights ${lightsOn ? 'on' : 'off'}`,
           ).toBeGreaterThan(12)
           if (piece.label === 'ruin') {
-            const highlightColor = sampleColor(
-              image,
-              bounds.x + point.x,
-              bounds.y + point.y,
+            const outlinePoint = await page.evaluate(
+              (target: { q: number; r: number }) =>
+                window.__TEST__?.screenPosOfHex({
+                  ...target,
+                  altitude: 0,
+                }) ?? null,
+              piece,
             )
+            if (!outlinePoint) {
+              throw new Error('Selected model outline is not on screen')
+            }
+            const outlinePixels = findOutlinePixels(image, bounds, outlinePoint)
+            expect(
+              outlinePixels.length,
+              'selected model outline remains visible',
+            ).toBeGreaterThan(0)
             if (lightsOn) {
-              highlightedModelColorWithLights = highlightColor
+              modelOutlinePixelsWithLights = outlinePixels
             } else {
-              if (!highlightedModelColorWithLights) {
-                throw new Error('Missing lit model-highlight pixel sample')
+              if (!modelOutlinePixelsWithLights) {
+                throw new Error('Missing lit selected-model outline pixels')
               }
-              const largestChannelDelta = Math.max(
-                ...highlightColor.map((channel, channelIndex) =>
-                  Math.abs(
-                    channel - highlightedModelColorWithLights![channelIndex],
-                  ),
-                ),
+              const unlitOutlineColors = new Map(
+                outlinePixels.map(({ x, y, color }) => [`${x},${y}`, color]),
+              )
+              const sharedOutlinePixels = modelOutlinePixelsWithLights.flatMap(
+                (pixel) => {
+                  const unlitColor = unlitOutlineColors.get(
+                    `${pixel.x},${pixel.y}`,
+                  )
+                  return unlitColor ? [{ ...pixel, unlitColor }] : []
+                },
               )
               expect(
-                largestChannelDelta,
-                'selected model highlight stays unlit when scene lights toggle',
-              ).toBeLessThan(8)
+                sharedOutlinePixels.length,
+                'selected model outline remains at shared pixels',
+              ).toBeGreaterThan(0)
+              for (const { color, unlitColor } of sharedOutlinePixels) {
+                expect(
+                  Math.max(
+                    ...color.map((channel, channelIndex) =>
+                      Math.abs(channel - unlitColor[channelIndex]),
+                    ),
+                  ),
+                  'selected model outline stays unlit when scene lights toggle',
+                ).toBeLessThan(8)
+              }
             }
           }
         }
 
-        const selectedLandColor = sampleColor(
-          image,
-          bounds.x + selectedLandPoint.x,
-          bounds.y + selectedLandPoint.y,
-        )
         const landColorBeforeSelection = landColorsBeforeSelection.get(lightsOn)
         if (!landColorBeforeSelection) {
           throw new Error('Missing unselected land color sample')
         }
+        const selectedLandColor = sampleColor(
+          image,
+          bounds.x + landColorBeforeSelection.point.x,
+          bounds.y + landColorBeforeSelection.point.y,
+          3,
+        )
         expect(
           Math.max(
             ...selectedLandColor.map((channel, channelIndex) =>
-              Math.abs(channel - landColorBeforeSelection[channelIndex]),
+              Math.abs(channel - landColorBeforeSelection.color[channelIndex]),
             ),
           ),
           'selected land keeps its terrain color',
