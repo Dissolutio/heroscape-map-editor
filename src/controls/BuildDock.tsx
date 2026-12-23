@@ -36,6 +36,7 @@ import { MdColorize, MdSearch } from 'react-icons/md'
 import { PiecePicker } from './PiecePicker'
 import { useRecentPieces } from './useRecentPieces'
 import { PiecePickerIcon } from './PiecePickerIcon'
+import { ActivePieceModel } from './ActivePieceModel'
 import RotationSelect from './RotationSelect'
 import UndoRedoButtonGroup from './UndoRedoButtonGroup'
 import ViewingLevelInput from './ViewingLevelInput'
@@ -336,11 +337,13 @@ export function BuildDock({
           if (e.detail === 0) choose(id, !(painting && active === id))
         }}
       >
-        {piece?.landPrefix ? (
-          <PieceFootprintPreview inventoryID={id} rotation={0} />
-        ) : (
-          <PiecePickerIcon id={id} />
-        )}
+        <ActivePieceModel id={top ? id : undefined}>
+          {piece?.landPrefix ? (
+            <PieceFootprintPreview inventoryID={id} rotation={0} />
+          ) : (
+            <PiecePickerIcon id={id} />
+          )}
+        </ActivePieceModel>
         <span>
           {top && painting ? `Painting ${name}` : name}
           {top && painting && (
