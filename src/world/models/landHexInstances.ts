@@ -103,7 +103,7 @@ export type LandHexInstanceDatum = {
   sideOrmLayer: number
   rotationSteps: number
   sideMask: number
-  pieceEdgeMask: number
+  pieceEdgeMask: number | undefined
   fluidCapJoinMask: number
   capVisible: boolean
   capColor: string
@@ -138,6 +138,7 @@ const LAND_SIDE_SELECTED_HIGHLIGHT = 8
 export const LAND_CAP_PBR_STRENGTH_STEPS = 31
 export const LAND_HEX_FLUID_VISIBILITY_FLAG = 1 << 13
 export const LAND_HEX_PIECE_EDGE_SHIFT = 1 << 14
+export const LAND_HEX_PIECE_SEAMS_FLAG = 1 << 20
 export const LAND_PIECE_SEAM_WIDTH = HEXGRID_HEX_RADIUS * 0.055
 
 export const DEFAULT_LAND_SELECTION_TINT = 0.45
@@ -380,14 +381,17 @@ export function packLandHexVisibility(
   capVisible: boolean,
   fluidCapJoinMask = 0,
   isFluid = false,
-  pieceEdgeMask = 0,
+  pieceEdgeMask?: number,
 ) {
   return (
     (sideMask & 0b111111) +
     (capVisible ? 64 : 0) +
     ((fluidCapJoinMask & 0b111111) << 7) +
     (isFluid ? LAND_HEX_FLUID_VISIBILITY_FLAG : 0) +
-    (pieceEdgeMask & 63) * LAND_HEX_PIECE_EDGE_SHIFT
+    (pieceEdgeMask === undefined
+      ? 0
+      : LAND_HEX_PIECE_SEAMS_FLAG +
+        (pieceEdgeMask & 63) * LAND_HEX_PIECE_EDGE_SHIFT)
   )
 }
 
@@ -759,7 +763,7 @@ export function buildLandHexInstanceData(
           pieceEdgeMask:
             tier !== 'low' && !colors.isFluid
               ? getLandPieceEdgeMask(hex, boardHexes)
-              : 0,
+              : undefined,
           fluidCapJoinMask: getLandHexFluidCapJoinMask(hex, boardHexes),
           capVisible: !colors.isFluid || isFluidCapVisible(hex, boardHexes),
           capColor: colors.cap,

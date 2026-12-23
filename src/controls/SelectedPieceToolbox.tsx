@@ -1,3 +1,7 @@
+import {
+  getConflictPeerNames,
+  openConflictInspection,
+} from '../world/conflictInspection'
 import { Button } from '@/components/ui/button'
 import {
   MdAdd,
@@ -84,6 +88,18 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
       cameraMode === 'birdsEye' ? 'exact' : 'smart',
     )?.problem ?? null
   const visibleProblem = isPhoneDrag ? dragProblem : problem
+  const conflictedSelection =
+    !isPhoneDrag && visibleProblem?.kind === 'conflicted'
+      ? [...selectedPieceIDs]
+          .reverse()
+          .find((uid) => conflictedPieceUIDs.includes(uid))
+      : undefined
+  const peers = conflictedSelection
+    ? getConflictPeerNames(conflictedSelection)
+    : []
+  const conflictLabel = peers.length
+    ? `Conflicted: ${peers.join(', ')}`
+    : visibleProblem?.text
   const canMoveDown = hasCastlePair
     ? transformPieces.every((selected) => selected.altitude > 0)
     : selectedPieces.some((selected) => selected.altitude > 0)
@@ -127,7 +143,17 @@ export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
         />
         <div>
           <strong>{title}</strong>
-          {visibleProblem ? (
+          {conflictedSelection ? (
+            <button
+              type="button"
+              className="build-toolbox-conflicted build-toolbox-conflict-button"
+              aria-label={`Inspect conflict. ${conflictLabel}`}
+              data-conflict-inspection-button=""
+              onClick={() => openConflictInspection(conflictedSelection)}
+            >
+              {conflictLabel}
+            </button>
+          ) : visibleProblem ? (
             <span
               className={
                 visibleProblem.kind !== 'unsupported'

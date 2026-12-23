@@ -92,7 +92,7 @@ export function TopOutlineInterlockHex({
       <lineSegments
         geometry={pieceOutlineGeometries[pieceEdgeMask]}
         position={[position.x, position.y + 0.01, position.z]}
-        raycast={() => {}}
+        raycast={() => undefined}
       >
         <lineBasicMaterial color={color} />
       </lineSegments>
@@ -104,7 +104,7 @@ export function TopOutlineInterlockHex({
     <line_
       key={`${boardHex.id}${index}`}
       geometry={g}
-      raycast={() => {}}
+      raycast={() => undefined}
       position={new Vector3(position.x, position.y + 0.01, position.z)}
       frustumCulled={false}
     >

@@ -1,3 +1,4 @@
+import { replayWithConflictContacts as rebuildBoardStateFromPieces } from './helpers/replayWithConflictContacts'
 /**
  * REPLAY AND CONFLICTS (data/rebuildBoardState.ts)
  *
@@ -12,7 +13,6 @@
  * incomplete; this is where that boundary is.
  */
 import { describe, expect, it } from 'vitest'
-import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import type { BoardPiece } from '../types'
 import { type Board, hexAt, makeTable, place, remove } from './helpers/board'
@@ -221,4 +221,26 @@ describe('a castle wall and the base under it', () => {
     expect(placed.error).toBeUndefined()
     expect(conflicts(placed.board.boardPieces)).toEqual([])
   })
+})
+
+it('reports glyph and objective marker contacts only when overlays follow land', () => {
+  const pieces = [bp('glyph', 'y0', C)]
+  const marker = {
+    uid: 'objective',
+    anchor: { ...C, altitude: 0 },
+    size: 1,
+    rotation: 0,
+    style: 'black',
+    content: { kind: 'number', value: 1 },
+  } as const
+  expect(
+    sorted(
+      rebuildBoardStateFromPieces(pieces, {}, true, [marker])
+        .conflictedPieceUIDs,
+    ),
+  ).toEqual(['glyph', 'objective'])
+  expect(
+    rebuildBoardStateFromPieces(pieces, {}, false, [marker])
+      .conflictedPieceUIDs,
+  ).toEqual([])
 })

@@ -78,17 +78,9 @@ for (const look of ['Free camera', 'Flat tiles'] as const) {
     await expect
       .poll(async () => (await snapshot(page))?.unsupportedPieceUIDs)
       .toEqual([top])
-    if (look === 'Flat tiles') {
-      await expect
-        .poll(() =>
-          page.evaluate(
-            (uid) =>
-              window.__TEST__?.flatBirdsEyeLayers().current?.pieceStyles[uid],
-            top,
-          ),
-        )
-        .toBe('#ffa726')
-    }
+    await expect
+      .poll(async () => (await snapshot(page))?.problemOutlineUIDs)
+      .toContain(top)
 
     // Undo brings the bottom back and clears the flag.
     await page.keyboard.press('Control+z')
@@ -102,20 +94,36 @@ for (const look of ['Free camera', 'Flat tiles'] as const) {
 test('loading a floating tile explains it and selects it from the menu', async ({
   page,
 }) => {
-  await page.goto(mapUrl(hexMap, ['1~2~2~0~g1']))
-  await waitForAppReady(page)
-  const message = page.getByText(
-    "1 piece isn't held up. It's marked in amber.",
-    {
-      exact: true,
-    },
-  )
+  const warning = "1 piece isn't held up. It's marked in amber."
+  await page.addInitScript((text) => {
+    const seen = new Set<Element>()
+    const observer = new MutationObserver(() => {
+      for (const alert of document.querySelectorAll('[role="alert"]')) {
+        if (alert.textContent?.trim() === text) seen.add(alert)
+      }
+      if (document.documentElement) {
+        document.documentElement.dataset.unsupportedWarningCount = String(
+          seen.size,
+        )
+      }
+    })
+    observer.observe(document, { childList: true, subtree: true })
+  }, warning)
+  await page.goto(mapUrl(hexMap, ['1~2~2~0~g1']), {
+    waitUntil: 'domcontentloaded',
+  })
+  const message = page.getByText(warning, { exact: true })
   await expect(message).toHaveCount(1)
   await expect(message).toBeVisible()
+  await waitForAppReady(page)
 
   const floating = await findPieceUid(page, { inventoryID: 'g1', q: 2, r: 2 })
   await clickPiece(page, floating)
-  await expect(page.getByText('Unsupported: Nothing under it')).toBeVisible()
+  await expect(
+    page
+      .locator('.selected-piece-readout')
+      .getByText('Unsupported: Nothing under it'),
+  ).toBeVisible()
 
   // Selecting opens the selected-piece card, which can resize the canvas.
   // Read the piece's position only once the app has settled.
@@ -142,5 +150,8 @@ test('loading a floating tile explains it and selects it from the menu', async (
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([floating])
-  await expect(message).toHaveCount(1)
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-unsupported-warning-count',
+    '1',
+  )
 })

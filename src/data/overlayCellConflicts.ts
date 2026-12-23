@@ -1,3 +1,7 @@
+import {
+  type ReportConflict,
+  intersectConflictContact,
+} from './conflictContact'
 import type {
   BoardHex,
   BoardHexes,
@@ -109,11 +113,13 @@ export function getOverlayCellConflicts({
   boardHexes,
   objectiveMarkers = [],
   followLand = true,
+  reportConflict,
 }: {
   boardPieces: BoardPieces
   boardHexes: BoardHexes
   objectiveMarkers?: readonly ObjectiveMarker[]
   followLand?: boolean
+  reportConflict?: ReportConflict
 }) {
   if (!followLand) return []
 
@@ -145,6 +151,7 @@ export function getOverlayCellConflicts({
       uid: overlay.uid,
       boardHexes,
       boardPieces,
+      reportConflict,
     })
     if (pieceConflicts.length) {
       conflicts.add(overlay.uid)
@@ -176,6 +183,18 @@ export function getOverlayCellConflicts({
       }
       conflicts.add(first.uid)
       conflicts.add(second.uid)
+      if (reportConflict) {
+        for (const a of first.cells) {
+          for (const b of second.cells) {
+            if (overlaps(a, b))
+              reportConflict(
+                first.uid,
+                second.uid,
+                intersectConflictContact(a, b),
+              )
+          }
+        }
+      }
     }
   }
 

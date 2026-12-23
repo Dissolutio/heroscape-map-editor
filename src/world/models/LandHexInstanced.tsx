@@ -37,6 +37,7 @@ import {
   LAND_HEX_FLUID_MATERIAL_CLASSES,
   LAND_HEX_FLUID_VISIBILITY_FLAG,
   LAND_HEX_PIECE_EDGE_SHIFT,
+  LAND_HEX_PIECE_SEAMS_FLAG,
   LAND_PIECE_SEAM_WIDTH,
   type LandHexFluidMaterialClass,
   type LandHexHoverTarget,
@@ -412,14 +413,20 @@ function makeLandMaterial(
         float landCapMinEdgeDistance =
          ${glslFloat((Math.sqrt(3) * HEXGRID_HEX_RADIUS) / 2)};
         float landPieceEdgeDistance = landCapMinEdgeDistance;
+        float landJoinedEdgeDistance = landCapMinEdgeDistance;
+        vec2 landJoinedNormal = vec2(0.0);
         for (int edge = 0; edge < 6; edge++) {
          float edgeAngle = float(edge) * 1.0471975512;
+         vec2 edgeNormal = vec2(cos(edgeAngle), sin(edgeAngle));
          float edgeDistance =
            ${glslFloat((Math.sqrt(3) * HEXGRID_HEX_RADIUS) / 2)} -
-           dot(vLandCapLocalPosition, vec2(cos(edgeAngle), sin(edgeAngle)));
+           dot(vLandCapLocalPosition, edgeNormal);
          landCapMinEdgeDistance = min(landCapMinEdgeDistance, edgeDistance);
          if (mod(floor(vLandPieceEdgeMask / exp2(float(edge))), 2.0) > 0.5) {
            landPieceEdgeDistance = min(landPieceEdgeDistance, edgeDistance);
+         } else if (edgeDistance < landJoinedEdgeDistance) {
+           landJoinedEdgeDistance = edgeDistance;
+           landJoinedNormal = edgeNormal;
          }
         }
         float landCapEdgeBlend = smoothstep(
@@ -436,6 +443,17 @@ function makeLandMaterial(
          vLandTextureUv,
          landCapInteriorBlend
         );
+        // Sample just inside the moulded rim at edges shared by the same tile.
+        if (vLandPieceSeams > 0.5 && vLandSurfaceKind > 0.5) {
+          float inset = ${glslFloat(LAND_PIECE_SEAM_WIDTH * 1.8)};
+          float joined = smoothstep(0.0, inset, landPieceEdgeDistance - landJoinedEdgeDistance);
+          float insetAmount = (1.0 - smoothstep(0.0, inset, landJoinedEdgeDistance)) * inset * joined;
+          float angle = vLandCapRotationSteps * 1.0471975512 * landCapInteriorBlend;
+          vec2 inward = -mat2(cos(angle), -sin(angle), sin(angle), cos(angle)) * landJoinedNormal;
+          landCapCellUv += inward * insetAmount / vec2(
+            ${glslFloat(Math.sqrt(3) * HEXGRID_HEX_RADIUS)}, ${glslFloat(2 * HEXGRID_HEX_RADIUS)}
+          );
+        }
         vec2 landCapTextureUv = mix(
          landCapCellUv,
          landFluidFillUv,
@@ -483,6 +501,7 @@ function makeLandMaterial(
         varying float vLandIsFluid;
         varying float vLandFluidJoinMask;
         varying float vLandPieceEdgeMask;
+        varying float vLandPieceSeams;
         varying float vLandSideNeighborEdges;
         varying vec2 vLandCapLocalPosition;
         varying vec2 vLandWorldFillUv;
@@ -512,7 +531,8 @@ function makeLandMaterial(
         } else if (landCapVisible < 0.5) {
           transformed = vec3(0.0);
         }
-        vLandPieceEdgeMask = floor(landVisibility / ${glslFloat(LAND_HEX_PIECE_EDGE_SHIFT)});
+        vLandPieceEdgeMask = mod(floor(landVisibility / ${glslFloat(LAND_HEX_PIECE_EDGE_SHIFT)}), 64.0);
+        vLandPieceSeams = floor(landVisibility / ${glslFloat(LAND_HEX_PIECE_SEAMS_FLAG)});
         vLandSideNeighborEdges = 0.0;
         if (landDirection >= 0.0 && vLandPieceEdgeMask > 0.0) {
           float before = mod(landDirection + 5.0, 6.0);
@@ -598,6 +618,7 @@ function makeLandMaterial(
         varying float vLandIsFluid;
         varying float vLandFluidJoinMask;
         varying float vLandPieceEdgeMask;
+        varying float vLandPieceSeams;
         varying float vLandSideNeighborEdges;
         varying vec2 vLandCapLocalPosition;
         varying vec2 vLandWorldFillUv;

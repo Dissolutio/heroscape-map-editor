@@ -48,8 +48,6 @@ type Props = {
   pieces: BoardPiece[]
   visibility: Exclude<BirdsEyeVisibility, 'hidden'>
   hiddenPieceUIDs: ReadonlySet<string>
-  unsupportedUIDSet: ReadonlySet<string>
-  dragUIDSet: ReadonlySet<string>
   isShowStartZones: boolean
   isShowGlyphs: boolean
   onPointerUpPaintPiece: (
@@ -357,10 +355,6 @@ export function FlatBirdsEyeGeometry(props: Props) {
           key={piece.uid}
           bp={piece}
           forceVisible
-          isUnsupported={
-            props.unsupportedUIDSet.has(piece.uid) &&
-            !props.dragUIDSet.has(piece.uid)
-          }
           onPointerUpPaintPiece={props.onPointerUpPaintPiece}
         />
       ))}

@@ -12,7 +12,14 @@ import {
   getBoardHex3DCoords,
   getSurfaceAltitudeByPieceUID,
 } from '../utils/map-utils'
-import { getPieceOutlineEdges } from './PieceOutlineLayer'
+import {
+  getConflictPeerNames,
+  getPlacedPieceConflicts,
+  openConflictInspection,
+  useConflictInspection,
+} from './conflictInspection'
+import { ConflictContactMarks } from './ConflictInspectionVisual'
+import { getPieceOutlineEdges } from './pieceOutlineGeometry'
 import { PlacementPreviewReason } from './PlacementPreviewReason'
 import { getUnsupportedMarkerHexes } from './unsupportedMarker'
 
@@ -21,15 +28,16 @@ export const WARNING_COLOR_FALLBACK = '#ffa726'
 export const DESTRUCTIVE_COLOR_FALLBACK = '#f44336'
 
 export function UnsupportedOverlay({
+  unsupportedUIDs,
   flat,
   visibility,
 }: {
+  unsupportedUIDs: ReadonlySet<string>
   flat: boolean
   visibility?: ReadonlyMap<string, BirdsEyeVisibility>
 }) {
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const boardHexes = useBoundStore((s) => s.boardHexes)
-  const unsupportedPieceUIDs = useBoundStore((s) => s.unsupportedPieceUIDs)
   const conflicts = useBoundStore((s) => s.conflictedPieceUIDs)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const cameraMode = useBoundStore((s) => s.cameraMode)
@@ -37,6 +45,8 @@ export function UnsupportedOverlay({
   const showZones = useBoundStore((s) => s.isShowStartZones)
   const showGlyphs = useBoundStore((s) => s.isShowGlyphs)
   const theme = useBoundStore((s) => s.theme)
+  const capture = useBoundStore((s) => s.isTakingPicture)
+  const inspectionPieces = useConflictInspection()?.pieces
   const surfaces = useMemo(
     () => getSurfaceAltitudeByPieceUID(boardHexes),
     [boardHexes],
@@ -50,24 +60,26 @@ export function UnsupportedOverlay({
       styles.getPropertyValue('--destructive').trim() ||
         DESTRUCTIVE_COLOR_FALLBACK,
     )
-    const unsupported = new Set(
-      drag?.unsupportedPieceUIDs ?? unsupportedPieceUIDs,
-    )
     const conflicted = new Set(conflicts)
     const moving = new Set(drag?.members?.map((member) => member.uid))
     if (drag) moving.add(drag.uid)
+    const problemOutlineUIDs: string[] = []
     const positions: number[] = []
     const colors: number[] = []
     for (const piece of boardPieces) {
       if (
-        (!unsupported.has(piece.uid) && !conflicted.has(piece.uid)) ||
+        (!unsupportedUIDs.has(piece.uid) && !conflicted.has(piece.uid)) ||
         moving.has(piece.uid) ||
+        inspectionPieces?.some(
+          ({ piece: subject }) => subject.uid === piece.uid,
+        ) ||
         visibility?.get(piece.uid) === 'hidden' ||
         !shouldRenderPlacedPiece(piece, showZones, showGlyphs) ||
         (!visibility &&
           !isPlacedPieceVisibleAtLevel(piece, viewingLevel, cameraMode))
       )
         continue
+      problemOutlineUIDs.push(piece.uid)
       const dashed = !conflicted.has(piece.uid)
       const color = dashed ? warning : destructive
       for (const { start, end } of getPieceOutlineEdges(
@@ -94,11 +106,12 @@ export function UnsupportedOverlay({
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
     geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
-    return { geometry, theme }
+    return { geometry, theme, problemOutlineUIDs }
   }, [
     boardPieces,
+    inspectionPieces,
     conflicts,
-    unsupportedPieceUIDs,
+    unsupportedUIDs,
     drag,
     visibility,
     showZones,
@@ -110,6 +123,7 @@ export function UnsupportedOverlay({
     theme,
   ])
   useEffect(() => () => outline.geometry.dispose(), [outline])
+  if (capture) return null
   return (
     <>
       <lineSegments
@@ -117,30 +131,40 @@ export function UnsupportedOverlay({
         raycast={noRaycast}
         frustumCulled={false}
         renderOrder={24}
-        userData={{ problemOutlines: true }}
+        userData={{ problemOutlineUIDs: outline.problemOutlineUIDs }}
       >
         <lineBasicMaterial vertexColors depthWrite={false} toneMapped={false} />
       </lineSegments>
-      <HoveredPieceProblem surfaces={surfaces} />
+      <PlacedPieceProblem
+        surfaces={surfaces}
+        flat={flat}
+        unsupportedUIDs={unsupportedUIDs}
+      />
     </>
   )
 }
 
-function HoveredPieceProblem({
+function PlacedPieceProblem({
+  unsupportedUIDs,
   surfaces,
+  flat,
 }: {
+  unsupportedUIDs: ReadonlySet<string>
   surfaces: ReadonlyMap<string, number>
+  flat: boolean
 }) {
   const { gl } = useThree()
   const [mouse, setMouse] = useState(false)
-  const uid = useBoundStore((s) => s.hoveredPieceID)
+  const hovered = useBoundStore((s) => s.hoveredPieceID)
+  const selected = useBoundStore((s) => s.selectedPieceIDs)
+  const isTouchFirst = useBoundStore((s) => s.isTouchFirst)
+  const inspection = useConflictInspection()
   const dragging = useBoundStore(
     (s) => s.isDraggingPiece || Boolean(s.dragPreview),
   )
   const pieces = useBoundStore((s) => s.boardPieces)
   const hexes = useBoundStore((s) => s.boardHexes)
   const conflicted = useBoundStore((s) => s.conflictedPieceUIDs)
-  const unsupported = useBoundStore((s) => s.unsupportedPieceUIDs)
   useEffect(() => {
     const pointer = (event: PointerEvent) =>
       setMouse(event.pointerType === 'mouse')
@@ -154,29 +178,51 @@ function HoveredPieceProblem({
       gl.domElement.removeEventListener('pointerleave', leave)
     }
   }, [gl])
-  if (
-    !mouse ||
-    dragging ||
-    (!conflicted.includes(uid) && !unsupported.includes(uid))
-  )
-    return null
+  const activeSelection = [...selected]
+    .reverse()
+    .find((uid) => conflicted.includes(uid))
+  const uid =
+    mouse && (conflicted.includes(hovered) || unsupportedUIDs.has(hovered))
+      ? hovered
+      : activeSelection
+  if (!uid || dragging || inspection) return null
   const piece = pieces.find((piece) => piece.uid === uid)
   if (!piece) return null
   const problem = getSelectedPieceProblem(
     { boardHexes: hexes, boardPieces: pieces },
     [piece],
     conflicted,
-    unsupported,
+    [...unsupportedUIDs],
   )
   const footprintHexes = getUnsupportedMarkerHexes(piece, surfaces)
   const fallbackHex = footprintHexes[0]
   if (!problem || !fallbackHex) return null
+  const isConflict = problem.kind === 'conflicted'
+  const peers = isConflict ? getConflictPeerNames(uid) : []
+  const canInspect = isConflict && selected.includes(uid)
+  const contacts = isConflict
+    ? getPlacedPieceConflicts(uid).flatMap(({ contacts }) => contacts)
+    : []
   return (
-    <PlacementPreviewReason
-      anchor={getBoardHex3DCoords(fallbackHex)}
-      fallbackHex={fallbackHex}
-      footprintHexes={footprintHexes}
-      problem={problem}
-    />
+    <>
+      {contacts.length > 0 && (
+        <ConflictContactMarks contacts={contacts} flat={flat} />
+      )}
+      {!isTouchFirst && (
+        <PlacementPreviewReason
+          anchor={getBoardHex3DCoords(fallbackHex)}
+          fallbackHex={fallbackHex}
+          footprintHexes={footprintHexes}
+          problem={
+            peers.length
+              ? { ...problem, text: `Conflicted: ${peers.join(', ')}` }
+              : problem
+          }
+          onActivate={
+            canInspect ? () => openConflictInspection(uid) : undefined
+          }
+        />
+      )}
+    </>
   )
 }

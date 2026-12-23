@@ -1,3 +1,4 @@
+import { type ReportConflict, hexConflictContact } from './conflictContact'
 import type {
   BoardHex,
   BoardHexes,
@@ -57,6 +58,8 @@ function addOverlappingIntervalConflicts(
   intervals: LaurAddonInterval[],
   conflicts: Set<string>,
   isExempt: (first: LaurAddon, second: LaurAddon) => boolean,
+  cell: string,
+  reportConflict?: ReportConflict,
 ) {
   intervals.sort((first, second) => first.altitude - second.altitude)
   let active: LaurAddonInterval[] = []
@@ -69,6 +72,14 @@ function addOverlappingIntervalConflicts(
       if (isExempt(candidate.addon, interval.addon)) continue
       conflicts.add(candidate.addon.piece.uid)
       conflicts.add(interval.addon.piece.uid)
+      reportConflict?.(candidate.addon.piece.uid, interval.addon.piece.uid, {
+        cell,
+        bottom: Math.max(candidate.altitude, interval.altitude),
+        top: Math.min(
+          candidate.altitude + candidate.height,
+          interval.altitude + interval.height,
+        ),
+      })
     }
     active.push(interval)
   }
@@ -82,6 +93,7 @@ function addOverlappingIntervalConflicts(
 export function evaluateLaurAddonConflicts(
   boardPieces: BoardPieces,
   boardHexes: BoardHexes,
+  reportConflict?: ReportConflict,
 ) {
   const conflicts = new Set<string>()
   const pieceByUID = new Map(boardPieces.map((piece) => [piece.uid, piece]))
@@ -128,8 +140,14 @@ export function evaluateLaurAddonConflicts(
       height: addon.heightInLevels,
     })
   }
-  for (const intervals of addonsByFeatureId.values()) {
-    addOverlappingIntervalConflicts(intervals, conflicts, isLegalStack)
+  for (const [cell, intervals] of addonsByFeatureId) {
+    addOverlappingIntervalConflicts(
+      intervals,
+      conflicts,
+      isLegalStack,
+      cell,
+      reportConflict,
+    )
   }
 
   const addonsByBlockedCoordinate = new Map<string, LaurAddonInterval[]>()
@@ -144,8 +162,14 @@ export function evaluateLaurAddonConflicts(
       })
     }
   }
-  for (const intervals of addonsByBlockedCoordinate.values()) {
-    addOverlappingIntervalConflicts(intervals, conflicts, isLegalStack)
+  for (const [coordinate, intervals] of addonsByBlockedCoordinate) {
+    addOverlappingIntervalConflicts(
+      intervals,
+      conflicts,
+      isLegalStack,
+      `hex:${coordinate}`,
+      reportConflict,
+    )
   }
 
   const occupantsByCoordinate = new Map<string, BoardHex[]>()
@@ -215,6 +239,11 @@ export function evaluateLaurAddonConflicts(
           ) {
             conflicts.add(addon.piece.uid)
             conflicts.add(uid)
+            reportConflict?.(
+              addon.piece.uid,
+              uid,
+              hexConflictContact(hex, hex.altitude - 1),
+            )
           }
         }
       }

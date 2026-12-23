@@ -9,93 +9,16 @@ import {
 } from 'three'
 import type { BirdsEyeVisibility } from '../data/birdsEyeVisibility'
 import {
-  nodesForEdge,
-  nodeToWorldPoint,
-  type HexEdgeId,
-} from '../data/hexGrid/edgesAndNodes'
-import { getPieceFootprintCells } from '../data/hexGrid/pieceCells'
-import { piecesSoFar } from '../data/pieces'
-import getPieceTemplateCoords from '../data/rotationTransforms'
-import {
   isPlacedPieceVisibleAtLevel,
   shouldRenderPlacedPiece,
 } from '../data/startZoneVisibility'
 import useBoundStore from '../store/store'
-import type { BoardPiece } from '../types'
-import { HEX_DIRECTIONS, hexUtilsAdd } from '../utils/hex-utils'
-import {
-  getBoardHex3DCoords,
-  getSurfaceAltitudeByPieceUID,
-  hexPoints3DFromCenter,
-} from '../utils/map-utils'
+import { getSurfaceAltitudeByPieceUID } from '../utils/map-utils'
+import { getPieceOutlineEdges } from './pieceOutlineGeometry'
+import { useConflictInspection } from './conflictInspection'
 import { getOutlineMotion, usePieceMotionUIDs } from './PieceMotionLayer'
-import {
-  getUnsupportedMarkerHexes,
-  markerWorldPoint,
-} from './unsupportedMarker'
 
-const { topRight, bottomRight, bottom, bottomLeft, topLeft, top } =
-  hexPoints3DFromCenter
-const corners = [topRight, bottomRight, bottom, bottomLeft, topLeft, top]
 const ignoreRaycast = () => undefined
-type OutlineEdge = { start: Vector3; end: Vector3 }
-
-export function getPieceOutlineEdges(
-  piece: BoardPiece,
-  surfaces: ReadonlyMap<string, number>,
-  flat: boolean,
-): OutlineEdge[] {
-  const definition = piecesSoFar[piece.inventoryID]
-  if (!definition) return []
-  const cells = getPieceFootprintCells(piece)
-  const edges = cells.filter(({ cell }) => cell.startsWith('edge:'))
-  const marker = getUnsupportedMarkerHexes(piece, surfaces)[0]
-  if (!marker) return []
-  const height = flat
-    ? getBoardHex3DCoords({
-        ...marker,
-        altitude: surfaces.get(piece.uid) ?? piece.altitude + 1,
-      }).y + 0.045
-    : markerWorldPoint(marker).y + 0.035
-  if (
-    edges.length &&
-    cells.every(
-      ({ cell, isBlocking }) => !cell.startsWith('hex:') || isBlocking,
-    )
-  ) {
-    return [...new Set(edges.map(({ cell }) => cell))].map((cell) => {
-      const [a, b] = nodesForEdge(cell as HexEdgeId).map((node) =>
-        nodeToWorldPoint(node),
-      )
-      return {
-        start: new Vector3(a.x, height, a.z),
-        end: new Vector3(b.x, height, b.z),
-      }
-    })
-  }
-  const footprint = getPieceTemplateCoords({
-    clickedHex: piece.pieceCoords,
-    rotation: piece.rotation,
-    template: definition.template,
-    isVsTile: false,
-  })
-  const coords = footprint.length ? footprint : [piece.pieceCoords]
-  const keys = new Set(coords.map(({ q, r }) => `${q},${r}`))
-  return coords.flatMap((hex) => {
-    const center = getBoardHex3DCoords({ ...hex, altitude: marker.altitude })
-    return corners.flatMap((corner, side) => {
-      const { q, r } = hexUtilsAdd(hex, HEX_DIRECTIONS[side])
-      if (keys.has(`${q},${r}`)) return []
-      const next = corners[(side + 1) % 6]
-      return [
-        {
-          start: new Vector3(center.x + corner.x, height, center.z + corner.z),
-          end: new Vector3(center.x + next.x, height, center.z + next.z),
-        },
-      ]
-    })
-  })
-}
 
 export function PieceOutlineLayer({
   flat,
@@ -116,6 +39,7 @@ export function PieceOutlineLayer({
   const theme = useBoundStore((s) => s.theme)
   const drag = useBoundStore((s) => s.dragPreview)
   const moving = usePieceMotionUIDs()
+  const inspectionPieces = useConflictInspection()?.pieces
   const piecesByUID = useMemo(
     () => new Map(pieces.map((piece) => [piece.uid, piece])),
     [pieces],
@@ -129,6 +53,8 @@ export function PieceOutlineLayer({
     )
     const positions: number[] = []
     const colors: number[] = []
+    const selectedUIDs = new Set(selected)
+    const outlinedUIDs: string[] = []
     const motionRanges: Array<{ uid: string; start: number; end: number }> = []
     const append = (
       start: Vector3,
@@ -152,6 +78,7 @@ export function PieceOutlineLayer({
       if (
         !piece ||
         dragging.has(uid) ||
+        inspectionPieces?.some(({ piece }) => piece.uid === uid) ||
         visibility?.get(uid) === 'hidden' ||
         !shouldRenderPlacedPiece(piece, showZones, showGlyphs) ||
         (!visibility && !isPlacedPieceVisibleAtLevel(piece, level, cameraMode))
@@ -161,7 +88,7 @@ export function PieceOutlineLayer({
       const width =
         uid === selected[selected.length - 1]
           ? 0.055
-          : selected.includes(uid)
+          : selectedUIDs.has(uid)
             ? 0.041
             : 0.023
       const startVertex = positions.length / 3
@@ -184,7 +111,15 @@ export function PieceOutlineLayer({
         )
         append(start, end, normal.multiplyScalar(width), blue)
         append(start, end, new Vector3(0, width * 0.75, 0), blue)
+        const above = new Vector3(0, width * 0.95, 0)
+        append(
+          start.clone().add(above),
+          end.clone().add(above),
+          new Vector3(0, width * 0.14, 0),
+          white,
+        )
       }
+      if (positions.length / 3 > startVertex) outlinedUIDs.push(uid)
       if (motion)
         motionRanges.push({
           uid,
@@ -195,9 +130,10 @@ export function PieceOutlineLayer({
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
     geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
-    return { geometry, positions, motionRanges, theme, moving }
+    return { geometry, positions, motionRanges, outlinedUIDs, theme, moving }
   }, [
     piecesByUID,
+    inspectionPieces,
     surfaces,
     selected,
     hovered,
@@ -232,7 +168,7 @@ export function PieceOutlineLayer({
       geometry={batch.geometry}
       raycast={ignoreRaycast}
       frustumCulled={false}
-      userData={{ pieceOutline: true }}
+      userData={{ pieceOutlineUIDs: batch.outlinedUIDs }}
     >
       <meshBasicMaterial
         vertexColors

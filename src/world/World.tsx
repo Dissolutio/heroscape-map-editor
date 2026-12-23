@@ -1,3 +1,9 @@
+import {
+  consumeInspectionPointerEvent,
+  isConflictInspectionButton,
+  useConflictInspectionInput,
+} from './ConflictInspectionVisual'
+import { useConflictInspection } from './conflictInspection'
 import { Button } from '@/components/ui/button'
 import { useClickAway } from '../hooks/useClickAway'
 import * as Sentry from '@sentry/react'
@@ -86,13 +92,33 @@ function PieceWheelRotation() {
   return null
 }
 
-const createWorldEvents: typeof events = (store) => ({
-  ...events(store),
-  filter: (intersections) =>
-    useBoundStore.getState().cameraMode === 'birdsEye'
-      ? filterBirdsEyeIntersections(intersections)
-      : intersections,
-})
+const createWorldEvents: typeof events = (store) => {
+  const pointer = events(store)
+  return {
+    ...pointer,
+    handlers: pointer.handlers && {
+      ...pointer.handlers,
+      onPointerUp: (event) => {
+        if (
+          !isConflictInspectionButton(event) &&
+          !consumeInspectionPointerEvent(event)
+        )
+          pointer.handlers?.onPointerUp(event)
+      },
+      onClick: (event) => {
+        if (
+          !isConflictInspectionButton(event) &&
+          !consumeInspectionPointerEvent(event)
+        )
+          pointer.handlers?.onClick(event)
+      },
+    },
+    filter: (intersections) =>
+      useBoundStore.getState().cameraMode === 'birdsEye'
+        ? filterBirdsEyeIntersections(intersections)
+        : intersections,
+  }
+}
 
 const isTauri = () =>
   typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -322,6 +348,8 @@ const World = ({
   isHidden: boolean
   isResizing: boolean
 }) => {
+  useConflictInspectionInput()
+  const inspection = useConflictInspection()
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
@@ -588,6 +616,11 @@ const World = ({
             : createWorldEvents
         }
         onPointerMissed={(event) => {
+          if (
+            isConflictInspectionButton(event) ||
+            consumeInspectionPointerEvent(event)
+          )
+            return
           if (isResizing || event.button !== 0) {
             return
           }
@@ -679,6 +712,15 @@ const World = ({
         <ReadySignal mapGroupRef={mapGroupRef} />
         <TestBridge />
       </WebGLCanvas>
+      {inspection && (
+        <div
+          className="placement-preview-reason conflict-inspection-label"
+          role="status"
+          data-testid="conflict-inspection"
+        >
+          {inspection.label}
+        </div>
+      )}
       <SelectionContextMenu
         anchorPosition={selectionMenuAnchor}
         context={selectionMenuContext}

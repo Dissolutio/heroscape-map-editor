@@ -34,6 +34,10 @@
  * Weight, balance and counterweight are out of scope: this is coordinates
  * only.
  */
+import {
+  type ReportConflict,
+  intersectConflictContact,
+} from '../conflictContact'
 import type {
   BoardHex,
   BoardHexes,
@@ -454,11 +458,13 @@ export function findCenterCellConflicts({
   uid,
   boardHexes,
   boardPieces,
+  reportConflict,
 }: {
   cells: FilledCell[]
   uid: string
   boardHexes: BoardHexes
   boardPieces: BoardPieces
+  reportConflict?: ReportConflict
 }) {
   const conflicts = new Set<string>()
   const indexed = getEdgeNodeIndex(boardPieces, boardHexes).byCell
@@ -507,6 +513,7 @@ export function findCenterCellConflicts({
         overlaps(cell.bottom, cell.top, other)
       ) {
         conflicts.add(other.uid)
+        reportConflict?.(uid, other.uid, intersectConflictContact(cell, other))
       }
     }
 
@@ -534,6 +541,14 @@ export function findCenterCellConflicts({
       }
       if (overlaps(altitude - 1, altitude, cell)) {
         conflicts.add(hex.boardPieceUID)
+        reportConflict?.(
+          uid,
+          hex.boardPieceUID,
+          intersectConflictContact(cell, {
+            bottom: altitude - 1,
+            top: altitude,
+          }),
+        )
       }
     }
   }
@@ -922,12 +937,14 @@ export function findBlockedHexConflicts({
   writtenHexes,
   boardHexes,
   boardPieces,
+  reportConflict,
 }: {
   piece: CellPiece
   uid: string
   writtenHexes: BoardHex[]
   boardHexes: BoardHexes
   boardPieces: BoardPieces
+  reportConflict?: ReportConflict
 }): string[] {
   const conflicts = new Set<string>()
   const { blocked } = getEdgeNodeIndex(boardPieces, boardHexes)
@@ -941,6 +958,11 @@ export function findBlockedHexConflicts({
           isAttachedPairConflict(piece, other.piece)
         ) {
           conflicts.add(other.uid)
+          reportConflict?.(
+            uid,
+            other.uid,
+            intersectConflictContact(cell, other),
+          )
         }
       }
     }
@@ -953,7 +975,20 @@ export function findBlockedHexConflicts({
       const isBlocked = cells.some(
         (cell) => cell.cell === hexCellOf(hex) && overlaps(bottom, top, cell),
       )
-      if (isBlocked) conflicts.add(hex.boardPieceUID)
+      if (isBlocked) {
+        conflicts.add(hex.boardPieceUID)
+        if (reportConflict) {
+          for (const cell of cells) {
+            if (cell.cell === hexCellOf(hex) && overlaps(bottom, top, cell)) {
+              reportConflict(
+                uid,
+                hex.boardPieceUID,
+                intersectConflictContact(cell, { bottom, top }),
+              )
+            }
+          }
+        }
+      }
     }
     return [...conflicts]
   }
@@ -965,6 +1000,11 @@ export function findBlockedHexConflicts({
     for (const attached of blocked.get(hexCellOf(hex)) ?? []) {
       if (attached.uid !== uid && overlaps(bottom, top, attached)) {
         conflicts.add(attached.uid)
+        reportConflict?.(
+          uid,
+          attached.uid,
+          intersectConflictContact(attached, { bottom, top }),
+        )
       }
     }
   }
@@ -992,12 +1032,14 @@ export function findCellConflicts(
     writtenHexes,
     boardHexes,
     boardPieces,
+    reportConflict,
   }: {
     piece: CellPiece
     uid: string
     writtenHexes: BoardHex[]
     boardHexes: BoardHexes
     boardPieces: BoardPieces
+    reportConflict?: ReportConflict
   },
   glyphsFollowLand = true,
 ): string[] {
@@ -1009,6 +1051,14 @@ export function findCellConflicts(
       uid,
       boardHexes,
       boardPieces,
+      reportConflict: glyphsFollowLand
+        ? reportConflict
+        : reportConflict &&
+          ((first, second, contact) => {
+            const other = boardPieces.find((piece) => piece.uid === second)
+            if (!other || !isGlyphPieceID(other.inventoryID))
+              reportConflict(first, second, contact)
+          }),
     })
     if (glyphsFollowLand) return centerConflicts
     return centerConflicts.filter((conflictUID) => {
@@ -1039,6 +1089,7 @@ export function findCellConflicts(
           !isPluggedPort(piece, wall.piece, cell.cell)
         ) {
           conflicts.add(wall.uid)
+          reportConflict?.(uid, wall.uid, intersectConflictContact(cell, wall))
         }
       }
     }
@@ -1063,6 +1114,14 @@ export function findCellConflicts(
           }
           if (overlaps(altitude - 1, altitude, cell)) {
             conflicts.add(hex.boardPieceUID)
+            reportConflict?.(
+              uid,
+              hex.boardPieceUID,
+              intersectConflictContact(cell, {
+                bottom: altitude - 1,
+                top: altitude,
+              }),
+            )
           }
         }
       }
@@ -1090,6 +1149,11 @@ export function findCellConflicts(
           !isPluggedPort(piece, other.piece, cell.cell)
         ) {
           conflicts.add(other.uid)
+          reportConflict?.(
+            uid,
+            other.uid,
+            intersectConflictContact(cell, other),
+          )
         }
       }
       for (const coords of cell.hexes) {
@@ -1114,7 +1178,15 @@ export function findCellConflicts(
           const cell = cellsByID.get(hexCell)
           if (cell && overlaps(altitude - 1, altitude, cell)) {
             conflicts.add(hex.boardPieceUID)
-            break
+            reportConflict?.(
+              uid,
+              hex.boardPieceUID,
+              intersectConflictContact(cell, {
+                bottom: altitude - 1,
+                top: altitude,
+              }),
+            )
+            if (!reportConflict) break
           }
         }
       }
@@ -1146,6 +1218,14 @@ export function findCellConflicts(
         overlaps(hex.altitude - 1, hex.altitude, ship)
       ) {
         conflicts.add(ship.uid)
+        reportConflict?.(
+          uid,
+          ship.uid,
+          intersectConflictContact(ship, {
+            bottom: hex.altitude - 1,
+            top: hex.altitude,
+          }),
+        )
       }
     }
     if (!isHexCenterPieceID(piece.inventoryID)) {
@@ -1165,6 +1245,14 @@ export function findCellConflicts(
             overlaps(hex.altitude - 1, hex.altitude, wall)
           ) {
             conflicts.add(wall.uid)
+            reportConflict?.(
+              uid,
+              wall.uid,
+              intersectConflictContact(wall, {
+                bottom: hex.altitude - 1,
+                top: hex.altitude,
+              }),
+            )
           }
         }
       }
