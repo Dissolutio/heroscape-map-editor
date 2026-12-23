@@ -1523,6 +1523,7 @@ export default function PenModeControls() {
         </Select>
         {penMode !== OBJECTIVE_MARKER_PEN_MODE && (
           <CommunityContentSwitch
+            compact
             checked={includeVCContent}
             onCheckedChange={toggleIncludeVCContent}
           />

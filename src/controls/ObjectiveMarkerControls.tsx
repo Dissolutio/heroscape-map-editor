@@ -369,6 +369,7 @@ export default function ObjectiveMarkerControls({
           </SimpleTooltip>
         )}
         <CommunityContentSwitch
+          compact
           checked={includeVCContent}
           onCheckedChange={toggleIncludeVCContent}
         />

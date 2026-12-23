@@ -3,11 +3,19 @@ import { ControlLabel, Switch } from '@/components/ui/checkbox'
 type Props = {
   checked: boolean
   onCheckedChange: (checked: boolean) => void
+  /** One quiet row without the explanation, for the build dock. */
+  compact?: boolean
 }
 
-export function CommunityContentSwitch({ checked, onCheckedChange }: Props) {
+const DESCRIPTION = 'Terrain designed by the HeroScape community.'
+
+export function CommunityContentSwitch({
+  checked,
+  onCheckedChange,
+  compact = false,
+}: Props) {
   return (
-    <div className="rounded-md border border-border p-3">
+    <div className={compact ? 'px-1' : 'rounded-md border border-border p-3'}>
       <ControlLabel
         control={
           <Switch
@@ -18,11 +26,16 @@ export function CommunityContentSwitch({ checked, onCheckedChange }: Props) {
           />
         }
         label="Include VC unit/terrain data"
-        className="min-h-11"
+        title={compact ? DESCRIPTION : undefined}
+        className={
+          compact
+            ? 'min-h-9 text-muted-foreground text-xs max-sm:min-h-11'
+            : 'min-h-11'
+        }
       />
-      <p className="mt-1 mb-0 text-muted-foreground text-sm">
-        Terrain designed by the HeroScape community.
-      </p>
+      {!compact && (
+        <p className="mt-1 mb-0 text-muted-foreground text-sm">{DESCRIPTION}</p>
+      )}
     </div>
   )
 }
