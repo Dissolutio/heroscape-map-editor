@@ -44,6 +44,8 @@ export type SettingsValues = {
   useLegacyStartZones: boolean
   isOverlayPiecesFollowLand: boolean
   isShowActionLog: boolean
+  isScrollWheelRotatesPieces: boolean
+  hasDismissedScrollWheelRotationHint: boolean
   pdfRenderFormat: PdfRenderFormat
   isShowPDFInventory: boolean
   isPdfColorBorders: boolean
@@ -95,6 +97,8 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   useLegacyStartZones: false,
   isOverlayPiecesFollowLand: true,
   isShowActionLog: true,
+  isScrollWheelRotatesPieces: true,
+  hasDismissedScrollWheelRotationHint: false,
   pdfRenderFormat: 'coversheet',
   isShowPDFInventory: true,
   isPdfColorBorders: false,
@@ -206,6 +210,8 @@ const validSettingValue = (
       'useLegacyStartZones',
       'isOverlayPiecesFollowLand',
       'isShowActionLog',
+      'isScrollWheelRotatesPieces',
+      'hasDismissedScrollWheelRotationHint',
       'isShowPDFInventory',
       'isPdfColorBorders',
       'isShowPdfOverlayLayer',

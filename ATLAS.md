@@ -17,6 +17,7 @@ and dependencies are intentionally omitted.
 
 - **Setup / Providers:** [`src/world/World.tsx`](./src/world/World.tsx) owns the R3F `Canvas`, scene lighting, camera, drag context, and scene-level overlays.
 - **Core Entry Points:** [`src/world/MapDisplay3D.tsx`](./src/world/MapDisplay3D.tsx) renders board pieces, hexes, previews, and selection/placement interactions.
+- **Core Entry Points:** [`src/world/pieceWheelRotation.ts`](./src/world/pieceWheelRotation.ts) routes 3D canvas wheel input to placement/selection rotation and groups selection turns for undo.
 - **Core Entry Points:** [`src/world/FlatBirdsEyeGeometry.tsx`](./src/world/FlatBirdsEyeGeometry.tsx) batches cached SVG-derived recipes for the optional Flat tiles Bird’s-eye look. [`src/world/FlatLabelMesh.tsx`](./src/world/FlatLabelMesh.tsx) draws all their text, here and on `/flat-preview`.
 - **Core Entry Points:** [`src/world/MapBoardPiece3D.tsx`](./src/world/MapBoardPiece3D.tsx), [`src/world/maphex/MapHex3D.tsx`](./src/world/maphex/MapHex3D.tsx), and [`src/world/models/`](./src/world/models/) implement placed-piece, hex, and model rendering.
 - **Core Entry Points:** [`src/world/PieceMotionLayer.tsx`](./src/world/PieceMotionLayer.tsx) presents transient pose tweens while [`src/data/pieceMotion.ts`](./src/data/pieceMotion.ts) interpolates changed piece poses without mutating stored map state.
@@ -27,7 +28,7 @@ and dependencies are intentionally omitted.
 
 ## Map State & Stores
 
-- **Setup / Providers:** [`src/store/store.ts`](./src/store/store.ts) creates the shared Zustand `useBoundStore`, combines slices, adds Zundo temporal history, and starts map autosave.
+- **Setup / Providers:** [`src/store/store.ts`](./src/store/store.ts) creates the shared Zustand `useBoundStore`, combines slices, adds Zundo temporal history, supports grouped-wheel history cleanup, and starts map autosave.
 - **Core Entry Points:** [`src/store/map-slice.ts`](./src/store/map-slice.ts) owns map mutations such as `paintTile`, `unpaintTile`, `movePieces`, and `loadMap`; `boardPieces` are expanded into derived `boardHexes`.
 - **Shape conversion:** [`src/utils/map-gen.tsx`](./src/utils/map-gen.tsx) creates blank map scenarios; [`src/data/convertMapShape.ts`](./src/data/convertMapShape.ts) fits bounded shapes using full piece and marker footprints.
 - **Core Entry Points:** [`src/store/ui-slice.ts`](./src/store/ui-slice.ts) owns pen mode, selection, dialogs, display mode, graphics tier, and look settings.

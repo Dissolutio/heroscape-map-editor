@@ -108,6 +108,10 @@ export interface UISlice {
   toggleIncludeVCContent: (include: boolean) => void
   isShowActionLog: boolean
   toggleIsShowActionLog: (show: boolean) => void
+  isScrollWheelRotatesPieces: boolean
+  toggleIsScrollWheelRotatesPieces: (enabled: boolean) => void
+  hasDismissedScrollWheelRotationHint: boolean
+  dismissScrollWheelRotationHint: () => void
   resetSettings: () => void
   resetLightPositions: () => void
   genericSolidCapColor: string
@@ -253,6 +257,7 @@ export interface UISlice {
   consumePendingUndoSelectionRestore: () => UndoSelectionRestoreRecord | null
   clearPendingUndoSelectionRestore: () => void
   pushUndoSelectionRestore: (record: UndoSelectionRestoreRecord) => void
+  discardUndoSelectionRestoreAt: (index: number) => void
   popPendingUndoSelectionRestore: () => UndoSelectionRestoreRecord | null
   peekPendingUndoSelectionRestore: () => UndoSelectionRestoreRecord | null
   pushPendingUndoSelectionRestoreFromRedo: (
@@ -423,6 +428,10 @@ const createUISlice: StateCreator<
       }),
     ),
   toggleIsShowActionLog: (show) => set({ isShowActionLog: show }),
+  toggleIsScrollWheelRotatesPieces: (enabled) =>
+    set({ isScrollWheelRotatesPieces: enabled }),
+  dismissScrollWheelRotationHint: () =>
+    set({ hasDismissedScrollWheelRotationHint: true }),
   selectedPieceIDs: [],
   selectedObjectiveMarkerUID: null,
   setSelectedObjectiveMarkerUID: (uid) => {
@@ -848,6 +857,12 @@ const createUISlice: StateCreator<
         if (s.pendingUndoSelectionRestoreStack.length > 30) {
           s.pendingUndoSelectionRestoreStack.shift()
         }
+      }),
+    ),
+  discardUndoSelectionRestoreAt: (index) =>
+    set(
+      produce((s) => {
+        s.pendingUndoSelectionRestoreStack.splice(index, 1)
       }),
     ),
   popPendingUndoSelectionRestore: () => {

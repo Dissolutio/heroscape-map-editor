@@ -20,6 +20,7 @@ import createUISlice, {
 export type AppState = MapSlice & UISlice & ActionLogSlice
 
 let temporalHistoryWasSaved = false
+let temporalHistoryWasDiscarded = false
 
 const useBoundStore = create<AppState>()(
   trackStoreSubscriptions(
@@ -66,7 +67,9 @@ useBoundStore.temporal.subscribe((state) => {
   const pastCount = state.pastStates.length
   const futureCount = state.futureStates.length
   const actions = useBoundStore.getState()
-  if (pastCount === 0 && futureCount === 0) {
+  if (temporalHistoryWasDiscarded) {
+    temporalHistoryWasDiscarded = false
+  } else if (pastCount === 0 && futureCount === 0) {
     actions.clearUndoSelectionRestoreHistory()
   } else if (temporalHistoryWasSaved) {
     temporalHistoryWasSaved = false
@@ -136,6 +139,22 @@ if (typeof window !== 'undefined') {
 }
 
 export default useBoundStore
+
+export function discardTemporalHistoryEntry(
+  snapshot: Partial<AppState> | undefined,
+) {
+  if (!snapshot) return
+  const temporalState = useBoundStore.temporal.getState()
+  const index = temporalState.pastStates.indexOf(snapshot)
+  if (index < 0) return
+  temporalHistoryWasDiscarded = true
+  useBoundStore.temporal.setState({
+    pastStates: temporalState.pastStates.filter(
+      (_, stateIndex) => stateIndex !== index,
+    ),
+  })
+  useBoundStore.getState().discardUndoSelectionRestoreAt(index)
+}
 
 export function saveMapPortraitWithoutUndo(portrait: string) {
   const temporal = useBoundStore.temporal.getState()
