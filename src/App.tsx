@@ -20,6 +20,12 @@ const FlatPreviewPage = lazyWithRetry(
   () => import('./flat-tiles/FlatPreviewPage'),
 )
 
+// Development only (docs/icon-studio.md): the production build drops both the
+// route and the page.
+const IconStudioPage = import.meta.env.DEV
+  ? lazyWithRetry(() => import('./icon-studio/IconStudioPage'))
+  : null
+
 const RootPage = () => {
   return <Redirect to={ROUTES.heroscapeHome} />
 }
@@ -69,6 +75,13 @@ const App = () => {
                   <FlatPreviewPage />
                 </Suspense>
               </Route>
+              {IconStudioPage && (
+                <Route path="/icon-studio">
+                  <Suspense fallback={<div>Loading icon studio...</div>}>
+                    <IconStudioPage />
+                  </Suspense>
+                </Route>
+              )}
 
               {/* Default route in a switch */}
               <Route>
