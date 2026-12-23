@@ -34,7 +34,7 @@ they may run `npm run test:e2e:smoke` (about two minutes) and the one or
 two specs for the feature they changed (`npx playwright test <spec>`).
 They run any checks they need locally, then push, report and stop. They
 never wait for or watch cloud CI on a PR; the PM reviews CI and re-prompts
-if more is needed. Plans for faster CI: `docs/ci-feedback-loop.md`.
+if more is needed.
 
 ## Project decisions
 

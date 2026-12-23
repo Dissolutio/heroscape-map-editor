@@ -83,6 +83,27 @@ export async function waitForAppReady(page: Page, timeout = READY_TIMEOUT_MS) {
     await page.waitForFunction(() => window.__APP_READY__ === true, null, {
       timeout,
     })
+    // Settings, or a taller dock on a phone, changes the space for the map at
+    // once, but the drawn map follows up to a second later on a slow machine.
+    // Until then every projected point is stale.
+    await page.waitForFunction(
+      () => {
+        const canvas = document.querySelector('canvas[data-engine]')
+        const space = canvas?.parentElement?.getBoundingClientRect()
+        const map = canvas?.getBoundingClientRect()
+        return (
+          !space ||
+          !map ||
+          (Math.abs(space.width - map.width) < 1 &&
+            Math.abs(space.height - map.height) < 1)
+        )
+      },
+      null,
+      { timeout },
+    )
+    await page.waitForFunction(() => window.__APP_READY__ === true, null, {
+      timeout,
+    })
   } catch (error) {
     if (!String(error).includes('Timeout')) throw error
     let snapshot: unknown
@@ -167,7 +188,7 @@ async function clickCanvasAt(
 
 /** Left-click the top of a placed piece, as a user would. */
 export async function clickPiece(page: Page, uid: string) {
-  await waitForAppReady(page)
+  await waitForStillMap(page)
   const point = await page.evaluate(
     (id) => window.__TEST__?.screenPosOfPiece(id) ?? null,
     uid,
@@ -418,7 +439,7 @@ export async function startDrag(
   toHex: { q: number; r: number; altitude: number },
   steps = 8,
 ) {
-  await waitForAppReady(page)
+  await waitForStillMap(page)
   const from = await piecePagePoint(page, uid)
   const to = await hexPagePoint(page, toHex)
   await page.mouse.move(from.x, from.y)
@@ -444,7 +465,7 @@ export async function dragPiece(
 
 /** Click or drag a marker at the position exposed by the app test bridge. */
 export async function clickObjectiveMarker(page: Page, uid: string) {
-  await waitForAppReady(page)
+  await waitForStillMap(page)
   const point = await objectiveMarkerPagePoint(page, uid)
   await page.mouse.click(point.x, point.y)
 }
@@ -455,7 +476,7 @@ export async function dragObjectiveMarker(
   toHex: { q: number; r: number; altitude: number },
   steps = 8,
 ) {
-  await waitForAppReady(page)
+  await waitForStillMap(page)
   const from = await objectiveMarkerPagePoint(page, uid)
   const to = await hexPagePoint(page, toHex)
   await page.mouse.move(from.x, from.y)
@@ -680,5 +701,26 @@ export async function waitForStillMap(page: Page) {
         }
         check()
       }),
+  )
+}
+
+export async function waitForStillCamera(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<ReturnType<NonNullable<Window['__TEST__']>['cameraPose']>>(
+        (resolve) => {
+          let previous = ''
+          let stillFrames = 0
+          const check = () => {
+            const pose = window.__TEST__?.cameraPose() ?? null
+            const current = JSON.stringify(pose)
+            stillFrames = current === previous ? stillFrames + 1 : 0
+            previous = current
+            if (stillFrames >= 10) resolve(pose)
+            else requestAnimationFrame(check)
+          }
+          requestAnimationFrame(check)
+        },
+      ),
   )
 }

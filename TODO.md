@@ -33,13 +33,12 @@ Same text as the Project doc `claude/roadmap.md`.
 - Bird's eye replaces the 2D view: remove its page in one clean commit
 - "Download SVG" group in the menu: today's options, plus chosen levels
 
-### Build dock (mockup first, shared with the owner)
+### Build dock
 
-- 👤 Piece picker: families, then icon tiles, with recent pieces on top
 - Piece icons: small pictures of the real models, with a quality setting
-- Rotation: mini-grid of the footprint at the camera's angle; tap to turn
-- Viewing level: one big number
-- 👤 Undo/Redo: move from the top right to the dock?
+- Final styling of the dock (owner's call once it has been used)
+
+### Bird's eye rules
 
 - Only the viewed level can be hovered, selected or picked
 - Clicking a piece selects it with any pen; empty hexes paint
@@ -47,15 +46,16 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ### Readability (Free and Bird's eye)
 
-- 👤 Selected piece: a clear outline, not solid yellow
-- 👤 Visible gaps between pieces, so neighbours don't merge
-- 👤 Conflicts: show both pieces pushed apart where they collide, no X's
+- Selected piece: a clear outline, not solid yellow
+- Solid land in Medium and High: a clear seam between pieces
+- Conflicts: click the badge to slide the pieces apart; no X's
 - Table top: a cheap texture
 
 ### Phones
 
 - Dragging to the edge pans; fullscreen button; leftover shadows (#689)
-- 👤 Multi-select button, beside the action log
+- Multi-select: the Select button becomes a switch; the pen comes back after
+- The map must not shift when the dock changes height
 - Action log: a tiny light that pulses in the action's color; tap for the log
 
 ### Terrain sets
@@ -70,6 +70,10 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ### Code and tests
 
+- CI: balance the e2e shards (try `fullyParallel`)
+- CI: 8 to 10 shards for the release PR only
+- CI: run a PR's new or edited specs first, in their own job
+- Move browser tests that need no browser to Vitest, one spec at a time
 - 👤 `hexColors.ts`: split into presets (Renegade, Virtualscape, custom)
 - Lighting: measure frame time on a real phone before heavier lighting
 - Feedback: triage Sentry reports into issues (PM, when asked)

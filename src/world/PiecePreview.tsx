@@ -1,4 +1,6 @@
-import { Suspense, useEffect, useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
+import type { Group } from 'three'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
 import { getLaurAddonHitHex } from '../data/laurAddonStacking'
 import {
@@ -68,6 +70,7 @@ import { Ruins3Preview } from './models/Ruins3'
 import { ShipBow } from './models/ShipBow'
 import { getShipBowRestOffset } from '../data/shipBowRest'
 import { getRoadWallHeightOffset } from './roadWallHeight'
+import { disableShadowCasting } from './shadowInvalidation'
 import { ShipWall } from './models/ShipWall'
 import Shroudshroom7 from './models/Shroudshroom7'
 import Shroudshroom10 from './models/Shroudshroom10'
@@ -90,6 +93,7 @@ import {
 } from './models/piece-adjustments'
 
 export default function PiecePreview() {
+  const previewGroup = useRef<Group>(null)
   const hoveredHex = useBoundStore((s) => s.hoveredHex)
   const hoveredWorldPoint = useBoundStore((s) => s.hoveredWorldPoint)
   const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
@@ -200,6 +204,12 @@ export default function PiecePreview() {
         : null,
     )
   }, [previewState])
+
+  useFrame(() => {
+    if (previewState && previewGroup.current) {
+      disableShadowCasting(previewGroup.current)
+    }
+  })
 
   if (!placementPointerHex || !piece || !previewState) return null
 
@@ -328,7 +338,7 @@ export default function PiecePreview() {
       : undefined
 
   return (
-    <>
+    <group ref={previewGroup} userData={{ shadowPreview: true }}>
       <PlacementFootprint
         status={evaluation.status}
         unsupported={previewState.unsupported}
@@ -391,7 +401,7 @@ export default function PiecePreview() {
           />
         </PieceRotationPresentation>
       )}
-    </>
+    </group>
   )
 }
 

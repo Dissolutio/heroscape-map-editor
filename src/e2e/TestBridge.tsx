@@ -771,6 +771,21 @@ function TestBridgeInner() {
         })
         return ghosts
       },
+      shadowPreviewCasterCount: () => {
+        let count = 0
+        get().scene.traverse((object) => {
+          if (!object.castShadow) return
+          let current: Object3D | null = object
+          while (current) {
+            if (current.userData.shadowPreview || current.userData.pieceGhost) {
+              count += 1
+              return
+            }
+            current = current.parent
+          }
+        })
+        return count
+      },
       showPieceGhostCatalog: () => {
         const pieceCoords = { q: 0, r: 0, s: 0 }
         const catalogPieces = Object.keys(piecesSoFar).map(
@@ -1146,7 +1161,7 @@ function TestBridgeInner() {
         const cameraControls = controls as CameraControls | null
         if (!cameraControls) return null
         return {
-          position: round4Vector(cameraControls.getPosition(new Vector3())),
+          position: round4Vector(camera.position),
           target: round4Vector(cameraControls.getTarget(new Vector3())),
           zoom: round4(camera.zoom),
         }

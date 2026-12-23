@@ -6,6 +6,7 @@ import {
   saveEvidence,
   test,
   waitForAppReady,
+  waitForStillCamera,
 } from './fixtures'
 
 test('3D look settings preview, persist, invalidate shadows, and reset', async ({
@@ -50,6 +51,7 @@ test('3D look settings preview, persist, invalidate shadows, and reset', async (
         .locator('canvas[data-engine]')
         .getAttribute('data-shadow-render-count'),
     )
+  await waitForStillCamera(page)
   const initialDistance = await cameraDistance()
   if (initialDistance === null) throw new Error('Expected perspective camera')
 
@@ -59,6 +61,7 @@ test('3D look settings preview, persist, invalidate shadows, and reset', async (
   await expect
     .poll(() => page.evaluate(() => window.__TEST__?.snapshot().cameraFov))
     .toBe(90)
+  await waitForStillCamera(page)
   const updatedDistance = await cameraDistance()
   if (updatedDistance === null) throw new Error('Expected perspective camera')
   expect(updatedDistance).toBeCloseTo(

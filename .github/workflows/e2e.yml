@@ -61,7 +61,9 @@ jobs:
   e2e-smoke:
     name: e2e-smoke
     needs: changes
-    if: ${{ needs.changes.outputs.app == 'true' }}
+    # Skipped counts as passing for a required check, so skip only when the
+    # changes job said "docs only", never because it failed.
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
