@@ -23,6 +23,7 @@ import {
 } from '../data/birdsEyeVisibility'
 import { getLaurAddonFeaturePoint } from '../data/laurAddonPlacement'
 import { piecesSoFar } from '../data/pieces'
+import { rotateSelectedPiecesWithWheel } from '../controls/rotateSelectedPieces'
 import {
   isRotationPivotEnabled,
   resolveRotationPivot,
@@ -51,6 +52,7 @@ import {
 import { getLandRendererMode } from '../world/landRendererTier'
 import { getLandSubterrainInstanceData } from '../world/models/LandSubterrainInstanced'
 import { buildLandHexInstanceData } from '../world/models/landHexInstances'
+import { getPieceMotionTransforms } from '../world/pieceMotionTransforms'
 import {
   getObjectiveMarker3DPosition,
   isObjectiveMarkerVisibleAtLevel,
@@ -425,9 +427,11 @@ function TestBridgeInner() {
         const presentations: ReturnType<
           E2ETestBridge['rotationPresentations']
         > = []
+        const sceneUIDs = new Set<string>()
         get().scene.traverse((object) => {
           const uid = object.userData.pieceMotionUID
           if (typeof uid === 'string') {
+            sceneUIDs.add(uid)
             presentations.push({
               kind: 'placed',
               uid,
@@ -443,7 +447,33 @@ function TestBridgeInner() {
             })
           }
         })
+        for (const [uid, matrix] of getPieceMotionTransforms()) {
+          if (sceneUIDs.has(uid)) continue
+          presentations.push({
+            kind: 'placed',
+            uid,
+            matrix: matrix.elements.map(round4),
+          })
+        }
         return presentations
+      },
+      pieceOutlineSample: (uid) => {
+        let sample: number[] | null = null
+        get().scene.traverse((object) => {
+          if (
+            sample ||
+            !(object instanceof Mesh) ||
+            !object.userData.pieceOutlineUIDs?.includes(uid)
+          )
+            return
+          const positions = object.geometry.getAttribute('position')
+          if (positions) {
+            sample = Array.from(positions.array)
+              .slice(0, 96)
+              .map((value) => Number(value))
+          }
+        })
+        return sample
       },
       flatBirdsEyeLayers: () => {
         const layers: ReturnType<E2ETestBridge['flatBirdsEyeLayers']> = {
@@ -907,6 +937,10 @@ function TestBridgeInner() {
           rotation: bp.rotation,
           pieceCoords: { ...bp.pieceCoords },
         })),
+      setSelectedPieceIDs: (ids) =>
+        useBoundStore.getState().setSelectedPieceIDs(ids),
+      rotateSelectedPieces: (direction) =>
+        rotateSelectedPiecesWithWheel(direction),
       listMountedPieceGhosts: () => {
         const ghosts: Array<{
           inventoryID: string

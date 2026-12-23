@@ -1,4 +1,4 @@
-import { type ThreeEvent, useThree } from '@react-three/fiber'
+import { type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import React from 'react'
 import {
   type BufferGeometry,
@@ -10,11 +10,16 @@ import {
   type InstancedMesh,
   MeshMatcapMaterial,
   MeshStandardMaterial,
+  Matrix4,
   Object3D,
   BufferGeometry as ThreeBufferGeometry,
 } from 'three'
 import usePieceHoverState from '../../hooks/usePieceHoverState'
 import useBoundStore from '../../store/store'
+import {
+  getPieceMotionTransformVersion,
+  getPieceMotionTransforms,
+} from '../pieceMotionTransforms'
 import type { BoardHex, BoardHexes, BoardPiece } from '../../types'
 import { HEXGRID_HEX_HEIGHT, HEXGRID_HEX_RADIUS } from '../../utils/constants'
 import {
@@ -42,6 +47,8 @@ import {
   type LandHexFluidMaterialClass,
   type LandHexHoverTarget,
   type LandHexInstanceDatum,
+  type LandHexInstanceIndex,
+  buildLandHexInstanceIndex,
   buildLandHexInstanceData,
   getLandHexFluidMaterialClass,
   getLandHexFluidMaterialSettings,
@@ -982,6 +989,20 @@ export default function LandHexInstanced({
       ) as Record<LandHexFluidMaterialClass, LandHexInstanceDatum[]>,
     [fluidData],
   )
+  const solidIndex = React.useMemo(
+    () => buildLandHexInstanceIndex(solidData),
+    [solidData],
+  )
+  const fluidIndices = React.useMemo(
+    () =>
+      Object.fromEntries(
+        LAND_HEX_FLUID_MATERIAL_CLASSES.map((materialClass) => [
+          materialClass,
+          buildLandHexInstanceIndex(fluidDataByClass[materialClass]),
+        ]),
+      ) as Record<LandHexFluidMaterialClass, LandHexInstanceIndex>,
+    [fluidDataByClass],
+  )
   const capGeometry = React.useMemo(
     () => buildCapGeometry(solidData.length),
     [solidData.length],
@@ -1080,6 +1101,58 @@ export default function LandHexInstanced({
     castShadow: isLightsAndShadowsRender,
     frustumCulled: false,
   }
+  const previousMotionVersion = React.useRef(-1)
+  const previousMotionUIDs = React.useRef(new Set<string>())
+
+  useFrame(() => {
+    const version = getPieceMotionTransformVersion()
+    if (version === previousMotionVersion.current) return
+    previousMotionVersion.current = version
+    const transforms = getPieceMotionTransforms()
+    const changedUIDs = new Set([
+      ...previousMotionUIDs.current,
+      ...transforms.keys(),
+    ])
+    const matrix = new Matrix4()
+    const base = new Object3D()
+    const writeMotion = (
+      mesh: InstancedMesh | null,
+      items: LandHexInstanceDatum[],
+      indicesByUID: Map<string, number[]>,
+      uid: string,
+    ) => {
+      if (!mesh) return
+      const motionTransform = transforms.get(uid)
+      for (const index of indicesByUID.get(uid) ?? []) {
+        const item = items[index]
+        if (!item) continue
+        base.position.set(item.x, item.y, item.z)
+        base.scale.set(1, item.isFluid ? 0.5 : 1, 1)
+        base.updateMatrix()
+        mesh.setMatrixAt(
+          index,
+          motionTransform
+            ? matrix.multiplyMatrices(motionTransform, base.matrix)
+            : base.matrix,
+        )
+      }
+      mesh.instanceMatrix.needsUpdate = true
+    }
+
+    for (const uid of changedUIDs) {
+      writeMotion(capRef.current, solidData, solidIndex.indicesByUID, uid)
+      writeMotion(sideRef.current, solidData, solidIndex.indicesByUID, uid)
+      for (const materialClass of LAND_HEX_FLUID_MATERIAL_CLASSES) {
+        writeMotion(
+          fluidRefs.current[materialClass],
+          fluidDataByClass[materialClass],
+          fluidIndices[materialClass].indicesByUID,
+          uid,
+        )
+      }
+    }
+    previousMotionUIDs.current = new Set(transforms.keys())
+  })
 
   React.useEffect(() => {
     updateInstanceMesh(capRef.current, capGeometry, solidData)

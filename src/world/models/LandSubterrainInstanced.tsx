@@ -309,7 +309,10 @@ function SubterrainInstance({
   return (
     <Instance
       ref={ref}
-      userData={{ boxSelectionPieceUID: item.uid }}
+      userData={{
+        boxSelectionPieceUID: item.uid,
+        pieceMotionInstanceUID: item.uid,
+      }}
       color={baseColor}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerOut}

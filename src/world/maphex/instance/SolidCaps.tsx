@@ -165,7 +165,10 @@ function SolidCapInstance({
   return (
     <Instance
       ref={ref}
-      userData={{ boxSelectionPieceUID: boardHex.boardPieceUID }}
+      userData={{
+        pieceMotionInstanceUID: boardHex.boardPieceUID,
+        boxSelectionPieceUID: boardHex.boardPieceUID,
+      }}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerOut}
       onPointerUp={handlePointerUp}

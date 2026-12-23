@@ -1,6 +1,6 @@
+import { useFrame, useThree } from '@react-three/fiber'
 import { InspectionObjectiveMarker } from './models/ObjectiveMarkers3D'
 import { getSurfaceAltitudeByPieceUID } from '../utils/map-utils'
-import { useFrame } from '@react-three/fiber'
 import {
   Suspense,
   type MutableRefObject,
@@ -9,7 +9,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from 'react'
-import { Matrix4, type Group, type Mesh } from 'three'
+import { Matrix4, type Group, type Mesh, type Object3D } from 'three'
 import type { ThreeEvent } from '@react-three/fiber'
 import {
   type PieceMotion,
@@ -47,6 +47,7 @@ import {
   notifyShadowUpdateRequested,
   shouldRefreshShadowAfterMotion,
 } from './shadowInvalidation'
+import { publishPieceMotionTransforms } from './pieceMotionTransforms'
 
 import { useConflictInspection } from './conflictInspection'
 import {
@@ -69,6 +70,7 @@ type ActiveMotion = PieceMotion & {
   isShipDeckUnder: boolean
   fromAltitudeIncrement: number
   toAltitudeIncrement: number
+  useExistingVisuals?: boolean
 }
 
 const activeMotions = new Map<string, ActiveMotion>()
@@ -106,7 +108,15 @@ export function usePieceMotionUIDs() {
     getMotionSnapshot,
     getMotionSnapshot,
   )
-  return useMemo(() => new Set(motions.map(({ uid }) => uid)), [motions])
+  return useMemo(
+    () =>
+      new Set(
+        motions
+          .filter(({ useExistingVisuals }) => !useExistingVisuals)
+          .map(({ uid }) => uid),
+      ),
+    [motions],
+  )
 }
 
 const motionSurfaces = new WeakMap<BoardHexes, ReadonlyMap<string, number>>()
@@ -188,6 +198,18 @@ function getMotionMatrix(motion: ActiveMotion, time: number) {
     .multiply(new Matrix4().makeTranslation(-start.x, -start.y, -start.z))
 }
 
+function getMotionCorrectionMatrix(motion: ActiveMotion, time: number) {
+  const current = getMotionMatrix(motion, time)
+  const target = getMotionMatrix(motion, motion.startedAt + motion.duration)
+  return current.multiply(target.invert())
+}
+
+function hasSameTransform(first: Matrix4, second: Matrix4) {
+  return first.elements.every(
+    (value, index) => Math.abs(value - second.elements[index]) < 1e-4,
+  )
+}
+
 type PieceMotionLayerProps = {
   isBirdsEye: boolean
   isFlatBirdsEye: boolean
@@ -212,6 +234,8 @@ export function PieceMotionLayer(props: PieceMotionLayerProps) {
     getMotionSnapshot,
     getMotionSnapshot,
   )
+  const isFlatBirdsEyeRef = useRef(props.isFlatBirdsEye)
+  isFlatBirdsEyeRef.current = props.isFlatBirdsEye
 
   useEffect(() => {
     if (
@@ -243,6 +267,11 @@ export function PieceMotionLayer(props: PieceMotionLayerProps) {
           state.boardPieces,
           now,
         )
+        const selectedUIDs = new Set(state.selectedPieceIDs)
+        const useExistingVisuals =
+          nextMotions.length > 64 &&
+          !isFlatBirdsEyeRef.current &&
+          nextMotions.every(({ uid }) => selectedUIDs.has(uid))
         const nextPiecesByUID = new Map(
           state.boardPieces.map((piece) => [piece.uid, piece]),
         )
@@ -310,6 +339,7 @@ export function PieceMotionLayer(props: PieceMotionLayerProps) {
             ...support,
             fromAltitudeIncrement,
             toAltitudeIncrement,
+            useExistingVisuals,
           })
           changed = true
         }
@@ -374,12 +404,106 @@ function PieceMotionFrame({
   refs: MutableRefObject<Map<string, Group>>
   props: PieceMotionLayerProps
 }) {
+  const scene = useThree((state) => state.scene)
+  const existingNodes = useRef(new Map<string, Object3D[]>())
+  const existingBaseMatrices = useRef(
+    new Map<Object3D, { matrix: Matrix4; matrixAutoUpdate: boolean }>(),
+  )
+  const existingSignature = useRef('')
+  const existingUsesSharedTransform = useRef(false)
+  const motionTransforms = useRef(new Map<string, Matrix4>())
+
+  const restoreExistingNodes = () => {
+    for (const nodes of existingNodes.current.values()) {
+      for (const node of nodes) {
+        const base = existingBaseMatrices.current.get(node)
+        if (base) {
+          node.matrix.copy(base.matrix)
+          node.matrixAutoUpdate = base.matrixAutoUpdate
+          if (base.matrixAutoUpdate) {
+            base.matrix.decompose(node.position, node.quaternion, node.scale)
+          }
+          node.matrixWorldNeedsUpdate = true
+        }
+        delete node.userData.pieceMotionUID
+      }
+    }
+    existingNodes.current.clear()
+    existingBaseMatrices.current.clear()
+    motionTransforms.current.clear()
+    existingUsesSharedTransform.current = false
+    publishPieceMotionTransforms(motionTransforms.current)
+  }
+
   useFrame(({ invalidate }) => {
     if (!motionSnapshot.length) return
     notifyShadowUpdateRequested('motion')
     const now = performance.now()
     let completed = false
+    const existingMotions = motionSnapshot.filter(
+      ({ useExistingVisuals }) => useExistingVisuals,
+    )
+    const signature = existingMotions
+      .map(({ uid, startedAt }) => `${uid}:${startedAt}`)
+      .join('|')
+    if (signature !== existingSignature.current) {
+      restoreExistingNodes()
+      const byUID = new Set(existingMotions.map(({ uid }) => uid))
+      for (const uid of byUID) existingNodes.current.set(uid, [])
+      scene.traverse((node) => {
+        const uid =
+          node.userData.pieceMotionInstanceUID ?? node.userData.boardPieceUID
+        if (typeof uid !== 'string' || !byUID.has(uid)) return
+        const nodes = existingNodes.current.get(uid)
+        if (!nodes) return
+        node.updateMatrix()
+        nodes.push(node)
+        existingBaseMatrices.current.set(node, {
+          matrix: node.matrix.clone(),
+          matrixAutoUpdate: node.matrixAutoUpdate,
+        })
+        node.userData.pieceMotionUID = uid
+      })
+      for (const motion of existingMotions) motion.startedAt = now
+      existingSignature.current = existingMotions
+        .map(({ uid, startedAt }) => `${uid}:${startedAt}`)
+        .join('|')
+      const first = existingMotions[0]
+      if (first) {
+        const firstStart = getMotionCorrectionMatrix(first, first.startedAt)
+        const halfTime = first.startedAt + first.duration / 2
+        const firstHalf = getMotionCorrectionMatrix(first, halfTime)
+        existingUsesSharedTransform.current = existingMotions.every(
+          (motion) =>
+            hasSameTransform(
+              firstStart,
+              getMotionCorrectionMatrix(motion, motion.startedAt),
+            ) &&
+            hasSameTransform(
+              firstHalf,
+              getMotionCorrectionMatrix(motion, halfTime),
+            ),
+        )
+      }
+    }
+
+    const transforms = new Map<string, Matrix4>()
+    const firstExistingMotion = existingMotions[0]
+    if (existingUsesSharedTransform.current && firstExistingMotion) {
+      const transform = getMotionCorrectionMatrix(firstExistingMotion, now)
+      for (const motion of existingMotions) {
+        transforms.set(motion.uid, transform)
+      }
+    } else {
+      for (const motion of existingMotions) {
+        transforms.set(motion.uid, getMotionCorrectionMatrix(motion, now))
+      }
+    }
+    motionTransforms.current = transforms
+    publishPieceMotionTransforms(transforms)
+
     for (const motion of motionSnapshot) {
+      if (motion.useExistingVisuals) continue
       const group = refs.current.get(motion.uid)
       if (group) {
         group.matrix.copy(getMotionMatrix(motion, now))
@@ -391,13 +515,47 @@ function PieceMotionFrame({
         completed = true
       }
     }
+    for (const motion of existingMotions) {
+      const progress = getPieceMotionProgress(motion, now)
+      const transform = transforms.get(motion.uid)
+      for (const node of existingNodes.current.get(motion.uid) ?? []) {
+        const base = existingBaseMatrices.current.get(node)
+        if (!base || !transform) continue
+        node.matrix.multiplyMatrices(transform, base.matrix)
+        if (node.userData.pieceMotionInstanceUID === motion.uid) {
+          node.matrix.decompose(node.position, node.quaternion, node.scale)
+          node.matrixAutoUpdate = true
+        } else {
+          node.matrixAutoUpdate = false
+        }
+        node.matrixWorldNeedsUpdate = true
+      }
+      if (progress >= 1) {
+        activeMotions.delete(motion.uid)
+        completed = true
+      }
+    }
+    if (
+      existingMotions.length &&
+      existingMotions.every(
+        (motion) => getPieceMotionProgress(motion, now) >= 1,
+      )
+    ) {
+      restoreExistingNodes()
+      existingSignature.current = ''
+    }
     if (completed) publishMotions()
     if (motionSnapshot.length) invalidate()
   })
 
+  useEffect(() => () => restoreExistingNodes(), [])
+
+  const cloneMotions = motions.filter(
+    ({ useExistingVisuals }) => !useExistingVisuals,
+  )
   return (
     <>
-      {motions.map((motion) => (
+      {cloneMotions.map((motion) => (
         <group
           key={motion.uid}
           ref={(group) => {

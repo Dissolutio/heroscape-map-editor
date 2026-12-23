@@ -213,6 +213,8 @@ export type E2ETestBridge = {
   /** Whether the requested tier's texture load and renderer switch are done. */
   isGraphicsTierReady: (tier: 'low' | 'medium' | 'high') => boolean
   listPieces: () => E2EPieceSummary[]
+  setSelectedPieceIDs: (ids: string[]) => void
+  rotateSelectedPieces: (direction: 1 | -1) => boolean
   listMountedPieceGhosts: () => Array<{
     inventoryID: string
     kind: 'drag' | 'operation' | 'pen'
@@ -226,6 +228,7 @@ export type E2ETestBridge = {
     matrix: number[]
     rotationOffset?: number
   }>
+  pieceOutlineSample: (uid: string) => number[] | null
   /** Show every catalogue piece as a drag ghost and an operation preview. */
   showPieceGhostCatalog: () => string[]
   dragPreviewMemberUIDs: () => string[]

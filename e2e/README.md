@@ -99,7 +99,9 @@ pinch-scale tracking in Bird's-eye and Free), selected-piece drag cancellation,
 long-press actions, and viewed-level-only touch in both Bird's-eye looks.
 `piece-wheel-rotation.spec.ts` covers placement/selection wheel rotation,
 zoom modifiers, grouped undo, the persistent first-use hint, immediate
-canonical rotation with a transient scene tween, and pen-preview rotation.
+canonical rotation with a transient scene tween, pen-preview rotation, and
+Low-tier animation frames for three-piece selections in Free and both Bird's
+eye looks plus an 80-piece selection.
 `birds-eye-editing.spec.ts` covers viewed-level-only mouse interaction and
 placement in both looks, empty-hex selection clearing, view-only level
 navigation with a selection, selected-piece elevation, fixed-level drag with
@@ -453,7 +455,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Per-hex land pixels, diffuse textures, tier changes, and lights toggles                                                                                                                                                              | `e2e/per-hex-land.spec.ts`                                                          |
 | Multi-hex fluid cap join vertices and dark-pixel checks at Medium/High                                                                                                                                                               | `e2e/fluid-cap-vertices.spec.ts`                                                    |
 | Hive, jungle palm, evergreen, Snow Evergreen, and Marvel Ruin, Stone Wall, Ruins 2/3 texture maps and selection across Low/Medium/High, transparent placement previews, lazy tier loading, and picture-only High setting restoration | `e2e/graphics-tier.spec.ts`                                                         |
-| Opt-in performance overlay, repeatable 5,000-piece compact-map software-WebGL grid measurement, per-phase p50/p95/worst frame times, draw calls/resources, and paint latency                                                         | `e2e/performance.spec.ts`                                                           |
+| Opt-in performance overlay, 5,000-piece software-WebGL grid and 500-piece selection-motion measurements, per-phase p50/p95/worst frame times, draw calls/resources, and paint latency                                                | `e2e/performance.spec.ts`                                                           |
 
 The map-settle tracker also feeds the app's startup UI in normal runs. The
 window bridge, hidden status element, deterministic rotation, and other
