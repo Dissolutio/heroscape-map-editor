@@ -58,7 +58,8 @@ unsupported-file warnings, and verifies that the feedback dialog handles its
 own drops.
 `snackbars.spec.ts` checks persistent load summaries, replacement on repeated
 loads, and separation from mobile build controls in portrait and landscape.
-`build-dock.spec.ts` checks piece selection and placement from all eight families
+`build-dock.spec.ts` checks piece selection and placement from all eight families,
+including attaching Fortress Banner to an existing battlement,
 on desktop and a 360 × 640 touch viewport, repeated compact rotation taps on a
 phone, camera-aligned rotation, level entry, remembered size selection while
 Select is active, and the first-visit Grass pen after the default map loads.

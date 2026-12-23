@@ -11,6 +11,7 @@ import { hexUtilsHexToPixel } from '../utils/map-utils'
 import { OPACITY_STACKED_OVERLAY, OPACITY_SUBLEVEL } from '../utils/constants'
 import {
   PdfBattlement,
+  PdfFortressBanner,
   PdfBoardPieceLaurWallLong,
   PdfBoardPieceLaurWallLongArch,
   PdfBoardPieceLaurWallRuin,
@@ -136,6 +137,15 @@ export const PdfMapBoardPiece = ({
         transform={`translate(${pixel.x}, ${pixel.y})rotate(${pieceRotation})`}
       >
         <PdfBattlement piece={piece} isSubLevel={isSubLevel} />
+      </G>
+    )
+  }
+  if (inventoryID === Pieces.fortressBanner) {
+    return (
+      <G
+        transform={`translate(${pixel.x}, ${pixel.y})rotate(${pieceRotation})`}
+      >
+        <PdfFortressBanner piece={piece} isSubLevel={isSubLevel} />
       </G>
     )
   }

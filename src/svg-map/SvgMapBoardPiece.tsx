@@ -10,6 +10,7 @@ import { hexUtilsHexToPixel } from '../utils/map-utils'
 import { OPACITY_STACKED_OVERLAY, OPACITY_SUBLEVEL } from '../utils/constants'
 import {
   SvgBattlement,
+  SvgFortressBanner,
   SvgBoardPieceLaurWallLong,
   SvgBoardPieceLaurWallLongArch,
   SvgBoardPieceLaurWallRuin,
@@ -127,6 +128,15 @@ export const SvgMapBoardPiece = ({
         transform={`translate(${pixel.x}, ${pixel.y})rotate(${pieceRotation})`}
       >
         <SvgBattlement piece={piece} isSubLevel={isSubLevel} />
+      </g>
+    )
+  }
+  if (inventoryID === Pieces.fortressBanner) {
+    return (
+      <g
+        transform={`translate(${pixel.x}, ${pixel.y})rotate(${pieceRotation})`}
+      >
+        <SvgFortressBanner piece={piece} isSubLevel={isSubLevel} />
       </g>
     )
   }

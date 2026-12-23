@@ -1,5 +1,10 @@
 import { Pieces } from '../src/types'
-import { buildDock, openBuildPicker, pickPieceByName } from './build-tools'
+import {
+  buildDock,
+  closeBuildPicker,
+  openBuildPicker,
+  pickPieceByName,
+} from './build-tools'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 import {
   clickHex,
@@ -148,6 +153,42 @@ for (const phone of [false, true]) {
     }
   })
 }
+
+test('places a Fortress Banner on an existing battlement', async ({ page }) => {
+  await page.goto(supportedMap)
+  await waitForAppReady(page)
+
+  await pickPieceByName(page, 'Battlement')
+  await closeBuildPicker(page)
+  const supportHex = { q: 1, r: 2, altitude: 1 }
+  await clickHex(page, supportHex)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (pieceID) =>
+          window.__TEST__
+            ?.listPieces()
+            .filter((piece) => piece.inventoryID === pieceID).length,
+        Pieces.battlement,
+      ),
+    )
+    .toBe(1)
+
+  await pickPieceByName(page, 'Fortress Banner')
+  await closeBuildPicker(page)
+  await clickHex(page, supportHex)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (pieceID) =>
+          window.__TEST__
+            ?.listPieces()
+            .filter((piece) => piece.inventoryID === pieceID).length,
+        Pieces.fortressBanner,
+      ),
+    )
+    .toBe(1)
+})
 
 test.describe('phone compact rotation', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })

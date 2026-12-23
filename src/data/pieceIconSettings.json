@@ -305,6 +305,13 @@
         "fill": 1.35
       }
     },
+    "fb": {
+      "camera": {
+        "turn": -65,
+        "tilt": 14,
+        "zoom": 1.1
+      }
+    },
     "ld": {
       "camera": {
         "turn": -30,

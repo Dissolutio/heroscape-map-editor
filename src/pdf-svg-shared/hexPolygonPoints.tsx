@@ -335,6 +335,26 @@ export function getBattlementSvgPolygonPoints(
   const points = corners.map((point) => `${point.x},${point.y}`).join(' ')
   return { points, corners }
 }
+
+/**
+ * Three white stripes across the battlement's length. The gaps between them
+ * keep the battlement's own color, so the banner reads as striped.
+ */
+export function getFortressBannerStripePolygons(radius: number) {
+  const { corners } = getBattlementSvgPolygonPoints(radius, 0)
+  const [topRight, topLeft, bottomLeft, bottomRight] = corners
+  const bands = 7
+  const at = (from: Point, to: Point, t: number): Point => ({
+    x: from.x + (to.x - from.x) * t,
+    y: from.y + (to.y - from.y) * t,
+  })
+  return [1, 3, 5].map((band) => [
+    at(topLeft, bottomLeft, band / bands),
+    at(topRight, bottomRight, band / bands),
+    at(topRight, bottomRight, (band + 1) / bands),
+    at(topLeft, bottomLeft, (band + 1) / bands),
+  ])
+}
 // Identical in both the SVG (2D) and PDF render branches.
 export function getLadderSvgPolygonPoints(
   radius: number,

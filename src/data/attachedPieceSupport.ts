@@ -13,6 +13,7 @@ import {
   hexUtilsRotateAroundOrigin_000,
 } from '../utils/hex-utils'
 import { genBoardHexID } from '../utils/map-utils'
+import { getFortressBannerBattlement } from './fortressBanner'
 import { isPieceSeatedOnFluid } from './hexGrid/pieceCells'
 import { getPieceEdgeAnchor } from './hexGrid/pieceFeatures'
 import {
@@ -63,6 +64,7 @@ const ATTACHED_PIECE_IDS: ReadonlySet<string> = new Set([
   Pieces.ladder,
   Pieces.ropeLadder,
   Pieces.battlement,
+  Pieces.fortressBanner,
   Pieces.roadWall,
 ])
 
@@ -207,6 +209,16 @@ export function getAttachedPieceSupport(
     return hexes.length === 0
       ? { supported: true }
       : unsupported({ code: 'missingRoadWallInterlocks', inventoryID, hexes })
+  }
+
+  if (inventoryID === Pieces.fortressBanner) {
+    return getFortressBannerBattlement(candidate, board.boardPieces)
+      ? { supported: true }
+      : unsupported({
+          code: 'missingFortressBannerBattlement',
+          inventoryID,
+          hexes: [],
+        })
   }
 
   // Battlement: the hex its edge belongs to. Rope ladder: its own hex.

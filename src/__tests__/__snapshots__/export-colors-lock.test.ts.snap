@@ -177,6 +177,7 @@ exports[`SVG/PDF export color lock > keeps publication colors and registered pie
   "piece.d2={"fill":{"top":"#73988D","subLevel":"#C9D9D4"},"borders":{"top":{"terrain":"#E67421","default":"#000000"},"subLevel":{"terrain":"#F3DCCB","default":"#808080"}}}",
   "piece.d3={"fill":{"top":"#73988D","subLevel":"#C9D9D4"},"borders":{"top":{"terrain":"#020202","default":"#000000"},"subLevel":{"terrain":"#DAD0D0","default":"#808080"}}}",
   "piece.d7={"fill":{"top":"#73988D","subLevel":"#C9D9D4"},"borders":{"top":{"terrain":"#B02E94","default":"#000000"},"subLevel":{"terrain":"#F0C7E7","default":"#808080"}}}",
+  "piece.fb={"fill":{"top":"rgb(80, 79, 84)","subLevel":"#A8A7AA"},"borders":{"top":{"terrain":"black","default":"#000000"},"subLevel":{"terrain":"black","default":"#808080"}}}",
   "piece.fw={"fill":{"top":"#FF06C8","subLevel":"#FFC8E9"},"borders":{"top":{"terrain":"black","default":"#000000"},"subLevel":{"terrain":"black","default":"#808080"}}}",
   "piece.g1={"fill":{"top":"#269C48","subLevel":"#C3E9CD"},"borders":{"top":{"terrain":"#E50101","default":"#000000"},"subLevel":{"terrain":"#F4C5C5","default":"#808080"}}}",
   "piece.g24={"fill":{"top":"#269C48","subLevel":"#C3E9CD"},"borders":{"top":{"terrain":"#BDBDBD","default":"#000000"},"subLevel":{"terrain":"#DEDEDE","default":"#808080"}}}",
