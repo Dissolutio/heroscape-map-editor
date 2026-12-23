@@ -19,6 +19,7 @@ import {
   type Scene,
   type WebGLRenderer,
 } from 'three'
+import { getDreiInstanceUIDs } from './maphex/instance-hex'
 import type {
   ScreenPoint,
   ScreenRectangle,
@@ -38,6 +39,10 @@ function getOwnerUID(object: Object3D): string | undefined {
 }
 
 function getInstanceUIDs(mesh: InstancedMesh): UIDList | undefined {
+  // Drei keeps its instances in mount order and replaces the mesh's userData
+  // whenever that list changes, so the ids are read from the live instances.
+  const liveUIDs = getDreiInstanceUIDs(mesh, mesh.count)
+  if (liveUIDs.some((uid) => uid !== undefined)) return liveUIDs
   const uids = mesh.userData.boxSelectionInstanceUIDs
   if (!Array.isArray(uids)) return undefined
   return uids as UIDList
@@ -72,6 +77,21 @@ function isObjectVisible(object: Object3D) {
 
 function getMaterials(mesh: Mesh) {
   return Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+}
+
+function isTriangleMaterialVisible(mesh: Mesh, offset: number) {
+  const isSelectableMaterial = (material: Material | undefined) =>
+    material?.visible === true && material.colorWrite && material.opacity > 0
+  if (!Array.isArray(mesh.material)) {
+    return isSelectableMaterial(mesh.material)
+  }
+  const group = mesh.geometry.groups.find(
+    ({ start, count }) => offset >= start && offset + 2 < start + count,
+  )
+  const materialIndex = group?.materialIndex
+  return typeof materialIndex === 'number'
+    ? isSelectableMaterial(mesh.material[materialIndex])
+    : false
 }
 
 function getProjectedBounds(
@@ -193,6 +213,7 @@ export function getProjectedPieceTriangles(
   const objectMatrix = new Matrix4()
   const instanceMatrix = new Matrix4()
   const combinedMatrix = new Matrix4()
+  camera.updateMatrixWorld()
   scene.updateMatrixWorld(true)
 
   scene.traverse((object) => {
@@ -241,6 +262,7 @@ export function getProjectedPieceTriangles(
       if (!projectedBounds || !boundsTouch(rectangle, projectedBounds)) continue
 
       for (let offset = first; offset + 2 < last; offset += 3) {
+        if (!isTriangleMaterialVisible(object, offset)) continue
         const vertexIndices = [
           index ? index.getX(offset) : offset,
           index ? index.getX(offset + 1) : offset + 1,
@@ -409,6 +431,9 @@ export function renderVisiblePieceUIDsInRectangle(
     Mesh['geometry'],
     ReturnType<Mesh['geometry']['getAttribute']> | undefined
   >()
+  const materialsByUID = new Map<string, MeshBasicMaterial>()
+  const hiddenMaterial = material.clone()
+  hiddenMaterial.visible = false
 
   const ensureColorAttribute = (mesh: Mesh) => {
     const geometry = mesh.geometry
@@ -499,33 +524,54 @@ export function renderVisiblePieceUIDsInRectangle(
     }
 
     ensureColorAttribute(object)
-    object.material = material
+    const vertexUIDs = getTriangleUIDs(
+      object,
+      object.geometry.getAttribute('position')?.count ?? 0,
+    )
+    const ownerUID = getOwnerUID(object)
+    let objectMaterial = material
+    if (!(object instanceof InstancedMesh) && !vertexUIDs && ownerUID) {
+      objectMaterial = materialsByUID.get(ownerUID) ?? material.clone()
+      if (!materialsByUID.has(ownerUID)) {
+        setEncodedColor(objectMaterial.color, idByUID.get(ownerUID) ?? 0)
+        materialsByUID.set(ownerUID, objectMaterial)
+      }
+    }
+    object.material = Array.isArray(originalMaterials.get(object))
+      ? sourceMaterials.map((sourceMaterial) =>
+          sourceMaterial.visible ? objectMaterial : hiddenMaterial,
+        )
+      : objectMaterial
     originalObjectCallbacks.set(object, object.onBeforeRender)
-    object.onBeforeRender = (_gl, _scene, _camera, _geometry, _mat, group) => {
+    object.onBeforeRender = (
+      _gl,
+      _scene,
+      _camera,
+      _geometry,
+      renderMaterial,
+      group,
+    ) => {
+      const currentMaterial = renderMaterial as MeshBasicMaterial
       const sourceMaterial = Array.isArray(originalMaterials.get(object))
         ? (originalMaterials.get(object) as Material[])[
             (group as unknown as { materialIndex?: number } | null | undefined)
               ?.materialIndex ?? 0
           ]
         : (originalMaterials.get(object) as Material)
-      material.depthTest = sourceMaterial?.depthTest ?? true
-      material.depthWrite = sourceMaterial?.depthWrite ?? true
-      material.side = sourceMaterial?.side ?? material.side
-      material.blending = NoBlending
+      currentMaterial.depthTest = sourceMaterial?.depthTest ?? true
+      currentMaterial.depthWrite = sourceMaterial?.depthWrite ?? true
+      currentMaterial.colorWrite = sourceMaterial?.colorWrite ?? true
+      currentMaterial.side = sourceMaterial?.side ?? currentMaterial.side
+      currentMaterial.blending = NoBlending
       if (object instanceof InstancedMesh) {
-        material.color.setRGB(1, 1, 1)
+        currentMaterial.color.setRGB(1, 1, 1)
       } else if (
         getTriangleUIDs(
           object,
           object.geometry.getAttribute('position')?.count ?? 0,
         )
       ) {
-        material.color.setRGB(1, 1, 1)
-      } else {
-        setEncodedColor(
-          material.color,
-          idByUID.get(getOwnerUID(object) ?? '') ?? 0,
-        )
+        currentMaterial.color.setRGB(1, 1, 1)
       }
     }
 
@@ -598,6 +644,10 @@ export function renderVisiblePieceUIDsInRectangle(
     for (const [object, sourceMaterial] of originalMaterials) {
       object.material = sourceMaterial
     }
+    for (const selectionMaterial of materialsByUID.values()) {
+      selectionMaterial.dispose()
+    }
+    hiddenMaterial.dispose()
     for (const [object, visible] of originalVisibility) {
       object.visible = visible
     }

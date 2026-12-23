@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { openSettingsTab } from './settings'
 import { Pieces } from '../src/types'
 import { PNG } from 'pngjs'
@@ -9,6 +10,7 @@ import {
   setPen,
   test,
   waitForAppReady,
+  waitForStillMap,
 } from './fixtures'
 import type { Page } from '@playwright/test'
 
@@ -54,6 +56,14 @@ async function setCameraMode(page: Page, mode: "Bird's eye" | 'Free camera') {
   await waitForAppReady(page)
 }
 
+async function setBirdsEyeLook(page: Page, look: 'Models' | 'Flat tiles') {
+  const settings = await openSettingsTab(page, '3D View')
+  await settings.getByRole('combobox', { name: "Bird's eye look" }).click()
+  await page.getByRole('option', { name: look }).click()
+  await settings.getByRole('button', { name: 'Close settings' }).click()
+  await waitForAppReady(page)
+}
+
 async function screenPoint(page: Page, uid: string) {
   return page.evaluate(
     (pieceUID) => window.__TEST__?.screenPosOfPiece(pieceUID) ?? null,
@@ -65,7 +75,8 @@ async function previewUIDs(preview: ReturnType<Page['locator']>) {
   return preview.evaluateAll((elements) =>
     elements
       .map((element) => element.getAttribute('data-preview-piece-uid'))
-      .filter((uid): uid is string => uid !== null),
+      .filter((uid): uid is string => uid !== null)
+      .sort(),
   )
 }
 
@@ -202,6 +213,330 @@ async function finishModifierBox(
     await page.keyboard.up(modifier)
   }
 }
+
+async function rayOracle(
+  page: Page,
+  rectangle: { left: number; top: number; right: number; bottom: number },
+  includeOccluded: boolean,
+  eligibleUIDs: readonly string[],
+) {
+  return page.evaluate(
+    ({ rectangle, includeOccluded, eligibleUIDs }) => {
+      const eligible = new Set(eligibleUIDs)
+      const hits = new Set<string>()
+      const columns = Math.ceil(
+        (rectangle.right - rectangle.left) * window.devicePixelRatio,
+      )
+      const rows = Math.ceil(
+        (rectangle.bottom - rectangle.top) * window.devicePixelRatio,
+      )
+      for (let y = 0; y < rows; y += 1) {
+        for (let x = 0; x < columns; x += 1) {
+          const point = {
+            x:
+              rectangle.left +
+              ((x + 0.5) * (rectangle.right - rectangle.left)) / columns,
+            y:
+              rectangle.top +
+              ((y + 0.5) * (rectangle.bottom - rectangle.top)) / rows,
+          }
+          for (const uid of window.__TEST__?.raycastPieceUIDsAt(
+            point,
+            includeOccluded,
+          ) ?? []) {
+            if (eligible.has(uid)) hits.add(uid)
+          }
+        }
+      }
+      return [...hits].sort()
+    },
+    { rectangle, includeOccluded, eligibleUIDs },
+  )
+}
+
+async function rayHitPoint(page: Page, uid: string) {
+  return page.evaluate((pieceUID) => {
+    const center = window.__TEST__?.screenPosOfPiece(pieceUID)
+    if (!center) return null
+    for (let radius = 0; radius <= 12; radius += 2) {
+      for (let y = -radius; y <= radius; y += 2) {
+        for (let x = -radius; x <= radius; x += 2) {
+          const point = { x: center.x + x, y: center.y + y }
+          if (
+            window.__TEST__?.raycastPieceUIDsAt(point, false).includes(pieceUID)
+          ) {
+            return point
+          }
+        }
+      }
+    }
+    return null
+  }, uid)
+}
+
+// Flat tiles is missing here: the ray oracle finds no flat pieces yet.
+const REAL_MAP_CASES = [
+  {
+    name: 'Shattered Table, Low, Free camera, DPR 1',
+    mapFile: undefined,
+    inventoryIDs: ['lwp'],
+    tier: 'low' as const,
+    cameraMode: 'Free camera' as const,
+    birdsEyeLook: undefined,
+    deviceScaleFactor: 1,
+  },
+  {
+    name: 'Shattered Table, High, Free camera, DPR 1',
+    mapFile: undefined,
+    inventoryIDs: ['lwp'],
+    tier: 'high' as const,
+    cameraMode: 'Free camera' as const,
+    birdsEyeLook: undefined,
+    deviceScaleFactor: 1,
+  },
+  {
+    name: 'Uncharted Isle, Low, Bird’s eye, DPR 2',
+    mapFile: 'Web_2_Uncharted_Isle.json',
+    inventoryIDs: ['tp15'],
+    tier: 'low' as const,
+    cameraMode: "Bird's eye" as const,
+    birdsEyeLook: 'Models' as const,
+    deviceScaleFactor: 2,
+  },
+  {
+    name: 'Uncharted Isle, Medium, Free camera, DPR 1',
+    mapFile: 'Web_2_Uncharted_Isle.json',
+    inventoryIDs: ['tp15'],
+    tier: 'medium' as const,
+    cameraMode: 'Free camera' as const,
+    birdsEyeLook: undefined,
+    deviceScaleFactor: 1,
+  },
+] as const
+
+for (const testCase of REAL_MAP_CASES) {
+  test.describe(testCase.name, () => {
+    test.use({ deviceScaleFactor: testCase.deviceScaleFactor })
+
+    test('box selection matches a fine independent ray-pick grid', async ({
+      page,
+    }) => {
+      // Thousands of rays on a real map, with software rendering.
+      test.setTimeout(240_000)
+      const tierParams =
+        testCase.tier === 'low'
+          ? ''
+          : `&perHexLand=1&graphicsTier=${testCase.tier}`
+      await page.goto(`/hs?e2e=1${tierParams}`)
+      await waitForAppReady(page)
+      if (testCase.mapFile) {
+        await page
+          .locator('#jsonupload')
+          .setInputFiles(resolve('public/json-maps', testCase.mapFile))
+        await waitForAppReady(page)
+      }
+      await page.waitForFunction(
+        (tier) => window.__TEST__?.isGraphicsTierReady(tier) === true,
+        testCase.tier,
+      )
+      await setCameraMode(page, testCase.cameraMode)
+      if (testCase.birdsEyeLook) {
+        await setBirdsEyeLook(page, testCase.birdsEyeLook)
+      }
+      await setPen(page, 'select', 1)
+
+      const pose = await page.evaluate(() => window.__TEST__?.cameraPose())
+      if (!pose) throw new Error('No camera pose')
+      const [x, y, z] = pose.position
+      const [targetX, targetY, targetZ] = pose.target
+      await page.evaluate(
+        ({ position, target }) => window.__TEST__?.setCamera(position, target),
+        {
+          position: [
+            targetX + (x - targetX) * 0.8 + 0.4,
+            targetY + (y - targetY) * 0.8 + 0.3,
+            targetZ + (z - targetZ) * 0.8,
+          ] as [number, number, number],
+          target: [targetX + 0.3, targetY, targetZ] as [number, number, number],
+        },
+      )
+      await waitForAppReady(page)
+
+      const canvas = await page.locator('canvas').first().boundingBox()
+      if (!canvas) throw new Error('The 3D canvas is not visible')
+      const targetInventoryIDs: readonly string[] = [...testCase.inventoryIDs]
+      // In Bird's eye only the viewed level can be selected, so fall back to
+      // pieces there when none of the named ones are on it.
+      const targetUIDs = await page.evaluate((inventoryIDs) => {
+        const eligible = new Set(window.__TEST__?.selectionEligibleUIDs())
+        const pieces = (window.__TEST__?.listPieces() ?? []).filter((piece) =>
+          eligible.has(piece.uid),
+        )
+        const named = pieces.filter((piece) =>
+          inventoryIDs.includes(piece.inventoryID),
+        )
+        return (named.length ? named : pieces)
+          .slice(0, 12)
+          .map((piece) => piece.uid)
+      }, targetInventoryIDs)
+      const points = (
+        await Promise.all(targetUIDs.map((uid) => rayHitPoint(page, uid)))
+      ).filter((point): point is { x: number; y: number } => point !== null)
+      expect(points.length).toBeGreaterThan(0)
+
+      const expectedSelection = new Set<string>()
+      const eligibleUIDs = await page.evaluate(
+        () => window.__TEST__?.selectionEligibleUIDs() ?? [],
+      )
+      const overlay = page.getByTestId('box-selection-overlay')
+      const preview = overlay.locator('[data-preview-piece-uid]')
+      for (const [index, point] of points.slice(0, 3).entries()) {
+        const rectangle = {
+          left: Math.max(0, point.x - 4),
+          top: Math.max(0, point.y - 4),
+          right: Math.min(canvas.width, point.x + 4),
+          bottom: Math.min(canvas.height, point.y + 4),
+        }
+        const includeOccluded = index % 2 === 1
+        const modifier = includeOccluded ? 'Control' : 'Shift'
+        const expected = await rayOracle(
+          page,
+          rectangle,
+          includeOccluded,
+          eligibleUIDs,
+        )
+        for (const uid of expected) expectedSelection.add(uid)
+
+        await page.keyboard.down(modifier)
+        await page.mouse.move(
+          canvas.x + rectangle.left,
+          canvas.y + rectangle.top,
+        )
+        await page.mouse.down()
+        await page.mouse.move(
+          canvas.x + rectangle.right,
+          canvas.y + rectangle.bottom,
+          { steps: 6 },
+        )
+        await expect
+          .poll(() => previewUIDs(preview))
+          .toEqual([...expected].sort())
+        await finishModifierBox(page, [modifier])
+        await expect
+          .poll(async () =>
+            page.evaluate(() =>
+              window.__TEST__?.snapshot().selectedPieceIDs.slice().sort(),
+            ),
+          )
+          .toEqual([...expectedSelection].sort())
+      }
+
+      const clickPoint = points[0]
+      if (!clickPoint) throw new Error('No ray-pick click target')
+      const nudge = { x: clickPoint.x + 2, y: clickPoint.y + 2 }
+      const clickUID = await page.evaluate(
+        (point) => window.__TEST__?.raycastPieceUIDsAt(point, false)[0] ?? null,
+        nudge,
+      )
+      if (!clickUID) throw new Error('No ray-pick result for modifier click')
+      await page.keyboard.down('Shift')
+      await page.mouse.move(canvas.x + clickPoint.x, canvas.y + clickPoint.y)
+      await page.mouse.down()
+      await page.mouse.move(canvas.x + nudge.x, canvas.y + nudge.y)
+      await page.mouse.up()
+      await page.keyboard.up('Shift')
+      expectedSelection.delete(clickUID)
+      await expect
+        .poll(async () =>
+          page.evaluate(() =>
+            window.__TEST__?.snapshot().selectedPieceIDs.slice().sort(),
+          ),
+        )
+        .toEqual([...expectedSelection].sort())
+    })
+  })
+}
+
+// Drawn instances are kept in mount order, so an edit used to mix up which
+// piece each one belonged to.
+test('box selection still matches the drawn pieces after an edit', async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  await page.goto('/hs?e2e=1')
+  await waitForAppReady(page)
+  await setCameraMode(page, 'Free camera')
+  await setPen(page, 'select', 1)
+  await waitForStillMap(page)
+  const target = await page.evaluate(() => {
+    const test = window.__TEST__
+    for (const uid of test?.selectionEligibleUIDs() ?? []) {
+      const point = test?.screenPosOfPiece(uid)
+      if (!point || point.x < 300 || point.x > 900) continue
+      if (test?.raycastPieceUIDsAt(point, false)[0] === uid) {
+        return { uid, point }
+      }
+    }
+    return null
+  })
+  if (!target) throw new Error('No visible piece to delete')
+  const canvas = await page.locator('canvas').first().boundingBox()
+  if (!canvas) throw new Error('The 3D canvas is not visible')
+  await page.mouse.click(canvas.x + target.point.x, canvas.y + target.point.y)
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
+    )
+    .toContain(target.uid)
+  const countBefore = await page.evaluate(
+    () => window.__TEST__?.snapshot().pieceCount ?? 0,
+  )
+  await page.keyboard.press('Delete')
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().pieceCount))
+    .toBeLessThan(countBefore)
+  await page.keyboard.press('Control+z')
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().pieceCount))
+    .toBe(countBefore)
+  await waitForStillMap(page)
+  const eligibleUIDs = await page.evaluate(
+    () => window.__TEST__?.selectionEligibleUIDs() ?? [],
+  )
+  const preview = page
+    .getByTestId('box-selection-overlay')
+    .locator('[data-preview-piece-uid]')
+  const rectangle = {
+    left: Math.round(target.point.x) - 45,
+    top: Math.round(target.point.y) - 30,
+    right: Math.round(target.point.x) + 45,
+    bottom: Math.round(target.point.y) + 30,
+  }
+  for (const [modifier, includeOccluded] of [
+    ['Shift', false],
+    ['Control', true],
+  ] as const) {
+    const expected = await rayOracle(
+      page,
+      rectangle,
+      includeOccluded,
+      eligibleUIDs,
+    )
+    expect(expected.length).toBeGreaterThan(1)
+    await page.keyboard.down(modifier)
+    await page.mouse.move(canvas.x + rectangle.left, canvas.y + rectangle.top)
+    await page.mouse.down()
+    await page.mouse.move(
+      canvas.x + rectangle.right,
+      canvas.y + rectangle.bottom,
+      { steps: 6 },
+    )
+    await expect.poll(() => previewUIDs(preview)).toEqual(expected)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await page.keyboard.up(modifier)
+  }
+})
 
 for (const mode of ["Bird's eye", 'Free camera'] as const) {
   test(`Shift-drag box selection works in ${mode}`, async ({ page }) => {
@@ -392,7 +727,7 @@ for (const mode of ["Bird's eye", 'Free camera'] as const) {
     await page.keyboard.press('Shift+s')
     await expect
       .poll(async () =>
-        page.evaluate(() => window.__TEST__?.snapshot().penMode),
+        page.evaluate(() => window.__TEST__?.snapshot().activeMode),
       )
       .toBe('sl')
   })

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   PIECE_MOTION_DURATION_MS,
-  PIECE_MOTION_MAX_PIECES,
   createPieceMotions,
   getPieceMotionPose,
   getPieceMotionProgress,
@@ -123,19 +122,18 @@ describe('piece motion', () => {
     expect(createPieceMotions([existing], [moved], 0, true)).toEqual([])
   })
 
-  it('snaps selections above the documented presentation-motion limit', () => {
-    const previous = Array.from(
-      { length: PIECE_MOTION_MAX_PIECES + 1 },
-      (_, i) =>
+  it.each([1, 2, 64, 65, 500])(
+    'creates motions for all %i changed pieces',
+    (count) => {
+      const previous = Array.from({ length: count }, (_, i) =>
         piece({
           uid: `piece-${i}`,
           pieceCoords: { q: i, r: -i, s: 0 },
         }),
-    )
-    const next = previous.map((item) => ({
-      ...item,
-      rotation: 1,
-    }))
-    expect(createPieceMotions(previous, next, 0)).toEqual([])
-  })
+      )
+      const next = previous.map((item) => ({ ...item, rotation: 1 }))
+
+      expect(createPieceMotions(previous, next, 0)).toHaveLength(count)
+    },
+  )
 })
