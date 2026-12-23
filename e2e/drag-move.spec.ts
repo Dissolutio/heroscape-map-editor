@@ -101,14 +101,14 @@ async function shiftClickPiece(page: Page, uid: string) {
 }
 
 /**
- * A left-drag over empty table at the lower left, as a user orbits the
- * camera (the lower right holds the selected-piece panel, over the canvas).
+ * A left-drag over empty table on the left, above the dock controls and away
+ * from the selected-piece panel on the right.
  */
 async function orbitDrag(page: Page) {
   const box = await page.locator('canvas').first().boundingBox()
   if (!box) throw new Error('no canvas')
   const x = box.x + box.width * 0.25
-  const y = box.y + box.height * 0.8
+  const y = box.y + box.height * 0.5
   await page.mouse.move(x, y)
   await page.mouse.down()
   for (let i = 1; i <= 8; i++) await page.mouse.move(x + i * 15, y - i * 6)

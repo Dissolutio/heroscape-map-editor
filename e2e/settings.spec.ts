@@ -36,7 +36,10 @@ for (const width of [390, 1280]) {
     await openCameraActions()
     await camera.getByRole('button', { name: 'Lock camera' }).click()
     await openCameraActions()
-    await camera.getByRole('button', { name: 'Unlock camera' }).click()
+    await camera
+      .locator('#camera-dial-actions')
+      .getByRole('button', { name: 'Unlock camera' })
+      .click()
     await panel.getByRole('combobox', { name: 'Theme' }).click()
     await page.getByRole('option', { name: 'Dark', exact: true }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')

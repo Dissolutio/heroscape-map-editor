@@ -8,7 +8,7 @@
   --action-log-warning-color: #ffcc80;
   --action-log-row-height: 22px;
   position: absolute;
-  z-index: 4;
+  z-index: 7;
   bottom: 10px;
   left: 10px;
   width: min(320px, calc(100% - 24px));

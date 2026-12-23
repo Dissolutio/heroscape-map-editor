@@ -22,11 +22,15 @@ test('the piece picker exposes Void and Pylons where its pieces are hidden', asy
 
   const dock = await openBuildPicker(page)
   await dock.getByRole('button', { name: 'Ship and gear' }).click()
+  const picker = dock.getByRole('region', { name: 'Piece picker' })
   const includeVC = dock.getByRole('checkbox', {
     name: 'Include VC unit/terrain data',
   })
   await expect(includeVC).not.toBeChecked()
-  const voidMat = dock.getByRole('button', { name: 'Void Mat', exact: true })
+  const voidMat = picker.getByRole('button', {
+    name: 'Void Mat',
+    exact: true,
+  })
   await expect(voidMat).toHaveCount(0)
   await includeVC.click()
   await expect(voidMat).toBeVisible()

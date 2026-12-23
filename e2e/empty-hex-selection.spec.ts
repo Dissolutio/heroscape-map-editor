@@ -220,15 +220,14 @@ test('a moved release on a piece does not select it', async ({ page }) => {
 
   const rock = await findPieceUid(page, { inventoryID: 'r1' })
   const canvas = await page.locator('canvas').first().boundingBox()
-  const piece = await page.evaluate(
-    (uid) => window.__TEST__?.screenPosOfPiece(uid) ?? null,
-    rock,
+  const empty = await page.evaluate(
+    () => window.__TEST__?.screenPosOfHex({ q: 0, r: 0, altitude: 0 }) ?? null,
   )
-  if (!canvas || !piece) throw new Error('Rock is not on screen')
+  if (!canvas || !empty) throw new Error('Empty hex is not on screen')
 
-  await page.mouse.move(canvas.x + piece.x, canvas.y + piece.y)
+  await page.mouse.move(canvas.x + empty.x, canvas.y + empty.y)
   await page.mouse.down()
-  await page.mouse.move(canvas.x + piece.x + 8, canvas.y + piece.y)
+  await page.mouse.move(canvas.x + empty.x + 8, canvas.y + empty.y)
 
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const currentPiece = await page.evaluate(
