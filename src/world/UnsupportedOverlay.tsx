@@ -1,6 +1,11 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useState } from 'react'
-import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
+import {
+  BufferGeometry,
+  Color,
+  DoubleSide,
+  Float32BufferAttribute,
+} from 'three'
 import type { BirdsEyeVisibility } from '../data/birdsEyeVisibility'
 import { getSelectedPieceProblem } from '../data/selectedPieceProblem'
 import {
@@ -21,11 +26,18 @@ import {
 import { ConflictContactMarks } from './ConflictInspectionVisual'
 import { getPieceOutlineEdges } from './pieceOutlineGeometry'
 import { PlacementPreviewReason } from './PlacementPreviewReason'
+import { appendProblemOutlineBand } from './unsupportedOutlineGeometry'
 import { getUnsupportedMarkerHexes } from './unsupportedMarker'
 
 const noRaycast = () => undefined
-export const WARNING_COLOR_FALLBACK = '#ffa726'
+export const UNSUPPORTED_COLOR_FALLBACK = '#ffe000'
+export const UNSUPPORTED_EDGE_COLOR_FALLBACK = '#332900'
 export const DESTRUCTIVE_COLOR_FALLBACK = '#f44336'
+
+const OUTLINE_BAND_WIDTH = 0.22
+const OUTLINE_EDGE_WIDTH = 0.025
+const OUTLINE_GAP = 0.018
+const SELECTED_OUTLINE_GAP = 0.072
 
 export function UnsupportedOverlay({
   unsupportedUIDs,
@@ -45,6 +57,7 @@ export function UnsupportedOverlay({
   const showZones = useBoundStore((s) => s.isShowStartZones)
   const showGlyphs = useBoundStore((s) => s.isShowGlyphs)
   const theme = useBoundStore((s) => s.theme)
+  const selected = useBoundStore((s) => s.selectedPieceIDs)
   const capture = useBoundStore((s) => s.isTakingPicture)
   const inspectionPieces = useConflictInspection()?.pieces
   const surfaces = useMemo(
@@ -54,7 +67,12 @@ export function UnsupportedOverlay({
   const outline = useMemo(() => {
     const styles = getComputedStyle(document.documentElement)
     const warning = new Color(
-      styles.getPropertyValue('--warning').trim() || WARNING_COLOR_FALLBACK,
+      styles.getPropertyValue('--unsupported-outline').trim() ||
+        UNSUPPORTED_COLOR_FALLBACK,
+    )
+    const warningEdge = new Color(
+      styles.getPropertyValue('--unsupported-outline-edge').trim() ||
+        UNSUPPORTED_EDGE_COLOR_FALLBACK,
     )
     const destructive = new Color(
       styles.getPropertyValue('--destructive').trim() ||
@@ -66,6 +84,43 @@ export function UnsupportedOverlay({
     const problemOutlineUIDs: string[] = []
     const positions: number[] = []
     const colors: number[] = []
+    const selectedUIDs = new Set(selected)
+    const appendPieceOutline = (
+      piece: (typeof boardPieces)[number],
+      isConflict: boolean,
+      alpha: number,
+      pieceSurfaces = surfaces,
+      useSelectedGap = true,
+    ) => {
+      problemOutlineUIDs.push(piece.uid)
+      const gap =
+        useSelectedGap && selectedUIDs.has(piece.uid)
+          ? SELECTED_OUTLINE_GAP
+          : OUTLINE_GAP
+      const color = isConflict ? destructive : warning
+      for (const edge of getPieceOutlineEdges(piece, pieceSurfaces, flat)) {
+        if (!isConflict) {
+          appendProblemOutlineBand(
+            positions,
+            colors,
+            edge,
+            warningEdge,
+            alpha,
+            gap + OUTLINE_BAND_WIDTH,
+            OUTLINE_EDGE_WIDTH,
+          )
+        }
+        appendProblemOutlineBand(
+          positions,
+          colors,
+          edge,
+          color,
+          alpha,
+          gap,
+          OUTLINE_BAND_WIDTH,
+        )
+      }
+    }
     for (const piece of boardPieces) {
       if (
         (!unsupportedUIDs.has(piece.uid) && !conflicted.has(piece.uid)) ||
@@ -79,33 +134,52 @@ export function UnsupportedOverlay({
           !isPlacedPieceVisibleAtLevel(piece, viewingLevel, cameraMode))
       )
         continue
-      problemOutlineUIDs.push(piece.uid)
-      const dashed = !conflicted.has(piece.uid)
-      const color = dashed ? warning : destructive
-      for (const { start, end } of getPieceOutlineEdges(
-        piece,
-        surfaces,
-        flat,
-      )) {
-        const dx = end.x - start.x
-        const dz = end.z - start.z
-        const length = Math.hypot(dx, dz)
-        if (!length) continue
-        const x = start.x - (dz * 0.1) / length
-        const z = start.z + (dx * 0.1) / length
-        const y = start.y + 0.012
-        const count = dashed ? Math.max(1, Math.ceil(length / 0.28)) : 1
-        for (let index = 0; index < count; index++) {
-          const a = index / count
-          const b = (index + (dashed ? 0.58 : 1)) / count
-          positions.push(x + dx * a, y, z + dz * a, x + dx * b, y, z + dz * b)
-          colors.push(color.r, color.g, color.b, color.r, color.g, color.b)
-        }
-      }
+      const visibilityState = visibility?.get(piece.uid)
+      const alpha =
+        visibilityState === 'lower'
+          ? 0.45
+          : visibilityState === 'ghost'
+            ? 0.3
+            : 1
+      appendPieceOutline(piece, conflicted.has(piece.uid), alpha)
+    }
+    const dragMembers =
+      drag?.members ??
+      (drag
+        ? [
+            {
+              uid: drag.uid,
+              previewBp: drag.previewBp,
+              status: drag.status,
+              unsupported: drag.unsupportedPieceUIDs?.includes(drag.uid),
+            },
+          ]
+        : [])
+    for (const member of dragMembers) {
+      if (
+        !member.previewBp ||
+        (!member.unsupported && member.status !== 'conflict')
+      )
+        continue
+      if (
+        visibility?.get(member.uid) === 'hidden' ||
+        inspectionPieces?.some(({ piece }) => piece.uid === member.uid) ||
+        !shouldRenderPlacedPiece(member.previewBp, showZones, showGlyphs)
+      )
+        continue
+      const previewSurfaces = new Map(surfaces)
+      previewSurfaces.set(member.uid, member.previewBp.altitude + 1)
+      appendPieceOutline(
+        member.previewBp,
+        member.status === 'conflict' || conflicted.has(member.uid),
+        1,
+        previewSurfaces,
+        false,
+      )
     }
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-    geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
+    geometry.setAttribute('color', new Float32BufferAttribute(colors, 4))
     return { geometry, theme, problemOutlineUIDs }
   }, [
     boardPieces,
@@ -121,12 +195,13 @@ export function UnsupportedOverlay({
     surfaces,
     flat,
     theme,
+    selected,
   ])
   useEffect(() => () => outline.geometry.dispose(), [outline])
   if (capture) return null
   return (
     <>
-      <lineSegments
+      <mesh
         geometry={outline.geometry}
         raycast={noRaycast}
         frustumCulled={false}
@@ -136,8 +211,14 @@ export function UnsupportedOverlay({
           boxSelectionIgnore: true,
         }}
       >
-        <lineBasicMaterial vertexColors depthWrite={false} toneMapped={false} />
-      </lineSegments>
+        <meshBasicMaterial
+          vertexColors
+          transparent
+          side={DoubleSide}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
       <PlacedPieceProblem
         surfaces={surfaces}
         flat={flat}
