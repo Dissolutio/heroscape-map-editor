@@ -22,6 +22,22 @@ const viewedLevelMaps = [
   },
 ] as const
 
+async function viewLevel(page: import('@playwright/test').Page, level: number) {
+  const settings = await openSettingsTab(page, '3D View')
+  await settings.getByRole('combobox', { name: 'Camera mode' }).click()
+  await page.getByRole('option', { name: "Bird's eye" }).click()
+  await settings.getByRole('button', { name: 'Close settings' }).click()
+  await waitForAppReady(page)
+
+  const viewingLevel = () =>
+    page.evaluate(() => window.__TEST__?.snapshot().viewingLevel)
+  while (((await viewingLevel()) ?? 0) > level)
+    await page.keyboard.press('PageDown')
+  while (((await viewingLevel()) ?? 0) < level)
+    await page.keyboard.press('PageUp')
+  await expect.poll(viewingLevel).toBe(level)
+}
+
 for (const mapType of viewedLevelMaps) {
   for (const look of ['Models', 'Flat tiles'] as const) {
     test(`touch only interacts with the viewed Bird’s-eye level (${mapType.name}, ${look})`, async ({
@@ -66,6 +82,7 @@ for (const mapType of viewedLevelMaps) {
         while (((await level()) ?? 0) > 2) await page.keyboard.press('PageDown')
         while (((await level()) ?? 0) < 2) await page.keyboard.press('PageUp')
         await expect.poll(level).toBe(2)
+        await waitForAppReady(page)
 
         const tapAt = async (point: { x: number; y: number } | null) => {
           const bounds = await page.locator('canvas').first().boundingBox()
@@ -306,6 +323,7 @@ test('a second finger cancels a selected-piece touch drag without dropping', asy
   try {
     await page.goto(FIXTURE_URL)
     await waitForAppReady(page)
+    await viewLevel(page, 1)
     await setPen(page, 'select', 0)
     const uid = await findPieceUid(page, {
       inventoryID: 'g1',
@@ -542,6 +560,7 @@ test('long-pressing a piece opens its selection actions', async ({
   try {
     await page.goto(FIXTURE_URL)
     await waitForAppReady(page)
+    await viewLevel(page, 1)
     await setPen(page, 'select', 0)
     const uid = await findPieceUid(page, {
       inventoryID: 'g1',

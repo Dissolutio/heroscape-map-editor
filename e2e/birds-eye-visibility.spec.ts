@@ -91,7 +91,7 @@ for (const renderer of ['legacy', 'per-hex'] as const) {
       )
       .toEqual([grass])
     await page.keyboard.press('Escape')
-    await clickHex(page, { q: 5, r: 5, altitude: 1 })
+    await clickHex(page, { q: 3, r: 3, altitude: 1 })
     await setPen(page, 's', 1)
     const before = await page.evaluate(
       () => window.__TEST__?.snapshot().pieceCount,

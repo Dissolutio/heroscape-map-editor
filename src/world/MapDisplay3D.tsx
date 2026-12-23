@@ -394,6 +394,7 @@ export default function MapDisplay3D({
         <InfiniteTablePickSurface
           onPointerUpPaintPiece={onPointerUpPaintPiece}
           onClickEmptyHex={onClickEmptyHex}
+          visibilityByUID={visibilityByUID}
         />
       )}
       {(hexMap.shape === 'infinite' || isShowInfiniteGrid) &&
