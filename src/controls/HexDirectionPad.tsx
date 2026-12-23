@@ -15,19 +15,26 @@ export function HexDirectionPad({
   onPreviewMove,
   onClearPreview,
   disabledDirections,
+  cameraRotation = 0,
+  onHoldStart,
+  onHoldEnd,
 }: {
   label: string
   onMove: (direction: number) => void
   onPreviewMove: (direction: number) => void
   onClearPreview: () => void
   disabledDirections?: readonly number[]
+  cameraRotation?: number
+  onHoldStart?: (direction: number) => void
+  onHoldEnd?: () => void
 }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
     <div
       role="group"
       aria-label={label}
-      className="grid w-max grid-cols-[repeat(4,34px)] grid-rows-[32px] gap-x-0.5 py-6"
+      className="grid w-max grid-cols-[repeat(4,48px)] grid-rows-[48px] gap-x-0.5 py-6"
+      style={{ transform: `rotate(${cameraRotation}rad)` }}
     >
       {HEX_DIRECTION_BUTTONS.map(
         ({ direction, name, glyph, column, offset }) => {
@@ -43,7 +50,16 @@ export function HexDirectionPad({
               onMouseLeave={onClearPreview}
               onFocus={() => onPreviewMove(direction)}
               onBlur={onClearPreview}
-              className="row-start-1 h-8 min-h-0 min-w-[34px] p-0 text-lg leading-none"
+              onPointerDown={(event) => {
+                if (!onHoldStart) return
+                event.preventDefault()
+                event.currentTarget.setPointerCapture(event.pointerId)
+                onHoldStart(direction)
+              }}
+              onPointerUp={() => onHoldEnd?.()}
+              onPointerCancel={() => onHoldEnd?.()}
+              onLostPointerCapture={() => onHoldEnd?.()}
+              className="row-start-1 h-12 min-h-12 min-w-[48px] p-0 text-lg leading-none"
               style={{
                 gridColumn: column,
                 transform: `translateY(${offset * 100}%)`,

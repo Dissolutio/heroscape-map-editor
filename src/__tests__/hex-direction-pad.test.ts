@@ -1,4 +1,9 @@
-import { Children, isValidElement, type MouseEvent } from 'react'
+import {
+  Children,
+  isValidElement,
+  type MouseEvent,
+  type PointerEvent,
+} from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { HexDirectionPad } from '../controls/HexDirectionPad'
 
@@ -58,5 +63,47 @@ describe('HexDirectionPad', () => {
         return button.props.disabled ?? false
       }),
     ).toEqual([true, false, false, false, true, false])
+  })
+
+  it('supports held directions and keeps phone targets at least 48px', () => {
+    const onHoldStart = vi.fn()
+    const onHoldEnd = vi.fn()
+    const onMove = vi.fn()
+    const pad = HexDirectionPad({
+      label: 'Move selected piece',
+      onMove,
+      onPreviewMove: vi.fn(),
+      onClearPreview: vi.fn(),
+      onHoldStart,
+      onHoldEnd,
+      cameraRotation: Math.PI / 3,
+    })
+    const buttons = Children.toArray(pad.props.children)
+    const first = buttons[0]
+    if (
+      !isValidElement<{
+        className: string
+        onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void
+        onPointerUp: () => void
+      }>(first)
+    ) {
+      throw new Error('test setup: expected a direction button')
+    }
+
+    expect(first.props.className).toContain('min-h-12')
+    expect(pad.props.style).toEqual({ transform: `rotate(${Math.PI / 3}rad)` })
+    const setPointerCapture = vi.fn()
+    const preventDefault = vi.fn()
+    first.props.onPointerDown({
+      currentTarget: { setPointerCapture },
+      pointerId: 12,
+      preventDefault,
+    } as unknown as PointerEvent<HTMLButtonElement>)
+    first.props.onPointerUp()
+
+    expect(preventDefault).toHaveBeenCalled()
+    expect(setPointerCapture).toHaveBeenCalledWith(12)
+    expect(onHoldStart).toHaveBeenCalledWith(4)
+    expect(onHoldEnd).toHaveBeenCalledOnce()
   })
 })

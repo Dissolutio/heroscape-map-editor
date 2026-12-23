@@ -491,9 +491,19 @@ function lockCamera() {
   if (cameraControlsRef?.current) cameraControlsRef.current.enabled = false
 }
 function restoreCamera() {
-  const { isCameraDisabled, isTakingPicture } = useBoundStore.getState()
+  const {
+    isCameraDisabled,
+    isSelectedMovePadOpen,
+    isTakingPicture,
+    isDraggingPiece,
+  } = useBoundStore.getState()
   if (cameraControlsRef?.current) {
-    cameraControlsRef.current.enabled = !(isCameraDisabled || isTakingPicture)
+    cameraControlsRef.current.enabled = !(
+      isCameraDisabled ||
+      isSelectedMovePadOpen ||
+      isTakingPicture ||
+      isDraggingPiece
+    )
   }
 }
 

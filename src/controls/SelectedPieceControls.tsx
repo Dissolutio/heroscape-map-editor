@@ -14,7 +14,6 @@ import {
   HANGS_INTO_TABLE_MESSAGE,
 } from '../data/hexGrid/pieceCells'
 import { piecesSoFar } from '../data/pieces'
-import { canShiftPieces } from '../data/shiftAllPieces'
 import { getUnsupportedReasonText } from '../data/supportReasonText'
 import { rotateGroupAroundPivot } from '../data/rotateGroup'
 import { rotatePiecesInPlace } from '../data/rotateInPlace'
@@ -35,7 +34,8 @@ import { moveSelectedBirdsEyeLevel } from './birdsEyeLevelCommands'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
 import { makeBuriedStatusChecker } from '../utils/buriedStatus'
 import { zoomToPieces } from '../utils/camera-utils'
-import { HEX_DIRECTIONS, hexUtilsAdd } from '../utils/hex-utils'
+import { useSelectedPieceMove } from './useSelectedPieceMove'
+import { useCameraAzimuth } from './useCameraAzimuth'
 import {
   genBoardHexID,
   getBoardHexesRectangularMapDimensions,
@@ -186,6 +186,9 @@ function PieceTransformControls({
   onPreviewRotate,
   onPreviewAltitude,
   onClearPreview,
+  cameraRotation,
+  onHoldStart,
+  onHoldEnd,
 }: {
   selectedPieceIDs: string[]
   pivotEnabled: boolean
@@ -200,6 +203,9 @@ function PieceTransformControls({
   onPreviewRotate: (direction: 1 | -1) => void
   onPreviewAltitude: (delta: number) => void
   onClearPreview: () => void
+  cameraRotation: number
+  onHoldStart: (direction: number) => void
+  onHoldEnd: () => void
 }) {
   const isMulti = selectedPieceIDs.length > 1
   const rotateButton = (direction: 1 | -1, title: string, label: string) => (
@@ -256,6 +262,9 @@ function PieceTransformControls({
         onPreviewMove={onPreviewMove}
         onClearPreview={onClearPreview}
         disabledDirections={disabledMoveDirections}
+        cameraRotation={cameraRotation}
+        onHoldStart={onHoldStart}
+        onHoldEnd={onHoldEnd}
       />
       <ButtonGroup
         aria-label={
@@ -322,8 +331,8 @@ export function SelectedPieceControls({
 }) {
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const boardHexes = useBoundStore((s) => s.boardHexes)
-  const hexMap = useBoundStore((s) => s.hexMap)
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
+  const cameraMode = useBoundStore((s) => s.cameraMode)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const isShowStartZones = useBoundStore((s) => s.isShowStartZones)
   const isShowGlyphs = useBoundStore((s) => s.isShowGlyphs)
@@ -333,6 +342,12 @@ export function SelectedPieceControls({
   const unsupportedPieceUIDs = useBoundStore((s) => s.unsupportedPieceUIDs)
   const movePieces = useBoundStore((s) => s.movePieces)
   const setPiecePreviews = useBoundStore((s) => s.setPiecePreviews)
+  const selectedMove = useSelectedPieceMove(cameraControlsRef)
+  const cameraRotation = useCameraAzimuth(
+    cameraControlsRef,
+    cameraMode === 'birdsEye',
+    true,
+  )
   const { width: mapWidth, length: mapLength } =
     getBoardHexesRectangularMapDimensions(boardHexes)
 
@@ -348,12 +363,6 @@ export function SelectedPieceControls({
     boardPieces,
   )
   const isTransformMulti = selectedTransformPieces.length > 1
-  const disabledMoveDirections = Object.keys(HEX_DIRECTIONS)
-    .map(Number)
-    .filter(
-      (direction) =>
-        !canShiftPieces(direction, selectedTransformPieces, boardHexes, hexMap),
-    )
   const groupRotationPivot = resolveRotationPivot(
     selectedPieceIDs,
     boardPieces,
@@ -488,20 +497,6 @@ export function SelectedPieceControls({
     : 'mixed'
 
   // --- Preview helpers ---
-  const previewMove = (direction: number) => {
-    if (
-      !canShiftPieces(direction, selectedTransformPieces, boardHexes, hexMap)
-    ) {
-      setPiecePreviews(null)
-      return
-    }
-    setPiecePreviews(
-      selectedTransformPieces.map((bp) => ({
-        ...bp,
-        pieceCoords: hexUtilsAdd(bp.pieceCoords, HEX_DIRECTIONS[direction]),
-      })),
-    )
-  }
   const previewRotate = (direction: 1 | -1) => {
     if (!pivotEnabled) {
       const rotations = new Map(
@@ -583,36 +578,7 @@ export function SelectedPieceControls({
         .map((bp) => ({ ...bp, altitude: bp.altitude + delta })),
     )
   }
-  const clearPreview = () => setPiecePreviews(null)
-
   // --- Action handlers ---
-  const moveSelectedPiece = (direction: number) => {
-    if (!canShiftPieces(direction, selectedTransformPieces, boardHexes, hexMap))
-      return
-    setPiecePreviews(null)
-    // one store update: one undo step, and the pieces move as a group
-    movePieces({
-      moves: selectedTransformPieces.map((bp) => ({
-        uid: bp.uid,
-        newPieceCoords: hexUtilsAdd(bp.pieceCoords, HEX_DIRECTIONS[direction]),
-      })),
-    })
-    const movedPieces = selectedTransformPieces.map((bp) => ({
-      ...bp,
-      pieceCoords: hexUtilsAdd(bp.pieceCoords, HEX_DIRECTIONS[direction]),
-    }))
-    if (!canShiftPieces(direction, movedPieces, boardHexes, hexMap)) {
-      setPiecePreviews(null)
-      return
-    }
-    setPiecePreviews(
-      movedPieces.map((bp) => ({
-        ...bp,
-        pieceCoords: hexUtilsAdd(bp.pieceCoords, HEX_DIRECTIONS[direction]),
-      })),
-    )
-  }
-
   const rotateSelectedPiece = (direction: 1 | -1) => {
     rotateSelectedPieces(direction, { previewNext: true })
   }
@@ -713,7 +679,7 @@ export function SelectedPieceControls({
       <PieceTransformControls
         selectedPieceIDs={selectedPieceIDs}
         pivotEnabled={pivotEnabled}
-        disabledMoveDirections={disabledMoveDirections}
+        disabledMoveDirections={selectedMove.disabledDirections}
         canMoveDown={
           hasCastlePair
             ? selectedTransformPieces.every((bp) => bp.altitude > 0)
@@ -721,13 +687,16 @@ export function SelectedPieceControls({
         }
         allHalfLevelFluid={allHalfLevelFluid}
         onZoom={handleZoomToSelected}
-        onMove={moveSelectedPiece}
+        onMove={selectedMove.move}
         onRotate={rotateSelectedPiece}
         onAltitude={moveSelectedPieceAltitude}
-        onPreviewMove={previewMove}
+        onPreviewMove={selectedMove.preview}
         onPreviewRotate={previewRotate}
         onPreviewAltitude={previewAltitude}
-        onClearPreview={clearPreview}
+        onClearPreview={selectedMove.clearPreview}
+        cameraRotation={cameraRotation}
+        onHoldStart={selectedMove.startHold}
+        onHoldEnd={selectedMove.endHold}
       />
     </>
   )
