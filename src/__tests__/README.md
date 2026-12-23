@@ -243,6 +243,8 @@ The PDF importer keeps recognized pieces when other shapes are unknown, reports 
 | `helpers/board.ts`                            | `makeTable`, `place`, `remove`, `withGrassFloor`, `hexAt`: build boards without the store.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `helpers/clickHandler.ts`                     | `clickWithPen` and `clickWithSelection`: drive the real click handler in Node (the test stubs MapDisplay3D's children; see `click-placement.test.ts`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
+`level-stack.test.ts` covers bounded level-stack sampling and half levels.
+
 ## Adding a new terrain piece
 
 Do the work, then run `npm test`. The registry and sweep tests name the piece and

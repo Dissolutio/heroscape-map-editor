@@ -11,6 +11,7 @@ import {
   getOverlayLevel,
 } from '../utils/map-utils'
 import { useHotkeyConfig } from './useHotkeyConfig'
+import { getLevelStack } from './levelStack'
 import type { useApplyHotkeys } from './useApplyHotkeys'
 
 export default function ViewingLevelInput({
@@ -88,18 +89,18 @@ export default function ViewingLevelInput({
         className={cn(
           'viewing-level-input w-full max-w-[290px] rounded-md border p-[0.5em]',
           viewingLevel < maxLevel
-            ? 'border-warning shadow-[3px_0_3px_#ffeb3b,-3px_0_3px_#ffeb3b]'
+            ? 'border-primary/50'
             : 'border-[var(--transparent-border)]',
         )}
       >
         <div className="viewing-level-desktop">
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <label htmlFor="viewing-level">Viewing level:</label>
+            <label htmlFor="viewing-level">Level</label>
             <input
               id="viewing-level"
               aria-label="Viewing level"
               data-slot="input"
-              className="w-14 border-0 border-muted-foreground border-b bg-transparent py-1 text-foreground text-sm outline-none focus:border-primary focus:border-b-2"
+              className="w-24 border-0 border-muted-foreground border-b bg-transparent py-1 text-foreground text-5xl outline-none focus:border-primary focus:border-b-2"
               value={isLegendLevel ? 'Legend' : viewingLevel}
               onChange={(event) => {
                 const value = event.target.value.trim()
@@ -136,6 +137,42 @@ export default function ViewingLevelInput({
               <p className="m-0">{`of ${maxLevel}${is2DOverlayLevelEnabled && is2DOpen ? ` (overlay ${overlayLevel})` : ''}`}</p>
             )}
           </div>
+          <div className="flex items-center gap-2">
+            <IconButton
+              aria-label="Level Down"
+              disabled={!canStepDown}
+              onClick={() => stepLevel(-1)}
+            >
+              <MdRemove />
+            </IconButton>
+            <IconButton
+              aria-label="Level Up"
+              disabled={!canStepUp}
+              onClick={() => stepLevel(1)}
+            >
+              <MdAdd />
+            </IconButton>
+            <div
+              className="flex max-h-24 flex-col-reverse gap-0.5 overflow-auto"
+              aria-label="Level stack"
+            >
+              {getLevelStack(cycleableLevels).map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  aria-label={`View level ${level}`}
+                  aria-current={level === viewingLevel ? 'true' : undefined}
+                  onClick={() => toggleViewingLevel(level)}
+                  className={cn(
+                    'h-1.5 w-8 rounded-sm',
+                    level <= viewingLevel
+                      ? 'bg-primary'
+                      : 'bg-muted-foreground/40',
+                  )}
+                />
+              ))}
+            </div>
+          </div>
           {showHotkeyHints && (
             <span className="text-xs text-muted-foreground">
               Hotkeys: {hotkeyLookup.incrementViewingLevel?.toUpperCase()},{' '}
@@ -152,7 +189,11 @@ export default function ViewingLevelInput({
           >
             <MdRemove />
           </IconButton>
-          <span role="status" aria-label="Viewing level">
+          <span
+            className="text-[32px] leading-none"
+            role="status"
+            aria-label="Viewing level"
+          >
             {isLegendLevel ? 'Legend' : viewingLevel}
           </span>
           <IconButton
