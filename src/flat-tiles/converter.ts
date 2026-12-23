@@ -1087,12 +1087,7 @@ const artworkDecorationsForPiece = (
     return [
       ...polygonsToDecorations([outerBorder], svgColors.battlementBorder),
       ...polygonsToDecorations([innerFill], fillColor),
-      ...bands.flatMap((band) =>
-        polygonsToDecorations(
-          [band],
-          '#ffffff',
-        ),
-      ),
+      ...bands.flatMap((band) => polygonsToDecorations([band], '#ffffff')),
     ]
   }
   if (inventoryID === Pieces.ladder) {

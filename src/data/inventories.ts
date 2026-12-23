@@ -221,6 +221,7 @@ export const fortressPieceSet: PieceInventory = {
   [Pieces.castleWallEnd]: 4,
   [Pieces.castleArch]: 1,
   [Pieces.battlement]: 50,
+  [Pieces.fortressBanner]: 1,
   [Pieces.ladder]: 22,
   [Pieces.wallWalk1]: 21,
   [Pieces.wallWalk7]: 1,
