@@ -229,7 +229,8 @@ for (const shape of ['rectangle', 'infinite'] as const) {
 }
 
 test('Bird’s-eye fixture map at viewed levels 2 to 5', async ({ page }) => {
-  await page.goto(mapUrl(FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS))
+  const evidencePieces = [...FIXTURE_PIECE_IDS, '2~1~2~0~g1', '3~1~2~0~g1']
+  await page.goto(mapUrl(FIXTURE_HEX_MAP, evidencePieces))
   await waitForAppReady(page)
   const settings = await openSettingsTab(page, '3D View')
   await settings.getByRole('combobox', { name: 'Camera mode' }).click()
