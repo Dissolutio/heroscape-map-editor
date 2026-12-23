@@ -504,7 +504,12 @@ describe('multi-selection drag', () => {
     )
     const baseTarget = target.members.find((member) => member.uid === 'BASE')
     const wallTarget = target.members.find((member) => member.uid === 'WALL')
-    expect(target.evaluation.status).not.toBe('blocked')
+    expect(target.evaluation.status).toBe('ok')
+    expect(target.evaluation.reason).toBeUndefined()
+    expect(getDragPreview(wall, target)).toMatchObject({
+      status: 'ok',
+      reason: null,
+    })
     expect(baseTarget?.resolution).toMatchObject({
       coords: { q: 3, r: 2, s: -5 },
       altitude: 0,
@@ -512,6 +517,56 @@ describe('multi-selection drag', () => {
     expect(wallTarget?.resolution).toMatchObject({
       coords: { q: 3, r: 2, s: -5 },
       altitude: 1,
+    })
+
+    const basePiece = piecesSoFar[Pieces.castleBaseCorner]
+    if (!basePiece) throw new Error('castle base piece is missing')
+    const baseGrabbedTarget = evaluateDragTarget(
+      board,
+      basePiece,
+      board.boardPieces.find((member) => member.uid === 'BASE')!,
+      pointer,
+      noOffset,
+      group,
+    )
+    expect(baseGrabbedTarget.evaluation.status).toBe('ok')
+    expect(baseGrabbedTarget.evaluation.reason).toBeUndefined()
+
+    const conflictBoard = groupBoard([
+      { uid: 'BASE', inventoryID: Pieces.castleBaseCorner, q: 2, r: 2 },
+      {
+        uid: 'WALL',
+        inventoryID: Pieces.castleWallCorner,
+        q: 2,
+        r: 2,
+        altitude: 1,
+      },
+      { uid: 'TARGET', inventoryID: Pieces.grass1, q: 3, r: 2 },
+    ])
+    const conflictTarget = evaluateDragTarget(
+      conflictBoard,
+      wallPiece,
+      conflictBoard.boardPieces.find((member) => member.uid === 'WALL')!,
+      hexAt(conflictBoard, { q: 3, r: 2, s: -5 }, 0)!,
+      noOffset,
+      conflictBoard.boardPieces.filter((member) =>
+        ['BASE', 'WALL'].includes(member.uid),
+      ),
+    )
+    expect(conflictTarget.evaluation.status).toBe('conflict')
+    expect(conflictTarget.evaluation.reason).toBe('Overlaps other pieces')
+
+    const blockedTarget = evaluateDragTarget(
+      board,
+      wallPiece,
+      wall,
+      { ...pointer, altitude: HEXGRID_MAX_ALTITUDE },
+      noOffset,
+      group,
+    )
+    expect(blockedTarget.evaluation).toMatchObject({
+      status: 'blocked',
+      reason: 'outOfHeight',
     })
   })
 

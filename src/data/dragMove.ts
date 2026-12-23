@@ -689,6 +689,30 @@ export function evaluateDragTarget(
     }
   }
 
+  for (const wall of targetMembers) {
+    if (!wall.bp.inventoryID.startsWith(PiecePrefixes.castleWall)) continue
+    const base = targetMembers.find(
+      (member) =>
+        member.bp.inventoryID.startsWith(PiecePrefixes.castleBase) &&
+        member.bp.altitude + 1 === wall.bp.altitude &&
+        member.bp.pieceCoords.q === wall.bp.pieceCoords.q &&
+        member.bp.pieceCoords.r === wall.bp.pieceCoords.r &&
+        member.bp.pieceCoords.s === wall.bp.pieceCoords.s,
+    )
+    if (
+      !base ||
+      wall.evaluation.reason !==
+        'Castle wall must be supported by solid terrain, the table, or existing castle pieces'
+    ) {
+      continue
+    }
+    wall.evaluation = {
+      ...wall.evaluation,
+      status: base.evaluation.status,
+      reason: base.evaluation.reason,
+    }
+  }
+
   const status = targetMembers.some(
     (member) => member.evaluation.status === 'blocked',
   )

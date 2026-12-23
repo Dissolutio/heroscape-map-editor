@@ -305,6 +305,8 @@ test('dragging and rotating a castle wall moves its base as one undoable group',
     .poll(async () => (await snapshot(page))?.drag)
     .toMatchObject({
       state: 'dragging',
+      targetStatus: 'ok',
+      reason: null,
       ghostOffsets: expect.arrayContaining([
         expect.any(Number),
         expect.any(Number),
@@ -312,6 +314,9 @@ test('dragging and rotating a castle wall moves its base as one undoable group',
     })
   await page.mouse.wheel(0, 100)
   await page.waitForTimeout(250)
+  await expect
+    .poll(async () => (await snapshot(page))?.drag)
+    .toMatchObject({ targetStatus: 'ok', reason: null })
   await page.mouse.up()
 
   await expect
