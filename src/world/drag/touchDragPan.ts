@@ -422,6 +422,7 @@ function runPanFrame(pan: ActiveTouchPan, time: number) {
       panTarget.z + delta.z,
       false,
     )
+    pan.controls.update(0)
     pan.get().invalidate()
     pan.get().events.update?.()
     requestPanFrame(pan)
