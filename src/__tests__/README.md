@@ -337,3 +337,4 @@ without a tile template in `piece-registry.test.ts`) is now an empty list.
 overlapping footprints, nested pieces, and below-table lift. Replay fixtures
 for land, Laur, attached pieces, duplicates, edge and node walls, and Void
 pieces assert that reported contacts agree with the conflict flags.
+`build-gestures.test.ts` covers tap pairing, downward flicks and paint revisits.

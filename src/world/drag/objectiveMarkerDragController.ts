@@ -1,3 +1,11 @@
+import {
+  sample,
+  doubleTap,
+  flickDown,
+  type Tap,
+  type Sample,
+} from '../../data/buildGestures'
+import { OBJECTIVE_MARKER_PEN_MODE } from '../../data/objectiveMarkerConstants'
 import type { CameraControls } from '@react-three/drei'
 import type { RootState, ThreeEvent } from '@react-three/fiber'
 import type React from 'react'
@@ -6,14 +14,14 @@ import {
   getObjectiveMarkerPlacementStatus,
   type ObjectiveMarkerPlacementStatus,
 } from '../../data/objectiveMarkerPlacement'
-import { canDragObjectiveMarker } from '../../data/objectiveMarkerVisibility'
+import { canSelectObjectiveMarker } from '../../data/objectiveMarkerVisibility'
 import type { ObjectiveMarker } from '../../data/objectiveMarkers'
 import { mapTableHexes } from '../../data/fitMapToPieces'
 import { getOverlayTargetLevel, getPlacementPolicy } from '../../data/placement'
 import useBoundStore from '../../store/store'
 import type { BoardHex } from '../../types'
 import { SELECT_PEN_MODE } from '../../types'
-import { isDragging } from './dragController'
+import { isDragging, isDockDrop } from './dragController'
 import {
   startTouchDragPan,
   stopTouchDragPan,
@@ -27,7 +35,10 @@ type MarkerDropTarget = {
   placement: ObjectiveMarkerPlacementStatus
 }
 
+let lastTap: Tap | undefined
+let trail: Sample[] = []
 let press: {
+  rotation: ObjectiveMarker['rotation']
   uid: string
   pointerId: number
   x: number
@@ -66,9 +77,9 @@ export function pressObjectiveMarkerForDrag(
     press ||
     isDragging() ||
     markerState.penMode !== SELECT_PEN_MODE ||
-    !canDragObjectiveMarker(
+    !canSelectObjectiveMarker(
       uid,
-      markerState.selectedObjectiveMarkerUID,
+
       markerState.hexMap.objectiveMarkers ?? [],
       markerState.isShowObjectiveMarkers,
     )
@@ -76,7 +87,11 @@ export function pressObjectiveMarkerForDrag(
     return
   }
 
+  trail = [sample(event.nativeEvent)]
   press = {
+    rotation:
+      markerState.hexMap.objectiveMarkers?.find((m) => m.uid === uid)
+        ?.rotation ?? 0,
     uid,
     pointerId: event.nativeEvent.pointerId,
     x: event.nativeEvent.clientX,
@@ -113,6 +128,7 @@ export function reportObjectiveMarkerDragTarget(
   }
   const candidate: ObjectiveMarker = {
     ...marker,
+    rotation: press.rotation,
     anchor: {
       q: hex.q,
       r: hex.r,
@@ -123,6 +139,15 @@ export function reportObjectiveMarkerDragTarget(
       ),
     },
   }
+  preview(candidate)
+  hitThisMove = true
+  event.stopPropagation()
+  return true
+}
+
+function preview(candidate: ObjectiveMarker) {
+  if (!press) return
+  const state = useBoundStore.getState()
   const placement = getObjectiveMarkerPlacementStatus({
     marker: candidate,
     boardHexes: state.boardHexes,
@@ -135,6 +160,7 @@ export function reportObjectiveMarkerDragTarget(
   const previous = press.target
   if (
     !previous ||
+    previous.marker.rotation !== candidate.rotation ||
     previous.marker.anchor.q !== candidate.anchor.q ||
     previous.marker.anchor.r !== candidate.anchor.r ||
     previous.marker.anchor.s !== candidate.anchor.s ||
@@ -151,9 +177,6 @@ export function reportObjectiveMarkerDragTarget(
       ...(placement.status === 'blocked' ? { reason: placement.reason } : {}),
     })
   }
-  hitThisMove = true
-  event.stopPropagation()
-  return true
 }
 
 function isCanvasEvent(event: Event) {
@@ -170,6 +193,8 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
     end()
     return
   }
+  trail = trail.filter((p) => event.timeStamp - p.t <= 110)
+  trail.push(sample(event))
   hitThisMove = false
   if (
     !press.dragging &&
@@ -239,6 +264,24 @@ function onWindowPointerUpCapture(event: PointerEvent) {
     end()
     return
   }
+  const tap = { ...sample(event), id: current.uid }
+  const removing = current.dragging
+    ? isDockDrop(event) || flickDown(trail[0], tap)
+    : doubleTap(lastTap, tap)
+  lastTap = current.dragging || removing ? undefined : tap
+  if (removing) {
+    event.preventDefault()
+    event.stopPropagation()
+    window.dispatchEvent(
+      new CustomEvent('dock-return', {
+        detail: { ...tap, id: OBJECTIVE_MARKER_PEN_MODE, index: 0 },
+      }),
+    )
+    useBoundStore.getState().removeObjectiveMarker(current.uid)
+    swallowNextClick()
+    end()
+    return
+  }
   if (current.dragging) {
     event.preventDefault()
     event.stopPropagation()
@@ -250,7 +293,11 @@ function onWindowPointerUpCapture(event: PointerEvent) {
     ) {
       useBoundStore
         .getState()
-        .moveObjectiveMarker(current.uid, current.target.marker.anchor)
+        .moveObjectiveMarker(
+          current.uid,
+          current.target.marker.anchor,
+          current.rotation,
+        )
     } else if (
       useBoundStore.getState().cameraMode === 'birdsEye' &&
       isCanvasEvent(event) &&
@@ -282,7 +329,31 @@ function onWindowPointerCancel(event: PointerEvent) {
   end()
 }
 
+function turn(direction: number) {
+  if (!press?.dragging) return
+  press.rotation = ((press.rotation + direction + 6) %
+    6) as ObjectiveMarker['rotation']
+  if (press.target)
+    preview({ ...press.target.marker, rotation: press.rotation })
+}
+function wheel(event: WheelEvent) {
+  if (!press?.dragging || !event.deltaY) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  turn(Math.sign(event.deltaY))
+}
 function onWindowKeyDownCapture(event: KeyboardEvent) {
+  if (
+    press?.dragging &&
+    event.key.toLowerCase() === 'r' &&
+    !event.ctrlKey &&
+    !event.metaKey
+  ) {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if (!event.repeat) turn(event.shiftKey ? -1 : 1)
+    return
+  }
   if (!press || event.key !== 'Escape') return
   event.preventDefault()
   event.stopPropagation()
@@ -302,14 +373,10 @@ function onWindowPointerDownCapture(event: PointerEvent) {
     event.preventDefault()
     event.stopPropagation()
     if (press.dragging) {
-      press.cancelled = true
-      press.dragging = false
-      press.target = null
-      stopTouchDragPan(press.pointerId)
-      clearPreview()
-    } else {
-      press.cancelled = true
+      turn(1)
+      return
     }
+    press.cancelled = true
     restoreCamera()
   }
   if (!press && swallowingClick) stopSwallowingClicks()
@@ -337,6 +404,7 @@ function stopSwallowingClicks() {
 }
 
 function listen() {
+  window.addEventListener('wheel', wheel, { capture: true, passive: false })
   window.addEventListener('pointermove', onWindowPointerMoveCapture, true)
   window.addEventListener('pointermove', onWindowPointerMove)
   window.addEventListener('pointerup', onWindowPointerUpCapture, true)
@@ -349,6 +417,7 @@ function listen() {
 }
 
 function unlisten() {
+  window.removeEventListener('wheel', wheel, true)
   window.removeEventListener('pointermove', onWindowPointerMoveCapture, true)
   window.removeEventListener('pointermove', onWindowPointerMove)
   window.removeEventListener('pointerup', onWindowPointerUpCapture, true)

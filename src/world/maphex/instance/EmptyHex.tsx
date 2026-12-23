@@ -137,7 +137,7 @@ function EmptyHex({
       ref={ref}
       onPointerDown={(e: ThreeEvent<PointerEvent>) => {
         const mat = voidMatAtHex()
-        if (mat) pressPieceForDrag(e, mat.uid)
+        pressPieceForDrag(e, mat?.uid, boardHex)
       }}
       onPointerUp={handleUp}
       onClick={(e: ThreeEvent<MouseEvent>) => onClick(e, boardHex)}

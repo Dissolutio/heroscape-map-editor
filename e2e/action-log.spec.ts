@@ -302,10 +302,13 @@ test('placement hotkeys rotate the preview and the action log restores selection
     .toEqual([uid])
 
   await page.keyboard.press('g')
-  await expect.poll(async () => (await snapshot(page))?.penMode).toBe('g')
+  await expect.poll(async () => (await snapshot(page))?.activeMode).toBe('g')
+  await expect.poll(async () => (await snapshot(page))?.penMode).toBe('select')
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([])
+  await page.getByRole('button', { name: /Active Piece .*Grass/ }).dblclick()
+  await expect.poll(async () => (await snapshot(page))?.penMode).toBe('g')
   const beforeRotation = await snapshot(page)
   const pieceBefore = await page.evaluate(
     (pieceUID) =>

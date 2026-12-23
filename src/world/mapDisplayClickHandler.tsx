@@ -149,12 +149,36 @@ function getAvailableLaurStackableInventory(): PieceInventory | undefined {
   )
 }
 
+function highlightUndo() {
+  try {
+    if (
+      typeof window !== 'undefined' &&
+      !localStorage.getItem('dock-undo-seen')
+    ) {
+      localStorage.setItem('dock-undo-seen', '1')
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        for (const button of document.querySelectorAll(
+          'button[aria-label^="Undo ("]',
+        ))
+          button.animate(
+            [
+              { scale: 1 },
+              { scale: 1.18, background: 'var(--accent)' },
+              { scale: 1 },
+            ],
+            { duration: 550, iterations: 2 },
+          )
+    }
+  } catch {
+    // Private browsing can disable storage. Placement must still finish.
+  }
+}
 function finishPiecePlacement(
   pieceID: string,
   previousPieceUIDs: Set<string>,
   pointerType?: string,
-  screenPoint?: { x: number; y: number },
 ) {
+  highlightUndo()
   const isTouchFirst =
     pointerType === 'touch' ||
     (typeof window !== 'undefined' &&
@@ -174,17 +198,6 @@ function finishPiecePlacement(
   }
 
   state.setSelectedPieceIDs([placedPiece.uid])
-  if (screenPoint && typeof window !== 'undefined') {
-    window.dispatchEvent(
-      new CustomEvent('hexoscape:piece-placed', {
-        detail: {
-          ...screenPoint,
-          inventoryID: placedPiece.inventoryID,
-          rotation: placedPiece.rotation,
-        },
-      }),
-    )
-  }
 }
 
 function placeStackableLaurVariant(
@@ -197,7 +210,6 @@ function placeStackableLaurVariant(
     worldPoint?: { x: number; z: number }
   },
   pointerType?: string,
-  screenPoint?: { x: number; y: number },
 ) {
   const state = useBoundStore.getState()
   const previousPieceUIDs = new Set(
@@ -222,7 +234,7 @@ function placeStackableLaurVariant(
     return
   }
 
-  finishPiecePlacement(piece.id, previousPieceUIDs, pointerType, screenPoint)
+  finishPiecePlacement(piece.id, previousPieceUIDs, pointerType)
   enqueueSnackbar({
     message: 'Placed the stackable version',
     variant: 'success',
@@ -358,6 +370,7 @@ export function createMapClickHandler({
           autoHideDuration: 2500,
         })
       } else {
+        highlightUndo()
         if (draft.pickedNumberOnce) {
           useBoundStore.getState().updateObjectiveMarkerDraft({
             pickedNumberOnce: false,
@@ -367,242 +380,250 @@ export function createMapClickHandler({
       }
       return
     }
-    const pieceMode = getPieceIDForPenMode(penMode, pieceSize)
-    const piece = piecesSoFar[pieceMode]
-    if (!piece) {
-      return
-    }
-    const currentState = useBoundStore.getState()
-    const policy = getPlacementPolicy(
-      currentState.cameraMode,
-      currentState.viewingLevel,
-    )
-    const placementBoard = {
-      boardHexes: currentState.boardHexes,
-      boardPieces: currentState.boardPieces,
-      hexMap: currentState.hexMap,
-      setsUsed: currentState.hexMap.setsUsed,
-    }
-    const previousPieceUIDs = new Set(
-      currentState.boardPieces.map((boardPiece) => boardPiece.uid),
-    )
-    const placementPlan = resolvePlacementPlan(
-      piece,
-      hex,
+    placeFromGesture(
+      getPieceIDForPenMode(penMode, pieceSize),
       penModeRotation,
-      placementBoard,
-      {
-        worldPoint: event.point
-          ? { x: event.point.x, z: event.point.z }
-          : undefined,
-        policy,
-      },
+      hex,
+      event.point,
+      { paintTile, boardHexes, boardPieces, toggleSelectedPieceID },
+      event.pointerType,
+      event.shiftKey || event.ctrlKey || event.metaKey,
     )
-    const placement = placementPlan.resolution
-    const placementRequest = {
-      pointerHex: hex,
-      rotation: penModeRotation,
-      worldPoint: event.point
-        ? { x: event.point.x, z: event.point.z }
-        : undefined,
+  }
+}
+
+/** Taps, strokes and stock drops share the same resolver and commit path. */
+export function placeFromGesture(
+  pieceMode: string,
+  penModeRotation: number,
+  hex: BoardHex,
+  point?: { x: number; z: number },
+  {
+    paintTile,
+    boardHexes,
+    boardPieces,
+    toggleSelectedPieceID,
+  }: Pick<
+    ClickHandlerDependencies,
+    'paintTile' | 'boardHexes' | 'boardPieces' | 'toggleSelectedPieceID'
+  > = useBoundStore.getState(),
+  pointerType?: string,
+  multi = false,
+) {
+  const piece = piecesSoFar[pieceMode]
+  if (!piece) {
+    return
+  }
+  const currentState = useBoundStore.getState()
+  const policy = getPlacementPolicy(
+    currentState.cameraMode,
+    currentState.viewingLevel,
+  )
+  const placementBoard = {
+    boardHexes: currentState.boardHexes,
+    boardPieces: currentState.boardPieces,
+    hexMap: currentState.hexMap,
+    setsUsed: currentState.hexMap.setsUsed,
+  }
+  const previousPieceUIDs = new Set(
+    currentState.boardPieces.map((boardPiece) => boardPiece.uid),
+  )
+  const placementPlan = resolvePlacementPlan(
+    piece,
+    hex,
+    penModeRotation,
+    placementBoard,
+    {
+      worldPoint: point ? { x: point.x, z: point.z } : undefined,
+      policy,
+    },
+  )
+  const placement = placementPlan.resolution
+  const placementRequest = {
+    pointerHex: hex,
+    rotation: penModeRotation,
+    worldPoint: point ? { x: point.x, z: point.z } : undefined,
+  }
+  if (isPlacementBlocked(placement)) {
+    const message =
+      placementBlockedMessages[placement.blocked] ??
+      (policy.mode === 'exact'
+        ? 'This piece cannot be placed on that surface.'
+        : undefined)
+    if (message) {
+      enqueueSnackbar({ message, variant: 'warning', autoHideDuration: 5000 })
     }
-    if (isPlacementBlocked(placement)) {
-      const message =
-        placementBlockedMessages[placement.blocked] ??
-        (policy.mode === 'exact'
-          ? 'This piece cannot be placed on that surface.'
-          : undefined)
-      if (message) {
-        enqueueSnackbar({ message, variant: 'warning', autoHideDuration: 5000 })
-      }
+    triggerHaptic('placementRefused', currentState.isVibrationEnabled)
+    return
+  }
+  if (policy.mode === 'exact') {
+    const evaluation = evaluatePlacementPlan(placementBoard, placementPlan, {
+      glyphsFollowLand: currentState.isOverlayPiecesFollowLand,
+    })
+    if (evaluation.status === 'blocked') {
+      enqueueSnackbar({
+        message:
+          placementBlockedMessages[
+            evaluation.reason as keyof typeof placementBlockedMessages
+          ] ??
+          evaluation.reason ??
+          'This placement is not allowed.',
+        variant: 'warning',
+        autoHideDuration: 5000,
+      })
       triggerHaptic('placementRefused', currentState.isVibrationEnabled)
       return
     }
-    if (policy.mode === 'exact') {
-      const evaluation = evaluatePlacementPlan(placementBoard, placementPlan, {
-        glyphsFollowLand: currentState.isOverlayPiecesFollowLand,
+  }
+
+  const stackableID = getLaurStackableVariantID(piece.id)
+  const target = boardPieces.find(
+    (boardPiece) => boardPiece.uid === hex.boardPieceUID,
+  )
+  if (stackableID && target) {
+    const stackablePiece = piecesSoFar[stackableID]
+    if (!stackablePiece) {
+      throw new Error(`Missing Laur stackable piece definition: ${stackableID}`)
+    }
+    const stackablePlacement = resolvePlacement(
+      stackablePiece,
+      hex,
+      penModeRotation,
+      { boardHexes, boardPieces, hexMap: currentState.hexMap },
+      {
+        worldPoint: point ? { x: point.x, z: point.z } : undefined,
+        policy,
+      },
+    )
+    if (!isPlacementBlocked(stackablePlacement)) {
+      const isStackPosition =
+        stackablePlacement.rule === 'pillarStack' ||
+        (stackablePlacement.rule === 'laurAddon' &&
+          stackablePlacement.altitude ===
+            target.altitude + LAUR_ADDON_STACK_INCREMENT)
+      const decision = decideLaurVariantPlacement({
+        penID: piece.id,
+        target: {
+          inventoryID: target.inventoryID,
+          isStackPosition,
+        },
+        availableInventory: isStackPosition
+          ? getAvailableLaurStackableInventory()
+          : undefined,
       })
-      if (evaluation.status === 'blocked') {
+      if (decision.kind === 'ask') {
         enqueueSnackbar({
-          message:
-            placementBlockedMessages[
-              evaluation.reason as keyof typeof placementBlockedMessages
-            ] ??
-            evaluation.reason ??
-            'This placement is not allowed.',
+          message: LAUR_STACKABLE_VARIANT_UNAVAILABLE_MESSAGE,
           variant: 'warning',
-          autoHideDuration: 5000,
+          action: (snackbarId) => (
+            <Button
+              variant="plain"
+              onClick={() => {
+                closeSnackbar(snackbarId)
+                placeStackableLaurVariant(
+                  stackablePiece,
+                  stackablePlacement,
+                  policy,
+                  placementRequest,
+                  pointerType,
+                )
+              }}
+            >
+              Switch anyway
+            </Button>
+          ),
+          autoHideDuration: 10000,
         })
-        triggerHaptic('placementRefused', currentState.isVibrationEnabled)
+        return
+      }
+      if (decision.kind === 'place-as' && decision.pieceID !== piece.id) {
+        placeStackableLaurVariant(
+          stackablePiece,
+          stackablePlacement,
+          policy,
+          placementRequest,
+          pointerType,
+        )
         return
       }
     }
+  }
 
-    const stackableID = getLaurStackableVariantID(piece.id)
-    const target = boardPieces.find(
-      (boardPiece) => boardPiece.uid === hex.boardPieceUID,
-    )
-    if (stackableID && target) {
-      const stackablePiece = piecesSoFar[stackableID]
-      if (!stackablePiece) {
-        throw new Error(
-          `Missing Laur stackable piece definition: ${stackableID}`,
-        )
-      }
-      const stackablePlacement = resolvePlacement(
-        stackablePiece,
-        hex,
-        penModeRotation,
-        { boardHexes, boardPieces, hexMap: currentState.hexMap },
-        {
-          worldPoint: event.point
-            ? { x: event.point.x, z: event.point.z }
-            : undefined,
-          policy,
-        },
-      )
-      if (!isPlacementBlocked(stackablePlacement)) {
-        const isStackPosition =
-          stackablePlacement.rule === 'pillarStack' ||
-          (stackablePlacement.rule === 'laurAddon' &&
-            stackablePlacement.altitude ===
-              target.altitude + LAUR_ADDON_STACK_INCREMENT)
-        const decision = decideLaurVariantPlacement({
-          penID: piece.id,
-          target: {
-            inventoryID: target.inventoryID,
-            isStackPosition,
-          },
-          availableInventory: isStackPosition
-            ? getAvailableLaurStackableInventory()
-            : undefined,
-        })
-        if (decision.kind === 'ask') {
-          enqueueSnackbar({
-            message: LAUR_STACKABLE_VARIANT_UNAVAILABLE_MESSAGE,
-            variant: 'warning',
-            action: (snackbarId) => (
-              <Button
-                variant="plain"
-                onClick={() => {
-                  closeSnackbar(snackbarId)
-                  placeStackableLaurVariant(
-                    stackablePiece,
-                    stackablePlacement,
-                    policy,
-                    placementRequest,
-                    event.pointerType,
-                    { x: event.clientX, y: event.clientY },
-                  )
-                }}
-              >
-                Switch anyway
-              </Button>
-            ),
-            autoHideDuration: 10000,
-          })
-          return
-        }
-        if (decision.kind === 'place-as' && decision.pieceID !== piece.id) {
-          placeStackableLaurVariant(
-            stackablePiece,
-            stackablePlacement,
-            policy,
-            placementRequest,
-            event.pointerType,
-            { x: event.clientX, y: event.clientY },
-          )
-          return
-        }
-      }
-    }
-
-    const { coords, altitude, rotation } = placement
-    const error = paintTile({
-      piece,
-      clickedHexCoords: coords,
-      altitude,
-      rotation,
-      placementPolicy: policy,
-      placementRequest,
-      automaticBases: placementPlan.automaticBases?.map(
-        ({ piece, coords, altitude, rotation }) => ({
-          piece,
-          clickedHexCoords: coords,
-          altitude,
-          rotation,
-        }),
-      ),
-    })
-    // A fluid tile stacked on fluid tops out half a level up; warn when that
-    // makes a straight run taller than the real tiles line up.
-    if (
-      !error &&
-      placement.rule === 'land' &&
-      isFluidTerrainHex(piece.terrain)
-    ) {
-      const { boardHexes: hexesAfterPaint } = useBoundStore.getState()
-      const footprint = getPieceTemplateCoords({
-        clickedHex: coords,
+  const { coords, altitude, rotation } = placement
+  const error = paintTile({
+    piece,
+    clickedHexCoords: coords,
+    altitude,
+    rotation,
+    placementPolicy: policy,
+    placementRequest,
+    automaticBases: placementPlan.automaticBases?.map(
+      ({ piece, coords, altitude, rotation }) => ({
+        piece,
+        clickedHexCoords: coords,
+        altitude,
         rotation,
-        template: piece.template,
-        isVsTile: false,
-      })
-      const runLengths = footprint.map((coord) => ({
-        previous: getFluidRunLengthAt(boardHexes, coord, altitude),
-        current: getFluidRunLengthAt(hexesAfterPaint, coord, altitude + 0.5),
-      }))
-      if (
-        runLengths.some(({ previous, current }) =>
-          didFluidStackCrossWarningLimit(previous, current),
-        )
-      ) {
-        warnIfTallFluidStack(
-          enqueueSnackbar,
-          Math.max(...runLengths.map(({ current }) => current)),
-        )
-      }
-    }
-    // Error from add/remove piece, report error and select piece
-    if (error?.message === IDENTICAL_PIECE_MESSAGE) return
-    if (error) {
-      console.log('🚀 ~ error:', error)
-      enqueueSnackbar({
-        message: `Add piece error: ${error.message}.`,
-        variant: 'error',
-        autoHideDuration: 5000,
-      })
-      // as a hacky thing, if we didn't paint a piece maybe the user was trying to select one
-      toggleSelectedPieceID(
-        hex.boardPieceUID ?? '',
-        event.shiftKey || event.ctrlKey || event.metaKey,
+      }),
+    ),
+  })
+  // A fluid tile stacked on fluid tops out half a level up; warn when that
+  // makes a straight run taller than the real tiles line up.
+  if (!error && placement.rule === 'land' && isFluidTerrainHex(piece.terrain)) {
+    const { boardHexes: hexesAfterPaint } = useBoundStore.getState()
+    const footprint = getPieceTemplateCoords({
+      clickedHex: coords,
+      rotation,
+      template: piece.template,
+      isVsTile: false,
+    })
+    const runLengths = footprint.map((coord) => ({
+      previous: getFluidRunLengthAt(boardHexes, coord, altitude),
+      current: getFluidRunLengthAt(hexesAfterPaint, coord, altitude + 0.5),
+    }))
+    if (
+      runLengths.some(({ previous, current }) =>
+        didFluidStackCrossWarningLimit(previous, current),
+      )
+    ) {
+      warnIfTallFluidStack(
+        enqueueSnackbar,
+        Math.max(...runLengths.map(({ current }) => current)),
       )
     }
-    // Placed new piece, deselect piece
-    else {
-      if (
-        piece.terrain === HexTerrain.startZone &&
-        !useBoundStore.getState().isShowStartZones
-      ) {
-        enqueueSnackbar({
-          message: START_ZONES_HIDDEN_MESSAGE,
-          variant: 'info',
-        })
-      }
-      if (
-        (piece.terrain === HexTerrain.glyphPower ||
-          piece.terrain === HexTerrain.glyphTreasure) &&
-        !useBoundStore.getState().isShowGlyphs
-      ) {
-        enqueueSnackbar({
-          message: GLYPHS_HIDDEN_MESSAGE,
-          variant: 'info',
-        })
-      }
-      finishPiecePlacement(piece.id, previousPieceUIDs, event.pointerType, {
-        x: event.clientX,
-        y: event.clientY,
+  }
+  // Error from add/remove piece, report error and select piece
+  if (error?.message === IDENTICAL_PIECE_MESSAGE) return
+  if (error) {
+    console.log('🚀 ~ error:', error)
+    enqueueSnackbar({
+      message: `Add piece error: ${error.message}.`,
+      variant: 'error',
+      autoHideDuration: 5000,
+    })
+    // as a hacky thing, if we didn't paint a piece maybe the user was trying to select one
+    toggleSelectedPieceID(hex.boardPieceUID ?? '', multi)
+  }
+  // Placed new piece, deselect piece
+  else {
+    if (
+      piece.terrain === HexTerrain.startZone &&
+      !useBoundStore.getState().isShowStartZones
+    ) {
+      enqueueSnackbar({
+        message: START_ZONES_HIDDEN_MESSAGE,
+        variant: 'info',
       })
     }
+    if (
+      (piece.terrain === HexTerrain.glyphPower ||
+        piece.terrain === HexTerrain.glyphTreasure) &&
+      !useBoundStore.getState().isShowGlyphs
+    ) {
+      enqueueSnackbar({
+        message: GLYPHS_HIDDEN_MESSAGE,
+        variant: 'info',
+      })
+    }
+    finishPiecePlacement(piece.id, previousPieceUIDs, pointerType)
   }
 }

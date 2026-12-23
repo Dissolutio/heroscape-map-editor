@@ -248,6 +248,7 @@ test('phone touch pans and pinches without placing a piece', async ({
       count: window.__TEST__?.snapshot().pieceCount,
     }))
     if (!before.camera) throw new Error('Camera pose unavailable')
+    await page.keyboard.press('Escape')
     // The new piece is selected, so a finger on it would drag it. Pan and
     // pinch from empty table instead.
     const emptyPoint = await page.evaluate(
@@ -404,7 +405,7 @@ for (const cameraMode of ['birdsEye', 'free'] as const) {
   })
 }
 
-test('a second finger cancels a selected-piece touch drag without dropping', async ({
+test('a second finger turns a selected piece without dropping until release', async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -461,7 +462,7 @@ test('a second finger cancels a selected-piece touch drag without dropping', asy
     })
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchMove',
-      touchPoints: [{ x: x + 20, y, id: 1 }],
+      touchPoints: [{ x, y: y + 64, id: 1 }],
     })
     await expect
       .poll(() => page.evaluate(() => window.__TEST__?.snapshot().drag?.state))
@@ -469,13 +470,13 @@ test('a second finger cancels a selected-piece touch drag without dropping', asy
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchStart',
       touchPoints: [
-        { x: x + 20, y, id: 1 },
+        { x, y: y + 64, id: 1 },
         { x: x + 60, y, id: 2 },
       ],
     })
     await expect
       .poll(() => page.evaluate(() => window.__TEST__?.snapshot().drag))
-      .toBeNull()
+      .toMatchObject({ state: 'dragging' })
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchEnd',
       touchPoints: [],
@@ -493,7 +494,7 @@ test('a second finger cancels a selected-piece touch drag without dropping', asy
       .toMatchObject({
         pieceCoords: before?.pieceCoords,
         altitude: before?.altitude,
-        rotation: before?.rotation,
+        rotation: ((before?.rotation ?? 0) + 1) % 6,
       })
     expect(
       await page.evaluate(() => window.__TEST__?.snapshot().pieceCount),

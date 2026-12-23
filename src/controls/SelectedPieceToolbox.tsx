@@ -1,4 +1,5 @@
-import { useMemo, type ReactNode } from 'react'
+import { Switch } from '@/components/ui/checkbox'
+import { useMemo } from 'react'
 import {
   getConflictPeerNames,
   openConflictInspection,
@@ -16,6 +17,7 @@ import { piecesSoFar } from '../data/pieces'
 import { PieceFootprintPreview } from './PieceFootprintPreview'
 import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode'
 import useBoundStore from '../store/store'
+import { SELECT_PEN_MODE } from '../types'
 import { rotateSelectedPieces } from './rotateSelectedPieces'
 import {
   hasCastleBaseWallPair,
@@ -26,13 +28,8 @@ import { getSelectedPieceProblem } from '../data/selectedPieceProblem'
 import { getMostImportantPlacementPreviewProblem } from '../data/placementPreview'
 import { selectWithEverythingOnTop } from '../selection/selectionMenuActions'
 
-export function SelectedPieceToolbox({
-  onDone,
-  selectButton,
-}: {
-  onDone: () => void
-  selectButton?: ReactNode
-}) {
+export function SelectedPieceToolbox({ onDone }: { onDone: () => void }) {
+  const multi = useBoundStore((s) => s.isPhoneMultiSelect)
   const boardPieces = useBoundStore((state) => state.boardPieces)
   const boardHexes = useBoundStore((state) => state.boardHexes)
   const selectedPieceIDs = useBoundStore((state) => state.selectedPieceIDs)
@@ -184,10 +181,32 @@ export function SelectedPieceToolbox({
             <span>Alt {firstPiece.altitude} · Drag the piece on the map</span>
           )}
         </div>
-        <Button className="build-toolbox-done" onClick={onDone}>
+        <label
+          htmlFor="phone-multi"
+          className="flex min-h-11 items-center gap-1 text-xs"
+        >
+          <Switch
+            id="phone-multi"
+            checked={multi}
+            onChange={(event) => {
+              const store = useBoundStore.getState()
+              store.togglePenMode(SELECT_PEN_MODE, { preserveSelection: true })
+              store.setIsPhoneMultiSelect(event.target.checked)
+              if (!event.target.checked) onDone()
+            }}
+          />
+          Multi-select{multi ? ` (${selectedPieceIDs.length})` : ''}
+        </label>
+        <Button
+          className="build-toolbox-done"
+          onClick={() => {
+            useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
+            useBoundStore.getState().setIsPhoneMultiSelect(false)
+            onDone()
+          }}
+        >
           Done
         </Button>
-        {selectButton}
       </div>
       <div className="build-toolbox-actions">
         <Button

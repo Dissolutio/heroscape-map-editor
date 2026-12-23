@@ -106,6 +106,9 @@ export type E2ESnapshot = {
   viewingLevel: number
   cameraMode: 'free' | 'birdsEye'
   birdsEyeLook: 'models' | 'flatTiles'
+  activePieceID: string
+  activeMode: string
+  activeSize: number
   penMode: string
   penPieceID: string
   penModeRotation: number

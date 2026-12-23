@@ -167,7 +167,7 @@ function SolidCapInstance({
       onPointerLeave={handlePointerOut}
       onPointerUp={handlePointerUp}
       onPointerDown={(e: ThreeEvent<PointerEvent>) =>
-        isVisible && pressPieceForDrag(e, boardHex.boardPieceUID)
+        isVisible && pressPieceForDrag(e, boardHex.boardPieceUID, boardHex)
       }
       onPointerMove={(e: ThreeEvent<PointerEvent>) => {
         if (!isVisible) return
