@@ -20,7 +20,9 @@ import { piecesSoFar } from './pieces'
 import getPieceTemplateCoords from './rotationTransforms'
 import {
   type PillarPortIndex,
+  buildPillarPortIndex,
   getMissingLaurAddonPorts,
+  getLaurAddonPillarUIDs,
 } from './laurAddonSupport'
 import {
   getPortPieceRotations,
@@ -259,12 +261,20 @@ export function getPieceSupport(
     underHexes.every((hex) => hex?.terrain === HexTerrain.empty)
 
   if (isPortAddonPieceID(candidate.inventoryID)) {
+    const addonPiece = { ...candidate, uid: '' }
+    const pillarPortIndex =
+      options.pillarPortIndex ?? buildPillarPortIndex(board.boardPieces)
     const missingPorts = getMissingLaurAddonPorts(
       board,
-      { ...candidate, uid: '' },
-      options.pillarPortIndex,
+      addonPiece,
+      pillarPortIndex,
     )
-    if (missingPorts?.length === 0) return { supported: true }
+    if (missingPorts?.length === 0) {
+      for (const uid of getLaurAddonPillarUIDs(addonPiece, pillarPortIndex)) {
+        noteSupportProvider(uid)
+      }
+      return { supported: true }
+    }
     return {
       supported: false,
       reason: {
@@ -510,17 +520,19 @@ export function getPieceSupport(
       (isBridgingObstaclePieceID(candidate.inventoryID) &&
         isSolidUnderAtLeastOne()) ||
       isPlacingOnTable()
-    const isLaurPillarStack =
-      isLaurPillarID(candidate.inventoryID) &&
-      Boolean(
-        getSupportingLaurPillar(board.boardPieces, {
+    const supportingLaurPillar = isLaurPillarID(candidate.inventoryID)
+      ? getSupportingLaurPillar(board.boardPieces, {
           uid: '',
           inventoryID: candidate.inventoryID,
           pieceCoords: candidate.pieceCoords,
           rotation: candidate.rotation,
           altitude: candidate.altitude,
-        }),
-      )
+        })
+      : undefined
+    if (supportingLaurPillar) {
+      noteSupportProvider(supportingLaurPillar.uid)
+    }
+    const isLaurPillarStack = Boolean(supportingLaurPillar)
     return isObstacleSupported || isLaurPillarStack
       ? { supported: true }
       : unsupportedAt(

@@ -252,67 +252,6 @@ test('a right-button camera drag does not select the piece under release', async
     r: 2,
   })
 
-  test('selecting everything on top moves a three-piece stack in one undo', async ({
-    page,
-  }) => {
-    const map = {
-      ...FIXTURE_HEX_MAP,
-      id: 'e2e-select-everything-on-top',
-      name: 'E2E Select Everything on Top',
-      width: 8,
-      length: 8,
-    }
-    await page.goto(mapUrl(map, ['0~0~2~0~g1', '1~0~2~0~g1', '2~0~2~0~g1']))
-    await waitForAppReady(page)
-    await setBirdsEyeAtLevel(page, 1)
-    await setPen(page, 'select', 0)
-    const stack = await Promise.all(
-      [0, 1, 2].map((altitude) =>
-        findPieceUid(page, {
-          inventoryID: 'g1',
-          q: 0,
-          r: 2,
-          altitude,
-        }),
-      ),
-    )
-    const before = await page.evaluate(() => window.__TEST__?.listPieces())
-    const undo = page.getByRole('button', { name: /^Undo \(/ })
-    const undoCount = async () =>
-      Number((await undo.getAttribute('aria-label'))?.match(/\d+/)?.[0])
-    const originalUndoCount = await undoCount()
-
-    await rightClickPiece(page, stack[0])
-    await chooseAction(page, 'Select with everything on top')
-    await expect
-      .poll(async () => (await snapshot(page))?.selectedPieceIDs)
-      .toEqual(stack)
-    expect(await undoCount()).toBe(originalUndoCount)
-
-    await dragPiece(page, stack[0], { q: 1, r: 1, altitude: 0 })
-    await expect
-      .poll(async () => {
-        const after = await page.evaluate(() => window.__TEST__?.listPieces())
-        return stack.map(
-          (uid) =>
-            after?.find((candidate) => candidate.uid === uid)?.pieceCoords,
-        )
-      })
-      .toEqual(stack.map(() => ({ q: 1, r: 1, s: -2 })))
-    expect(await undoCount()).toBe(originalUndoCount + 1)
-
-    await undo.click()
-    await expect
-      .poll(async () => {
-        const after = await page.evaluate(() => window.__TEST__?.listPieces())
-        return stack.map((uid) =>
-          after?.find((candidate) => candidate.uid === uid),
-        )
-      })
-      .toEqual(
-        stack.map((uid) => before?.find((candidate) => candidate.uid === uid)),
-      )
-  })
   const sand = await findPieceUid(page, { inventoryID: 's1' })
   await clickPiece(page, sand)
   await expect
@@ -338,4 +277,68 @@ test('a right-button camera drag does not select the piece under release', async
   await expect
     .poll(async () => (await snapshot(page))?.selectedPieceIDs)
     .toEqual([sand])
+})
+
+test('selecting everything on top moves a three-piece stack in one undo', async ({
+  page,
+}) => {
+  const map = {
+    ...FIXTURE_HEX_MAP,
+    id: 'e2e-select-everything-on-top',
+    name: 'E2E Select Everything on Top',
+    width: 8,
+    length: 8,
+  }
+  await page.goto(mapUrl(map, ['0~0~2~0~g1', '1~0~2~0~g1', '2~0~2~0~g1']))
+  await waitForAppReady(page)
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
+    .toBe(3)
+  await setBirdsEyeAtLevel(page, 1)
+  await setPen(page, 'select', 0)
+  const stack = await Promise.all(
+    [0, 1, 2].map((altitude) =>
+      findPieceUid(page, {
+        inventoryID: 'g1',
+        q: 0,
+        r: 2,
+        altitude,
+      }),
+    ),
+  )
+  const before = await page.evaluate(() => window.__TEST__?.listPieces())
+  const undo = page.getByRole('button', { name: /^Undo \(/ })
+  const undoCount = async () =>
+    Number((await undo.getAttribute('aria-label'))?.match(/\d+/)?.[0])
+  const originalUndoCount = await undoCount()
+
+  await rightClickPiece(page, stack[0])
+  await chooseAction(page, 'Select with everything on top')
+  await expect
+    .poll(async () => (await snapshot(page))?.selectedPieceIDs)
+    .toEqual(stack)
+  expect(await undoCount()).toBe(originalUndoCount)
+
+  await dragPiece(page, stack[0], { q: 1, r: 1, altitude: 0 })
+  await expect
+    .poll(async () => {
+      const after = await page.evaluate(() => window.__TEST__?.listPieces())
+      return stack.map(
+        (uid) => after?.find((candidate) => candidate.uid === uid)?.pieceCoords,
+      )
+    })
+    .toEqual(stack.map(() => ({ q: 1, r: 1, s: -2 })))
+  expect(await undoCount()).toBe(originalUndoCount + 1)
+
+  await undo.click()
+  await expect
+    .poll(async () => {
+      const after = await page.evaluate(() => window.__TEST__?.listPieces())
+      return stack.map((uid) =>
+        after?.find((candidate) => candidate.uid === uid),
+      )
+    })
+    .toEqual(
+      stack.map((uid) => before?.find((candidate) => candidate.uid === uid)),
+    )
 })

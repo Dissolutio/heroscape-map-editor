@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { getPieceEdgeId } from '../data/hexGrid/pieceFeatures'
 import { hexesForEdge } from '../data/hexGrid/edgesAndNodes'
+import { getPillarPortFeatures } from '../data/laurPillarPorts'
 import { getLaurAddonFeatureId } from '../data/laurAddonPlacement'
+import { getPortAddonEnds } from '../data/portPieces'
 import { piecesSoFar } from '../data/pieces'
 import { getVoidMatHexes } from '../data/voidMat'
 import getPieceTemplateCoords from '../data/rotationTransforms'
@@ -239,6 +241,53 @@ describe('selection menu pure actions', () => {
     expect(
       selectWithEverythingOnTop(grass.boardPieces, grass.boardHexes, ['water']),
     ).toEqual(['water', 'stacked-water', 'grass'])
+  })
+
+  it('includes a Laur ruin and stacked pillar supported by the selection', () => {
+    const table = makeTable(16)
+    const center = table.center
+    const land = put(table, Pieces.grass1, center, 0, 'land')
+    const basePillar = piece(
+      'base-pillar',
+      Pieces.laurWallSquarePillar,
+      center,
+      1,
+    )
+    const addon = piece('addon', Pieces.laurWallRuin1, center, 9)
+    const addonEnds = getPortAddonEnds(addon)
+    if (!addonEnds) throw new Error('test setup: invalid Laur add-on')
+    const upperPillars = addonEnds.map(({ coords, featureId }, index) => {
+      const rotation = [0, 1, 2, 3, 4, 5].find((candidate) =>
+        getPillarPortFeatures(
+          Pieces.laurWallPillarStackable,
+          coords,
+          candidate,
+        ).some((port) => port.featureId === featureId),
+      )
+      if (rotation === undefined) {
+        throw new Error('test setup: no pillar rotation matches add-on')
+      }
+      return piece(
+        `upper-pillar-${index}`,
+        Pieces.laurWallPillarStackable,
+        coords,
+        9,
+        rotation,
+      )
+    })
+    const board = selectionBoard(
+      [...land.boardPieces, basePillar, ...upperPillars, addon],
+      Object.values(land.boardHexes),
+    )
+
+    expect(
+      selectWithEverythingOnTop(board.boardPieces, board.boardHexes, ['land']),
+    ).toEqual([
+      'land',
+      'base-pillar',
+      ...upperPillars.map(({ uid }) => uid),
+      'addon',
+    ])
   })
 
   it('selects hidden higher pieces and reports when there is nothing above', () => {
