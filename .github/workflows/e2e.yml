@@ -16,12 +16,88 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The suite runs on software WebGL with one worker per job, so one job takes
-  # 10+ minutes and grows with every spec. Shards run in parallel; with three,
-  # shard 2 reached about 17 minutes of tests and hit the 20-minute job limit,
-  # so the suite is split five ways to keep each shard well under it.
+  # Decides whether the browser tests are worth running. A PR that only
+  # touches docs skips them; the jobs then report "skipped", which branch
+  # protection treats as passing. Pushes and manual runs always test.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.diff.outputs.app }}
+    steps:
+      - name: Checkout repository
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/checkout@v4
+        with:
+          # the PR's merge commit and its first parent, the base branch
+          fetch-depth: 2
+
+      - name: Look for changes outside the docs
+        id: diff
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only HEAD^1 HEAD)
+          echo "Changed files:"
+          echo "$files"
+          # Docs: any Markdown file, docs/, LICENSE and the agent notes.
+          # release-notes.md is not a doc: the What's New dialog imports it.
+          app=$(echo "$files" \
+            | grep -vE '\.md$|^docs/|^LICENSE$|^\.github/agents/' \
+            || true)
+          if echo "$files" | grep -qE '^release-notes\.md$|^(src|public)/'; then
+            app=yes
+          fi
+          if [ -n "$app" ]; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Docs only: skipping the browser tests."
+            echo "app=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # A five-test sample of the suite (tests tagged @smoke) that reports in a
+  # few minutes, long before the shards finish.
+  e2e-smoke:
+    name: e2e-smoke
+    needs: changes
+    if: ${{ needs.changes.outputs.app == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Run smoke tests
+        run: npm run test:e2e:smoke
+
+      - name: Upload Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-smoke
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
   e2e-shard:
     name: e2e (shard ${{ matrix.shard }}/5)
+    needs: changes
+    if: ${{ needs.changes.outputs.app == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -60,15 +136,24 @@ jobs:
           if-no-files-found: ignore
 
   # Keeps the single check name "e2e" for branch protection and humans.
+  # "skipped" shards mean a docs-only PR, which passes; that only counts if
+  # the changes job itself succeeded.
   e2e:
     name: e2e
-    needs: e2e-shard
+    needs: [changes, e2e-shard]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
       - name: All shards passed
         run: |
-          if [ "${{ needs.e2e-shard.result }}" != "success" ]; then
-            echo "e2e shards result: ${{ needs.e2e-shard.result }}"
+          changes="${{ needs.changes.result }}"
+          shards="${{ needs.e2e-shard.result }}"
+          if [ "$changes" != "success" ]; then
+            echo "changes job result: $changes"
             exit 1
           fi
+          if [ "$shards" != "success" ] && [ "$shards" != "skipped" ]; then
+            echo "e2e shards result: $shards"
+            exit 1
+          fi
+          echo "changes: $changes, shards: $shards"

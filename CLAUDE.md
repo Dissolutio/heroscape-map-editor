@@ -26,11 +26,15 @@ These match CI (`.github/workflows/ci.yml`):
 - `npx tsc -b` and `npx tsc -p e2e`
 - `npm test` (Vitest) and `npm run build`
 
-CI runs the e2e suite in 5 shards on every PR into `dev`. Agents on the
-owner's machine don't run it locally (it takes about 40 minutes there).
+CI runs the e2e suite in 5 shards on every PR into `dev` (skipped for
+docs-only PRs), plus `e2e-smoke`, five tagged tests that report in a few
+minutes. Agents on the owner's machine don't run the full suite locally (it
+takes about 40 minutes there). When a change touches the UI or the map,
+they may run `npm run test:e2e:smoke` (about two minutes) and the one or
+two specs for the feature they changed (`npx playwright test <spec>`).
 They run any checks they need locally, then push, report and stop. They
 never wait for or watch cloud CI on a PR; the PM reviews CI and re-prompts
-if more is needed.
+if more is needed. Plans for faster CI: `docs/ci-feedback-loop.md`.
 
 ## Project decisions
 

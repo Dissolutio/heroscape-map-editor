@@ -160,9 +160,9 @@ test('touch screens hide hotkey hints until keyboard use', async ({
   }
 })
 
-test('mobile places first, then adjusts, repeats, deletes, and finishes', async ({
-  page,
-}) => {
+test('mobile places first, then adjusts, repeats, deletes, and finishes', {
+  tag: '@smoke',
+}, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)

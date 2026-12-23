@@ -47,9 +47,9 @@ async function dispatchFileDrop(
   )
 }
 
-test('loads dropped JSON and VirtualScape maps without opening the file', async ({
-  page,
-}) => {
+test('loads dropped JSON and VirtualScape maps without opening the file', {
+  tag: '@smoke',
+}, async ({ page }) => {
   await page.goto(mapUrl(FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS))
   await waitForAppReady(page)
 
