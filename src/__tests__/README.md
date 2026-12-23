@@ -23,6 +23,9 @@ hit priority.
 `birds-eye-level-commands.test.ts` covers empty-level navigation, half-levels,
 rigid group moves, and fixed Void Marker refusals.
 
+`terrain-set-picker.test.ts` covers pick counts, effective constraint source,
+and grouping every registered terrain set exactly once.
+
 `birds-eye-placement.test.ts` covers exact-level placement, fluid surface
 conversion, previews, fixed pieces, seated bases, and fixed-level dragging.
 
