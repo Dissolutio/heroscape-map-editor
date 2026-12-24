@@ -45,7 +45,9 @@ export function PiecePicker({
   const includeVC = useBoundStore((s) => s.includeVCContent)
   const setIncludeVC = useBoundStore((s) => s.toggleIncludeVCContent)
   const editConstraints = useBoundStore((s) => s.toggleIsEditMapDialogOpen)
-  const [family, setFamily] = useState(pickerFamilyFor.get(current) ?? 'Land')
+  const [family, setFamily] = useState(
+    pickerFamilyFor.get(current) ?? 'Full-height terrain',
+  )
   const [query, setQuery] = useState('')
   const { hotkeyLookup } = useHotkeyConfig()
   const inventory = getEffectiveTerrainConstraintInventory({

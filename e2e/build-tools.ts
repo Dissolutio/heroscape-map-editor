@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { buildPickerGroups } from '../src/data/buildPickerFamilies'
 import { openDrawer } from './drawer'
 
 export function buildDock(page: Page) {
@@ -33,9 +34,10 @@ export async function pickPieceByName(page: Page, name: string) {
     (await stock.isEnabled()) &&
     (await stock.getAttribute('data-stock'))
   ) {
+    const paint = buildDock(page).getByRole('button', { name: 'Paint' })
     if (
       (await stock.getAttribute('aria-pressed')) !== 'true' ||
-      !(await page.getByText('Stop painting', { exact: true }).isVisible())
+      (await paint.getAttribute('aria-pressed')) !== 'true'
     )
       await stock.dblclick()
     return buildDock(page)
@@ -47,6 +49,61 @@ export async function pickPieceByName(page: Page, name: string) {
   if (name !== 'Objective Marker')
     await dock.getByRole('button', { name: /^Active Piece / }).dblclick()
   return dock
+}
+
+export async function stockPiece(page: Page, id: string) {
+  const dock = buildDock(page)
+  const group = buildPickerGroups.find((candidate) =>
+    candidate.ids.includes(id),
+  )
+  if (!group) throw new Error(`Piece ${id} is not in the build picker`)
+  const stock = dock.locator(`.stock-row [data-stock="${id}"]`)
+  const category = group.heading
+    ? dock.getByRole('button', { name: group.heading, exact: true })
+    : dock.locator('.stock-row .stock-category')
+  if (await stock.isVisible()) return stock
+
+  const back = dock.locator('.stock-row > button.stock.family')
+  let currentFamily =
+    (await back.count()) > 0
+      ? ((await back.getAttribute('data-family')) ?? '')
+      : ''
+  if (currentFamily) {
+    const familyBack = back.filter({ hasText: `‹ ${currentFamily}` })
+    if (!(await familyBack.isVisible())) {
+      await back.dispatchEvent('click')
+      await familyBack.waitFor({ state: 'visible' })
+    }
+    if (currentFamily !== group.family) {
+      await familyBack.dispatchEvent('click')
+      currentFamily = ''
+      if (group.heading)
+        await dock
+          .locator('.stock-family')
+          .getByRole('button', { name: group.family, exact: true })
+          .waitFor({ state: 'visible' })
+      else await stock.waitFor({ state: 'visible' })
+    }
+  }
+  if (!currentFamily && group.heading) {
+    await dock
+      .locator('.stock-family')
+      .getByRole('button', { name: group.family, exact: true })
+      .dispatchEvent('click')
+    if (group.heading && group.ids.length > 1)
+      await category.waitFor({ state: 'visible' })
+  }
+
+  if (group.heading) {
+    if (group.ids.length === 1) await stock.waitFor({ state: 'visible' })
+    else if (await category.isVisible()) {
+      await category.dispatchEvent('click')
+      await stock.waitFor({ state: 'visible' })
+    }
+  } else await stock.waitFor({ state: 'visible' })
+  if (!(await stock.isVisible()))
+    throw new Error(`Piece ${id} is not visible in the build dock`)
+  return stock
 }
 
 export async function openResizeShift(page: Page) {

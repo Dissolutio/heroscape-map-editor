@@ -30,9 +30,9 @@ import {
   pickerFamilyNames,
   pickerFamilyFor,
 } from '../data/buildPickerFamilies'
-import { PICK_PEN_MODE, SELECT_PEN_MODE } from '../types'
+import { PICK_PEN_MODE, Pieces, SELECT_PEN_MODE } from '../types'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
-import { MdColorize, MdSearch } from 'react-icons/md'
+import { MdBrush, MdColorize, MdSearch } from 'react-icons/md'
 import { PiecePicker } from './PiecePicker'
 import { useRecentPieces } from './useRecentPieces'
 import { PiecePickerIcon } from './PiecePickerIcon'
@@ -46,6 +46,18 @@ const placementHintKey = 'dock-placement-hint-seen'
 const paintHintKey = 'dock-paint-hint-seen'
 const placementHint = 'Pull a piece onto the map'
 const paintHint = 'Double-tap a piece to paint with it.'
+const dockLabelOverrides: Record<string, string> = {
+  [Pieces.snowTree10]: 'Snow Evergreen (10)',
+  [Pieces.snowTree12]: 'Snow Evergreen (12)',
+  [Pieces.marvelNoUpperBroken]: 'Warehouse: No Upper, No Wall',
+  [Pieces.castleArchNoDoor]: 'Doorway (no door)',
+}
+
+function dockLabel(id: string) {
+  return (
+    dockLabelOverrides[id] ?? pickerGlyphs.get(id)?.name ?? penModeLabel(id)
+  )
+}
 
 function hasSeenDockHint(key: string) {
   try {
@@ -168,17 +180,29 @@ export function BuildDock({
       }),
   )
   const [family, setFamily] = useState('')
+  const [heading, setHeading] = useState('')
   const strip = useRef<HTMLDivElement>(null)
-  function changeFamily(next: string) {
+  const familyScrollLeft = useRef(0)
+  const nestedScrollLeft = useRef(new Map<string, number>())
+  function changeLocation(nextFamily: string, nextHeading = '') {
     const row = strip.current
-    if (!row) return
-    const button = row.querySelector<HTMLElement>(
-      `[data-family="${next || family}"]`,
-    )
+    if (!row) {
+      setFamily(nextFamily)
+      setHeading(nextHeading)
+      return
+    }
+    if (!family) familyScrollLeft.current = row.scrollLeft
+    else if (!heading) nestedScrollLeft.current.set(family, row.scrollLeft)
+    const targetSelector = nextHeading
+      ? `[data-heading="${CSS.escape(nextHeading)}"]`
+      : `[data-family="${CSS.escape(nextFamily || family)}"]`
+    const button = row.querySelector<HTMLElement>(targetSelector)
     const x = button?.getBoundingClientRect().x ?? 0
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!reduced) {
-      for (const child of row.querySelectorAll<HTMLElement>('.stock-family')) {
+      for (const child of row.querySelectorAll<HTMLElement>(
+        '.stock-family, .stock-category',
+      )) {
         if (!child.contains(button ?? null))
           child.animate([{ opacity: 1 }, { opacity: 0 }], {
             duration: 95,
@@ -187,8 +211,13 @@ export function BuildDock({
       }
     }
     const update = () => {
-      setFamily(next)
-      row.scrollLeft = 0
+      setFamily(nextFamily)
+      setHeading(nextHeading)
+      row.scrollLeft = !nextFamily
+        ? familyScrollLeft.current
+        : nextHeading
+          ? 0
+          : (nestedScrollLeft.current.get(nextFamily) ?? 0)
       if (!reduced && button)
         requestAnimationFrame(() => {
           const dx = x - button.getBoundingClientRect().x
@@ -198,7 +227,7 @@ export function BuildDock({
           })
         })
     }
-    if (reduced || !next) update()
+    if (reduced || (!nextFamily && !family)) update()
     else window.setTimeout(update, 95)
   }
   const previous = useRef<Tap>()
@@ -265,9 +294,8 @@ export function BuildDock({
     window.addEventListener('dock-return', back)
     return () => window.removeEventListener('dock-return', back)
   }, [])
-  function tile(id: string, top = false) {
+  function tile(id: string, top = false, label = dockLabel(id)) {
     const piece = piecesSoFar[id]
-    const name = penModeLabel(id)
     const left =
       constrained && inventory[id] !== undefined
         ? Math.max(0, inventory[id] - (used[id] ?? 0))
@@ -280,8 +308,8 @@ export function BuildDock({
         className="stock"
         data-stock={top ? undefined : id}
         disabled={disabled}
-        aria-label={top ? `Active Piece ${name}` : name}
-        title={`${name} · ${top && painting ? 'Double-tap to stop painting' : 'Double-tap to paint'}`}
+        aria-label={top ? `Active Piece ${label}` : label}
+        title={`${label} · Double-tap to ${top && painting ? 'stop painting' : 'paint'}`}
         aria-pressed={active === id}
         onPointerDown={(e) => {
           if (e.button !== 0 || !e.isPrimary) return
@@ -341,14 +369,37 @@ export function BuildDock({
         ) : (
           <PiecePickerIcon id={id} />
         )}
-        <span>
-          {top && painting ? `Painting ${name}` : name}
-          {top && painting && (
-            <small className="active-stock-stop">Double-tap to stop</small>
-          )}
-        </span>
+        <span>{label}</span>
         {left !== undefined && <b>{left}</b>}
       </Button>
+    )
+  }
+  const visibleGroups = buildPickerGroups
+    .filter((group) => !family || group.family === family)
+    .map((group) => ({
+      ...group,
+      ids: group.ids.filter((id) => ids.includes(id)),
+    }))
+    .filter((group) => group.ids.length > 0)
+  const groupsForFamily = (name: string) =>
+    buildPickerGroups
+      .filter((group) => group.family === name)
+      .map((group) => ({
+        ...group,
+        ids: group.ids.filter((id) => ids.includes(id)),
+      }))
+      .filter((group) => group.ids.length > 0)
+  const familyHasCategories = (name: string) =>
+    groupsForFamily(name).some((group) => group.heading)
+  const openFamily = (name: string) => {
+    const groups = groupsForFamily(name)
+    const categories = groups.filter((group) => group.heading)
+    const onlyCategory = categories.length === 1 ? categories[0] : undefined
+    changeLocation(
+      name,
+      onlyCategory && onlyCategory.ids.length > 1
+        ? (onlyCategory.heading ?? '')
+        : '',
     )
   }
   if (is2DOpen)
@@ -370,66 +421,83 @@ export function BuildDock({
       data-return-zone=""
       className="pull-dock bg-card border-t"
     >
-      <div className="dock-actions">
-        {!compact && <UndoRedoButtonGroup />}
-        <Button
-          variant="ghost"
-          ref={trigger}
-          aria-label="Build picker"
-          aria-expanded={pickerOpen}
-          onClick={() => setPickerOpen(!pickerOpen)}
-        >
-          <MdSearch />
-          <span className="sr-only">
-            {penModeLabel(isMarker ? penMode : last)}
-          </span>
-        </Button>
-        <Button
-          variant="ghost"
-          aria-label="Pick from map"
-          aria-pressed={penMode === PICK_PEN_MODE}
-          onClick={() =>
-            useBoundStore
-              .getState()
-              .togglePenMode(
-                penMode === PICK_PEN_MODE ? SELECT_PEN_MODE : PICK_PEN_MODE,
-              )
-          }
-        >
-          <MdColorize />
-        </Button>
-        {painting && (
+      <div className="dock-topbar">
+        <div className="dock-tools">
+          {!compact && (
+            <div className="dock-history">
+              <UndoRedoButtonGroup />
+            </div>
+          )}
           <Button
+            variant="ghost"
+            aria-label="Paint"
+            aria-pressed={painting}
+            title={
+              painting
+                ? 'Stop painting with the Active Piece'
+                : 'Paint with the Active Piece'
+            }
+            onClick={() => {
+              if (painting)
+                useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
+              else choose(active, true)
+            }}
+          >
+            <MdBrush />
+          </Button>
+          <Button
+            variant="ghost"
+            aria-label="Pick from map"
+            aria-pressed={penMode === PICK_PEN_MODE}
             onClick={() =>
-              useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
+              useBoundStore
+                .getState()
+                .togglePenMode(
+                  penMode === PICK_PEN_MODE ? SELECT_PEN_MODE : PICK_PEN_MODE,
+                )
             }
           >
-            Stop painting
+            <MdColorize />
           </Button>
-        )}
-        {painting && (
-          <RotationSelect
-            cameraControlsRef={cameraControlsRef}
-            compact={compact}
-          />
-        )}
-        <ViewingLevelInput actions={actions} />
-      </div>
-      {active && (
+          <Button
+            variant="ghost"
+            ref={trigger}
+            aria-label="Build picker"
+            aria-expanded={pickerOpen}
+            title="Search pieces"
+            onClick={() => setPickerOpen(!pickerOpen)}
+          >
+            <MdSearch />
+            <span className="sr-only">
+              {penModeLabel(isMarker ? penMode : last)}
+            </span>
+          </Button>
+        </div>
         <div
           className="active-stock"
           data-paint={painting}
           data-turning={draggingPiece}
         >
-          <TouchHelp
-            label={penModeLabel(active)}
-            text={pickerGlyphs.get(active)?.description}
-            className="active-stock-help"
-          >
-            {tile(active, true)}
-          </TouchHelp>
+          {active && (
+            <TouchHelp
+              label={penModeLabel(active)}
+              text={pickerGlyphs.get(active)?.description}
+              className="active-stock-help"
+            >
+              {tile(active, true)}
+            </TouchHelp>
+          )}
+          {painting && (
+            <RotationSelect
+              cameraControlsRef={cameraControlsRef}
+              compact={compact}
+            />
+          )}
         </div>
-      )}
+        <div className="dock-level">
+          <ViewingLevelInput actions={actions} />
+        </div>
+      </div>
       {dockHint && (
         <div className="dock-hint" aria-live="polite">
           {dockHint}
@@ -455,32 +523,67 @@ export function BuildDock({
             e.currentTarget.scrollLeft += e.deltaY
         }}
       >
-        {pickerFamilyNames.map((f) => {
-          const items = ids.filter((id) => pickerFamilyFor.get(id) === f)
-          if (!items.length) return null
-          if (compact && family && family !== f) return null
-          return (
-            <div key={f} className="stock-family">
-              {compact ? (
-                <Button
-                  variant="ghost"
-                  className="stock family"
-                  data-family={f}
-                  onClick={() => {
-                    changeFamily(family ? '' : f)
-                  }}
-                >
-                  <PiecePickerIcon id="" family={f} />
-                  {family ? '‹ ' : ''}
-                  {f}
-                </Button>
-              ) : (
+        {!family &&
+          pickerFamilyNames.map((f) => {
+            const groups = groupsForFamily(f)
+            if (!groups.length) return null
+            if (familyHasCategories(f)) {
+              return (
+                <div key={f} className="stock-family">
+                  <Button
+                    variant="ghost"
+                    className="stock family"
+                    data-family={f}
+                    onClick={() => openFamily(f)}
+                  >
+                    <PiecePickerIcon id="" family={f} />
+                    {f}
+                  </Button>
+                </div>
+              )
+            }
+            return (
+              <div key={f} className="stock-family">
                 <strong>{f}</strong>
+                {groups.flatMap((group) => group.ids).map((id) => tile(id))}
+              </div>
+            )
+          })}
+        {family && (
+          <>
+            <Button
+              variant="ghost"
+              className="stock family"
+              data-family={family}
+              onClick={() =>
+                heading ? changeLocation(family, '') : changeLocation('', '')
+              }
+            >
+              <PiecePickerIcon id="" family={family} />‹ {heading || family}
+            </Button>
+            {!heading &&
+              visibleGroups.map((group) =>
+                group.ids.length === 1 ? (
+                  tile(group.ids[0], false, group.heading ?? group.ids[0])
+                ) : (
+                  <Button
+                    key={group.heading}
+                    variant="ghost"
+                    className="stock stock-category"
+                    data-heading={group.heading}
+                    onClick={() => changeLocation(family, group.heading ?? '')}
+                  >
+                    <PiecePickerIcon id={group.ids[0]} family={family} />
+                    <span>{group.heading}</span>
+                  </Button>
+                ),
               )}
-              {(!compact || family) && items.map((id) => tile(id))}
-            </div>
-          )
-        })}
+            {heading &&
+              visibleGroups
+                .find((group) => group.heading === heading)
+                ?.ids.map((id) => tile(id))}
+          </>
+        )}
       </div>
       {turning && (
         <div className="dock-turn-overlay absolute inset-0 bg-primary text-primary-foreground grid place-items-center font-bold">

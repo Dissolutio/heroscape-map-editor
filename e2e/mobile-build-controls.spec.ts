@@ -1,4 +1,9 @@
-import { buildDock, openBuildPicker, pickPieceByName } from './build-tools'
+import {
+  buildDock,
+  openBuildPicker,
+  pickPieceByName,
+  stockPiece,
+} from './build-tools'
 import {
   clickPiece,
   clickPieceAndExpectSelected,
@@ -92,8 +97,7 @@ test('mobile picker retains its selection through collapse and Settings', async 
   await expect(handle).toHaveAttribute('aria-expanded', 'true')
 
   await pickPieceByName(page, 'Sand')
-  await dock.locator('[data-family=Land]').click()
-  const size = dock.locator('[data-stock=s2]')
+  const size = await stockPiece(page, 's2')
   await size.dblclick()
   await openBuildPicker(page)
   await handle.focus()
@@ -138,8 +142,7 @@ for (const viewport of [
       await waitForStillMap(page)
       expect(await screenPosition()).toEqual(initial)
       await pickPieceByName(page, 'Sand')
-      await buildDock(page).locator('[data-family=Land]').tap()
-      await expect(buildDock(page).locator('[data-stock=s2]')).toBeVisible()
+      await expect(await stockPiece(page, 's2')).toBeVisible()
       await waitForStillMap(page)
       expect(await screenPosition()).toEqual(initial)
 
@@ -197,7 +200,7 @@ test.describe('phone multi-select', () => {
     await setPen(page, Pieces.cannon, 1, 3)
     const before = await page.evaluate(() => window.__TEST__?.snapshot())
     const select = page.locator('#phone-multi')
-    await page.getByText('Stop painting', { exact: true }).tap()
+    await buildDock(page).getByRole('button', { name: 'Paint' }).tap()
     await expect(select).toHaveCount(0)
     await expect
       .poll(() => page.evaluate(() => window.__TEST__?.snapshot().penMode))

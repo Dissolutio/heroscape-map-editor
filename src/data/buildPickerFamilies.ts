@@ -298,7 +298,7 @@ const glyphGroups = [
   ['Marvel glyphs', marvelGlyphs],
   ['Treasure glyphs', treasureGlyphs],
   ['C3V glyphs', c3vGlyphs],
-  ['C3V playtest glyphs', c3vPlaytestGlyphs],
+  ['C3V Playtest', c3vPlaytestGlyphs],
   ['Custom glyphs', customGlyphs],
 ] as const
 

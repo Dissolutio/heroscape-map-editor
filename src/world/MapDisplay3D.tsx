@@ -60,6 +60,9 @@ import { BirdsEyeAppearance } from './birdsEyeAppearance.tsx'
 import { filterBirdsEyeIntersections } from './birdsEyePicking.ts'
 import type { GenericTerrainColorSettings } from './maphex/genericTerrainColors.ts'
 import { BirdsEyeGridLines } from './BirdsEyeGridLines.tsx'
+import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode.tsx'
+import { isGlyphBoardPiece } from '../data/startZoneVisibility.ts'
+import { PICK_PEN_MODE, SELECT_PEN_MODE } from '../types.ts'
 
 // `?cells=1` only: the module is never loaded otherwise.
 const WallCellsOverlay = isCellsOverlay
@@ -92,7 +95,10 @@ function RightClickPieceCapture({
     const raycaster = new Raycaster()
     const pointer = new Vector2()
     const captureRightClickPiece = (event: PointerEvent) => {
-      if (event.button !== 2 || isPointerReleaseMoved()) return
+      const isPickGesture =
+        event.button === 0 && useBoundStore.getState().penMode === PICK_PEN_MODE
+      if ((event.button !== 2 && !isPickGesture) || isPointerReleaseMoved())
+        return
       const bounds = gl.domElement.getBoundingClientRect()
       pointer.set(
         ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
@@ -106,19 +112,23 @@ function RightClickPieceCapture({
         ? filterBirdsEyeIntersections(rawIntersections)
         : rawIntersections
       let uid: string | undefined
+      let markerUID: string | undefined
       let hitPoint: (typeof intersections)[number]['point'] | undefined
       for (const intersection of intersections) {
         hitPoint ??= intersection.point
         let object: (typeof intersection)['object'] | null = intersection.object
         while (object) {
           const candidateUID = object.userData.boardPieceUID
+          const candidateMarkerUID = object.userData.objectiveMarkerUID
+          if (typeof candidateMarkerUID === 'string')
+            markerUID ??= candidateMarkerUID
           if (typeof candidateUID === 'string') {
             uid = candidateUID
             break
           }
           object = object.parent
         }
-        if (uid) break
+        if (uid || markerUID) break
       }
 
       if (
@@ -152,7 +162,33 @@ function RightClickPieceCapture({
           )[0]
         uid = nearestHex?.boardPieceUID
       }
-      if (uid) onRightClickPieceRef.current(uid)
+      if (isPickGesture) {
+        window.setTimeout(() => {
+          const state = useBoundStore.getState()
+          if (state.penMode !== PICK_PEN_MODE) return
+          if (
+            markerUID &&
+            state.isShowObjectiveMarkers &&
+            state.hexMap.objectiveMarkers?.some(
+              (marker) => marker.uid === markerUID,
+            )
+          ) {
+            state.pickObjectiveMarkerAsPen(markerUID)
+            useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
+            return
+          }
+          const boardPiece = state.boardPieces.find(
+            (piece) => piece.uid === uid,
+          )
+          if (
+            !boardPiece ||
+            (!state.isShowGlyphs && isGlyphBoardPiece(boardPiece))
+          )
+            return
+          pickPieceAsPenMode(boardPiece.uid)
+          useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
+        }, 0)
+      } else if (uid) onRightClickPieceRef.current(uid)
     }
 
     gl.domElement.addEventListener('pointerup', captureRightClickPiece, true)

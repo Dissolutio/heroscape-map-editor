@@ -4,6 +4,7 @@ import {
   closeBuildPicker,
   openBuildPicker,
   pickPieceByName,
+  stockPiece,
 } from './build-tools'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 import {
@@ -18,7 +19,7 @@ import {
 } from './fixtures'
 
 const samples = [
-  ['Land', 'Sand', Pieces.sand1],
+  ['Full-height terrain', 'Sand', Pieces.sand1],
   ['Trees and plants', 'Evergreen Tree (10)', Pieces.tree10],
   ['Rocks', 'Rock Outcrop (1)', Pieces.outcrop1],
   ['Laur Wall', 'Laur Pillar', Pieces.laurWallSquarePillar],
@@ -71,14 +72,13 @@ test('Leaving paint remembers the size and double-clicking another size paints i
 }) => {
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
-  const dock = buildDock(page)
   await setPen(page, 'g', 3)
   await setPen(page, 'select', 0)
-  await expect(dock.locator('[data-stock=g3]')).toHaveAttribute(
+  await expect(await stockPiece(page, 'g3')).toHaveAttribute(
     'aria-pressed',
     'true',
   )
-  await dock.locator('[data-stock=g1]').dblclick()
+  await (await stockPiece(page, 'g1')).dblclick()
   await expect
     .poll(() => page.evaluate(() => window.__TEST__?.snapshot().penPieceID))
     .toBe('g1')
@@ -86,8 +86,8 @@ test('Leaving paint remembers the size and double-clicking another size paints i
   await setPen(page, 'select', 0)
   await setPen(page, 'gn', 1)
   await setPen(page, 'select', 0)
-  await expect(dock.locator('[data-stock=gn2]')).toBeVisible()
-  await dock.locator('[data-stock=gn2]').dblclick()
+  await expect(await stockPiece(page, 'gn2')).toBeVisible()
+  await (await stockPiece(page, 'gn2')).dblclick()
   await expect
     .poll(() => page.evaluate(() => window.__TEST__?.snapshot().penPieceID))
     .toBe('gn2')

@@ -1,4 +1,5 @@
 import { Pieces } from '../src/types'
+import { stockPiece } from './build-tools'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 import {
   test,
@@ -58,8 +59,7 @@ for (const touch of [false, true]) {
       )
       await waitForAppReady(page)
       await waitForStillMap(page)
-      if (touch) await page.locator('[data-family=Land]').tap()
-      const stock = page.locator(`[data-stock="${id}"]`)
+      const stock = await stockPiece(page, id)
       await expect(stock).toBeDisabled()
       await expect(stock.locator('b')).toHaveText('0')
       await expect(page.locator('[data-stock=g1]')).toHaveCount(0)
@@ -128,9 +128,8 @@ for (const touch of [false, true]) {
       await page.goto(FIXTURE_URL)
       await waitForAppReady(page)
       await waitForStillMap(page)
-      if (touch) await page.locator('[data-family="Land"]').tap()
       await expect(page.getByText('Pull a piece onto the map')).toBeVisible()
-      const tile = page.locator('[data-stock="g2"]')
+      const tile = await stockPiece(page, 'g2')
       await expect(tile).toBeVisible()
       if (!touch) {
         await setTheme(page, 'Light')
@@ -228,7 +227,8 @@ for (const touch of [false, true]) {
           await finger('touchEnd')
         }
       } else await tile.dblclick()
-      await expect(page.getByText('Stop painting')).toBeVisible()
+      const paint = page.getByRole('button', { name: 'Paint' })
+      await expect(paint).toHaveAttribute('aria-pressed', 'true')
       await expect
         .poll(() =>
           page
@@ -240,7 +240,7 @@ for (const touch of [false, true]) {
         page.getByText('Double-tap a piece to paint with it.'),
       ).toBeHidden()
       await page.keyboard.press('Escape')
-      await expect(page.getByText('Stop painting')).toBeHidden()
+      await expect(paint).toHaveAttribute('aria-pressed', 'false')
       await waitForStillMap(page)
       const placed = await page.evaluate(() => {
         const item = window.__TEST__
@@ -285,7 +285,7 @@ for (const touch of [false, true]) {
         .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
         .toBe(6)
       await waitForStillMap(page)
-      const one = page.locator('[data-stock=g1]')
+      const one = await stockPiece(page, 'g1')
       const boundsOne = await one.boundingBox()
       if (!boundsOne) throw Error('Missing grass tile')
       timestamp = Date.now() / 1000
@@ -298,13 +298,13 @@ for (const touch of [false, true]) {
           await finger('touchEnd')
         }
       } else await one.dblclick()
-      await expect(page.getByText('Stop painting')).toBeVisible()
       await expect(
-        page.locator('.active-stock').getByText('Painting 1-hex Grass'),
+        page.locator('.active-stock').getByText('1-hex Grass'),
       ).toBeVisible()
-      await expect(
-        page.locator('.active-stock').getByText('Double-tap to stop'),
-      ).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Paint' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
       await expect(
         page.getByText('Double-tap a piece to paint with it.'),
       ).toBeHidden()

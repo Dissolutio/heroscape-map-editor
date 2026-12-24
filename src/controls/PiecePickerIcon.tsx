@@ -35,7 +35,10 @@ const icons = {
 /** A land pen mode is a prefix ("g"); any of its pieces has its color. */
 const landPieceIDs = new Map(
   buildPickerGroups
-    .filter(({ family }) => family === 'Land')
+    .filter(
+      ({ family }) =>
+        family === 'Full-height terrain' || family === 'Half-height terrain',
+    )
     .flatMap(({ ids }) =>
       ids.map((id) => [piecesSoFar[id]?.landPrefix ?? id, id] as const),
     ),
@@ -102,7 +105,7 @@ export function PiecePickerIcon({
       </svg>
     )
   }
-  if (family === 'Land') {
+  if (family === 'Full-height terrain' || family === 'Half-height terrain') {
     return (
       <svg aria-hidden="true" className="size-6 shrink-0" viewBox="0 0 24 24">
         <polygon

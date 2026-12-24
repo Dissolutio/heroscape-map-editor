@@ -4,7 +4,10 @@ import {
   isPickerModeAvailable,
   matchesPieceSearch,
 } from '../controls/piecePickerOptions'
-import { buildPickerGroups } from '../data/buildPickerFamilies'
+import {
+  buildPickerGroups,
+  pickerFamilyNames,
+} from '../data/buildPickerFamilies'
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkerConstants'
 import { piecesSoFar } from '../data/pieces'
 import { PiecePrefixes, Pieces } from '../types'
@@ -15,6 +18,33 @@ describe('build picker', () => {
       .flatMap(({ ids }) => ids)
       .filter((id) => id !== OBJECTIVE_MARKER_PEN_MODE)
     expect(assigned.sort()).toEqual(Object.keys(piecesSoFar).sort())
+  })
+
+  it('keeps terrain and map-mark drill-down categories in picker data', () => {
+    const fullHeight = buildPickerGroups.filter(
+      ({ family }) => family === 'Full-height terrain',
+    )
+    const halfHeight = buildPickerGroups.filter(
+      ({ family }) => family === 'Half-height terrain',
+    )
+    const mapMarks = buildPickerGroups
+      .filter(({ family }) => family === 'Map marks')
+      .map(({ heading }) => heading)
+
+    expect(pickerFamilyNames).toContain('Full-height terrain')
+    expect(pickerFamilyNames).toContain('Half-height terrain')
+    expect(fullHeight[fullHeight.length - 1]?.heading).toBe('Generic')
+    expect(halfHeight[halfHeight.length - 1]?.heading).toBe('Generic Fluid')
+    expect(mapMarks).toEqual([
+      'Start zones',
+      'Power glyphs',
+      'Treasure glyphs',
+      'Objective markers',
+      'Marvel glyphs',
+      'C3V glyphs',
+      'C3V Playtest',
+      'Custom glyphs',
+    ])
   })
 
   it('keeps four different pieces ordered from most recently used', () => {
