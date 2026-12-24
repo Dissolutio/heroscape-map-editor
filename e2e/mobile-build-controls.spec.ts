@@ -683,11 +683,10 @@ test('short landscape layout keeps the dock and selected piece visible', async (
   await waitForAppReady(page)
 
   const dock = buildDock(page)
-  const actions = page.getByRole('toolbar', { name: 'Mobile build actions' })
   await expect(dock).toBeVisible()
-  await expect(actions).toBeVisible()
-  await expect(actions.getByRole('button', { name: /^Undo/ })).toBeVisible()
-  await expect(actions.getByRole('button', { name: /^Redo/ })).toBeVisible()
+  // A short desktop window keeps Undo and Redo in the dock, off the map.
+  await expect(dock.getByRole('button', { name: /^Undo/ })).toBeVisible()
+  await expect(dock.getByRole('button', { name: /^Redo/ })).toBeVisible()
   await expect(dock.getByRole('button', { name: 'Level Down' })).toBeVisible()
   await expect(dock.getByRole('button', { name: 'Level Up' })).toBeVisible()
 

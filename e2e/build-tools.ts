@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { PHONE_DOCK_QUERY } from '../src/controls/buildDock/layout'
 import { buildPickerGroups } from '../src/data/buildPickerFamilies'
 import { piecesSoFar } from '../src/data/pieces'
 import { openDrawer } from './drawer'
@@ -26,10 +27,12 @@ export async function closeBuildPicker(page: Page) {
     .waitFor({ state: 'hidden' })
 }
 
+function isPhoneDock(page: Page) {
+  return page.evaluate((query) => matchMedia(query).matches, PHONE_DOCK_QUERY)
+}
+
 export async function pickPieceByName(page: Page, name: string) {
-  const isCompact = await page.evaluate(
-    () => innerWidth < 600 || innerHeight <= 500,
-  )
+  const isCompact = await isPhoneDock(page)
   if (isCompact) {
     const category = buildPickerGroups.find((group) => group.heading === name)
     const id =
@@ -74,6 +77,8 @@ export async function stockPiece(page: Page, id: string) {
     candidate.ids.includes(id),
   )
   if (!group) throw new Error(`Piece ${id} is not in the build picker`)
+  await dock.waitFor()
+  if (!(await isPhoneDock(page))) return desktopStockPiece(page, group, id)
   const stock = dock.locator(`.stock-row [data-stock="${id}"]`)
   const category = group.heading
     ? dock.getByRole('button', { name: group.heading, exact: true })
@@ -94,12 +99,10 @@ export async function stockPiece(page: Page, id: string) {
     if (currentFamily !== group.family) {
       await familyBack.dispatchEvent('click')
       currentFamily = ''
-      if (group.heading)
-        await dock
-          .locator('.stock-family')
-          .getByRole('button', { name: group.family, exact: true })
-          .waitFor({ state: 'visible' })
-      else await stock.waitFor({ state: 'visible' })
+      await dock
+        .locator('.stock-family')
+        .getByRole('button', { name: group.family, exact: true })
+        .waitFor({ state: 'visible' })
     }
   }
   if (!currentFamily) {
@@ -121,6 +124,27 @@ export async function stockPiece(page: Page, id: string) {
   } else await stock.waitFor({ state: 'visible' })
   if (!(await stock.isVisible()))
     throw new Error(`Piece ${id} is not visible in the build dock`)
+  return stock
+}
+
+/** Desktop: the family's button, then a mark group. Nothing scrolls sideways. */
+async function desktopStockPiece(
+  page: Page,
+  group: (typeof buildPickerGroups)[number],
+  id: string,
+) {
+  const dock = buildDock(page)
+  const stock = dock.locator(`.dock-panel [data-stock="${id}"]`)
+  if (await stock.isVisible()) return stock
+  const family = dock.locator(`.dock-family[data-family="${group.family}"]`)
+  if ((await family.getAttribute('aria-pressed')) !== 'true')
+    await family.dispatchEvent('click')
+  if (group.family === 'Map marks' && group.heading)
+    await dock
+      .getByRole('group', { name: 'Map mark groups' })
+      .getByRole('button', { name: group.heading, exact: true })
+      .dispatchEvent('click')
+  await stock.waitFor({ state: 'visible' })
   return stock
 }
 

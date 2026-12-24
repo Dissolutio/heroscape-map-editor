@@ -64,7 +64,7 @@ for (const touch of [false, true]) {
       await expect(stock.locator('b')).toHaveText('0')
       await expect(page.locator('[data-stock=g1]')).toHaveCount(0)
       const box = await page.locator('canvas[data-engine]').boundingBox()
-      const dock = await page.locator('.stock-row').boundingBox()
+      const dock = await page.locator('[data-return-zone]').boundingBox()
       const uid = await page.evaluate(
         () =>
           window.__TEST__?.listPieces().find((p) => p.pieceCoords.q === 0)?.uid,
@@ -470,6 +470,8 @@ test.describe('phone dock pictures', () => {
         })
 
         await dock.locator('.stock-row > button.stock.family').tap()
+        // The row slides back to the families before it can be used again.
+        await expect(mapMarks).toBeVisible()
         const grass = await stockPiece(page, Pieces.grass1)
         await grass.dblclick()
         await expect(

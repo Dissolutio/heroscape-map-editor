@@ -1,0 +1,652 @@
+/* The Build dock (docs/pull-to-build.md). */
+.editor-main:has(.pull-dock) {
+  flex-direction: column;
+}
+.pull-dock {
+  position: relative;
+  min-width: 0;
+  z-index: 6;
+  padding: 4px 8px max(4px, env(safe-area-inset-bottom));
+}
+.dock-topbar,
+.dock-tools,
+.stock-family,
+.stock-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dock-topbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 96px;
+  gap: 4px;
+}
+.dock-tools {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.dock-history {
+  display: contents;
+}
+.dock-tools > button,
+.dock-history button {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 2px;
+}
+.dock-tools button[aria-pressed="true"],
+.dock-tools button[aria-expanded="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.dock-level {
+  min-width: 0;
+}
+.dock-level .viewing-level-control {
+  display: block;
+  width: auto;
+}
+.dock-level .viewing-level-input {
+  max-width: none;
+  padding: 0;
+  border: none;
+}
+.stock-row {
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.stock-family {
+  border-right: 1px solid var(--border);
+  padding-right: 6px;
+}
+.stock-family strong {
+  font-size: 11px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  max-height: 76px;
+}
+.pull-dock .stock {
+  position: relative;
+  flex: none;
+  flex-direction: column;
+  white-space: normal;
+  text-align: center;
+  font-size: 11px;
+  line-height: 13px;
+  padding: 3px;
+  gap: 3px;
+  width: 80px;
+  height: 78px;
+  touch-action: pan-x;
+  user-select: none;
+  animation: dock-in 0.2s ease-out;
+}
+.stock span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pull-dock .stock svg {
+  width: 35px;
+  height: 32px;
+  flex: none;
+}
+.stock b {
+  position: absolute;
+  top: 0;
+  right: 3px;
+  background: var(--secondary);
+  padding: 2px;
+  border-radius: 4px;
+}
+.stock.family {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--card);
+}
+.active-stock {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto;
+  border-radius: 12px;
+  background: var(--card);
+}
+.active-stock-help {
+  position: relative;
+  display: block;
+  width: 112px;
+}
+.active-stock-help > button {
+  position: absolute;
+  top: 0;
+  right: -4px;
+}
+.active-stock .stock {
+  touch-action: none;
+  height: 96px;
+  width: 112px;
+}
+.active-stock .stock > span {
+  display: block;
+  overflow: visible;
+}
+/* These rows style every span as text; a picture is not text. */
+.pull-dock .stock > .piece-picture {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+}
+.active-stock .active-stock-help .stock > .piece-picture {
+  width: 52px;
+  height: 52px;
+}
+/* The mini model: the picture's place, and wider, as the tile has room. */
+.active-stock .stock > .active-piece-model {
+  flex: none;
+  width: 108px;
+  height: 56px;
+}
+.active-stock .stock > svg {
+  width: 38px;
+  height: 36px;
+  animation: stock-turn 24s linear infinite;
+}
+.active-stock[data-turning="true"] .stock > svg {
+  animation-play-state: paused;
+}
+.active-stock[data-paint="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  outline: 2px solid var(--primary);
+}
+.active-stock[data-paint="true"] .stock {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.stock[aria-pressed="true"] {
+  outline: 2px solid var(--primary);
+  background: var(--accent);
+}
+.dock-hint {
+  position: relative;
+  z-index: 1;
+  min-height: 18px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+}
+.dock-turn-overlay {
+  z-index: 10;
+  text-align: center;
+}
+.dock-turn-overlay small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+.return-piece {
+  position: fixed;
+  pointer-events: none;
+  top: -20px;
+  left: -40px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  padding: 8px;
+  border-radius: var(--radius);
+  z-index: 100;
+}
+@keyframes stock-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes dock-in {
+  from {
+    opacity: 0;
+    translate: 10px 0;
+  }
+}
+.pull-dock[data-layout="phone"] {
+  .dock-topbar {
+    grid-template-columns: auto minmax(112px, 1fr) 112px;
+    gap: 0;
+  }
+  /* Two high, so the turning model keeps its room beside the rotation. */
+  .dock-tools {
+    display: grid;
+    grid-auto-columns: 44px;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(2, 44px);
+  }
+  .dock-level .viewing-level-control {
+    width: auto;
+  }
+  .dock-level .viewing-level-desktop {
+    display: none;
+  }
+  .dock-level .touch-viewing-level-stepper {
+    display: flex;
+    align-items: center;
+    gap: 0;
+  }
+  .dock-level .touch-viewing-level-stepper span {
+    width: 24px;
+    font-size: 24px;
+    text-align: center;
+  }
+  .dock-level .touch-viewing-level-stepper button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .build-picker-contents {
+    display: flex;
+    padding: 0;
+  }
+  .stock {
+    width: 98px;
+  }
+  .active-stock .rotation-grid {
+    width: 48px;
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pull-dock * {
+    animation: none !important;
+  }
+  .selected-move-overlay {
+    transition: none;
+    transform: none;
+  }
+}
+.return-piece svg {
+  width: 48px;
+  height: 42px;
+}
+.pull-dock .build-picker-contents {
+  height: auto;
+  position: absolute;
+  bottom: calc(100% + 60px);
+  left: 0;
+  right: 0;
+  background: var(--card);
+  z-index: 2;
+}
+.pull-dock .build-toolbox {
+  position: static;
+  width: 100%;
+}
+@media (width < 600px), ((height <= 500px) and (pointer: coarse)) {
+  .editor-workspace[data-settings-open="true"] .pull-dock {
+    display: none;
+  }
+}
+.pull-dock .stock-category {
+  flex: none;
+  animation: none;
+}
+.pull-dock .stock.family {
+  animation: none;
+}
+.stock-category span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Desktop: the families across the top; under them the Active Piece in a fixed
+   place, and the open family's pieces in a panel that wraps. The height doesn't
+   change with the family, so the map stays still. */
+.pull-dock[data-layout="desktop"] {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: clamp(236px, 33dvh, 340px);
+}
+.dock-families,
+.dock-families nav {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+}
+.dock-families nav {
+  display: grid;
+  flex: 1;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+.pull-dock .dock-family {
+  flex-direction: column;
+  gap: 2px;
+  height: auto;
+  min-height: 44px;
+  padding: 2px;
+  border-bottom: 2px solid transparent;
+  font-size: 11px;
+  line-height: 13px;
+  text-align: center;
+  white-space: normal;
+}
+.pull-dock .dock-family[aria-pressed="true"] {
+  border-bottom-color: var(--primary);
+  background: var(--accent);
+  font-weight: 700;
+}
+.pull-dock .dock-family svg,
+.pull-dock .dock-family .piece-picture {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.pull-dock .dock-fold {
+  width: 36px;
+  height: auto;
+  min-height: 44px;
+  padding: 0;
+}
+@media (width >= 1200px) {
+  .pull-dock .dock-family {
+    flex-direction: row;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 14px;
+    text-align: left;
+  }
+}
+.dock-body {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-height: 0;
+}
+.dock-active-column {
+  display: grid;
+  flex: none;
+  grid-template-areas: "tools active level";
+  grid-template-columns: 84px 112px 92px;
+  align-content: start;
+  gap: 4px;
+  overflow: hidden auto;
+  border-right: 1px solid var(--border);
+  padding-right: 6px;
+}
+.pull-dock[data-layout="desktop"] {
+  .dock-tools {
+    grid-area: tools;
+    display: grid;
+    grid-template-columns: repeat(2, 42px);
+    align-content: start;
+  }
+  .dock-tools > button,
+  .dock-history button {
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    min-height: 42px;
+    flex-direction: column;
+    gap: 0;
+  }
+  /* Undo and Redo sit in the grid like the other tools, icons only. */
+  .dock-history > [role="group"] {
+    display: contents;
+  }
+  .dock-history button {
+    font-size: 0;
+  }
+  .dock-tools button {
+    border: 1px solid var(--border);
+  }
+  .dock-tools button svg {
+    width: 20px;
+    height: 20px;
+  }
+  .active-stock {
+    grid-area: active;
+    flex-direction: column;
+    align-self: start;
+    width: 112px;
+    margin: 0;
+  }
+  .dock-level {
+    grid-area: level;
+  }
+  .dock-level .viewing-level-control {
+    display: block;
+  }
+  /* A mouse gets the level with its stack; a finger the large steppers. */
+  @media (pointer: fine) {
+    .dock-level .viewing-level-desktop {
+      display: block;
+    }
+    .dock-level .touch-viewing-level-stepper {
+      display: none;
+    }
+  }
+  @media (pointer: coarse) {
+    .dock-level .touch-viewing-level-stepper {
+      flex-direction: column-reverse;
+      gap: 0;
+    }
+  }
+  .dock-level .viewing-level-desktop > div {
+    gap: 4px;
+  }
+  .dock-level .viewing-level-desktop label,
+  .dock-level .viewing-level-desktop > span {
+    display: none;
+  }
+  .dock-level .viewing-level-desktop p {
+    white-space: nowrap;
+  }
+  .dock-level .viewing-level-desktop input {
+    width: 30px;
+    font-size: 28px;
+  }
+  .dock-level .viewing-level-desktop button[aria-label^="View level"] {
+    width: 14px;
+  }
+  .dock-level .viewing-level-desktop button:not([aria-label^="View level"]) {
+    width: 36px;
+    height: 36px;
+  }
+}
+.dock-panel {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.dock-terrain {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  align-content: start;
+  gap: 4px 8px;
+}
+.dock-terrain section {
+  min-width: 0;
+}
+.dock-terrain h3 {
+  margin: 0 2px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+}
+.dock-terrain section > div {
+  display: flex;
+}
+.pull-dock .dock-terrain .stock {
+  flex: 1 1 0;
+  gap: 1px;
+  min-width: 0;
+  max-width: 40px;
+  height: 46px;
+  padding: 1px;
+}
+.pull-dock .dock-terrain .stock svg {
+  width: 100%;
+  max-width: 28px;
+  height: 28px;
+}
+.pull-dock .dock-terrain .stock b {
+  right: 0;
+  padding: 0 2px;
+  font-size: 9px;
+  line-height: 11px;
+}
+.dock-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  align-content: start;
+  gap: 4px;
+  padding: 2px;
+}
+.pull-dock .dock-tiles .stock {
+  width: auto;
+  min-width: 0;
+}
+.dock-marks {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  background: var(--card);
+}
+.dock-marks button {
+  height: 28px;
+  min-height: 28px;
+  padding-inline: 6px;
+  font-size: 11px;
+}
+.dock-marks button[aria-pressed="true"] {
+  background: var(--accent);
+  outline: 1px solid var(--primary);
+  outline-offset: -1px;
+}
+/* The marker's settings side by side, to need little height. */
+.dock-marker > * {
+  margin: 0;
+}
+.dock-marker > * > div {
+  columns: 200px 3;
+}
+.dock-marker > * > div > * {
+  break-inside: avoid;
+}
+.dock-panel .dock-hint {
+  text-align: left;
+}
+@media (pointer: coarse) {
+  .dock-terrain {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+  .pull-dock .dock-terrain .stock {
+    max-width: 48px;
+    height: 52px;
+  }
+  .dock-marks button {
+    height: 44px;
+    min-height: 44px;
+  }
+}
+/* Narrow desktop windows. */
+@media (width < 900px) {
+  .dock-active-column {
+    grid-template-columns: 84px 96px 88px;
+  }
+  .pull-dock[data-layout="desktop"] .active-stock,
+  .pull-dock[data-layout="desktop"] .active-stock-help,
+  .pull-dock[data-layout="desktop"] .active-stock .stock {
+    width: 96px;
+  }
+  .pull-dock[data-layout="desktop"] .active-stock .stock > .active-piece-model {
+    width: 92px;
+  }
+}
+/* Folded: one slim row, or two where the families need the whole width. */
+.pull-dock[data-layout="desktop"][data-folded="true"] {
+  flex-flow: row wrap;
+  justify-content: center;
+  align-items: center;
+  height: auto;
+
+  .dock-families {
+    flex: 1 1 760px;
+  }
+  .dock-family {
+    flex-direction: column;
+    gap: 2px;
+    text-align: center;
+  }
+  .dock-body {
+    flex: none;
+  }
+  .dock-active-column {
+    grid-template-columns: auto auto auto;
+    grid-template-areas: "active tools level";
+    align-items: center;
+    align-content: center;
+    border: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .dock-tools {
+    display: flex;
+  }
+  .active-stock {
+    flex-direction: row;
+    width: auto;
+  }
+  .active-stock-help {
+    width: 64px;
+  }
+  .active-stock .stock {
+    width: 64px;
+    height: 52px;
+  }
+  .active-stock .stock > span {
+    display: none;
+  }
+  .active-stock .stock > .active-piece-model {
+    width: 60px;
+    height: 48px;
+  }
+  .active-stock .rotation-grid {
+    width: 48px;
+    height: 44px;
+  }
+  .dock-level .viewing-level-desktop > div > div:nth-child(2),
+  .dock-level .viewing-level-desktop p {
+    display: none;
+  }
+  .dock-level .viewing-level-desktop > div > div:last-child {
+    flex-direction: row;
+  }
+}
+/* Search shows in the panel, at the panel's tile size. */
+.dock-panel .picker-tile-grid {
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+}

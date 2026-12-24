@@ -105,6 +105,19 @@ export function PiecePickerIcon({
       </svg>
     )
   }
+  // A family's own symbol: a whole hex, or its lower half.
+  if (!id && family === 'Half-height terrain') {
+    return (
+      <svg aria-hidden="true" className="size-6 shrink-0" viewBox="0 0 24 24">
+        <polygon
+          points="12,1 22,6.5 22,17.5 12,23 2,17.5 2,6.5"
+          fill="none"
+          stroke="currentColor"
+        />
+        <polygon points="2,12 22,12 22,17.5 12,23 2,17.5" fill="currentColor" />
+      </svg>
+    )
+  }
   if (family === 'Full-height terrain' || family === 'Half-height terrain') {
     return (
       <svg aria-hidden="true" className="size-6 shrink-0" viewBox="0 0 24 24">
