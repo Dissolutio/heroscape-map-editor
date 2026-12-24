@@ -38,26 +38,14 @@ varying vec2 vShieldPosition;
 varying float vShieldViewDistance;
 varying float vShieldEdge;
 
-float shieldHexDistance(vec2 point) {
-  vec3 k = vec3(-0.866025404, 0.5, 0.577350269);
-  point = abs(point);
-  point -= 2.0 * min(dot(k.xy, point), 0.0) * k.xy;
-  point -= vec2(clamp(point.x, -k.z, k.z), 1.0);
-  return length(point) * sign(point.y);
-}
-
+// Distance to the nearest edge of the unit pointy-top hexagon under a point,
+// as in InfiniteGrid.tsx.
 float shieldGridDistance(vec2 point) {
-  const float SQRT3 = 1.732050808;
-  float baseRow = floor(point.y / 1.5 + 0.5);
-  float nearestEdge = 10.0;
-  for (int offset = -1; offset <= 1; offset++) {
-    float row = baseRow + float(offset);
-    float rowShift = mod(row, 2.0) * 0.5 * SQRT3;
-    float column = floor((point.x - rowShift) / SQRT3 + 0.5);
-    vec2 center = vec2(column * SQRT3 + rowShift, row * 1.5);
-    nearestEdge = min(nearestEdge, abs(shieldHexDistance(point - center)));
-  }
-  return nearestEdge;
+  vec2 cell = vec2(1.7320508, 3.0);
+  vec2 a = mod(point + 0.5 * cell, cell) - 0.5 * cell;
+  vec2 b = mod(point, cell) - 0.5 * cell;
+  vec2 local = abs(dot(a, a) < dot(b, b) ? a : b);
+  return 0.8660254 - max(local.x, 0.5 * local.x + 0.8660254 * local.y);
 }`,
   )
   shader.fragmentShader = shader.fragmentShader.replace(
