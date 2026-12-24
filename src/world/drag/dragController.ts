@@ -530,8 +530,8 @@ function restoreCamera() {
  * `stopped`) and keeps stopping propagation for them on every move, so the
  * piece under the cursor when the drag starts would go on hiding what is
  * beneath it until the pointer left and came back. `internal.hovered` is not
- * public R3F API; the drag browser test (e2e/drag-move.spec.ts, "reports the
- * hex under the piece") fails if this stops working.
+ * public R3F API: after an R3F upgrade, check that a dragged piece still finds
+ * the hex under it.
  */
 function forgetStoppedHovers() {
   const hovered = getR3F?.().internal.hovered

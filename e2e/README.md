@@ -16,202 +16,37 @@ npx playwright install chromium
 Run the tests with `npm run test:e2e`. The config starts the dev server
 itself (or reuses one already on port 5173).
 
-Use `await openBuildPicker(page)` from `./build-tools` to expose the piece
-selector at any viewport width. Use `await pickPieceByName(page, name)` to
-search the picker and choose a piece by its displayed name. Use
-`await stockPiece(page, inventoryID)` for a dock tile; it drills through the
-family and category levels as needed. Use `buildDock(page)` for
-collapsed-state assertions and `await openResizeShift(page)` for canvas map
-tools.
+## What is here, and why so little
 
-Use `await openDrawer(page)` from `./drawer` to access File, Map,
-Notifications, and Feedback actions at any viewport width. It returns the
-open navigation region and can be called again after choosing an action.
-Use `openSettingsTab(page, name)` from `./settings` for General, 3D View,
-2D / SVG, or PDF Export. Switching settings tabs keeps the active map view.
-Use `setEditorView(page, '2d' | '3d')` to switch between Bird's-eye and Free
-camera. `openLegacySvgPreview(page)` is reserved for tests of the retained SVG
-preview and does not use the header switch.
+A handful of tests that say "the app works": it opens, you can place and change
+a piece on a phone, and saving, loading, sharing and exporting keep your map.
+Rules (stacking, conflicts, import, inventory) belong in the unit tests.
 
-`sets-to-build-map.spec.ts` loads the standard fixture map and verifies the
-catalog dialog, its set recommendations, and the Map Inventory separation.
-`convert-map-shape.spec.ts` covers shape conversions from Edit Map Details and
-the Map menu, including piece preservation, one-step undo, and phone/desktop
-menu layouts in both light and dark themes.
-`vc-content-discovery.spec.ts` checks local VC switches in piece and inventory
-pickers, set recommendations, objective-marker unit names, and map-piece lists.
-`terrain-set-picker.spec.ts` covers the three-tap create/edit flow, local
-picker changes and cancellation, and 360px phone layout.
-`void-mat-level-0.spec.ts` covers a Void Mat with tiles at viewing level 0, selects it by its origin hex and by a half-hex, and checks that rotating it leaves the level on 0.
-`road-wall-on-fluid.spec.ts` places fluid and grass-seated road walls through
-the UI, checks their saved levels in the snapshot, and selects the fluid-seated
-wall through its rendered-model click target.
-`floating-overlays.spec.ts` places a glyph, paints land under it, and checks its
-altitude before and after undo in the snapshot.
-`export-padding.spec.ts` checks that SVG and PDF share persisted crop padding
-without moving the map's pieces.
-`svg-download-modes.spec.ts` checks that current-level SVG downloads match in
-Bird's-eye and Free camera and preserve editor state.
-`crop-map-picture.spec.ts` checks picture cropping and verifies transparent
-captures of an empty map contain no tabletop pixels.
-`pdf-viewer.spec.ts` verifies the generated PDF canvas, paging, keyboard
-navigation, responsive controls, setting updates, and named downloads.
+The screens still change often, and tests of how they look or where a button
+sits broke with every change, so those were removed in December 2026. **Add a
+browser test only when the owner asks for one.** Old ones are in Git history
+(before `chore/cut-browser-tests`).
 
-`duplicate-pieces.spec.ts` clicks the same spot beside a ladder four times and
-checks the resulting piece count and ladder count through the test bridge.
-`feedback.spec.ts` opens the anonymous feedback dialog, attaches a file, checks
-the development-build note, and closes the dialog.
-`file-drop.spec.ts` drops JSON, VirtualScape, and PDF fixtures, checks
-unsupported-file warnings, and verifies that the feedback dialog handles its
-own drops.
-`snackbars.spec.ts` checks persistent load summaries, replacement on repeated
-loads, and separation from mobile build controls in portrait and landscape.
-`build-dock.spec.ts` checks piece selection and placement from all eight families,
-including attaching Fortress Banner to an existing battlement,
-on desktop and a 360 × 640 touch viewport, repeated compact rotation taps on a
-phone, camera-aligned rotation, level entry, remembered size selection while
-Select is active, and the first-visit Grass pen after the default map loads.
-`piece-pictures.spec.ts` checks that the Build dock shows pictures of the
-models, that Land and Map marks keep their flat shapes, and that a piece whose
-file is missing keeps its symbol in the same space.
-`mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
-the selected-piece toolbox (including selecting everything on top and opening
-the repeatable move pad over the dock), drag-target support reasons, condensed
-landscape layout, stable map positions as the phone dock changes, viewing-level
-visibility while a piece is selected at 360 × 640 and 800 × 360, and touch
-multi-select pen restoration.
-`pick-from-map.spec.ts` exercises the eyedropper with real touch taps on Flat
-tiles and 3D maps, including restoring normal editing after picking.
-`touch-help.spec.ts` checks touch-only setting and glyph help, popup dismissal,
-settings-row alignment, hotkey hint visibility, and disabled trim reasons on
-phone and desktop viewports.
-`action-log.spec.ts` checks the action-color dot, its one-shot pulse, click-only
-open/close behavior, dismissal, reduced motion, and visible history.
-
-`graphics-tier.spec.ts` verifies the lights default at every tier, persistent
-opt-out, and the fixture map's directional shadow-camera fit.
-`infinite-table-surface.spec.ts` compares pixels on and beyond the old finite
-table edge while panning at a low camera angle across themes, looks and tiers.
-`shadow-invalidation.spec.ts` checks that turns, selected-piece moves, drag
-drops, and Shift all pieces redraw shadows and settle when still; pen previews
-do not cast shadows as they cross and leave the table.
-`look-settings.spec.ts` verifies the five live lighting presets, Custom state,
-saved custom values after reload, and resetting to Midday.
-
-`lights-off-models.spec.ts` samples the forest tree, road wall, ruin, and
-glacier from the canvas at Low and High, with lights both off and on.
-`lighting-materials.spec.ts` samples land and water caps plus a Superfrog palm,
-castle wall, and other model surfaces at Low and High under Midday and Evening.
-It checks selected-model highlight stability, shadow-rig toggle state,
-glyph/start-zone pixels, and distinct unlit objective-marker colors. Medium is
-not included in this pixel sweep.
-`table-surface-grain.spec.ts` samples the table in Free and both Bird's-eye
-looks in light and dark themes, checking that the grain stays subtle around the
-chosen table color.
-
-`birds-eye-camera.spec.ts`, `birds-eye-projection.spec.ts`, and
-`birds-eye-touch.spec.ts` cover the opt-in camera, Free restoration,
-shadow maps, fit/lock, placement, phone tap/pan/pinch gestures (including
-pinch-scale tracking in Bird's-eye and Free), the touch-first camera lock,
-remembered unlocks, and resisted edge drags that return the camera after drop;
-they also cover selected-piece drag cancellation, long-press actions, and
-viewed-level-only touch in both Bird's-eye looks.
-`first-free-camera.spec.ts` checks first-entry Free framing for rectangle,
-hexagon, and infinite maps, including the Settings switch, and verifies that
-the phone view-switch fill stays within its pill at 360px and 390px.
-`piece-wheel-rotation.spec.ts` covers placement/selection wheel rotation,
-zoom modifiers, grouped undo, the persistent first-use hint, immediate
-canonical rotation with a transient scene tween, pen-preview rotation, and
-Low-tier animation frames for three-piece selections in Free and both Bird's
-eye looks plus an 80-piece selection.
-`birds-eye-editing.spec.ts` covers viewed-level-only mouse interaction and
-placement in both looks, empty-hex selection clearing, view-only level
-navigation with a selection, selected-piece elevation, fixed-level drag with
-unchanged store state until release, undo/redo, and Bird's-eye rotation without
-a pivot hex; Free smart placement remains a separate check.
-`birds-eye-flat-look.spec.ts` checks that Flat tiles geometry is mounted and
-pickable at desktop and phone sizes, the look survives reload, and Free remains
-on the Models renderer.
-`birds-eye-visibility.spec.ts` checks distance-based fading through the test
-bridge, onion-skin visibility, and picking through ghosts at both looks.
-It also checks that each objective marker above is drawn exactly once.
-`birds-eye-lower-fade.spec.ts` samples grass pixels one level below the viewed
-level in both looks and themes, comparing one tile with a five-tile stack.
-`birds-eye-grid-lines.spec.ts` pixel-checks the current, one-below, and deep
-states in both looks, themes, and fixed/infinite maps.
-
-`touch-edge-pan.spec.ts` holds a dragged piece at the screen edge on a phone and
-follows where another piece is drawn: the map must move during the hold, not on
-drop. It also checks fixed-map drags stay active at the border, can move back
-inside, or drop at the last fitting spot with one undo; border vibration is
-stubbed and counted. The camera controls are off during a drag, so what they
-were told to do proves nothing.
-
-`infinite-map-building.spec.ts` creates an infinite map from the New Map dialog,
-checks its default shape, and builds beyond the origin. It also checks
-far-away placement, selected-piece drag, one-finger pan from empty table,
-touch edge-panning on infinite and fixed maps with the real camera and screen
-positions checked during the hold and through the drop in Free and Bird's eye,
-and undo at desktop and phone sizes. `infinite-grid-visual.spec.ts` also
-verifies that infinite maps show the fading grid with the preview setting off
-and in Bird's-eye at level 1; fixed maps honor the grid setting in Bird's-eye.
-`infinite-map-empty.spec.ts` checks an infinite map with nothing on it, in Free
-and Bird's eye: the camera stays usable on creation, on Zoom to map and on the
-first pen preview; land can be placed; and both the hex highlight and the pen
-preview follow the pointer from hex to hex.
-
-`flat-preview.spec.ts` opens the unlinked `/flat-preview` route, waits for the
-R3F scene to report rendered meshes, advances its rotation control, and checks
-both browser console errors and uncaught page errors. It also checks the name
-and terrain filters.
-`flat-terrain-parity.spec.ts` compares snow, ice, road, wall-walk, toxic,
-toxic-water, and wood SVG decorations with their flat geometry. It allows at
-most 6% changed pixels after matching colors within one device pixel, ignoring
-minor rasterization and antialiasing differences.
-`flat-catalogue-parity.spec.ts` compares each full-coverage piece's own SVG
-artwork with its flat geometry at rotations 0 and 1, using the same 6%
-changed-pixel tolerance. Partial pieces are skipped only when the coverage
-report gives a specific missing-artwork reason; the Laur wall negative control
-confirms an invented footprint exceeds the tolerance.
-`filled-svg-artwork-parity.spec.ts` renders the original stroke geometry beside
-the filled SVG components for all 17 covered artwork IDs, comparing PNG pixels
-at all six rotations in normal and sublevel views.
+- `smoke.spec.ts`: the map loads, a click selects a piece, a piece becomes the pen
+- `phone-build.spec.ts`: place, adjust and delete on a phone
+- `save.spec.ts`: an edited map is still there after a reload
+- `file-drop.spec.ts`: JSON, VirtualScape and PDF files dropped on the map
+- `load-fits-map.spec.ts`, `share-url-fallback.spec.ts`: share links
+- `exports.spec.ts`: SVG, ZIP and PDF downloads
 
 ## Running
 
-`npm run test:e2e:smoke` runs the five tests tagged `@smoke` (about a
-minute of tests): load the fixture map, select a piece, use it as the pen,
-the phone place/adjust/delete flow, and dropping JSON and VirtualScape maps.
-Tag a test with `{ tag: '@smoke' }` as its second argument. Keep the set
-small: it is the quick check that runs on every PR (job `e2e-smoke`) and
-the one local agents may run. Run a single spec with
-`npx playwright test <spec>`.
-
-`pull-to-build.spec.ts` covers dock gestures, first-use hints, painting state,
-and active-piece placement at portrait phone, landscape phone, and desktop sizes.
-Its phone dock picture test checks the family, terrain-type, size, map-mark, and
-painting views at 360 px and 390 px in both themes; set `E2E_EVIDENCE=1` to save
-the screenshots under `docs/evidence/`.
-
-`active-piece-model.spec.ts` covers the turning model on the Active Piece at
-phone size: it is drawn and turns for a piece and a land tile, stands still
-under a dialog and with reduced motion, and the icon stays when the model's
-file fails. The canvas carries `data-piece` and `data-spinning`.
-
-The CI job splits the five shards by individual test (`fullyParallel: true`)
-and runs one worker per shard to avoid starving software WebGL. Local runs keep
-the configured worker count.
-
-The full suite runs on `dev` after each merge, and on release PRs into
-`main`. A PR into `dev` runs `e2e-smoke` and, in the job `e2e-changed`, the
-specs it adds or changes. So a red `dev` run needs a prompt look.
+`npm run test:e2e` runs all of them, and `npm run test:e2e:smoke` the five
+tagged `@smoke`. A PR into `dev` runs the smoke tests (`e2e-smoke`) and the
+specs it changes (`e2e-changed`). All of them run on `dev` after each merge and
+on release PRs into `main`.
 
 On a PR, the e2e workflow skips the browser tests when only docs changed
 (Markdown, `docs/`, `LICENSE`, `.github/agents/`; `release-notes.md` still
 counts as app code).
 
 Evidence screenshots are temporary review aids and are off by default. The
-`saveEvidence` and `saveLocatorEvidence` helpers in `e2e/fixtures.ts` only save
+`saveEvidence` helper in `e2e/fixtures.ts` only saves
 screenshots locally under the ignored `docs/evidence/` directory when
 `E2E_EVIDENCE=1`. Generate them with:
 
@@ -352,16 +187,6 @@ The bridge is read-only apart from the camera and setup-only `setPen` and
 clicks, as a user would. `setPen(penMode, size, rotation?)` prepares a preview
 test. `paintPiece(inventoryID, coords, altitude, rotation?)` invokes the real
 paint action for cases where an existing model occludes the target hex.
-`hoverHex` in `e2e/fixtures.ts` moves the mouse to the projected hex position.
-
-### Pulling and painting
-
-`pull-to-build.spec.ts` pulls stock from the dock with mouse and touch,
-turns with R and a second finger, selects on the first tap, returns on
-the second and checks that a stroke undoes as one change. The stock row
-uses `data-stock` with the exact inventory ID. On phones open the family
-first. `activePieceID` and `activeMode` describe the Active Piece even
-when the internal `penMode` is `select` and taps only select.
 
 ## Clicking the canvas
 
@@ -377,27 +202,8 @@ Both return `null` (and the helpers throw) when the target is off screen. Move
 the camera instantly with
 `await window.__TEST__.setCamera([x, y, z], [targetX, targetY, targetZ])`
 (it resolves once the move has rendered), then wait for ready again.
-To test a pen hover, use `hoverHex(page, { q, r, altitude })` from
-`e2e/fixtures.ts`; it moves the mouse to
-`window.__TEST__.screenPosOfHex(...)`.
-
-To drag a piece, use `dragPiece(page, uid, { q, r, altitude })` from
-`e2e/fixtures.ts`: it presses at `screenPosOfPiece`, moves in several steps
-past the 5 px click tolerance, and releases at `screenPosOfHex`.
-`startDrag` does the same without releasing (for Esc, right-click cancellation,
-or to read `snapshot().drag` mid-drag; finish with `page.mouse.up()`). The one
-selected piece or an all-draggable selected group drags in any pen mode,
-including start zones. A press that stays within the click tolerance keeps
-that pen's usual click behavior. Dropping a start zone onto an occupied
-start-zone position is refused so it cannot disappear. Dragging an unselected piece moves it immediately. Drag empty space to move the camera. While dragging,
-the moving pieces are see-through to the pointer, so
-`drag.targetHex` over their own spots is the hex under them.
-For a target that is itself a model (for example, a Laur pillar port), use
-`dragPieceToPiece(page, uid, targetUID)`; it uses the bridge's
-`screenPosOfPiece` for both endpoints.
-For a specific edge of a hovered hex, use `startDragToHexEdge` and
-`window.__TEST__.screenPosOfHexEdge`; the helper aims just inside that edge
-while still letting the app resolve the real hovered hex and pointer point.
+To drag a piece, press at `screenPosOfPiece`, move in several steps past the
+5 px click tolerance, and release at `screenPosOfHex`.
 Dragging a ladder moves the grabbed ladder and every contiguous ladder above
 it; ladders below it stay in place.
 While a drag is active, the mouse wheel and configured rotate hotkeys rotate

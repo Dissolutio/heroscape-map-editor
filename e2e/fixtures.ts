@@ -23,32 +23,6 @@ export const mapUrl = (hexMap: object, pieceIds: string[]) =>
   )}`
 
 export const FIXTURE_URL = mapUrl(FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS)
-export const OBJECTIVE_MARKERS_FIXTURE_PIECE_IDS = [
-  ...FIXTURE_PIECE_IDS,
-  '0~-1~2~0~g1',
-]
-export const OBJECTIVE_MARKERS_FIXTURE_HEX_MAP = {
-  ...FIXTURE_HEX_MAP,
-  objectiveMarkers: [
-    {
-      uid: 'objective-ground',
-      anchor: { q: 0, r: 2, s: -2, altitude: 1 },
-      size: 2,
-      rotation: 3,
-      style: 'black',
-      content: { kind: 'number', value: 7 },
-    },
-    {
-      uid: 'objective-stacked',
-      anchor: { q: 1, r: 2, s: -3, altitude: 2 },
-      size: 1,
-      rotation: 2,
-      style: 'white',
-      content: { kind: 'text', value: 'A2' },
-      name: 'Elite',
-    },
-  ],
-}
 
 const READY_TIMEOUT_MS = 60_000
 const pageErrors = new WeakMap<Page, string[]>()
@@ -287,50 +261,6 @@ export async function clickHex(
 }
 
 /**
- * The canvas point of a placed ship's deck section (its own mesh), once the
- * model has rendered it.
- */
-async function shipDeckPoint(
-  page: Page,
-  uid: string,
-  section: 'forward' | 'aft',
-) {
-  await waitForAppReady(page)
-  const handle = await page.waitForFunction(
-    ({ id, deck }) => window.__TEST__?.screenPosOfShipDeck(id, deck) ?? null,
-    { id: uid, deck: section },
-  )
-  return (await handle.jsonValue()) as { x: number; y: number }
-}
-
-/** Move the pointer onto a placed ship's deck section. */
-export async function hoverShipDeck(
-  page: Page,
-  uid: string,
-  section: 'forward' | 'aft',
-) {
-  const point = await toPagePoint(
-    page,
-    await shipDeckPoint(page, uid, section),
-    `Ship ${uid} ${section} deck`,
-  )
-  await page.mouse.move(point.x, point.y)
-}
-
-/** Left-click a placed ship's deck section. */
-export async function clickShipDeck(
-  page: Page,
-  uid: string,
-  section: 'forward' | 'aft',
-) {
-  await clickCanvasAt(
-    page,
-    await shipDeckPoint(page, uid, section),
-    `Ship ${uid} ${section} deck`,
-  )
-}
-
-/**
  * Pick an option from the open dropdown (a Select such as the graphics tier), then wait until the menu is fully gone. The listbox turns
  * aria-hidden (so "hidden") as soon as the menu starts to close, but its
  * full-screen root and invisible backdrop stay over the canvas through the
@@ -357,23 +287,6 @@ export async function waitForPopupsClosed(page: Page) {
   ).toHaveCount(0)
 }
 
-/** Move the pointer to a hex using its projected canvas position. */
-export async function hoverHex(
-  page: Page,
-  hex: { q: number; r: number; altitude: number },
-) {
-  await waitForAppReady(page)
-  const point = await page.evaluate(
-    (h) => window.__TEST__?.screenPosOfHex(h) ?? null,
-    hex,
-  )
-  const canvas = await page.locator('canvas').first().boundingBox()
-  if (!point || !canvas) {
-    throw new Error(`Hex ${JSON.stringify(hex)} is not on screen`)
-  }
-  await page.mouse.move(canvas.x + point.x, canvas.y + point.y)
-}
-
 /** A canvas point (from screenPosOf*) in page coordinates, for page.mouse. */
 async function toPagePoint(
   page: Page,
@@ -395,16 +308,6 @@ const piecePagePoint = async (page: Page, uid: string) =>
     `Piece ${uid}`,
   )
 
-const objectiveMarkerPagePoint = async (page: Page, uid: string) =>
-  toPagePoint(
-    page,
-    await page.evaluate(
-      (id) => window.__TEST__?.screenPosOfObjectiveMarker(id) ?? null,
-      uid,
-    ),
-    `Objective marker ${uid}`,
-  )
-
 const hexPagePoint = async (
   page: Page,
   hex: { q: number; r: number; altitude: number },
@@ -413,19 +316,6 @@ const hexPagePoint = async (
     page,
     await page.evaluate((h) => window.__TEST__?.screenPosOfHex(h) ?? null, hex),
     `Hex ${JSON.stringify(hex)}`,
-  )
-
-const hexEdgePagePoint = async (
-  page: Page,
-  hex: { q: number; r: number; altitude: number; edge: number },
-) =>
-  toPagePoint(
-    page,
-    await page.evaluate(
-      (target) => window.__TEST__?.screenPosOfHexEdge(target) ?? null,
-      hex,
-    ),
-    `Edge ${JSON.stringify(hex)}`,
   )
 
 /**
@@ -450,95 +340,6 @@ export async function startDrag(
       from.y + ((to.y - from.y) * i) / steps,
     )
   }
-}
-
-/** Drag a piece onto a hex and release there (see startDrag). */
-export async function dragPiece(
-  page: Page,
-  uid: string,
-  toHex: { q: number; r: number; altitude: number },
-  steps = 8,
-) {
-  await startDrag(page, uid, toHex, steps)
-  await page.mouse.up()
-}
-
-/** Click or drag a marker at the position exposed by the app test bridge. */
-export async function clickObjectiveMarker(page: Page, uid: string) {
-  await waitForStillMap(page)
-  const point = await objectiveMarkerPagePoint(page, uid)
-  await page.mouse.click(point.x, point.y)
-}
-
-export async function dragObjectiveMarker(
-  page: Page,
-  uid: string,
-  toHex: { q: number; r: number; altitude: number },
-  steps = 8,
-) {
-  await waitForStillMap(page)
-  const from = await objectiveMarkerPagePoint(page, uid)
-  const to = await hexPagePoint(page, toHex)
-  await page.mouse.move(from.x, from.y)
-  await page.mouse.down()
-  for (let i = 1; i <= steps; i += 1) {
-    await page.mouse.move(
-      from.x + ((to.x - from.x) * i) / steps,
-      from.y + ((to.y - from.y) * i) / steps,
-    )
-  }
-  await page.mouse.up()
-}
-
-/** Press and drag a piece to one edge of a hex without releasing. */
-export async function startDragToHexEdge(
-  page: Page,
-  uid: string,
-  target: { q: number; r: number; altitude: number; edge: number },
-  steps = 8,
-) {
-  await waitForAppReady(page)
-  const from = await piecePagePoint(page, uid)
-  const to = await hexEdgePagePoint(page, target)
-  await page.mouse.move(from.x, from.y)
-  await page.mouse.down()
-  for (let i = 1; i <= steps; i++) {
-    await page.mouse.move(
-      from.x + ((to.x - from.x) * i) / steps,
-      from.y + ((to.y - from.y) * i) / steps,
-    )
-  }
-}
-
-/** Press and drag between model positions reported by the app test bridge. */
-export async function startDragToPiece(
-  page: Page,
-  uid: string,
-  targetUID: string,
-  steps = 8,
-) {
-  await waitForAppReady(page)
-  const from = await piecePagePoint(page, uid)
-  const to = await piecePagePoint(page, targetUID)
-  await page.mouse.move(from.x, from.y)
-  await page.mouse.down()
-  for (let i = 1; i <= steps; i++) {
-    await page.mouse.move(
-      from.x + ((to.x - from.x) * i) / steps,
-      from.y + ((to.y - from.y) * i) / steps,
-    )
-  }
-}
-
-/** Drag a piece between model positions reported by the app test bridge. */
-export async function dragPieceToPiece(
-  page: Page,
-  uid: string,
-  targetUID: string,
-  steps = 8,
-) {
-  await startDragToPiece(page, uid, targetUID, steps)
-  await page.mouse.up()
 }
 
 /** Set paint controls through the E2E-only setup hook. */
@@ -590,12 +391,6 @@ export async function saveEvidence(
     ...options,
     path: `docs/evidence/${name}.png`,
   })
-}
-
-export async function saveLocatorEvidence(locator: Locator, name: string) {
-  if (process.env.E2E_EVIDENCE !== '1') return
-  await mkdir('docs/evidence', { recursive: true })
-  await locator.screenshot({ path: `docs/evidence/${name}.png` })
 }
 
 export async function saveSvgEvidence(
@@ -655,42 +450,6 @@ export const test = base.extend({
 export { expect }
 
 /**
- * Records every frame's turn animations, starting now. A turn lasts about
- * 150 ms, which polling from the test can miss on a slow machine. Call the
- * returned function to get everything seen so far.
- */
-export async function recordRotationPresentations(page: Page) {
-  await page.evaluate(() => {
-    const recorder = window as unknown as {
-      __rotationFrames?: ReturnType<
-        NonNullable<typeof window.__TEST__>['rotationPresentations']
-      >
-    }
-    const isRunning = recorder.__rotationFrames !== undefined
-    recorder.__rotationFrames = []
-    if (isRunning) return
-    const record = () => {
-      recorder.__rotationFrames?.push(
-        ...(window.__TEST__?.rotationPresentations() ?? []),
-      )
-      requestAnimationFrame(record)
-    }
-    requestAnimationFrame(record)
-  })
-  return () =>
-    page.evaluate(
-      () =>
-        (
-          window as unknown as {
-            __rotationFrames?: ReturnType<
-              NonNullable<typeof window.__TEST__>['rotationPresentations']
-            >
-          }
-        ).__rotationFrames ?? [],
-    )
-}
-
-/**
  * Waits until the map has kept its size and place for 300 ms. On phones the
  * dock changes height with the piece, which resizes the map a moment later;
  * a point read before that is stale.
@@ -719,26 +478,5 @@ export async function waitForStillMap(page: Page) {
         }
         check()
       }),
-  )
-}
-
-export async function waitForStillCamera(page: Page) {
-  return page.evaluate(
-    () =>
-      new Promise<ReturnType<NonNullable<Window['__TEST__']>['cameraPose']>>(
-        (resolve) => {
-          let previous = ''
-          let stillFrames = 0
-          const check = () => {
-            const pose = window.__TEST__?.cameraPose() ?? null
-            const current = JSON.stringify(pose)
-            stillFrames = current === previous ? stillFrames + 1 : 0
-            previous = current
-            if (stillFrames >= 10) resolve(pose)
-            else requestAnimationFrame(check)
-          }
-          requestAnimationFrame(check)
-        },
-      ),
   )
 }

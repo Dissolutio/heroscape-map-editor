@@ -69,7 +69,7 @@ jobs:
           fi
 
   # A five-test sample of the suite (tests tagged @smoke) that reports in a
-  # few minutes, long before the shards finish.
+  # few minutes, before the rest finish.
   e2e-smoke:
     name: e2e-smoke
     needs: changes
@@ -149,17 +149,12 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  e2e-shard:
-    name: e2e (shard ${{ matrix.shard }}/5)
+  e2e-all:
+    name: e2e (all browser tests)
     needs: changes
     if: ${{ needs.changes.outputs.app == 'true' && (github.event_name != 'pull_request' || github.base_ref == 'main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5]
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -177,13 +172,13 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run Playwright tests
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/5
+        run: npm run test:e2e
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-shard-${{ matrix.shard }}
+          name: playwright-report
           path: |
             playwright-report/
             test-results/
@@ -191,25 +186,25 @@ jobs:
           if-no-files-found: ignore
 
   # Keeps the single check name "e2e" for branch protection and humans.
-  # "skipped" shards mean a docs-only PR, which passes; that only counts if
+  # "skipped" tests mean a docs-only PR, which passes; that only counts if
   # the changes job itself succeeded.
   e2e:
     name: e2e
-    needs: [changes, e2e-shard]
-    # PRs into dev don't run the shards, so this must not report a pass there.
+    needs: [changes, e2e-all]
+    # PRs into dev don't run them all, so this must not report a pass there.
     if: ${{ always() && (github.event_name != 'pull_request' || github.base_ref == 'main') }}
     runs-on: ubuntu-latest
     steps:
-      - name: All shards passed
+      - name: All browser tests passed
         run: |
           changes="${{ needs.changes.result }}"
-          shards="${{ needs.e2e-shard.result }}"
+          tests="${{ needs.e2e-all.result }}"
           if [ "$changes" != "success" ]; then
             echo "changes job result: $changes"
             exit 1
           fi
-          if [ "$shards" != "success" ] && [ "$shards" != "skipped" ]; then
-            echo "e2e shards result: $shards"
+          if [ "$tests" != "success" ] && [ "$tests" != "skipped" ]; then
+            echo "e2e tests result: $tests"
             exit 1
           fi
-          echo "changes: $changes, shards: $shards"
+          echo "changes: $changes, tests: $tests"
