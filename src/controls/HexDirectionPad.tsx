@@ -15,19 +15,33 @@ export function HexDirectionPad({
   onPreviewMove,
   onClearPreview,
   disabledDirections,
+  cameraRotation = 0,
+  isRing = false,
+  onHoldStart,
+  onHoldEnd,
 }: {
   label: string
   onMove: (direction: number) => void
   onPreviewMove: (direction: number) => void
   onClearPreview: () => void
   disabledDirections?: readonly number[]
+  cameraRotation?: number
+  /** Big round buttons in a circle, for thumbs. */
+  isRing?: boolean
+  onHoldStart?: (direction: number) => void
+  onHoldEnd?: () => void
 }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
     <div
       role="group"
       aria-label={label}
-      className="grid w-max grid-cols-[repeat(4,34px)] grid-rows-[32px] gap-x-0.5 py-6"
+      className={
+        isRing
+          ? 'hex-direction-ring'
+          : 'grid w-max grid-cols-[repeat(4,48px)] grid-rows-[48px] gap-x-0.5 py-6'
+      }
+      style={{ transform: `rotate(${cameraRotation}rad)` }}
     >
       {HEX_DIRECTION_BUTTONS.map(
         ({ direction, name, glyph, column, offset }) => {
@@ -38,16 +52,39 @@ export function HexDirectionPad({
               aria-label={buttonLabel}
               title={buttonLabel}
               disabled={disabledDirections?.includes(direction)}
-              onClick={() => onMove(direction)}
+              onClick={(event) => {
+                // A press already moved it; this is for the keyboard.
+                if (!onHoldStart || event.detail === 0) onMove(direction)
+              }}
               onMouseEnter={() => onPreviewMove(direction)}
               onMouseLeave={onClearPreview}
               onFocus={() => onPreviewMove(direction)}
               onBlur={onClearPreview}
-              className="row-start-1 h-8 min-h-0 min-w-[34px] p-0 text-lg leading-none"
-              style={{
-                gridColumn: column,
-                transform: `translateY(${offset * 100}%)`,
+              onPointerDown={(event) => {
+                if (!onHoldStart) return
+                event.preventDefault()
+                event.currentTarget.setPointerCapture(event.pointerId)
+                onHoldStart(direction)
               }}
+              onPointerUp={() => onHoldEnd?.()}
+              onPointerCancel={() => onHoldEnd?.()}
+              onLostPointerCapture={() => onHoldEnd?.()}
+              className={
+                isRing
+                  ? undefined
+                  : 'row-start-1 h-12 min-h-12 min-w-[48px] p-0 text-lg leading-none'
+              }
+              style={
+                isRing
+                  ? // Directions run clockwise from east, 60 degrees apart.
+                    {
+                      transform: `rotate(${direction * 60}deg) translateX(var(--ring-radius)) rotate(${direction * -60}deg)`,
+                    }
+                  : {
+                      gridColumn: column,
+                      transform: `translateY(${offset * 100}%)`,
+                    }
+              }
             >
               {glyph}
             </Button>

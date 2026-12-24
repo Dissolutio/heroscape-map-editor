@@ -24,7 +24,10 @@ import {
 } from '../utils/map-utils.ts'
 import { MapBoardPiece3D } from './MapBoardPiece3D.tsx'
 import InfiniteTablePickSurface from './InfiniteTablePickSurface.tsx'
-import { isVoidMatDragging } from './drag/dragController.ts'
+import {
+  getDragSourcePreview,
+  isVoidMatDragging,
+} from './drag/dragController.ts'
 import ObjectiveMarkerPlacementPreview from './ObjectiveMarkerPlacementPreview.tsx'
 import { OperationPiecePreviews } from './OperationPiecePreviews.tsx'
 import PiecePreview from './PiecePreview.tsx'
@@ -224,19 +227,24 @@ export default function MapDisplay3D({
     () => new Set(dragPreview?.unsupportedPieceUIDs ?? unsupportedPieceUIDs),
     [dragPreview?.unsupportedPieceUIDs, unsupportedPieceUIDs],
   )
-  const dragGhostUIDSet = useMemo(
-    () =>
-      new Set(
-        dragPreview?.members
-          ? dragPreview.members
-              .filter((member) => member.previewBp)
-              .map((member) => member.uid)
-          : dragPreview?.previewBp
-            ? [dragPreview.uid]
-            : [],
-      ),
-    [dragPreview],
-  )
+  const dragGhostUIDSet = useMemo(() => {
+    const uids = new Set(
+      dragPreview?.members
+        ? dragPreview.members
+            .filter((member) => member.previewBp)
+            .map((member) => member.uid)
+        : dragPreview?.previewBp
+          ? [dragPreview.uid]
+          : [],
+    )
+    if (isFlatBirdsEye && dragPreview) {
+      uids.add(dragPreview.uid)
+      for (const member of dragPreview.members ?? []) uids.add(member.uid)
+      for (const member of getDragSourcePreview()?.members ?? [])
+        uids.add(member.uid)
+    }
+    return uids
+  }, [dragPreview, isFlatBirdsEye])
   const motionUIDs = usePieceMotionUIDs()
   const inspection = useConflictInspection()
   const hiddenPieceUIDs = useMemo(

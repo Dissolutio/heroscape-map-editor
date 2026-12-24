@@ -469,7 +469,7 @@ test.describe('phone dock pictures', () => {
           animations: 'disabled',
         })
 
-        await back.tap()
+        await dock.locator('.stock-row > button.stock.family').tap()
         const grass = await stockPiece(page, Pieces.grass1)
         await grass.dblclick()
         await expect(

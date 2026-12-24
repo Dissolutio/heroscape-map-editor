@@ -433,6 +433,24 @@ export const getDragState = () => state
 export const getLastDragCancelReason = () => lastCancelReason
 export const getDragPointerWorldPoint = () => dragPointerWorldPoint
 export const getDragPointerLift = () => dragPointerLift
+export const getDragSourcePreview = () => {
+  if (!dragged || state.phase !== 'dragging') return null
+  const rotated = rotateDragMembers(
+    dragged.members,
+    dragged.bp.uid,
+    state.grabOffset,
+    rotationSteps,
+  )
+  return {
+    members: rotated.members,
+    grabbedHex: {
+      q: rotated.bp.pieceCoords.q + rotated.grabOffset.q,
+      r: rotated.bp.pieceCoords.r + rotated.grabOffset.r,
+      s: rotated.bp.pieceCoords.s + rotated.grabOffset.s,
+      altitude: rotated.bp.altitude,
+    },
+  }
+}
 
 export function setDragRotationHotkeyLabels(labels: {
   previous?: string
@@ -491,9 +509,19 @@ function lockCamera() {
   if (cameraControlsRef?.current) cameraControlsRef.current.enabled = false
 }
 function restoreCamera() {
-  const { isCameraDisabled, isTakingPicture } = useBoundStore.getState()
+  const {
+    isCameraDisabled,
+    isSelectedMovePadOpen,
+    isTakingPicture,
+    isDraggingPiece,
+  } = useBoundStore.getState()
   if (cameraControlsRef?.current) {
-    cameraControlsRef.current.enabled = !(isCameraDisabled || isTakingPicture)
+    cameraControlsRef.current.enabled = !(
+      isCameraDisabled ||
+      isSelectedMovePadOpen ||
+      isTakingPicture ||
+      isDraggingPiece
+    )
   }
 }
 
@@ -587,7 +615,7 @@ function onWindowPointerMove(event: PointerEvent) {
   try {
     if (state.phase === 'dragging' && !hitThisMove) {
       if (useBoundStore.getState().hexMap.shape === 'infinite') {
-        setTarget(null)
+        setTarget(null, getPointerWorldPoint(event) ?? undefined)
       } else {
         const point = getPointerWorldPoint(event)
         const current = dragged?.target?.pointerHex
@@ -614,6 +642,9 @@ function onWindowPointerMove(event: PointerEvent) {
             },
             point,
           )
+        } else if (point) {
+          dragPointerWorldPoint = point
+          getR3F?.().invalidate()
         }
       }
     }
@@ -736,6 +767,11 @@ function applyRotationStep(step: -1 | 1) {
   rotationSteps = normalizeRotationSteps(rotationSteps + step)
   if (dragged?.target) {
     setTarget(dragged.target.pointerHex, dragged.targetWorldPoint)
+  } else {
+    const { cameraMode, birdsEyeLook } = useBoundStore.getState()
+    if (cameraMode === 'birdsEye' && birdsEyeLook === 'flatTiles') {
+      setPreview(null)
+    }
   }
 }
 
@@ -994,6 +1030,7 @@ export function pullPiece(
   }
   canvas.setPointerCapture(event.pointerId)
   beginPress(start, bp, [bp], zero)
+  dragPointerWorldPoint = getPointerWorldPoint(event)
   onWindowPointerMoveCapture(event)
 }
 function returnPieces(bp: BoardPiece, event: PointerEvent) {
@@ -1161,14 +1198,14 @@ function getTouchOffsetTarget(
   return { hex: pointerHex, worldPoint: shiftedWorldPoint }
 }
 
-function getPointerWorldPoint(event: PointerEvent) {
+export function getPointerWorldPoint(event: PointerEvent) {
   const { gl, camera } = getR3F?.() ?? {}
   if (!gl || !camera) return null
   const canvas = gl.domElement
   const bounds = canvas.getBoundingClientRect()
   if (!bounds.width || !bounds.height) return null
   const topOffset =
-    activePointerType === 'touch' ? TOUCH_DRAG_PIECE_OFFSET_PX : 0
+    event.pointerType === 'touch' ? TOUCH_DRAG_PIECE_OFFSET_PX : 0
   touchPlane.set(touchPlaneNormal, 0)
   touchRaycaster.setFromCamera(
     touchPointerNdc.set(
@@ -1246,7 +1283,7 @@ function setTarget(
     targetKey = ''
     dragged.target = null
     dragged.targetWorldPoint = undefined
-    dragPointerWorldPoint = null
+    dragPointerWorldPoint = worldPoint ?? null
     setPreview(null)
     return
   }

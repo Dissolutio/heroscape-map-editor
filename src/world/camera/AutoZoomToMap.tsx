@@ -28,12 +28,32 @@ export default function AutoZoomToMap({
   const pendingRef = useRef<ReturnType<typeof createMapSettleTracker> | null>(
     null,
   )
+  const hasFramedFreeCamera = useRef(false)
+  const firstFreeCameraEntry = useRef(false)
 
   // Runs on mount, and again for each newly loaded map.
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-arm per map
   useEffect(() => {
     pendingRef.current = createMapSettleTracker(performance.now())
+    hasFramedFreeCamera.current = useBoundStore.getState().cameraMode === 'free'
   }, [mapID])
+
+  useEffect(
+    () =>
+      useBoundStore.subscribe((state, previous) => {
+        if (
+          state.cameraMode !== 'free' ||
+          previous.cameraMode === 'free' ||
+          hasFramedFreeCamera.current
+        ) {
+          return
+        }
+        hasFramedFreeCamera.current = true
+        firstFreeCameraEntry.current = true
+        pendingRef.current = createMapSettleTracker(performance.now())
+      }),
+    [],
+  )
 
   useFrame(({ invalidate }) => {
     const tracker = pendingRef.current
@@ -56,6 +76,8 @@ export default function AutoZoomToMap({
       return
     }
     pendingRef.current = null
+    const shouldFrameFirstFreeEntry = firstFreeCameraEntry.current
+    firstFreeCameraEntry.current = false
     const { width, length } = getBoardHexesRectangularMapDimensions(
       state.boardHexes,
     )
@@ -66,6 +88,7 @@ export default function AutoZoomToMap({
       length,
       state.cameraMode === 'birdsEye',
       contentBounds,
+      shouldFrameFirstFreeEntry,
     )
   })
 

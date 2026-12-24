@@ -16,3 +16,13 @@ export async function openDrawer(page: Page) {
   ).toHaveCount(0)
   return drawer
 }
+
+export async function openSvgDownloads(page: Page) {
+  const drawer = await openDrawer(page)
+  const section = drawer.getByRole('button', { name: 'Download SVG' })
+  if ((await section.getAttribute('aria-expanded')) !== 'true') {
+    await section.click()
+  }
+  await expect(section).toHaveAttribute('aria-expanded', 'true')
+  return drawer
+}

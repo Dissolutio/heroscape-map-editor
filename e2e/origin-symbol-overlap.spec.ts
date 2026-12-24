@@ -2,6 +2,7 @@ import { getShipWallSvgPolygonPoints } from '../src/pdf-svg-shared/hexPolygonPoi
 import { SVG_HEX_RADIUS } from '../src/utils/constants'
 import { hexUtilsHexToPixel } from '../src/utils/map-utils'
 import { expect, mapUrl, test, waitForAppReady } from './fixtures'
+import { openLegacySvgPreview } from './settings'
 
 const shipWallBaseURL = mapUrl(
   {
@@ -49,7 +50,7 @@ test('2D view keeps a Ship Wall symbol whose origin hex is overwritten', async (
   ).toBe(false)
 
   await page.mouse.move(0, 0)
-  await page.getByRole('button', { name: 'View 2D Map' }).click()
+  await openLegacySvgPreview(page)
   const svg = page.locator('[id="2d-svg-view"]')
   await expect(svg.locator('title')).toHaveText('2D Map Display')
 

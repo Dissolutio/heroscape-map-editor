@@ -12,11 +12,13 @@ import { isFluidTerrainHex, isSolidTerrainHex } from '../../utils/board-utils'
 import { getBoardHex3DCoords } from '../../utils/map-utils'
 import {
   NEW_UID,
+  getDragSourcePreview,
   getDragPointerLift,
   getDragPointerWorldPoint,
 } from './dragController'
 import { HexRingMarker } from '../HexRingMarker'
 import { PreviewArrow } from '../OperationPiecePreviews'
+import { FlatTileDragGhost } from '../FlatTileDragGhost'
 import { PieceGhost3D } from '../PieceGhost3D'
 import { PlacementFootprint } from '../PlacementFootprint'
 import { PlacementPreviewReason } from '../PlacementPreviewReason'
@@ -33,11 +35,16 @@ import { isTouchDragPanResisting } from './touchDragPan'
 export function DragPreview3D() {
   const dragPreview = useBoundStore((s) => s.dragPreview)
   const boardPieces = useBoundStore((s) => s.boardPieces)
+  const boardHexes = useBoundStore((s) => s.boardHexes)
   const cameraMode = useBoundStore((s) => s.cameraMode)
+  const birdsEyeLook = useBoundStore((s) => s.birdsEyeLook)
   const isTouchFirst = useBoundStore((s) => s.isTouchFirst)
+  const isFlatBirdsEye =
+    cameraMode === 'birdsEye' && birdsEyeLook === 'flatTiles'
   const edgeBumpKey = dragPreview?.edgeBumpKey ?? 0
 
   if (!dragPreview) return null
+  const sourcePreview = isFlatBirdsEye ? getDragSourcePreview() : null
   // The same views that show the rotation pivot; a drag turns around the
   // hex it holds, so its start hex takes the marker's place.
   const startMarker = dragPreview.uid !== NEW_UID &&
@@ -49,7 +56,19 @@ export function DragPreview3D() {
         }}
       />
     )
-  if (!dragPreview.status || !dragPreview.pointerHex) return startMarker || null
+  if (!dragPreview.status || !dragPreview.pointerHex) {
+    if (!isFlatBirdsEye || !sourcePreview) return startMarker || null
+    return (
+      <>
+        {startMarker}
+        <PointerFollower pointerHex={null} anchorHex={sourcePreview.grabbedHex}>
+          {sourcePreview.members.map((bp) => (
+            <FlatTileDragGhost key={bp.uid} bp={bp} boardHexes={boardHexes} />
+          ))}
+        </PointerFollower>
+      </>
+    )
+  }
   const { pointerHex, startHex, grabbedHex } = dragPreview
   const members: DragPreviewMember[] = dragPreview.members ?? [
     {
@@ -87,8 +106,14 @@ export function DragPreview3D() {
   const rotationPivotMember =
     members.find((member) => member.uid === dragPreview.uid) ??
     members.find((member) => member.previewBp)
-  const rotationPivotPiece = rotationPivotMember?.previewBp
+  const rotationPivotPiece =
+    rotationPivotMember?.previewBp ??
+    sourcePreview?.members.find((bp) => bp.uid === dragPreview.uid) ??
+    sourcePreview?.members[0]
   const hasRotatingGhosts = members.some((member) => member.previewBp)
+  const sourceMembers = new Map(
+    sourcePreview?.members.map((bp) => [bp.uid, bp]) ?? [],
+  )
 
   return (
     <>
@@ -141,28 +166,67 @@ export function DragPreview3D() {
           ))}
         </group>
       )}
-      {hasRotatingGhosts && pointerHex && rotationPivotPiece && (
+      {pointerHex && rotationPivotPiece && (
         <PointerFollower pointerHex={pointerHex}>
-          <PieceRotationPresentation
-            targetRotation={rotationPivotPiece.rotation}
-            pivot={rotationPivotPiece.pieceCoords}
-          >
-            {members.map((member) => {
-              if (member.status === 'blocked' || !member.previewBp) {
-                return null
-              }
-              return (
-                <PieceGhost3D
-                  key={member.uid}
-                  bp={member.previewBp}
-                  kind="drag"
-                  unsupported={member.unsupported && member.status === 'ok'}
-                  underHexes={member.previewUnderHexes}
-                  isShipDeckUnder={member.previewIsShipDeckUnder}
-                />
-              )
-            })}
-          </PieceRotationPresentation>
+          {isFlatBirdsEye
+            ? members.map((member) => {
+                const source = sourceMembers.get(member.uid)
+                const bp =
+                  member.previewBp ??
+                  (source
+                    ? {
+                        ...source,
+                        pieceCoords: {
+                          q:
+                            source.pieceCoords.q +
+                            pointerHex.q -
+                            sourcePreview!.grabbedHex.q,
+                          r:
+                            source.pieceCoords.r +
+                            pointerHex.r -
+                            sourcePreview!.grabbedHex.r,
+                          s:
+                            source.pieceCoords.s +
+                            pointerHex.s -
+                            sourcePreview!.grabbedHex.s,
+                        },
+                        altitude: pointerHex.altitude,
+                      }
+                    : null)
+                return bp ? (
+                  <FlatTileDragGhost
+                    key={member.uid}
+                    bp={bp}
+                    boardHexes={boardHexes}
+                    underHexes={member.previewUnderHexes}
+                    isShipDeckUnder={member.previewIsShipDeckUnder}
+                  />
+                ) : null
+              })
+            : hasRotatingGhosts && (
+                <PieceRotationPresentation
+                  targetRotation={rotationPivotPiece.rotation}
+                  pivot={rotationPivotPiece.pieceCoords}
+                >
+                  {members.map((member) => {
+                    if (member.status === 'blocked' || !member.previewBp) {
+                      return null
+                    }
+                    return (
+                      <PieceGhost3D
+                        key={member.uid}
+                        bp={member.previewBp}
+                        kind="drag"
+                        unsupported={
+                          member.unsupported && member.status === 'ok'
+                        }
+                        underHexes={member.previewUnderHexes}
+                        isShipDeckUnder={member.previewIsShipDeckUnder}
+                      />
+                    )
+                  })}
+                </PieceRotationPresentation>
+              )}
         </PointerFollower>
       )}
     </>
@@ -192,9 +256,11 @@ function BoundaryJiggle({ children }: { children: ReactNode }) {
 
 function PointerFollower({
   pointerHex,
+  anchorHex,
   children,
 }: {
-  pointerHex: DragPreviewMember['pointerHex']
+  pointerHex: DragPreviewMember['pointerHex'] | null
+  anchorHex?: DragPreviewMember['pointerHex']
   children: ReactNode
 }) {
   const ref = useRef<Group>(null)
@@ -204,7 +270,15 @@ function PointerFollower({
   useFrame(() => {
     const pointer = getDragPointerWorldPoint()
     if (!pointer || !ref.current) return
-    const { x, z } = getDragGhostOffset(pointer, pointerHex)
+    const offset = pointerHex
+      ? getDragGhostOffset(pointer, pointerHex)
+      : anchorHex
+        ? {
+            x: pointer.x - getBoardHex3DCoords(anchorHex).x,
+            z: pointer.z - getBoardHex3DCoords(anchorHex).z,
+          }
+        : { x: 0, z: 0 }
+    const { x, z } = offset
     const jitter =
       !reduceMotion && isTouchDragPanResisting()
         ? Math.sin(performance.now() / 42) * 0.035

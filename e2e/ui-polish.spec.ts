@@ -1,5 +1,5 @@
 import { openResizeShift } from './build-tools'
-import { openSettingsTab } from './settings'
+import { openSettingsTab, setEditorView } from './settings'
 import { openDrawer } from './drawer'
 import { expect, mapUrl, test, waitForAppReady } from './fixtures'
 import { FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS } from './fixture-map'
@@ -29,8 +29,8 @@ test('camera actions and tooltips follow the active view', async ({ page }) => {
   await expect(page.getByRole('tooltip')).toHaveText(genericColorsText)
 
   await page.mouse.move(0, 0)
-  await page.getByRole('button', { name: 'View 2D Map' }).click()
-  await expect(cameraAction).toHaveCount(0)
+  await setEditorView(page, '2d')
+  await expect(cameraAction).toBeVisible()
   await expect(genericColorsLabel).toBeVisible()
 
   await page.mouse.move(0, 0)
@@ -54,10 +54,11 @@ for (const width of [375, 1280]) {
     await waitForAppReady(page)
     const modes = page.getByRole('group', { name: 'Map view' })
     await expect(modes.getByRole('button', { pressed: true })).toHaveText('3D')
-    await modes.getByRole('button', { name: 'View 2D Map' }).click()
-    await expect(page.locator('[id="2d-svg-view"] title')).toHaveText(
-      '2D Map Display',
-    )
+    await setEditorView(page, '2d')
+    await expect(page.locator('canvas[data-engine]')).toBeVisible()
+    await expect(
+      modes.getByRole('button', { name: 'View 2D Map' }),
+    ).toHaveAttribute('aria-pressed', 'true')
     await modes
       .getByRole('button', { name: 'View pdf build instructions' })
       .click()
@@ -87,22 +88,138 @@ for (const width of [375, 1280]) {
 test('fullscreen stays available on narrow screens when supported', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 360, height: 812 })
-  await waitForAppReady(page)
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 812 })
+    await waitForAppReady(page)
+    const header = page.locator('[data-slot="app-bar"]')
+    const fullscreen = page.getByRole('button', { name: 'Enter fullscreen' })
+    const viewGroup = page.getByRole('group', { name: 'Map view' })
+    await expect(fullscreen).toBeVisible()
+    await expect(viewGroup).toBeVisible()
 
-  const fullscreen = page.getByRole('button', { name: 'Enter fullscreen' })
-  const viewGroup = page.getByRole('group', { name: 'Map view' })
-  await expect(fullscreen).toBeVisible()
-  await expect(viewGroup).toBeVisible()
+    const fullscreenBounds = await fullscreen.boundingBox()
+    const viewBounds = await viewGroup.boundingBox()
+    const headerBounds = await header.boundingBox()
+    const viewButtons = await viewGroup.getByRole('button').all()
+    expect(fullscreenBounds?.width).toBeGreaterThanOrEqual(44)
+    expect(fullscreenBounds?.height).toBeGreaterThanOrEqual(44)
+    expect(viewBounds?.x).toBeGreaterThanOrEqual(0)
+    expect(
+      (viewBounds?.x ?? Infinity) + (viewBounds?.width ?? 0),
+    ).toBeLessThanOrEqual(width)
+    expect(viewBounds?.height).toBeLessThanOrEqual(40)
+    expect(headerBounds?.height).toBeLessThanOrEqual(52)
+    for (const button of viewButtons) {
+      const bounds = await button.boundingBox()
+      expect(bounds?.width).toBeGreaterThanOrEqual(44)
+      expect(bounds?.height).toBeGreaterThanOrEqual(44)
+    }
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await page.emulateMedia({ colorScheme: 'light' })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  }
+})
 
-  const fullscreenBounds = await fullscreen.boundingBox()
-  const viewBounds = await viewGroup.boundingBox()
-  expect(fullscreenBounds?.width).toBeGreaterThanOrEqual(44)
-  expect(fullscreenBounds?.height).toBeGreaterThanOrEqual(44)
-  expect(viewBounds?.x).toBeGreaterThanOrEqual(0)
-  expect(
-    (viewBounds?.x ?? Infinity) + (viewBounds?.width ?? 0),
-  ).toBeLessThanOrEqual(360)
+test.describe('touch phone views', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  })
+
+  test('starts in 2D and keeps touch controls available at phone widths', async ({
+    page,
+  }) => {
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 844 })
+      await waitForAppReady(page)
+      const header = page.locator('[data-slot="app-bar"]')
+      const modes = page.getByRole('group', { name: 'Map view' })
+      const camera = page.getByRole('group', { name: 'Camera controls' })
+      await expect(
+        modes.getByRole('button', { name: 'View 2D Map' }),
+      ).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.locator('canvas[data-engine]')).toBeVisible()
+      await expect(
+        camera.getByRole('button', { name: 'Unlock camera' }),
+      ).toBeVisible()
+      await expect(
+        camera.getByRole('button', { name: 'Unlock camera' }),
+      ).toHaveCSS('color', 'rgb(220, 38, 38)')
+      await expect(
+        camera.locator('.camera-dial-actions').getByRole('button', {
+          name: 'Zoom to map',
+        }),
+      ).toBeHidden()
+
+      const headerBounds = await header.boundingBox()
+      for (const button of await modes.getByRole('button').all()) {
+        const bounds = await button.boundingBox()
+        expect(bounds?.width).toBeGreaterThanOrEqual(44)
+        expect(bounds?.height).toBeGreaterThanOrEqual(44)
+      }
+      expect(headerBounds?.height).toBeLessThanOrEqual(52)
+
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+      await page.emulateMedia({ colorScheme: 'light' })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+
+      await camera.getByRole('button', { name: 'Open camera actions' }).click()
+      await expect(
+        camera.locator('.camera-dial-actions').getByRole('button', {
+          name: 'Zoom to map',
+        }),
+      ).toBeVisible()
+      await camera.getByRole('button', { name: 'Close camera actions' }).click()
+      await camera.getByRole('button', { name: 'Unlock camera' }).click()
+      await expect(
+        camera.getByRole('button', { name: 'Lock camera' }),
+      ).toBeVisible()
+      await camera.getByRole('button', { name: 'Open camera actions' }).click()
+      await expect(
+        camera.locator('.camera-dial-actions').getByRole('button', {
+          name: 'Zoom to map',
+        }),
+      ).toBeVisible()
+      await camera.getByRole('button', { name: 'Close camera actions' }).click()
+      await camera.getByRole('button', { name: 'Lock camera' }).click()
+
+      await setEditorView(page, '3d')
+      await expect(
+        camera.getByRole('button', { name: 'Zoom to map' }),
+      ).toBeVisible()
+      await expect(
+        camera.getByRole('button', { name: 'Unlock camera' }),
+      ).toHaveCSS('color', 'rgb(220, 38, 38)')
+      await camera.getByRole('button', { name: 'Open camera actions' }).click()
+      await expect(
+        camera.locator('.camera-dial-actions').getByRole('button', {
+          name: 'Unlock camera',
+        }),
+      ).toBeVisible()
+      await camera.getByRole('button', { name: 'Close camera actions' }).click()
+      await camera.getByRole('button', { name: 'Unlock camera' }).click()
+      await camera.getByRole('button', { name: 'Open camera actions' }).click()
+      await expect(
+        camera.locator('.camera-dial-actions').getByRole('button', {
+          name: 'Lock camera',
+        }),
+      ).toBeVisible()
+      await camera
+        .locator('.camera-dial-actions')
+        .getByRole('button', { name: 'Lock camera' })
+        .click()
+      await expect(
+        camera.getByRole('button', { name: 'Unlock camera' }),
+      ).toBeVisible()
+      await expect(
+        camera.getByRole('button', { name: 'Open camera actions' }),
+      ).toBeVisible()
+      await setEditorView(page, '2d')
+    }
+  })
 })
 
 test('fullscreen is hidden when the browser API is unavailable', async ({
@@ -127,9 +244,11 @@ test('direct view links still open their requested view', async ({ page }) => {
 
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(`${fixtureUrl}&v=b`)
-  await expect(page.locator('[id="2d-svg-view"] title')).toHaveText(
-    '2D Map Display',
-  )
+  await waitForAppReady(page)
+  await expect(page.locator('canvas[data-engine]')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'View 2D Map' }),
+  ).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'View 3D Map' })).toHaveCount(1)
   await expect(
     page.getByRole('button', { name: 'View pdf build instructions' }),

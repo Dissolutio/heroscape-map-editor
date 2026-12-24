@@ -38,6 +38,7 @@ const fitCameraToBox = (
   box: Box3 | Object3D,
 ) => {
   if (!controls) return
+  // A locked camera gets no frame updates, so apply the fit now.
   const immediate = controls.enabled === false
   controls.fitToBox(box, !immediate)
   if (immediate) controls.update(0)
@@ -58,15 +59,29 @@ export const zoomToMap = (
   length: number,
   isBirdsEye = false,
   contentBounds?: ContentBounds,
+  firstFreeCameraEntry = false,
 ) => {
   if (mapGroupRef.current) {
     refreshInstancedBounds(mapGroupRef.current)
     if (!isBirdsEye && !contentBounds?.empty) {
-      // An empty map has no size: still start above the table, not on it
       const x = Math.max(1, width)
       const z = Math.max(1, length)
-      cameraControlsRef.current?.setPosition?.(x, x + z, z, true)
-      cameraControlsRef.current?.rotateTo?.(0, 0, true)
+      const controls = cameraControlsRef.current
+      if (controls && firstFreeCameraEntry) {
+        const target = controls.getTarget(new Vector3())
+        controls.setLookAt(
+          target.x + x,
+          target.y + x + z,
+          target.z + z,
+          target.x,
+          target.y,
+          target.z,
+          false,
+        )
+      } else {
+        controls?.setPosition?.(x, x + z, z, true)
+        controls?.rotateTo?.(0, 0, true)
+      }
     }
     // Infinite maps have no table edge to frame, so leave room to build.
     const fitBox = contentBounds
@@ -75,6 +90,13 @@ export const zoomToMap = (
         )
       : mapGroupRef.current
     fitCameraToBox(cameraControlsRef.current, fitBox)
+    if (firstFreeCameraEntry && !isBirdsEye && !contentBounds?.empty) {
+      const controls = cameraControlsRef.current
+      if (controls) {
+        controls.rotateTo(0, Math.acos(1 / Math.sqrt(3)), false)
+        if (!controls.enabled) controls.update(0)
+      }
+    }
   }
 }
 

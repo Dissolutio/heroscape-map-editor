@@ -17,6 +17,7 @@ import {
   getObjectiveMarker3DTextTransform,
   getObjectiveMarkerTextFontSize,
 } from './models/objectiveMarker3D'
+import { ObjectiveMarkerToken } from './models/ObjectiveMarkers3D'
 
 const EMPTY_OBJECTIVE_MARKERS: ObjectiveMarker[] = []
 
@@ -24,6 +25,7 @@ export default function ObjectiveMarkerPlacementPreview() {
   const penMode = useBoundStore((state) => state.penMode)
   const hoveredHex = useBoundStore((state) => state.hoveredHex)
   const cameraMode = useBoundStore((state) => state.cameraMode)
+  const birdsEyeLook = useBoundStore((state) => state.birdsEyeLook)
   const viewingLevel = useBoundStore((state) => state.viewingLevel)
   const boardHexes = useBoundStore((state) => state.boardHexes)
   const boardPieces = useBoundStore((state) => state.boardPieces)
@@ -98,7 +100,6 @@ export default function ObjectiveMarkerPlacementPreview() {
     marker && markerPosition
       ? getObjectiveMarker3DTextTransform(marker, markerPosition, faceCamera)
       : null
-
   if (!isShowObjectiveMarkers || !marker || !placement) return null
   const hovered =
     hoveredHex ??
@@ -132,6 +133,8 @@ export default function ObjectiveMarkerPlacementPreview() {
       {text}
     </Text>
   )
+  const showFlatDragSymbol =
+    !!dragPreview && cameraMode === 'birdsEye' && birdsEyeLook === 'flatTiles'
   return (
     <>
       <PlacementFootprint
@@ -139,21 +142,34 @@ export default function ObjectiveMarkerPlacementPreview() {
         footprintHexes={placement.footprint}
         hoveredHex={hovered}
       />
-      {textTransform && (
-        <group position={textTransform.groupPosition}>
-          {textTransform.isBillboard ? (
-            <Billboard position={textTransform.textPosition}>{label}</Billboard>
-          ) : (
-            <group rotation={textTransform.groupRotation}>
-              <group
-                position={textTransform.textPosition}
-                rotation={textTransform.textRotation}
-              >
+      {showFlatDragSymbol && markerPosition ? (
+        <ObjectiveMarkerToken
+          marker={marker}
+          position={markerPosition}
+          faceCamera={faceCamera}
+          isConflicted={false}
+          presentationOnly
+          isDragPreview
+        />
+      ) : (
+        textTransform && (
+          <group position={textTransform.groupPosition}>
+            {textTransform.isBillboard ? (
+              <Billboard position={textTransform.textPosition}>
                 {label}
+              </Billboard>
+            ) : (
+              <group rotation={textTransform.groupRotation}>
+                <group
+                  position={textTransform.textPosition}
+                  rotation={textTransform.textRotation}
+                >
+                  {label}
+                </group>
               </group>
-            </group>
-          )}
-        </group>
+            )}
+          </group>
+        )
       )}
     </>
   )

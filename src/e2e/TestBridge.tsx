@@ -36,6 +36,10 @@ import useBoundStore from '../store/store'
 import { HexTerrain, type BoardHex, type BoardPiece, Pieces } from '../types'
 import { getPortAddonEnds } from '../data/portPieces'
 import { isLaurWallAddonPieceID } from '../utils/board-utils'
+import {
+  getFlatTileArtworkLabels,
+  getFlatTileRecipe,
+} from '../flat-tiles/converter'
 import { filterBirdsEyeIntersections } from '../world/birdsEyePicking'
 import {
   HEXGRID_HEXCAP_HEIGHT,
@@ -88,7 +92,13 @@ const getDragSnapshot = (scene: Object3D): E2EDragSnapshot | null => {
     (member) => member.uid === dragState.uid,
   )
   const ghostOffsets: number[] = []
+  const flatTileSymbols: NonNullable<E2EDragSnapshot['flatTileSymbols']> = []
+  const flatTileMapPieceUIDs: string[] = []
   scene.traverse((object) => {
+    const symbol = object.userData.flatTileDragSymbol
+    if (symbol) flatTileSymbols.push(symbol)
+    const mapPieceUIDs = object.userData.flatTilePieceUIDs
+    if (Array.isArray(mapPieceUIDs)) flatTileMapPieceUIDs.push(...mapPieceUIDs)
     if (!object.userData.dragGhost) return
     const { x, z } = object.position
     ghostOffsets.push(round4(Math.hypot(x, z) / HEXGRID_HEX_RADIUS))
@@ -103,6 +113,8 @@ const getDragSnapshot = (scene: Object3D): E2EDragSnapshot | null => {
     startHex: preview?.startHex ? { ...preview.startHex } : null,
     grabbedHex: preview?.grabbedHex ? { ...preview.grabbedHex } : null,
     ghostOffsets,
+    flatTileSymbols,
+    flatTileMapPieceUIDs,
   }
 }
 
@@ -435,6 +447,21 @@ function TestBridgeInner() {
     }
 
     const bridge: E2ETestBridge = {
+      flatTileRecipe: (inventoryID, rotation = 0) => {
+        const recipe = getFlatTileRecipe(
+          inventoryID,
+          useBoundStore.getState().isShowBirdsEyeColorBorders,
+        )
+        if (!recipe) return null
+        return {
+          fillColor: recipe.fillColor,
+          borderColor: recipe.borderColor,
+          decorations: recipe.decorations.map(({ color }) => color),
+          labels: getFlatTileArtworkLabels(inventoryID, rotation).map(
+            ({ text }) => text,
+          ),
+        }
+      },
       rotationPresentations: () => {
         const presentations: ReturnType<
           E2ETestBridge['rotationPresentations']
@@ -648,7 +675,12 @@ function TestBridgeInner() {
         }> = []
         const marvelRuinMaterials: E2ESnapshot['marvelRuinMaterials'] = []
         const placementGhosts: E2ESnapshot['placementGhosts'] = []
+        const objectiveMarkerPreviewUIDs: string[] = []
         get().scene.traverse((object) => {
+          const markerPreviewUID = object.userData.objectiveMarkerPreviewUID
+          if (typeof markerPreviewUID === 'string') {
+            objectiveMarkerPreviewUIDs.push(markerPreviewUID)
+          }
           const placementGhost = object.userData.placementGhost
           if (typeof placementGhost?.pieceID === 'string') {
             placementGhosts.push(placementGhost)
@@ -859,6 +891,7 @@ function TestBridgeInner() {
           objectiveMarkerAnchors: (s.hexMap.objectiveMarkers ?? []).map(
             ({ uid, anchor }) => ({ uid, anchor: { ...anchor } }),
           ),
+          objectiveMarkerPreviewUIDs,
           voidPieces: s.boardPieces
             .filter((piece) => isVoidMatPieceID(piece.inventoryID))
             .map((piece) => ({
@@ -1455,6 +1488,15 @@ function TestBridgeInner() {
         store.togglePieceSize(size)
         if (rotation !== undefined) {
           store.togglePenModeRotation(rotation)
+        }
+      },
+      setObjectiveMarkerDragPreview: (uid) => {
+        const state = useBoundStore.getState()
+        const marker = state.hexMap.objectiveMarkers?.find(
+          (item) => item.uid === uid,
+        )
+        if (marker) {
+          state.setObjectiveMarkerDragPreview({ marker, status: 'ok' })
         }
       },
       paintPiece: (inventoryID, coords, altitude, rotation = 0) => {

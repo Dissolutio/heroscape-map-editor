@@ -22,11 +22,7 @@ import { LoadMapButtons } from '../layout/LoadMapButtons'
 import { DIALOGS } from '../layout/dialogNames'
 import { isDesktop } from '../platform'
 import useBoundStore from '../store/store'
-import {
-  downloadBlob,
-  downloadSvgString,
-  serializeSvgWithEmbeddedFont,
-} from '../svg-map/exportSvg'
+import { downloadBlob, downloadSvgString } from '../svg-map/exportSvg'
 import {
   combineSvgExportPages,
   renderSvgExportPage,
@@ -42,19 +38,16 @@ const PdfDownload = lazyWithRetry(() =>
   })),
 )
 
-export const FileControlsTab = ({
-  is2DOpen,
-  onAction,
-}: {
-  is2DOpen: boolean
-  onAction: () => void
-}) => {
+export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
   const isPhone = useMediaQuery('(max-width:599px)')
   const hexMap = useBoundStore((s) => s.hexMap)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const exportPaddingHexes = useBoundStore((s) => s.exportPaddingHexes)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
+  const is2DOverlayLevelEnabled = useBoundStore(
+    (s) => s.is2DOverlayLevelEnabled,
+  )
   const isShow2DExportLevelLogo = useBoundStore(
     (s) => s.isShow2DExportLevelLogo,
   )
@@ -100,6 +93,7 @@ export const FileControlsTab = ({
   }
   const [isUploadOpen, setIsUploadOpen] = React.useState(false)
   const [isDownloadOpen, setIsDownloadOpen] = React.useState(false)
+  const [isSvgOpen, setIsSvgOpen] = React.useState(false)
   const [isDownloadPhotoOpen, setIsDownloadPhotoOpen] = React.useState(false)
   const [isShareOpen, setIsShareOpen] = React.useState(false)
   const isNewMapDialogOpen =
@@ -119,9 +113,14 @@ export const FileControlsTab = ({
     e?.stopPropagation()
     setIsDownloadOpen(!isDownloadOpen)
   }
+  const handleClickSvgDownload = (
+    e: React.MouseEvent<HTMLElement> | undefined,
+  ) => {
+    e?.stopPropagation()
+    setIsSvgOpen(!isSvgOpen)
+  }
   const handleDownloadCurrent2DSvg = async () => {
     if (!checkExportExtent()) return
-    const svgElement = document.getElementById('2d-svg-view')
     // we place the overlay level as one whole level above the last piece
     const overlayPageIndex = viewingLevel - overlayLevel
     const isOverlayLevel =
@@ -131,14 +130,18 @@ export const FileControlsTab = ({
     const isLegendLevel =
       useBoundStore.getState().isShowPdfPieceLegend &&
       viewingLevel === overlayLevel + overlayPages.length
-    if (svgElement instanceof SVGSVGElement) {
-      const svgContent = await serializeSvgWithEmbeddedFont(
-        svgElement,
-        isShow2DExportLevelLogo && !isLegendLevel && !isOverlayLevel
-          ? viewingLevel
-          : undefined,
-        { levelLogoAsLiveText: isShow2DExportLevelLogoLiveText },
-      )
+    setIsExportingSvg(true)
+    try {
+      const svgContent = await renderSvgExportPage({
+        viewingLevel,
+        legendOnly: isLegendLevel,
+        logoLevel:
+          isShow2DExportLevelLogo && !isLegendLevel && !isOverlayLevel
+            ? viewingLevel
+            : undefined,
+        levelLogoAsLiveText: isShow2DExportLevelLogoLiveText,
+        overlayEnabled: is2DOverlayLevelEnabled,
+      })
       downloadSvgString(
         isLegendLevel
           ? `${hexMap.name}-legend.svg`
@@ -146,6 +149,16 @@ export const FileControlsTab = ({
         svgContent,
       )
       if (!isLegendLevel) warnAboutMarkerOverlaps('SVG')
+    } catch (err) {
+      console.error('Failed to download current-level SVG', err)
+      notifyMustRead(
+        enqueueSnackbar,
+        'Failed to download current-level SVG',
+        'error',
+        'map-export-error',
+      )
+    } finally {
+      setIsExportingSvg(false)
     }
   }
   const [isExportingSvg, setIsExportingSvg] = React.useState(false)
@@ -472,6 +485,7 @@ export const FileControlsTab = ({
   const handleClickAway = () => {
     setIsUploadOpen(false)
     setIsDownloadOpen(false)
+    setIsSvgOpen(false)
     setIsDownloadPhotoOpen(false)
     setIsShareOpen(false)
   }
@@ -552,38 +566,42 @@ export const FileControlsTab = ({
           </div>
         </Collapse>
 
-        {/* DOWNLOAD 2D-MODE SVG IMAGE */}
-        {is2DOpen && (
-          <ControlTabsListItemButton
-            primary="Download this level (SVG)"
-            onClick={handleDownloadCurrent2DSvg}
-            icon={<FcDownload />}
-          />
-        )}
-        {is2DOpen && (
-          <ControlTabsListItemButton
-            primary="Download Legend (SVG)"
-            onClick={handleDownloadLegend}
-            icon={<FcDownload />}
-            disabled={!boardPieces.length || isExportingSvg}
-          />
-        )}
-        {is2DOpen && (
-          <ControlTabsListItemButton
-            primary="Download whole map (.zip)"
-            onClick={handleDownloadWholeMapZip}
-            icon={<MdFolderZip />}
-            disabled={isExportingSvg}
-          />
-        )}
-        {is2DOpen && (
-          <ControlTabsListItemButton
-            primary="Download whole map (one SVG)"
-            onClick={handleDownloadWholeMapSvg}
-            icon={<FcDownload />}
-            disabled={isExportingSvg}
-          />
-        )}
+        <ControlTabsListItemButton
+          primary="Download SVG"
+          onClick={handleClickSvgDownload}
+          icon={<FcDownload />}
+          endIcon={isSvgOpen ? <MdExpandLess /> : <MdExpandMore />}
+          ariaExpanded={isSvgOpen}
+          ariaControls="download-svg-options"
+        />
+        <Collapse open={isSvgOpen}>
+          <div id="download-svg-options">
+            <ControlTabsListItemButton
+              primary="Download this level (SVG)"
+              onClick={handleDownloadCurrent2DSvg}
+              icon={<FcDownload />}
+              disabled={isExportingSvg}
+            />
+            <ControlTabsListItemButton
+              primary="Download Legend (SVG)"
+              onClick={handleDownloadLegend}
+              icon={<FcDownload />}
+              disabled={!boardPieces.length || isExportingSvg}
+            />
+            <ControlTabsListItemButton
+              primary="Download whole map (.zip)"
+              onClick={handleDownloadWholeMapZip}
+              icon={<MdFolderZip />}
+              disabled={isExportingSvg}
+            />
+            <ControlTabsListItemButton
+              primary="Download whole map (one SVG)"
+              onClick={handleDownloadWholeMapSvg}
+              icon={<FcDownload />}
+              disabled={isExportingSvg}
+            />
+          </div>
+        </Collapse>
 
         {/* EXPAND DOWNLAD MAP FILE BTNS */}
         <ControlTabsListItemButton

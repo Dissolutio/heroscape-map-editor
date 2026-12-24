@@ -23,6 +23,7 @@ const useAutoLoadMapFile = () => {
   const loadMap = useBoundStore((s) => s.loadMap)
   const toggleIs2DOpen = useBoundStore((s) => s.toggleIs2DOpen)
   const toggleIsPdfOpen = useBoundStore((s) => s.toggleIsPdfOpen)
+  const setCameraMode = useBoundStore((s) => s.setCameraMode)
   const { enqueueSnackbar, closeSnackbar } = useSnackbar()
   const searchString = useSearch()
   const initialized = useRef(false)
@@ -32,12 +33,13 @@ const useAutoLoadMapFile = () => {
   const applyViewModeFromQuery = (viewModeParam: string | null) => {
     const viewMode = getViewModeFromQueryParam(viewModeParam)
     if (viewMode === 'pdf') {
+      toggleIs2DOpen(false)
       toggleIsPdfOpen(true)
       return
     }
 
     if (viewMode === '2d') {
-      toggleIs2DOpen(true)
+      setCameraMode('birdsEye')
       return
     }
 

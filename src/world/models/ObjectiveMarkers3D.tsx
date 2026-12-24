@@ -95,6 +95,11 @@ export default function ObjectiveMarkers3D({
 }) {
   const inspection = useConflictInspection()
   const markers = useBoundStore((state) => state.hexMap.objectiveMarkers)
+  const draggingMarkerUID = useBoundStore((state) =>
+    state.cameraMode === 'birdsEye' && state.birdsEyeLook === 'flatTiles'
+      ? state.objectiveMarkerDragPreview?.marker.uid
+      : undefined,
+  )
   const boardHexes = useBoundStore((state) => state.boardHexes)
   const boardPieces = useBoundStore((state) => state.boardPieces)
   const conflictedPieceUIDs = useBoundStore(
@@ -112,6 +117,7 @@ export default function ObjectiveMarkers3D({
     <>
       {shouldRenderObjectiveMarker(isShowObjectiveMarkers) &&
         (markers ?? EMPTY_MARKERS).map((marker) => {
+          if (marker.uid === draggingMarkerUID) return null
           if (
             inspection?.pieces.some((item) => item.marker?.uid === marker.uid)
           )
@@ -175,18 +181,20 @@ export function InspectionObjectiveMarker({
   )
 }
 
-function ObjectiveMarkerToken({
+export function ObjectiveMarkerToken({
   marker,
   position,
   faceCamera,
   isConflicted,
   presentationOnly = false,
+  isDragPreview = false,
 }: {
   marker: ObjectiveMarker
   position: ObjectiveMarker3DPosition
   faceCamera: boolean
   isConflicted: boolean
   presentationOnly?: boolean
+  isDragPreview?: boolean
 }) {
   const selectedUID = useBoundStore((state) => state.selectedObjectiveMarkerUID)
   const setSelectedObjectiveMarkerUID = useBoundStore(
@@ -278,7 +286,11 @@ function ObjectiveMarkerToken({
       <group
         position={textTransform.groupPosition}
         rotation={textTransform.groupRotation}
-        userData={{ objectiveMarkerUID: marker.uid }}
+        userData={
+          isDragPreview
+            ? { objectiveMarkerPreviewUID: marker.uid }
+            : { objectiveMarkerUID: marker.uid }
+        }
       >
         <mesh
           position={[0, -0.0125, 0]}

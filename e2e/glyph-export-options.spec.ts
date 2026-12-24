@@ -1,4 +1,4 @@
-import { openSettingsTab } from './settings'
+import { openLegacySvgPreview, openSettingsTab } from './settings'
 import { piecesSoFar } from '../src/data/pieces'
 import { Pieces } from '../src/types'
 import {
@@ -23,7 +23,7 @@ test('glyphs remain opaque and heights visible in SVG exports', async ({
   await waitForAppReady(page)
   await openSettingsTab(page, '2D / SVG')
   await page.mouse.move(0, 0)
-  await page.getByRole('button', { name: 'View 2D Map' }).click()
+  await openLegacySvgPreview(page)
   await page.getByRole('checkbox', { name: 'Show Overlay Level' }).uncheck()
   const svg = page.locator('[id="2d-svg-view"]')
   await expect(svg).toBeVisible()

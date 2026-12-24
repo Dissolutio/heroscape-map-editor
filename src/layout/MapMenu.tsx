@@ -44,7 +44,6 @@ export function MapMenu({
   const [open, setOpen] = useState(false)
   const [feedback, setFeedback] = useState(false)
   const [adapt, setAdapt] = useState(false)
-  const is2DOpen = useBoundStore((s) => s.is2DOpen && !s.isPdfOpen)
   const mapName = useBoundStore((s) => s.hexMap.name)
   const mapShape = useBoundStore((s) => s.hexMap.shape)
   const inventory = useBoundStore((s) => s.userPieceInventory)
@@ -115,7 +114,6 @@ export function MapMenu({
             <ControlsWidthContextProvider containerRef={drawerRef}>
               <h3>File</h3>
               <FileControlsTab
-                is2DOpen={is2DOpen}
                 onAction={() => {
                   setOpen(false)
                   setIsResizing(false)

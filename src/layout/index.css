@@ -273,6 +273,22 @@ canvas {
   border-radius: 9999px;
   background: var(--card);
 }
+.camera-dial-status {
+  position: absolute;
+  left: -2px;
+  bottom: -2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--card);
+}
 html::after {
   position: fixed;
   z-index: 10000;
@@ -459,6 +475,75 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   padding: 2px;
   font-size: 0.6875rem;
   line-height: 1.1;
+}
+.selected-move-overlay {
+  position: fixed;
+  z-index: 30;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 -4px 12px color-mix(in srgb, var(--foreground) 20%, transparent);
+  transform: scaleY(0.88);
+  transform-origin: bottom center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform 180ms ease,
+    opacity 180ms ease,
+    visibility 0s linear 180ms;
+}
+.selected-move-overlay[data-open="true"] {
+  transform: scaleY(1);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+/* The title and the check sit in the corners, beside the ring. */
+.selected-move-overlay-header {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  left: 16px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.selected-move-overlay-header strong {
+  max-width: 5.5rem;
+}
+.hex-direction-ring {
+  --ring-radius: 74px;
+  position: relative;
+  width: 204px;
+  height: 204px;
+  margin: auto 0;
+}
+.hex-direction-ring > button {
+  position: absolute;
+  top: calc(50% - 28px);
+  left: calc(50% - 28px);
+  width: 56px;
+  min-width: 56px;
+  height: 56px;
+  min-height: 56px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--foreground);
+  font-size: 24px;
+  line-height: 1;
+  touch-action: none;
 }
 .build-controls-container[data-piece-selected="true"] .build-picker-contents {
   display: block;
@@ -1345,6 +1430,10 @@ html[data-camera-resistance-edge] .camera-dial-lock {
 @media (prefers-reduced-motion: reduce) {
   .pull-dock * {
     animation: none !important;
+  }
+  .selected-move-overlay {
+    transition: none;
+    transform: none;
   }
 }
 .return-piece svg {

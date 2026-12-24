@@ -12,6 +12,9 @@ import { SelectedPieceControls } from './SelectedPieceControls'
 import { useMuiMediaQuery } from '../layout/useMuiMediaQuery'
 import SaveSelectionButton from './SaveSelectionButton'
 import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
+import { HexDirectionPad } from './HexDirectionPad'
+import { useSelectedPieceMove } from './useSelectedPieceMove'
+import { useCameraAzimuth } from './useCameraAzimuth'
 
 const EMPTY_OBJECTIVE_MARKERS: ObjectiveMarker[] = []
 
@@ -30,6 +33,7 @@ const SelectedPieceReadout = ({
   )
   const { isSmallScreenWidth, isShortScreen } = useMuiMediaQuery()
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
+  const cameraMode = useBoundStore((s) => s.cameraMode)
   const [expandedSelectionKey, setExpandedSelectionKey] = useState<
     string | null
   >(null)
@@ -43,6 +47,12 @@ const SelectedPieceReadout = ({
     )
   const selectedObjectiveMarker = objectiveMarkers.find(
     (marker) => marker.uid === selectedObjectiveMarkerUID,
+  )
+  const selectedMove = useSelectedPieceMove(cameraControlsRef)
+  const cameraRotation = useCameraAzimuth(
+    cameraControlsRef,
+    cameraMode === 'birdsEye',
+    Boolean(selectedObjectiveMarker && !isSmallScreenWidth && !isShortScreen),
   )
 
   if (selectedObjectiveMarker) {
@@ -61,6 +71,16 @@ const SelectedPieceReadout = ({
               className="selected-piece-mobile-details"
             >
               <ObjectiveMarkerControls marker={selectedObjectiveMarker} />
+              <HexDirectionPad
+                label="Move selected objective marker"
+                onMove={selectedMove.move}
+                onPreviewMove={selectedMove.preview}
+                onClearPreview={selectedMove.clearPreview}
+                disabledDirections={selectedMove.disabledDirections}
+                cameraRotation={cameraRotation}
+                onHoldStart={selectedMove.startHold}
+                onHoldEnd={selectedMove.endHold}
+              />
               <SaveSelectionButton />
             </div>
           )}

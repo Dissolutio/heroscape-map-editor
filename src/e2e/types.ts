@@ -39,6 +39,7 @@ export type E2ESnapshot = {
     uid: string
     anchor: { q: number; r: number; s: number; altitude: number }
   }>
+  objectiveMarkerPreviewUIDs: string[]
   voidPieces: Array<{
     uid: string
     inventoryID: string
@@ -167,6 +168,16 @@ export type E2EDragSnapshot = {
   grabbedHex: { q: number; r: number; s: number; altitude: number } | null
   /** How far each drawn ghost is from its footprint, in hex radii. */
   ghostOffsets: number[]
+  flatTileMapPieceUIDs: string[]
+  flatTileSymbols: Array<{
+    uid: string
+    inventoryID: string
+    rotation: number
+    fillColor: string
+    borderColor: string
+    decorations: string[]
+    labels: string[]
+  }>
 }
 
 export type E2ECameraPose = {
@@ -189,6 +200,15 @@ export type E2EPieceSummary = {
  */
 export type E2ETestBridge = {
   snapshot: () => E2ESnapshot
+  flatTileRecipe: (
+    inventoryID: string,
+    rotation?: number,
+  ) => {
+    fillColor: string
+    borderColor: string
+    decorations: string[]
+    labels: string[]
+  } | null
   flatBirdsEyeLayers: () => Record<
     'lower' | 'current' | 'ghost',
     {
@@ -317,6 +337,7 @@ export type E2ETestBridge = {
     rotation?: number,
     preserveSelection?: boolean,
   ) => void
+  setObjectiveMarkerDragPreview: (uid: string) => void
   /** Place a piece through the paint action when pointer hit-testing is occluded. */
   paintPiece: (
     inventoryID: string,

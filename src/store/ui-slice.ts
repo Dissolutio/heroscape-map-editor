@@ -2,7 +2,6 @@ import { isVCPieceID } from '../data/vcContent'
 import { produce } from 'immer'
 import { enqueueSnackbar } from 'notistack'
 import type { StateCreator } from 'zustand'
-import { getStartingViewingLevel } from '../data/birdsEyeLevelCommands'
 import type { DragPreview } from '../data/dragMove'
 import {
   getNewPieceSizeForPenMode,
@@ -225,6 +224,8 @@ export interface UISlice {
   setPictureCaptureOptions: (options: PictureCaptureOptions | null) => void
   isCameraDisabled: boolean
   toggleIsCameraDisabled: (b: boolean) => void
+  isSelectedMovePadOpen: boolean
+  setSelectedMovePadOpen: (open: boolean) => void
   cameraMode: CameraMode
   setCameraMode: (mode: CameraMode) => void
   birdsEyeLook: BirdsEyeLook
@@ -1050,6 +1051,8 @@ const createUISlice: StateCreator<
   setPictureCaptureOptions: (options) =>
     set({ pictureCaptureOptions: options }),
   isCameraDisabled: loadCameraLockPreference(),
+  isSelectedMovePadOpen: false,
+  setSelectedMovePadOpen: (open) => set({ isSelectedMovePadOpen: open }),
   setCameraMode: (cameraMode) => {
     const saved = saveCameraModePreference(cameraMode)
     if (!saved.ok) {
@@ -1060,12 +1063,13 @@ const createUISlice: StateCreator<
         key: 'settings-storage-error',
       })
     }
-    set((state) => ({
+    set(() => ({
       cameraMode,
+      is2DOpen: false,
+      isPdfOpen: false,
       ...(cameraMode === 'birdsEye'
         ? {
             rotationPivot: null,
-            viewingLevel: getStartingViewingLevel(state),
           }
         : {}),
     }))
