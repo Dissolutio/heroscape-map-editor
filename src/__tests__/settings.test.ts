@@ -249,6 +249,77 @@ describe('settings persistence', () => {
     expect(store.getState().lastPenMode).not.toBe('g')
   })
 
+  it('starts every new map with Grass or the first allowed land piece', async () => {
+    vi.resetModules()
+    const { default: store } = await import('../store/store')
+    const grasslessSet = Object.keys(terrainSetsByShortID).find(
+      (id) => !getAvailableLandPrefixesForSets([id]).has('g'),
+    )
+    if (!grasslessSet) throw new Error('Expected a set without Grass')
+    const shapes = ['infinite', 'rectangle', 'hexagon'] as const
+
+    for (const shape of shapes) {
+      store.getState().togglePenMode('gn')
+      store.getState().loadMap({
+        hexMap: {
+          id: `new-${shape}`,
+          name: 'New map',
+          author: '',
+          shape,
+          width: 3,
+          length: 3,
+          setsUsed: [],
+        },
+        boardPieces: [],
+        boardHexes: {},
+      })
+      store.getState().prepareNewMapPenMode()
+      expect(store.getState()).toMatchObject({
+        penMode: 'g',
+        lastPenMode: 'g',
+        pieceSize: 1,
+      })
+
+      store.getState().loadMap({
+        hexMap: {
+          id: `new-grassless-${shape}`,
+          name: 'New map',
+          author: '',
+          shape,
+          width: 3,
+          length: 3,
+          setsUsed: [grasslessSet],
+        },
+        boardPieces: [],
+        boardHexes: {},
+      })
+      store.getState().prepareNewMapPenMode()
+      const allowed = getAvailableLandPrefixesForSets([grasslessSet])
+      expect(allowed.has(store.getState().lastPenMode)).toBe(true)
+      expect(store.getState().penMode).toBe(store.getState().lastPenMode)
+      expect(store.getState().lastPenMode).not.toBe('g')
+    }
+  })
+
+  it('replaces a stored Generic pen once but preserves later Generic choices', async () => {
+    vi.useFakeTimers()
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({ v: 1, values: { lastPenMode: 'gn' } }),
+    )
+    vi.resetModules()
+    const { default: store } = await import('../store/store')
+    expect(store.getState().lastPenMode).toBe('g')
+
+    store.getState().togglePenMode('gn')
+    store.getState().togglePenMode('select')
+    vi.advanceTimersByTime(300)
+
+    vi.resetModules()
+    const { default: reloadedStore } = await import('../store/store')
+    expect(reloadedStore.getState().lastPenMode).toBe('gn')
+  })
+
   it('defaults Bird’s eye color borders off and persists/resets the preference', () => {
     expect(SETTINGS_DEFAULTS.isShowBirdsEyeColorBorders).toBe(false)
     expect(serializeSettings(SETTINGS_DEFAULTS)).toBeNull()

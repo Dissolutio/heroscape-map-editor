@@ -7,6 +7,7 @@ import { piecesSoFar } from '../data/pieces'
 import { IconControls } from './IconControls'
 import { MAX_ICON_SIZE, type IconRenderer } from './IconRenderer'
 import { IconScene } from './IconScene'
+import { buildMini } from './miniBuild'
 import { blobToBase64, encodeIcon, ICON_SIZE } from './iconFile'
 import {
   copyToFamily,
@@ -38,6 +39,8 @@ declare global {
       problems: string[]
       /** The saved settings' picture of a piece: a WebP file in base64. */
       build: (id: string) => Promise<string>
+      /** A piece's mini model, for `npm run minis:build`. */
+      mini: (id: string) => ReturnType<typeof buildMini>
     }
   }
 }
@@ -99,6 +102,7 @@ export default function IconStudioPage() {
         window.__ICON_STUDIO__ = {
           families: pictureFamilies,
           problems,
+          mini: (id) => buildMini(renderer.root(id)),
           build: async (id) => {
             const entry = allPieces.find((candidate) => candidate.id === id)
             if (!entry) throw new Error(`Unknown piece ${id}`)
