@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
-import { buildDock, closeBuildPicker, openBuildPicker } from './build-tools'
+import { piecesSoFar } from '../src/data/pieces'
+import { buildDock, stockPiece } from './build-tools'
 import {
   expect,
   FIXTURE_URL,
@@ -27,10 +28,9 @@ const drawing = (page: Page) =>
   })
 
 async function activate(page: Page, name: string) {
-  const dock = await openBuildPicker(page)
-  const picker = dock.getByRole('region', { name: 'Piece picker' })
-  await picker.getByRole('textbox', { name: 'Search pieces' }).fill(name)
-  await picker.getByRole('button', { name, exact: true }).click()
+  const piece = Object.values(piecesSoFar).find((item) => item.title === name)
+  if (!piece) throw new Error(`No piece is called ${name}`)
+  await (await stockPiece(page, piece.id)).tap()
 }
 
 async function open(page: Page) {
@@ -91,7 +91,6 @@ test('the icon stays where the model cannot be loaded', async ({ page }) => {
 test('the model on the dock in both themes', async ({ page }) => {
   await open(page)
   await activate(page, 'Evergreen Tree (10)')
-  await closeBuildPicker(page)
   await expect(model(page)).toBeVisible()
   for (const theme of ['Light', 'Dark']) {
     const settings = await openSettingsTab(page, 'General')

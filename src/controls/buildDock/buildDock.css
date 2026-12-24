@@ -261,6 +261,10 @@
   .stock {
     width: 98px;
   }
+  .active-stock-help,
+  .active-stock .stock {
+    width: 128px;
+  }
   .active-stock .rotation-grid {
     width: 48px;
     height: 44px;
@@ -649,4 +653,21 @@
 /* Search shows in the panel, at the panel's tile size. */
 .dock-panel .picker-tile-grid {
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+}
+/* The level's stack, lowest level at the bottom. */
+.level-stack-mini {
+  display: none;
+  flex-direction: column-reverse;
+  gap: 1px;
+  width: 20px;
+}
+.level-stack-mini span {
+  height: 2px;
+  background: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
+}
+.level-stack-mini span[data-shown="true"] {
+  background: var(--primary);
+}
+.dock-level .level-stack-mini {
+  display: flex;
 }

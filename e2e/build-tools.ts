@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test'
 import { PHONE_DOCK_QUERY } from '../src/controls/buildDock/layout'
-import { buildPickerGroups } from '../src/data/buildPickerFamilies'
+import {
+  buildPickerGroups,
+  penModeLabel,
+} from '../src/data/buildPickerFamilies'
 import { piecesSoFar } from '../src/data/pieces'
 import { openDrawer } from './drawer'
 
@@ -37,10 +40,14 @@ export async function pickPieceByName(page: Page, name: string) {
     const category = buildPickerGroups.find((group) => group.heading === name)
     const id =
       category?.ids[0] ??
-      Object.values(piecesSoFar).find((piece) => piece.title === name)?.id
+      Object.values(piecesSoFar).find((piece) => piece.title === name)?.id ??
+      buildPickerGroups
+        .flatMap((group) => group.ids)
+        .find((mode) => penModeLabel(mode) === name)
     if (!id) throw new Error(`Piece or terrain type ${name} is not in the dock`)
     const stock = await stockPiece(page, id)
-    if (name !== 'Objective Marker') await stock.dblclick()
+    if (name === 'Objective Marker') await stock.click()
+    else await stock.dblclick()
     return buildDock(page)
   }
   const stock = buildDock(page)

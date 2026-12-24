@@ -80,6 +80,9 @@ the repeatable move pad over the dock), drag-target support reasons, condensed
 landscape layout, stable map positions as the phone dock changes, viewing-level
 visibility while a piece is selected at 360 × 640 and 800 × 360, and touch
 multi-select pen restoration.
+`desktop-dock.spec.ts` checks that every family and piece is in reach at 1280,
+1024 and 700 px without sideways scrolling or cut-off text, the dock's height
+and the map's stillness, folding, keyboard use, marker settings and search.
 `pick-from-map.spec.ts` exercises the eyedropper with real touch taps on Flat
 tiles and 3D maps, including restoring normal editing after picking.
 `touch-help.spec.ts` checks touch-only setting and glyph help, popup dismissal,

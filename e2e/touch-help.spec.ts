@@ -7,7 +7,8 @@ import {
   test,
   waitForAppReady,
 } from './fixtures'
-import { openBuildPicker, pickPieceByName } from './build-tools'
+import { OBJECTIVE_MARKER_PEN_MODE } from '../src/data/objectiveMarkerConstants'
+import { buildDock, pickPieceByName, stockPiece } from './build-tools'
 import { openDrawer } from './drawer'
 import { openSettingsTab } from './settings'
 import { openResizeShift } from './build-tools'
@@ -208,22 +209,13 @@ test.describe('touch help on phones', () => {
   test('uses touch language and omits keyboard-only objective guidance', async ({
     page,
   }) => {
-    const dock = await openBuildPicker(page)
-    await dock
-      .getByRole('region', { name: 'Piece picker' })
-      .getByRole('button', { name: 'Map marks', exact: true })
-      .click()
-
+    const dock = buildDock(page)
     await expect(
-      dock
-        .getByRole('region', { name: 'Piece picker' })
-        .getByRole('button', { name: 'Pick from map', exact: true }),
+      dock.getByRole('button', { name: 'Pick from map', exact: true }),
     ).toHaveAttribute('title', 'Tap a piece to make it the Active Piece')
-    await expect(
-      dock
-        .getByRole('button', { name: 'Objective Marker', exact: true })
-        .locator('[title]'),
-    ).toHaveCount(0)
+    const marker = await stockPiece(page, OBJECTIVE_MARKER_PEN_MODE)
+    await expect(marker).toHaveAttribute('title', /Double-tap/)
+    await expect(marker.locator('[title]')).toHaveCount(0)
   })
 
   test('shows the trim reason when the empty map cannot be trimmed', async ({

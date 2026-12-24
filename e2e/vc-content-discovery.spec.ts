@@ -1,6 +1,6 @@
 import { Pieces } from '../src/types'
 import { terrainSetsByShortID } from '../src/data/terrainSets'
-import { openBuildPicker } from './build-tools'
+import { buildDock, openBuildPicker } from './build-tools'
 import { openDrawer } from './drawer'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 import { expect, mapUrl, test, waitForAppReady } from './fixtures'
@@ -20,14 +20,13 @@ test('the piece picker exposes Void and Pylons where its pieces are hidden', asy
   await page.goto('/hs?e2e=1')
   await waitForAppReady(page)
 
-  const dock = await openBuildPicker(page)
+  const dock = buildDock(page)
   await dock.getByRole('button', { name: 'Ship and gear' }).click()
-  const picker = dock.getByRole('region', { name: 'Piece picker' })
   const includeVC = dock.getByRole('checkbox', {
     name: 'Include VC unit/terrain data',
   })
   await expect(includeVC).not.toBeChecked()
-  const voidMat = picker.getByRole('button', {
+  const voidMat = dock.getByRole('button', {
     name: 'Void Mat',
     exact: true,
   })
@@ -81,7 +80,11 @@ test('Settings keeps the VC switch available to turn content off', async ({
   await expect(includeVC).not.toBeChecked()
   await settings.getByRole('button', { name: 'Close settings' }).click()
 
+  // Both the search and the family with those pieces offer it.
   const dock = await openBuildPicker(page)
+  await expect(
+    dock.getByRole('checkbox', { name: 'Include VC unit/terrain data' }),
+  ).toBeVisible()
   await dock.getByRole('button', { name: 'Ship and gear' }).click()
   await expect(
     dock.getByRole('checkbox', { name: 'Include VC unit/terrain data' }),

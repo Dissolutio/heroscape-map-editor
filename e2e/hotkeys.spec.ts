@@ -26,14 +26,16 @@ test('default obstacle hotkeys select Evergreen Tree, Ship, and Laur Wall', asyn
   await waitForAppReady(page)
 
   const dock = await openBuildPicker(page)
+  const picker = dock.getByRole('region', { name: 'Piece picker' })
   for (const [family, piece, hint] of [
     ['Trees and plants', 'Evergreen Tree (10)', '[F]'],
     ['Ship and gear', 'Ship Wall', '[SHIFT+S]'],
     ['Fortress', 'Fortress Wall (Straight)', '[SHIFT+C]'],
   ]) {
-    await dock.getByRole('button', { name: family, exact: true }).click()
     await expect(
-      dock.getByRole('button', { name: piece, exact: true }),
+      picker
+        .getByRole('region', { name: family })
+        .getByRole('button', { name: piece, exact: true }),
     ).toContainText(hint)
   }
   await page.keyboard.press('Escape')
@@ -155,13 +157,12 @@ test('the pen mode selector works from the keyboard', async ({ page }) => {
 
   await page.keyboard.press('Enter')
   await expect(picker).toBeVisible()
-  await picker.getByRole('button', { name: 'Land', exact: true }).press('Enter')
   const sand = picker.getByRole('button', { name: 'Sand', exact: true })
   await sand.press('Enter')
   await page.waitForFunction(
     () => window.__TEST__?.snapshot().activeMode === 's',
   )
-  // Once under Recent, once under Solids.
+  // Once under Recent, once under Full-height terrain.
   await expect(sand).toHaveCount(2)
   for (const tile of await sand.all()) await expect(tile).not.toBeFocused()
   await expect(penMode).not.toBeFocused()

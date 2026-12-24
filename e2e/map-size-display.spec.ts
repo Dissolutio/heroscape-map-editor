@@ -1,4 +1,8 @@
-import { openResizeShift, pickPieceByName } from './build-tools'
+import {
+  closeBuildPicker,
+  openResizeShift,
+  pickPieceByName,
+} from './build-tools'
 import { openDrawer } from './drawer'
 import {
   expect,
@@ -300,6 +304,8 @@ test('desktop build dock changes the active piece, size, rotation and level', as
   await page.goto(mapUrl(rectangleMap, ['0~0~0~0~g1']))
   await waitForAppReady(page)
   const dock = await pickPieceByName(page, 'Sand')
+  // Search takes the pieces' place until it is closed.
+  await closeBuildPicker(page)
   const size = dock.getByRole('button', {
     name: '2-hex Sand',
     exact: true,

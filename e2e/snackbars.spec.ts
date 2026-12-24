@@ -85,49 +85,64 @@ test('a later load replaces an earlier summary of the same kind', async ({
   await expect(summary).toContainText('Skipped 1 unknown piece (future-water)')
 })
 
-test('phone snackbars stay clear of the quick actions and build sheet', async ({
-  page,
-}) => {
-  for (const viewport of [
-    { width: 390, height: 844 },
-    { width: 844, height: 390 },
-  ]) {
-    await page.setViewportSize(viewport)
-    await page.goto(unknownMapUrl)
-    await waitForAppReady(page)
+test.describe('on a phone', () => {
+  // Sideways, a phone is short and touch-first.
+  test.use({ hasTouch: true })
 
-    const summary = page.getByRole('alert').filter({ hasText: 'unknown piece' })
-    await expect(summary).toBeVisible()
-    const actions = page.getByRole('toolbar', {
-      name: 'Mobile build actions',
-    })
-    await expect(actions).toBeVisible()
-    const dock = page.getByRole('region', { name: 'Build dock' })
-    if (viewport.width < 600) {
-      const buildPicker = page.getByRole('button', { name: 'Build picker' })
-      await buildPicker.click()
-      await expect(buildPicker).toHaveAttribute('aria-expanded', 'true')
+  test('phone snackbars stay clear of the quick actions and build sheet', async ({
+    page,
+  }) => {
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 844, height: 390 },
+    ]) {
+      await page.setViewportSize(viewport)
+      await page.goto(unknownMapUrl)
+      await waitForAppReady(page)
+
+      const summary = page
+        .getByRole('alert')
+        .filter({ hasText: 'unknown piece' })
+      await expect(summary).toBeVisible()
+      const actions = page.getByRole('toolbar', {
+        name: 'Mobile build actions',
+      })
+      await expect(actions).toBeVisible()
+      const dock = page.getByRole('region', { name: 'Build dock' })
+      if (viewport.width < 600) {
+        // A phone's build sheet is the dock itself, with a family open.
+        const family = dock.getByRole('button', {
+          name: 'Full-height terrain',
+          exact: true,
+        })
+        await family.click()
+        await expect(
+          dock.getByRole('button', { name: 'Grass', exact: true }),
+        ).toBeVisible()
+      }
+
+      const [snackbarBounds, actionsBounds, dockBounds] = await Promise.all([
+        summary.boundingBox(),
+        actions.boundingBox(),
+        dock.boundingBox(),
+      ])
+      if (!snackbarBounds || !actionsBounds || !dockBounds) {
+        throw new Error('Missing snackbar or mobile build controls')
+      }
+      const overlaps = (
+        first: NonNullable<typeof snackbarBounds>,
+        second: NonNullable<typeof actionsBounds>,
+      ) =>
+        first.x < second.x + second.width &&
+        first.x + first.width > second.x &&
+        first.y < second.y + second.height &&
+        first.y + first.height > second.y
+
+      expect(overlaps(snackbarBounds, actionsBounds)).toBe(false)
+      expect(overlaps(snackbarBounds, dockBounds)).toBe(false)
+      await summary
+        .getByRole('button', { name: 'Dismiss', exact: true })
+        .click()
     }
-
-    const [snackbarBounds, actionsBounds, dockBounds] = await Promise.all([
-      summary.boundingBox(),
-      actions.boundingBox(),
-      dock.boundingBox(),
-    ])
-    if (!snackbarBounds || !actionsBounds || !dockBounds) {
-      throw new Error('Missing snackbar or mobile build controls')
-    }
-    const overlaps = (
-      first: NonNullable<typeof snackbarBounds>,
-      second: NonNullable<typeof actionsBounds>,
-    ) =>
-      first.x < second.x + second.width &&
-      first.x + first.width > second.x &&
-      first.y < second.y + second.height &&
-      first.y + first.height > second.y
-
-    expect(overlaps(snackbarBounds, actionsBounds)).toBe(false)
-    expect(overlaps(snackbarBounds, dockBounds)).toBe(false)
-    await summary.getByRole('button', { name: 'Dismiss', exact: true }).click()
-  }
+  })
 })

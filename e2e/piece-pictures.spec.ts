@@ -11,7 +11,7 @@ test('the Build dock shows pictures of the models, and the symbol where a file i
   await waitForAppReady(page)
   const dock = await openBuildPicker(page)
   const picker = dock.getByRole('region', { name: 'Piece picker' })
-  const families = picker.getByRole('navigation', { name: 'Piece families' })
+  const families = dock.getByRole('navigation', { name: 'Dock families' })
 
   // Family buttons: a picture, except the flat shapes of land and map marks.
   const loadedPicture = '.piece-picture[data-loaded="true"] img'
@@ -20,15 +20,16 @@ test('the Build dock shows pictures of the models, and the symbol where a file i
       .getByRole('button', { name: 'Fortress', exact: true })
       .locator(loadedPicture),
   ).toBeVisible()
-  for (const name of ['Land', 'Map marks']) {
+  for (const name of [
+    'Full-height terrain',
+    'Half-height terrain',
+    'Map marks',
+  ]) {
     const family = families.getByRole('button', { name, exact: true })
     await expect(family.locator('svg')).toBeVisible()
     await expect(family.locator('img')).toHaveCount(0)
   }
 
-  await families
-    .getByRole('button', { name: 'Trees and plants', exact: true })
-    .click()
   const trees = picker.getByRole('region', { name: 'Trees and plants' })
   const shown = trees.getByRole('button', {
     name: 'Evergreen Tree (10)',
