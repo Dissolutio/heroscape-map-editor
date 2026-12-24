@@ -29,6 +29,8 @@ with active-level hit priority.
 `world/birdsEyeTroika.test.ts` protects faded text shaders and outlined labels.
 `world/tableSurfaceGrain.test.ts` covers the table's world-space grain shader and
 its mipmapped texture and distance fade.
+`world/models/deflectorShieldMaterial.test.ts` checks the shield's single-pass,
+translucent material and antialiased distance-faded grid shader.
 
 `birds-eye-level-commands.test.ts` covers the starting level of an empty map,
 view-only navigation with a selection, half-levels, rigid group moves, and
