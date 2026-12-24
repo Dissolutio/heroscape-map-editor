@@ -1,6 +1,10 @@
 import { buildDock } from './build-tools'
-import { openSettingsTab } from './settings'
-import { openDrawer } from './drawer'
+import {
+  openLegacySvgPreview,
+  openSettingsTab,
+  setEditorView,
+} from './settings'
+import { openSvgDownloads } from './drawer'
 import { readFile } from 'node:fs/promises'
 import { unzipSync } from 'fflate'
 import { piecesSoFar } from '../src/data/pieces'
@@ -114,7 +118,7 @@ test('SVG levels and the standalone Legend export as Illustrator-safe paths', as
   })
   await includeKey.check()
   await colorBorders.check()
-  await page.getByRole('button', { name: 'View 2D Map' }).click()
+  await openLegacySvgPreview(page)
   const key = page.locator('[data-testid="svg-piece-key"]')
   await expect(key).toHaveCount(0)
   const levelInput = buildDock(page).getByRole('textbox', {
@@ -248,11 +252,11 @@ test('SVG levels and the standalone Legend export as Illustrator-safe paths', as
     .getByRole('button', { name: 'View pdf build instructions' })
     .click()
   await colorBorders.uncheck()
-  await page.getByRole('button', { name: 'View 2D Map' }).click()
+  await openLegacySvgPreview(page)
   await expect(key.getByText('red borders').first()).toBeVisible()
 
   const downloadSvg = async (buttonName: string) => {
-    await openDrawer(page)
+    await openSvgDownloads(page)
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: buttonName }).click()
     const download = await downloadPromise
@@ -306,7 +310,7 @@ test('SVG levels and the standalone Legend export as Illustrator-safe paths', as
     .getByRole('button', { name: 'View pdf build instructions' })
     .click()
   await includeKey.uncheck()
-  await page.getByRole('button', { name: 'View 2D Map' }).click()
+  await openLegacySvgPreview(page)
   await expect(key).toHaveCount(0)
   await expect(
     buildDock(page).getByRole('textbox', { name: 'Viewing level' }),
@@ -327,12 +331,12 @@ test('whole-map ZIP and combined SVG each trigger one download', async ({
   await page
     .getByRole('checkbox', { name: 'Include piece key in SVG and PDF' })
     .check()
-  await page.getByRole('button', { name: 'View 2D Map' }).click()
+  await setEditorView(page, '2d')
   const levelInput = buildDock(page).getByRole('textbox', {
     name: 'Viewing level',
   })
   const viewingLevelBeforeExport = await levelInput.inputValue()
-  await openDrawer(page)
+  await openSvgDownloads(page)
 
   const downloads: string[] = []
   page.on('download', (download) =>
@@ -353,7 +357,7 @@ test('whole-map ZIP and combined SVG each trigger one download', async ({
   await page.waitForTimeout(100)
   expect(downloads).toHaveLength(1)
 
-  await openDrawer(page)
+  await openSvgDownloads(page)
   const svgPromise = page.waitForEvent('download')
   await page
     .getByRole('button', { name: 'Download whole map (one SVG)' })
@@ -436,7 +440,7 @@ test('renders issue 350 key evidence with all tree and Laur variants', async ({
   await page
     .getByRole('checkbox', { name: 'Include piece key in SVG and PDF' })
     .check()
-  await page.getByRole('button', { name: 'View 2D Map' }).click()
+  await openLegacySvgPreview(page)
 
   const levelInput = buildDock(page).getByRole('textbox', {
     name: 'Viewing level',
@@ -547,7 +551,7 @@ test('renders issue 353 key evidence for fluids, glyphs, and the hive', async ({
   const pdfColorBorders = page.getByRole('checkbox', {
     name: 'PDF Color Borders',
   })
-  await page.getByRole('button', { name: 'View 2D Map' }).click()
+  await openLegacySvgPreview(page)
 
   const levelInput = buildDock(page).getByRole('textbox', {
     name: 'Viewing level',
@@ -605,8 +609,8 @@ test('renders issue 353 key evidence for fluids, glyphs, and the hive', async ({
 
   await page.setViewportSize({ width: 1400, height: 1100 })
   // The Legend SVG download is a 2D action; leave Print first.
-  await page.getByRole('button', { name: 'View 2D Map' }).click()
-  await openDrawer(page)
+  await setEditorView(page, '2d')
+  await openSvgDownloads(page)
   const svgDownloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download Legend (SVG)' }).click()
   const svgDownload = await svgDownloadPromise

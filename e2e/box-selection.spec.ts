@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import { openSettingsTab } from './settings'
+import { openSettingsTab, setEditorView } from './settings'
 import { Pieces } from '../src/types'
 import { PNG } from 'pngjs'
 import {
@@ -49,10 +49,14 @@ const EXPOSED_COVE_URL = `${mapUrl(
 )}&perHexLand=1&graphicsTier=medium`
 
 async function setCameraMode(page: Page, mode: "Bird's eye" | 'Free camera') {
-  const settings = await openSettingsTab(page, '3D View')
-  await settings.getByRole('combobox', { name: 'Camera mode' }).click()
-  await page.getByRole('option', { name: mode }).click()
-  await settings.getByRole('button', { name: 'Close settings' }).click()
+  await setEditorView(page, mode === "Bird's eye" ? '2d' : '3d')
+  const settings = page.getByRole('region', {
+    name: 'Settings',
+    exact: true,
+  })
+  if (await settings.isVisible()) {
+    await settings.getByRole('button', { name: 'Close settings' }).click()
+  }
   await waitForAppReady(page)
 }
 

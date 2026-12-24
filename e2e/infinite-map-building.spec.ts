@@ -13,7 +13,7 @@ import {
   waitForStillCamera,
 } from './fixtures'
 import { openDrawer } from './drawer'
-import { openSettingsTab } from './settings'
+import { setEditorView } from './settings'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 
 const INFINITE_MAP = {
@@ -92,11 +92,14 @@ async function waitForStillCanvas(
 }
 
 async function setCameraMode(page: Page, mode: "Bird's eye" | 'Free camera') {
-  const settings = await openSettingsTab(page, '3D View')
-  const cameraMode = settings.getByRole('combobox', { name: 'Camera mode' })
-  await cameraMode.click()
-  await page.getByRole('option', { name: mode }).click()
-  await settings.getByRole('button', { name: 'Close settings' }).click()
+  await setEditorView(page, mode === "Bird's eye" ? '2d' : '3d')
+  const settings = page.getByRole('region', {
+    name: 'Settings',
+    exact: true,
+  })
+  if (await settings.isVisible()) {
+    await settings.getByRole('button', { name: 'Close settings' }).click()
+  }
   await waitForAppReady(page)
 }
 

@@ -45,7 +45,7 @@ export function FeedbackDialog({
   const hexMap = useBoundStore((state) => state.hexMap)
   const boardPieces = useBoundStore((state) => state.boardPieces)
   const savedSelections = useBoundStore((state) => state.savedSelections)
-  const is2DOpen = useBoundStore((state) => state.is2DOpen)
+  const cameraMode = useBoundStore((state) => state.cameraMode)
   const isPdfOpen = useBoundStore((state) => state.isPdfOpen)
   const { enqueueSnackbar } = useSnackbar()
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -57,7 +57,7 @@ export function FeedbackDialog({
   const [error, setError] = useState('')
   const [isSending, setIsSending] = useState(false)
   const hasLoadedMap = Boolean(hexMap.id)
-  const viewMode = getViewMode(is2DOpen, isPdfOpen)
+  const viewMode = getViewMode(cameraMode, isPdfOpen)
   const canIncludeScreenshot =
     isDesktop && viewMode === '3d' && canCaptureFeedbackScreenshot()
 

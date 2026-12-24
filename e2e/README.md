@@ -26,6 +26,9 @@ Notifications, and Feedback actions at any viewport width. It returns the
 open navigation region and can be called again after choosing an action.
 Use `openSettingsTab(page, name)` from `./settings` for General, 3D View,
 2D / SVG, or PDF Export. Switching settings tabs keeps the active map view.
+Use `setEditorView(page, '2d' | '3d')` to switch between Bird's-eye and Free
+camera. `openLegacySvgPreview(page)` is reserved for tests of the retained SVG
+preview and does not use the header switch.
 
 `sets-to-build-map.spec.ts` loads the standard fixture map and verifies the
 catalog dialog, its set recommendations, and the Map Inventory separation.
@@ -44,6 +47,8 @@ wall through its rendered-model click target.
 altitude before and after undo in the snapshot.
 `export-padding.spec.ts` checks that SVG and PDF share persisted crop padding
 without moving the map's pieces.
+`svg-download-modes.spec.ts` checks that current-level SVG downloads match in
+Bird's-eye and Free camera and preserve editor state.
 `crop-map-picture.spec.ts` checks picture cropping and verifies transparent
 captures of an empty map contain no tabletop pixels.
 `pdf-viewer.spec.ts` verifies the generated PDF canvas, paging, keyboard
@@ -464,7 +469,7 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Collection inventory gating, missing-terrain and obstacle rows, ranked substitutes, same-footprint evergreen-to-snow-tree adaptation and undo, naming/cancel, metadata persistence, buried fill, and leftovers                       | `e2e/adapt-to-collection.spec.ts`                                                   |
 | Opaque glyph SVG fills and hide-heights export option                                                                                                                                                                                | `e2e/glyph-export-options.spec.ts`                                                  |
 | Legend viewing step, color-bordered SVG key shapes, Illustrator-safe level/legend SVGs, ZIP and layered whole-map downloads, and PDF downloads with both border modes                                                                | `e2e/svg-piece-key.spec.ts`                                                         |
-| View tooltips, 3D/2D/PDF navbar switching, camera visibility, map inventory pen selection, Pieces Grid filter persistence, map shrink safety, and new-map author details                                                             | `e2e/ui-polish.spec.ts`                                                             |
+| View tooltips, 3D/2D/PDF navbar switching, touch-phone defaults and camera controls, map inventory pen selection, Pieces Grid filter persistence, map shrink safety, and new-map author details                                      | `e2e/ui-polish.spec.ts`                                                             |
 | Per-hex land pixels, diffuse textures, tier changes, and lights toggles                                                                                                                                                              | `e2e/per-hex-land.spec.ts`                                                          |
 | Multi-hex fluid cap join vertices and dark-pixel checks at Medium/High                                                                                                                                                               | `e2e/fluid-cap-vertices.spec.ts`                                                    |
 | Hive, jungle palm, evergreen, Snow Evergreen, and Marvel Ruin, Stone Wall, Ruins 2/3 texture maps and selection across Low/Medium/High, transparent placement previews, lazy tier loading, and picture-only High setting restoration | `e2e/graphics-tier.spec.ts`                                                         |

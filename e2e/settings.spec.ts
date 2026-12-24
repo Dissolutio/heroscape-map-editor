@@ -1,5 +1,5 @@
 import { expect, test, waitForStillMap } from './fixtures'
-import { openSettingsTab } from './settings'
+import { openSettingsTab, setEditorView } from './settings'
 
 for (const width of [390, 1280]) {
   test(`settings preview beside the map at ${width}px`, async ({ page }) => {
@@ -25,6 +25,7 @@ for (const width of [390, 1280]) {
     await page.emulateMedia({ colorScheme: 'light' })
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 
+    await setEditorView(page, '3d')
     const camera = page.getByRole('group', { name: 'Camera controls' })
     const openCameraActions = async () => {
       if (width < 600) {
@@ -36,7 +37,7 @@ for (const width of [390, 1280]) {
     await openCameraActions()
     await camera.getByRole('button', { name: 'Lock camera' }).click()
     await openCameraActions()
-    // Phones show the lock twice: on the dial and in its open actions.
+    // The locked camera keeps its red lock badge visible on phones.
     await camera.getByRole('button', { name: 'Unlock camera' }).first().click()
     await panel.getByRole('combobox', { name: 'Theme' }).click()
     await page.getByRole('option', { name: 'Dark', exact: true }).click()
@@ -46,8 +47,22 @@ for (const width of [390, 1280]) {
       .getByRole('checkbox', { name: 'Include piece key in SVG and PDF' })
       .check()
     await expect(camera).toBeVisible()
-    await page.getByRole('button', { name: 'View 2D Map' }).click()
-    await expect(camera).toBeHidden()
+    await setEditorView(page, '2d')
+    await expect(camera).toBeVisible()
+    if (width < 600) {
+      const lock = camera.getByRole('button', { name: 'Lock camera' })
+      await expect(lock).toBeVisible()
+      await lock.click()
+      const unlock = camera.getByRole('button', { name: 'Unlock camera' })
+      await expect(unlock).toHaveCSS('color', 'rgb(220, 38, 38)')
+      await unlock.click()
+      await lock.focus()
+      await page.keyboard.press('ArrowDown')
+      await expect(
+        camera.getByRole('button', { name: 'Zoom to map' }),
+      ).toBeVisible()
+      await page.keyboard.press('Escape')
+    }
     await expect(
       panel.getByRole('tab', { name: 'PDF Export' }),
     ).toHaveAttribute('aria-selected', 'true')

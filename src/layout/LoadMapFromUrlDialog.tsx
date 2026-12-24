@@ -36,6 +36,7 @@ export default function LoadMapFromUrlDialog() {
   const loadMap = useBoundStore((state) => state.loadMap)
   const toggleIs2DOpen = useBoundStore((state) => state.toggleIs2DOpen)
   const toggleIsPdfOpen = useBoundStore((state) => state.toggleIsPdfOpen)
+  const setCameraMode = useBoundStore((state) => state.setCameraMode)
   const toggleCurrentDialog = useBoundStore(
     (state) => state.toggleCurrentDialog,
   )
@@ -73,7 +74,8 @@ export default function LoadMapFromUrlDialog() {
       loadMap(jsonMap, { holdAutosave: true })
       const viewMode = getViewModeFromQueryParam(v)
       toggleIsPdfOpen(viewMode === 'pdf')
-      toggleIs2DOpen(viewMode === '2d')
+      toggleIs2DOpen(false)
+      if (viewMode === '2d') setCameraMode('birdsEye')
       navigate(ROUTES.heroscapeHome)
       enqueueSnackbar({
         message: `Loaded map from URL: ${jsonMap.hexMap.name}`,

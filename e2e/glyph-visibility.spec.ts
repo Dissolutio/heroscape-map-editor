@@ -1,5 +1,5 @@
-import { openSettingsTab } from './settings'
-import { openDrawer } from './drawer'
+import { openSettingsTab, setEditorView } from './settings'
+import { openSvgDownloads } from './drawer'
 import { readFile } from 'node:fs/promises'
 import { Pieces } from '../src/types'
 import {
@@ -57,10 +57,10 @@ test('hides glyphs only in 3D and leaves SVG downloads unchanged', async ({
 
   await showGlyphs.uncheck()
   await expect.poll(renderedGlyphUIDs).not.toContain(glyphUID)
-  await page.getByRole('button', { name: 'View 2D Map' }).click()
+  await setEditorView(page, '2d')
   await openSettingsTab(page, '2D / SVG')
   await page.getByRole('checkbox', { name: 'Show Overlay Level' }).uncheck()
-  await openDrawer(page)
+  await openSvgDownloads(page)
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download this level (SVG)' }).click()
   const download = await downloadPromise
