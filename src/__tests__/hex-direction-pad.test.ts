@@ -83,6 +83,7 @@ describe('HexDirectionPad', () => {
     if (
       !isValidElement<{
         className: string
+        onClick: (event: MouseEvent<HTMLButtonElement>) => void
         onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void
         onPointerUp: () => void
       }>(first)
@@ -105,5 +106,12 @@ describe('HexDirectionPad', () => {
     expect(setPointerCapture).toHaveBeenCalledWith(12)
     expect(onHoldStart).toHaveBeenCalledWith(4)
     expect(onHoldEnd).toHaveBeenCalledOnce()
+
+    // The click after a press must not move it a second time.
+    first.props.onClick({ detail: 1 } as MouseEvent<HTMLButtonElement>)
+    expect(onMove).not.toHaveBeenCalled()
+    // The keyboard has no press.
+    first.props.onClick({ detail: 0 } as MouseEvent<HTMLButtonElement>)
+    expect(onMove).toHaveBeenCalledExactlyOnceWith(4)
   })
 })

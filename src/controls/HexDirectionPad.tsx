@@ -16,6 +16,7 @@ export function HexDirectionPad({
   onClearPreview,
   disabledDirections,
   cameraRotation = 0,
+  isRing = false,
   onHoldStart,
   onHoldEnd,
 }: {
@@ -25,6 +26,8 @@ export function HexDirectionPad({
   onClearPreview: () => void
   disabledDirections?: readonly number[]
   cameraRotation?: number
+  /** Big round buttons in a circle, for thumbs. */
+  isRing?: boolean
   onHoldStart?: (direction: number) => void
   onHoldEnd?: () => void
 }) {
@@ -33,7 +36,11 @@ export function HexDirectionPad({
     <div
       role="group"
       aria-label={label}
-      className="grid w-max grid-cols-[repeat(4,48px)] grid-rows-[48px] gap-x-0.5 py-6"
+      className={
+        isRing
+          ? 'hex-direction-ring'
+          : 'grid w-max grid-cols-[repeat(4,48px)] grid-rows-[48px] gap-x-0.5 py-6'
+      }
       style={{ transform: `rotate(${cameraRotation}rad)` }}
     >
       {HEX_DIRECTION_BUTTONS.map(
@@ -45,7 +52,10 @@ export function HexDirectionPad({
               aria-label={buttonLabel}
               title={buttonLabel}
               disabled={disabledDirections?.includes(direction)}
-              onClick={() => onMove(direction)}
+              onClick={(event) => {
+                // A press already moved it; this is for the keyboard.
+                if (!onHoldStart || event.detail === 0) onMove(direction)
+              }}
               onMouseEnter={() => onPreviewMove(direction)}
               onMouseLeave={onClearPreview}
               onFocus={() => onPreviewMove(direction)}
@@ -59,11 +69,22 @@ export function HexDirectionPad({
               onPointerUp={() => onHoldEnd?.()}
               onPointerCancel={() => onHoldEnd?.()}
               onLostPointerCapture={() => onHoldEnd?.()}
-              className="row-start-1 h-12 min-h-12 min-w-[48px] p-0 text-lg leading-none"
-              style={{
-                gridColumn: column,
-                transform: `translateY(${offset * 100}%)`,
-              }}
+              className={
+                isRing
+                  ? undefined
+                  : 'row-start-1 h-12 min-h-12 min-w-[48px] p-0 text-lg leading-none'
+              }
+              style={
+                isRing
+                  ? // Directions run clockwise from east, 60 degrees apart.
+                    {
+                      transform: `rotate(${direction * 60}deg) translateX(var(--ring-radius)) rotate(${direction * -60}deg)`,
+                    }
+                  : {
+                      gridColumn: column,
+                      transform: `translateY(${offset * 100}%)`,
+                    }
+              }
             >
               {glyph}
             </Button>

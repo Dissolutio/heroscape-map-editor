@@ -350,6 +350,28 @@ test.describe('phone multi-select', () => {
     expect(after.piece?.pieceCoords).not.toEqual(before.piece?.pieceCoords)
     expect(after.undoCount).toBe((before.undoCount ?? 0) + 1)
 
+    const coords = () =>
+      page.evaluate(
+        (uid) =>
+          window.__TEST__?.listPieces().find((piece) => piece.uid === uid)
+            ?.pieceCoords,
+        selected,
+      )
+    const start = await coords()
+    if (!start) throw new Error('The selected piece is gone')
+    const back = overlay
+      .locator('button[aria-label^="Move selected piece 1 hex"]:not(:disabled)')
+      .last()
+    await back.tap()
+    await expect.poll(coords).not.toEqual(start)
+    await page.waitForTimeout(500)
+    const end = await coords()
+    if (!end) throw new Error('The selected piece is gone')
+    // One tap, one hex.
+    expect(Math.max(Math.abs(end.q - start.q), Math.abs(end.r - start.r))).toBe(
+      1,
+    )
+
     await page.keyboard.press('Escape')
     await expect(
       overlay.getByRole('button', { name: 'Close move pad' }),

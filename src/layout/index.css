@@ -473,14 +473,42 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   pointer-events: auto;
   transition-delay: 0s;
 }
+/* The title and the check sit in the corners, beside the ring. */
 .selected-move-overlay-header {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  left: 16px;
   display: flex;
-  width: 100%;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
 }
-.selected-move-overlay [role="group"] {
+.selected-move-overlay-header strong {
+  max-width: 5.5rem;
+}
+.hex-direction-ring {
+  --ring-radius: 74px;
+  position: relative;
+  width: 204px;
+  height: 204px;
   margin: auto 0;
+}
+.hex-direction-ring > button {
+  position: absolute;
+  top: calc(50% - 28px);
+  left: calc(50% - 28px);
+  width: 56px;
+  min-width: 56px;
+  height: 56px;
+  min-height: 56px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--foreground);
+  font-size: 24px;
+  line-height: 1;
+  touch-action: none;
 }
 .build-controls-container[data-piece-selected="true"] .build-picker-contents {
   display: block;

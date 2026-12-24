@@ -365,7 +365,7 @@ export function SelectedPieceToolbox({
             data-open={moveOpen}
             data-selected-move-overlay=""
             aria-hidden={!moveOpen}
-            style={{ height: `max(${moveDockHeight}px, 45dvh)` }}
+            style={{ minHeight: moveDockHeight }}
           >
             <div className="selected-move-overlay-header">
               <strong>
@@ -388,6 +388,7 @@ export function SelectedPieceToolbox({
               onClearPreview={moveActions.clearPreview}
               disabledDirections={moveActions.disabledDirections}
               cameraRotation={cameraRotation}
+              isRing
               onHoldStart={moveActions.startHold}
               onHoldEnd={moveActions.endHold}
             />
