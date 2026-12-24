@@ -3,6 +3,7 @@ import type { ThreeEvent } from '@react-three/fiber'
 import React from 'react'
 import { findVoidMatAtTableHex } from '../../../data/voidMat'
 import usePieceHoverState from '../../../hooks/usePieceHoverState'
+import { ReleaseInstanceBuffers } from '../ReleaseInstanceBuffers'
 import useBoundStore from '../../../store/store'
 import { type BoardHex, HexTerrain, SELECT_PEN_MODE } from '../../../types'
 import {
@@ -62,6 +63,7 @@ const EmptyHexes = ({
         castShadow={false}
         receiveShadow={false}
       >
+        <ReleaseInstanceBuffers meshRef={ref} />
         <cylinderGeometry args={baseEmptyCapCylinderArgs} />
         <meshBasicMaterial transparent opacity={0.5} />
         {boardHexArr.map((hex, i) => (

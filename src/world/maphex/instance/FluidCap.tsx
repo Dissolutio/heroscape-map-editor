@@ -2,6 +2,7 @@ import { Instance, Instances } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import React from 'react'
 import usePieceHoverState from '../../../hooks/usePieceHoverState'
+import { ReleaseInstanceBuffers } from '../ReleaseInstanceBuffers'
 import useBoundStore from '../../../store/store'
 import { HexTerrain } from '../../../types'
 import {
@@ -75,6 +76,7 @@ const FluidCaps = ({
       castShadow={false}
       receiveShadow={isLightsAndShadowsRender}
     >
+      <ReleaseInstanceBuffers meshRef={ref} />
       <cylinderGeometry args={baseFluidCapCylinderArgs} />
       {hitTestOnly ? (
         <meshBasicMaterial

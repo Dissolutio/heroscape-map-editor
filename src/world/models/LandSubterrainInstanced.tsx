@@ -4,6 +4,7 @@ import React from 'react'
 import { Vector3 } from 'three'
 import { piecesSoFar } from '../../data/pieces'
 import usePieceHoverState from '../../hooks/usePieceHoverState'
+import { ReleaseInstanceBuffers } from '../maphex/ReleaseInstanceBuffers'
 import useBoundStore from '../../store/store'
 import {
   type BoardHexes,
@@ -220,6 +221,7 @@ function SubterrainSizeGroup({
       receiveShadow={isLightsAndShadowsRender}
       castShadow={isLightsAndShadowsRender}
     >
+      <ReleaseInstanceBuffers meshRef={ref} />
       {isLightsAndShadowsRender ? (
         <meshStandardMaterial
           {...LIT_STANDARD_MATERIAL_DEFAULTS}

@@ -5,6 +5,7 @@ import { Color, CylinderGeometry } from 'three'
 import { isE2EDeterministic } from '../../../e2e/isE2E'
 import { hashToUnit } from '../../../e2e/seededRandom'
 import usePieceHoverState from '../../../hooks/usePieceHoverState'
+import { ReleaseInstanceBuffers } from '../ReleaseInstanceBuffers'
 import useBoundStore from '../../../store/store'
 import { type BoardHex, HexTerrain } from '../../../types'
 import { HEXGRID_HEXCAP_HEIGHT, INSTANCE_LIMIT } from '../../../utils/constants'
@@ -78,6 +79,7 @@ const SolidCaps = ({
       receiveShadow={isLightsAndShadowsRender}
       castShadow={isLightsAndShadowsRender}
     >
+      <ReleaseInstanceBuffers meshRef={ref} />
       {hitTestOnly ? (
         <meshBasicMaterial
           colorWrite={false}
