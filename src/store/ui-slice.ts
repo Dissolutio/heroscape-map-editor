@@ -54,6 +54,7 @@ import {
   type BoardHex,
   type BoardPiece,
   PICK_PEN_MODE,
+  PiecePrefixes,
   type PieceInventory,
   SELECT_PEN_MODE,
   type TerrainConstraintSource,
@@ -138,6 +139,7 @@ export interface UISlice {
   lastPenMode: string
   lastPenSize: number
   toggleLastPenMode: () => void
+  prepareNewMapPenMode: () => void
 
   penMode: string
   pieceSize: number
@@ -799,6 +801,12 @@ const createUISlice: StateCreator<
         pieceName,
       })
     }
+  },
+  prepareNewMapPenMode: () => {
+    get().togglePenMode(PiecePrefixes.grass, { preferredSize: 1 })
+    get().syncTerrainConstraintPenMode()
+    const { lastPenMode, lastPenSize } = get()
+    get().togglePenMode(lastPenMode, { preferredSize: lastPenSize })
   },
   flatPieceSizes: getNewPieceSizeForPenMode(initialPenMode, 'select', 0)
     .newSizes,

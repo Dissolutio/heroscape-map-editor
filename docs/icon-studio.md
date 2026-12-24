@@ -54,11 +54,37 @@ Open the studio to check its look, then run
 symbol, and `src/__tests__/piece-icon-manifest.test.ts` fails. Build the
 pictures again after changing a model or its materials.
 
+## Mini models for the Active Piece
+
+The Active Piece on the Build dock is a small 3D model that turns. It is drawn
+on a 2D canvas, so the light is baked into its face colors.
+
+```sh
+npm run minis:build                   # all pieces that have a picture
+npm run minis:build -- --piece tr10   # one piece
+```
+
+The command loads the studio page, reads each model's triangles and texture
+colors, and writes `public/piece-minis/<id>.bin` (the format is described in
+`src/data/pieceMini.ts`; at most 400 faces and 6 KB). The same models give the
+same files on the same computer. It takes about four minutes for all of them.
+The look saved in the studio does not apply to minis. Build a piece's mini
+again after changing its model or materials, and look at it turning: a very
+thin or very tangled model may come out poorly (`src/icon-studio/miniBake.ts`).
+
+Land tiles have no files: `src/data/landMini.ts` builds them from the piece's
+hexes and terrain color. Glyphs, start zones and objective markers keep their
+flat pictures.
+
 ## Where the code is
 
 - `src/icon-studio/`: the page, the settings rules, and the rendering.
 - `scripts/icon-studio/`: the save endpoint and the build command. The plugin
   also stops a production build that contains the studio.
+- `src/controls/ActivePieceModel.tsx`: the turning model;
+  `src/data/pieceMinis.ts` loads the files and keeps the last few.
+- `scripts/icon-studio/minis.mjs` and `src/icon-studio/mini*.ts`: the mini
+  build.
 - `src/data/pieceIcons.ts`: which families have pictures, and each piece's
   file. `src/controls/PiecePickerIcon.tsx` shows it, with the symbol as
   fallback.
