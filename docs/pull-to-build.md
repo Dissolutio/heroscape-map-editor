@@ -66,9 +66,7 @@ families and nested terrain/map-mark categories are declared in
 phones. Pick from map resolves the piece hit by the map's pointer handler,
 including touch, instead of relying on hover state.
 
-The gesture thresholds live in `src/data/buildGestures.ts`. The browser
-coverage in `e2e/pull-to-build.spec.ts` uses Chromium touch events as well
-as the mouse.
+The gesture thresholds live in `src/data/buildGestures.ts`.
 
 [Desktop dock](examples/pull-to-build/dock-desktop.png) ·
 [Phone dock prototype](examples/pull-to-build/dock-phone.png)

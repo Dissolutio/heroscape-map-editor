@@ -2,7 +2,6 @@ import type { Page } from '@playwright/test'
 import { PHONE_DOCK_QUERY } from '../src/controls/buildDock/layout'
 import { buildPickerGroups } from '../src/data/buildPickerFamilies'
 import { piecesSoFar } from '../src/data/pieces'
-import { openDrawer } from './drawer'
 
 export function buildDock(page: Page) {
   return page.getByRole('region', { name: 'Build dock', exact: true })
@@ -15,16 +14,6 @@ export async function openBuildPicker(page: Page) {
     await handle.click()
   await dock.getByRole('region', { name: 'Piece picker' }).waitFor()
   return dock
-}
-
-/** On desktop the open picker covers part of the map; close it to click there. */
-export async function closeBuildPicker(page: Page) {
-  const handle = buildDock(page).getByRole('button', { name: 'Build picker' })
-  if ((await handle.getAttribute('aria-expanded')) === 'true')
-    await handle.click()
-  await buildDock(page)
-    .getByRole('region', { name: 'Piece picker' })
-    .waitFor({ state: 'hidden' })
 }
 
 function isPhoneDock(page: Page) {
@@ -146,18 +135,4 @@ async function desktopStockPiece(
       .dispatchEvent('click')
   await stock.waitFor({ state: 'visible' })
   return stock
-}
-
-export async function openResizeShift(page: Page) {
-  const panel = page.getByRole('region', {
-    name: 'Resize / Shift',
-    exact: true,
-  })
-  const drawer = await openDrawer(page)
-  if (!(await panel.isVisible()))
-    await drawer
-      .getByRole('button', { name: 'Resize / Shift', exact: true })
-      .click()
-  await panel.waitFor()
-  return panel
 }

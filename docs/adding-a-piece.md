@@ -247,10 +247,8 @@ authoritative when behavior changes.
   npm run build
   ```
 
-- [ ] For browser coverage, read
-      [`e2e/README.md`](../e2e/README.md) and add a focused Playwright case when
-      behavior needs the real UI or canvas.
-- [ ] Open `/hs?e2e=1`, wait for `window.__APP_READY__ === true`, read state
+- [ ] Try the piece in the app. To script a browser, read
+      [`e2e/README.md`](../e2e/README.md): open `/hs?e2e=1`, wait for `window.__APP_READY__ === true`, read state
       from `window.__TEST__.snapshot()` and click using bridge positions, not
       guessed canvas coordinates.
 - [ ] Check graphics tiers with

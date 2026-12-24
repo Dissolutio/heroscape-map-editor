@@ -26,15 +26,11 @@ These match CI (`.github/workflows/ci.yml`):
 - `npx tsc -b` and `npx tsc -p e2e`
 - `npm test` (Vitest) and `npm run build`
 
-On a PR into `dev`, CI runs `e2e-smoke` (five tagged tests) and the specs the
-PR adds or changes. The full e2e suite, in 5 shards, runs on `dev` after each
-merge and on release PRs into `main`. Agents on the owner's machine don't run
-the full suite locally (it takes about 40 minutes there). When a change
-touches the UI or the map, they may run `npm run test:e2e:smoke` (about two
-minutes) and the one or two specs for the feature they changed (`npx
-playwright test <spec>`). They run any checks they need locally, then push,
-report and stop. They never wait for or watch cloud CI on a PR; the PM reviews
-CI and re-prompts if more is needed.
+The browser tests in `e2e/` are a handful on purpose: the app opens, a piece can
+be placed on a phone, and saving, loading, sharing and exporting work. **Don't
+add browser tests unless the owner asks.** Run `npm run test:e2e:smoke` when a
+change touches the UI or the map. After pushing, report and stop; don't wait
+for CI.
 
 ## Project decisions
 
