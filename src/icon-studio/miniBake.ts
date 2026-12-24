@@ -39,6 +39,8 @@ const LONG_EDGE = 0.3
 const SMALL_PART = 0.22
 const NEAR = 0.07
 const UNIT = 127
+const SATURATION = 1.18
+const BRIGHTNESS = 1.08
 const turns = Array.from({ length: VIEWS }, (_, i) => (i / VIEWS) * Math.PI * 2)
 
 /** Centered on the turning axis, fitting radius 1 and height 2. */
@@ -580,8 +582,12 @@ export function bakeMini({ shape, fine }: Source) {
       const hidden = smooth[i]
       const shade = bakedLight(n, sides[i]) * (1 - 0.3 * hidden)
       // A little lift, so black pieces still show on the dark dock.
+      // As much livelier than the texture as the dock's pictures are.
+      const [r, g, b] = colors[i]
+      const gray = 0.3 * r + 0.59 * g + 0.11 * b
       const color = colors[i].map((c) => {
-        const lit = Math.min(1, 0.07 + c * shade)
+        const strong = Math.max(0, gray + (c - gray) * SATURATION)
+        const lit = Math.min(1, 0.07 + strong * shade * BRIGHTNESS)
         return Math.round((lit * 255) / 3) * 3
       }) as MiniFace['color']
       return {

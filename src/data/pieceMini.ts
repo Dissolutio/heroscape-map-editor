@@ -16,6 +16,8 @@ export const MINI_TILT = (25 * Math.PI) / 180
 const MAGIC = 'HXM1'
 const HEADER_BYTES = 10
 const UNIT = 127
+/** How far each drawn edge moves out, in canvas pixels. */
+const SEAM = 0.6
 
 export type MiniFace = {
   corners: [number, number, number]
@@ -194,7 +196,46 @@ export function miniPainter(mini: Mini, width: number, height: number) {
     return order.sort((a, b) => depth[a] - depth[b] || a - b)
   }
 
+  // Outward unit normals of a face's three edges, x and y in turn.
+  const edges = new Float32Array(6)
+  const points = [0, 0, 0]
+  let target: CanvasRenderingContext2D
+
+  /**
+   * The face, every edge moved out by half a pixel, or the background shows
+   * through the seams. A sharp corner reaches no further than three pixels.
+   */
+  function outline(a: number, b: number, c: number) {
+    points[0] = a
+    points[1] = b
+    points[2] = c
+    for (let k = 0; k < 3; k++) {
+      const v = points[k]
+      const w = points[(k + 1) % 3]
+      const x = screenX[w] - screenX[v]
+      const y = screenY[w] - screenY[v]
+      const length = Math.sqrt(x * x + y * y) || 1
+      edges[k * 2] = y / length
+      edges[k * 2 + 1] = -x / length
+    }
+    for (let k = 0; k < 3; k++) {
+      const before = ((k + 2) % 3) * 2
+      let x = edges[before] + edges[k * 2]
+      let y = edges[before + 1] + edges[k * 2 + 1]
+      // Where the two moved edges meet.
+      const spread = Math.max(
+        0.1,
+        1 + edges[before] * edges[k * 2] + edges[before + 1] * edges[k * 2 + 1],
+      )
+      x = screenX[points[k]] + (x * SEAM) / spread
+      y = screenY[points[k]] + (y * SEAM) / spread
+      if (k === 0) target.moveTo(x, y)
+      else target.lineTo(x, y)
+    }
+  }
+
   function paint(context: CanvasRenderingContext2D, turn: number) {
+    target = context
     context.clearRect(0, 0, width, height)
     let color = ''
     for (const face of arrange(turn)) {
@@ -206,21 +247,17 @@ export function miniPainter(mini: Mini, width: number, height: number) {
         context.beginPath()
       }
       const a = corners[face * 3]
-      const b = corners[face * 3 + 1]
-      const c = corners[face * 3 + 2]
-      const cx = (screenX[a] + screenX[b] + screenX[c]) / 3
-      const cy = (screenY[a] + screenY[b] + screenY[c]) / 3
-      // Each face a little larger, or the background shows through the seams.
-      for (let k = 0; k < 3; k++) {
-        const v = k === 0 ? a : k === 1 ? b : c
-        const dx = screenX[v] - cx
-        const dy = screenY[v] - cy
-        const grow = 1 + 0.7 / (Math.sqrt(dx * dx + dy * dy) || 1)
-        const x = cx + dx * grow
-        const y = cy + dy * grow
-        if (k === 0) context.moveTo(x, y)
-        else context.lineTo(x, y)
+      let b = corners[face * 3 + 1]
+      let c = corners[face * 3 + 2]
+      // One turning order, or faces seen from behind would cut holes in
+      // the others of their path.
+      if (
+        (screenX[b] - screenX[a]) * (screenY[c] - screenY[a]) <
+        (screenY[b] - screenY[a]) * (screenX[c] - screenX[a])
+      ) {
+        ;[b, c] = [c, b]
       }
+      outline(a, b, c)
       context.closePath()
     }
     if (color) context.fill()

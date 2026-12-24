@@ -133,6 +133,12 @@ not CC0, except where the table says so.** File names are piece IDs (`src/types.
 | `vc1`, `vc2`, `vc3`, `vc4`, `vc5` | Void and Pylons: LeafIt, ask before reuse |
 | `lws`, `lws2`, `lwr`, `lwr2`, `lwr3` | Hexoscape's own work: CC0 |
 
+The mini models in `public/piece-minis/*.bin`, which turn on the Build dock's
+Active Piece, are simplified copies of the same models, made by
+`npm run minis:build`. **Each keeps its model's terms**, as in the table above
+(file names are the same piece IDs), and so do the pictures of them in
+`docs/examples/piece-minis/`.
+
 ## Official scenario maps
 
 `public/json-maps/` files named `AoA_*`, `BWBB_*` and `Web_*` record official
