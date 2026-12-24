@@ -111,8 +111,8 @@ export default function CreateMapFormDialog() {
     rememberedMapAuthor.length > 0,
   )
   const loadMap = useBoundStore((state) => state.loadMap)
-  const syncTerrainConstraintPenMode = useBoundStore(
-    (state) => state.syncTerrainConstraintPenMode,
+  const prepareNewMapPenMode = useBoundStore(
+    (state) => state.prepareNewMapPenMode,
   )
   // const { clear: clearUndoHistory } = useBoundStore.temporal.getState()
   const toggleIsNewMapDialogOpen = useBoundStore(
@@ -199,7 +199,7 @@ export default function CreateMapFormDialog() {
     }
     terrainDraft.commitSettings()
     loadMap(editedMapState)
-    syncTerrainConstraintPenMode()
+    prepareNewMapPenMode()
     changeMapNotes(newMapNotes)
     addMapPortraitBase64('')
     // clearUndoHistory is commented above, imported

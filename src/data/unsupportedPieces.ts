@@ -12,6 +12,7 @@ import { piecesSoFar } from './pieces'
 import { isPortAddonPieceID } from './portPieces'
 import { buildShipDeckIndex } from './shipDeck'
 import { getShipWallLevel } from './shipWallSupport'
+import { verticalSupportTemplates } from './vertical-obstruction-templates'
 
 /** Solid and fluid land, generic land and wall walk included. */
 const isLandPiece = (piece: BoardPiece) => {
@@ -63,6 +64,7 @@ function settlingSteps(boardPieces: BoardPieces): BoardPiece[][] {
  * - Ship Walls without solid land at all four interlocks;
  * - ladder stacks, rope ladders, battlements and road walls that no land
  *   holds (attachedPieceSupport.ts).
+ * - obstacles and vertical obstructions without their required support.
  *
  * All but the port add-ons cascade: a hex counts only if it is the table or
  * belongs to a piece that is itself supported.
@@ -70,7 +72,7 @@ function settlingSteps(boardPieces: BoardPieces): BoardPiece[][] {
  * One bottom-up pass settles land and Ship Walls (see settlingSteps). The
  * attached pieces go last: they hang on land, and nothing rests on them.
  * Castle pieces count as supporters of land; a ship deck counts unless its
- * ship is amber. Glyphs, obstacles and markers are not evaluated here.
+ * ship is amber. Glyphs and markers are not evaluated here.
  *
  * Strict placement accepts port add-ons, Ship Walls and attached pieces even
  * when this check reports them unsupported.
@@ -119,35 +121,22 @@ export function getUnsupportedPieceUIDs(board: {
     if (support && !support.supported) unsupported.add(piece.uid)
   }
 
+  for (const piece of board.boardPieces) {
+    if (
+      isAttachedPieceID(piece.inventoryID) ||
+      isPortAddonPieceID(piece.inventoryID) ||
+      piece.inventoryID === Pieces.shipWall ||
+      (!piecesSoFar[piece.inventoryID]?.isObstaclePiece &&
+        verticalSupportTemplates[piece.inventoryID] === undefined)
+    ) {
+      continue
+    }
+    if (!getPieceSupport(board, piece, cascade).supported) {
+      unsupported.add(piece.uid)
+    }
+  }
+
   return board.boardPieces
     .filter((piece) => unsupported.has(piece.uid))
     .map(({ uid }) => uid)
-}
-
-/** Extra Bird's-eye warnings for obstacles; legacy Free diagnostics are unchanged. */
-export function getUnsupportedObstacleUIDs(board: {
-  boardHexes: BoardHexes
-  boardPieces: BoardPieces
-  hexMap?: Pick<HexMap, 'shape'>
-}): string[] {
-  const unsupported = new Set(getUnsupportedPieceUIDs(board))
-  const supportBoard = {
-    boardHexes: Object.fromEntries(
-      Object.entries(board.boardHexes).filter(
-        ([, hex]) => !unsupported.has(hex.boardPieceUID ?? ''),
-      ),
-    ),
-    boardPieces: board.boardPieces.filter(
-      (piece) => !unsupported.has(piece.uid),
-    ),
-    hexMap: board.hexMap,
-  }
-  return board.boardPieces
-    .filter((bp) => {
-      const piece = piecesSoFar[bp.inventoryID]
-      return (
-        piece?.isObstaclePiece && !getPieceSupport(supportBoard, bp).supported
-      )
-    })
-    .map((bp) => bp.uid)
 }

@@ -17,7 +17,7 @@ import {
 } from '../data/placementLevels'
 import { getPlacementPreviewState } from '../data/placementPreview'
 import { isPlacedPieceVisibleAtLevel } from '../data/startZoneVisibility'
-import { getUnsupportedObstacleUIDs } from '../data/unsupportedPieces'
+import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import useBoundStore from '../store/store'
 import { HexTerrain, Pieces } from '../types'
 import { hexAt, makeTable, place } from './helpers/board'
@@ -197,7 +197,7 @@ describe("Bird's eye placement policy", () => {
       uid: 'tree',
       permissive: true,
     }).board
-    expect(getUnsupportedObstacleUIDs(placed)).toContain('tree')
+    expect(getUnsupportedPieceUIDs(placed)).toContain('tree')
   })
 
   it('shows an obstacle as unsupported when its land support is floating', () => {
@@ -218,7 +218,7 @@ describe("Bird's eye placement policy", () => {
       uid: 'tree',
       permissive: true,
     }).board
-    expect(getUnsupportedObstacleUIDs(tree)).toContain('tree')
+    expect(getUnsupportedPieceUIDs(tree)).toEqual(['floating', 'tree'])
   })
 
   it('refuses fixed mats and unsupported glyphs instead of snapping', () => {

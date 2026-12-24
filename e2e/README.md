@@ -79,6 +79,8 @@ open/close behavior, dismissal, reduced motion, and visible history.
 
 `graphics-tier.spec.ts` verifies the lights default at every tier, persistent
 opt-out, and the fixture map's directional shadow-camera fit.
+`infinite-table-surface.spec.ts` compares pixels on and beyond the old finite
+table edge while panning at a low camera angle across themes, looks and tiers.
 `shadow-invalidation.spec.ts` checks that turns, selected-piece moves, drag
 drops, and Shift all pieces redraw shadows and settle when still; pen previews
 do not cast shadows as they cross and leave the table.

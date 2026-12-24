@@ -121,8 +121,9 @@ export type PieceSupportOptions = {
   /**
    * Cascade: whether the piece with this UID can hold others up. Solid and
    * fluid land use it for the solid, castle-base, fluid and ship-deck hexes
-   * under them (the table always counts), and Ship Walls for the land they
-   * interlock with. Omit it for no cascade.
+   * under them (the table always counts), Ship Walls for the land they
+   * interlock with, and obstacles and vertical obstructions for their support.
+   * Omit it for no cascade.
    */
   isSupportedProvider?: (uid: string) => boolean
   onSupportProvider?: (uid: string) => void
@@ -233,11 +234,15 @@ export function getPieceSupport(
   const isSolidUnderAtLeastOne = () => {
     let supported = false
     for (const hex of underHexes) {
+      const uid = hex?.boardPieceUID
+      const providerIsSupported =
+        uid === undefined || !isSupportedProvider || isSupportedProvider(uid)
       if (
-        isSolidTerrainHex(hex?.terrain ?? '') ||
-        isCastlePiece(hex?.pieceID, PiecePrefixes.castleBase)
+        providerIsSupported &&
+        (isSolidTerrainHex(hex?.terrain ?? '') ||
+          isCastlePiece(hex?.pieceID, PiecePrefixes.castleBase))
       ) {
-        noteSupportProvider(hex?.boardPieceUID)
+        noteSupportProvider(uid)
         supported = true
       }
     }
@@ -248,7 +253,13 @@ export function getPieceSupport(
     for (const hex of underHexes) {
       const isSolid = isSolidTerrainHex(hex?.terrain ?? '')
       if (isSolid) noteSupportProvider(hex?.boardPieceUID)
-      else supported = false
+      const uid = hex?.boardPieceUID
+      if (
+        !isSolid ||
+        (uid !== undefined && isSupportedProvider && !isSupportedProvider(uid))
+      ) {
+        supported = false
+      }
     }
     return supported
   }
@@ -259,7 +270,13 @@ export function getPieceSupport(
         isSolidTerrainHex(hex?.terrain ?? '') ||
         isFluidTerrainHex(hex?.terrain ?? '')
       if (isLand) noteSupportProvider(hex?.boardPieceUID)
-      else supported = false
+      const uid = hex?.boardPieceUID
+      if (
+        !isLand ||
+        (uid !== undefined && isSupportedProvider && !isSupportedProvider(uid))
+      ) {
+        supported = false
+      }
     }
     return supported
   }
@@ -340,10 +357,13 @@ export function getPieceSupport(
     const required = verticalSupportTemplates[candidate.inventoryID] ?? []
     const failed = missingHexes(footprintCoords, underHexes, (_, index) => {
       const isSolid = isSolidTerrainHex(underHexes[index]?.terrain ?? '')
-      if (required[index] && isSolid) {
-        noteSupportProvider(underHexes[index]?.boardPieceUID)
+      const uid = underHexes[index]?.boardPieceUID
+      const providerIsSupported =
+        uid === undefined || !isSupportedProvider || isSupportedProvider(uid)
+      if (required[index] && isSolid && providerIsSupported) {
+        noteSupportProvider(uid)
       }
-      return !required[index] || isSolid
+      return !required[index] || (isSolid && providerIsSupported)
     })
     return failed.length === 0
       ? { supported: true }
