@@ -373,12 +373,7 @@ export function BuildDock({
             <PiecePickerIcon id={id} />
           )}
         </ActivePieceModel>
-        <span>
-          {activeLabel}
-          {top && painting && (
-            <small className="active-stock-stop">Double-tap to stop</small>
-          )}
-        </span>
+        <span>{activeLabel}</span>
         {left !== undefined && <b>{left}</b>}
       </Button>
     )
@@ -398,8 +393,6 @@ export function BuildDock({
         ids: group.ids.filter((id) => ids.includes(id)),
       }))
       .filter((group) => group.ids.length > 0)
-  const familyHasCategories = (name: string) =>
-    groupsForFamily(name).some((group) => group.heading)
   const openFamily = (name: string) => {
     const groups = groupsForFamily(name)
     const categories = groups.filter((group) => group.heading)
@@ -565,22 +558,28 @@ export function BuildDock({
               <PiecePickerIcon id="" family={family} />‹ {heading || family}
             </Button>
             {!heading &&
-              visibleGroups.map((group) =>
-                group.ids.length === 1 ? (
-                  tile(group.ids[0], false, group.heading ?? group.ids[0])
-                ) : (
-                  <Button
-                    key={group.heading}
-                    variant="ghost"
-                    className="stock stock-category"
-                    data-heading={group.heading}
-                    onClick={() => changeLocation(family, group.heading ?? '')}
-                  >
-                    <PiecePickerIcon id={group.ids[0]} family={family} />
-                    <span>{group.heading}</span>
-                  </Button>
-                ),
-              )}
+              (visibleGroups.some((group) => group.heading)
+                ? visibleGroups.map((group) =>
+                    group.ids.length === 1 ? (
+                      tile(group.ids[0], false, group.heading ?? group.ids[0])
+                    ) : (
+                      <Button
+                        key={group.heading}
+                        variant="ghost"
+                        className="stock stock-category"
+                        data-heading={group.heading}
+                        onClick={() =>
+                          changeLocation(family, group.heading ?? '')
+                        }
+                      >
+                        <PiecePickerIcon id={group.ids[0]} family={family} />
+                        <span>{group.heading}</span>
+                      </Button>
+                    ),
+                  )
+                : visibleGroups.flatMap((group) =>
+                    group.ids.map((id) => tile(id)),
+                  ))}
             {heading &&
               visibleGroups
                 .find((group) => group.heading === heading)

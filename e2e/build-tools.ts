@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { buildPickerGroups } from '../src/data/buildPickerFamilies'
+import { piecesSoFar } from '../src/data/pieces'
 import { openDrawer } from './drawer'
 
 export function buildDock(page: Page) {
@@ -26,6 +27,19 @@ export async function closeBuildPicker(page: Page) {
 }
 
 export async function pickPieceByName(page: Page, name: string) {
+  const isCompact = await page.evaluate(
+    () => innerWidth < 600 || innerHeight <= 500,
+  )
+  if (isCompact) {
+    const category = buildPickerGroups.find((group) => group.heading === name)
+    const id =
+      category?.ids[0] ??
+      Object.values(piecesSoFar).find((piece) => piece.title === name)?.id
+    if (!id) throw new Error(`Piece or terrain type ${name} is not in the dock`)
+    const stock = await stockPiece(page, id)
+    if (name !== 'Objective Marker') await stock.dblclick()
+    return buildDock(page)
+  }
   const stock = buildDock(page)
     .locator('.stock-row')
     .getByRole('button', { name, exact: true })
@@ -85,13 +99,14 @@ export async function stockPiece(page: Page, id: string) {
       else await stock.waitFor({ state: 'visible' })
     }
   }
-  if (!currentFamily && group.heading) {
+  if (!currentFamily) {
     await dock
       .locator('.stock-family')
       .getByRole('button', { name: group.family, exact: true })
       .dispatchEvent('click')
     if (group.heading && group.ids.length > 1)
       await category.waitFor({ state: 'visible' })
+    else await stock.waitFor({ state: 'visible' })
   }
 
   if (group.heading) {

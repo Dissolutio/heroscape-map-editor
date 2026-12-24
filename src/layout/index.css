@@ -57,6 +57,12 @@ html {
   /* color: var(--white); */
 }
 
+@media (width < 900px), (height <= 500px) {
+  #root {
+    min-height: 100vh;
+  }
+}
+
 #root .snackbar-lane .notistack-SnackbarContainer.snackbar-container {
   position: static;
   width: min(24rem, calc(100vw - 24px));
@@ -1060,7 +1066,7 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  min-height: 64px;
+  min-height: 96px;
   gap: 4px;
 }
 .dock-tools {
@@ -1200,7 +1206,7 @@ html[data-camera-resistance-edge] .camera-dial-lock {
 .active-stock-help {
   position: relative;
   display: block;
-  width: 76px;
+  width: 112px;
 }
 .active-stock-help > button {
   position: absolute;
@@ -1209,8 +1215,8 @@ html[data-camera-resistance-edge] .camera-dial-lock {
 }
 .active-stock .stock {
   touch-action: none;
-  height: 64px;
-  width: 76px;
+  height: 96px;
+  width: 112px;
 }
 .active-stock .stock > span {
   display: block;
@@ -1232,14 +1238,6 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   flex: none;
   width: 108px;
   height: 56px;
-}
-.active-stock[data-paint="true"] .stock > .active-piece-model {
-  height: 40px;
-}
-.active-stock-stop {
-  display: block;
-  font-size: 10px;
-  font-weight: 400;
 }
 .active-stock .stock > svg {
   width: 38px;
@@ -1305,12 +1303,12 @@ html[data-camera-resistance-edge] .camera-dial-lock {
 }
 @media (width < 600px), (height <= 500px) {
   .dock-topbar {
-    grid-template-columns: 132px minmax(92px, 1fr) 112px;
+    grid-template-columns: 88px minmax(112px, 1fr) 112px;
     gap: 0;
   }
   .dock-tools {
     display: grid;
-    grid-template-columns: repeat(3, 44px);
+    grid-template-columns: repeat(2, 44px);
   }
   .dock-level .viewing-level-control {
     width: auto;
@@ -1338,10 +1336,6 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   }
   .pull-dock .stock {
     width: 98px;
-  }
-  .active-stock-help,
-  .active-stock .stock {
-    width: 52px;
   }
   .active-stock .rotation-grid {
     width: 48px;

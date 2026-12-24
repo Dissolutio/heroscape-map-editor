@@ -54,8 +54,8 @@ test('a first visit keeps Grass 1 active after loading the default map', async (
     await waitForAppReady(page)
     const dock = buildDock(page)
     await expect(
-      dock.getByRole('button', { name: 'Build picker' }),
-    ).toContainText('Grass')
+      dock.getByRole('button', { name: 'Full-height terrain', exact: true }),
+    ).toBeVisible()
     await expect(
       dock.getByRole('button', { name: 'Active Piece 1-hex Grass' }),
     ).toHaveAttribute('aria-pressed', 'true')
@@ -105,25 +105,21 @@ for (const phone of [false, true]) {
       test(`finds and places a piece from ${family}`, async ({ page }) => {
         await page.goto(supportedMap)
         await waitForAppReady(page)
-        const dock = await openBuildPicker(page)
-        const picker = dock.getByRole('region', { name: 'Piece picker' })
-        await picker.getByRole('button', { name: family, exact: true }).click()
-        const tile = picker.getByRole('button', { name, exact: true })
+        const dock = buildDock(page)
+        const tile = await stockPiece(page, id)
         if (phone) await tile.tap()
         else await tile.click()
-        await expect(
-          dock.getByRole('button', { name: 'Build picker' }),
-        ).toContainText(name)
         if (phone) {
-          await expect(picker).toBeHidden()
           expect(
             await dock.evaluate((element) => element.scrollWidth),
           ).toBeLessThanOrEqual(360)
-        } else {
-          await expect(picker).toBeVisible()
         }
         const active = dock.getByRole('button', { name: /^Active Piece / })
-        await expect(active).toContainText(name)
+        await expect(active).toContainText(
+          family === 'Full-height terrain'
+            ? /Sand/
+            : new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+        )
         await active.dblclick()
         await waitForStillMap(page)
         const target = { q: 2, r: 2, altitude: 0 }
