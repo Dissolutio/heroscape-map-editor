@@ -16,6 +16,7 @@ import {
   saveEvidence,
   test,
   waitForAppReady,
+  viewFromAbove,
 } from './fixtures'
 
 // Settings stays open beside the map while these tests sample the canvas.
@@ -225,6 +226,7 @@ test('lit and unlit tiers preserve readable surfaces, shadows, and overlays', as
   await page.goto(MIXED_LIGHTING_MAP_URL)
   await waitForAppReady(page)
   await dismissMapFitNotice(page)
+  await viewFromAbove(page)
   await openSettingsTab(page, '3D View')
 
   const graphics = page.getByTestId('graphics-tier-select')

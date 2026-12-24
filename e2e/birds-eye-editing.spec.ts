@@ -9,6 +9,7 @@ import {
   startDrag,
   test,
   waitForAppReady,
+  viewFromAbove,
 } from './fixtures'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 import { openSettingsTab } from './settings'
@@ -208,6 +209,7 @@ for (const mapType of viewedLevelMaps) {
         ]),
       )
       await waitForAppReady(page)
+      await viewFromAbove(page)
       await setBirdsEyeLook(page, look)
       const settings = await openSettingsTab(page, '3D View')
       await settings

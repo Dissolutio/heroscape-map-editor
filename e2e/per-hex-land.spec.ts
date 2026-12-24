@@ -9,6 +9,7 @@ import {
   mapUrl,
   test,
   waitForAppReady,
+  viewFromAbove,
 } from './fixtures'
 import { PNG } from 'pngjs'
 import {
@@ -206,6 +207,7 @@ test('exposed grass sides remain visible beside water and edge start zones', asy
   for (const tier of ['medium', 'high']) {
     await page.goto(`${map}&perHexLand=1&graphicsTier=${tier}`)
     await waitForAppReady(page)
+    await viewFromAbove(page)
     await openSettingsTab(page, '3D View')
     await page.mouse.move(10, 700)
     await expect(page.getByTestId('graphics-texture-status')).toHaveText(

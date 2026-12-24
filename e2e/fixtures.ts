@@ -742,3 +742,18 @@ export async function waitForStillCamera(page: Page) {
       ),
   )
 }
+
+/**
+ * Look straight down at the whole map. The 3D view first opens tilted; a spec
+ * that needs to reach pieces and hexes from above asks for that here.
+ */
+export async function viewFromAbove(page: Page) {
+  await waitForStillCamera(page)
+  await page
+    .getByRole('button', { name: /^Zoom to map/ })
+    .first()
+    .click()
+  await page.mouse.move(0, 0)
+  await waitForStillCamera(page)
+  await waitForStillMap(page)
+}

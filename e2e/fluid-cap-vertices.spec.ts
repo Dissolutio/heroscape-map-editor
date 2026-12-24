@@ -1,6 +1,12 @@
 import { type Page, expect } from '@playwright/test'
 import { PNG } from 'pngjs'
-import { mapUrl, saveEvidence, test, waitForAppReady } from './fixtures'
+import {
+  mapUrl,
+  saveEvidence,
+  test,
+  waitForAppReady,
+  viewFromAbove,
+} from './fixtures'
 
 const fluidMap = {
   id: 'fluid-cap-vertices',
@@ -98,6 +104,7 @@ test('three-hex fluid caps have no dark tooth at their shared vertex', async ({
       `${mapUrl(fluidMap, fluidPieces)}&perHexLand=1&graphicsTier=${tier}`,
     )
     await waitForAppReady(page)
+    await viewFromAbove(page)
     await expect
       .poll(async () =>
         page.evaluate(() => window.__TEST__?.snapshot().landRenderer),

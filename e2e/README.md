@@ -116,6 +116,7 @@ hexagon, and infinite maps, including the Settings switch, and verifies that
 the phone view-switch fill stays within its pill at 360px and 390px.
 `first-3d-view.spec.ts` checks that the first 3D view is tilted with every
 piece in view (desktop and phone), and that 3D later returns to where it was.
+A spec that needs to look straight down calls `viewFromAbove(page)`.
 `drag-feel.spec.ts` checks every drawn frame of a drag: the flat view shows
 only flat tiles, and a turn leaves the held point under the pointer. It reads
 `window.__TEST__.startDragFrameLog()` then `dragFrameLog()`: one entry per

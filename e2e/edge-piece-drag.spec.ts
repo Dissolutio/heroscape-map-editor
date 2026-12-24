@@ -9,6 +9,7 @@ import {
   startDragToHexEdge,
   test,
   waitForAppReady,
+  viewFromAbove,
 } from './fixtures'
 
 const EDGE_MAP = {
@@ -169,6 +170,7 @@ test('a selected rope ladder drags to an edge and undo restores it', async ({
 }) => {
   await page.goto(EDGE_URL)
   await waitForAppReady(page)
+  await viewFromAbove(page)
   const ladder = await findPieceUid(page, {
     inventoryID: 'rl',
     q: 1,

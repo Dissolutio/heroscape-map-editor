@@ -14,6 +14,7 @@ import {
   startDragToPiece,
   test,
   waitForAppReady,
+  viewFromAbove,
 } from './fixtures'
 
 /**
@@ -535,6 +536,7 @@ test('a start zone drags to another hex and undo restores it', async ({
 test('Laur add-on drag snaps to another pillar port', async ({ page }) => {
   await page.goto(LAUR_URL)
   await waitForAppReady(page)
+  await viewFromAbove(page)
   const addon = await findPieceUid(page, {
     inventoryID: 'lws',
     q: 1,

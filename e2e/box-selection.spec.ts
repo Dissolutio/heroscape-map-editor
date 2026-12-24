@@ -11,6 +11,7 @@ import {
   test,
   waitForAppReady,
   waitForStillMap,
+  viewFromAbove,
 } from './fixtures'
 import type { Page } from '@playwright/test'
 
@@ -574,6 +575,7 @@ for (const mode of ["Bird's eye", 'Free camera'] as const) {
   test(`Shift-drag box selection works in ${mode}`, async ({ page }) => {
     await page.goto(MAP_URL)
     await waitForAppReady(page)
+    await viewFromAbove(page)
     await setCameraMode(page, mode)
 
     const targetUIDs = await Promise.all([

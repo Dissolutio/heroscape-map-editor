@@ -71,7 +71,11 @@ export const zoomToMap = (
         )
       : mapGroupRef.current
     const controls = cameraControlsRef.current
-    if (firstFreeCameraEntry && !isBirdsEye) {
+    // With nothing to frame, fitToBox turns to the nearest face of the box:
+    // from a tilted view, that can be its side.
+    const emptyAndTilted =
+      contentBounds?.empty && (controls?.polarAngle ?? 0) > Math.PI / 4
+    if (!isBirdsEye && (firstFreeCameraEntry || emptyAndTilted)) {
       if (controls) fitTiltedView(controls, fitBox)
       return
     }

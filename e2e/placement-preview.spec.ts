@@ -13,6 +13,7 @@ import {
   setPen,
   test,
   waitForAppReady,
+  viewFromAbove,
 } from './fixtures'
 
 const SHIP_LADDER_MAP = { ...FIXTURE_HEX_MAP, width: 8, length: 8 }
@@ -563,6 +564,7 @@ test('Laur add-on previews snap to square and triangle pillar ports', async ({
     ]),
   )
   await waitForAppReady(page)
+  await viewFromAbove(page)
 
   await setPen(page, 'lwl', 0, 0.5)
   await hoverHex(page, { q: 0, r: 2, altitude: 14 })
