@@ -67,10 +67,11 @@ Select is active, and the first-visit Grass pen after the default map loads.
 models, that Land and Map marks keep their flat shapes, and that a piece whose
 file is missing keeps its symbol in the same space.
 `mobile-build-controls.spec.ts` checks touch-first place-then-adjust behavior,
-the selected-piece toolbox (including selecting everything on top), drag-target
-support reasons, condensed landscape layout, stable map positions as the phone
-dock changes, viewing-level visibility while a piece is selected at 360 × 640
-and 800 × 360, and touch multi-select pen restoration.
+the selected-piece toolbox (including selecting everything on top and opening
+the repeatable move pad over the dock), drag-target support reasons, condensed
+landscape layout, stable map positions as the phone dock changes, viewing-level
+visibility while a piece is selected at 360 × 640 and 800 × 360, and touch
+multi-select pen restoration.
 `touch-help.spec.ts` checks touch-only setting and glyph help, popup dismissal,
 settings-row alignment, hotkey hint visibility, and disabled trim reasons on
 phone and desktop viewports.

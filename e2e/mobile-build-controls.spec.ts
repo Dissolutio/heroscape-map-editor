@@ -196,7 +196,7 @@ test.describe('phone multi-select', () => {
     await setBirdsEyeAtLevel(page, 1)
     await setPen(page, Pieces.cannon, 1, 3)
     const before = await page.evaluate(() => window.__TEST__?.snapshot())
-    const select = page.locator('#phone-multi')
+    const select = page.getByRole('button', { name: 'Multi-select' })
     await page.getByText('Stop painting', { exact: true }).tap()
     await expect(select).toHaveCount(0)
     await expect
@@ -214,9 +214,9 @@ test.describe('phone multi-select', () => {
       r: 2,
     })
     await tapPiece(page, first)
-    await expect(select).not.toBeChecked()
-    await page.getByText('Multi-select', { exact: true }).tap()
-    await expect(select).toBeChecked()
+    await expect(select).toHaveAttribute('aria-pressed', 'false')
+    await select.tap()
+    await expect(select).toHaveAttribute('aria-pressed', 'true')
     await tapPiece(page, second)
     await expect
       .poll(() =>
@@ -225,8 +225,10 @@ test.describe('phone multi-select', () => {
       .toEqual([first, second])
     const toolbox = page.getByTestId('selected-piece-toolbox')
     await expect(toolbox).toContainText('2 pieces selected')
-    await expect(select).toBeChecked()
-    await expect(toolbox.locator('label[for=phone-multi]')).toContainText('2')
+    await expect(select).toHaveAttribute('aria-pressed', 'true')
+    await expect(toolbox.getByRole('button', { name: 'Another' })).toHaveCount(
+      0,
+    )
     for (const name of ['Rotate piece', 'Level Up', 'Level Down', 'Delete']) {
       await expect(toolbox.getByRole('button', { name })).toBeVisible()
     }
@@ -264,9 +266,9 @@ test.describe('phone multi-select', () => {
     expect(afterDone?.penModeRotation).toBe(before?.penModeRotation)
 
     await tapPiece(page, first)
-    const toggle = page.locator('label[for=phone-multi]')
+    const toggle = page.getByRole('button', { name: 'Multi-select' })
     await toggle.tap()
-    await expect(select).toBeChecked()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
     await toggle.tap()
     await expect(select).toHaveCount(0)
     await expect
@@ -280,6 +282,105 @@ test.describe('phone multi-select', () => {
     expect(afterToggle?.activePieceID).toBe(before?.penPieceID)
     expect(afterToggle?.activeSize).toBe(before?.pieceSize)
     expect(afterToggle?.penModeRotation).toBe(before?.penModeRotation)
+  })
+
+  test('opens the move pad over the dock and groups a held move into one undo', async ({
+    page,
+  }) => {
+    await page.goto(FIXTURE_URL)
+    await waitForAppReady(page)
+    const selected = (
+      await page.evaluate(() =>
+        window.__TEST__
+          ?.listPieces()
+          .slice(0, 1)
+          .map((piece) => piece.uid),
+      )
+    )?.[0]
+    if (!selected) throw new Error('The fixture has no pieces to select')
+    await page.evaluate(
+      (uid) => window.__TEST__?.setSelectedPieceIDs([uid]),
+      selected,
+    )
+
+    const toolbox = page.getByTestId('selected-piece-toolbox')
+    await expect(toolbox.getByRole('button', { name: 'Move' })).toBeVisible()
+    await toolbox.getByRole('button', { name: 'Move' }).tap()
+    const overlay = page.locator('[data-selected-move-overlay]')
+    await expect(
+      overlay.getByRole('group', { name: 'Move selected piece' }),
+    ).toBeVisible()
+    await expect(
+      overlay.getByRole('button', { name: 'Close move pad' }),
+    ).toBeVisible()
+    const coversDock = await page.evaluate(() => {
+      const dock = document.querySelector('.pull-dock')?.getBoundingClientRect()
+      const pad = document
+        .querySelector('[data-selected-move-overlay]')
+        ?.getBoundingClientRect()
+      return Boolean(
+        dock && pad && pad.top <= dock.top && pad.bottom >= dock.bottom,
+      )
+    })
+    expect(coversDock).toBe(true)
+
+    const before = await page.evaluate(() => ({
+      piece: window.__TEST__
+        ?.listPieces()
+        .find((item) =>
+          window.__TEST__?.snapshot().selectedPieceIDs.includes(item.uid),
+        ),
+      undoCount: window.__TEST__?.snapshot().undoCount,
+    }))
+    const direction = overlay
+      .locator('button[aria-label^="Move selected piece 1 hex"]:not(:disabled)')
+      .first()
+    await direction.hover()
+    await page.mouse.down()
+    await page.waitForTimeout(750)
+    await page.mouse.up()
+    const after = await page.evaluate(() => ({
+      piece: window.__TEST__
+        ?.listPieces()
+        .find((item) =>
+          window.__TEST__?.snapshot().selectedPieceIDs.includes(item.uid),
+        ),
+      undoCount: window.__TEST__?.snapshot().undoCount,
+    }))
+    expect(after.piece?.pieceCoords).not.toEqual(before.piece?.pieceCoords)
+    expect(after.undoCount).toBe((before.undoCount ?? 0) + 1)
+
+    const coords = () =>
+      page.evaluate(
+        (uid) =>
+          window.__TEST__?.listPieces().find((piece) => piece.uid === uid)
+            ?.pieceCoords,
+        selected,
+      )
+    const start = await coords()
+    if (!start) throw new Error('The selected piece is gone')
+    const back = overlay
+      .locator('button[aria-label^="Move selected piece 1 hex"]:not(:disabled)')
+      .last()
+    await back.tap()
+    await expect.poll(coords).not.toEqual(start)
+    await page.waitForTimeout(500)
+    const end = await coords()
+    if (!end) throw new Error('The selected piece is gone')
+    // One tap, one hex.
+    expect(Math.max(Math.abs(end.q - start.q), Math.abs(end.r - start.r))).toBe(
+      1,
+    )
+
+    await page.keyboard.press('Escape')
+    await expect(
+      overlay.getByRole('button', { name: 'Close move pad' }),
+    ).toBeHidden()
+    await toolbox.getByRole('button', { name: 'Move' }).tap()
+    await page.goBack()
+    await expect(
+      overlay.getByRole('button', { name: 'Close move pad' }),
+    ).toBeHidden()
   })
 })
 
@@ -396,7 +497,7 @@ test('touch screens hide hotkey hints until keyboard use', async ({
   }
 })
 
-test('mobile places first, then adjusts, repeats, deletes, and finishes', {
+test('mobile places, adjusts, deletes, and finishes', {
   tag: '@smoke',
 }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -464,21 +565,10 @@ test('mobile places first, then adjusts, repeats, deletes, and finishes', {
     )
     .toBe(1)
 
-  await toolbox.getByRole('button', { name: 'Place another' }).click()
-  await waitForStillMap(page)
-  await clickHex(page, { q: 4, r: 3, altitude: 0 })
-  await expect
-    .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
-    .toBe((beforePieces?.length ?? 0) + 2)
-  const afterSecondPlacement = await page.evaluate(() =>
-    window.__TEST__?.listPieces(),
-  )
-  const secondPlaced = afterSecondPlacement?.find(
-    (piece) =>
-      !beforePieces?.some((beforePiece) => beforePiece.uid === piece.uid) &&
-      piece.uid !== placed.uid,
-  )
-  expect(secondPlaced?.rotation).toBe(1)
+  await expect(
+    toolbox.getByRole('button', { name: 'Place another' }),
+  ).toHaveCount(0)
+  await expect(toolbox.getByRole('button', { name: 'Move' })).toBeVisible()
   await expect(
     page.getByTestId('selected-piece-toolbox').getByRole('button', {
       name: 'Delete',
@@ -493,14 +583,16 @@ test('mobile places first, then adjusts, repeats, deletes, and finishes', {
   await actions.getByRole('button', { name: /^Undo/ }).click()
   await expect
     .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
-    .toBe((beforePieces?.length ?? 0) + 2)
+    .toBe((beforePieces?.length ?? 0) + 1)
   await actions.getByRole('button', { name: /^Redo/ }).click()
   await expect
     .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
-    .toBe((beforePieces?.length ?? 0) + 1)
+    .toBe(beforePieces?.length ?? 0)
 
-  await setPen(page, 'select', 0)
-  await clickPiece(page, placed.uid)
+  await actions.getByRole('button', { name: /^Undo/ }).click()
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
+    .toBe((beforePieces?.length ?? 0) + 1)
   const doneToolbox = page.getByTestId('selected-piece-toolbox')
   await expect(doneToolbox).toBeVisible()
   await doneToolbox.getByRole('button', { name: 'Done' }).click()
@@ -531,12 +623,15 @@ test('portrait selected-piece toolbox replaces the floating readout', async ({
     'Rotate piece',
     'Level Up',
     'Level Down',
-    'Place another',
+    'Move',
     'Delete',
     'Done',
   ]) {
     await expect(toolbox.getByRole('button', { name })).toBeVisible()
   }
+  await expect(
+    toolbox.getByRole('button', { name: 'Place another' }),
+  ).toHaveCount(0)
 })
 
 test('phone toolbox selects everything resting on the selected piece', async ({

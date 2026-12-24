@@ -35,6 +35,8 @@ translucent material and antialiased distance-faded grid shader.
 `birds-eye-level-commands.test.ts` covers the starting level of an empty map,
 view-only navigation with a selection, half-levels, rigid group moves, and
 fixed Void Marker refusals.
+`hex-direction-pad.test.ts` covers the six direction mappings, disabled moves,
+camera-aligned layout, repeat-hold callbacks, and 48px touch targets.
 
 `piece-minis.test.ts` covers the Active Piece's mini models: every piece with a picture has a file in `public/piece-minis` within the face and size budgets, broken files are refused, land tiles built in code (half-height terrain half as thick), and the bake being repeatable with light from above. A failure about files usually means `npm run minis:build`.
 

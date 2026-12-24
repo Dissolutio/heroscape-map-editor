@@ -78,13 +78,18 @@ export function BuildDock({
   actions: ReturnType<typeof useApplyHotkeys>
 }) {
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
+  const selectedObjectiveMarkerUID = useBoundStore(
+    (s) => s.selectedObjectiveMarkerUID,
+  )
   const penMode = useBoundStore((s) => s.penMode)
   const is2DOpen = useBoundStore((s) => s.is2DOpen)
 
   const compact = useMediaQuery('(width < 600px), (height <= 500px)')
   const isMarker = penMode === OBJECTIVE_MARKER_PEN_MODE
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
-  const isShowingToolbox = isTouchFirst && selectedPieceIDs.length > 0
+  const isShowingToolbox =
+    isTouchFirst &&
+    (selectedPieceIDs.length > 0 || selectedObjectiveMarkerUID !== null)
   useEffect(() => {
     if (!isShowingToolbox) useBoundStore.getState().setIsPhoneMultiSelect(false)
   }, [isShowingToolbox])
@@ -447,6 +452,7 @@ export function BuildDock({
         <div className="build-picker-contents">
           <SelectedPieceToolbox
             onDone={() => useBoundStore.getState().setSelectedPieceIDs([])}
+            cameraControlsRef={cameraControlsRef}
           />
         </div>
       )}

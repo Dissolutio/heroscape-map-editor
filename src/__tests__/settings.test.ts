@@ -1075,6 +1075,7 @@ describe('settings persistence', () => {
       'actionLogRedoStack',
       'pictureCaptureOptions',
       'isCameraDisabled',
+      'isSelectedMovePadOpen',
       'isShowStartZones',
       'isShowGlyphs',
       'isBirdsEyeOnionSkin',
