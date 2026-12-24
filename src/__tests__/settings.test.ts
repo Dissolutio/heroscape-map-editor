@@ -1034,6 +1034,12 @@ describe('settings persistence', () => {
       ...createUISlice(...args),
       ...createActionLogSlice(...args),
     }))
+    store.setState({
+      viewingLevel: 4,
+      selectedPieceIDs: ['selected-piece'],
+      is2DOpen: true,
+      isPdfOpen: true,
+    })
     store.getState().toggleIsOrthoCam(false)
     store.getState().toggleIsLightsAndShadowsRender(false)
     store.getState().setCameraMode('birdsEye')
@@ -1041,6 +1047,10 @@ describe('settings persistence', () => {
       cameraMode: 'birdsEye',
       isOrthoCam: false,
       isLightsAndShadowsRender: false,
+      viewingLevel: 4,
+      selectedPieceIDs: ['selected-piece'],
+      is2DOpen: false,
+      isPdfOpen: false,
     })
     store.getState().setCameraMode('free')
     expect(store.getState()).toMatchObject({

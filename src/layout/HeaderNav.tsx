@@ -30,11 +30,13 @@ export function HeaderNav({
   setIsResizing: (value: boolean) => void
 }) {
   const name = useBoundStore((s) => s.hexMap.name)
-  const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
+  const cameraMode = useBoundStore((s) => s.cameraMode)
   const is2DOpen = useBoundStore((s) => s.is2DOpen)
+  const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
+  const setCameraMode = useBoundStore((s) => s.setCameraMode)
   const togglePdf = useBoundStore((s) => s.toggleIsPdfOpen)
   const toggle2D = useBoundStore((s) => s.toggleIs2DOpen)
-  const active = getViewMode(is2DOpen, isPdfOpen)
+  const active = getViewMode(cameraMode, isPdfOpen)
   const { isFullscreen, toggleFullscreen } = useFullscreen()
   const canFullscreen =
     isDesktop ||
@@ -42,7 +44,7 @@ export function HeaderNav({
   return (
     <header
       data-slot="app-bar"
-      className="relative z-[1100] grid min-h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b bg-card px-2 text-foreground min-[600px]:min-h-16 min-[600px]:px-4"
+      className="relative z-[1100] grid min-h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b bg-card px-2 text-foreground min-[600px]:min-h-16 min-[600px]:px-4"
     >
       <div className="flex min-w-0 items-center gap-2">
         <MapMenu
@@ -62,7 +64,7 @@ export function HeaderNav({
       <div
         role="group"
         aria-label="Map view"
-        className="flex rounded-lg border bg-background p-0.5"
+        className="flex h-8 items-center rounded-lg border bg-background p-0.5"
       >
         {views.map(({ mode, label, name }) => (
           <Button
@@ -70,11 +72,14 @@ export function HeaderNav({
             aria-label={name}
             title={name}
             aria-pressed={active === mode}
-            className="min-h-10 min-w-11 rounded-md px-3 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            className="relative z-10 min-h-11 min-w-11 rounded-md px-3 before:absolute before:inset-x-0 before:inset-y-2.5 before:-z-10 before:rounded-md before:content-[''] aria-pressed:before:bg-primary aria-pressed:text-primary-foreground"
             onClick={() => {
-              if (active === mode) return
+              if (active === mode) {
+                if (mode !== 'pdf' && is2DOpen) toggle2D(false)
+                return
+              }
               if (mode === 'pdf') togglePdf(true)
-              else toggle2D(mode === '2d')
+              else setCameraMode(mode === '2d' ? 'birdsEye' : 'free')
             }}
           >
             {label}

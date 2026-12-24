@@ -13,11 +13,13 @@ export async function renderSvgExportPage({
   legendOnly = false,
   logoLevel,
   levelLogoAsLiveText = false,
+  overlayEnabled = true,
 }: {
   viewingLevel?: number
   legendOnly?: boolean
   logoLevel?: number
   levelLogoAsLiveText?: boolean
+  overlayEnabled?: boolean
 }) {
   const [{ default: SvgMapDisplay }, { createRoot }, { flushSync }] =
     await Promise.all([
@@ -43,7 +45,7 @@ export async function renderSvgExportPage({
         createElement(SvgMapDisplay, {
           viewingLevelOverride: viewingLevel,
           legendOnly,
-          overlayEnabledOverride: true,
+          overlayEnabledOverride: overlayEnabled,
         }),
       )
     })

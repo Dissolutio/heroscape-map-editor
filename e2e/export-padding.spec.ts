@@ -1,5 +1,5 @@
 import { expect, FIXTURE_URL, test, waitForAppReady } from './fixtures'
-import { openSettingsTab } from './settings'
+import { openLegacySvgPreview, openSettingsTab } from './settings'
 
 test('SVG and PDF share persisted export padding without moving pieces', async ({
   page,
@@ -7,7 +7,7 @@ test('SVG and PDF share persisted export padding without moving pieces', async (
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
   const before = await page.evaluate(() => window.__TEST__?.listPieces())
-  await page.getByRole('button', { name: 'View 2D Map' }).click()
+  await openLegacySvgPreview(page)
   const panel = await openSettingsTab(page, '2D / SVG')
   const padding = panel.getByRole('combobox', { name: 'Padding (hexes)' })
   const svg = page.locator('[id="2d-svg-view"]')
