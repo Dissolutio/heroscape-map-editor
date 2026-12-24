@@ -31,6 +31,7 @@ import {
   openBaseHexTemplates,
   getHexObstructionOffsets,
   isHexBaseLevelOpen,
+  verticalSupportTemplates,
   verticalObstructionTemplates,
 } from './vertical-obstruction-templates'
 import { getSupportingLaurPillar, isLaurPillarID } from './laurPillarStacking'
@@ -562,8 +563,10 @@ export function addPiece({
       // add the new piece
       addBoardPiece(rotation)
     } else {
+      const requiredSupportHexes =
+        verticalSupportTemplates[piece.id]?.filter(Boolean).length ?? 0
       addPieceError = {
-        message: 'Ruins need solid ground under their three central hexes',
+        message: `${piece.title} needs solid ground under ${requiredSupportHexes} ${requiredSupportHexes === 1 ? 'hex' : 'hexes'}`,
       }
     }
   }

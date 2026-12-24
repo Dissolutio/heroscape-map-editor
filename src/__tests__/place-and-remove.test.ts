@@ -221,17 +221,23 @@ describe('placement rules (strict mode)', () => {
     ).toBe('Obstacle is not supported there')
   })
 
-  it('ruins need solid ground under their central hexes, so not the bare table', () => {
+  it('ruins need solid ground under their support hexes, not the bare table', () => {
     const table = makeTable()
-    const result = place({
-      board: table,
-      pieceID: 'rs2',
-      at: table.center,
-      altitude: 0,
-    })
-    expect(result.error?.message).toBe(
-      'Ruins need solid ground under their three central hexes',
-    )
+    for (const [pieceID, title] of [
+      ['rs2', 'Ruins (2)'],
+      ['rs3', 'Ruins (3)'],
+      ['fw', 'Fortified Wall'],
+    ]) {
+      const result = place({
+        board: table,
+        pieceID,
+        at: table.center,
+        altitude: 0,
+      })
+      expect(result.error?.message).toBe(
+        `${title} needs solid ground under ${pieceID === 'fw' ? '1 hex' : '3 hexes'}`,
+      )
+    }
   })
 
   it('glyphs need a supported surface and do not claim a terrain cell', () => {
