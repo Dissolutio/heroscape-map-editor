@@ -150,6 +150,16 @@ export type E2ESnapshot = {
   dragCancelReason: string | null
 }
 
+/** One rendered frame of a drag, from startDragFrameLog. */
+export type E2EDragFrame = {
+  state: 'idle' | 'pressed' | 'dragging'
+  time: number
+  /** What draws the moving piece: `flat:`, `land3d:`, `model:`, `motion`. */
+  visuals: string[]
+  /** Where the held point of the drag ghost is drawn, in canvas pixels. */
+  held: { x: number; y: number } | null
+}
+
 export type E2EDragSnapshot = {
   /** 'pressed' until the pointer moves past the click tolerance. */
   state: 'pressed' | 'dragging'
@@ -249,6 +259,9 @@ export type E2ETestBridge = {
     rotationOffset?: number
   }>
   pieceOutlineSample: (uid: string) => number[] | null
+  /** Start recording every rendered frame; restarts an earlier log. */
+  startDragFrameLog: () => void
+  dragFrameLog: () => E2EDragFrame[]
   /** Show every catalogue piece as a drag ghost and an operation preview. */
   showPieceGhostCatalog: () => string[]
   dragPreviewMemberUIDs: () => string[]

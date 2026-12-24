@@ -7,6 +7,7 @@ import { getContentWorldBounds } from '../data/contentBounds'
 import { getLaurAddonFootprint } from '../data/laurAddonFootprints'
 import type { BoardHexes, BoardPieces } from '../types'
 import { HEXGRID_HEX_RADIUS } from './constants'
+import { fitTiltedView } from './fitTiltedView'
 import { getBoardHex3DCoords } from './map-utils'
 
 // InstancedMesh caches its bounding volumes, so they go stale when a new map
@@ -37,10 +38,9 @@ const fitCameraToBox = (
   controls: CameraControls | null,
   box: Box3 | Object3D,
   isBirdsEye: boolean,
-  forceImmediate = false,
 ) => {
   if (!controls) return
-  const immediate = controls.enabled === false && (isBirdsEye || forceImmediate)
+  const immediate = controls.enabled === false && isBirdsEye
   controls.fitToBox(box, !immediate)
   if (immediate) controls.update(0)
 }
@@ -64,45 +64,24 @@ export const zoomToMap = (
 ) => {
   if (mapGroupRef.current) {
     refreshInstancedBounds(mapGroupRef.current)
-    if (!isBirdsEye && !contentBounds?.empty) {
-      const x = Math.max(1, width)
-      const z = Math.max(1, length)
-      const controls = cameraControlsRef.current
-      if (controls && firstFreeCameraEntry) {
-        const target = controls.getTarget(new Vector3())
-        controls.setLookAt(
-          target.x + x,
-          target.y + x + z,
-          target.z + z,
-          target.x,
-          target.y,
-          target.z,
-          false,
-        )
-      } else {
-        controls?.setPosition?.(x, x + z, z, true)
-        controls?.rotateTo?.(0, 0, true)
-      }
-    }
     // Infinite maps have no table edge to frame, so leave room to build.
     const fitBox = contentBounds
       ? getContentBoundsBox(contentBounds).expandByScalar(
           HEXGRID_HEX_RADIUS * 6,
         )
       : mapGroupRef.current
-    fitCameraToBox(
-      cameraControlsRef.current,
-      fitBox,
-      isBirdsEye,
-      firstFreeCameraEntry,
-    )
-    if (firstFreeCameraEntry && !isBirdsEye && !contentBounds?.empty) {
-      const controls = cameraControlsRef.current
-      if (controls) {
-        controls.rotateTo(0, Math.acos(1 / Math.sqrt(3)), false)
-        if (!controls.enabled) controls.update(0)
-      }
+    const controls = cameraControlsRef.current
+    if (firstFreeCameraEntry && !isBirdsEye) {
+      if (controls) fitTiltedView(controls, fitBox)
+      return
     }
+    if (!isBirdsEye && !contentBounds?.empty) {
+      const x = Math.max(1, width)
+      const z = Math.max(1, length)
+      controls?.setPosition?.(x, x + z, z, true)
+      controls?.rotateTo?.(0, 0, true)
+    }
+    fitCameraToBox(controls, fitBox, isBirdsEye)
   }
 }
 

@@ -115,8 +115,8 @@ let atMapBoundary = false
 let edgeBumpKey = 0
 let cachedBoundaryMap: HexMap | null = null
 let cachedBoundaryHexes: ReadonlySet<string> | null = null
-let dragPointerWorldPoint: { x: number; z: number } | null = null
-let dragPointerLift = 0
+/** Where the drag ghost hangs on screen, in client pixels. */
+let dragPointerScreen: { x: number; y: number } | null = null
 let activePointerId: number | null = null
 let cancelledForSecondPointer = false
 let activePointerType = ''
@@ -431,8 +431,13 @@ export function registerTouchContextMenuHandler(
 /** For window.__TEST__ (read-only). */
 export const getDragState = () => state
 export const getLastDragCancelReason = () => lastCancelReason
-export const getDragPointerWorldPoint = () => dragPointerWorldPoint
-export const getDragPointerLift = () => dragPointerLift
+/**
+ * The point under the pointer at a given world height, through the camera as
+ * it is now. The ghost is placed from this alone, so neither a turn nor a
+ * change of target hex can move it.
+ */
+export const getDragPointerPointAtHeight = (height: number) =>
+  dragPointerScreen ? raycastToHeight(dragPointerScreen, height) : null
 export const getDragSourcePreview = () => {
   if (!dragged || state.phase !== 'dragging') return null
   const rotated = rotateDragMembers(
@@ -564,6 +569,7 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
     trail = trail.filter((p) => event.timeStamp - p.t <= 110)
     trail.push(sample(event))
     hitThisMove = false
+    dragPointerScreen = getGhostScreenPoint(event)
     const origin =
       state.phase === 'pressed'
         ? state.start
@@ -642,12 +648,11 @@ function onWindowPointerMove(event: PointerEvent) {
             },
             point,
           )
-        } else if (point) {
-          dragPointerWorldPoint = point
-          getR3F?.().invalidate()
         }
       }
     }
+    // The ghost follows even when the move changes no target
+    if (state.phase === 'dragging') getR3F?.().invalidate()
   } finally {
     finishPerformanceTiming('drag.pointerMove', startedAt)
   }
@@ -997,8 +1002,7 @@ function beginPress(
   atMapBoundary = false
   edgeBumpKey = 0
   lastCancelReason = null
-  dragPointerWorldPoint = null
-  dragPointerLift = 0
+  dragPointerScreen = getGhostScreenPoint(event)
   targetKey = ''
   rotationSteps = 0
   wheelAccumulator = initialWheelRotationAccumulator
@@ -1030,7 +1034,6 @@ export function pullPiece(
   }
   canvas.setPointerCapture(event.pointerId)
   beginPress(start, bp, [bp], zero)
-  dragPointerWorldPoint = getPointerWorldPoint(event)
   onWindowPointerMoveCapture(event)
 }
 function returnPieces(bp: BoardPiece, event: PointerEvent) {
@@ -1198,19 +1201,29 @@ function getTouchOffsetTarget(
   return { hex: pointerHex, worldPoint: shiftedWorldPoint }
 }
 
+/** A finger would hide the piece, so it hangs above a touch pointer. */
+const getGhostScreenPoint = (event: PointerEvent) => ({
+  x: event.clientX,
+  y:
+    event.clientY -
+    (event.pointerType === 'touch' ? TOUCH_DRAG_PIECE_OFFSET_PX : 0),
+})
+
 export function getPointerWorldPoint(event: PointerEvent) {
+  return raycastToHeight(getGhostScreenPoint(event), 0)
+}
+
+function raycastToHeight(screen: { x: number; y: number }, height: number) {
   const { gl, camera } = getR3F?.() ?? {}
   if (!gl || !camera) return null
-  const canvas = gl.domElement
-  const bounds = canvas.getBoundingClientRect()
+  const bounds = gl.domElement.getBoundingClientRect()
   if (!bounds.width || !bounds.height) return null
-  const topOffset =
-    event.pointerType === 'touch' ? TOUCH_DRAG_PIECE_OFFSET_PX : 0
-  touchPlane.set(touchPlaneNormal, 0)
+  touchPlane.set(touchPlaneNormal, -height)
+  camera.updateMatrixWorld()
   touchRaycaster.setFromCamera(
     touchPointerNdc.set(
-      ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
-      -(((event.clientY - topOffset - bounds.top) / bounds.height) * 2 - 1),
+      ((screen.x - bounds.left) / bounds.width) * 2 - 1,
+      -(((screen.y - bounds.top) / bounds.height) * 2 - 1),
     ),
     camera,
   )
@@ -1274,16 +1287,11 @@ function setTarget(
   allowBoundaryClamp = true,
 ) {
   if (!dragged) return
-  if (worldPoint) {
-    dragPointerWorldPoint = worldPoint
-    getR3F?.().invalidate()
-  }
   if (!hex) {
     atMapBoundary = false
     targetKey = ''
     dragged.target = null
     dragged.targetWorldPoint = undefined
-    dragPointerWorldPoint = worldPoint ?? null
     setPreview(null)
     return
   }
@@ -1595,8 +1603,7 @@ function cancel(reason: DragCancelReason) {
   // keep listening for the release if it is still to come (Esc, blur), so
   // it can be swallowed; it ends the press as usual
   dragged = null
-  dragPointerWorldPoint = null
-  dragPointerLift = 0
+  dragPointerScreen = null
   targetKey = ''
   rotationSteps = 0
   wheelAccumulator = initialWheelRotationAccumulator
@@ -1619,8 +1626,7 @@ function end() {
   activePointerId = null
   activePointerType = ''
   cancelledForSecondPointer = false
-  dragPointerWorldPoint = null
-  dragPointerLift = 0
+  dragPointerScreen = null
   targetKey = ''
   rotationSteps = 0
   wheelAccumulator = initialWheelRotationAccumulator

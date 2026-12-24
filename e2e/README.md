@@ -114,6 +114,14 @@ viewed-level-only touch in both Bird's-eye looks.
 `first-free-camera.spec.ts` checks first-entry Free framing for rectangle,
 hexagon, and infinite maps, including the Settings switch, and verifies that
 the phone view-switch fill stays within its pill at 360px and 390px.
+`first-3d-view.spec.ts` checks that the first 3D view is tilted with every
+piece in view (desktop and phone), and that 3D later returns to where it was.
+`drag-feel.spec.ts` checks every drawn frame of a drag: the flat view shows
+only flat tiles, and a turn leaves the held point under the pointer. It reads
+`window.__TEST__.startDragFrameLog()` then `dragFrameLog()`: one entry per
+rendered frame, with the drag `state`, `time`, `visuals` (what draws the
+piece: `flat:`, `land3d:`, `model:`, `motion`, `placed`) and `held`, the
+canvas position of the ghost's held point.
 `piece-wheel-rotation.spec.ts` covers placement/selection wheel rotation,
 zoom modifiers, grouped undo, the persistent first-use hint, immediate
 canonical rotation with a transient scene tween, pen-preview rotation, and
@@ -455,6 +463,8 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Snow, ice, road, wall-walk, toxic, toxic-water, and wood flat decorations match their SVG artwork within the raster tolerance                                                                                                        | `e2e/flat-terrain-parity.spec.ts`                                                   |
 | Full catalogue entries match SVG at rotations 0 and 1; reported partials are skipped and the Laur wall-footprint negative control fails                                                                                              | `e2e/flat-catalogue-parity.spec.ts`                                                 |
 | Original stroke artwork and filled SVG artwork match within pixel tolerance across 17 IDs, six rotations, and normal/sublevel views                                                                                                  | `e2e/filled-svg-artwork-parity.spec.ts`                                             |
+| Flat tiles are the only drag and pen picture in the flat view; turning keeps the held point under the pointer, including groups, attached parts, second finger and reduced motion                                                    | `e2e/drag-feel.spec.ts`                                                             |
+| The first 3D view is tilted with all pieces in view; later it returns to where it was left                                                                                                                                           | `e2e/first-3d-view.spec.ts`                                                         |
 | Viewing-level regression                                                                                                                                                                                                             | `e2e/viewing-level.spec.ts`                                                         |
 | Pen hotkeys, focus after choosing a pen mode, hotkey search/recording, and rebind/export/reset/import                                                                                                                                | `e2e/hotkeys.spec.ts`                                                               |
 | Load-time map fitting                                                                                                                                                                                                                | `e2e/load-fits-map.spec.ts`                                                         |

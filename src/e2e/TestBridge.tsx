@@ -71,6 +71,7 @@ import { isE2E, isPerHexLandOverride } from './isE2E'
 import { getPlacementPreview } from './placementPreviewStore'
 import { getReady } from './readyStore'
 import type {
+  E2EDragFrame,
   E2EDragSnapshot,
   E2ESnapshot,
   E2ETestBridge,
@@ -192,6 +193,73 @@ function TestBridgeInner() {
         point.y >= 0 &&
         point.y <= size.height
       return isOnCanvas ? point : null
+    }
+
+    // Frames as they are drawn: polling from a test misses most of them.
+    let dragFrames: E2EDragFrame[] = []
+    let stopDragFrames: (() => void) | null = null
+    const getDragFrame = (): E2EDragFrame => {
+      const { scene, camera, size } = get()
+      const dragState = getDragState()
+      const draggedUID = dragState.phase === 'idle' ? null : dragState.uid
+      const visuals = new Set<string>()
+      let held: ScreenPoint | null = null
+      scene.traverseVisible((object) => {
+        const data = object.userData
+        if (data.flatTileDragSymbol) {
+          visuals.add(`flat:${data.flatTileDragSymbol.inventoryID}`)
+        }
+        if (data.placementGhost && !data.flatGhost) {
+          visuals.add(`land3d:${data.placementGhost.pieceID}`)
+        }
+        if (data.pieceGhost) {
+          visuals.add(`model:${data.pieceGhost.inventoryID}`)
+        }
+        if (data.pieceMotionUID) visuals.add('motion')
+        if (
+          draggedUID &&
+          Array.isArray(data.flatTilePieceUIDs) &&
+          data.flatTilePieceUIDs.includes(draggedUID)
+        ) {
+          visuals.add('placed')
+        }
+        if (!data.dragGhost || !data.heldPoint) return
+        // The held point goes through the turn, if one is playing
+        let turned: Object3D = object
+        object.traverse((child) => {
+          if (child.userData.pieceRotationPresentation) turned = child
+        })
+        turned.updateWorldMatrix(true, false)
+        const point = new Vector3(
+          ...(data.heldPoint as [number, number, number]),
+        )
+          .applyMatrix4(turned.matrixWorld)
+          .project(camera)
+        held = {
+          x: (point.x * 0.5 + 0.5) * size.width,
+          y: (-point.y * 0.5 + 0.5) * size.height,
+        }
+      })
+      return {
+        state: dragState.phase,
+        time: performance.now(),
+        visuals: [...visuals].sort(),
+        held,
+      }
+    }
+    const startDragFrameLog = () => {
+      stopDragFrames?.()
+      dragFrames = []
+      const { scene } = get()
+      const previous = scene.onAfterRender
+      scene.onAfterRender = (...args) => {
+        previous.apply(scene, args)
+        dragFrames.push(getDragFrame())
+      }
+      stopDragFrames = () => {
+        scene.onAfterRender = previous
+        stopDragFrames = null
+      }
     }
 
     const screenPosOfModel = (
@@ -982,6 +1050,8 @@ function TestBridgeInner() {
           rotation: bp.rotation,
           pieceCoords: { ...bp.pieceCoords },
         })),
+      startDragFrameLog,
+      dragFrameLog: () => dragFrames,
       setSelectedPieceIDs: (ids) =>
         useBoundStore.getState().setSelectedPieceIDs(ids),
       rotateSelectedPieces: (direction) =>
@@ -1533,6 +1603,7 @@ function TestBridgeInner() {
     }
     window.__TEST__ = bridge
     return () => {
+      stopDragFrames?.()
       window.__TEST__ = undefined
     }
   }, [get])

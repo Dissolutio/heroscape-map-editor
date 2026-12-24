@@ -336,11 +336,12 @@ for (const mode of ["Bird's eye", 'Free camera'] as const) {
             }
           ).__vibrationCalls ?? [],
       )
-    expect((await vibrationCalls()).filter((call) => call === 12)).toHaveLength(
-      1,
-    )
+    const borderBumps = async () =>
+      (await vibrationCalls()).filter((call) => call === 12).length
+    // the bump comes when the pan reaches the border, some frames from now
+    await expect.poll(borderBumps).toBe(1)
     await touch('touchMove', { x: edgePoint.x - 2, y: edgePoint.y })
-    await waitForStillMap(page)
+    await waitForStillCamera(page)
     const heldAtBorder = await drag()
     expect(heldAtBorder?.state).toBe('dragging')
     expect(heldAtBorder?.targetHex).not.toBeNull()
@@ -348,25 +349,20 @@ for (const mode of ["Bird's eye", 'Free camera'] as const) {
       1,
     )
 
-    const landmarkUID = await findPieceUid(page, { inventoryID: 'g1' })
-    const moveInside = async () => {
-      const position = await page.evaluate(
-        (id) => window.__TEST__?.screenPosOfPiece(id),
-        landmarkUID,
-      )
-      if (!position) throw new Error('The landmark is not on screen')
-      await touch('touchMove', {
-        x: canvas.x + position.x,
-        y: canvas.y + position.y,
+    // Table left of the middle: the pan stops with the border at the middle,
+    // and a piece drawn near the start can be off screen by then.
+    const moveInside = () =>
+      touch('touchMove', {
+        x: canvas.x + canvas.width / 4,
+        y: canvas.y + canvas.height / 2,
       })
-    }
     await moveInside()
     await expect.poll(drag).toMatchObject({
       state: 'dragging',
       targetStatus: 'ok',
     })
     await touch('touchMove', edgePoint)
-    await waitForStillMap(page)
+    await waitForStillCamera(page)
     await expect.poll(async () => (await drag())?.targetHex).not.toBeNull()
     expect((await vibrationCalls()).filter((call) => call === 12)).toHaveLength(
       2,
@@ -418,6 +414,20 @@ for (const mode of ["Bird's eye", 'Free camera'] as const) {
     )
     await touch('touchMove', edgePoint)
     await expect.poll(async () => (await drag())?.targetHex).not.toBeNull()
+    // the pan has to reach the border and stop before the target is final
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (
+              window as Window & {
+                __vibrationCalls?: (number | number[])[]
+              }
+            ).__vibrationCalls?.filter((call) => call === 12).length ?? 0,
+        ),
+      )
+      .toBe(1)
+    await waitForStillCamera(page)
     const heldAtBorder = await drag()
     expect(heldAtBorder?.state).toBe('dragging')
     if (!heldAtBorder || !initialCoords) {
