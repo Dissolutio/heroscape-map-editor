@@ -60,6 +60,7 @@ import {
   hasActiveTerrainConstraints,
 } from '../utils/terrain-constraints.ts'
 import { TOUCH_FIRST_MEDIA_QUERY } from '../hooks/useMediaQuery.ts'
+import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode.tsx'
 import { undoWithSelectionRestore } from '../utils/undoWithSelectionRestore.ts'
 import { warnIfTallFluidStack } from '../utils/warnAboutLoadedMap.ts'
 import {
@@ -272,12 +273,13 @@ export function createMapClickHandler({
       // const myClipboard = await navigator.clipboard.readText()
       return
     }
-    // Pick pen mode is handled by useMiddleClickPickPenMode, nothing to paint
-    if (penMode === PICK_PEN_MODE) {
+    const state = useBoundStore.getState()
+    if (state.penMode === PICK_PEN_MODE) {
+      if (hex.boardPieceUID) pickPieceAsPenMode(hex.boardPieceUID)
+      useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
       return
     }
 
-    const state = useBoundStore.getState()
     const clickedPiece = hex.boardPieceUID
       ? state.boardPieces.find((piece) => piece.uid === hex.boardPieceUID)
       : undefined

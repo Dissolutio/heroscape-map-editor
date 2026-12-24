@@ -1,4 +1,5 @@
 import { Pieces } from '../src/types'
+import { stockPiece } from './build-tools'
 import { FIXTURE_HEX_MAP } from './fixture-map'
 import {
   test,
@@ -58,13 +59,12 @@ for (const touch of [false, true]) {
       )
       await waitForAppReady(page)
       await waitForStillMap(page)
-      if (touch) await page.locator('[data-family=Land]').tap()
-      const stock = page.locator(`[data-stock="${id}"]`)
+      const stock = await stockPiece(page, id)
       await expect(stock).toBeDisabled()
       await expect(stock.locator('b')).toHaveText('0')
       await expect(page.locator('[data-stock=g1]')).toHaveCount(0)
       const box = await page.locator('canvas[data-engine]').boundingBox()
-      const dock = await page.locator('.stock-row').boundingBox()
+      const dock = await page.locator('[data-return-zone]').boundingBox()
       const uid = await page.evaluate(
         () =>
           window.__TEST__?.listPieces().find((p) => p.pieceCoords.q === 0)?.uid,
@@ -128,9 +128,8 @@ for (const touch of [false, true]) {
       await page.goto(FIXTURE_URL)
       await waitForAppReady(page)
       await waitForStillMap(page)
-      if (touch) await page.locator('[data-family="Land"]').tap()
       await expect(page.getByText('Pull a piece onto the map')).toBeVisible()
-      const tile = page.locator('[data-stock="g2"]')
+      const tile = await stockPiece(page, 'g2')
       await expect(tile).toBeVisible()
       if (!touch) {
         await setTheme(page, 'Light')
@@ -225,7 +224,8 @@ for (const touch of [false, true]) {
           await finger('touchEnd')
         }
       } else await tile.dblclick()
-      await expect(page.getByText('Stop painting')).toBeVisible()
+      const paint = page.getByRole('button', { name: 'Paint', exact: true })
+      await expect(paint).toHaveAttribute('aria-pressed', 'true')
       await expect
         .poll(() =>
           page
@@ -237,7 +237,7 @@ for (const touch of [false, true]) {
         page.getByText('Double-tap a piece to paint with it.'),
       ).toBeHidden()
       await page.keyboard.press('Escape')
-      await expect(page.getByText('Stop painting')).toBeHidden()
+      await expect(paint).toHaveAttribute('aria-pressed', 'false')
       await waitForStillMap(page)
       const placed = await page.evaluate(() => {
         const item = window.__TEST__
@@ -282,7 +282,7 @@ for (const touch of [false, true]) {
         .poll(() => page.evaluate(() => window.__TEST__?.listPieces().length))
         .toBe(6)
       await waitForStillMap(page)
-      const one = page.locator('[data-stock=g1]')
+      const one = await stockPiece(page, 'g1')
       const boundsOne = await one.boundingBox()
       if (!boundsOne) throw Error('Missing grass tile')
       timestamp = Date.now() / 1000
@@ -295,13 +295,12 @@ for (const touch of [false, true]) {
           await finger('touchEnd')
         }
       } else await one.dblclick()
-      await expect(page.getByText('Stop painting')).toBeVisible()
       await expect(
-        page.locator('.active-stock').getByText('Painting 1-hex Grass'),
+        page.locator('.active-stock').getByText('1-hex Grass'),
       ).toBeVisible()
       await expect(
-        page.locator('.active-stock').getByText('Double-tap to stop'),
-      ).toBeVisible()
+        page.getByRole('button', { name: 'Paint', exact: true }),
+      ).toHaveAttribute('aria-pressed', 'true')
       await expect(
         page.getByText('Double-tap a piece to paint with it.'),
       ).toBeHidden()
@@ -369,22 +368,19 @@ test.describe('responsive dock', () => {
       )
       await page.emulateMedia({ reducedMotion: 'no-preference' })
       const activeBounds = await active.boundingBox()
-      const toolbarBounds = await page.locator('.dock-actions').boundingBox()
+      const toolbarBounds = await page
+        .getByRole('toolbar', { name: 'Mobile build actions' })
+        .boundingBox()
       if (!activeBounds || !toolbarBounds)
         throw new Error('Missing active piece or dock controls')
       const activeButtonBounds = await active.locator('.stock').boundingBox()
-      const rowButtonBounds = await page
-        .locator('.stock-row .stock')
-        .first()
-        .boundingBox()
-      if (!activeButtonBounds || !rowButtonBounds)
-        throw new Error('Missing active piece or stock row item')
-      expect(activeButtonBounds.width).toBeGreaterThan(rowButtonBounds.width)
+      if (!activeButtonBounds) throw new Error('Missing active piece')
+      expect(activeButtonBounds.height).toBeGreaterThanOrEqual(56)
       expect(overlaps(activeBounds, toolbarBounds)).toBe(false)
 
       if (viewport.width === 360) {
         const levelBounds = await page
-          .locator('.dock-actions .viewing-level-control')
+          .locator('.dock-level .viewing-level-control')
           .boundingBox()
         const cameraBounds = await page
           .locator('.camera-controls-mobile')
@@ -403,6 +399,90 @@ test.describe('responsive dock', () => {
       })
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
       await expect(active).toBeVisible()
+    }
+  })
+})
+
+test.describe('phone dock pictures', () => {
+  test.use({
+    hasTouch: true,
+    viewport: { width: 360, height: 844 },
+  })
+
+  test('shows each picker level and painting at both phone widths', async ({
+    page,
+  }) => {
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto(FIXTURE_URL)
+      await waitForAppReady(page)
+      const dock = page.getByRole('region', {
+        name: 'Build dock',
+        exact: true,
+      })
+      const returnToFamilies = async () => {
+        const back = dock.locator('.stock-row > button.stock.family')
+        await back.tap()
+        await expect(back).toHaveText('‹ Full-height terrain')
+        await back.tap()
+        await expect(
+          dock.getByRole('button', { name: 'Map marks', exact: true }),
+        ).toBeVisible()
+      }
+
+      for (const theme of ['Light', 'Dark'] as const) {
+        await setTheme(page, theme)
+        const evidence = `dock-${width}-${theme.toLowerCase()}`
+        await saveEvidence(page, `${evidence}-families`, {
+          animations: 'disabled',
+        })
+
+        await dock
+          .getByRole('button', { name: 'Full-height terrain', exact: true })
+          .tap()
+        await expect(
+          dock.getByRole('button', { name: 'Grass', exact: true }),
+        ).toBeVisible()
+        await saveEvidence(page, `${evidence}-full-height`, {
+          animations: 'disabled',
+        })
+
+        await dock.getByRole('button', { name: 'Grass', exact: true }).tap()
+        await expect(
+          dock.getByRole('button', { name: '1-hex Grass', exact: true }),
+        ).toBeVisible()
+        await saveEvidence(page, `${evidence}-grass`, {
+          animations: 'disabled',
+        })
+
+        await returnToFamilies()
+        const mapMarks = dock.getByRole('button', {
+          name: 'Map marks',
+          exact: true,
+        })
+        await mapMarks.scrollIntoViewIfNeeded()
+        await mapMarks.tap()
+        await expect(
+          dock.getByRole('button', { name: 'Start zones', exact: true }),
+        ).toBeVisible()
+        await saveEvidence(page, `${evidence}-map-marks`, {
+          animations: 'disabled',
+        })
+
+        await dock.locator('.stock-row > button.stock.family').tap()
+        // The row slides back to the families before it can be used again.
+        await expect(mapMarks).toBeVisible()
+        const grass = await stockPiece(page, Pieces.grass1)
+        await grass.dblclick()
+        await expect(
+          dock.getByRole('button', { name: 'Paint', exact: true }),
+        ).toHaveAttribute('aria-pressed', 'true')
+        await saveEvidence(page, `${evidence}-painting`, {
+          animations: 'disabled',
+        })
+        await dock.getByRole('button', { name: 'Paint', exact: true }).tap()
+        await returnToFamilies()
+      }
     }
   })
 })

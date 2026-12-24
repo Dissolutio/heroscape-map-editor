@@ -559,11 +559,11 @@ export async function setPen(
     const id = penMode + (size || '')
     const tile = page.locator(`[data-stock="${id}"]`)
     if ((await tile.isVisible()) && (await tile.isEnabled())) {
-      if (
-        (await tile.getAttribute('aria-pressed')) !== 'true' ||
-        !(await page.getByText('Stop painting', { exact: true }).isVisible())
-      )
+      if ((await tile.getAttribute('aria-pressed')) !== 'true')
         await tile.dblclick()
+      const paint = page.getByRole('button', { name: 'Paint', exact: true })
+      if ((await paint.getAttribute('aria-pressed')) !== 'true')
+        await paint.click()
       return
     }
   }

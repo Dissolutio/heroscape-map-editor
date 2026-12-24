@@ -1,0 +1,91 @@
+import { Button } from '@/components/ui/button'
+import type { ReactNode, Ref } from 'react'
+import { MdBrush, MdColorize, MdSearch } from 'react-icons/md'
+import useBoundStore from '../../store/store'
+import { PICK_PEN_MODE, SELECT_PEN_MODE } from '../../types'
+import { choosePiece } from './choosePiece'
+
+type Tool = {
+  name: string
+  label?: string
+  title: string
+  icon: ReactNode
+  pressed?: boolean
+  expanded?: boolean
+  run: () => void
+  ref?: Ref<HTMLButtonElement>
+}
+
+/** The dock's toolbar. A new button is one more entry in the list. */
+export function DockTools({
+  activeID,
+  painting,
+  search,
+  children,
+}: {
+  activeID: string
+  painting: boolean
+  /** Desktop only. */
+  search?: {
+    open: boolean
+    toggle: () => void
+    ref: Ref<HTMLButtonElement>
+    hint: string
+  }
+  /** Comes first: Undo and Redo on desktop. */
+  children?: ReactNode
+}) {
+  const picking = useBoundStore((s) => s.penMode === PICK_PEN_MODE)
+  const toggle = useBoundStore((s) => s.togglePenMode)
+  const tools: Tool[] = [
+    {
+      name: 'Paint',
+      title: painting
+        ? 'Stop painting with the Active Piece'
+        : 'Paint with the Active Piece',
+      icon: <MdBrush />,
+      pressed: painting,
+      run: () => {
+        if (painting) toggle(SELECT_PEN_MODE)
+        else choosePiece(activeID, true)
+      },
+    },
+    {
+      name: 'Pick from map',
+      title: 'Pick from map',
+      icon: <MdColorize />,
+      pressed: picking,
+      run: () => toggle(picking ? SELECT_PEN_MODE : PICK_PEN_MODE),
+    },
+  ]
+  if (search)
+    tools.push({
+      name: 'Build picker',
+      title: 'Search pieces',
+      label: search.hint,
+      icon: <MdSearch />,
+      expanded: search.open,
+      ref: search.ref,
+      run: search.toggle,
+    })
+  return (
+    <div className="dock-tools">
+      {children}
+      {tools.map((tool) => (
+        <Button
+          key={tool.name}
+          ref={tool.ref}
+          variant="ghost"
+          aria-label={tool.name}
+          aria-pressed={tool.pressed}
+          aria-expanded={tool.expanded}
+          title={tool.title}
+          onClick={tool.run}
+        >
+          {tool.icon}
+          {tool.label && <span className="sr-only">{tool.label}</span>}
+        </Button>
+      ))}
+    </div>
+  )
+}

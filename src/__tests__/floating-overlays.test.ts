@@ -75,6 +75,34 @@ afterEach(() => {
 })
 
 describe('glyphs, markers and start zones follow land', () => {
+  it.each([Pieces.glyphPower, Pieces.glyphTreasure])(
+    'keeps the whole map readable after deleting land away from glyph %s',
+    async (glyph) => {
+      // The same module instance as the store, so they share the cell cache.
+      const { getContentBounds } = await import('../data/contentBounds')
+      paint(Pieces.grass3, at, 0)
+      paint(glyph, at, 1)
+      const elsewhere = paint(Pieces.sand1, { q: 4, r: 5, s: -9 }, 0)
+      store.getState().setSelectedPieceIDs([elsewhere.uid])
+
+      store.getState().unpaintTile(elsewhere.uid)
+
+      // A leaked Immer draft throws as soon as anything reads it. The bounds
+      // read the cached cells; that crashed the whole app.
+      const { boardHexes, boardPieces, hexMap } = store.getState()
+      expect(() =>
+        JSON.stringify({ boardHexes, boardPieces, hexMap }),
+      ).not.toThrow()
+      expect(() =>
+        getContentBounds(boardPieces, hexMap.objectiveMarkers),
+      ).not.toThrow()
+      expect(boardPieces.map((piece) => piece.inventoryID)).toEqual([
+        Pieces.grass3,
+        glyph,
+      ])
+    },
+  )
+
   it('floats over stacked land, then sinks to each lower surface and table', () => {
     const ground = paint(Pieces.grass1, at, 0)
     paint(Pieces.glyphPower, at, 1)

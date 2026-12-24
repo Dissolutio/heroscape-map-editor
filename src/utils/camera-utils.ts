@@ -37,10 +37,10 @@ export const getMapBoundsSize = (group: Group<Object3DEventMap>) => {
 const fitCameraToBox = (
   controls: CameraControls | null,
   box: Box3 | Object3D,
-  isBirdsEye: boolean,
 ) => {
   if (!controls) return
-  const immediate = controls.enabled === false && isBirdsEye
+  // A locked camera gets no frame updates, so apply the fit now.
+  const immediate = controls.enabled === false
   controls.fitToBox(box, !immediate)
   if (immediate) controls.update(0)
 }
@@ -85,7 +85,7 @@ export const zoomToMap = (
       controls?.setPosition?.(x, x + z, z, true)
       controls?.rotateTo?.(0, 0, true)
     }
-    fitCameraToBox(controls, fitBox, isBirdsEye)
+    fitCameraToBox(controls, fitBox)
   }
 }
 
@@ -145,7 +145,7 @@ export const zoomToPiece = ({
     )
     cameraControlsRef.current?.rotateTo?.(0, 0, true)
   }
-  fitCameraToBox(cameraControlsRef.current, box, isBirdsEye)
+  fitCameraToBox(cameraControlsRef.current, box)
 }
 
 /**
@@ -207,5 +207,5 @@ export const zoomToPieces = ({
     )
     cameraControlsRef.current?.rotateTo?.(0, 0, true)
   }
-  fitCameraToBox(cameraControlsRef.current, box, isBirdsEye)
+  fitCameraToBox(cameraControlsRef.current, box)
 }

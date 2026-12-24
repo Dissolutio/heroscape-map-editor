@@ -583,6 +583,7 @@ test('a conflicted Laur ruin can still be selected and dragged', async ({
   )
   await page.goto(conflictedLaurURL)
   await waitForAppReady(page)
+  await viewFromAbove(page)
   const ruins = await page.evaluate(() =>
     window.__TEST__
       ?.listPieces()

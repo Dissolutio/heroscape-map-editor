@@ -19,7 +19,10 @@ describe('piece pictures', () => {
   it('covers every family except land and map marks', () => {
     expect(pictureFamilies.map(({ family }) => family)).toEqual(
       pickerFamilyNames.filter(
-        (family) => family !== 'Land' && family !== 'Map marks',
+        (family) =>
+          family !== 'Full-height terrain' &&
+          family !== 'Half-height terrain' &&
+          family !== 'Map marks',
       ),
     )
   })
@@ -56,8 +59,9 @@ describe('piece pictures', () => {
       expect(ids).toContain(pictureFamilyPiece[family])
       expect(pieceIconUrl('', family)).toBeDefined()
     }
-    expect(pieceIconUrl(Pieces.grass1, 'Land')).toBeUndefined()
-    expect(pieceIconUrl('', 'Land')).toBeUndefined()
+    expect(pieceIconUrl(Pieces.grass1, 'Full-height terrain')).toBeUndefined()
+    expect(pieceIconUrl('', 'Full-height terrain')).toBeUndefined()
+    expect(pieceIconUrl('', 'Half-height terrain')).toBeUndefined()
     expect(pieceIconUrl('', 'Map marks')).toBeUndefined()
   })
 })
