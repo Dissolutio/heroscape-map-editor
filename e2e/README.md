@@ -180,6 +180,9 @@ the one local agents may run. Run a single spec with
 
 `pull-to-build.spec.ts` covers dock gestures, first-use hints, painting state,
 and active-piece placement at portrait phone, landscape phone, and desktop sizes.
+Its phone dock picture test checks the family, terrain-type, size, map-mark, and
+painting views at 360 px and 390 px in both themes; set `E2E_EVIDENCE=1` to save
+the screenshots under `docs/evidence/`.
 
 `active-piece-model.spec.ts` covers the turning model on the Active Piece at
 phone size: it is drawn and turns for a piece and a land tile, stands still

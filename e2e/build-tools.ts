@@ -48,7 +48,10 @@ export async function pickPieceByName(page: Page, name: string) {
     (await stock.isEnabled()) &&
     (await stock.getAttribute('data-stock'))
   ) {
-    const paint = buildDock(page).getByRole('button', { name: 'Paint' })
+    const paint = buildDock(page).getByRole('button', {
+      name: 'Paint',
+      exact: true,
+    })
     if (
       (await stock.getAttribute('aria-pressed')) !== 'true' ||
       (await paint.getAttribute('aria-pressed')) !== 'true'

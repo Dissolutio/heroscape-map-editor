@@ -185,7 +185,9 @@ test.describe('phone multi-select', () => {
     await setPen(page, Pieces.cannon, 1, 3)
     const before = await page.evaluate(() => window.__TEST__?.snapshot())
     const select = page.locator('#phone-multi')
-    await buildDock(page).getByRole('button', { name: 'Paint' }).tap()
+    await buildDock(page)
+      .getByRole('button', { name: 'Paint', exact: true })
+      .tap()
     await expect(select).toHaveCount(0)
     await expect
       .poll(() => page.evaluate(() => window.__TEST__?.snapshot().penMode))

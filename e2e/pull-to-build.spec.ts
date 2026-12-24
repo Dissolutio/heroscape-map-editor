@@ -224,7 +224,7 @@ for (const touch of [false, true]) {
           await finger('touchEnd')
         }
       } else await tile.dblclick()
-      const paint = page.getByRole('button', { name: 'Paint' })
+      const paint = page.getByRole('button', { name: 'Paint', exact: true })
       await expect(paint).toHaveAttribute('aria-pressed', 'true')
       await expect
         .poll(() =>
@@ -298,10 +298,9 @@ for (const touch of [false, true]) {
       await expect(
         page.locator('.active-stock').getByText('1-hex Grass'),
       ).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Paint' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      )
+      await expect(
+        page.getByRole('button', { name: 'Paint', exact: true }),
+      ).toHaveAttribute('aria-pressed', 'true')
       await expect(
         page.getByText('Double-tap a piece to paint with it.'),
       ).toBeHidden()
@@ -400,6 +399,88 @@ test.describe('responsive dock', () => {
       })
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
       await expect(active).toBeVisible()
+    }
+  })
+})
+
+test.describe('phone dock pictures', () => {
+  test.use({
+    hasTouch: true,
+    viewport: { width: 360, height: 844 },
+  })
+
+  test('shows each picker level and painting at both phone widths', async ({
+    page,
+  }) => {
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto(FIXTURE_URL)
+      await waitForAppReady(page)
+      const dock = page.getByRole('region', {
+        name: 'Build dock',
+        exact: true,
+      })
+      const returnToFamilies = async () => {
+        const back = dock.locator('.stock-row > button.stock.family')
+        await back.tap()
+        await expect(back).toHaveText('‹ Full-height terrain')
+        await back.tap()
+        await expect(
+          dock.getByRole('button', { name: 'Map marks', exact: true }),
+        ).toBeVisible()
+      }
+
+      for (const theme of ['Light', 'Dark'] as const) {
+        await setTheme(page, theme)
+        const evidence = `dock-${width}-${theme.toLowerCase()}`
+        await saveEvidence(page, `${evidence}-families`, {
+          animations: 'disabled',
+        })
+
+        await dock
+          .getByRole('button', { name: 'Full-height terrain', exact: true })
+          .tap()
+        await expect(
+          dock.getByRole('button', { name: 'Grass', exact: true }),
+        ).toBeVisible()
+        await saveEvidence(page, `${evidence}-full-height`, {
+          animations: 'disabled',
+        })
+
+        await dock.getByRole('button', { name: 'Grass', exact: true }).tap()
+        await expect(
+          dock.getByRole('button', { name: '1-hex Grass', exact: true }),
+        ).toBeVisible()
+        await saveEvidence(page, `${evidence}-grass`, {
+          animations: 'disabled',
+        })
+
+        await returnToFamilies()
+        const mapMarks = dock.getByRole('button', {
+          name: 'Map marks',
+          exact: true,
+        })
+        await mapMarks.scrollIntoViewIfNeeded()
+        await mapMarks.tap()
+        await expect(
+          dock.getByRole('button', { name: 'Start zones', exact: true }),
+        ).toBeVisible()
+        await saveEvidence(page, `${evidence}-map-marks`, {
+          animations: 'disabled',
+        })
+
+        await back.tap()
+        const grass = await stockPiece(page, Pieces.grass1)
+        await grass.dblclick()
+        await expect(
+          dock.getByRole('button', { name: 'Paint', exact: true }),
+        ).toHaveAttribute('aria-pressed', 'true')
+        await saveEvidence(page, `${evidence}-painting`, {
+          animations: 'disabled',
+        })
+        await dock.getByRole('button', { name: 'Paint', exact: true }).tap()
+        await returnToFamilies()
+      }
     }
   })
 })
