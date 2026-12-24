@@ -632,6 +632,9 @@ function onWindowPointerMove(event: PointerEvent) {
             },
             point,
           )
+        } else if (point) {
+          dragPointerWorldPoint = point
+          getR3F?.().invalidate()
         }
       }
     }
@@ -1017,6 +1020,7 @@ export function pullPiece(
   }
   canvas.setPointerCapture(event.pointerId)
   beginPress(start, bp, [bp], zero)
+  dragPointerWorldPoint = getPointerWorldPoint(event)
   onWindowPointerMoveCapture(event)
 }
 function returnPieces(bp: BoardPiece, event: PointerEvent) {
@@ -1184,14 +1188,14 @@ function getTouchOffsetTarget(
   return { hex: pointerHex, worldPoint: shiftedWorldPoint }
 }
 
-function getPointerWorldPoint(event: PointerEvent) {
+export function getPointerWorldPoint(event: PointerEvent) {
   const { gl, camera } = getR3F?.() ?? {}
   if (!gl || !camera) return null
   const canvas = gl.domElement
   const bounds = canvas.getBoundingClientRect()
   if (!bounds.width || !bounds.height) return null
   const topOffset =
-    activePointerType === 'touch' ? TOUCH_DRAG_PIECE_OFFSET_PX : 0
+    event.pointerType === 'touch' ? TOUCH_DRAG_PIECE_OFFSET_PX : 0
   touchPlane.set(touchPlaneNormal, 0)
   touchRaycaster.setFromCamera(
     touchPointerNdc.set(

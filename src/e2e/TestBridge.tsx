@@ -93,9 +93,12 @@ const getDragSnapshot = (scene: Object3D): E2EDragSnapshot | null => {
   )
   const ghostOffsets: number[] = []
   const flatTileSymbols: NonNullable<E2EDragSnapshot['flatTileSymbols']> = []
+  const flatTileMapPieceUIDs: string[] = []
   scene.traverse((object) => {
     const symbol = object.userData.flatTileDragSymbol
     if (symbol) flatTileSymbols.push(symbol)
+    const mapPieceUIDs = object.userData.flatTilePieceUIDs
+    if (Array.isArray(mapPieceUIDs)) flatTileMapPieceUIDs.push(...mapPieceUIDs)
     if (!object.userData.dragGhost) return
     const { x, z } = object.position
     ghostOffsets.push(round4(Math.hypot(x, z) / HEXGRID_HEX_RADIUS))
@@ -111,6 +114,7 @@ const getDragSnapshot = (scene: Object3D): E2EDragSnapshot | null => {
     grabbedHex: preview?.grabbedHex ? { ...preview.grabbedHex } : null,
     ghostOffsets,
     flatTileSymbols,
+    flatTileMapPieceUIDs,
   }
 }
 
@@ -671,7 +675,12 @@ function TestBridgeInner() {
         }> = []
         const marvelRuinMaterials: E2ESnapshot['marvelRuinMaterials'] = []
         const placementGhosts: E2ESnapshot['placementGhosts'] = []
+        const objectiveMarkerPreviewUIDs: string[] = []
         get().scene.traverse((object) => {
+          const markerPreviewUID = object.userData.objectiveMarkerPreviewUID
+          if (typeof markerPreviewUID === 'string') {
+            objectiveMarkerPreviewUIDs.push(markerPreviewUID)
+          }
           const placementGhost = object.userData.placementGhost
           if (typeof placementGhost?.pieceID === 'string') {
             placementGhosts.push(placementGhost)
@@ -882,6 +891,7 @@ function TestBridgeInner() {
           objectiveMarkerAnchors: (s.hexMap.objectiveMarkers ?? []).map(
             ({ uid, anchor }) => ({ uid, anchor: { ...anchor } }),
           ),
+          objectiveMarkerPreviewUIDs,
           voidPieces: s.boardPieces
             .filter((piece) => isVoidMatPieceID(piece.inventoryID))
             .map((piece) => ({
@@ -1478,6 +1488,15 @@ function TestBridgeInner() {
         store.togglePieceSize(size)
         if (rotation !== undefined) {
           store.togglePenModeRotation(rotation)
+        }
+      },
+      setObjectiveMarkerDragPreview: (uid) => {
+        const state = useBoundStore.getState()
+        const marker = state.hexMap.objectiveMarkers?.find(
+          (item) => item.uid === uid,
+        )
+        if (marker) {
+          state.setObjectiveMarkerDragPreview({ marker, status: 'ok' })
         }
       },
       paintPiece: (inventoryID, coords, altitude, rotation = 0) => {

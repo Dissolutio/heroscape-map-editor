@@ -14,6 +14,7 @@ import {
   getObjectiveMarkerPlacementStatus,
   type ObjectiveMarkerPlacementStatus,
 } from '../../data/objectiveMarkerPlacement'
+import { worldToCube } from '../../data/dragMove'
 import { canSelectObjectiveMarker } from '../../data/objectiveMarkerVisibility'
 import type { ObjectiveMarker } from '../../data/objectiveMarkers'
 import { mapTableHexes } from '../../data/fitMapToPieces'
@@ -21,7 +22,7 @@ import { getOverlayTargetLevel, getPlacementPolicy } from '../../data/placement'
 import useBoundStore from '../../store/store'
 import type { BoardHex } from '../../types'
 import { SELECT_PEN_MODE } from '../../types'
-import { isDragging, isDockDrop } from './dragController'
+import { getPointerWorldPoint, isDragging, isDockDrop } from './dragController'
 import {
   startTouchDragPan,
   stopTouchDragPan,
@@ -224,6 +225,17 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
         topOffsetPx: 0,
       })
     }
+    const state = useBoundStore.getState()
+    const marker = state.hexMap.objectiveMarkers?.find(
+      (item) => item.uid === press?.uid,
+    )
+    if (
+      marker &&
+      state.cameraMode === 'birdsEye' &&
+      state.birdsEyeLook === 'flatTiles'
+    ) {
+      preview({ ...marker, rotation: press.rotation })
+    }
   }
   if (press.dragging && event.pointerType === 'touch') {
     updateTouchDragPan(event.pointerId, {
@@ -234,15 +246,35 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
 }
 
 function onWindowPointerMove(event: PointerEvent) {
-  if (
-    press?.pointerId === event.pointerId &&
-    press?.dragging &&
-    !hitThisMove &&
-    useBoundStore.getState().objectiveMarkerDragPreview
-  ) {
-    press.target = null
-    clearPreview()
+  if (press?.pointerId !== event.pointerId || !press?.dragging || hitThisMove)
+    return
+  const state = useBoundStore.getState()
+  const isFlatBirdsEye =
+    state.cameraMode === 'birdsEye' && state.birdsEyeLook === 'flatTiles'
+  if (!isFlatBirdsEye) {
+    if (state.objectiveMarkerDragPreview) {
+      press.target = null
+      clearPreview()
+    }
+    return
   }
+  const marker = state.hexMap.objectiveMarkers?.find(
+    (item) => item.uid === press?.uid,
+  )
+  const point = getPointerWorldPoint(event)
+  if (!marker || !point) return
+  const coords = worldToCube(point.x, point.z)
+  preview({
+    ...marker,
+    rotation: press.rotation,
+    anchor: {
+      ...coords,
+      altitude: getOverlayTargetLevel(
+        getPlacementPolicy(state.cameraMode, marker.anchor.altitude),
+        marker.anchor.altitude,
+      ),
+    },
+  })
 }
 
 function forgetStoppedHovers() {
