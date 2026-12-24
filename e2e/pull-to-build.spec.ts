@@ -179,13 +179,10 @@ for (const touch of [false, true]) {
         await finger('touchMove', end)
         await expect(page.getByText('Tap to turn')).toBeVisible()
         await expect(page.getByText('Drop here to put it back')).toBeVisible()
-        await expect
-          .poll(() =>
-            page
-              .locator('.active-stock .stock > svg')
-              .evaluate((svg) => getComputedStyle(svg).animationPlayState),
-          )
-          .toBe('paused')
+        // The Active Piece's model stands still during a drag.
+        await expect(
+          page.locator('.active-stock canvas.active-piece-model'),
+        ).toHaveAttribute('data-spinning', 'false')
         await finger('touchStart', end, { x: 310, y: 410 })
       } else {
         await page.mouse.move(start.x, start.y)
@@ -366,13 +363,10 @@ test.describe('responsive dock', () => {
       const active = page.locator('.active-stock')
       await expect(active).toBeVisible()
       await page.emulateMedia({ reducedMotion: 'reduce' })
-      await expect
-        .poll(() =>
-          active
-            .locator('.stock > svg')
-            .evaluate((svg) => getComputedStyle(svg).animationName),
-        )
-        .toBe('none')
+      await expect(active.locator('.active-piece-model')).toHaveAttribute(
+        'data-spinning',
+        'false',
+      )
       await page.emulateMedia({ reducedMotion: 'no-preference' })
       const activeBounds = await active.boundingBox()
       const toolbarBounds = await page.locator('.dock-actions').boundingBox()

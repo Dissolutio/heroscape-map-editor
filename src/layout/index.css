@@ -1224,8 +1224,22 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   overflow: visible;
 }
 .active-stock .active-stock-help .stock > .piece-picture {
-  width: 34px;
-  height: 34px;
+  width: 52px;
+  height: 52px;
+}
+/* The mini model: the picture's place, and wider, as the tile has room. */
+.active-stock .stock > .active-piece-model {
+  flex: none;
+  width: 108px;
+  height: 56px;
+}
+.active-stock[data-paint="true"] .stock > .active-piece-model {
+  height: 40px;
+}
+.active-stock-stop {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
 }
 .active-stock .stock > svg {
   width: 38px;

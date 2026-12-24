@@ -36,6 +36,7 @@ import { MdBrush, MdColorize, MdSearch } from 'react-icons/md'
 import { PiecePicker } from './PiecePicker'
 import { useRecentPieces } from './useRecentPieces'
 import { PiecePickerIcon } from './PiecePickerIcon'
+import { ActivePieceModel } from './ActivePieceModel'
 import RotationSelect from './RotationSelect'
 import UndoRedoButtonGroup from './UndoRedoButtonGroup'
 import ViewingLevelInput from './ViewingLevelInput'
@@ -296,6 +297,7 @@ export function BuildDock({
   }, [])
   function tile(id: string, top = false, label = dockLabel(id)) {
     const piece = piecesSoFar[id]
+    const activeLabel = top && painting ? `Painting ${label}` : label
     const left =
       constrained && inventory[id] !== undefined
         ? Math.max(0, inventory[id] - (used[id] ?? 0))
@@ -308,7 +310,7 @@ export function BuildDock({
         className="stock"
         data-stock={top ? undefined : id}
         disabled={disabled}
-        aria-label={top ? `Active Piece ${label}` : label}
+        aria-label={top ? `Active Piece ${activeLabel}` : label}
         title={`${label} · Double-tap to ${top && painting ? 'stop painting' : 'paint'}`}
         aria-pressed={active === id}
         onPointerDown={(e) => {
@@ -364,12 +366,19 @@ export function BuildDock({
           if (e.detail === 0) choose(id, !(painting && active === id))
         }}
       >
-        {piece?.landPrefix ? (
-          <PieceFootprintPreview inventoryID={id} rotation={0} />
-        ) : (
-          <PiecePickerIcon id={id} />
-        )}
-        <span>{label}</span>
+        <ActivePieceModel id={top ? id : undefined}>
+          {piece?.landPrefix ? (
+            <PieceFootprintPreview inventoryID={id} rotation={0} />
+          ) : (
+            <PiecePickerIcon id={id} />
+          )}
+        </ActivePieceModel>
+        <span>
+          {activeLabel}
+          {top && painting && (
+            <small className="active-stock-stop">Double-tap to stop</small>
+          )}
+        </span>
         {left !== undefined && <b>{left}</b>}
       </Button>
     )
@@ -459,19 +468,21 @@ export function BuildDock({
           >
             <MdColorize />
           </Button>
-          <Button
-            variant="ghost"
-            ref={trigger}
-            aria-label="Build picker"
-            aria-expanded={pickerOpen}
-            title="Search pieces"
-            onClick={() => setPickerOpen(!pickerOpen)}
-          >
-            <MdSearch />
-            <span className="sr-only">
-              {penModeLabel(isMarker ? penMode : last)}
-            </span>
-          </Button>
+          {!compact && (
+            <Button
+              variant="ghost"
+              ref={trigger}
+              aria-label="Build picker"
+              aria-expanded={pickerOpen}
+              title="Search pieces"
+              onClick={() => setPickerOpen(!pickerOpen)}
+            >
+              <MdSearch />
+              <span className="sr-only">
+                {penModeLabel(isMarker ? penMode : last)}
+              </span>
+            </Button>
+          )}
         </div>
         <div
           className="active-stock"
@@ -527,25 +538,17 @@ export function BuildDock({
           pickerFamilyNames.map((f) => {
             const groups = groupsForFamily(f)
             if (!groups.length) return null
-            if (familyHasCategories(f)) {
-              return (
-                <div key={f} className="stock-family">
-                  <Button
-                    variant="ghost"
-                    className="stock family"
-                    data-family={f}
-                    onClick={() => openFamily(f)}
-                  >
-                    <PiecePickerIcon id="" family={f} />
-                    {f}
-                  </Button>
-                </div>
-              )
-            }
             return (
               <div key={f} className="stock-family">
-                <strong>{f}</strong>
-                {groups.flatMap((group) => group.ids).map((id) => tile(id))}
+                <Button
+                  variant="ghost"
+                  className="stock family"
+                  data-family={f}
+                  onClick={() => openFamily(f)}
+                >
+                  <PiecePickerIcon id="" family={f} />
+                  {f}
+                </Button>
               </div>
             )
           })}

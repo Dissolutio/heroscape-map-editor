@@ -38,10 +38,10 @@ export function TableSurfaceMesh({
   const { tableColor } = useSceneColors()
   const grainTexture = useMemo(
     () =>
-      isLightsAndShadowsRender && !isHideTableTop
+      isLightsAndShadowsRender && !isHideTableTop && !contentBounds
         ? createTableSurfaceGrainTexture()
         : null,
-    [isHideTableTop, isLightsAndShadowsRender],
+    [contentBounds, isHideTableTop, isLightsAndShadowsRender],
   )
   const compileGrainShader = useCallback(
     (shader: Parameters<typeof applyTableSurfaceGrain>[0]) => {
@@ -81,12 +81,16 @@ export function TableSurfaceMesh({
       position={[center.x, -0.01, center.z]}
     >
       <planeGeometry args={[size.x, size.z]} />
-      <meshStandardMaterial
-        {...LIT_STANDARD_MATERIAL_DEFAULTS}
-        color={tableColor}
-        onBeforeCompile={compileGrainShader}
-        customProgramCacheKey={() => TABLE_SURFACE_GRAIN_CACHE_KEY}
-      />
+      {contentBounds ? (
+        <shadowMaterial />
+      ) : (
+        <meshStandardMaterial
+          {...LIT_STANDARD_MATERIAL_DEFAULTS}
+          color={tableColor}
+          onBeforeCompile={compileGrainShader}
+          customProgramCacheKey={() => TABLE_SURFACE_GRAIN_CACHE_KEY}
+        />
+      )}
     </mesh>
   )
 }

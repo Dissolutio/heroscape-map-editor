@@ -14,6 +14,7 @@ import {
 } from '../selection/selectionMenuActions'
 import useBoundStore from '../store/store'
 import type { BoardPiece, HexMap } from '../types'
+import { Pieces } from '../types'
 import {
   HEXGRID_HEXCAP_FLUID_HEIGHT,
   HEXGRID_HEXCAP_HEIGHT,
@@ -97,6 +98,39 @@ describe('unsupported presentation', () => {
     expect(getUnsupportedReasonText(board, top, unsupported)).toBe(
       'Resting on unsupported pieces',
     )
+  })
+
+  it('uses the shared unsupported set for floating obstacles and load warnings', () => {
+    const floating = piece('floating', 'g1', 1)
+    const tree = piece('tree', Pieces.tree10, 2)
+    const board = buildupJsonFileMap([floating, tree], hexMap)
+    const unsupported = getUnsupportedPieceUIDs(board)
+
+    expect(unsupported).toEqual(['floating', 'tree'])
+    expect(getUnsupportedReasonText(board, tree, new Set(unsupported))).toBe(
+      'Resting on unsupported pieces',
+    )
+
+    const notify = vi.fn()
+    warnAboutLoadedMap(notify, board)
+    expect(notify).toHaveBeenCalledWith(
+      "2 pieces aren't held up. They're marked in amber.",
+      expect.objectContaining({ variant: 'info' }),
+    )
+
+    const selected = selectUnsupported({
+      ...board,
+      seedPieceIDs: [],
+      selectedPieceIDs: [],
+      unsupportedPieceUIDs: unsupported,
+      viewingLevel: 3,
+      isShowStartZones: false,
+      isShowGlyphs: false,
+      setSelectedPieceIDs: () => undefined,
+      deleteSelectedPieces: () => undefined,
+      pickPieceAsPen: () => undefined,
+    })
+    expect(selected).toEqual(['floating', 'tree'])
   })
 
   it('places each land marker on its real surface, including half-level fluid and seven hexes', () => {

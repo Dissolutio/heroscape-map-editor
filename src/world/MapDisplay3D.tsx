@@ -14,7 +14,6 @@ import {
   type BirdsEyeVisibility,
 } from '../data/birdsEyeVisibility.ts'
 import { mapTableHexes } from '../data/fitMapToPieces.ts'
-import { getUnsupportedObstacleUIDs } from '../data/unsupportedPieces.ts'
 import { isCellsOverlay, isPerHexLandOverride } from '../e2e/isE2E.ts'
 import { useMiddleClickPickPenMode } from '../hooks/useMiddleClickPickPenMode.tsx'
 import useBoundStore from '../store/store.ts'
@@ -222,21 +221,8 @@ export default function MapDisplay3D({
   const isShowGlyphs = useBoundStore((s) => s.isShowGlyphs)
   const dragPreview = useBoundStore((s) => s.dragPreview)
   const unsupportedUIDSet = useMemo(
-    () =>
-      new Set([
-        ...(dragPreview?.unsupportedPieceUIDs ?? unsupportedPieceUIDs),
-        ...(isBirdsEye
-          ? getUnsupportedObstacleUIDs({ boardHexes, boardPieces, hexMap })
-          : []),
-      ]),
-    [
-      boardHexes,
-      boardPieces,
-      hexMap,
-      dragPreview?.unsupportedPieceUIDs,
-      isBirdsEye,
-      unsupportedPieceUIDs,
-    ],
+    () => new Set(dragPreview?.unsupportedPieceUIDs ?? unsupportedPieceUIDs),
+    [dragPreview?.unsupportedPieceUIDs, unsupportedPieceUIDs],
   )
   const dragGhostUIDSet = useMemo(
     () =>
