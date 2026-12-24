@@ -64,7 +64,7 @@ export function HeaderNav({
       <div
         role="group"
         aria-label="Map view"
-        className="flex h-8 rounded-lg border bg-background p-0.5"
+        className="flex h-8 items-center rounded-lg border bg-background p-0.5"
       >
         {views.map(({ mode, label, name }) => (
           <Button
@@ -72,7 +72,7 @@ export function HeaderNav({
             aria-label={name}
             title={name}
             aria-pressed={active === mode}
-            className="relative z-10 min-h-11 min-w-11 rounded-md px-3 before:absolute before:inset-x-0 before:inset-y-1 before:-z-10 before:rounded-md before:content-[''] aria-pressed:before:bg-primary aria-pressed:text-primary-foreground"
+            className="relative z-10 min-h-11 min-w-11 rounded-md px-3 before:absolute before:inset-x-0 before:inset-y-2.5 before:-z-10 before:rounded-md before:content-[''] aria-pressed:before:bg-primary aria-pressed:text-primary-foreground"
             onClick={() => {
               if (active === mode) {
                 if (mode !== 'pdf' && is2DOpen) toggle2D(false)
