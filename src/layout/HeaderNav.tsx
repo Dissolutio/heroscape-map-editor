@@ -34,6 +34,7 @@ export function HeaderNav({
   const is2DOpen = useBoundStore((s) => s.is2DOpen)
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
   const setCameraMode = useBoundStore((s) => s.setCameraMode)
+  const toggleIsCameraDisabled = useBoundStore((s) => s.toggleIsCameraDisabled)
   const togglePdf = useBoundStore((s) => s.toggleIsPdfOpen)
   const toggle2D = useBoundStore((s) => s.toggleIs2DOpen)
   const active = getViewMode(cameraMode, isPdfOpen)
@@ -79,7 +80,10 @@ export function HeaderNav({
                 return
               }
               if (mode === 'pdf') togglePdf(true)
-              else setCameraMode(mode === '2d' ? 'birdsEye' : 'free')
+              else {
+                if (mode === '3d') toggleIsCameraDisabled(false)
+                setCameraMode(mode === '2d' ? 'birdsEye' : 'free')
+              }
             }}
           >
             {label}
