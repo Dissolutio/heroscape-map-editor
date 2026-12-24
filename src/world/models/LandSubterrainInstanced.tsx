@@ -138,8 +138,10 @@ export function getLandSubterrainInstanceData(
 
 export default function LandSubterrainInstanced({
   data,
+  limit = INSTANCE_LIMIT,
 }: {
   data: LandSubterrainInstanceDatum[]
+  limit?: number
 }) {
   if (data.length === 0) return null
 
@@ -169,6 +171,7 @@ export default function LandSubterrainInstanced({
               : null
           }
           items={items}
+          limit={limit}
         />
       ))}
     </>
@@ -179,10 +182,12 @@ function SubterrainSizeGroup({
   size,
   fluidMaterialClass,
   items,
+  limit,
 }: {
   size: SubterrainSize
   fluidMaterialClass: LandHexFluidMaterialClass | null
   items: LandSubterrainInstanceDatum[]
+  limit: number
 }) {
   const ref = React.useRef<InstanceRefType>(null)
   const isLightsAndShadowsRender = useBoundStore(
@@ -207,7 +212,7 @@ function SubterrainSizeGroup({
 
   return (
     <Instances
-      limit={INSTANCE_LIMIT}
+      limit={limit}
       range={items.length}
       ref={ref}
       frustumCulled={false}

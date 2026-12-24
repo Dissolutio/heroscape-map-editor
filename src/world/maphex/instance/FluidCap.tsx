@@ -41,7 +41,12 @@ const FluidCaps = ({
   onPointerUp,
   showAll = false,
   hitTestOnly = false,
-}: DreiCapProps & { showAll?: boolean; hitTestOnly?: boolean }) => {
+  limit = INSTANCE_LIMIT,
+}: DreiCapProps & {
+  showAll?: boolean
+  hitTestOnly?: boolean
+  limit?: number
+}) => {
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
@@ -63,7 +68,7 @@ const FluidCaps = ({
   if (boardHexArr.length === 0) return null
   return (
     <Instances
-      limit={INSTANCE_LIMIT}
+      limit={limit}
       range={range} // no way there would be this many fluid caps, but with an overhang on every other hex, maybe
       ref={ref}
       frustumCulled={false}

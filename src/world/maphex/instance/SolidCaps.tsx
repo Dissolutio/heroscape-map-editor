@@ -43,7 +43,12 @@ const SolidCaps = ({
   onPointerUp,
   showAll = false,
   hitTestOnly = false,
-}: DreiCapProps & { showAll?: boolean; hitTestOnly?: boolean }) => {
+  limit = INSTANCE_LIMIT,
+}: DreiCapProps & {
+  showAll?: boolean
+  hitTestOnly?: boolean
+  limit?: number
+}) => {
   const ref = React.useRef<InstanceRefType>(null)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const isLightsAndShadowsRender = useBoundStore(
@@ -65,7 +70,7 @@ const SolidCaps = ({
   if (boardHexArr.length === 0) return null
   return (
     <Instances
-      limit={INSTANCE_LIMIT}
+      limit={limit}
       range={range}
       ref={ref}
       frustumCulled={false}

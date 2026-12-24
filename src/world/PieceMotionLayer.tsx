@@ -71,6 +71,8 @@ type ActiveMotion = PieceMotion & {
   fromAltitudeIncrement: number
   toAltitudeIncrement: number
   useExistingVisuals?: boolean
+  /** The clock starts on the first frame that can draw the moving piece. */
+  hasStarted?: boolean
 }
 
 const activeMotions = new Map<string, ActiveMotion>()
@@ -292,7 +294,12 @@ export function PieceMotionLayer(props: PieceMotionLayerProps) {
         for (const motion of nextMotions) {
           const previousMotion = activeMotions.get(motion.uid)
           const from = previousMotion
-            ? getPieceMotionPose(previousMotion, now)
+            ? getPieceMotionPose(
+                previousMotion,
+                previousMotion.hasStarted || previousMotion.useExistingVisuals
+                  ? now
+                  : previousMotion.startedAt,
+              )
             : motion.from
           const rotationTarget = previousMotion
             ? getRetargetedRotationTarget(previousMotion, motion)
@@ -505,6 +512,11 @@ function PieceMotionFrame({
     for (const motion of motionSnapshot) {
       if (motion.useExistingVisuals) continue
       const group = refs.current.get(motion.uid)
+      if (!motion.hasStarted) {
+        // Building the moving copy can outlast the whole turn.
+        motion.startedAt = now
+        motion.hasStarted = true
+      }
       if (group) {
         group.matrix.copy(getMotionMatrix(motion, now))
         group.matrixWorldNeedsUpdate = true
@@ -647,11 +659,13 @@ function LandMotionPiece({
     <>
       <SolidCaps
         boardHexArr={caps.solidHexCaps}
+        limit={caps.solidHexCaps.length}
         onPointerUp={noop}
         showAll={props.isBirdsEye}
       />
       <FluidCaps
         boardHexArr={caps.fluidHexCaps}
+        limit={caps.fluidHexCaps.length}
         onPointerUp={noop}
         showAll={props.isBirdsEye}
       />
@@ -670,6 +684,7 @@ function LandMotionPiece({
             motion.sourceBoardHexes,
             level,
           )}
+          limit={1}
         />
       )}
       {boardHexesArr.map((hex) => (
