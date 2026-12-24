@@ -151,6 +151,27 @@ describe('zoomToMap', () => {
 
     expect(controls.fitToBox).toHaveBeenCalledWith(group, true)
   })
+
+  it('updates the fit immediately when camera controls are locked', () => {
+    const group = new Group()
+    const controls = {
+      enabled: false,
+      fitToBox: vi.fn(),
+      rotateTo: vi.fn(),
+      setPosition: vi.fn(),
+      update: vi.fn(),
+    }
+
+    zoomToMap(
+      { current: group },
+      { current: controls as unknown as CameraControls },
+      6,
+      6,
+    )
+
+    expect(controls.fitToBox).toHaveBeenCalledWith(group, false)
+    expect(controls.update).toHaveBeenCalledWith(0)
+  })
 })
 
 describe('zoomToPiece', () => {

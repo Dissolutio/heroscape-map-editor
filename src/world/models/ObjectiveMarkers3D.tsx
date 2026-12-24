@@ -269,7 +269,11 @@ export function ObjectiveMarkerToken({
     event.stopPropagation()
     if (event.button !== 0) return
     const state = useBoundStore.getState()
-    if (state.penMode === PICK_PEN_MODE) return
+    if (state.penMode === PICK_PEN_MODE) {
+      state.pickObjectiveMarkerAsPen(marker.uid)
+      useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
+      return
+    }
     toggleSelectedPieceID('')
     setSelectedObjectiveMarkerUID(marker.uid)
     if (state.penMode !== SELECT_PEN_MODE) {

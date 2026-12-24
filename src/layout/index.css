@@ -7,7 +7,6 @@
   font-display: swap;
   /* Improves performance */
 }
-
 /* many custom colors are not yet used */
 html {
   /* THEME */
@@ -42,6 +41,12 @@ html {
 
   /* background-color: var(--outer-space); */
   /* color: var(--white); */
+}
+
+@media (width < 900px), (height <= 500px) {
+  #root {
+    min-height: 100vh;
+  }
 }
 
 #root .snackbar-lane .notistack-SnackbarContainer.snackbar-container {
@@ -804,7 +809,8 @@ html[data-camera-resistance-edge] .camera-dial-lock {
 .build-map-history {
   display: none;
 }
-@media (width < 600px), (height <= 500px) {
+/* A short desktop window has Undo and Redo in the dock. */
+@media (width < 600px), ((height <= 500px) and (pointer: coarse)) {
   .build-dock-history {
     display: none;
   }
@@ -1108,282 +1114,5 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   .camera-dial-actions {
     top: calc(100% + 8px);
     bottom: auto;
-  }
-}
-
-.editor-main:has(.pull-dock) {
-  flex-direction: column;
-}
-.pull-dock {
-  position: relative;
-  min-width: 0;
-  z-index: 6;
-  padding: 4px 8px max(4px, env(safe-area-inset-bottom));
-}
-.dock-actions,
-.stock-family,
-.stock-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.dock-actions {
-  position: absolute;
-  bottom: calc(100% + 44px);
-  left: 8px;
-  background: var(--card);
-  border-radius: var(--radius);
-  padding: 4px;
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--foreground) 12%, transparent);
-}
-.dock-actions .viewing-level-control {
-  display: block;
-  width: 170px;
-}
-.dock-actions .viewing-level-input {
-  padding: 0;
-  border: none;
-}
-.stock-row {
-  overflow-x: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-.stock-family {
-  border-right: 1px solid var(--border);
-  padding-right: 6px;
-}
-.stock-family strong {
-  font-size: 11px;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  max-height: 76px;
-}
-.pull-dock .stock {
-  position: relative;
-  flex: none;
-  flex-direction: column;
-  white-space: normal;
-  text-align: center;
-  font-size: 11px;
-  line-height: 13px;
-  padding: 3px;
-  gap: 3px;
-  width: 80px;
-  height: 78px;
-  touch-action: pan-x;
-  user-select: none;
-  animation: dock-in 0.2s ease-out;
-}
-.stock span {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.pull-dock .stock svg {
-  width: 35px;
-  height: 32px;
-  flex: none;
-}
-.stock b {
-  position: absolute;
-  top: 0;
-  right: 3px;
-  background: var(--secondary);
-  padding: 2px;
-  border-radius: 4px;
-}
-.stock.family {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  background: var(--card);
-}
-.active-stock {
-  position: relative;
-  z-index: 1;
-  width: max-content;
-  margin: -32px auto 0;
-  border-radius: 64px 64px 0 0;
-  background: var(--card);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
-}
-.active-stock-help {
-  position: relative;
-  display: block;
-  width: 128px;
-}
-.active-stock-help > button {
-  position: absolute;
-  top: 0;
-  right: -44px;
-}
-.active-stock .stock {
-  touch-action: none;
-  height: 96px;
-  width: 128px;
-}
-.active-stock .stock > span {
-  display: block;
-  overflow: visible;
-}
-/* These rows style every span as text; a picture is not text. */
-.pull-dock .stock > .piece-picture {
-  display: grid;
-  width: 40px;
-  height: 40px;
-  overflow: visible;
-}
-.active-stock .active-stock-help .stock > .piece-picture {
-  width: 52px;
-  height: 52px;
-}
-/* The mini model: the picture's place, and wider, as the tile has room. */
-.active-stock .stock > .active-piece-model {
-  flex: none;
-  width: 108px;
-  height: 56px;
-}
-.active-stock[data-paint="true"] .stock > .active-piece-model {
-  height: 40px;
-}
-.active-stock-stop {
-  display: block;
-  font-size: 10px;
-  font-weight: 400;
-}
-.active-stock .stock > svg {
-  width: 52px;
-  height: 48px;
-  animation: stock-turn 24s linear infinite;
-}
-.active-stock[data-turning="true"] .stock > svg {
-  animation-play-state: paused;
-}
-.active-stock[data-paint="true"] {
-  background: var(--primary);
-  color: var(--primary-foreground);
-  outline: 2px solid var(--primary);
-}
-.active-stock[data-paint="true"] .stock {
-  background: var(--primary);
-  color: var(--primary-foreground);
-}
-.stock[aria-pressed="true"] {
-  outline: 2px solid var(--primary);
-  background: var(--accent);
-}
-.dock-hint {
-  position: relative;
-  z-index: 1;
-  min-height: 18px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  line-height: 18px;
-  text-align: center;
-  pointer-events: none;
-}
-.dock-turn-overlay {
-  z-index: 10;
-  text-align: center;
-}
-.dock-turn-overlay small {
-  display: block;
-  font-size: 12px;
-  font-weight: 400;
-}
-.return-piece {
-  position: fixed;
-  pointer-events: none;
-  top: -20px;
-  left: -40px;
-  background: var(--primary);
-  color: var(--primary-foreground);
-  padding: 8px;
-  border-radius: var(--radius);
-  z-index: 100;
-}
-@keyframes stock-turn {
-  to {
-    rotate: 360deg;
-  }
-}
-@keyframes dock-in {
-  from {
-    opacity: 0;
-    translate: 10px 0;
-  }
-}
-@media (width < 600px), (height <= 500px) {
-  .dock-actions .viewing-level-control {
-    width: auto;
-  }
-  .dock-actions > button {
-    min-width: 44px;
-    min-height: 44px;
-    padding: 2px;
-  }
-  .dock-actions .viewing-level-desktop {
-    display: none;
-  }
-  .dock-actions .touch-viewing-level-stepper {
-    display: flex;
-    align-items: center;
-  }
-  .pull-dock .build-picker-contents {
-    display: flex;
-    padding: 0;
-  }
-  .pull-dock .stock {
-    width: 72px;
-  }
-  .active-stock .stock {
-    width: 128px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pull-dock * {
-    animation: none !important;
-  }
-  .selected-move-overlay {
-    transition: none;
-    transform: none;
-  }
-}
-.dock-actions .viewing-level-desktop input {
-  font-size: 22px;
-}
-.dock-actions .viewing-level-desktop > span,
-.dock-actions .viewing-level-desktop p {
-  display: none;
-}
-.dock-actions .viewing-level-desktop button {
-  max-height: 24px;
-}
-.return-piece svg {
-  width: 48px;
-  height: 42px;
-}
-.pull-dock .build-picker-contents {
-  height: auto;
-  position: absolute;
-  bottom: calc(100% + 60px);
-  left: 0;
-  right: 0;
-  background: var(--card);
-  z-index: 2;
-}
-.pull-dock .build-toolbox {
-  position: static;
-  width: 100%;
-}
-@media (width < 600px), (height <= 500px) {
-  .editor-workspace[data-settings-open="true"] .pull-dock {
-    display: none;
-  }
-  .dock-actions {
-    max-width: calc(100vw - 16px);
-    flex-wrap: wrap;
   }
 }

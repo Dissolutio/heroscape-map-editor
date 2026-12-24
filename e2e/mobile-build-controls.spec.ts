@@ -1,4 +1,9 @@
-import { buildDock, openBuildPicker, pickPieceByName } from './build-tools'
+import {
+  buildDock,
+  openBuildPicker,
+  pickPieceByName,
+  stockPiece,
+} from './build-tools'
 import {
   clickPiece,
   clickPieceAndExpectSelected,
@@ -74,37 +79,21 @@ async function setBirdsEyeAtLevel(
   }
 }
 
-test('mobile picker retains its selection through collapse and Settings', async ({
-  page,
-}) => {
+test('mobile dock keeps the active size through Settings', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
 
   const dock = buildDock(page)
-  await expect(
-    dock.getByRole('heading', { name: 'Build dock', exact: true }),
-  ).toHaveCount(0)
-  const handle = dock.getByRole('button', { name: 'Build picker' })
-  await expect(handle).toHaveAttribute('aria-expanded', 'false')
-  await openBuildPicker(page)
-  await openBuildPicker(page)
-  await expect(handle).toHaveAttribute('aria-expanded', 'true')
-
-  await pickPieceByName(page, 'Sand')
-  await dock.locator('[data-family=Land]').click()
-  const size = dock.locator('[data-stock=s2]')
+  const size = await stockPiece(page, 's2')
   await size.dblclick()
-  await openBuildPicker(page)
-  await handle.focus()
-  await page.keyboard.press('Space')
-  await expect(handle).toHaveAttribute('aria-expanded', 'false')
-  await expect(handle).toContainText('Sand')
+  await expect
+    .poll(() => page.evaluate(() => window.__TEST__?.snapshot().penPieceID))
+    .toBe('s2')
 
   await openSettingsTab(page, 'General')
   await expect(dock).toBeHidden()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await openBuildPicker(page)
   await expect(size).toHaveAttribute('aria-pressed', 'true')
 })
 
@@ -138,8 +127,7 @@ for (const viewport of [
       await waitForStillMap(page)
       expect(await screenPosition()).toEqual(initial)
       await pickPieceByName(page, 'Sand')
-      await buildDock(page).locator('[data-family=Land]').tap()
-      await expect(buildDock(page).locator('[data-stock=s2]')).toBeVisible()
+      await expect(await stockPiece(page, 's2')).toBeVisible()
       await waitForStillMap(page)
       expect(await screenPosition()).toEqual(initial)
 
@@ -197,7 +185,9 @@ test.describe('phone multi-select', () => {
     await setPen(page, Pieces.cannon, 1, 3)
     const before = await page.evaluate(() => window.__TEST__?.snapshot())
     const select = page.getByRole('button', { name: 'Multi-select' })
-    await page.getByText('Stop painting', { exact: true }).tap()
+    await buildDock(page)
+      .getByRole('button', { name: 'Paint', exact: true })
+      .tap()
     await expect(select).toHaveCount(0)
     await expect
       .poll(() => page.evaluate(() => window.__TEST__?.snapshot().penMode))
@@ -388,17 +378,19 @@ test('mobile picker preserves the objective marker draft', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
-  const dock = await openBuildPicker(page)
-  await pickPieceByName(page, 'Objective Marker')
-  await openBuildPicker(page)
+  const dock = buildDock(page)
+  const marker = await stockPiece(page, 'objectiveMarker')
+  await marker.dblclick()
+  await expect(
+    dock.getByRole('combobox', { name: 'Objective marker name' }),
+  ).toBeVisible()
   await dock.getByRole('button', { name: '2-hex marker' }).click()
   await dock
     .getByRole('combobox', { name: 'Objective marker name' })
     .fill('Hill')
-  const handle = dock.getByRole('button', { name: 'Build picker' })
-  await handle.click()
-  await expect(handle).toContainText('Objective Marker')
-  await openBuildPicker(page)
+  await dock.locator('.stock-row > button.stock.family').click()
+  const marks = dock.getByRole('button', { name: 'Map marks', exact: true })
+  await expect(marks).toBeVisible()
   await expect(
     dock.getByRole('button', { name: '2-hex marker' }),
   ).toHaveAttribute('aria-pressed', 'true')
@@ -413,7 +405,7 @@ test('mobile controls switch at 600 pixels', async ({ page }) => {
   await waitForAppReady(page)
   const dock = buildDock(page)
   const handle = dock.getByRole('button', { name: 'Build picker' })
-  await expect(handle).toBeVisible()
+  await expect(handle).toBeHidden()
   await expect(
     dock.getByRole('spinbutton', { name: 'Viewing level' }),
   ).toBeHidden()
@@ -480,13 +472,8 @@ test('touch screens hide hotkey hints until keyboard use', async ({
       'hidden',
     )
 
-    const dock = await openBuildPicker(page)
-    await dock.getByRole('button', { name: 'Land', exact: true }).click()
-    const hint = page.getByText(/\[[A-Z]/).first()
-    await expect(hint).toHaveCount(0)
-
+    await stockPiece(page, Pieces.grass1)
     await page.keyboard.down('Shift')
-    await expect(hint).toBeVisible()
     await page.keyboard.up('Shift')
     await expect(page.locator('[data-hotkey-hints]')).toHaveAttribute(
       'data-hotkey-hints',
@@ -503,12 +490,12 @@ test('mobile places, adjusts, deletes, and finishes', {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
-  const dock = await openBuildPicker(page)
+  const dock = buildDock(page)
   const actions = page.getByRole('toolbar', { name: 'Mobile build actions' })
   await pickPieceByName(page, 'Sand')
   await expect(
-    dock.getByRole('button', { name: 'Build picker' }),
-  ).toHaveAttribute('aria-expanded', 'false')
+    dock.getByRole('button', { name: /^Active Piece / }),
+  ).toBeVisible()
   const beforePieces = await page.evaluate(() => window.__TEST__?.listPieces())
   await waitForStillMap(page)
   await clickHex(page, { q: 3, r: 2, altitude: 0 })
@@ -597,7 +584,9 @@ test('mobile places, adjusts, deletes, and finishes', {
   await expect(doneToolbox).toBeVisible()
   await doneToolbox.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByTestId('selected-piece-toolbox')).toHaveCount(0)
-  await expect(dock.getByRole('button', { name: 'Build picker' })).toBeVisible()
+  await expect(
+    dock.getByRole('button', { name: /^Active Piece / }),
+  ).toBeVisible()
   await expect
     .poll(() =>
       page.evaluate(() => window.__TEST__?.snapshot().selectedPieceIDs),
@@ -694,11 +683,10 @@ test('short landscape layout keeps the dock and selected piece visible', async (
   await waitForAppReady(page)
 
   const dock = buildDock(page)
-  const actions = page.getByRole('toolbar', { name: 'Mobile build actions' })
   await expect(dock).toBeVisible()
-  await expect(actions).toBeVisible()
-  await expect(actions.getByRole('button', { name: /^Undo/ })).toBeVisible()
-  await expect(actions.getByRole('button', { name: /^Redo/ })).toBeVisible()
+  // A short desktop window keeps Undo and Redo in the dock, off the map.
+  await expect(dock.getByRole('button', { name: /^Undo/ })).toBeVisible()
+  await expect(dock.getByRole('button', { name: /^Redo/ })).toBeVisible()
   await expect(dock.getByRole('button', { name: 'Level Down' })).toBeVisible()
   await expect(dock.getByRole('button', { name: 'Level Up' })).toBeVisible()
 
@@ -736,50 +724,18 @@ test('short landscape layout keeps the dock and selected piece visible', async (
     .toBeLessThanOrEqual(0)
 })
 
-test('sheet gestures belong to their starting surface', async ({ page }) => {
+test('phone dock rows drill into terrain types and sizes', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(FIXTURE_URL)
   await waitForAppReady(page)
-  const handle = buildDock(page).getByRole('button', { name: 'Build picker' })
-  await handle.click()
-  const sheet = page.getByRole('region', { name: 'Piece picker' })
-  const sendTouch = (surface: typeof sheet, type: string, ys: number[]) =>
-    surface.evaluate(
-      (target, { type, ys }) => {
-        const points = ys.map(
-          (clientY, identifier) =>
-            new Touch({
-              identifier,
-              target,
-              clientX: 100,
-              clientY,
-            }),
-        )
-        target.dispatchEvent(
-          new TouchEvent(type, {
-            bubbles: true,
-            touches: type === 'touchstart' ? points : [],
-            changedTouches: points,
-          }),
-        )
-      },
-      { type, ys },
-    )
-
-  await sendTouch(sheet, 'touchstart', [100])
-  await sendTouch(sheet, 'touchcancel', [100])
-  await sendTouch(sheet, 'touchend', [200])
-  await expect(handle).toHaveAttribute('aria-expanded', 'true')
-  await sendTouch(sheet, 'touchstart', [100, 105])
-  await sendTouch(sheet, 'touchend', [200])
-  await expect(handle).toHaveAttribute('aria-expanded', 'true')
-  const canvas = page.locator('canvas[data-engine]')
-  await sendTouch(canvas, 'touchstart', [100])
-  await sendTouch(canvas, 'touchend', [200])
-  await expect(handle).toHaveAttribute('aria-expanded', 'true')
-  await sendTouch(sheet, 'touchstart', [100])
-  await sendTouch(sheet, 'touchend', [200])
-  await expect(handle).toHaveAttribute('aria-expanded', 'false')
+  const dock = buildDock(page)
+  await dock
+    .getByRole('button', { name: 'Full-height terrain', exact: true })
+    .click()
+  await dock.getByRole('button', { name: 'Rock', exact: true }).click()
+  await expect(
+    dock.getByRole('button', { name: '1-hex Rock', exact: true }),
+  ).toBeVisible()
 })
 
 test("the phone toolbox moves pieces to exact levels in Bird's eye and says why they are amber", async ({
