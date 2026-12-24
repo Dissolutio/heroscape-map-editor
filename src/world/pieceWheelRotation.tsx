@@ -39,6 +39,13 @@ function isCanvasEvent(event: WheelEvent, canvas: HTMLCanvasElement) {
   return event.target instanceof Node && canvas.contains(event.target)
 }
 
+function isConflictInspectionEvent(event: WheelEvent) {
+  return (
+    event.target instanceof Element &&
+    event.target.closest('[data-conflict-inspection-button]') !== null
+  )
+}
+
 function getWheelHistoryState(state: AppState): WheelHistoryState {
   return {
     boardPieces: state.boardPieces,
@@ -212,7 +219,8 @@ export function installPieceWheelRotation(canvas: HTMLCanvasElement) {
   const onKeyDown = () => finishUndoGroup()
 
   const onWheel = (event: WheelEvent) => {
-    if (!isCanvasEvent(event, canvas)) return
+    if (!isCanvasEvent(event, canvas) && !isConflictInspectionEvent(event))
+      return
     const state = useBoundStore.getState()
     const dragging = isDragging()
     const ctrlOrMeta = event.ctrlKey || event.metaKey
