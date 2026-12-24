@@ -332,10 +332,12 @@ test('whole-map ZIP and combined SVG each trigger one download', async ({
     .getByRole('checkbox', { name: 'Include piece key in SVG and PDF' })
     .check()
   await setEditorView(page, '2d')
-  const levelInput = buildDock(page).getByRole('textbox', {
-    name: 'Viewing level',
-  })
-  const viewingLevelBeforeExport = await levelInput.inputValue()
+  await page.waitForFunction(
+    () => typeof window.__TEST__?.snapshot().viewingLevel === 'number',
+  )
+  const viewingLevelBeforeExport = await page.evaluate(
+    () => window.__TEST__?.snapshot().viewingLevel,
+  )
   await openSvgDownloads(page)
 
   const downloads: string[] = []
@@ -383,7 +385,9 @@ test('whole-map ZIP and combined SVG each trigger one download', async ({
   expect(combinedSafety).toEqual({ textCount: 0, strokeCount: 0 })
   await page.waitForTimeout(100)
   expect(downloads).toHaveLength(2)
-  await expect(levelInput).toHaveValue(viewingLevelBeforeExport)
+  expect(
+    await page.evaluate(() => window.__TEST__?.snapshot().viewingLevel),
+  ).toBe(viewingLevelBeforeExport)
   await page.setContent(combinedSvg)
   await expect(page.locator('svg > g#level-1')).toBeVisible()
   await saveEvidence(page, 'svg-combined-export')

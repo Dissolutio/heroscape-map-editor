@@ -173,6 +173,18 @@ test.describe('touch phone views', () => {
         }),
       ).toBeVisible()
       await camera.getByRole('button', { name: 'Close camera actions' }).click()
+      await camera.getByRole('button', { name: 'Unlock camera' }).click()
+      await expect(
+        camera.getByRole('button', { name: 'Lock camera' }),
+      ).toBeVisible()
+      await camera.getByRole('button', { name: 'Open camera actions' }).click()
+      await expect(
+        camera.locator('.camera-dial-actions').getByRole('button', {
+          name: 'Zoom to map',
+        }),
+      ).toBeVisible()
+      await camera.getByRole('button', { name: 'Close camera actions' }).click()
+      await camera.getByRole('button', { name: 'Lock camera' }).click()
 
       await setEditorView(page, '3d')
       await expect(
@@ -188,6 +200,23 @@ test.describe('touch phone views', () => {
         }),
       ).toBeVisible()
       await camera.getByRole('button', { name: 'Close camera actions' }).click()
+      await camera.getByRole('button', { name: 'Unlock camera' }).click()
+      await camera.getByRole('button', { name: 'Open camera actions' }).click()
+      await expect(
+        camera.locator('.camera-dial-actions').getByRole('button', {
+          name: 'Lock camera',
+        }),
+      ).toBeVisible()
+      await camera
+        .locator('.camera-dial-actions')
+        .getByRole('button', { name: 'Lock camera' })
+        .click()
+      await expect(
+        camera.getByRole('button', { name: 'Unlock camera' }),
+      ).toBeVisible()
+      await expect(
+        camera.getByRole('button', { name: 'Open camera actions' }),
+      ).toBeVisible()
       await setEditorView(page, '2d')
     }
   })

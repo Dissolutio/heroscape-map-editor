@@ -274,35 +274,29 @@ export function CameraPill({
             <MdCenterFocusStrong />
           )}
         </IconButton>
-        {locked && !isBirdsEye ? (
+        {locked && !isBirdsEye && (
           <IconButton
             aria-label="Unlock camera"
-            aria-expanded={dialOpen}
-            aria-controls="camera-dial-actions"
-            className="camera-dial-arrow camera-dial-lock"
+            className="camera-dial-lock camera-dial-status"
             data-active
             title="Unlock camera"
-            onClick={() => {
-              lockCamera(false)
-              openDial(true)
-            }}
+            onClick={() => lockCamera(false)}
           >
             <MdLock />
           </IconButton>
-        ) : (
-          <IconButton
-            aria-label={
-              dialOpen ? 'Close camera actions' : 'Open camera actions'
-            }
-            className="camera-dial-arrow"
-            onClick={() => {
-              if (dialOpen) closeDial()
-              else openDial(true)
-            }}
-          >
-            <MdExpandLess />
-          </IconButton>
         )}
+        <IconButton
+          aria-label={dialOpen ? 'Close camera actions' : 'Open camera actions'}
+          aria-expanded={dialOpen}
+          aria-controls="camera-dial-actions"
+          className="camera-dial-arrow"
+          onClick={() => {
+            if (dialOpen) closeDial()
+            else openDial(true)
+          }}
+        >
+          <MdExpandLess />
+        </IconButton>
       </div>
     </>
   )
