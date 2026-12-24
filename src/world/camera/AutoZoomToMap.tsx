@@ -35,7 +35,9 @@ export default function AutoZoomToMap({
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-arm per map
   useEffect(() => {
     pendingRef.current = createMapSettleTracker(performance.now())
-    hasFramedFreeCamera.current = useBoundStore.getState().cameraMode === 'free'
+    const opensFree = useBoundStore.getState().cameraMode === 'free'
+    hasFramedFreeCamera.current = opensFree
+    firstFreeCameraEntry.current = opensFree
   }, [mapID])
 
   useEffect(

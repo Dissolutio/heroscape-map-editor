@@ -12,8 +12,11 @@ import { isFluidTerrainHex } from '../utils/board-utils'
 import {
   HEXGRID_HEX_HEIGHT,
   HEXGRID_HEXCAP_FLUID_SCALE,
+  PIECE_PREVIEW_OPACITY,
 } from '../utils/constants'
 import { getBoardHex3DCoords } from '../utils/map-utils'
+import { getFlatTileRecipe } from '../flat-tiles/converter'
+import { FlatTileSymbol } from './FlatTileSymbol'
 import { hexTerrainColor } from './maphex/hexColors'
 import {
   Subterrain1,
@@ -58,6 +61,10 @@ export function LandPieceGhost({
   isRaycastable?: boolean
 }) {
   const groupRef = useRef<Group>(null)
+  const isFlatTiles = useBoundStore(
+    (s) => s.cameraMode === 'birdsEye' && s.birdsEyeLook === 'flatTiles',
+  )
+  const boardHexes = useBoundStore((s) => s.boardHexes)
   const genericSideColor = useBoundStore((s) =>
     piece.terrain === HexTerrain.generic
       ? s.genericSolidSideColor
@@ -122,6 +129,30 @@ export function LandPieceGhost({
     }
   }
 
+  const placementGhost = {
+    pieceID: piece.id,
+    coords: { q: supportHex.q, r: supportHex.r, s: supportHex.s },
+    altitude: supportHex.altitude,
+  }
+  // The Flat tiles look has no 3D land: a tile's lower part is not its picture
+  if (isFlatTiles && getFlatTileRecipe(piece.id)) {
+    return (
+      <group userData={{ placementGhost, flatGhost: true }}>
+        <FlatTileSymbol
+          bp={{
+            uid: 'land-ghost',
+            inventoryID: piece.id,
+            pieceCoords: placementGhost.coords,
+            altitude: supportHex.altitude,
+            rotation,
+          }}
+          boardHexes={boardHexes}
+          opacity={PIECE_PREVIEW_OPACITY}
+        />
+      </group>
+    )
+  }
+
   const { x, z, yBaseCap } = getBoardHex3DCoords(supportHex)
   // Fluid on fluid, and solid on a half-level fluid, rise a half level (not a whole level)
   const landAltitudeIncrement = getLandPieceGhostAltitudeIncrement({
@@ -136,17 +167,7 @@ export function LandPieceGhost({
       position={[x, yBaseCap + landAltitudeIncrement * HEXGRID_HEX_HEIGHT, z]}
       rotation={[0, (rotation * -Math.PI) / 3, 0]}
       scale={[1, isFluidPiece ? HEXGRID_HEXCAP_FLUID_SCALE : 1, 1]}
-      userData={{
-        placementGhost: {
-          pieceID: piece.id,
-          coords: {
-            q: supportHex.q,
-            r: supportHex.r,
-            s: supportHex.s,
-          },
-          altitude: supportHex.altitude,
-        },
-      }}
+      userData={{ placementGhost }}
     >
       <Suspense fallback={<ModelLoader />}>{getLandMesh()}</Suspense>
     </group>
