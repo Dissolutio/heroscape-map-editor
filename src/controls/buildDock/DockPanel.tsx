@@ -1,6 +1,8 @@
 import { Button } from '@/components/ui/button'
 import { type KeyboardEvent, type ReactNode, useState } from 'react'
 import { piecesSoFar } from '../../data/pieces'
+import { CommunityContentSwitch } from '../../layout/CommunityContentSwitch'
+import useBoundStore from '../../store/store'
 import { shortDockLabel } from './dockLabels'
 import { DockTile, type useTapMemory } from './DockTile'
 import { MAP_MARKS, TERRAIN_FAMILIES } from './familyNames'
@@ -64,6 +66,8 @@ export function DockPanel({
   settings?: ReactNode
 }) {
   const [focusID, setFocusID] = useState('')
+  const includeVC = useBoundStore((s) => s.includeVCContent)
+  const toggleIncludeVC = useBoundStore((s) => s.toggleIncludeVCContent)
   const groups = stock.groupsForFamily(family)
   const marks = family === MAP_MARKS
   const shownMarks =
@@ -132,6 +136,13 @@ export function DockPanel({
           group.ids.map((id) => tile(id, shortDockLabel(id))),
         )}
       </div>
+      {family === 'Ship and gear' && (
+        <CommunityContentSwitch
+          compact
+          checked={includeVC}
+          onCheckedChange={toggleIncludeVC}
+        />
+      )}
     </>
   )
 }

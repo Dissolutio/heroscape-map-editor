@@ -21,28 +21,49 @@ browser). It replaces pen modes and the Select mode.
   for the other thumb, and a second finger on the map also turns. With a
   mouse: the wheel or R.
 - **The dock** shows only pieces the terrain sets allow, with how many are
-  left. Full-height and half-height terrain drill down by terrain type, then
-  size. Map marks drill down to start zones, power glyphs, treasure glyphs,
-  objective markers, and available Marvel, C3V, playtest, and custom glyphs.
-  Types with one size go straight to that piece; other families stay flat on
-  both desktop and phones.
-- **Active Piece:** the last used piece turns slowly in the middle of the dock.
-- **Dock tools:** Paint, Pick from map, and Search sit to its left; viewing
-  level controls sit to its right. Rotation stays beside the Active Piece
-  while painting. Undo and Redo remain in the phone map-history controls and
-  join the desktop dock toolbar.
+  left. It has one layout for phones and one for desktop (600 px and wider),
+  with the same pieces, tiles and limits.
+- **Active Piece:** the last used piece turns slowly in the dock, in a fixed
+  place, with the tools and the viewing level and its level stack beside it.
+  Rotation shows with it while painting.
+- **Dock tools:** Paint and Pick from map; desktop adds Undo, Redo and Search.
+  On phones Undo and Redo stay in the map's corner.
+
+## The dock on phones
+
+One row: families, then terrain type or map-mark group, then size or piece.
+Types with one size go straight to that piece. The other families have no
+middle level.
+
+## The dock on desktop
+
+- **Families** are always in view, with icon and name. The open one is marked
+  and remembered.
+- **The open family's pieces** wrap in a panel that only scrolls up and down.
+  Terrain shows every type as a group with its sizes side by side. Other
+  families show icon tiles. Map marks show one group at a time.
+- **Height:** about a third of the window, the same for every family, so the
+  map stays still. The fold button leaves one row of families, the Active
+  Piece, tools and level (two rows where one is too narrow). The choice is
+  remembered.
+- **Search** takes the panel's place and lists every piece.
+- **Keyboard:** Tab reaches the families and then the pieces, arrow keys move
+  between pieces, and Enter makes a piece active. Paint is its own button.
+- **A phone held sideways** (short and touch) keeps the phone dock. A short
+  window with a mouse keeps the desktop dock.
+
 - **Flying back** lands on the piece's own spot in the dock, or on its family
   when that is closed, which gives a small bounce.
 
 ## Using the editor
 
-Scroll sideways to find a piece. Open a terrain or map-mark family, then a
-type or category; use the leftmost `‹` button to go back. Returning to a level
-restores its scroll position. Pull up from the row or down from the Active
-Piece. Paint toggles painting with the Active Piece; double-tapping the Active
-Piece or a stock tile still toggles the same state. Pick from map uses the
-tapped piece itself on touch screens and returns to normal editing after the
-pick. With a terrain limit, a zero count means that stock is exhausted.
+On a phone, scroll sideways to find a piece and use the leftmost `‹` button to
+go back; returning to a level restores its scroll position. Pull up from the
+row, up from the desktop panel, or down from the Active Piece. Paint toggles
+painting with the Active Piece; double-tapping the Active Piece or a stock tile
+does the same. Pick from map uses the tapped piece itself on touch screens and
+returns to normal editing after the pick. With a terrain limit, a zero count
+means that stock is exhausted.
 
 Turn a held piece with R or the wheel. With touch, keep the first finger
 down and tap with another finger on the map or the turn bar. The preview
@@ -62,11 +83,14 @@ clamping with moves. It enters the board only on drop. Placement goes
 through the map click handler and its placement plan. The internal select
 state represents normal editing. A placement pen represents painting. Picker
 families and nested terrain/map-mark categories are declared in
-`src/data/buildPickerFamilies.ts`; the same hierarchy is used on desktop and
-phones. Pick from map resolves the piece hit by the map's pointer handler,
+`src/data/buildPickerFamilies.ts`; the same data is used on desktop and phones.
+The dock's parts are in `src/controls/buildDock/`. Pick from map resolves the piece hit by the map's pointer handler,
 including touch, instead of relying on hover state.
 
 The gesture thresholds live in `src/data/buildGestures.ts`.
 
-[Desktop dock](examples/pull-to-build/dock-desktop.png) ·
-[Phone dock prototype](examples/pull-to-build/dock-phone.png)
+| Width | Light | Dark |
+| --- | --- | --- |
+| 1280 | [picture](examples/pull-to-build/dock-1280-light.png) | [picture](examples/pull-to-build/dock-1280-dark.png) |
+| 700 | [picture](examples/pull-to-build/dock-700-light.png) | [picture](examples/pull-to-build/dock-700-dark.png) |
+| 390 | [picture](examples/pull-to-build/dock-390-light.png) | [picture](examples/pull-to-build/dock-390-dark.png) |
