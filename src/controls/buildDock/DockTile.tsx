@@ -2,6 +2,10 @@ import { Button } from '@/components/ui/button'
 import { useRef } from 'react'
 import { doubleTap, sample, type Tap } from '../../data/buildGestures'
 import { piecesSoFar } from '../../data/pieces'
+import {
+  TOUCH_FIRST_MEDIA_QUERY,
+  useMediaQuery,
+} from '../../hooks/useMediaQuery'
 import { pullPiece } from '../../world/drag/dragController'
 import { ActivePieceModel } from '../ActivePieceModel'
 import { PieceFootprintPreview } from '../PieceFootprintPreview'
@@ -46,6 +50,7 @@ export function DockTile({
   taps,
 }: TileProps & { taps: ReturnType<typeof useTapMemory> }) {
   const piece = piecesSoFar[id]
+  const touch = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const activeLabel = top && painting ? `Painting ${label}` : label
   const left = stock.left(id)
   const count = left === undefined ? '' : ` · ${left} left`
@@ -57,7 +62,7 @@ export function DockTile({
       disabled={left === 0 || !stock.ids.has(id)}
       tabIndex={tabIndex}
       aria-label={top ? `Active Piece ${activeLabel}` : label}
-      title={`${label}${count} · Double-click to ${top && painting ? 'stop painting' : 'paint'}`}
+      title={`${label}${count} · Double-${touch ? 'tap' : 'click'} to ${top && painting ? 'stop painting' : 'paint'}`}
       aria-pressed={activeID === id}
       onPointerDown={(e) => {
         if (e.button !== 0 || !e.isPrimary) return

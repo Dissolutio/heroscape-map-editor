@@ -1,6 +1,10 @@
 import { Button } from '@/components/ui/button'
 import type { ReactNode, Ref } from 'react'
 import { MdBrush, MdColorize, MdSearch } from 'react-icons/md'
+import {
+  TOUCH_FIRST_MEDIA_QUERY,
+  useMediaQuery,
+} from '../../hooks/useMediaQuery'
 import useBoundStore from '../../store/store'
 import { PICK_PEN_MODE, SELECT_PEN_MODE } from '../../types'
 import { choosePiece } from './choosePiece'
@@ -37,6 +41,7 @@ export function DockTools({
 }) {
   const picking = useBoundStore((s) => s.penMode === PICK_PEN_MODE)
   const toggle = useBoundStore((s) => s.togglePenMode)
+  const touch = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const tools: Tool[] = [
     {
       name: 'Paint',
@@ -52,7 +57,9 @@ export function DockTools({
     },
     {
       name: 'Pick from map',
-      title: 'Pick from map',
+      title: touch
+        ? 'Tap a piece to make it the Active Piece'
+        : 'Click a piece to make it the Active Piece',
       icon: <MdColorize />,
       pressed: picking,
       run: () => toggle(picking ? SELECT_PEN_MODE : PICK_PEN_MODE),

@@ -227,13 +227,20 @@ export default function ViewingLevelInput({
           >
             <MdRemove />
           </IconButton>
-          <span
-            className="text-[32px] leading-none tabular-nums"
-            role="status"
-            aria-label="Viewing level"
-          >
-            {isLegendLevel ? 'Legend' : viewingLevel}
-          </span>
+          <div className="flex flex-col items-center gap-1">
+            <span
+              className="text-[32px] leading-none tabular-nums"
+              role="status"
+              aria-label="Viewing level"
+            >
+              {isLegendLevel ? 'Legend' : viewingLevel}
+            </span>
+            <span aria-hidden="true" className="level-stack-mini">
+              {getLevelStack(cycleableLevels).map((level) => (
+                <span key={level} data-shown={level <= viewingLevel} />
+              ))}
+            </span>
+          </div>
           <IconButton
             aria-label="Level Up"
             disabled={!canStepUp}
