@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
-import { useRef, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { type Group } from 'three'
-import { type DragPreviewMember, getDragGhostOffset } from '../../data/dragMove'
+import type { DragPreviewMember } from '../../data/dragMove'
 import { getMostImportantPlacementPreviewProblem } from '../../data/placementPreview'
 import { piecesSoFar } from '../../data/pieces'
 import { isPortAddonPieceID } from '../../data/portPieces'
@@ -13,8 +13,7 @@ import { getBoardHex3DCoords } from '../../utils/map-utils'
 import {
   NEW_UID,
   getDragSourcePreview,
-  getDragPointerLift,
-  getDragPointerWorldPoint,
+  getDragPointerPointAtHeight,
 } from './dragController'
 import { HexRingMarker } from '../HexRingMarker'
 import { PreviewArrow } from '../OperationPiecePreviews'
@@ -61,10 +60,21 @@ export function DragPreview3D() {
     return (
       <>
         {startMarker}
-        <PointerFollower pointerHex={null} anchorHex={sourcePreview.grabbedHex}>
-          {sourcePreview.members.map((bp) => (
-            <FlatTileDragGhost key={bp.uid} bp={bp} boardHexes={boardHexes} />
-          ))}
+        <PointerFollower heldHex={sourcePreview.grabbedHex}>
+          <PieceRotationPresentation
+            targetRotation={
+              (
+                sourcePreview.members.find(
+                  (bp) => bp.uid === dragPreview.uid,
+                ) ?? sourcePreview.members[0]
+              ).rotation
+            }
+            pivot={sourcePreview.grabbedHex}
+          >
+            {sourcePreview.members.map((bp) => (
+              <FlatTileDragGhost key={bp.uid} bp={bp} boardHexes={boardHexes} />
+            ))}
+          </PieceRotationPresentation>
         </PointerFollower>
       </>
     )
@@ -110,7 +120,8 @@ export function DragPreview3D() {
     rotationPivotMember?.previewBp ??
     sourcePreview?.members.find((bp) => bp.uid === dragPreview.uid) ??
     sourcePreview?.members[0]
-  const hasRotatingGhosts = members.some((member) => member.previewBp)
+  // The hex of the drawn ghost that the pointer holds
+  const heldHex = grabbedHex ?? pointerHex
   const sourceMembers = new Map(
     sourcePreview?.members.map((bp) => [bp.uid, bp]) ?? [],
   )
@@ -166,67 +177,63 @@ export function DragPreview3D() {
           ))}
         </group>
       )}
-      {pointerHex && rotationPivotPiece && (
-        <PointerFollower pointerHex={pointerHex}>
-          {isFlatBirdsEye
-            ? members.map((member) => {
-                const source = sourceMembers.get(member.uid)
-                const bp =
-                  member.previewBp ??
-                  (source
-                    ? {
-                        ...source,
-                        pieceCoords: {
-                          q:
-                            source.pieceCoords.q +
-                            pointerHex.q -
-                            sourcePreview!.grabbedHex.q,
-                          r:
-                            source.pieceCoords.r +
-                            pointerHex.r -
-                            sourcePreview!.grabbedHex.r,
-                          s:
-                            source.pieceCoords.s +
-                            pointerHex.s -
-                            sourcePreview!.grabbedHex.s,
-                        },
-                        altitude: pointerHex.altitude,
-                      }
-                    : null)
-                return bp ? (
-                  <FlatTileDragGhost
-                    key={member.uid}
-                    bp={bp}
-                    boardHexes={boardHexes}
-                    underHexes={member.previewUnderHexes}
-                    isShipDeckUnder={member.previewIsShipDeckUnder}
-                  />
-                ) : null
-              })
-            : hasRotatingGhosts && (
-                <PieceRotationPresentation
-                  targetRotation={rotationPivotPiece.rotation}
-                  pivot={rotationPivotPiece.pieceCoords}
-                >
-                  {members.map((member) => {
-                    if (member.status === 'blocked' || !member.previewBp) {
-                      return null
-                    }
-                    return (
-                      <PieceGhost3D
-                        key={member.uid}
-                        bp={member.previewBp}
-                        kind="drag"
-                        unsupported={
-                          member.unsupported && member.status === 'ok'
+      {heldHex && rotationPivotPiece && (
+        <PointerFollower heldHex={heldHex}>
+          <PieceRotationPresentation
+            targetRotation={rotationPivotPiece.rotation}
+            pivot={heldHex}
+          >
+            {isFlatBirdsEye
+              ? members.map((member) => {
+                  const source = sourceMembers.get(member.uid)
+                  const bp =
+                    member.previewBp ??
+                    (source
+                      ? {
+                          ...source,
+                          pieceCoords: {
+                            q:
+                              source.pieceCoords.q +
+                              heldHex.q -
+                              sourcePreview!.grabbedHex.q,
+                            r:
+                              source.pieceCoords.r +
+                              heldHex.r -
+                              sourcePreview!.grabbedHex.r,
+                            s:
+                              source.pieceCoords.s +
+                              heldHex.s -
+                              sourcePreview!.grabbedHex.s,
+                          },
+                          altitude: heldHex.altitude,
                         }
-                        underHexes={member.previewUnderHexes}
-                        isShipDeckUnder={member.previewIsShipDeckUnder}
-                      />
-                    )
-                  })}
-                </PieceRotationPresentation>
-              )}
+                      : null)
+                  return bp ? (
+                    <FlatTileDragGhost
+                      key={member.uid}
+                      bp={bp}
+                      boardHexes={boardHexes}
+                      underHexes={member.previewUnderHexes}
+                      isShipDeckUnder={member.previewIsShipDeckUnder}
+                    />
+                  ) : null
+                })
+              : members.map((member) => {
+                  if (member.status === 'blocked' || !member.previewBp) {
+                    return null
+                  }
+                  return (
+                    <PieceGhost3D
+                      key={member.uid}
+                      bp={member.previewBp}
+                      kind="drag"
+                      unsupported={member.unsupported && member.status === 'ok'}
+                      underHexes={member.previewUnderHexes}
+                      isShipDeckUnder={member.previewIsShipDeckUnder}
+                    />
+                  )
+                })}
+          </PieceRotationPresentation>
         </PointerFollower>
       )}
     </>
@@ -254,39 +261,48 @@ function BoundaryJiggle({ children }: { children: ReactNode }) {
   return <group ref={group}>{children}</group>
 }
 
+/**
+ * Hangs the ghost on the pointer by the hex that is held. Where the ghost is
+ * on the map (and so which hex it snaps to) is taken out again: only the
+ * pointer places it, in the same frame as the ghost changes.
+ */
 function PointerFollower({
-  pointerHex,
-  anchorHex,
+  heldHex,
   children,
 }: {
-  pointerHex: DragPreviewMember['pointerHex'] | null
-  anchorHex?: DragPreviewMember['pointerHex']
+  heldHex: DragPreviewMember['pointerHex']
   children: ReactNode
 }) {
   const ref = useRef<Group>(null)
   const reduceMotion =
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  useFrame(() => {
-    const pointer = getDragPointerWorldPoint()
+  const { x: heldX, z: heldZ } = getBoardHex3DCoords(heldHex)
+  // the top of the held hex
+  const { y: heldY } = getBoardHex3DCoords({
+    ...heldHex,
+    altitude: heldHex.altitude + 1,
+  })
+  const follow = useCallback(() => {
+    const pointer = getDragPointerPointAtHeight(heldY)
     if (!pointer || !ref.current) return
-    const offset = pointerHex
-      ? getDragGhostOffset(pointer, pointerHex)
-      : anchorHex
-        ? {
-            x: pointer.x - getBoardHex3DCoords(anchorHex).x,
-            z: pointer.z - getBoardHex3DCoords(anchorHex).z,
-          }
-        : { x: 0, z: 0 }
-    const { x, z } = offset
     const jitter =
       !reduceMotion && isTouchDragPanResisting()
         ? Math.sin(performance.now() / 42) * 0.035
         : 0
-    ref.current.position.set(x + jitter, getDragPointerLift(), z - jitter)
-  })
+    ref.current.position.set(
+      pointer.x - heldX + jitter,
+      0,
+      pointer.z - heldZ - jitter,
+    )
+  }, [heldX, heldY, heldZ, reduceMotion])
+  useLayoutEffect(follow, [follow])
+  useFrame(follow)
   return (
-    <group ref={ref} userData={{ dragGhost: true }}>
+    <group
+      ref={ref}
+      userData={{ dragGhost: true, heldPoint: [heldX, heldY, heldZ] }}
+    >
       {children}
     </group>
   )

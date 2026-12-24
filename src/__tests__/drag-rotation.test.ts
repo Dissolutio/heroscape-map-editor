@@ -594,6 +594,7 @@ describe('drag wheel listener lifecycle', () => {
         ({
           gl: { domElement: canvas },
           internal: { hovered: new Map() },
+          invalidate: vi.fn(),
         }) as unknown as RootState,
     )
 

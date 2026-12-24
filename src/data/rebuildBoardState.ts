@@ -8,7 +8,11 @@ import { HexTerrain, type MapState } from '../types'
 import { normalizeBoardPieces } from '../utils/map-utils'
 import { addPiece } from './addPiece'
 import { piecesSoFar } from './pieces'
-import { getIsBelowTable, getPieceFootprintCells } from './hexGrid/pieceCells'
+import {
+  getIsBelowTable,
+  getPieceFootprintCells,
+  isBlockedHexesPieceID,
+} from './hexGrid/pieceCells'
 import { evaluateLaurAddonConflicts } from './laurAddonConflicts'
 import { getPieceIdentityKey } from './duplicatePieces'
 import type { ObjectiveMarker } from './objectiveMarkers'
@@ -68,6 +72,7 @@ export function rebuildBoardStateFromPieces(
     ? new Map<string, string[]>()
     : undefined
   const firstPieceByIdentity = new Map<string, string>()
+  let hasBlockingPiece = false
 
   for (const boardPiece of normalizeBoardPieces(boardPieces)) {
     const piece = piecesSoFar[boardPiece.inventoryID]
@@ -120,7 +125,9 @@ export function rebuildBoardStateFromPieces(
       allowDuplicate: true,
       glyphsFollowLand,
       reportConflict,
+      reuseBoardHexes: !hasBlockingPiece,
     })
+    hasBlockingPiece ||= isBlockedHexesPieceID(piece.id)
 
     workingHexes = result.newBoardHexes
     workingPieces = result.newBoardPieces

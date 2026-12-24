@@ -353,6 +353,17 @@ function hasMovingLadderSupport(
  * map evaluates as blocked (offMap) with its full footprint; group members
  * outside the altitude bounds evaluate as blocked (outOfHeight).
  */
+// The board doesn't change during a drag, so its conflicts are found once
+const baselineConflicts = new WeakMap<BoardPiece[], string[]>()
+function getBaselineConflicts(boardPieces: BoardPiece[]) {
+  let conflicts = baselineConflicts.get(boardPieces)
+  if (!conflicts) {
+    conflicts = computeConflictedPieceUIDs(boardPieces)
+    baselineConflicts.set(boardPieces, conflicts)
+  }
+  return conflicts
+}
+
 export function evaluateDragTarget(
   board: PlacementBoard,
   piece: Piece,
@@ -575,7 +586,7 @@ export function evaluateDragTarget(
     const simulated = applyPieceMoves(
       {
         ...board,
-        conflictedPieceUIDs: computeConflictedPieceUIDs(board.boardPieces),
+        conflictedPieceUIDs: getBaselineConflicts(board.boardPieces),
       },
       targetMembers.flatMap((member) =>
         isPlacementBlocked(member.resolution)

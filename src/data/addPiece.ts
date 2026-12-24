@@ -69,6 +69,7 @@ export function addPiece({
   allowUnsupportedGlyph = permissive,
   allowDuplicate = permissive,
   reportConflict,
+  reuseBoardHexes = false,
 }: {
   piece: Piece
   boardHexes: BoardHexes
@@ -89,10 +90,21 @@ export function addPiece({
   /** Replays keep existing duplicates so conflict detection can report them. */
   allowDuplicate?: boolean
   reportConflict?: ReportConflict
+  /**
+   * Write land and fluid into `boardHexes` itself instead of into a copy. Only
+   * for a replay that owns the object, throws the previous grid away, and has
+   * no blocked-hex pieces on it (their checks read the grid as it was).
+   */
+  reuseBoardHexes?: boolean
 }): AddPieceReturn {
   let addPieceError: AddRemovePieceError
   const uid = incomingUid ?? nanoid(10)
-  const newBoardHexes = clone(boardHexes)
+  // Copying the whole grid for every piece made a replay quadratic.
+  const newBoardHexes =
+    reuseBoardHexes &&
+    (isSolidTerrainHex(piece.terrain) || isFluidTerrainHex(piece.terrain))
+      ? boardHexes
+      : clone(boardHexes)
   const newBoardPieces: BoardPieces = clone(boardPieces)
   const supportingLaurPillar = isLaurPillarID(piece.id)
     ? getSupportingLaurPillar(boardPieces, {
