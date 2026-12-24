@@ -120,12 +120,6 @@ for (const viewport of [
             point,
           }
         }, target)
-      if (viewport.height <= 500) {
-        await page
-          .getByRole('button', { name: 'Zoom to map' })
-          .click({ force: true })
-        await waitForStillMap(page)
-      }
       const initial = await screenPosition()
       if (!initial) throw new Error('Target hex is off screen')
 
@@ -497,7 +491,7 @@ test('mobile places first, then adjusts, repeats, deletes, and finishes', {
   await doneToolbox.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByTestId('selected-piece-toolbox')).toHaveCount(0)
   await expect(
-    dock.getByRole('button', { name: 'Full-height terrain', exact: true }),
+    dock.getByRole('button', { name: /^Active Piece / }),
   ).toBeVisible()
   await expect
     .poll(() =>
@@ -641,8 +635,8 @@ test('phone dock rows drill into terrain types and sizes', async ({ page }) => {
   const dock = buildDock(page)
   await dock
     .getByRole('button', { name: 'Full-height terrain', exact: true })
-    .tap()
-  await dock.getByRole('button', { name: 'Rock', exact: true }).tap()
+    .click()
+  await dock.getByRole('button', { name: 'Rock', exact: true }).click()
   await expect(
     dock.getByRole('button', { name: '1-hex Rock', exact: true }),
   ).toBeVisible()

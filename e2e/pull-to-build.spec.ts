@@ -369,22 +369,19 @@ test.describe('responsive dock', () => {
       )
       await page.emulateMedia({ reducedMotion: 'no-preference' })
       const activeBounds = await active.boundingBox()
-      const toolbarBounds = await page.locator('.dock-actions').boundingBox()
+      const toolbarBounds = await page
+        .getByRole('toolbar', { name: 'Mobile build actions' })
+        .boundingBox()
       if (!activeBounds || !toolbarBounds)
         throw new Error('Missing active piece or dock controls')
       const activeButtonBounds = await active.locator('.stock').boundingBox()
-      const rowButtonBounds = await page
-        .locator('.stock-row .stock')
-        .first()
-        .boundingBox()
-      if (!activeButtonBounds || !rowButtonBounds)
-        throw new Error('Missing active piece or stock row item')
-      expect(activeButtonBounds.width).toBeGreaterThan(rowButtonBounds.width)
+      if (!activeButtonBounds) throw new Error('Missing active piece')
+      expect(activeButtonBounds.height).toBeGreaterThanOrEqual(56)
       expect(overlaps(activeBounds, toolbarBounds)).toBe(false)
 
       if (viewport.width === 360) {
         const levelBounds = await page
-          .locator('.dock-actions .viewing-level-control')
+          .locator('.dock-level .viewing-level-control')
           .boundingBox()
         const cameraBounds = await page
           .locator('.camera-controls-mobile')

@@ -104,9 +104,9 @@ export async function stockPiece(page: Page, id: string) {
       .locator('.stock-family')
       .getByRole('button', { name: group.family, exact: true })
       .dispatchEvent('click')
-    if (group.heading && group.ids.length > 1)
-      await category.waitFor({ state: 'visible' })
-    else await stock.waitFor({ state: 'visible' })
+    if (group.heading && group.ids.length > 1) {
+      await category.or(stock).waitFor({ state: 'visible' })
+    } else await stock.waitFor({ state: 'visible' })
   }
 
   if (group.heading) {
