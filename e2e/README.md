@@ -176,6 +176,11 @@ the one local agents may run. Run a single spec with
 `pull-to-build.spec.ts` covers dock gestures, first-use hints, painting state,
 and active-piece placement at portrait phone, landscape phone, and desktop sizes.
 
+`active-piece-model.spec.ts` covers the turning model on the Active Piece at
+phone size: it is drawn and turns for a piece and a land tile, stands still
+under a dialog and with reduced motion, and the icon stays when the model's
+file fails. The canvas carries `data-piece` and `data-spinning`.
+
 The CI job splits the five shards by individual test (`fullyParallel: true`)
 and runs one worker per shard to avoid starving software WebGL. Local runs keep
 the configured worker count.
