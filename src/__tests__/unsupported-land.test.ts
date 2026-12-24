@@ -9,6 +9,7 @@
  *   over a gap is unsupported (Q2).
  * - Cascade (Q4): a hex counts only if it is the table or belongs to a piece
  *   that is itself supported. Another supported contact still holds a piece.
+ * - Obstacles and vertical obstructions are evaluated in the same derived set.
  * - Old maps load as saved (Q13); anything placed today must not go amber.
  *
  * The set is derived: never saved, never in undo history.
@@ -25,6 +26,7 @@ import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import { buildShipDeckIndex, getShipDeckHexes } from '../data/shipDeck'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
+import { verticalSupportTemplates } from '../data/vertical-obstruction-templates'
 import type { BoardHex, BoardPiece, CubeCoordinate, HexMap } from '../types'
 import { Pieces } from '../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
@@ -237,6 +239,44 @@ describe('direct support', () => {
       hexMap,
     )
     expect(unsupportedOf(floating)).toEqual(['walk'])
+  })
+})
+
+describe('obstacles and vertical obstructions', () => {
+  it('marks a floating obstacle and one resting on unsupported land', () => {
+    const board = buildupJsonFileMap(
+      [saved('floating', 'g1', 1), saved('tree', Pieces.tree10, 2)],
+      hexMap,
+    )
+
+    expect(unsupportedOf(board)).toEqual(['floating', 'tree'])
+  })
+
+  it('uses the existing critical support template for Ruins 2', () => {
+    const ruins = saved('ruins', Pieces.ruins2, 2)
+    const floating = buildupJsonFileMap([ruins], hexMap)
+    expect(unsupportedOf(floating)).toEqual(['ruins'])
+
+    const template = piecesSoFar[Pieces.ruins2].template
+    const footprint = getPieceTemplateCoords({
+      clickedHex: C,
+      rotation: 0,
+      template,
+      isVsTile: false,
+    })
+    const critical = footprint.filter(
+      (_, index) => verticalSupportTemplates[Pieces.ruins2]?.[index],
+    )
+    const supported = buildupJsonFileMap(
+      [
+        ...critical.map((coords, index) =>
+          saved(`support-${index}`, Pieces.grass1, 0, coords),
+        ),
+        saved('ruins', Pieces.ruins2, 1),
+      ],
+      hexMap,
+    )
+    expect(unsupportedOf(supported)).toEqual([])
   })
 })
 
@@ -587,5 +627,15 @@ describe('store: delete and undo', () => {
     expect(store.getState().unsupportedPieceUIDs).toEqual([upper.uid])
     undoWithSelectionRestore()
     expect(store.getState().unsupportedPieceUIDs).toEqual([])
+  })
+
+  it('keeps floating obstacles in the store-derived unsupported set', () => {
+    const board = buildupJsonFileMap(
+      [saved('floating', 'g1', 1), saved('tree', Pieces.tree10, 2)],
+      hexMap,
+    )
+    store.getState().loadMap(board, { holdAutosave: true })
+
+    expect(store.getState().unsupportedPieceUIDs).toEqual(['floating', 'tree'])
   })
 })

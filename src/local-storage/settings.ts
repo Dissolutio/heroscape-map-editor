@@ -6,8 +6,13 @@ import {
 } from '../data/lookSettings'
 import { sanitizeHotkeyOverrides, type HotkeyOverrides } from '../data/hotkeys'
 import { blankPieceInventory } from '../inventory/blankInventory'
-import type { PieceInventory, TerrainConstraintSource } from '../types'
+import {
+  PiecePrefixes,
+  type PieceInventory,
+  type TerrainConstraintSource,
+} from '../types'
 import { normalizePieceInventory } from '../utils/piece-inventory'
+import { hasActiveTerrainConstraints } from '../utils/terrain-constraints'
 import { LS_KEYS } from './keys'
 import {
   safeGetJSON,
@@ -409,25 +414,68 @@ export function loadSettings(): SettingsValues {
     }
     return migrated
   }
+  const finishLoad = (settings: SettingsValues) => {
+    settings = applyLightingMigration(settings)
+    if (safeHasItem(LS_KEYS.genericPenModeMigration) === false) {
+      const savedMap = safeGetJSON(LS_KEYS.lastMap)
+      const mapState =
+        isRecord(savedMap) && isRecord(savedMap.state)
+          ? savedMap.state
+          : savedMap
+      const savedHexMap =
+        isRecord(mapState) && isRecord(mapState.hexMap)
+          ? mapState.hexMap
+          : undefined
+      const setsUsed = Array.isArray(savedHexMap?.setsUsed)
+        ? savedHexMap.setsUsed.filter(
+            (setID): setID is string => typeof setID === 'string',
+          )
+        : undefined
+      if (
+        settings.lastPenMode === PiecePrefixes.generic &&
+        !hasActiveTerrainConstraints({
+          setsUsed,
+          terrainConstraintSource: settings.terrainConstraintSource,
+          customConstraintInventoryFileName:
+            settings.customConstraintInventoryFileName,
+        })
+      ) {
+        settings = {
+          ...settings,
+          lastPenMode: PiecePrefixes.grass,
+          lastPenSize: 1,
+        }
+        const serialized = serializeSettings(settings)
+        if (serialized) {
+          safeSetItem(LS_KEYS.settings, JSON.stringify(serialized))
+        } else {
+          safeRemove(LS_KEYS.settings)
+        }
+      }
+      safeSetItem(LS_KEYS.genericPenModeMigration, '1')
+    }
+    return settings
+  }
   const hasStoredSettings = safeHasItem(LS_KEYS.settings)
   if (hasStoredSettings === false) {
     const legacySettings = getOldMapConstraintSettings()
     if (legacySettings) {
-      return applyLightingMigration(validatedSettings(legacySettings), true)
+      return finishLoad(
+        applyLightingMigration(validatedSettings(legacySettings), true),
+      )
     }
-    return applyLightingMigration(defaultSettings())
+    return finishLoad(defaultSettings())
   }
-  if (hasStoredSettings === null)
-    return applyLightingMigration(defaultSettings())
+  if (hasStoredSettings === null) return finishLoad(defaultSettings())
 
   const stored = safeGetJSON(LS_KEYS.settings)
-  if (stored === null) return applyLightingMigration(defaultSettings())
+  if (stored === null) return finishLoad(defaultSettings())
 
   const migrated = migrateSettings(stored)
   if (!isRecord(migrated) || migrated.v !== 1 || !isRecord(migrated.values)) {
-    return applyLightingMigration(defaultSettings())
+    return finishLoad(defaultSettings())
   }
-  return applyLightingMigration(validatedSettings(migrated.values))
+  return finishLoad(validatedSettings(migrated.values))
 }
 
 export function resetSettings(): boolean {

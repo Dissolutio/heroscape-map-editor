@@ -145,6 +145,13 @@ export class IconRenderer {
     this.shadowMaterial.dispose()
   }
 
+  /** A piece's loaded model, at rest on the origin. */
+  root(id: string) {
+    const root = this.roots.get(id)
+    if (!root) throw new Error(`No model for piece ${id}`)
+    return root
+  }
+
   private shape(id: string) {
     const shape = this.shapes.get(id)
     if (!shape?.points.length) throw new Error(`No model for piece ${id}`)

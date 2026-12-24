@@ -419,7 +419,10 @@ describe('Deflector Shield', () => {
   it('is supported between two facing ports, with no conflicts', () => {
     const board = { boardPieces: [pylonA, pylonB, shield] }
     expect(isLaurAddonSupported(board, shield)).toBe('supported')
-    expect(getUnsupportedPieceUIDs({ ...board, boardHexes: {} })).toEqual([])
+    expect(getUnsupportedPieceUIDs({ ...board, boardHexes: {} })).toEqual([
+      'pylon-a',
+      'pylon-b',
+    ])
     expect(conflictsOnTable([pylonA, pylonB, shield])).toEqual([])
     // Order does not matter: the shield first, then its pylons.
     expect(conflictsOnTable([shield, pylonA, pylonB])).toEqual([])
@@ -431,7 +434,7 @@ describe('Deflector Shield', () => {
         boardPieces: [pylonA, shield],
         boardHexes: {},
       }),
-    ).toEqual(['shield'])
+    ).toEqual(['pylon-a', 'shield'])
     // A pylon turned so no port faces the shield's end.
     const turned = { ...pylonB, rotation: 1 }
     expect(
@@ -439,14 +442,14 @@ describe('Deflector Shield', () => {
         boardPieces: [pylonA, turned, shield],
         boardHexes: {},
       }),
-    ).toEqual(['shield'])
+    ).toEqual(['pylon-a', 'pylon-b', 'shield'])
     // Ports at another altitude do not hold it either.
     expect(
       getUnsupportedPieceUIDs({
         boardPieces: [pylonA, { ...pylonB, altitude: 1 }, shield],
         boardHexes: {},
       }),
-    ).toEqual(['shield'])
+    ).toEqual(['pylon-a', 'pylon-b', 'shield'])
   })
 
   it('does not clip into Laur pillars, nor Laur walls into pylons', () => {
@@ -900,7 +903,7 @@ describe('Void Mat', () => {
         boardPieces: [under, ...onMat],
         boardHexes: {},
       }),
-    ).toEqual([])
+    ).toEqual(['pylon-a', 'pylon-b'])
   })
 
   it('a click on a table hex selects it only when nothing else is there', () => {
