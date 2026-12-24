@@ -269,7 +269,9 @@ export function getPieceFootprintCells(
         cell: hexCellOf(piece.pieceCoords) as PieceCellId,
         bottom: piece.altitude,
         top: piece.altitude + 1,
-        hexes: [piece.pieceCoords],
+        // A copy: these cells outlive the piece they are cached for, and an
+        // Immer draft's own coordinates can't be read after its update.
+        hexes: [{ ...piece.pieceCoords }],
       },
     ]
     cellsByPiece.set(piece, { signature, cells })
