@@ -87,7 +87,9 @@ function TurningModel({ mini, id }: { mini: Mini; id: string }) {
   )
   useEffect(() => {
     const canvas = ref.current
-    const context = canvas?.getContext('2d')
+    // Draws on the CPU. On the GPU, filling these many small paths 30 times a
+    // second beside the map crashed Chrome's WebGL on Linux.
+    const context = canvas?.getContext('2d', { willReadFrequently: true })
     if (!canvas || !context) return
     let painter: ReturnType<typeof miniPainter>
     const resize = () => {
