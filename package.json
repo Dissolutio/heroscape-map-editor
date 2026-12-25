@@ -21,12 +21,12 @@
     "test:e2e:smoke": "playwright test --grep @smoke"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@react-pdf/renderer": "^4.9.2",
     "@react-three/drei": "^9.116.0",
     "@react-three/fiber": "^8.17.10",
-    "@sentry/react": "^11.27.0",
-    "@sentry/vite-plugin": "^11.27.0",
+    "@sentry/react": "^11.29.0",
+    "@sentry/vite-plugin": "^11.29.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-process": "~2.4.0",
@@ -37,7 +37,7 @@
     "clipper-lib": "^6.4.2",
     "clsx": "^2.1.1",
     "fflate": "^0.8.4",
-    "immer": "^11.2.14",
+    "immer": "^11.2.16",
     "jsoncrush": "^1.1.8",
     "lodash": "^4.17.21",
     "nanoid": "^6.0.2",
@@ -54,11 +54,11 @@
     "tailwindcss": "^4.3.5",
     "wouter": "^3.13.0",
     "zundo": "^2.3.0",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@tauri-apps/cli": "^2.13.1",
     "@types/clipper-lib": "^6.4.0",
     "@types/lodash": "^4.17.28",
@@ -70,7 +70,7 @@
     "@vitejs/plugin-react-swc": "^3.5.0",
     "ajv": "^8.20.0",
     "bmp-js": "^0.1.0",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "papaparse": "^5.7.2",
     "pngjs": "^7.0.0",
     "ts-json-schema-generator": "^2.10.0",
