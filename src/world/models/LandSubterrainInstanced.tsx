@@ -5,6 +5,7 @@ import { Vector3 } from 'three'
 import { piecesSoFar } from '../../data/pieces'
 import usePieceHoverState from '../../hooks/usePieceHoverState'
 import { ReleaseInstanceBuffers } from '../maphex/ReleaseInstanceBuffers'
+import { useInstanceCapacity } from '../maphex/useInstanceCapacity'
 import useBoundStore from '../../store/store'
 import {
   type BoardHexes,
@@ -16,7 +17,6 @@ import { isFluidTerrainHex, isSolidTerrainHex } from '../../utils/board-utils'
 import {
   HEXGRID_HEXCAP_FLUID_SCALE,
   HEXGRID_HEX_APOTHEM,
-  INSTANCE_LIMIT,
 } from '../../utils/constants'
 import {
   getBoardHex3DCoords,
@@ -139,7 +139,7 @@ export function getLandSubterrainInstanceData(
 
 export default function LandSubterrainInstanced({
   data,
-  limit = INSTANCE_LIMIT,
+  limit,
 }: {
   data: LandSubterrainInstanceDatum[]
   limit?: number
@@ -188,9 +188,10 @@ function SubterrainSizeGroup({
   size: SubterrainSize
   fluidMaterialClass: LandHexFluidMaterialClass | null
   items: LandSubterrainInstanceDatum[]
-  limit: number
+  limit?: number
 }) {
   const ref = React.useRef<InstanceRefType>(null)
+  const capacity = useInstanceCapacity(items.length)
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
@@ -213,7 +214,8 @@ function SubterrainSizeGroup({
 
   return (
     <Instances
-      limit={limit}
+      key={limit ?? capacity}
+      limit={limit ?? capacity}
       range={items.length}
       ref={ref}
       frustumCulled={false}

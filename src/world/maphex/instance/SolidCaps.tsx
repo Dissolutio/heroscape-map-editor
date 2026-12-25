@@ -6,9 +6,10 @@ import { isE2EDeterministic } from '../../../e2e/isE2E'
 import { hashToUnit } from '../../../e2e/seededRandom'
 import usePieceHoverState from '../../../hooks/usePieceHoverState'
 import { ReleaseInstanceBuffers } from '../ReleaseInstanceBuffers'
+import { useInstanceCapacity } from '../useInstanceCapacity'
 import useBoundStore from '../../../store/store'
 import { type BoardHex, HexTerrain } from '../../../types'
-import { HEXGRID_HEXCAP_HEIGHT, INSTANCE_LIMIT } from '../../../utils/constants'
+import { HEXGRID_HEXCAP_HEIGHT } from '../../../utils/constants'
 import { getBoardHex3DCoords } from '../../../utils/map-utils'
 import {
   isDragPassThrough,
@@ -44,13 +45,14 @@ const SolidCaps = ({
   onPointerUp,
   showAll = false,
   hitTestOnly = false,
-  limit = INSTANCE_LIMIT,
+  limit,
 }: DreiCapProps & {
   showAll?: boolean
   hitTestOnly?: boolean
   limit?: number
 }) => {
   const ref = React.useRef<InstanceRefType>(null)
+  const capacity = useInstanceCapacity(boardHexArr.length)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
@@ -71,7 +73,8 @@ const SolidCaps = ({
   if (boardHexArr.length === 0) return null
   return (
     <Instances
-      limit={limit}
+      key={limit ?? capacity}
+      limit={limit ?? capacity}
       range={range}
       ref={ref}
       frustumCulled={false}

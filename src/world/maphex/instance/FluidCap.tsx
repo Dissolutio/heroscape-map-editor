@@ -3,12 +3,12 @@ import type { ThreeEvent } from '@react-three/fiber'
 import React from 'react'
 import usePieceHoverState from '../../../hooks/usePieceHoverState'
 import { ReleaseInstanceBuffers } from '../ReleaseInstanceBuffers'
+import { useInstanceCapacity } from '../useInstanceCapacity'
 import useBoundStore from '../../../store/store'
 import { HexTerrain } from '../../../types'
 import {
   HEXGRID_HEXCAP_FLUID_SCALE,
   HEXGRID_HEX_HEIGHT,
-  INSTANCE_LIMIT,
 } from '../../../utils/constants'
 import { getBoardHex3DCoords } from '../../../utils/map-utils'
 import {
@@ -42,7 +42,7 @@ const FluidCaps = ({
   onPointerUp,
   showAll = false,
   hitTestOnly = false,
-  limit = INSTANCE_LIMIT,
+  limit,
 }: DreiCapProps & {
   showAll?: boolean
   hitTestOnly?: boolean
@@ -52,6 +52,7 @@ const FluidCaps = ({
     (s) => s.isLightsAndShadowsRender,
   )
   const ref = React.useRef<InstanceRefType>(null)
+  const capacity = useInstanceCapacity(boardHexArr.length)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const genericFluidCapColor = useBoundStore((s) => s.genericFluidCapColor)
 
@@ -69,7 +70,8 @@ const FluidCaps = ({
   if (boardHexArr.length === 0) return null
   return (
     <Instances
-      limit={limit}
+      key={limit ?? capacity}
+      limit={limit ?? capacity}
       range={range} // no way there would be this many fluid caps, but with an overhang on every other hex, maybe
       ref={ref}
       frustumCulled={false}

@@ -4,12 +4,10 @@ import React from 'react'
 import { findVoidMatAtTableHex } from '../../../data/voidMat'
 import usePieceHoverState from '../../../hooks/usePieceHoverState'
 import { ReleaseInstanceBuffers } from '../ReleaseInstanceBuffers'
+import { useInstanceCapacity } from '../useInstanceCapacity'
 import useBoundStore from '../../../store/store'
 import { type BoardHex, HexTerrain, SELECT_PEN_MODE } from '../../../types'
-import {
-  HEXGRID_EMPTYHEX_HEIGHT,
-  INSTANCE_LIMIT,
-} from '../../../utils/constants'
+import { HEXGRID_EMPTYHEX_HEIGHT } from '../../../utils/constants'
 import { getBoardHex3DCoords } from '../../../utils/map-utils'
 import {
   pressPieceForDrag,
@@ -44,6 +42,7 @@ const EmptyHexes = ({
   onClick: (event: ThreeEvent<MouseEvent>, boardHex: BoardHex) => void
 }) => {
   const ref = React.useRef<InstanceRefType>(null)
+  const capacity = useInstanceCapacity(boardHexArr.length)
   React.useLayoutEffect(() => {
     if (ref.current) {
       ref.current.userData.boxSelectionInstanceUIDs = getDreiInstanceUIDs(
@@ -57,7 +56,8 @@ const EmptyHexes = ({
     <group userData={{ voidMatDragTable: true }}>
       <Instances
         range={boardHexArr.length}
-        limit={INSTANCE_LIMIT}
+        key={capacity}
+        limit={capacity}
         ref={ref}
         frustumCulled={false} // BUG: otherwise they disappear from view at unexpected angless
         castShadow={false}
