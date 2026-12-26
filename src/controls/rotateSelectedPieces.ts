@@ -1,3 +1,14 @@
+import { isEqual } from 'lodash'
+import { includeSeatedMoves } from '../data/seatedObstacles'
+import {
+  commitPendingTurn,
+  finishPendingTurn,
+  getPendingTurn,
+  onTurnBoundary,
+  setPendingTurn,
+} from './pendingTurn'
+import { presentRotation, settleRotation } from './rotationPresentation'
+import { discardTemporalHistoryEntry, type AppState } from '../store/store'
 import { enqueueSnackbar } from 'notistack'
 import { getGroupRotationBlockedReason } from '../data/evaluateGroupRotation'
 import { includeCastleBaseWallPairs } from '../data/castleBaseWallPairing'
@@ -23,6 +34,61 @@ import {
   getRotationByListStep,
   hasIntegerRotationSteps,
 } from './getPossibleRotationsForPenMode'
+
+let wheelGroup:
+  | {
+      initial: AppState
+      snapshot?: Partial<AppState>
+      timer: ReturnType<typeof setTimeout>
+    }
+  | undefined
+let wheelInput = false
+onTurnBoundary(() => {
+  if (!wheelGroup) return
+  clearTimeout(wheelGroup.timer)
+  wheelGroup = undefined
+})
+
+function commitRotation(
+  args: Parameters<AppState['movePieces']>[0],
+  wheel: boolean,
+) {
+  const state = useBoundStore.getState()
+  const before = useBoundStore.temporal.getState().pastStates
+  state.movePieces({ ...args, restoreSelectionExactly: true })
+  settleRotation(
+    useBoundStore.getState().boardPieces !== state.boardPieces ||
+      args.moves.every((move) => {
+        const piece = state.boardPieces.find((piece) => piece.uid === move.uid)
+        return (
+          piece &&
+          isEqual(piece.pieceCoords, move.newPieceCoords) &&
+          piece.rotation === (move.newRotation ?? piece.rotation)
+        )
+      }),
+  )
+  const after = useBoundStore.temporal.getState().pastStates
+  const snapshot = after[after.length - 1]
+  if (
+    wheel &&
+    wheelGroup &&
+    snapshot &&
+    snapshot !== before[before.length - 1]
+  ) {
+    if (wheelGroup.snapshot) discardTemporalHistoryEntry(snapshot)
+    else wheelGroup.snapshot = snapshot
+    if (
+      isEqual(
+        wheelGroup.initial.boardPieces,
+        useBoundStore.getState().boardPieces,
+      ) &&
+      isEqual(wheelGroup.initial.hexMap, useBoundStore.getState().hexMap)
+    ) {
+      discardTemporalHistoryEntry(wheelGroup.snapshot)
+      wheelGroup.snapshot = undefined
+    }
+  }
+}
 
 function applyMovesToPieces(
   pieces: readonly BoardPiece[],
@@ -113,6 +179,11 @@ export function rotateSelectedPieces(
     showBlocked = true,
   }: { previewNext?: boolean; steps?: number; showBlocked?: boolean } = {},
 ) {
+  const previousTurn = getPendingTurn()
+  if (!wheelInput && !previousTurn) finishPendingTurn()
+  const total = (previousTurn?.steps ?? 0) + direction * steps
+  direction = total < 0 ? -1 : 1
+  steps = Math.abs(total)
   const {
     boardPieces,
     boardHexes,
@@ -121,9 +192,44 @@ export function rotateSelectedPieces(
     cameraMode,
     isTouchFirst,
     rotationPivot: storedRotationPivot,
-    movePieces,
     setPiecePreviews,
   } = useBoundStore.getState()
+  const movePieces = (args: Parameters<AppState['movePieces']>[0]) => {
+    const moves = includeSeatedMoves(
+      args.moves,
+      boardHexes,
+      boardPieces,
+      hexMap.setsUsed,
+    )
+    const target = applyMovesToPieces(boardPieces, moves).map((piece) => {
+      const move = moves.find((item) => item.uid === piece.uid)
+      return move?.newAltitude === undefined
+        ? piece
+        : { ...piece, altitude: move.newAltitude }
+    })
+    const wheel = wheelInput
+    setPendingTurn({
+      steps: total,
+      isCurrent: () => {
+        const current = useBoundStore.getState()
+        return (
+          current.boardPieces === boardPieces &&
+          current.boardHexes === boardHexes &&
+          current.hexMap === hexMap &&
+          current.selectedPieceIDs === selectedPieceIDs
+        )
+      },
+      commit: () => commitRotation(args, wheel),
+    })
+    const reduced =
+      typeof window === 'undefined' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (
+      reduced ||
+      !presentRotation({ source: boardPieces, target, boardHexes })
+    )
+      commitPendingTurn()
+  }
   const selectedBoardPieces = includeFortressBannerPairs(
     includeCastleBaseWallPairs(
       boardPieces.filter((piece) => selectedPieceIDs.includes(piece.uid)),
@@ -270,6 +376,22 @@ export function rotateSelectedPieces(
 }
 
 export function rotateSelectedPiecesWithWheel(direction: 1 | -1) {
+  if (!wheelGroup)
+    wheelGroup = {
+      initial: useBoundStore.getState(),
+      timer: setTimeout(() => finishPendingTurn(), 1500),
+    }
+  clearTimeout(wheelGroup.timer)
+  wheelGroup.timer = setTimeout(() => finishPendingTurn(), 1500)
+  wheelInput = true
+  try {
+    return rotateWheel(direction)
+  } finally {
+    wheelInput = false
+  }
+}
+
+function rotateWheel(direction: 1 | -1) {
   const { boardPieces, selectedPieceIDs } = useBoundStore.getState()
   const selectedPieces = boardPieces.filter((piece) =>
     selectedPieceIDs.includes(piece.uid),

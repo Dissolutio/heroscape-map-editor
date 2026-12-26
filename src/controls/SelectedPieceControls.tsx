@@ -1,3 +1,4 @@
+import { finishPendingTurn } from './pendingTurn'
 import { Button, ButtonGroup } from '@/components/ui/button'
 import { SimpleTooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
@@ -584,6 +585,15 @@ export function SelectedPieceControls({
   }
 
   const moveSelectedPieceAltitude = (delta: number) => {
+    finishPendingTurn()
+    const { boardPieces, selectedPieceIDs } = useBoundStore.getState()
+    const selectedTransformPieces = includeFortressBannerPairs(
+      includeCastleBaseWallPairs(
+        boardPieces.filter((piece) => selectedPieceIDs.includes(piece.uid)),
+        boardPieces,
+      ),
+      boardPieces,
+    )
     if (
       useBoundStore.getState().cameraMode === 'birdsEye' &&
       (delta === 1 || delta === -1)

@@ -1,3 +1,4 @@
+import { finishPendingTurn } from './pendingTurn'
 import type { CameraControls } from '@react-three/drei'
 import { useCallback, useMemo, useRef, type RefObject } from 'react'
 import { Vector3 } from 'three'
@@ -240,6 +241,7 @@ export function useSelectedPieceMove(
 
   const move = useCallback(
     (direction: number) => {
+      finishPendingTurn()
       const state = useBoundStore.getState()
       const marker = state.hexMap.objectiveMarkers?.find(
         (item) => item.uid === state.selectedObjectiveMarkerUID,

@@ -1,3 +1,4 @@
+import { finishPendingTurn } from '../controls/pendingTurn'
 import { enqueueSnackbar } from 'notistack'
 import type { StoreApi } from 'zustand/vanilla'
 import type { AppState } from '../store/store'
@@ -102,6 +103,7 @@ export function createMapAutosaveWriter(
   storage: Pick<MapAutosaveStorage, 'save'>,
   onError: (failure: MapAutosaveFailure) => void,
   delay = 750,
+  beforeFlush: () => void = () => undefined,
 ) {
   let timer: ReturnType<typeof setTimeout> | undefined
   let pending: MapSnapshot | undefined
@@ -133,6 +135,7 @@ export function createMapAutosaveWriter(
   }
 
   const flush = () => {
+    beforeFlush()
     if (timer !== undefined) {
       clearTimeout(timer)
       timer = undefined
@@ -184,7 +187,12 @@ export function createMapAutosave<T extends AutosaveState>(
 ) {
   const storage = options.storage ?? createLocalMapAutosaveStorage()
   const onError = options.onError ?? notifyMapStorageError
-  const writer = createMapAutosaveWriter(storage, onError, options.delay ?? 750)
+  const writer = createMapAutosaveWriter(
+    storage,
+    onError,
+    options.delay ?? 750,
+    () => finishPendingTurn({ preserveUndoGroup: true }),
+  )
   storage.load()
 
   store.subscribe((state, previous) => {

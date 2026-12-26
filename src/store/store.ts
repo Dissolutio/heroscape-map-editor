@@ -1,3 +1,8 @@
+import {
+  finishPendingTurn,
+  getPendingTurn,
+  isCommittingTurn,
+} from '../controls/pendingTurn'
 import { enqueueSnackbar } from 'notistack'
 import { temporal } from 'zundo'
 import { create } from 'zustand'
@@ -25,11 +30,43 @@ let temporalHistoryWasDiscarded = false
 const useBoundStore = create<AppState>()(
   trackStoreSubscriptions(
     temporal(
-      (...a) => ({
-        ...createMapSlice(...a),
-        ...createUISlice(...a),
-        ...createActionLogSlice(...a),
-      }),
+      (...a) => {
+        const map = createMapSlice(...a)
+        const ui = createUISlice(...a)
+        const state = { ...map, ...ui, ...createActionLogSlice(...a) }
+        const commands = new Set([
+          ...Object.keys(map).filter(
+            (key) => typeof map[key as keyof typeof map] === 'function',
+          ),
+          'toggleSelectedPieceID',
+          'setSelectedPieceIDs',
+          'setSelectedObjectiveMarkerUID',
+          'setRotationPivot',
+          'togglePenMode',
+          'toggleLastPenMode',
+          'setDragState',
+          'setCameraMode',
+          'toggleIs2DOpen',
+          'toggleIsPdfOpen',
+          'toggleIsTakingPicture',
+          'toggleCurrentDialog',
+          'toggleViewingLevel',
+          'toggleIsShowStartZones',
+          'toggleIsShowGlyphs',
+          'toggleIsOverlayPiecesFollowLand',
+        ])
+        for (const key of commands) {
+          const command = state[key as keyof AppState]
+          if (typeof command !== 'function') continue
+          Object.assign(state, {
+            [key]: (...args: unknown[]) => {
+              finishPendingTurn()
+              return (command as (...args: unknown[]) => unknown)(...args)
+            },
+          })
+        }
+        return state
+      },
       // undo/redo config object
       {
         limit: 30,
@@ -60,6 +97,22 @@ const useBoundStore = create<AppState>()(
     ),
   ),
 )
+
+// Direct state replacement is unexpected input, not a command against the old
+// board. Validate the pending snapshot before any rendering subscriber sees it.
+useBoundStore.subscribe(() => {
+  if (!isCommittingTurn()) getPendingTurn()
+})
+
+for (const key of ['undo', 'redo'] as const) {
+  const command = useBoundStore.temporal.getState()[key]
+  useBoundStore.temporal.setState({
+    [key]: (...args: Parameters<typeof command>) => {
+      finishPendingTurn()
+      command(...args)
+    },
+  })
+}
 
 let knownPastCount = useBoundStore.temporal.getState().pastStates.length
 let knownFutureCount = useBoundStore.temporal.getState().futureStates.length
@@ -130,12 +183,18 @@ useBoundStore.subscribe((state, previous) => {
 
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') settingsWriter.flush()
+    if (document.visibilityState === 'hidden') {
+      finishPendingTurn()
+      settingsWriter.flush()
+    }
   })
 }
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('pagehide', settingsWriter.flush)
+  window.addEventListener('pagehide', () => {
+    finishPendingTurn()
+    settingsWriter.flush()
+  })
 }
 
 export default useBoundStore
@@ -164,4 +223,10 @@ export function saveMapPortraitWithoutUndo(portrait: string) {
   } finally {
     temporal.resume()
   }
+}
+
+/** Read a board snapshot for saving, sharing or exporting after the turn. */
+export function readCommittedState() {
+  finishPendingTurn()
+  return useBoundStore.getState()
 }

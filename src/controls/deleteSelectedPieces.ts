@@ -1,6 +1,8 @@
+import { finishPendingTurn } from './pendingTurn'
 import useBoundStore from '../store/store'
 
 export function deleteSelectedPieces() {
+  finishPendingTurn()
   const state = useBoundStore.getState()
   const selectedPieceIDs = [...state.selectedPieceIDs]
   state.setPiecePreviews(null)

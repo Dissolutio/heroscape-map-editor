@@ -174,6 +174,7 @@ export interface MapSlice extends MapState {
   movePieces: (args: {
     moves: MovePieceArgs[]
     preserveRotationPivot?: boolean
+    restoreSelectionExactly?: boolean
     preserveExactLevels?: boolean
     keepMovedOverlaysAtRequestedLevel?: boolean
   }) => void
@@ -923,11 +924,13 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
   movePieces: ({
     moves,
     preserveRotationPivot = false,
+    restoreSelectionExactly = false,
     preserveExactLevels = false,
     keepMovedOverlaysAtRequestedLevel = false,
   }: {
     moves: MovePieceArgs[]
     preserveRotationPivot?: boolean
+    restoreSelectionExactly?: boolean
     preserveExactLevels?: boolean
     keepMovedOverlaysAtRequestedLevel?: boolean
   }) => {
@@ -985,7 +988,9 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         ...selectionRecordUIDs.filter((uid) => !selectedOrder.includes(uid)),
       ]
       get().pushPendingUndoSelectionRestore({
-        pieceUIDs: orderedUIDs,
+        pieceUIDs: restoreSelectionExactly
+          ? [...stateBeforeMove.selectedPieceIDs]
+          : orderedUIDs,
         objectiveMarkerUID: null,
       })
     }

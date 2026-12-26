@@ -35,6 +35,8 @@ and dependencies are intentionally omitted.
 
 ## Map State & Stores
 
+- **Pending rotation:** [`src/controls/pendingTurn.ts`](./src/controls/pendingTurn.ts) owns the presentation-before-commit command boundary. [`src/controls/rotationPresentation.ts`](./src/controls/rotationPresentation.ts) connects rotation planning to `PieceMotionLayer` without putting temporary poses into board state.
+
 - **Setup / Providers:** [`src/store/store.ts`](./src/store/store.ts) creates the shared Zustand `useBoundStore`, combines slices, adds Zundo temporal history, supports grouped-wheel history cleanup, and starts map autosave.
 - **Core Entry Points:** [`src/store/map-slice.ts`](./src/store/map-slice.ts) owns map mutations such as `paintTile`, `unpaintTile`, `movePieces`, and `loadMap`; `boardPieces` are expanded into derived `boardHexes`.
 - **Shape conversion:** [`src/utils/map-gen.tsx`](./src/utils/map-gen.tsx) creates blank map scenarios; [`src/data/convertMapShape.ts`](./src/data/convertMapShape.ts) fits bounded shapes using full piece and marker footprints.

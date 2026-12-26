@@ -1,6 +1,6 @@
 import { MdFolderZip } from 'react-icons/md'
 import { useSnackbar } from 'notistack'
-import useBoundStore from '../store/store'
+import useBoundStore, { readCommittedState } from '../store/store'
 import type { MapFileState } from '../types'
 import { getMapFilename } from '../utils/mapFilename'
 import { ControlTabsListItemButton } from '../controls/ControlTabsListItemButton'
@@ -8,10 +8,10 @@ import { writeVirtualscapeMap } from '../data/writeVirtualscapeMapFile'
 
 const DownloadMapFileButtons = () => {
   const hexMap = useBoundStore((state) => state.hexMap)
-  const boardPieces = useBoundStore((state) => state.boardPieces)
   const { enqueueSnackbar } = useSnackbar()
   const fileName = getMapFilename(hexMap.name, hexMap.author)
   const handleClickExportGzip = async () => {
+    const { hexMap, boardPieces } = readCommittedState()
     const filename = `${fileName}.gz`
     const hexMapToUse = { ...hexMap, mapPortraitBase64: '' }
     const data: MapFileState = {
@@ -38,6 +38,7 @@ const DownloadMapFileButtons = () => {
   }
   // lean file version means no map portrait is saved
   const handleClickExportJson = async (isLeanFileVersion: boolean) => {
+    const { hexMap, boardPieces } = readCommittedState()
     const filename = `${fileName}.json`
     const hexMapToUse = isLeanFileVersion
       ? { ...hexMap, mapPortraitBase64: '' }
@@ -61,6 +62,7 @@ const DownloadMapFileButtons = () => {
     // element.remove()
   }
   const handleClickExportVirtualscape = () => {
+    const { hexMap, boardPieces } = readCommittedState()
     const { buffer, skipped } = writeVirtualscapeMap(hexMap, boardPieces)
     const element = document.createElement('a')
     element.href = window.URL.createObjectURL(

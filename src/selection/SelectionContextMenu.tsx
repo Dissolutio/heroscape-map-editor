@@ -1,3 +1,4 @@
+import { readCommittedState } from '../store/store'
 import { Fragment, useLayoutEffect, useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -131,7 +132,13 @@ export default function SelectionContextMenu({
                   closeOnClick={false}
                   onClick={() => {
                     if (!enabled) return
-                    action.run(actionContext)
+                    const current = readCommittedState()
+                    action.run({
+                      ...actionContext,
+                      boardPieces: current.boardPieces,
+                      boardHexes: current.boardHexes,
+                      selectedPieceIDs: current.selectedPieceIDs,
+                    })
                     onClose()
                   }}
                 >
