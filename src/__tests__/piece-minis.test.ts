@@ -11,7 +11,7 @@ import {
   MAX_MINI_BYTES,
   MAX_MINI_FACES,
 } from '../data/pieceMini'
-import { pieceMiniUrl } from '../data/pieceMinis'
+import { pieceMiniUrl, shouldUseTexturedPieceModel } from '../data/pieceMinis'
 import { piecesSoFar } from '../data/pieces'
 import { bakeMini } from '../icon-studio/miniBake'
 import type { Triangle, Vec } from '../icon-studio/miniMesh'
@@ -53,6 +53,14 @@ describe('mini model files', () => {
     for (const id of [Pieces.grass1, Pieces.startZone1, Pieces.glyphPower]) {
       expect(pieceMiniUrl(id)).toBeUndefined()
     }
+  })
+
+  it('uses the textured model only for pictured pieces above Low', () => {
+    expect(shouldUseTexturedPieceModel(Pieces.tree10, 'low')).toBe(false)
+    expect(shouldUseTexturedPieceModel(Pieces.tree10, 'medium')).toBe(true)
+    expect(shouldUseTexturedPieceModel(Pieces.tree10, 'high')).toBe(true)
+    expect(shouldUseTexturedPieceModel(Pieces.grass1, 'high')).toBe(false)
+    expect(shouldUseTexturedPieceModel(Pieces.glyphPower, 'high')).toBe(false)
   })
 
   it('refuses broken files', () => {

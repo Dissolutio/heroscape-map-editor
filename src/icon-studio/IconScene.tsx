@@ -3,11 +3,8 @@ import { useProgress } from '@react-three/drei'
 import { memo, useEffect, useRef } from 'react'
 import type { Group } from 'three'
 import { pictureFamilies } from '../data/pieceIcons'
-import { piecesSoFar } from '../data/pieces'
 import useBoundStore from '../store/store'
-import { type BoardHex, type BoardPiece, PiecePrefixes } from '../types'
-import { MapBoardPiece3D } from '../world/MapBoardPiece3D'
-import { MapHex3D } from '../world/maphex/MapHex3D'
+import { PiecePreviewModel } from '../world/PiecePreviewModel'
 import { createWebGLRenderer } from '../world/webglContext'
 import { DRAWING_SIZE, IconRenderer } from './IconRenderer'
 
@@ -21,46 +18,6 @@ Object.assign(useBoundStore.getState(), {
   // No height rings or numbers.
   isTakingPicture: true,
 })
-
-const noop = () => undefined
-const origin = { q: 0, r: 0, s: 0 }
-
-/** One piece, drawn by the same components as on the map. */
-function PieceModel({ id }: { id: string }) {
-  // Castle bases, walls and arches are drawn from their hex, the rest from
-  // the board piece.
-  if (
-    [
-      PiecePrefixes.castleBase,
-      PiecePrefixes.castleWall,
-      PiecePrefixes.castleArch,
-    ].some((prefix) => id.startsWith(prefix))
-  ) {
-    const boardHex: BoardHex = {
-      ...origin,
-      id: `icon-${id}`,
-      altitude: 1,
-      terrain: piecesSoFar[id].terrain,
-      pieceID: id,
-      boardPieceUID: `icon-${id}`,
-      inventoryID: id,
-      pieceRotation: 0,
-      isObstacleOrigin: true,
-      obstacleHeight: piecesSoFar[id].height,
-    }
-    return (
-      <MapHex3D boardHex={boardHex} forceVisible onPointerUpPaintPiece={noop} />
-    )
-  }
-  const bp: BoardPiece = {
-    uid: `icon-${id}`,
-    inventoryID: id,
-    altitude: 0,
-    rotation: 0,
-    pieceCoords: origin,
-  }
-  return <MapBoardPiece3D bp={bp} forceVisible onPointerUpPaintPiece={noop} />
-}
 
 const ids = pictureFamilies.flatMap((family) => family.ids)
 
@@ -103,7 +60,7 @@ function Pieces({ onReady }: { onReady: (renderer: IconRenderer) => void }) {
         else groups.current.delete(id)
       }}
     >
-      <PieceModel id={id} />
+      <PiecePreviewModel id={id} />
     </group>
   ))
 }

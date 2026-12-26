@@ -1,16 +1,31 @@
 /**
- * The Active Piece's mini model, turning slowly (docs/icon-studio.md). It is
- * drawn on a 2D canvas: a phone already has the map's WebGL canvas. The icon
- * shows until the model has loaded, and stays where there is none.
+ * The Active Piece's turning model (docs/icon-studio.md). Low uses the
+ * lightweight 2D mini; Medium and High use the textured map model.
  */
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { Canvas, useThree } from '@react-three/fiber'
+import { Bounds, Center, useBounds } from '@react-three/drei'
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import type { Group } from 'three'
 import { landMini } from '../data/landMini'
 import { type Mini, miniPainter } from '../data/pieceMini'
-import { keptPieceMini, loadPieceMini } from '../data/pieceMinis'
+import {
+  keptPieceMini,
+  loadPieceMini,
+  shouldUseTexturedPieceModel,
+} from '../data/pieceMinis'
 import { piecesSoFar } from '../data/pieces'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import useBoundStore from '../store/store'
 import { isFluidTerrainHex } from '../utils/board-utils'
+import { PiecePreviewModel } from '../world/PiecePreviewModel'
+import { createWebGLRenderer } from '../world/webglContext'
 import { footprint, usePieceColor } from './PieceFootprintPreview'
 
 const SECONDS_PER_TURN = 20
@@ -66,6 +81,15 @@ function useMini(id: string): Mini | undefined {
 
 function LoadedModel({ id, children }: { id: string; children: ReactNode }) {
   const mini = useMini(id)
+  const effectiveGraphicsTier = useBoundStore((s) => s.effectiveGraphicsTier)
+  if (shouldUseTexturedPieceModel(id, effectiveGraphicsTier)) {
+    return (
+      <TexturedModel
+        id={id}
+        fallback={mini ? <TurningModel mini={mini} id={id} /> : children}
+      />
+    )
+  }
   return mini ? <TurningModel mini={mini} id={id} /> : children
 }
 
@@ -149,5 +173,101 @@ function TurningModel({ mini, id }: { mini: Mini; id: string }) {
       className="active-piece-model"
       data-piece={id}
     />
+  )
+}
+
+function TexturedModel({ id, fallback }: { id: string; fallback: ReactNode }) {
+  const [ready, setReady] = useState(false)
+  const onReady = useCallback(() => setReady(true), [])
+  return (
+    <>
+      {!ready && fallback}
+      <Canvas
+        aria-hidden="true"
+        className="active-piece-model"
+        data-piece={id}
+        dpr={1}
+        frameloop="demand"
+        gl={(canvas) => createWebGLRenderer(canvas)}
+        camera={{ position: [2, 1.5, 2], fov: 35, near: 0.01, far: 100 }}
+        onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
+      >
+        <ambientLight intensity={1.25} />
+        <directionalLight position={[2, 4, 3]} intensity={1.5} />
+        <Bounds fit clip observe margin={1.3}>
+          <TexturedPiece id={id} onReady={onReady} />
+        </Bounds>
+      </Canvas>
+    </>
+  )
+}
+
+function TexturedPiece({ id, onReady }: { id: string; onReady: () => void }) {
+  const group = useRef<Group>(null)
+  const bounds = useBounds()
+  const { gl, invalidate } = useThree()
+  const isStill = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const isDragging = useBoundStore(
+    (s) => !!s.dragPreview || !!s.objectiveMarkerDragPreview,
+  )
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const model = group.current
+      if (!model) return
+      let found = false
+      model.traverse((object) => {
+        if (object.type === 'Mesh') found = true
+      })
+      if (!found) return
+      clearInterval(timer)
+      bounds.refresh().fit()
+      onReady()
+    }, 100)
+    return () => clearInterval(timer)
+  }, [bounds, onReady])
+  useEffect(() => {
+    if (isStill || isDragging) return
+    let frame = 0
+    let timer = 0
+    let last = 0
+    let lastLook = 0
+    let covered = true
+    const step = (now: number) => {
+      if (now - lastLook >= WAIT_MS) {
+        lastLook = now
+        covered = isCovered(gl.domElement)
+      }
+      if (document.hidden || covered) {
+        last = 0
+        timer = window.setTimeout(() => {
+          frame = requestAnimationFrame(step)
+        }, WAIT_MS)
+        return
+      }
+      if (!last) last = now - FRAME_MS
+      if (now - last >= FRAME_MS) {
+        const seconds = Math.min(0.1, (now - last) / 1000)
+        last = now
+        if (group.current) {
+          group.current.rotation.y += (seconds / SECONDS_PER_TURN) * Math.PI * 2
+        }
+        invalidate()
+      }
+      timer = window.setTimeout(() => {
+        frame = requestAnimationFrame(step)
+      }, FRAME_MS)
+    }
+    frame = requestAnimationFrame(step)
+    return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+    }
+  }, [gl, invalidate, isStill, isDragging])
+  return (
+    <group ref={group}>
+      <Center>
+        <PiecePreviewModel id={id} />
+      </Center>
+    </group>
   )
 }

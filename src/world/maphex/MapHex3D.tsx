@@ -29,11 +29,13 @@ export const MapHex3D = ({
   onPointerUpPaintPiece,
   forceVisible,
   hitTestOnly,
+  presentationOnly = false,
 }: {
   boardHex: BoardHex
   onPointerUpPaintPiece: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
   forceVisible?: boolean
   hitTestOnly?: boolean
+  presentationOnly?: boolean
 }) => {
   const isTopOutlinedInterlockHexes = useBoundStore(
     (s) => s.isTopOutlinedInterlockHexes,
@@ -78,35 +80,41 @@ export const MapHex3D = ({
 
   // castle pieces render from their hexes: drag-to-move hooks (press to
   // drag a selected one; while dragging another piece, this is a target)
-  const dragHandlers = {
-    onPointerDown: (e: ThreeEvent<PointerEvent>) =>
-      pressPieceForDrag(e, boardHex.boardPieceUID, boardHex),
-    onPointerMove: (e: ThreeEvent<PointerEvent>) => {
-      if (reportObjectiveMarkerDragTarget(boardHex, e)) return
-      if (
-        reportDragTargetHex(
-          boardHex,
-          undefined,
-          {
-            x: e.point.x,
-            z: e.point.z,
-          },
-          { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
-        )
-      ) {
-        e.stopPropagation()
+  const dragHandlers = presentationOnly
+    ? {}
+    : {
+        onPointerDown: (e: ThreeEvent<PointerEvent>) =>
+          pressPieceForDrag(e, boardHex.boardPieceUID, boardHex),
+        onPointerMove: (e: ThreeEvent<PointerEvent>) => {
+          if (reportObjectiveMarkerDragTarget(boardHex, e)) return
+          if (
+            reportDragTargetHex(
+              boardHex,
+              undefined,
+              {
+                x: e.point.x,
+                z: e.point.z,
+              },
+              { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
+            )
+          ) {
+            e.stopPropagation()
+          }
+        },
       }
-    },
-  }
 
   const content = (
     <>
-      <HexCapHeightTextDisplay
-        boardHex={boardHex}
-        position={new Vector3(x, y + 0.2, z)}
-      />
-      {isHeightRingedHex && <HeightRing position={new Vector3(x, y, z)} />}
-      {isTopOutlinedInterlockHex && (
+      {!presentationOnly && (
+        <HexCapHeightTextDisplay
+          boardHex={boardHex}
+          position={new Vector3(x, y + 0.2, z)}
+        />
+      )}
+      {!presentationOnly && isHeightRingedHex && (
+        <HeightRing position={new Vector3(x, y, z)} />
+      )}
+      {!presentationOnly && isTopOutlinedInterlockHex && (
         <TopOutlineInterlockHex
           position={
             new Vector3(

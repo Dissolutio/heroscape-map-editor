@@ -54,13 +54,15 @@ Open the studio to check its look, then run
 symbol, and `src/__tests__/piece-icon-manifest.test.ts` fails. Build the
 pictures again after changing a model or its materials.
 
-## Mini models for the Active Piece
+## Active Piece models
 
-The Active Piece on the Build dock is a small 3D model that turns. It is drawn
-on a 2D canvas, so the light is baked into its face colors.
+The Active Piece on the Build dock turns slowly. On Low graphics it uses a
+small model drawn on a 2D canvas, with light baked into its face colors. On
+Medium and High it uses the same textured 3D model as the map. The icon stays
+visible until that model loads; pieces without a model keep their icon.
 
 ```sh
-npm run minis:build                   # all pieces that have a picture
+npm run minis:build                   # Low-tier minis for pictured pieces
 npm run minis:build -- --piece tr10   # one piece
 ```
 
@@ -71,6 +73,8 @@ same files on the same computer. It takes about four minutes for all of them.
 The look saved in the studio does not apply to minis. Build a piece's mini
 again after changing its model or materials, and look at it turning: a very
 thin or very tangled model may come out poorly (`src/icon-studio/miniBake.ts`).
+The icon studio and Active Piece share the map's piece renderers through
+`src/world/PiecePreviewModel.tsx`.
 
 Land tiles have no files: `src/data/landMini.ts` builds them from the piece's
 hexes and terrain color. Glyphs, start zones and objective markers keep their

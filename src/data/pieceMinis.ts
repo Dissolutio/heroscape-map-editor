@@ -4,6 +4,7 @@
  */
 import { pictureFamilies } from './pieceIcons'
 import { decodeMini, type Mini } from './pieceMini'
+import type { GraphicsTier } from '../local-storage/settings'
 
 /** How many minis stay in memory. */
 export const KEPT_MINIS = 6
@@ -14,6 +15,13 @@ const kept = new Map<string, Mini>()
 /** Where a piece's mini is, for the pieces that have a picture. */
 export function pieceMiniUrl(id: string) {
   return pieces.has(id) ? `/piece-minis/${id}.bin` : undefined
+}
+
+export function shouldUseTexturedPieceModel(
+  id: string,
+  effectiveGraphicsTier: GraphicsTier,
+) {
+  return effectiveGraphicsTier !== 'low' && pieces.has(id)
 }
 
 export function keptPieceMini(id: string) {
