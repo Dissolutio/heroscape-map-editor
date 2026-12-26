@@ -70,7 +70,7 @@ export function addPiece({
   allowUnsupportedGlyph = permissive,
   allowDuplicate = permissive,
   reportConflict,
-  reuseBoardHexes = false,
+  reuseBoardHexes,
 }: {
   piece: Piece
   boardHexes: BoardHexes
@@ -92,20 +92,24 @@ export function addPiece({
   allowDuplicate?: boolean
   reportConflict?: ReportConflict
   /**
-   * Write land and fluid into `boardHexes` itself instead of into a copy. Only
-   * for a replay that owns the object, throws the previous grid away, and has
-   * no blocked-hex pieces on it (their checks read the grid as it was).
+   * Only for a permissive replay that owns the grid. Land and fluid can
+   * write directly before the first blocker. Otherwise buffer the writes
+   * so the conflict checks can still read the pre-placement grid.
    */
-  reuseBoardHexes?: boolean
+  reuseBoardHexes?: 'before-blockers' | 'after-blockers'
 }): AddPieceReturn {
   let addPieceError: AddRemovePieceError
   const uid = incomingUid ?? nanoid(10)
-  // Copying the whole grid for every piece made a replay quadratic.
-  const newBoardHexes =
-    reuseBoardHexes &&
+  const writeDirectly =
+    reuseBoardHexes === 'before-blockers' &&
     (isSolidTerrainHex(piece.terrain) || isFluidTerrainHex(piece.terrain))
-      ? boardHexes
-      : clone(boardHexes)
+  // Placement reads by key and replaces hex objects. The temporary grid
+  // inherits untouched hexes and owns only this placement's writes.
+  const pendingBoardHexes: BoardHexes | undefined =
+    reuseBoardHexes && !writeDirectly ? Object.create(boardHexes) : undefined
+  const newBoardHexes = writeDirectly
+    ? boardHexes
+    : (pendingBoardHexes ?? clone(boardHexes))
   const newBoardPieces: BoardPieces = clone(boardPieces)
   const supportingLaurPillar = isLaurPillarID(piece.id)
     ? getSupportingLaurPillar(boardPieces, {
@@ -1049,7 +1053,9 @@ export function addPiece({
   }
 
   return {
-    newBoardHexes,
+    newBoardHexes: pendingBoardHexes
+      ? Object.assign(boardHexes, pendingBoardHexes)
+      : newBoardHexes,
     newBoardPieces,
     error: addPieceError,
     displacedUIDs: [...displacedUIDs],
