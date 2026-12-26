@@ -1,3 +1,4 @@
+import { finishPendingTurn } from '../../controls/pendingTurn'
 import {
   doubleTap,
   flickDown,
@@ -941,6 +942,7 @@ export function pressPieceForDrag(
     return
   }
   if (event.button !== 0 || state.phase !== 'idle') return
+  finishPendingTurn()
   const {
     selectedPieceIDs,
     boardPieces,

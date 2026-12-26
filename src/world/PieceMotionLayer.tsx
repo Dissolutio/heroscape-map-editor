@@ -1,3 +1,12 @@
+import {
+  commitPendingTurn,
+  isCommittingTurn,
+  onTurnCancelled,
+} from '../controls/pendingTurn'
+import {
+  subscribeToRotationPresentation,
+  subscribeToRotationSettled,
+} from '../controls/rotationPresentation'
 import { useFrame, useThree } from '@react-three/fiber'
 import { InspectionObjectiveMarker } from './models/ObjectiveMarkers3D'
 import { getSurfaceAltitudeByPieceUID } from '../utils/map-utils'
@@ -5,6 +14,8 @@ import {
   Suspense,
   type MutableRefObject,
   useEffect,
+  useCallback,
+  useLayoutEffect,
   useMemo,
   useRef,
   useSyncExternalStore,
@@ -72,16 +83,29 @@ type ActiveMotion = PieceMotion & {
   toAltitudeIncrement: number
   useExistingVisuals?: boolean
   /** The clock starts on the first frame that can draw the moving piece. */
+  pendingTurn?: boolean
+  holding?: boolean
   hasStarted?: boolean
 }
 
 const activeMotions = new Map<string, ActiveMotion>()
 const emptyMotions: ActiveMotion[] = []
 let motionSnapshot: ActiveMotion[] = emptyMotions
+let hiddenMotionUIDs = new Set<string>()
 const motionListeners = new Set<() => void>()
 
 function publishMotions() {
   motionSnapshot = [...activeMotions.values()]
+  const hidden = new Set(
+    motionSnapshot
+      .filter((motion) => !motion.useExistingVisuals && !motion.holding)
+      .map((motion) => motion.uid),
+  )
+  if (
+    hidden.size !== hiddenMotionUIDs.size ||
+    [...hidden].some((uid) => !hiddenMotionUIDs.has(uid))
+  )
+    hiddenMotionUIDs = hidden
   for (const listener of motionListeners) listener()
 }
 
@@ -105,19 +129,10 @@ function samePose(first: BoardPiece, second: BoardPiece) {
 }
 
 export function usePieceMotionUIDs() {
-  const motions = useSyncExternalStore(
+  return useSyncExternalStore(
     subscribeToMotions,
-    getMotionSnapshot,
-    getMotionSnapshot,
-  )
-  return useMemo(
-    () =>
-      new Set(
-        motions
-          .filter(({ useExistingVisuals }) => !useExistingVisuals)
-          .map(({ uid }) => uid),
-      ),
-    [motions],
+    () => hiddenMotionUIDs,
+    () => hiddenMotionUIDs,
   )
 }
 
@@ -218,6 +233,7 @@ function getMotionMatrix(motion: ActiveMotion, time: number) {
 
 function getMotionCorrectionMatrix(motion: ActiveMotion, time: number) {
   const current = getMotionMatrix(motion, time)
+  if (motion.pendingTurn) return current
   const target = getMotionMatrix(motion, motion.startedAt + motion.duration)
   return current.multiply(target.invert())
 }
@@ -267,109 +283,191 @@ export function PieceMotionLayer(props: PieceMotionLayerProps) {
     previousMotionCount.current = motions.length
   }, [motions.length])
 
-  useEffect(
-    () =>
-      useBoundStore.subscribe((state, previous) => {
-        if (state.boardPieces === previous.boardPieces) return
-        if (prefersReducedMotion()) {
-          if (activeMotions.size) {
-            activeMotions.clear()
-            publishMotions()
-          }
-          return
+  useEffect(() => {
+    const animate = (
+      state: ReturnType<typeof useBoundStore.getState>,
+      previous: ReturnType<typeof useBoundStore.getState>,
+      pendingTurn = false,
+    ) => {
+      if (state.boardPieces === previous.boardPieces) return
+      if (prefersReducedMotion()) {
+        if (activeMotions.size) {
+          activeMotions.clear()
+          publishMotions()
         }
+        return
+      }
 
-        const now = performance.now()
-        const nextMotions = createPieceMotions(
-          previous.boardPieces,
-          state.boardPieces,
-          now,
-        )
-        const selectedUIDs = new Set(state.selectedPieceIDs)
-        const useExistingVisuals =
-          nextMotions.length > 64 &&
-          !isFlatBirdsEyeRef.current &&
-          nextMotions.every(({ uid }) => selectedUIDs.has(uid))
-        const nextPiecesByUID = new Map(
-          state.boardPieces.map((piece) => [piece.uid, piece]),
-        )
-        const nextUIDs = new Set(nextMotions.map(({ uid }) => uid))
-        let changed = false
-        for (const uid of activeMotions.keys()) {
-          const active = activeMotions.get(uid)
-          const current = nextPiecesByUID.get(uid)
+      const now = performance.now()
+      const nextMotions = createPieceMotions(
+        previous.boardPieces,
+        state.boardPieces,
+        now,
+      )
+      // A full cycle still needs a return animation even though the target
+      // equals the committed source and createPieceMotions omits that pose.
+      if (pendingTurn) {
+        for (const active of activeMotions.values()) {
+          const target = state.boardPieces.find(
+            (piece) => piece.uid === active.uid,
+          )
           if (
-            !current ||
-            (active && !nextUIDs.has(uid) && !samePose(active.to, current))
+            active.pendingTurn &&
+            target &&
+            !nextMotions.some((motion) => motion.uid === active.uid)
           ) {
-            activeMotions.delete(uid)
-            refs.current.delete(uid)
-            changed = true
+            nextMotions.push({ ...active, to: target, startedAt: now })
           }
         }
-        for (const motion of nextMotions) {
-          const previousMotion = activeMotions.get(motion.uid)
-          const from = previousMotion
-            ? getPieceMotionPose(
-                previousMotion,
-                previousMotion.hasStarted || previousMotion.useExistingVisuals
-                  ? now
-                  : previousMotion.startedAt,
-              )
-            : motion.from
-          const rotationTarget = previousMotion
-            ? getRetargetedRotationTarget(previousMotion, motion)
-            : motion.rotationTarget
-          const support = previousMotion
-            ? {
-                underHexes: previousMotion.underHexes,
-                isShipDeckUnder: previousMotion.isShipDeckUnder,
-              }
+      }
+      const selectedUIDs = new Set(state.selectedPieceIDs)
+      const useExistingVisuals =
+        !isFlatBirdsEyeRef.current &&
+        (pendingTurn ||
+          (nextMotions.length > 64 &&
+            nextMotions.every(({ uid }) => selectedUIDs.has(uid))))
+      const nextPiecesByUID = new Map(
+        state.boardPieces.map((piece) => [piece.uid, piece]),
+      )
+      const nextUIDs = new Set(nextMotions.map(({ uid }) => uid))
+      let changed = false
+      for (const uid of activeMotions.keys()) {
+        const active = activeMotions.get(uid)
+        const current = nextPiecesByUID.get(uid)
+        if (
+          !current ||
+          (active && !nextUIDs.has(uid) && !samePose(active.to, current))
+        ) {
+          activeMotions.delete(uid)
+          refs.current.delete(uid)
+          changed = true
+        }
+      }
+      for (const motion of nextMotions) {
+        const previousMotion = activeMotions.get(motion.uid)
+        const from = previousMotion
+          ? getPieceMotionPose(
+              previousMotion,
+              previousMotion.hasStarted || previousMotion.useExistingVisuals
+                ? now
+                : previousMotion.startedAt,
+            )
+          : motion.from
+        const rotationTarget = previousMotion
+          ? getRetargetedRotationTarget(previousMotion, motion)
+          : motion.rotationTarget
+        const support = previousMotion
+          ? {
+              underHexes: previousMotion.underHexes,
+              isShipDeckUnder: previousMotion.isShipDeckUnder,
+            }
+          : pendingTurn && useExistingVisuals
+            ? { underHexes: [], isShipDeckUnder: false }
             : getSupportData(from, previous.boardPieces, previous.boardHexes)
-          const definition = piecesSoFar[motion.from.inventoryID]
-          const destinationSupport = getSupportData(
-            motion.to,
-            state.boardPieces,
-            state.boardHexes,
-          )
-          const fromAltitudeIncrement = previousMotion
-            ? previousMotion.fromAltitudeIncrement
+        const definition = piecesSoFar[motion.from.inventoryID]
+        const destinationSupport =
+          pendingTurn && useExistingVisuals
+            ? support
+            : getSupportData(motion.to, state.boardPieces, state.boardHexes)
+        const fromAltitudeIncrement =
+          pendingTurn && useExistingVisuals
+            ? 0
+            : previousMotion
+              ? previousMotion.fromAltitudeIncrement
+              : definition
+                ? getLandPieceGhostAltitudeIncrement({
+                    pieceTerrain: definition.terrain,
+                    placementAltitude: from.altitude,
+                    underHexes: support.underHexes,
+                    isShipDeckUnder: support.isShipDeckUnder,
+                  })
+                : 0
+        const toAltitudeIncrement =
+          pendingTurn && useExistingVisuals
+            ? 0
             : definition
               ? getLandPieceGhostAltitudeIncrement({
                   pieceTerrain: definition.terrain,
-                  placementAltitude: from.altitude,
-                  underHexes: support.underHexes,
-                  isShipDeckUnder: support.isShipDeckUnder,
+                  placementAltitude: motion.to.altitude,
+                  underHexes: destinationSupport.underHexes,
+                  isShipDeckUnder: destinationSupport.isShipDeckUnder,
                 })
               : 0
-          const toAltitudeIncrement = definition
-            ? getLandPieceGhostAltitudeIncrement({
-                pieceTerrain: definition.terrain,
-                placementAltitude: motion.to.altitude,
-                underHexes: destinationSupport.underHexes,
-                isShipDeckUnder: destinationSupport.isShipDeckUnder,
-              })
-            : 0
-          activeMotions.set(motion.uid, {
-            ...motion,
-            from,
-            visualFrom: previousMotion?.visualFrom ?? motion.from,
-            sourceBoardHexes:
-              previousMotion?.sourceBoardHexes ?? previous.boardHexes,
-            rotationTarget,
-            rotationPivot:
-              previousMotion?.rotationPivot ?? motion.rotationPivot,
-            ...support,
-            fromAltitudeIncrement,
-            toAltitudeIncrement,
-            useExistingVisuals,
-          })
-          changed = true
-        }
-        if (changed) publishMotions()
-      }),
-    [],
-  )
+        activeMotions.set(motion.uid, {
+          ...motion,
+          from,
+          visualFrom: previousMotion?.visualFrom ?? motion.from,
+          sourceBoardHexes:
+            previousMotion?.sourceBoardHexes ?? previous.boardHexes,
+          rotationTarget,
+          rotationPivot: previousMotion?.rotationPivot ?? motion.rotationPivot,
+          ...support,
+          fromAltitudeIncrement,
+          toAltitudeIncrement,
+          useExistingVisuals,
+          pendingTurn,
+        })
+        changed = true
+      }
+      if (changed) publishMotions()
+    }
+    const unsubscribe = useBoundStore.subscribe((state, previous) => {
+      if (!isCommittingTurn()) animate(state, previous)
+    })
+    const unpresent = subscribeToRotationPresentation(
+      ({ source, target, boardHexes }) => {
+        const state = useBoundStore.getState()
+        animate(
+          { ...state, boardPieces: target },
+          { ...state, boardPieces: source, boardHexes },
+          true,
+        )
+      },
+    )
+    const unsettle = subscribeToRotationSettled((success) => {
+      if (!success) {
+        const state = useBoundStore.getState()
+        const target = state.boardPieces.map(
+          (piece) => activeMotions.get(piece.uid)?.to ?? piece,
+        )
+        animate(state, { ...state, boardPieces: target })
+        return
+      }
+      for (const motion of activeMotions.values()) {
+        if (!motion.pendingTurn) continue
+        motion.pendingTurn = false
+        motion.holding = true
+        motion.startedAt = performance.now() - motion.duration
+        motion.hasStarted = true
+      }
+      publishMotions()
+    })
+    const uncancel = onTurnCancelled(() => {
+      activeMotions.clear()
+      publishMotions()
+    })
+    return () => {
+      unsubscribe()
+      unpresent()
+      unsettle()
+      uncancel()
+    }
+  }, [])
+
+  // Holding motions no longer hide the normal pieces. Their final source copies
+  // survive the React commit that restores those pieces, then leave together.
+  useLayoutEffect(() => {
+    const held = motions.filter((motion) => motion.holding)
+    if (!held.length) return
+    const frame = requestAnimationFrame(() => {
+      for (const motion of held) {
+        if (activeMotions.get(motion.uid) === motion)
+          activeMotions.delete(motion.uid)
+      }
+      publishMotions()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [motions])
 
   return (
     <>
@@ -433,17 +531,22 @@ function PieceMotionFrame({
     new Map<Object3D, { matrix: Matrix4; matrixAutoUpdate: boolean }>(),
   )
   const existingSignature = useRef('')
+  const existingSourceBoard = useRef(useBoundStore.getState().boardHexes)
   const existingUsesSharedTransform = useRef(false)
   const motionTransforms = useRef(new Map<string, Matrix4>())
 
-  const restoreExistingNodes = () => {
+  const restoreExistingNodes = useCallback(() => {
     for (const nodes of existingNodes.current.values()) {
       for (const node of nodes) {
         const base = existingBaseMatrices.current.get(node)
         if (base) {
+          const boardChanged =
+            existingSourceBoard.current !== useBoundStore.getState().boardHexes
           node.matrix.copy(base.matrix)
           node.matrixAutoUpdate = base.matrixAutoUpdate
-          if (base.matrixAutoUpdate) {
+          if (boardChanged) {
+            node.updateMatrix()
+          } else if (base.matrixAutoUpdate) {
             base.matrix.decompose(node.position, node.quaternion, node.scale)
           }
           node.matrixWorldNeedsUpdate = true
@@ -456,7 +559,7 @@ function PieceMotionFrame({
     motionTransforms.current.clear()
     existingUsesSharedTransform.current = false
     publishPieceMotionTransforms(motionTransforms.current)
-  }
+  }, [])
 
   useFrame(({ invalidate }) => {
     if (!motionSnapshot.length) return
@@ -471,6 +574,7 @@ function PieceMotionFrame({
       .join('|')
     if (signature !== existingSignature.current) {
       restoreExistingNodes()
+      existingSourceBoard.current = useBoundStore.getState().boardHexes
       const byUID = new Set(existingMotions.map(({ uid }) => uid))
       for (const uid of byUID) existingNodes.current.set(uid, [])
       scene.traverse((node) => {
@@ -487,7 +591,10 @@ function PieceMotionFrame({
         })
         node.userData.pieceMotionUID = uid
       })
-      for (const motion of existingMotions) motion.startedAt = now
+      for (const motion of existingMotions) {
+        if (!motion.holding)
+          motion.startedAt = now - (motion.pendingTurn ? 8 : 0)
+      }
       existingSignature.current = existingMotions
         .map(({ uid, startedAt }) => `${uid}:${startedAt}`)
         .join('|')
@@ -528,7 +635,7 @@ function PieceMotionFrame({
     for (const motion of motionSnapshot) {
       if (motion.useExistingVisuals || motion.hasStarted) continue
       // Building the moving copy can outlast the whole turn.
-      motion.startedAt = now
+      motion.startedAt = now - (motion.pendingTurn ? 8 : 0)
       motion.hasStarted = true
     }
     if (motionFrameListeners.size) {
@@ -550,7 +657,11 @@ function PieceMotionFrame({
         group.matrix.copy(getMotionMatrix(motion, now))
         group.matrixWorldNeedsUpdate = true
       }
-      if (getPieceMotionProgress(motion, now) >= 1) {
+      if (
+        !motion.pendingTurn &&
+        !motion.holding &&
+        getPieceMotionProgress(motion, now) >= 1
+      ) {
         activeMotions.delete(motion.uid)
         refs.current.delete(motion.uid)
         completed = true
@@ -571,7 +682,7 @@ function PieceMotionFrame({
         }
         node.matrixWorldNeedsUpdate = true
       }
-      if (progress >= 1) {
+      if (!motion.pendingTurn && !motion.holding && progress >= 1) {
         activeMotions.delete(motion.uid)
         completed = true
       }
@@ -579,17 +690,28 @@ function PieceMotionFrame({
     if (
       existingMotions.length &&
       existingMotions.every(
-        (motion) => getPieceMotionProgress(motion, now) >= 1,
+        (motion) =>
+          !motion.pendingTurn &&
+          !motion.holding &&
+          getPieceMotionProgress(motion, now) >= 1,
       )
     ) {
       restoreExistingNodes()
       existingSignature.current = ''
     }
+    if (
+      motionSnapshot.some((motion) => motion.pendingTurn) &&
+      motionSnapshot
+        .filter((motion) => motion.pendingTurn)
+        .every((motion) => getPieceMotionProgress(motion, now) >= 1)
+    ) {
+      commitPendingTurn()
+    }
     if (completed) publishMotions()
     if (motionSnapshot.length) invalidate()
-  })
+  }, -1)
 
-  useEffect(() => () => restoreExistingNodes(), [])
+  useLayoutEffect(() => () => restoreExistingNodes(), [restoreExistingNodes])
 
   const cloneMotions = motions.filter(
     ({ useExistingVisuals }) => !useExistingVisuals,

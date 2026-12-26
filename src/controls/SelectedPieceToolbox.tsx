@@ -1,3 +1,4 @@
+import { finishPendingTurn } from './pendingTurn'
 import type { CameraControls } from '@react-three/drei'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -183,6 +184,15 @@ export function SelectedPieceToolbox({
     ? transformPieces.every((selected) => selected.altitude > 0)
     : selectedPieces.some((selected) => selected.altitude > 0)
   const moveLevel = (delta: 1 | -1) => {
+    finishPendingTurn()
+    const { boardPieces, selectedPieceIDs } = useBoundStore.getState()
+    const transformPieces = includeFortressBannerPairs(
+      includeCastleBaseWallPairs(
+        boardPieces.filter((piece) => selectedPieceIDs.includes(piece.uid)),
+        boardPieces,
+      ),
+      boardPieces,
+    )
     if (!firstPiece) return
     // Bird's eye moves pieces to exact levels, explains refusals and keeps
     // the piece's level in view.

@@ -1,3 +1,4 @@
+import { finishPendingTurn } from './pendingTurn'
 import { enqueueSnackbar } from 'notistack'
 import { includeCastleBaseWallPairs } from '../data/castleBaseWallPairing'
 import { includeFortressBannerPairs } from '../data/fortressBanner'
@@ -12,6 +13,7 @@ import { getPieceDisplayedLevel } from '../data/placementLevels'
 import useBoundStore from '../store/store'
 
 export function navigateBirdsEyeLevel(direction: 1 | -1) {
+  finishPendingTurn()
   const state = useBoundStore.getState()
   const { levels } = getBirdsEyeLevels(
     { boardHexes: state.boardHexes, boardPieces: state.boardPieces },
@@ -26,6 +28,7 @@ export function navigateBirdsEyeLevel(direction: 1 | -1) {
 }
 
 export function moveSelectedBirdsEyeLevel(direction: 1 | -1) {
+  finishPendingTurn()
   const state = useBoundStore.getState()
   const board = {
     boardHexes: state.boardHexes,

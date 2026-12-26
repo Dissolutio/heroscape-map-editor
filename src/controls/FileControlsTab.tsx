@@ -21,7 +21,7 @@ import DownloadMapFileButtons from '../layout/DownloadMapFileButtons'
 import { LoadMapButtons } from '../layout/LoadMapButtons'
 import { DIALOGS } from '../layout/dialogNames'
 import { isDesktop } from '../platform'
-import useBoundStore from '../store/store'
+import useBoundStore, { readCommittedState } from '../store/store'
 import { downloadBlob, downloadSvgString } from '../svg-map/exportSvg'
 import {
   combineSvgExportPages,
@@ -63,6 +63,7 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
   )
   const { enqueueSnackbar } = useSnackbar()
   const checkExportExtent = () => {
+    const { hexMap, boardPieces, boardHexes } = readCommittedState()
     const { boardPieces: exportPieces } = withoutUndrawnExportPieces(
       boardHexes,
       boardPieces,
@@ -84,6 +85,7 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
     return true
   }
   const warnAboutMarkerOverlaps = (format: 'PDF' | 'SVG') => {
+    const { hexMap, boardPieces } = readCommittedState()
     const warning = getObjectiveMarkerExportWarning(
       hexMap.objectiveMarkers ?? [],
       boardPieces,
@@ -120,6 +122,7 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
     setIsSvgOpen(!isSvgOpen)
   }
   const handleDownloadCurrent2DSvg = async () => {
+    const { hexMap } = readCommittedState()
     if (!checkExportExtent()) return
     // we place the overlay level as one whole level above the last piece
     const overlayPageIndex = viewingLevel - overlayLevel
@@ -185,6 +188,7 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
       ? sanitizedMapName
       : 'Map'
   const renderWholeMapPages = async () => {
+    const { boardPieces } = readCommittedState()
     const pages = []
     for (const [index, level] of levelsToExport.entries()) {
       pages.push({
@@ -227,6 +231,7 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
     return pages
   }
   const handleDownloadLegend = async () => {
+    const { hexMap, boardPieces } = readCommittedState()
     if (!checkExportExtent()) return
     if (!hexMap || !boardPieces.length) return
     setIsExportingSvg(true)
@@ -246,6 +251,7 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
     }
   }
   const handleDownloadWholeMapZip = async () => {
+    const { hexMap } = readCommittedState()
     if (!checkExportExtent()) return
     if (!hexMap) return
     setIsExportingSvg(true)
@@ -275,6 +281,7 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
     }
   }
   const handleDownloadWholeMapSvg = async () => {
+    const { hexMap } = readCommittedState()
     if (!checkExportExtent()) return
     if (!hexMap) return
     setIsExportingSvg(true)
@@ -296,6 +303,7 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
     }
   }
   const handleDownloadPng = async () => {
+    const { hexMap } = readCommittedState()
     try {
       const image = new Image()
       image.src = mapPortraitBase64
@@ -321,6 +329,7 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
     }
   }
   const handleDownloadJpg = async () => {
+    const { hexMap } = readCommittedState()
     try {
       const image = new Image()
       image.src = mapPortraitBase64
@@ -355,6 +364,7 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
   //   }
   // }
   const buildShareUrl = (viewMode?: 'a' | 'b') => {
+    const { hexMap, boardPieces } = readCommittedState()
     const result = buildShareUrlWithFallback({
       hexMap: hexMap,
       boardPieces: boardPieces,

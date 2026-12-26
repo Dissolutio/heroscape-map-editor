@@ -1,3 +1,4 @@
+import { finishPendingTurn } from '../controls/pendingTurn'
 import { Button } from '@/components/ui/button'
 import { isEqual } from 'lodash'
 import { closeSnackbar, enqueueSnackbar } from 'notistack'
@@ -250,6 +251,7 @@ export function installPieceWheelRotation(canvas: HTMLCanvasElement) {
 
     if (action === 'drag' || hasDragRotationPress()) return
     if (action === 'zoom') {
+      finishPendingTurn()
       wheelAccumulator = initialWheelRotationAccumulator
       finishUndoGroup()
       return
@@ -269,6 +271,11 @@ export function installPieceWheelRotation(canvas: HTMLCanvasElement) {
       return
     }
 
+    if (action !== 'place' && state.selectedPieceIDs.length) {
+      if (rotateSelectedPiecesWithWheel(result.step)) showWheelRotationHint()
+      return
+    }
+    finishPendingTurn()
     let didRotate = false
     const beforeRotation = getWheelHistoryState(state)
     const temporal = useBoundStore.temporal.getState()
@@ -362,6 +369,7 @@ export function installPieceWheelRotation(canvas: HTMLCanvasElement) {
       onWheel,
       true,
     )
+    finishPendingTurn()
     unsubscribe()
     finishUndoGroup()
   }

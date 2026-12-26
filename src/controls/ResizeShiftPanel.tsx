@@ -1,3 +1,4 @@
+import { finishPendingTurn } from './pendingTurn'
 import { Button, IconButton } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/misc'
 import { SimpleTooltip } from '@/components/ui/tooltip'
@@ -103,7 +104,6 @@ function MapSizeStepper({
 
 export const ResizeShiftPanel = () => {
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
-  const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const hexMap = useBoundStore((s) => s.hexMap)
   // const conflictedPieceUIDs = useBoundStore((s) => s.conflictedPieceUIDs)
@@ -114,6 +114,8 @@ export const ResizeShiftPanel = () => {
   useEffect(() => () => setPiecePreviews(null), [setPiecePreviews])
 
   const previewAllPiecesMove = (direction: number) => {
+    finishPendingTurn()
+    const { hexMap, boardPieces, boardHexes } = useBoundStore.getState()
     const shifted = shiftAllPieces(
       direction,
       boardPieces,
@@ -127,6 +129,8 @@ export const ResizeShiftPanel = () => {
 
   const physicalSize = getMapPhysicalSize(hexMap)
   const movePieces = (direction: number) => {
+    finishPendingTurn()
+    const { hexMap, boardPieces, boardHexes } = useBoundStore.getState()
     const shifted = shiftAllPieces(
       direction,
       boardPieces,
@@ -160,6 +164,8 @@ export const ResizeShiftPanel = () => {
     setPiecePreviews(next.ok ? next.boardPieces : null)
   }
   const resizeAndLoad = (dimension: 'length' | 'width', delta: 1 | -1) => {
+    finishPendingTurn()
+    const { hexMap, boardPieces } = useBoundStore.getState()
     const resized = resizeMap(hexMap, boardPieces, dimension, delta)
     loadMap(buildupJsonFileMap(resized.boardPieces, resized.hexMap))
   }

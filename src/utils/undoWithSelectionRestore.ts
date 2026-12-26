@@ -1,8 +1,10 @@
+import { finishPendingTurn } from '../controls/pendingTurn'
 import { filterVisiblePieceIDs } from '../data/startZoneVisibility'
 import useBoundStore from '../store/store'
 import type { UndoSelectionRestoreRecord } from '../store/ui-slice'
 
 export function undoWithSelectionRestore() {
+  finishPendingTurn()
   const temporalState = useBoundStore.temporal.getState()
   const canUndo = temporalState.pastStates.length > 0
 
@@ -19,6 +21,7 @@ export function undoWithSelectionRestore() {
 }
 
 export function redoWithSelectionRestore() {
+  finishPendingTurn()
   const temporalState = useBoundStore.temporal.getState()
   const canRedo = temporalState.futureStates.length > 0
 

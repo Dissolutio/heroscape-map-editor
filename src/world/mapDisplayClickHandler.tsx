@@ -1,3 +1,4 @@
+import { finishPendingTurn } from '../controls/pendingTurn'
 import { Button } from '@/components/ui/button'
 import type { ThreeEvent } from '@react-three/fiber'
 import { closeSnackbar, enqueueSnackbar } from 'notistack'
@@ -99,6 +100,7 @@ export function createEmptyHexClickHandler({
   toggleSelectedPieceID,
 }: EmptyHexClickHandlerDependencies) {
   return (event: ThreeEvent<MouseEvent>, boardHex?: BoardHex) => {
+    finishPendingTurn()
     event.stopPropagation()
     if (event.intersections[0]?.eventObject !== event.eventObject) return
     if (event.button !== 0 || penMode !== SELECT_PEN_MODE) return
@@ -265,6 +267,7 @@ export function createMapClickHandler({
   toggleSelectedPieceID,
 }: ClickHandlerDependencies) {
   return (event: ThreeEvent<PointerEvent>, hex: BoardHex) => {
+    finishPendingTurn()
     event.stopPropagation() // prevent pass through
     if (isPointerReleaseMoved()) return
     // Early out right clicks(event.button=2), middle mouse clicks(1)

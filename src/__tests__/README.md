@@ -1,5 +1,8 @@
 # Tests
 
+`pending-turn.test.ts` covers the reentrant shared command boundary, total-step retargeting, stale snapshot cancellation and new input after commit.
+`instant-rotation.test.ts` covers presentation-before-commit, delayed wheel undo grouping, full cycles, undo/redo, reduced motion, refused commits and board command boundaries.
+
 ```sh
 npm install        # once on this branch: adds vitest and updates package-lock.json
 npm test           # run everything once
