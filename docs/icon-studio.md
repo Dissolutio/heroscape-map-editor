@@ -58,8 +58,9 @@ pictures again after changing a model or its materials.
 
 The Active Piece on the Build dock turns slowly. On Low graphics it uses a
 small model drawn on a 2D canvas, with light baked into its face colors. On
-Medium and High it uses the same textured 3D model as the map. The icon stays
-visible until that model loads; pieces without a model keep their icon.
+Medium and High it uses the same textured 3D model as the map. The fallback
+stays visible until the model has loaded and its camera framing is finished;
+pieces without a model keep their icon.
 
 ```sh
 npm run minis:build                   # Low-tier minis for pictured pieces

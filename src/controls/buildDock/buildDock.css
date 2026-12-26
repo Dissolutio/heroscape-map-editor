@@ -160,6 +160,20 @@
   width: 108px;
   height: 56px;
 }
+.active-stock .stock > .active-piece-preview {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 108px;
+  height: 56px;
+}
+.active-stock .stock > .active-piece-preview > .active-piece-model {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
 .active-stock .stock > svg {
   width: 38px;
   height: 36px;
@@ -586,7 +600,11 @@
   .pull-dock[data-layout="desktop"] .active-stock .stock {
     width: 96px;
   }
-  .pull-dock[data-layout="desktop"] .active-stock .stock > .active-piece-model {
+  .pull-dock[data-layout="desktop"] .active-stock .stock > .active-piece-model,
+  .pull-dock[data-layout="desktop"]
+    .active-stock
+    .stock
+    > .active-piece-preview {
     width: 92px;
   }
 }
@@ -634,7 +652,8 @@
   .active-stock .stock > span {
     display: none;
   }
-  .active-stock .stock > .active-piece-model {
+  .active-stock .stock > .active-piece-model,
+  .active-stock .stock > .active-piece-preview {
     width: 60px;
     height: 48px;
   }
