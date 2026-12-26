@@ -136,7 +136,23 @@ export function getOutlineMotion(uid: string) {
       }
       return surfaces
     },
-    matrix: () => getMotionMatrix(motion, performance.now()),
+  }
+}
+
+type MotionFrameListener = (
+  getMatrix: (uid: string) => Matrix4 | undefined,
+) => void
+const motionFrameListeners = new Set<MotionFrameListener>()
+
+/**
+ * Calls back once per motion frame, the final pose included, with the matrices
+ * the pieces are drawn with. Anything that follows a moving piece uses this,
+ * not a clock of its own, or it drifts from the piece on slow frames.
+ */
+export function subscribeToMotionFrames(listener: MotionFrameListener) {
+  motionFrameListeners.add(listener)
+  return () => {
+    motionFrameListeners.delete(listener)
   }
 }
 
@@ -510,13 +526,26 @@ function PieceMotionFrame({
     publishPieceMotionTransforms(transforms)
 
     for (const motion of motionSnapshot) {
+      if (motion.useExistingVisuals || motion.hasStarted) continue
+      // Building the moving copy can outlast the whole turn.
+      motion.startedAt = now
+      motion.hasStarted = true
+    }
+    if (motionFrameListeners.size) {
+      const frameMotions = new Map(
+        motionSnapshot.map((motion) => [motion.uid, motion]),
+      )
+      for (const listener of motionFrameListeners) {
+        listener((uid) => {
+          const motion = frameMotions.get(uid)
+          return motion && getMotionMatrix(motion, now)
+        })
+      }
+    }
+
+    for (const motion of motionSnapshot) {
       if (motion.useExistingVisuals) continue
       const group = refs.current.get(motion.uid)
-      if (!motion.hasStarted) {
-        // Building the moving copy can outlast the whole turn.
-        motion.startedAt = now
-        motion.hasStarted = true
-      }
       if (group) {
         group.matrix.copy(getMotionMatrix(motion, now))
         group.matrixWorldNeedsUpdate = true
