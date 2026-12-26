@@ -17,6 +17,10 @@ npm run test:watch # re-run on save
   `BOARD_EDIT_BENCH_WARMUPS=0 BOARD_EDIT_BENCH_SAMPLES=1` as well.
 - `edge-node-index.test.ts` checks ordered conflicts and contacts against
   uncached probes, including changes in road wall seating.
+- `replay-equivalence.test.ts` covers differences between the movement and
+  conflict replays, including castle clearance, fluid seating, duplicate
+  start zones, floating glyphs and objective markers. See the
+  [replay analysis](../../docs/replay-equivalence.md).
 - `board-edit-behavior.test.ts` compares four store traces with Brotli-compressed
   JSON in `fixtures/board-edit-behavior/`. The reference is commit `7161e842`.
   To reproduce it, copy this test and `helpers/boardEditBehavior.ts` into a
