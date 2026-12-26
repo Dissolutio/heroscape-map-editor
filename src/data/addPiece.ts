@@ -93,8 +93,8 @@ export function addPiece({
   reportConflict?: ReportConflict
   /**
    * Only for a permissive replay that owns the grid. Land and fluid can
-   * write directly before the first blocker. Otherwise buffer the writes
-   * so the conflict checks can still read the pre-placement grid.
+   * write directly before the first blocker. Other placements keep copying
+   * until a blocker is present, then buffer writes until conflict checks.
    */
   reuseBoardHexes?: 'before-blockers' | 'after-blockers'
 }): AddPieceReturn {
@@ -103,13 +103,22 @@ export function addPiece({
   const writeDirectly =
     reuseBoardHexes === 'before-blockers' &&
     (isSolidTerrainHex(piece.terrain) || isFluidTerrainHex(piece.terrain))
-  // Placement reads by key and replaces hex objects. The temporary grid
-  // inherits untouched hexes and owns only this placement's writes.
+  // Keep ordinary placements on the copy path before any blocker.
+  // Avoid putting the mutable replay grid in a prototype chain.
+  // Buffer only the replay writes that need pre-placement blocker reads.
   const pendingBoardHexes: BoardHexes | undefined =
-    reuseBoardHexes && !writeDirectly ? Object.create(boardHexes) : undefined
+    reuseBoardHexes === 'after-blockers' ? {} : undefined
   const newBoardHexes = writeDirectly
     ? boardHexes
-    : (pendingBoardHexes ?? clone(boardHexes))
+    : pendingBoardHexes
+      ? new Proxy(pendingBoardHexes, {
+          get(target, key: string) {
+            return Object.prototype.hasOwnProperty.call(target, key)
+              ? target[key]
+              : boardHexes[key]
+          },
+        })
+      : clone(boardHexes)
   const newBoardPieces: BoardPieces = clone(boardPieces)
   const supportingLaurPillar = isLaurPillarID(piece.id)
     ? getSupportingLaurPillar(boardPieces, {

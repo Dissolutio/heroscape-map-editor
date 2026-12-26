@@ -8,6 +8,11 @@ npm run test:watch # re-run on save
 
 ## Board edit performance and equivalence
 
+- `public-map-edit.bench.test.ts` times a +1 rotation of the first loaded
+  piece on every map in `public/json-maps`. Use `BOARD_EDIT_BENCH=1` and
+  `BOARD_EDIT_BENCH_OUTPUT=/tmp/public-map-timings.txt` with its Vitest
+  path. Setup and assertions run outside the timer, with five warmups
+  and 30 samples by default. Run the same file on the baseline revision.
 - `board-edit.bench.test.ts` times six rotations, paint and delete in the
   store. Run `BOARD_EDIT_BENCH=1 npx vitest run src/__tests__/board-edit.bench.test.ts`
   by itself. Set

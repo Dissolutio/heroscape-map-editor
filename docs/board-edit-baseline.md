@@ -1,6 +1,6 @@
 # Board edit baseline
 
-[Final results](#final-results-after-buffering-grid-writes) follow the
+[Latest public-map results](#public-map-regression-correction-after-review-of-1c10e82b) follow the
 [roadmap](board-replay-roadmap.md) baseline and intermediate results.
 Application source matches `38ca8ed0` (identical to local `7161e842`). Linux, Intel Core i5-10210U, Node
 26.15.0, Vitest 4.1.12. Run the benchmark alone on both revisions using
@@ -176,3 +176,79 @@ After task 8, the full Vitest suite with two workers passed 6,628 tests
 with seven expected failures, 11 skipped and 15 todo. Both TypeScript
 checks and Biome formatting passed. Lint completed with warnings. The
 production build passed with a chunk-size warning. Browser tests run on CI.
+
+## Public map regression correction after review of 1c10e82b
+
+Review supplied approximately 43,000 matching random store edits, but found
+real-map calculation regressions at `1c10e82b`. For example, Uncharted Isle
+rose from 21.5/21.7 ms to 32.5/31.7 ms on the reviewer's two-core machine.
+Our earlier six-workload matrix did not cover this. The reviewer's GC
+measurement rose from 2.2 to 9.6 ms per move. Those are supplied review
+results, not measurements reproduced on this host.
+
+The revised buffer never makes the mutable replay grid an object prototype.
+Before the first blocker, non-land placements use the original grid copy.
+After a blocker, a plain object records writes and a temporary Proxy reads
+unwritten keys from the old grid. Conflict queries finish against the old
+grid before writes are committed. The Proxy does not escape addPiece.
+The existing single-replay guard is unchanged.
+
+The following fresh measurements use the same host, Node and Vitest as
+the earlier local report. The reviewer and this host have different timings.
+Two baseline runs at `38ca8ed0` and two candidate runs use the new
+`public-map-edit.bench.test.ts` file. Each run uses five warmups and 30
+samples. Execution order was baseline A, candidate A, candidate B, baseline B.
+Only one timing process ran at a time. Each row rotates the first loaded
+piece +1 around itself via store movePieces, with default options and the
+selection set to that piece. Loading, resetting, planning and assertions are
+outside the timer. Each sample asserts the new pose and one undo entry.
+
+Values are median / p95 milliseconds. Speedup divides the mean of the two
+baseline medians by the mean of the two candidate medians.
+
+| Public map | Baseline A | Baseline B | Candidate A | Candidate B | Speedup |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All_Tiles_SVG_Test | 729.08 / 802.43 | 677.67 / 807.11 | 341.18 / 378.19 | 316.96 / 361.11 | 2.14× |
+| AoA_1_The_Shattered_Table | 35.91 / 38.28 | 33.57 / 65.84 | 33.54 / 35.85 | 30.80 / 33.37 | 1.08× |
+| AoA_2_Heshva_Basin | 35.40 / 42.98 | 34.12 / 38.96 | 30.19 / 47.95 | 28.92 / 32.27 | 1.18× |
+| AoA_3_The_Howling_Pass | 39.58 / 45.63 | 37.67 / 43.25 | 38.34 / 40.01 | 36.39 / 38.77 | 1.03× |
+| AoA_4_Vile_Cove | 44.69 / 48.56 | 43.37 / 49.27 | 46.04 / 50.55 | 41.64 / 44.87 | 1.00× |
+| BWBB_1_Vengalla_Gulch | 16.11 / 21.75 | 12.78 / 14.81 | 14.00 / 15.66 | 12.37 / 15.95 | 1.10× |
+| BWBB_2_Spire_at_Mount_Tildept | 20.18 / 24.47 | 17.72 / 20.72 | 18.47 / 23.99 | 19.00 / 26.69 | 1.01× |
+| BWBB_3_The_Minor_Spring | 21.97 / 25.44 | 18.99 / 27.28 | 18.01 / 36.23 | 15.59 / 19.77 | 1.22× |
+| Example_Laur_Ruin_Conflict_With_Ground_Underneath | 2.61 / 5.14 | 2.86 / 3.54 | 2.68 / 3.90 | 2.33 / 3.23 | 1.09× |
+| Stacking_Legacy_Example | 71.31 / 82.49 | 58.51 / 66.73 | 68.67 / 75.24 | 58.37 / 68.36 | 1.02× |
+| Web_1_The_Regenerated_River | 96.87 / 106.96 | 89.21 / 100.67 | 55.85 / 58.03 | 53.35 / 55.06 | 1.70× |
+| Web_2_Uncharted_Isle | 64.37 / 70.85 | 60.26 / 64.48 | 50.40 / 56.80 | 48.35 / 55.60 | 1.26× |
+| Web_3_Vacant_Post_of_Ostrivick | 47.94 / 53.72 | 43.91 / 47.03 | 45.21 / 53.32 | 41.86 / 47.49 | 1.05× |
+| Web_4_Library_of_Laur | 123.11 / 145.82 | 108.88 / 117.78 | 57.06 / 61.97 | 58.75 / 66.55 | 2.00× |
+| Web_5_The_Hidden_Fount | 43.76 / 48.16 | 38.05 / 43.63 | 28.95 / 33.02 | 28.48 / 31.90 | 1.42× |
+
+All 15 maps have lower mean medians across these two runs. A few individual
+measurements fluctuate above baseline, so these measurements establish no
+repeatable slowdown for this workload, not a guarantee for every possible
+edit or hardware configuration. Vile Cove and Spire at Mount Tildept remain
+close to baseline.
+
+The stored four behavior traces passed again. Serialized state and contacts
+matched the existing 46-edit comparison and 100 generated mixed boards.
+The reviewer-supplied 43,000-edit result applies to the previous head.
+
+
+The revised full suite passed 6,628 tests with seven expected failures,
+12 skipped and 15 todo. TypeScript and changed-file Biome checks passed.
+
+A fresh original eight-workload sweep also passed every pose and undo check,
+with five warmups and 30 samples. These are a separate run from the public-map
+sweeps above.
+
+| Workload | Revised median / p95 ms |
+| --- | ---: |
+| 142 rotate 1 | 66.52 / 84.40 |
+| 142 rotate 16 | 143.31 / 176.68 |
+| 1,042 rotate 1 | 297.21 / 343.63 |
+| 1,042 rotate 16 | 467.02 / 508.03 |
+| 235 rotate 1 | 308.64 / 338.48 |
+| 235 rotate 11 | 398.34 / 435.53 |
+| 1,042 paint | 265.12 / 287.79 |
+| 1,042 delete | 479.63 / 543.67 |
