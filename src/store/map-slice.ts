@@ -1094,11 +1094,16 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         }
         draft.boardHexes = moved.boardHexes
         draft.boardPieces = nextBoardPieces
-        draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
-          nextBoardPieces,
-          draft.isOverlayPiecesFollowLand,
-          draft.hexMap.objectiveMarkers,
-        )
+        draft.conflictedPieceUIDs =
+          moved.canReuseConflicts &&
+          nextBoardPieces === moved.boardPieces &&
+          !draft.hexMap.objectiveMarkers?.length
+            ? moved.conflictedPieceUIDs
+            : computeConflictedPieceUIDs(
+                nextBoardPieces,
+                draft.isOverlayPiecesFollowLand,
+                draft.hexMap.objectiveMarkers,
+              )
         draft.unsupportedPieceUIDs = moved.unsupportedPieceUIDs
         // same as painting: keep a piece moved up into view
         if (state.cameraMode !== 'birdsEye') {

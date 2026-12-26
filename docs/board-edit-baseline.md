@@ -81,3 +81,51 @@ cost, especially counting grid keys. Use the first table for comparisons.
 Prioritize task 5 for the synthetic board. Run the task 6 equivalence
 investigation independently. On All Tiles, check the cost of copies again
 after task 5 and preserve pre-placement support reads in any task 8 experiment.
+
+## Results after index reuse and guarded replay
+
+The application source at `76296caa` adds index reuse. Task 7 adds the
+[guarded move replay](replay-equivalence.md). Each timed column uses the
+same workloads and machine as above, with five warmups and 30 samples.
+Values show median / p95 milliseconds. Speedup compares baseline and final
+medians. Each column is a separate run, so small differences on unchanged
+paths can reflect timing variation.
+
+| Board and edit | Baseline | Index reuse | Guarded replay | Speedup | Final replays |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 142 rotate 1 | 73.21 / 89.70 | 68.59 / 75.28 | 58.97 / 74.11 | 1.24× | 1 |
+| 142 rotate 16 | 134.33 / 154.16 | 137.23 / 154.19 | 120.06 / 134.90 | 1.12× | 1 |
+| 235 rotate 1 | 601.53 / 651.82 | 509.51 / 554.46 | 530.23 / 573.13 | 1.13× | 2 |
+| 235 rotate 11 | 720.47 / 798.45 | 593.19 / 643.26 | 604.15 / 644.54 | 1.19× | 2 |
+| 1,042 rotate 1 | 998.67 / 1070.55 | 417.87 / 498.32 | 262.63 / 293.18 | 3.80× | 1 |
+| 1,042 rotate 16 | 1140.92 / 1207.93 | 533.70 / 592.20 | 400.44 / 450.32 | 2.85× | 1 |
+| 1,042 paint | 540.90 / 627.54 | 222.41 / 242.77 | 238.87 / 254.67 | 2.26× | 2 |
+| 1,042 delete | 1002.84 / 1112.02 | 409.64 / 429.50 | 411.81 / 439.12 | 2.44× | 1 |
+
+The final replay counts come from a separate one-edit run counting external
+calls to the rebuild and conflict functions during each action. Only the two
+All Tiles rotations used the move fallback. Paint and delete retain their
+original calculation paths.
+
+The index change cut static prefix visits on the 1,042-piece single rotation
+from 1,085,763 to 1,041. On All Tiles, static visits fell from 56,160 to
+29,634 plus 1,562 dynamic blocker visits. All 296 post-blocker grid copies
+remained. The 1,042-piece single rotation exceeded the proposed 2× goal.
+All Tiles missed it. Investigate grid copying separately before expanding
+the move guard.
+
+The four saved traces still match. A separate temporary comparison loaded
+the 15 public maps and eight JSON map fixtures at `51a4ef6b`, then repeated
+on each optimized version. For each map, rotate the first piece with
+follow-land on and the first four pieces (or all if fewer) with it off,
+one step around the first piece, restoring the map between edits. All 46
+results matched byte for byte after JSON serialization of ordered pieces,
+hexes, conflicts, unsupported UIDs, markers, viewing level, conflict contacts,
+empty-grid replay conflicts and undo depth. The saved traces additionally
+check history contents, marker edits and undo/redo.
+
+The full Node suite (`npm test -- --maxWorkers=2`) passed outside the
+restricted sandbox with 6,626 passes, seven expected failures, 11 skipped
+and 15 todo. The sandbox blocked subprocess or local server access in the
+texture and icon studio tests. TypeScript (`npx tsc -b`) and Biome formatting
+passed. Biome lint reported warnings elsewhere and none in the changed files.

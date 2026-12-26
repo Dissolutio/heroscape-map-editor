@@ -9,12 +9,23 @@ compares the ordered conflict arrays from the two existing paths.
 rebuilds it using the pre-move grid. The rebuild drops owned seed cells and
 sets each retained empty cell's cap to `true`. It normalizes the input piece
 list and replays it permissively. This call supplies zero objective markers.
-[Move rebuild](../src/data/movePieces.ts#L162), [seed and normalization](../src/data/rebuildBoardState.ts#L62).
+[Move rebuild](../src/data/movePieces.ts#L223), [seed and normalization](../src/data/rebuildBoardState.ts#L62).
 
-The store can float glyphs and start zones and update marker anchors. It then
-replays the emitted pieces with any changed overlay altitudes, an empty grid
+The store can float glyphs and start zones and update marker anchors. The
+original second pass replays the emitted pieces with any changed overlay altitudes, an empty grid
 and the final markers. The two calls take the same follow-land flag.
 [Store move](../src/store/map-slice.ts#L1038), [second replay](../src/data/rebuildBoardState.ts#L22).
+
+## Implementation
+
+[The move guard](../src/data/movePieces.ts#L46) checks the seed and the
+ordered input against the emitted pieces. Non-VirtualScape placement passes
+the input coordinate object through. A different object conservatively fails
+the guard even if the coordinates compare equal. The
+[store](../src/store/map-slice.ts#L1097) checks the final piece array identity
+and absence of markers. Both paths keep the first grid and unsupported list.
+The [store tests](../src/__tests__/store-conflict-replay.test.ts) count both
+entry points and compare final conflicts to an independent empty-grid replay.
 
 ## Sufficient condition for reuse
 
