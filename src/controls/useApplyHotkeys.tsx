@@ -1,3 +1,4 @@
+import { finishPendingTurn } from './pendingTurn'
 import type { CameraControls } from '@react-three/drei'
 import { type RefObject, useRef } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
@@ -245,6 +246,7 @@ export const useApplyHotkeys = ({
   })
 
   const deleteSelectedPiece = () => {
+    finishPendingTurn()
     if (selectedObjectiveMarkerUID) {
       removeObjectiveMarker(selectedObjectiveMarkerUID)
       return

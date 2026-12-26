@@ -1,3 +1,4 @@
+import { finishPendingTurn } from '../controls/pendingTurn'
 import { useThree } from '@react-three/fiber'
 import { useEffect, type CSSProperties } from 'react'
 import {
@@ -587,6 +588,7 @@ export function BoxSelectionController({
       ) {
         return
       }
+      finishPendingTurn()
       consume(event)
       const canvasRect = canvas.getBoundingClientRect()
       camera.updateMatrixWorld()

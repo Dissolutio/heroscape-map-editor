@@ -308,7 +308,17 @@ export function SelectedPieceToolbox({
                 : 'Nothing is resting on the selected pieces.'
             }
             disabled={piecesOnTop.length === selectedPieceIDs.length}
-            onClick={() => setSelectedPieceIDs(piecesOnTop)}
+            onClick={() => {
+              finishPendingTurn()
+              const current = useBoundStore.getState()
+              setSelectedPieceIDs(
+                selectWithEverythingOnTop(
+                  current.boardPieces,
+                  current.boardHexes,
+                  current.selectedPieceIDs,
+                ),
+              )
+            }}
             variant="outline"
           >
             Stack

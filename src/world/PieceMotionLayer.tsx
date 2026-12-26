@@ -705,7 +705,9 @@ function PieceMotionFrame({
         .filter((motion) => motion.pendingTurn)
         .every((motion) => getPieceMotionProgress(motion, now) >= 1)
     ) {
-      commitPendingTurn()
+      // Finish after this frame is drawn. Updating React's instance data in
+      // the middle of a frame could apply the source transform to target data.
+      queueMicrotask(commitPendingTurn)
     }
     if (completed) publishMotions()
     if (motionSnapshot.length) invalidate()

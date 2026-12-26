@@ -41,7 +41,7 @@ import {
   countPiecesUsedWithLaurStacking,
   reconcileLaurLegacyToStackableUsage,
 } from '../inventory/laurInventoryReconcile.ts'
-import useBoundStore from '../store/store.ts'
+import useBoundStore, { readCommittedState } from '../store/store.ts'
 import {
   type BoardHex,
   HexTerrain,
@@ -411,7 +411,7 @@ export function placeFromGesture(
   }: Pick<
     ClickHandlerDependencies,
     'paintTile' | 'boardHexes' | 'boardPieces' | 'toggleSelectedPieceID'
-  > = useBoundStore.getState(),
+  > = readCommittedState(),
   pointerType?: string,
   multi = false,
 ) {
@@ -419,6 +419,7 @@ export function placeFromGesture(
   if (!piece) {
     return
   }
+  finishPendingTurn()
   const currentState = useBoundStore.getState()
   const policy = getPlacementPolicy(
     currentState.cameraMode,
