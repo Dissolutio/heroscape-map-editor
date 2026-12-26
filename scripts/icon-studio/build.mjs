@@ -1,4 +1,4 @@
-// npm run icons:build [-- --piece <id> | --family <name>]
+// npm run icons:build [-- --piece <id> | --family <name> | --land]
 // Opens the icon studio in Playwright's Chromium and saves its pictures.
 // See docs/icon-studio.md.
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
@@ -12,22 +12,28 @@ const outputDir = join(root, 'public/piece-icons')
 const manifestFile = join(root, 'src/data/pieceIconManifest.json')
 
 const { values: only } = parseArgs({
-  options: { piece: { type: 'string' }, family: { type: 'string' } },
+  options: {
+    piece: { type: 'string' },
+    family: { type: 'string' },
+    land: { type: 'boolean' },
+  },
 })
 
-await withStudio(root, async (page, _server, { families, problems }) => {
+await withStudio(root, async (page, _server, { families, land, problems }) => {
   if (problems.length) {
     throw new Error(`Fix the saved settings first: ${problems.join('. ')}`)
   }
 
-  const all = families.flatMap(({ ids }) => ids)
+  const all = [...families.flatMap(({ ids }) => ids), ...land]
   const wanted = only.piece
     ? all.filter((id) => id === only.piece)
     : only.family
       ? (families.find(({ family }) => family === only.family)?.ids ?? [])
-      : all
+      : only.land
+        ? land
+        : all
   if (!wanted.length) {
-    const names = families.map(
+    const names = [...families, { family: 'Land', ids: land }].map(
       ({ family, ids }) => `${family}: ${ids.join(' ')}`,
     )
     throw new Error(

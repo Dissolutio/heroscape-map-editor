@@ -1,11 +1,12 @@
 import { Canvas, useThree } from '@react-three/fiber'
 import { useProgress } from '@react-three/drei'
-import { memo, useEffect, useRef } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import type { Group } from 'three'
-import { pictureFamilies } from '../data/pieceIcons'
+import { landPictures, pictureFamilies } from '../data/pieceIcons'
 import useBoundStore from '../store/store'
 import { PiecePreviewModel } from '../world/PiecePreviewModel'
 import { createWebGLRenderer } from '../world/webglContext'
+import { loadTerrainTextureArrays } from '../world/textures/terrainTextureArrays'
 import { DRAWING_SIZE, IconRenderer } from './IconRenderer'
 
 // The models read these from the app's store: lights on, and the textures of
@@ -19,7 +20,10 @@ Object.assign(useBoundStore.getState(), {
   isTakingPicture: true,
 })
 
-const ids = pictureFamilies.flatMap((family) => family.ids)
+const ids = [
+  ...pictureFamilies.flatMap((family) => family.ids),
+  ...landPictures,
+]
 
 const hasMesh = (group: Group) => {
   let found = false
@@ -71,6 +75,23 @@ export const IconScene = memo(function IconScene({
 }: {
   onReady: (renderer: IconRenderer) => void
 }) {
+  // Land takes its textures from this cache when it mounts.
+  const [textures, setTextures] = useState<'loading' | 'ready' | Error>(
+    'loading',
+  )
+  useEffect(() => {
+    let isCurrent = true
+    loadTerrainTextureArrays('medium').then((result) => {
+      if (isCurrent) {
+        setTextures(result.status === 'error' ? result.error : 'ready')
+      }
+    })
+    return () => {
+      isCurrent = false
+    }
+  }, [])
+  if (textures instanceof Error) throw textures
+  if (textures === 'loading') return null
   return (
     <div
       aria-hidden="true"

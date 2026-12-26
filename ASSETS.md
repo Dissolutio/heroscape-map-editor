@@ -126,7 +126,7 @@ before reusing them elsewhere.
 ## Piece pictures: same terms as the models
 
 `public/piece-icons/*.webp`, and the pictures of them in
-`docs/examples/icon-studio/`, are rendered from the 3D models by
+`docs/examples/icon-studio/`, are rendered from the 3D models and land textures by
 `npm run icons:build` ([docs/icon-studio.md](docs/icon-studio.md)). They are
 derived from the models, so each picture keeps its model's terms. **They are
 not CC0, except where the table says so.** File names are piece IDs (`src/types.ts`).
@@ -141,6 +141,7 @@ not CC0, except where the table says so.** File names are piece IDs (`src/types.
 | `lp13`, `lp14`, `lp15`, `tp14`, `tp15`, `tp16`, `lb10`, `sb10`, `tb9` | Jungle models: superfrog and LeafIt, ask before reuse |
 | `vc1`, `vc2`, `vc3`, `vc4`, `vc5` | Void and Pylons: LeafIt, ask before reuse |
 | `lws`, `lws2`, `lwr`, `lwr2`, `lwr3` | Hexoscape's own work: CC0 |
+| Land tiles (`g1`, `w3` and the like) | [Land textures](#land-textures-virtualscape-superfrog-and-john): VirtualScape, superfrog and John, not CC0 |
 
 The mini models in `public/piece-minis/*.bin`, which turn on the Build dock's
 Active Piece, are simplified copies of the same models, made by

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import {
   GiAnchor,
   GiAncientRuins,
@@ -7,7 +7,6 @@ import {
   GiPineTree,
   GiStoneWall,
 } from 'react-icons/gi'
-import type { IconType } from 'react-icons'
 import { MdPlace } from 'react-icons/md'
 import {
   buildPickerGroups,
@@ -15,12 +14,12 @@ import {
   pickerGlyphs,
 } from '../data/buildPickerFamilies'
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkerConstants'
-import { pieceIconUrl } from '../data/pieceIcons'
+import { landIconUrl, pieceIconUrl } from '../data/pieceIcons'
 import { piecesSoFar } from '../data/pieces'
 import useBoundStore from '../store/store'
 import { PiecePrefixes, Pieces } from '../types'
 import { hexTerrainColor, svgColors } from '../world/maphex/hexColors'
-import { usePieceColor } from './PieceFootprintPreview'
+import { LandTileIcon } from './LandTileIcon'
 
 const icons = {
   'Trees and plants': GiPineTree,
@@ -32,7 +31,7 @@ const icons = {
   'Map marks': MdPlace,
 }
 
-/** A land pen mode is a prefix ("g"); any of its pieces has its color. */
+/** A land pen mode is a prefix ("g"); its first, smallest piece stands for it. */
 const landPieceIDs = new Map(
   buildPickerGroups
     .filter(
@@ -40,7 +39,7 @@ const landPieceIDs = new Map(
         family === 'Full-height terrain' || family === 'Half-height terrain',
     )
     .flatMap(({ ids }) =>
-      ids.map((id) => [piecesSoFar[id]?.landPrefix ?? id, id] as const),
+      ids.slice(0, 1).map((id) => [piecesSoFar[id]?.landPrefix ?? id, id]),
     ),
 )
 
@@ -75,7 +74,7 @@ export function PiecePickerIcon({
   id: string
   family?: string
 }) {
-  const color = usePieceColor(landPieceIDs.get(id) ?? id)
+  const graphicsTier = useBoundStore((s) => s.effectiveGraphicsTier)
   const mark = useMapMark(id)
   if (mark) {
     return (
@@ -119,37 +118,52 @@ export function PiecePickerIcon({
     )
   }
   if (family === 'Full-height terrain' || family === 'Half-height terrain') {
-    return (
-      <svg aria-hidden="true" className="size-6 shrink-0" viewBox="0 0 24 24">
-        <polygon
-          points="12,1 22,6.5 22,17.5 12,23 2,17.5 2,6.5"
-          fill={color}
-          stroke="currentColor"
-        />
-      </svg>
-    )
+    // The family's own symbol: a whole hex.
+    if (!id) {
+      return (
+        <svg aria-hidden="true" className="size-6 shrink-0" viewBox="0 0 24 24">
+          <polygon
+            points="12,1 22,6.5 22,17.5 12,23 2,17.5 2,6.5"
+            fill="currentColor"
+            stroke="currentColor"
+          />
+        </svg>
+      )
+    }
+    const landID = landPieceIDs.get(id) ?? id
+    const lowIcon = <LandTileIcon id={landID} />
+    const landUrl = landIconUrl(landID, graphicsTier)
+    if (!landUrl) return lowIcon
+    return <PiecePicture key={landUrl} url={landUrl} fallback={lowIcon} />
   }
   const Icon = icons[family as keyof typeof icons] ?? MdPlace
   const url = pieceIconUrl(id, family)
   if (!url) return <Icon aria-hidden="true" className="size-6 shrink-0" />
-  return <PiecePicture key={url} url={url} isFamily={!id} fallback={Icon} />
+  return (
+    <PiecePicture
+      key={url}
+      url={url}
+      isFamily={!id}
+      fallback={<Icon className="size-6" />}
+    />
+  )
 }
 
 /** Pictures this page has shown, so a remounted button doesn't blink. */
 const loadedUrls = new Set<string>()
 
 /**
- * A picture of the 3D model (docs/icon-studio.md). The family's symbol holds
+ * A picture of the 3D model (docs/icon-studio.md). The fallback holds
  * the same space until the picture has loaded, and stays if it can't.
  */
 function PiecePicture({
   url,
-  isFamily,
-  fallback: Icon,
+  isFamily = false,
+  fallback,
 }: {
   url: string
-  isFamily: boolean
-  fallback: IconType
+  isFamily?: boolean
+  fallback: ReactNode
 }) {
   const [isLoaded, setIsLoaded] = useState(loadedUrls.has(url))
   return (
@@ -159,7 +173,7 @@ function PiecePicture({
       data-family={isFamily}
       data-loaded={isLoaded}
     >
-      {!isLoaded && <Icon className="size-6" />}
+      {!isLoaded && fallback}
       <img
         src={url}
         alt=""

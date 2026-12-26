@@ -55,11 +55,16 @@ describe('mini model files', () => {
     }
   })
 
-  it('uses the textured model only for pictured pieces above Low', () => {
+  it('uses the textured model above Low, but not for generic land', () => {
     expect(shouldUseTexturedPieceModel(Pieces.tree10, 'low')).toBe(false)
     expect(shouldUseTexturedPieceModel(Pieces.tree10, 'medium')).toBe(true)
     expect(shouldUseTexturedPieceModel(Pieces.tree10, 'high')).toBe(true)
-    expect(shouldUseTexturedPieceModel(Pieces.grass1, 'high')).toBe(false)
+    expect(shouldUseTexturedPieceModel(Pieces.grass1, 'low')).toBe(false)
+    expect(shouldUseTexturedPieceModel(Pieces.grass1, 'medium')).toBe(true)
+    expect(shouldUseTexturedPieceModel(Pieces.water3, 'high')).toBe(true)
+    for (const id of [Pieces.generic1, Pieces.genericFluid1]) {
+      expect(shouldUseTexturedPieceModel(id, 'high'), id).toBe(false)
+    }
     expect(shouldUseTexturedPieceModel(Pieces.glyphPower, 'high')).toBe(false)
   })
 
@@ -86,7 +91,7 @@ describe('mini model files', () => {
 
 describe('land minis', () => {
   const land = buildPickerGroups
-    .filter(({ family }) => family === 'Land')
+    .filter(({ family }) => family.endsWith('-height terrain'))
     .flatMap(({ ids }) => ids)
   const make = (id: string) =>
     landMini(
@@ -102,6 +107,7 @@ describe('land minis', () => {
   }
 
   it('builds every land piece', () => {
+    expect(land.length).toBeGreaterThan(0)
     for (const id of land) expect(make(id), id).toBeDefined()
   })
 

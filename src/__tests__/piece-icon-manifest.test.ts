@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { pickerFamilyNames } from '../data/buildPickerFamilies'
 import manifest from '../data/pieceIconManifest.json'
 import {
+  landIconUrl,
+  landPictures,
   pictureFamilies,
   pictureFamilyPiece,
   pieceIconUrl,
@@ -12,11 +14,11 @@ import { Pieces } from '../types'
 
 const directory = resolve(process.cwd(), 'public/piece-icons')
 const files = readdirSync(directory)
-const pieces = pictureFamilies.flatMap(({ ids }) => ids)
+const pieces = [...pictureFamilies.flatMap(({ ids }) => ids), ...landPictures]
 
 // A failure here usually means: run `npm run icons:build`.
 describe('piece pictures', () => {
-  it('covers every family except land and map marks', () => {
+  it('has a tuned look for every family except land and map marks', () => {
     expect(pictureFamilies.map(({ family }) => family)).toEqual(
       pickerFamilyNames.filter(
         (family) =>
@@ -27,7 +29,7 @@ describe('piece pictures', () => {
     )
   })
 
-  it('has a picture for every piece in those families', () => {
+  it('has a picture for every piece in those families and every land tile', () => {
     expect(Object.keys(manifest)).toEqual(pieces)
   })
 
@@ -59,9 +61,17 @@ describe('piece pictures', () => {
       expect(ids).toContain(pictureFamilyPiece[family])
       expect(pieceIconUrl('', family)).toBeDefined()
     }
-    expect(pieceIconUrl(Pieces.grass1, 'Full-height terrain')).toBeUndefined()
     expect(pieceIconUrl('', 'Full-height terrain')).toBeUndefined()
     expect(pieceIconUrl('', 'Half-height terrain')).toBeUndefined()
     expect(pieceIconUrl('', 'Map marks')).toBeUndefined()
+  })
+
+  it('gives land its picture above Low, and generic land never', () => {
+    expect(landIconUrl(Pieces.grass1, 'low')).toBeUndefined()
+    expect(landIconUrl(Pieces.grass1, 'medium')).toBe('/piece-icons/g1.webp')
+    expect(landIconUrl(Pieces.water3, 'high')).toBe('/piece-icons/w3.webp')
+    for (const id of [Pieces.generic1, Pieces.genericFluid24]) {
+      expect(landIconUrl(id, 'high'), id).toBeUndefined()
+    }
   })
 })

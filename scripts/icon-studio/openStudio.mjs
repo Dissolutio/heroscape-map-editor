@@ -34,6 +34,7 @@ export async function withStudio(root, work) {
     })
     const studio = await page.evaluate(() => ({
       families: window.__ICON_STUDIO__.families,
+      land: window.__ICON_STUDIO__.land,
       problems: window.__ICON_STUDIO__.problems,
     }))
     await work(page, server, studio)

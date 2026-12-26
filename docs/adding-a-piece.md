@@ -159,10 +159,11 @@ authoritative when behavior changes.
       [`src/__tests__/textures-pack.test.ts`](../src/__tests__/textures-pack.test.ts).
 - [ ] Preserve the 14 vertex-attribute limit in
       [`src/__tests__/land-hex-geometry.test.ts`](../src/__tests__/land-hex-geometry.test.ts).
-- [ ] For a piece outside Land and Map marks, make its Build dock picture:
+- [ ] For a piece outside Map marks (generic land needs none), make its Build
+      dock picture:
       `npm run icons:build -- --piece <id>`. See
       [icon-studio.md](icon-studio.md).
-- [ ] For the same pieces, make the mini model that turns on the Active Piece:
+- [ ] For the same pieces except land, make the mini model that turns on the Active Piece:
       `npm run minis:build -- --piece <id>`, and commit
       `public/piece-minis/<id>.bin`. Look at it turn in the app.
       `piece-minis.test.ts` fails while it is missing. Land needs none.

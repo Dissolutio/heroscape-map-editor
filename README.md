@@ -60,22 +60,68 @@ To get started with the project, follow these steps:
 
 ## Scripts
 
-The following scripts are available in the project:
+Run any of these with `npm run <script-name>`. Put extra options after `--`,
+for example `npm run icons:build -- --piece tr10`.
+
+**Develop and build**
 
 - `dev`: Starts the development server with Vite.
-- `format`: Formats the code using BiomeJS.
-- `build`: Builds the project using TypeScript and Vite.
-- `lint`: Lints the code using BiomeJS and fixes any issues.
-- `preview`: Previews the production build using Vite.
+- `build`: Type-checks and builds the project.
+- `preview`: Previews the production build.
+- `tauri`: Runs the Tauri CLI for the desktop app, for example
+  `npm run tauri dev`. Needs Rust.
+
+**Check**
+
+- `lint`: Lints `src` with Biome and fixes what it can. Modifies files.
+- `format`: Formats `src` with Biome. Modifies files.
+- `lint:check`, `format:check`: The same checks as CI, without changing files.
+- `typecheck`: Type-checks the app and the browser tests.
 - `test`: Runs the Vitest unit tests.
 - `test:watch`: Runs Vitest in watch mode.
-- `test:e2e`: Runs the Playwright end-to-end tests.
+- `test:e2e`: Runs the Playwright browser tests ([guide](./e2e/README.md)).
+- `test:e2e:smoke`: Runs only the browser smoke tests.
+- `test:e2e:install`: Installs the browser that Playwright and the icon builds
+  use.
+- `bench:board`, `bench:maps`, `bench:unsupported`: Time board edits, edits on
+  the public maps, and the unsupported-land check. These set an environment
+  variable the Linux and macOS way, so on Windows run them in WSL.
 
-To run any of these scripts, use the following command:
-```sh
-npm run <script-name>
-```
-Note that `lint` and `format` modify files.
+**Rebuild generated files**
+
+These write files to commit, unless noted.
+
+- `icons:build`: Renders the Build dock's piece pictures. Takes
+  `--piece <id>`, `--family <name>` or `--land` ([guide](./docs/icon-studio.md)).
+- `icons:build:land`: Renders only the land tile pictures. Run it after changing
+  a terrain texture.
+- `minis:build`: Bakes the legacy mini models. Takes `--piece <id>`.
+- `textures:pack`: Packs the terrain textures
+  ([guide](./docs/textures-pipeline.md)).
+- `textures:check`: Checks that the packed textures are up to date. Writes
+  nothing.
+- `textures:contact-sheet`: Draws a comparison of the repaired side textures.
+  The image is not tracked.
+- `textures:void-mat`: Builds the Void Mat texture from its PDF. Needs
+  poppler-utils and ImageMagick.
+- `models:fingerprints`: Records the model files after adding or removing one.
+- `models:fortress -- <VirtualScape folder>`: Converts VirtualScape's fortress
+  models. Needs ImageMagick.
+- `models:jungle -- <originals folder>`: Builds the jungle models from
+  superfrog's originals, which are not in the repo.
+- `footprints:build`: Derives the wall, ruin and ship footprints from their
+  models.
+- `footprints:check`: Prints those footprints and compares them with the 3D
+  placement. Writes nothing.
+- `flat-tiles:coverage`: Prints the flat tile coverage table. With `-- --write`
+  it saves `docs/flat-tiles-coverage.md`.
+- `logo:paths`: Rebuilds the level logo's text outlines from the font.
+- `units:sync`: Downloads the unit list from heroscape.org.
+
+**Release**
+
+- `appimage:check -- <file>`: Checks a built AppImage. Linux only; asks for
+  your sudo password.
 
 ## Selected Libraries Used
 
