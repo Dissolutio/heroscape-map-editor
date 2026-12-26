@@ -1287,3 +1287,44 @@ it('keeps seams between pieces and levels while omitting internal edges', () => 
   ).toBe(63)
   expect(getLandPieceEdgeMask(hex, { [higher.id]: higher })).toBe(63)
 })
+
+it('omits high-tier piece seams when piece outlines are disabled', () => {
+  const table = makeTable(9)
+  const placed = place({
+    board: table,
+    pieceID: Pieces.rock1,
+    at: table.center,
+    altitude: 0,
+    uid: 'outlined',
+  })
+  const [hex] = Object.values(placed.board.boardHexes).filter(
+    (candidate) => candidate.boardPieceUID === 'outlined',
+  )
+  if (!hex) throw new Error('Missing rock hex')
+
+  const outlinesEnabled = buildLandHexInstanceData(
+    placed.board.boardHexes,
+    placed.board.boardPieces,
+    1,
+    genericColors,
+    undefined,
+    'medium',
+  )
+  const outlinesDisabled = buildLandHexInstanceData(
+    placed.board.boardHexes,
+    placed.board.boardPieces,
+    1,
+    genericColors,
+    undefined,
+    'medium',
+    new Set(),
+    false,
+  )
+
+  expect(
+    outlinesEnabled.find((item) => item.hex.id === hex.id)?.pieceEdgeMask,
+  ).toBe(63)
+  expect(
+    outlinesDisabled.find((item) => item.hex.id === hex.id)?.pieceEdgeMask,
+  ).toBeUndefined()
+})

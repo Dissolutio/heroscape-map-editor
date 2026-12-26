@@ -888,6 +888,7 @@ export default function LandHexInstanced({
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
+  const showPieceOutlines = useBoundStore((s) => s.isTopOutlinedInterlockHexes)
   const shine = useBoundStore((s) => s.lookSettings.shine)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const isWebGL2 = useThree((state) => state.gl.capabilities.isWebGL2)
@@ -922,6 +923,7 @@ export default function LandHexInstanced({
         textureArrays?.manifest,
         renderTier,
         hiddenPieceUIDs,
+        showPieceOutlines,
       ),
     [
       boardHexes,
@@ -929,6 +931,7 @@ export default function LandHexInstanced({
       genericColors,
       hiddenPieceUIDs,
       renderTier,
+      showPieceOutlines,
       textureArrays,
       viewingLevel,
     ],

@@ -47,7 +47,7 @@ const SETTINGS_HELP_TEXT = {
     'Low uses the classic look with no textures. Medium uses diffuse textures. High adds PBR normal and ORM maps, enables lights and shadows, and uses alternate cap images.',
   look: 'Adjust scene lighting, tone mapping, shine, and colors',
   outlines:
-    'Enable/disable a black border around the top of land pieces, to help distinguish them from eachother',
+    'Enable/disable black borders around land pieces and seams between neighboring pieces',
   lights: 'Enable/disable lights and shadows in the 3D view',
   tableTop:
     'Show/hide the table plane in 3D view, only available when lights and shadows are enabled',

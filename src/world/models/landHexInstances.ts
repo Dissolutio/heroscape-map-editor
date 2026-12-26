@@ -715,6 +715,7 @@ export function buildLandHexInstanceData(
   manifest?: TerrainTextureManifest,
   tier: GraphicsTier = 'low',
   hiddenPieceUIDs: ReadonlySet<string> = new Set(),
+  showPieceOutlines = true,
 ): LandHexInstanceDatum[] {
   const piecesByUID = new Map(boardPieces.map((piece) => [piece.uid, piece]))
   const renderableHexes = Object.values(boardHexes).filter(
@@ -761,7 +762,7 @@ export function buildLandHexInstanceData(
             renderedLandHexIDs,
           ),
           pieceEdgeMask:
-            tier !== 'low' && !colors.isFluid
+            showPieceOutlines && tier !== 'low' && !colors.isFluid
               ? getLandPieceEdgeMask(hex, boardHexes)
               : undefined,
           fluidCapJoinMask: getLandHexFluidCapJoinMask(hex, boardHexes),
