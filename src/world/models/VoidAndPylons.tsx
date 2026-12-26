@@ -25,8 +25,7 @@ import { PIECE_PREVIEW_OPACITY } from '../../utils/constants'
 import { pressPieceForDrag } from '../drag/dragController'
 import { hexTerrainColor } from '../maphex/hexColors'
 import { PLACEMENT_UNSUPPORTED_COLOR } from '../placementPreviewStyle'
-import { basicModelMaterial } from './materials'
-import { deflectorShieldMaterial } from './deflectorShieldMaterial'
+import { basicDoubleSideModelMaterial, basicModelMaterial } from './materials'
 import { useDisposableGLTF } from './useDisposableGLTF'
 import {
   configureVoidMatTexture,
@@ -189,7 +188,7 @@ function DeflectorShieldModel({
     <mesh
       receiveShadow={isLightsAndShadowsRender}
       geometry={mesh?.geometry}
-      material={deflectorShieldMaterial(
+      material={basicDoubleSideModelMaterial(
         color,
         isLightsAndShadowsRender,
         opacity,
