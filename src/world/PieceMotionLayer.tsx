@@ -280,11 +280,11 @@ export function PieceMotionLayer(props: PieceMotionLayerProps) {
         }
 
         const now = performance.now()
-        const nextMotions = createPieceMotions(
-          previous.boardPieces,
-          state.boardPieces,
-          now,
-        )
+        // A drop lands where the drag preview showed it, so it doesn't glide
+        // there from the old spot. It is saved before the drag state clears.
+        const nextMotions = state.isDraggingPiece
+          ? []
+          : createPieceMotions(previous.boardPieces, state.boardPieces, now)
         const selectedUIDs = new Set(state.selectedPieceIDs)
         const useExistingVisuals =
           nextMotions.length > 64 &&
