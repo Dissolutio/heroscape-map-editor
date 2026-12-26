@@ -177,10 +177,6 @@
 .active-stock .stock > svg {
   width: 38px;
   height: 36px;
-  animation: stock-turn 24s linear infinite;
-}
-.active-stock[data-turning="true"] .stock > svg {
-  animation-play-state: paused;
 }
 .active-stock[data-paint="true"] {
   background: var(--primary);
@@ -224,11 +220,6 @@
   padding: 8px;
   border-radius: var(--radius);
   z-index: 100;
-}
-@keyframes stock-turn {
-  to {
-    rotate: 360deg;
-  }
 }
 @keyframes dock-in {
   from {

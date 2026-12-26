@@ -56,14 +56,18 @@ pictures again after changing a model or its materials.
 
 ## Active Piece models
 
-The Active Piece on the Build dock turns slowly. On Low graphics it uses a
-small model drawn on a 2D canvas, with light baked into its face colors. On
-Medium and High it uses the same textured 3D model as the map. The fallback
-stays visible until the model has loaded and its camera framing is finished;
-pieces without a model keep their icon.
+The Active Piece on the Build dock shows its regular icon on Low. On Medium
+and High it shows the same textured 3D model as the map, turning slowly. The
+preview stays blank until the model has loaded and its camera framing is
+finished; pieces without a model keep their icon.
+
+## Legacy mini model files
+
+The mini model pipeline remains for its generated files and format tests, but
+the app no longer loads these files for the Active Piece.
 
 ```sh
-npm run minis:build                   # Low-tier minis for pictured pieces
+npm run minis:build                   # all pictured pieces
 npm run minis:build -- --piece tr10   # one piece
 ```
 
@@ -86,8 +90,10 @@ flat pictures.
 - `src/icon-studio/`: the page, the settings rules, and the rendering.
 - `scripts/icon-studio/`: the save endpoint and the build command. The plugin
   also stops a production build that contains the studio.
-- `src/controls/ActivePieceModel.tsx`: the turning model;
-  `src/data/pieceMinis.ts` loads the files and keeps the last few.
+- `src/controls/ActivePieceModel.tsx`: the tier-aware Active Piece preview.
+- `src/world/PiecePreviewModel.tsx`: the map model used by the preview and
+  icon studio.
+- `src/data/pieceMinis.ts`: the legacy mini file loader.
 - `scripts/icon-studio/minis.mjs` and `src/icon-studio/mini*.ts`: the mini
   build.
 - `src/data/pieceIcons.ts`: which families have pictures, and each piece's

@@ -2,12 +2,11 @@ import { TouchHelp } from '@/components/ui/touch-help'
 import type { CameraControls } from '@react-three/drei'
 import type { RefObject } from 'react'
 import { penModeLabel, pickerGlyphs } from '../../data/buildPickerFamilies'
-import useBoundStore from '../../store/store'
 import RotationSelect from '../RotationSelect'
 import { DockTile, type useTapMemory } from './DockTile'
 import type { DockStock } from './useDockStock'
 
-/** The Active Piece, turning, with its rotation control while painting. */
+/** The Active Piece, with its rotation control while painting. */
 export function ActiveStock({
   activeID,
   painting,
@@ -23,11 +22,8 @@ export function ActiveStock({
   compact: boolean
   cameraControlsRef: RefObject<CameraControls>
 }) {
-  const dragging = useBoundStore(
-    (s) => !!s.dragPreview || !!s.objectiveMarkerDragPreview,
-  )
   return (
-    <div className="active-stock" data-paint={painting} data-turning={dragging}>
+    <div className="active-stock" data-paint={painting}>
       {activeID && (
         <TouchHelp
           label={penModeLabel(activeID)}
