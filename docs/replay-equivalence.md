@@ -12,7 +12,8 @@ list and replays it permissively. This call supplies zero objective markers.
 [Move rebuild](../src/data/movePieces.ts#L223), [seed and normalization](../src/data/rebuildBoardState.ts#L62).
 
 The store can float glyphs and start zones and update marker anchors. The
-original second pass replays the emitted pieces with any changed overlay altitudes, an empty grid
+original second pass replays the emitted pieces with any changed overlay
+altitudes, an empty grid
 and the final markers. The two calls take the same follow-land flag.
 [Store move](../src/store/map-slice.ts#L1038), [second replay](../src/data/rebuildBoardState.ts#L22).
 
@@ -169,7 +170,7 @@ ordered conflict arrays. Run with `BOARD_EDIT_BENCH=1`,
 | 1,042 × 1 | 1,600 | Yes | Yes | Yes |
 | 1,042 × 16 | 1,600 | Yes | Yes | Yes |
 
-The results matched on `7161e842` and with the task 5 index change. All six
+The results matched on the `38ca8ed0` tree and with the task 5 index change. All six
 first passes emitted the same ordered piece values as their inputs.
 Follow-land was enabled and there were zero final markers. All Tiles has
 mixed piece types, including a castle wall on the table, so both of its moves
