@@ -164,11 +164,7 @@ export function InputSetsUsedCard({
     draft.source === 'personalInventory' || draft.source === 'inventoryFile'
 
   return (
-    <section aria-labelledby="terrain-sets-heading" className="space-y-4">
-      <h2 id="terrain-sets-heading" className="m-0 font-semibold text-lg">
-        Terrain sets
-      </h2>
-
+    <section aria-label="Terrain sets" className="space-y-4">
       {activeInventorySource && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span>
