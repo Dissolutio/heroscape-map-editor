@@ -318,10 +318,11 @@ export function AdaptToCollectionDialog({
       nextSummary.unconvertedPieces.length +
       nextSummary.unconvertedObstacles.length
     enqueueSnackbar({
-      message: `Adapted ${changed} ${changed === 1 ? 'piece' : 'pieces'} to your collection.${remainingCount
-        ? ` ${remainingCount} remaining adaptation issue${remainingCount === 1 ? '' : 's'} are listed in the dialog.`
-        : ''
-        }`,
+      message: `Adapted ${changed} ${changed === 1 ? 'piece' : 'pieces'} to your collection.${
+        remainingCount
+          ? ` ${remainingCount} remaining adaptation issue${remainingCount === 1 ? '' : 's'} are listed in the dialog.`
+          : ''
+      }`,
       variant: changed ? 'success' : 'info',
     })
   }
@@ -431,12 +432,15 @@ export function AdaptToCollectionDialog({
                         convertedBuriedHexes === 1
                           ? 'covered hex'
                           : 'covered hexes'
-                      const buriedCoverageText = `${convertedBuriedHexes
-                        } ${coveredHexNoun} ${convertedBuriedHexes === 1 ? 'uses' : 'use'
-                        } ${buriedTarget}${unconvertedBuriedHexes > 0
+                      const buriedCoverageText = `${
+                        convertedBuriedHexes
+                      } ${coveredHexNoun} ${
+                        convertedBuriedHexes === 1 ? 'uses' : 'use'
+                      } ${buriedTarget}${
+                        unconvertedBuriedHexes > 0
                           ? `; ${unconvertedBuriedHexes} left unconverted`
                           : ''
-                        }`
+                      }`
                       const first = choice.targetTerrains[0] ?? ''
                       const second = choice.targetTerrains[1] ?? ''
                       const afterFirst = surfaceHexes - (coverage[0] ?? 0)
@@ -446,8 +450,8 @@ export function AdaptToCollectionDialog({
                           choice.targetTerrains.flatMap((target) =>
                             target
                               ? (sharedRowsByTarget.get(target) ?? []).filter(
-                                (source) => source !== terrain,
-                              )
+                                  (source) => source !== terrain,
+                                )
                               : [],
                           ),
                         ),
@@ -684,8 +688,8 @@ export function AdaptToCollectionDialog({
                           choice.targetInventoryIDs.flatMap((target) =>
                             target
                               ? (
-                                sharedObstacleRowsByTarget.get(target) ?? []
-                              ).filter((other) => other !== inventoryID)
+                                  sharedObstacleRowsByTarget.get(target) ?? []
+                                ).filter((other) => other !== inventoryID)
                               : [],
                           ),
                         ),
@@ -723,10 +727,11 @@ export function AdaptToCollectionDialog({
                               value={value}
                               options={available.map((target) => ({
                                 value: target,
-                                label: `${piecesSoFar[target]?.title ?? target}${isGameplayAffectingObstacle(target)
-                                  ? ' — changes gameplay'
-                                  : ''
-                                  }`,
+                                label: `${piecesSoFar[target]?.title ?? target}${
+                                  isGameplayAffectingObstacle(target)
+                                    ? ' — changes gameplay'
+                                    : ''
+                                }`,
                               }))}
                               onValueChange={(nextValue) => {
                                 clearSummary()
@@ -849,33 +854,33 @@ export function AdaptToCollectionDialog({
                 Unconverted pieces:{' '}
                 {summary.unconvertedPieces.length
                   ? summary.unconvertedPieces
-                    .map(
-                      ({ terrain, size, count }) =>
-                        `${formatTerrainLabel(terrain)}: ${count} × ${size}-hex pieces`,
-                    )
-                    .join('; ')
+                      .map(
+                        ({ terrain, size, count }) =>
+                          `${formatTerrainLabel(terrain)}: ${count} × ${size}-hex pieces`,
+                      )
+                      .join('; ')
                   : 'none'}
               </p>
               <p className="m-0 text-sm">
                 Unconverted obstacles:{' '}
                 {summary.unconvertedObstacles.length
                   ? summary.unconvertedObstacles
-                    .map(
-                      ({ inventoryID, count }) =>
-                        `${count} × ${piecesSoFar[inventoryID]?.title ?? inventoryID}`,
-                    )
-                    .join('; ')
+                      .map(
+                        ({ inventoryID, count }) =>
+                          `${count} × ${piecesSoFar[inventoryID]?.title ?? inventoryID}`,
+                      )
+                      .join('; ')
                   : 'none'}
               </p>
               <p className="m-0 text-sm">
                 Collection quantity shortfalls:{' '}
                 {summary.quantityShortfalls.length
                   ? summary.quantityShortfalls
-                    .map(
-                      ({ inventoryID, shortfall }) =>
-                        `${shortfall} × ${piecesSoFar[inventoryID]?.title ?? inventoryID}`,
-                    )
-                    .join(', ')
+                      .map(
+                        ({ inventoryID, shortfall }) =>
+                          `${shortfall} × ${piecesSoFar[inventoryID]?.title ?? inventoryID}`,
+                      )
+                      .join(', ')
                   : 'none'}
               </p>
               <p className="m-0 text-sm">

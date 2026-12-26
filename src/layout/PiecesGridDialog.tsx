@@ -439,15 +439,15 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
     : undefined
   const sortedRows = sortColumn
     ? [...filteredRows].sort((a, b) => {
-      const getValue = sortColumn.sortValue ?? sortColumn.text
-      const av = getValue?.(a) ?? ''
-      const bv = getValue?.(b) ?? ''
-      const order =
-        typeof av === 'number' && typeof bv === 'number'
-          ? av - bv
-          : String(av).localeCompare(String(bv))
-      return sort?.direction === 'desc' ? -order : order
-    })
+        const getValue = sortColumn.sortValue ?? sortColumn.text
+        const av = getValue?.(a) ?? ''
+        const bv = getValue?.(b) ?? ''
+        const order =
+          typeof av === 'number' && typeof bv === 'number'
+            ? av - bv
+            : String(av).localeCompare(String(bv))
+        return sort?.direction === 'desc' ? -order : order
+      })
     : filteredRows
   const pageCount = Math.max(1, Math.ceil(sortedRows.length / pageSize))
   const currentPage = Math.min(page, pageCount - 1)
@@ -683,9 +683,9 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
                   {sortedRows.length === 0
                     ? '0–0 of 0'
                     : `${currentPage * pageSize + 1}–${Math.min(
-                      (currentPage + 1) * pageSize,
-                      sortedRows.length,
-                    )} of ${sortedRows.length}`}
+                        (currentPage + 1) * pageSize,
+                        sortedRows.length,
+                      )} of ${sortedRows.length}`}
                 </span>
                 <Button
                   size="sm"
