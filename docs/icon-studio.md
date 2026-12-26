@@ -38,7 +38,7 @@ computers (`npm run dev` is also visible on the local network).
 npm run icons:build                       # all
 npm run icons:build -- --piece tr10       # one piece, by its ID in src/types.ts
 npm run icons:build -- --family Fortress  # one family
-npm run icons:build -- --land             # every land tile
+npm run icons:build:land                 # every land tile
 ```
 
 This opens the studio page in Playwright's browser, so the files match the
