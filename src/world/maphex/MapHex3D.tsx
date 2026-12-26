@@ -48,11 +48,13 @@ export const MapHex3D = ({
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
   const { x, y, z, yBase, yBaseCap } = getBoardHex3DCoords(boardHex)
   const isLowGraphicsTier = useBoundStore((s) => s.graphicsTier === 'low')
+  const isInfiniteMap = useBoundStore((s) => s.hexMap.shape === 'infinite')
   const isHeightRingedHex = shouldShowHeightRing(
     boardHex,
     viewingLevel,
     isLowGraphicsTier,
     isTakingPicture,
+    isInfiniteMap,
   )
   const isTopOutlinedInterlockHex =
     isTopOutlinedInterlockHexes && !isTakingPicture

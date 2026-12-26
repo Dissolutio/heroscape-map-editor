@@ -26,4 +26,13 @@ describe('height ring visibility', () => {
     expect(shouldShowHeightRing(hex, 0, false, false)).toBe(true)
     expect(shouldShowHeightRing(hex, 0, false, true)).toBe(false)
   })
+
+  it('leaves empty hexes on an infinite map to the infinite grid', () => {
+    const hex = {
+      altitude: 0,
+      terrain: HexTerrain.empty,
+    }
+
+    expect(shouldShowHeightRing(hex, 0, false, false, true)).toBe(false)
+  })
 })
