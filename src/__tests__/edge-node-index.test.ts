@@ -1,3 +1,4 @@
+import { freeze, produce } from 'immer'
 import { describe, expect, it } from 'vitest'
 import type { ReportConflict } from '../data/conflictContact'
 import {
@@ -7,7 +8,7 @@ import {
   shareEdgeNodeIndex,
 } from '../data/hexGrid/pieceCells'
 import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
-import { Pieces, type BoardHexes, type BoardPiece } from '../types'
+import { HexTerrain, Pieces, type BoardHexes, type BoardPiece } from '../types'
 
 const piece = (
   uid: string,
@@ -46,6 +47,27 @@ function probe(
 }
 
 describe('edge and node index contract', () => {
+  it('reuses static cells across grids after an unindexed append', () => {
+    const wall = piece('wall', Pieces.fortifiedWall)
+    const candidate = { ...wall, uid: 'probe' }
+    const prefix = [wall]
+    const expected = probe(prefix, {}, candidate)
+    expect(expected.cells).toEqual(['wall'])
+
+    let prefixReads = 0
+    const land = piece('land', Pieces.grass1, 4, 0)
+    const next = new Proxy([...prefix, land], {
+      get(target, key, receiver) {
+        if (key === '0') prefixReads++
+        return Reflect.get(target, key, receiver)
+      },
+    })
+    shareEdgeNodeIndex(prefix, next, land.inventoryID)
+    const grid = rebuildBoardStateFromPieces([land]).boardHexes
+    expect(probe(next, grid, candidate)).toEqual(expected)
+    expect(prefixReads).toBe(0)
+  })
+
   it('matches cold probes at each append and preserves older snapshots', () => {
     const additions = [
       piece('first', Pieces.fortifiedWall),
@@ -109,5 +131,65 @@ describe('edge and node index contract', () => {
     }
     expect(probe(next, dry, land, written).blocked).toEqual(['wall'])
     expect(probe(prefix, dry, land, written).blocked).toEqual([])
+  })
+
+  it('reads changed support from the same drafted grid', () => {
+    const wall = piece('wall', Pieces.roadWall)
+    const water = [0, 1, 2, 3].map((q) =>
+      piece(`water${q}`, Pieces.water1, q, 0),
+    )
+    const wet = rebuildBoardStateFromPieces(water).boardHexes
+    const land = piece('probe', Pieces.grass1, 0, 0)
+    const written = rebuildBoardStateFromPieces([land]).boardHexes
+    const grid: BoardHexes = {}
+    const prefix = [wall]
+
+    produce(grid, (draft) => {
+      expect(probe(prefix, draft, land, written).blocked).toEqual([])
+      Object.assign(draft, wet)
+      expect(probe(prefix, draft, land, written).blocked).toEqual(['wall'])
+      for (const id of Object.keys(wet)) delete draft[id]
+      expect(probe(prefix, draft, land, written).blocked).toEqual([])
+    })
+    expect(probe(prefix, grid, land, written).blocked).toEqual([])
+  })
+
+  it('reuses blocked cells only for immutable inputs', () => {
+    const wall = piece('wall', Pieces.roadWall)
+    const water = [0, 1, 2, 3].map((q) =>
+      piece(`water${q}`, Pieces.water1, q, 0),
+    )
+    const land = piece('probe', Pieces.grass1, 0, 0)
+    const written = rebuildBoardStateFromPieces([land]).boardHexes
+    const wet = rebuildBoardStateFromPieces(water).boardHexes
+    const shallowGrid = Object.freeze(structuredClone(wet))
+    const prefix = freeze([wall], true)
+
+    expect(probe(prefix, shallowGrid, land, written).blocked).toEqual(['wall'])
+    for (const hex of Object.values(shallowGrid)) hex.terrain = HexTerrain.grass
+    expect(probe(prefix, shallowGrid, land, written).blocked).toEqual([])
+
+    let reads = 0
+    const frozenGrid = new Proxy(freeze(wet, true), {
+      get(target, key, receiver) {
+        reads++
+        return Reflect.get(target, key, receiver)
+      },
+    })
+    const result = probe(prefix, frozenGrid, land, written)
+    expect(result.blocked).toEqual(['wall'])
+    expect(reads).toBeGreaterThan(0)
+    reads = 0
+    expect(probe(prefix, frozenGrid, land, written)).toEqual(result)
+    expect(reads).toBe(0)
+
+    produce(wall.pieceCoords, (draft) => {
+      const draftPrefix = [Object.freeze({ ...wall, pieceCoords: draft })]
+      Object.freeze(draftPrefix)
+      expect(probe(draftPrefix, frozenGrid, land, written)).toEqual(result)
+      draft.q += 10
+      draft.s -= 10
+      expect(probe(draftPrefix, frozenGrid, land, written).blocked).toEqual([])
+    })
   })
 })
