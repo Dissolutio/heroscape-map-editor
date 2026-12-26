@@ -68,7 +68,7 @@ fixed Void Marker refusals.
 `hex-direction-pad.test.ts` covers the six direction mappings, disabled moves,
 camera-aligned layout, repeat-hold callbacks, and 48px touch targets.
 
-`piece-minis.test.ts` covers the legacy mini model files and bake pipeline: every piece with a picture has a file in `public/piece-minis` within the face and size budgets, broken files are refused, only pictured pieces use the textured Active Piece model above Low, land tiles built in code (half-height terrain half as thick), and the bake being repeatable with light from above. The app no longer loads the mini files; a failure about them usually means `npm run minis:build`.
+`piece-minis.test.ts` covers the legacy mini model files and bake pipeline: every piece with a picture has a file in `public/piece-minis` within the face and size budgets, broken files are refused, pictured pieces and land (not generic) use the textured Active Piece model above Low, land tiles built in code (half-height terrain half as thick), and the bake being repeatable with light from above. The app no longer loads the mini files; a failure about them usually means `npm run minis:build`.
 
 `terrain-set-picker.test.ts` covers pick counts, effective constraint source,
 and grouping every registered terrain set exactly once. `settings.test.ts`
@@ -308,7 +308,7 @@ The PDF importer keeps recognized pieces when other shapes are unknown, reports 
 
 `level-stack.test.ts` covers bounded level-stack sampling and half levels.
 `piece-icon-settings.test.ts` covers the icon studio's settings: global, family and piece levels, copy and reset, invalid values, and the saved file.
-`piece-icon-manifest.test.ts` checks that every piece that should have a picture has one, that no file is left over, and the file sizes.
+`piece-icon-manifest.test.ts` checks that every piece that should have a picture has one, that no file is left over, the file sizes, and that land uses its picture above Low while generic land never does.
 `scripts/icon-studio/vitePlugin.test.ts` checks that the studio's save endpoint writes one file, validates, and answers this computer only.
 `build-picker.test.ts` covers exactly-once catalogue membership, terrain and
 map-mark drill-down categories, recent pieces, search, and inventory and VC

@@ -518,6 +518,11 @@
   max-width: 28px;
   height: 28px;
 }
+.pull-dock .dock-terrain .stock > .piece-picture {
+  width: 100%;
+  max-width: 30px;
+  height: 30px;
+}
 .pull-dock .dock-terrain .stock b {
   right: 0;
   padding: 0 2px;

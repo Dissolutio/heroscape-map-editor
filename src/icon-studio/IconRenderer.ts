@@ -5,6 +5,7 @@ import {
   DirectionalLight,
   DoubleSide,
   HemisphereLight,
+  type InstancedMesh,
   type Material,
   Matrix4,
   type Mesh,
@@ -19,7 +20,13 @@ import {
   type WebGLRenderer,
 } from 'three'
 import { MIDDAY_LIGHTING } from '../data/lightingPresets'
-import { familyLook, type IconSettings, pieceLook } from './iconSettings'
+import {
+  familyLook,
+  type IconLook,
+  type IconSettings,
+  LAND_LOOK,
+  pieceLook,
+} from './iconSettings'
 import {
   cameraAxes,
   directionTo,
@@ -58,6 +65,7 @@ function measure(root: Object3D): Shape {
   root.updateWorldMatrix(true, true)
   const points: number[] = []
   const point = new Vector3()
+  const matrix = new Matrix4()
   root.traverse((object) => {
     const mesh = object as Mesh
     if (!mesh.isMesh) return
@@ -66,9 +74,16 @@ function measure(root: Object3D): Shape {
       return
     }
     const { position } = mesh.geometry.attributes
-    for (let i = 0; i < position.count; i++) {
-      point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld)
-      points.push(point.x, point.y, point.z)
+    const instances = mesh as InstancedMesh
+    const count = instances.isInstancedMesh ? instances.count : 1
+    for (let instance = 0; instance < count; instance++) {
+      matrix.identity()
+      if (instances.isInstancedMesh) instances.getMatrixAt(instance, matrix)
+      matrix.premultiply(mesh.matrixWorld)
+      for (let i = 0; i < position.count; i++) {
+        point.fromBufferAttribute(position, i).applyMatrix4(matrix)
+        points.push(point.x, point.y, point.z)
+      }
     }
   })
   const low = [Infinity, Infinity, Infinity]
@@ -194,12 +209,30 @@ export class IconRenderer {
     id: string,
     size: number,
   ): ImageData {
-    const look = pieceLook(settings, family, id)
+    return this.renderLook(
+      pieceLook(settings, family, id),
+      this.familyFit(settings, family),
+      id,
+      size,
+    )
+  }
+
+  /** A land tile from above. No saved settings: each fills its icon. */
+  renderLand(id: string, size: number): ImageData {
+    return this.renderLook(LAND_LOOK, 1, id, size)
+  }
+
+  private renderLook(
+    look: IconLook,
+    familyFit: number,
+    id: string,
+    size: number,
+  ): ImageData {
     const shape = this.shape(id)
     const root = this.roots.get(id) as Object3D
     const frame = frameIcon(
       viewExtents(shape, look.camera),
-      this.familyFit(settings, family),
+      familyFit,
       look.camera,
     )
     const camera = createCamera(shape, look.camera, frame)

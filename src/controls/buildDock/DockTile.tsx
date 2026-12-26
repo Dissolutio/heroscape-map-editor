@@ -8,7 +8,6 @@ import {
 } from '../../hooks/useMediaQuery'
 import { pullPiece } from '../../world/drag/dragController'
 import { ActivePieceModel } from '../ActivePieceModel'
-import { PieceFootprintPreview } from '../PieceFootprintPreview'
 import { PiecePickerIcon } from '../PiecePickerIcon'
 import { choosePiece } from './choosePiece'
 import { dockLabel } from './dockLabels'
@@ -122,11 +121,7 @@ export function DockTile({
       }}
     >
       <ActivePieceModel id={top ? id : undefined}>
-        {piece?.landPrefix ? (
-          <PieceFootprintPreview inventoryID={id} rotation={0} />
-        ) : (
-          <PiecePickerIcon id={id} />
-        )}
+        <PiecePickerIcon id={id} />
       </ActivePieceModel>
       <span>{caption ?? activeLabel}</span>
       {left !== undefined && <b>{left}</b>}
