@@ -6,6 +6,38 @@ npm test           # run everything once
 npm run test:watch # re-run on save
 ```
 
+## Board edit performance and equivalence
+
+- `public-map-edit.bench.test.ts` times a +1 rotation of the first loaded
+  piece on every map in `public/json-maps`. Use `BOARD_EDIT_BENCH=1` and
+  `BOARD_EDIT_BENCH_OUTPUT=/tmp/public-map-timings.txt` with its Vitest
+  path. Setup and assertions run outside the timer, with five warmups
+  and 30 samples by default. Run the same file on the baseline revision.
+- `board-edit.bench.test.ts` times six rotations, paint and delete in the
+  store. Run `BOARD_EDIT_BENCH=1 npx vitest run src/__tests__/board-edit.bench.test.ts`
+  by itself. Set
+  `BOARD_EDIT_BENCH_OUTPUT=/tmp/board-timings.txt` to save the report.
+  It checks each edit and undo count outside the timer. Defaults
+  are five warmups and 30 measured runs. For a smoke test set
+  `BOARD_EDIT_BENCH_WARMUPS=0 BOARD_EDIT_BENCH_SAMPLES=1` as well.
+- `edge-node-index.test.ts` checks ordered conflicts and contacts against
+  uncached probes, including changes in road wall seating.
+- `replay-equivalence.test.ts` covers differences between the movement and
+  conflict replays, including castle clearance, fluid seating, duplicate
+  start zones, floating glyphs and objective markers. See the
+  [replay analysis](../../docs/replay-equivalence.md).
+- `board-edit-behavior.test.ts` compares four store traces with Brotli-compressed
+  JSON in `fixtures/board-edit-behavior/`. Use `38ca8ed0` as the reference.
+  To reproduce it, copy this test and `helpers/boardEditBehavior.ts` into a
+  checkout of that revision, then run
+  `BOARD_EDIT_BEHAVIOR_CAPTURE=/tmp/board-reference npx vitest run src/__tests__/board-edit-behavior.test.ts`.
+  Capture mode writes files and skips reference comparison. On the candidate
+  revision, use `BOARD_EDIT_BEHAVIOR_REFERENCE=/tmp/board-reference` with the
+  same test command to compare against that directory. Keep the original
+  fixtures for performance work.
+
+## Coverage
+
 Most tests are **pure-logic tests** (hex math, placement rules, serialization,
 load). They run in Node with no browser or three.js rendering. The focused
 export-border test also renders minimal SVG and PDF output.
@@ -101,7 +133,7 @@ The PDF importer keeps recognized pieces when other shapes are unknown, reports 
 
 | File                                          | Protects                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `replay-in-place.test.ts`                     | The replay writing land and fluid into its own grid gives the same board as copying it per piece, including after an attached piece, and leaves the caller's grid alone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `replay-in-place.test.ts`                     | Private replay writes match copying, preserve caller grids and report ordered road-wall contacts when land replaces a fluid seat or water creates a new one.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `export-viewport.test.ts`                     | Shared SVG/PDF crop, padding, signed coordinates, markers, overhangs, empty maps, output limits, and non-mutation.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `content-bounds.test.ts`                      | Piece/marker footprints, fixture-to-render coordinate alignment, signed rows, rotation, edge/node cells, heights, empty-map fallback, and non-mutation.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `camera-utils.test.ts`                        | Map, piece, and selected-piece framing, including empty infinite-map camera setup.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |

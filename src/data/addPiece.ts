@@ -70,7 +70,7 @@ export function addPiece({
   allowUnsupportedGlyph = permissive,
   allowDuplicate = permissive,
   reportConflict,
-  reuseBoardHexes = false,
+  reuseBoardHexes,
 }: {
   piece: Piece
   boardHexes: BoardHexes
@@ -92,19 +92,32 @@ export function addPiece({
   allowDuplicate?: boolean
   reportConflict?: ReportConflict
   /**
-   * Write land and fluid into `boardHexes` itself instead of into a copy. Only
-   * for a replay that owns the object, throws the previous grid away, and has
-   * no blocked-hex pieces on it (their checks read the grid as it was).
+   * Only for a permissive replay that owns the grid. Land and fluid can
+   * write directly before the first blocker. Other placements keep copying
+   * until a blocker is present, then buffer writes until conflict checks.
    */
-  reuseBoardHexes?: boolean
+  reuseBoardHexes?: 'before-blockers' | 'after-blockers'
 }): AddPieceReturn {
   let addPieceError: AddRemovePieceError
   const uid = incomingUid ?? nanoid(10)
-  // Copying the whole grid for every piece made a replay quadratic.
-  const newBoardHexes =
-    reuseBoardHexes &&
+  const writeDirectly =
+    reuseBoardHexes === 'before-blockers' &&
     (isSolidTerrainHex(piece.terrain) || isFluidTerrainHex(piece.terrain))
-      ? boardHexes
+  // Keep ordinary placements on the copy path before any blocker.
+  // Avoid putting the mutable replay grid in a prototype chain.
+  // Buffer only the replay writes that need pre-placement blocker reads.
+  const pendingBoardHexes: BoardHexes | undefined =
+    reuseBoardHexes === 'after-blockers' ? {} : undefined
+  const newBoardHexes = writeDirectly
+    ? boardHexes
+    : pendingBoardHexes
+      ? new Proxy(pendingBoardHexes, {
+          get(target, key: string) {
+            return Object.prototype.hasOwnProperty.call(target, key)
+              ? target[key]
+              : boardHexes[key]
+          },
+        })
       : clone(boardHexes)
   const newBoardPieces: BoardPieces = clone(boardPieces)
   const supportingLaurPillar = isLaurPillarID(piece.id)
@@ -1049,7 +1062,9 @@ export function addPiece({
   }
 
   return {
-    newBoardHexes,
+    newBoardHexes: pendingBoardHexes
+      ? Object.assign(boardHexes, pendingBoardHexes)
+      : newBoardHexes,
     newBoardPieces,
     error: addPieceError,
     displacedUIDs: [...displacedUIDs],
