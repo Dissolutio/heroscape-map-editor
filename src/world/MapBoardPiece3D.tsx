@@ -518,7 +518,7 @@ const MapBoardPiece3DModel = ({
           rotation={[0, pieceRotation, 0]}
         >
           <Suspense fallback={<ModelLoader />}>
-            <SnowEvergreenTree pid={uid} />
+            <SnowEvergreenTree pieceID={inventoryID} pid={uid} />
           </Suspense>
         </group>
         <ObstacleBase x={x} y={yBase} z={z} color={hexTerrainColor.treeBase} />

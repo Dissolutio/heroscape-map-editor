@@ -45,7 +45,7 @@ license. Not CC0; no commercial use.
 
 By [Arthur Schlauch (aschlauch)](https://www.thingiverse.com/aschlauch/designs).
 
-- `forgotten-forest-tree-low-poly-colored.glb` (snow evergreen tree): from
+- `forgotten-forest-tree-low-poly-colored.glb` (Low-tier snow evergreen): from
   [Evergreen Trees](https://www.thingiverse.com/thing:4775433), Creative
   Commons Public Domain Dedication (CC0). Decimated and adjusted, with a
   shader written for Hexoscape.
@@ -69,6 +69,15 @@ Not CC0. Don't use them in anything sold or paid for, and credit VirtualScape.
 - `ruins2-textured.glb`, `ruins3-textured.glb`,
   `marvel-ruin-6-textured.glb`, `marro-hive-6-textured.glb`
 - `road-wall-textured.glb`
+
+## Snow evergreens from VirtualScape 1.2.1
+
+`snow-evergreens.glb` contains the two separate meshes from
+`Terrain/models/snow_tree_10` and `snow_tree_12`, used with superfrog's
+permission for Hexoscape. The meshes are simplified and Meshopt-compressed,
+with smooth normals and a shared 512 × 512 JPEG converted from the identical
+BMPs. Both fit the existing evergreen height scales and sit on Hexoscape's
+base. Credit VirtualScape and superfrog. Ask before reusing elsewhere.
 
 ## Land textures: VirtualScape, superfrog and John
 
@@ -126,7 +135,7 @@ not CC0, except where the table says so.** File names are piece IDs (`src/types.
 | --- | --- |
 | `m7`, `m10`, `m13`, `fw`, `cn`, `sb`, `sl`, `rl` | Renegade Game Studios: all rights reserved, used with permission |
 | `lwp`, `lwp2`, `lwt`, `lwl`, `lwl2`, `lwa` | SkyWhaIe: CC BY-NC-SA |
-| `str10`, `str12` | aschlauch, Evergreen Trees: public domain (CC0) |
+| `str10`, `str12` | Snow evergreens from VirtualScape 1.2.1 and superfrog, ask before reuse |
 | `o1`, `o3`, `ol1`, `ol3`, `ot1`, `ot3`, `og1`, `og3`, `og4`, `og6` | aschlauch, Glaciers: CC BY, credit aschlauch |
 | `tr10`, `tr11`, `tr12`, `tr15`, `h`, `rs2`, `rs3`, `rm`, `rmb`, `rmn`, `rmnb`, `rw`, `cbe`, `cbs`, `cbc`, `cwe`, `cws`, `cwc`, `ca`, `cab`, `bt`, `fb`, `ld` | VirtualScape: free to share, no commercial use |
 | `lp13`, `lp14`, `lp15`, `tp14`, `tp15`, `tp16`, `lb10`, `sb10`, `tb9` | Jungle models: superfrog and LeafIt, ask before reuse |

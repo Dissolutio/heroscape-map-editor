@@ -1,12 +1,13 @@
-import type { ThreeEvent } from '@react-three/fiber'
+import type { ObjectMap, ThreeEvent } from '@react-three/fiber'
 import { noop } from 'lodash'
 import * as THREE from 'three'
 import usePieceHoverState from '../../hooks/usePieceHoverState'
 import useBoundStore from '../../store/store'
-import { HexTerrain } from '../../types'
+import { HexTerrain, Pieces } from '../../types'
 import { PIECE_PREVIEW_OPACITY } from '../../utils/constants'
 import { hexTerrainColor } from '../maphex/hexColors'
 import { basicModelMaterial } from './materials'
+import { useTexturedModelMaterial } from './texturedModelMaterial'
 import { useDisposableGLTF } from './useDisposableGLTF'
 
 const snowUniforms = {
@@ -60,11 +61,32 @@ const handleSnowBeforeCompile = (
   )
 }
 
-export function SnowEvergreenTree({ pid }: { pid?: string }) {
+export function SnowEvergreenTree({
+  pid,
+  pieceID,
+}: {
+  pid?: string
+  pieceID: string
+}) {
+  const tier = useBoundStore((s) => s.effectiveGraphicsTier)
+  const textureLoadStatus = useBoundStore((s) => s.textureLoadStatus)
   const { nodes } = useDisposableGLTF(
-    '/forgotten-forest-tree-low-poly-colored.glb',
-    // biome-ignore lint/suspicious/noExplicitAny: <mesh names from Blender>
-  ) as any
+    tier === 'low'
+      ? '/forgotten-forest-tree-low-poly-colored.glb'
+      : '/snow-evergreens.glb',
+  ) as ObjectMap
+  const snowNode = pieceID === Pieces.snowTree12 ? 'SnowTree12' : 'SnowTree10'
+  const tree = nodes[
+    tier === 'low' ? 'Tree10_scanned' : snowNode
+  ] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+  const texturedMaterial = useTexturedModelMaterial({
+    sourceMaterial: tree.material,
+    tier,
+    textureLoadStatus,
+    isHighlighted: false,
+    pid,
+    highRoughness: 0.5,
+  })
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
@@ -87,33 +109,23 @@ export function SnowEvergreenTree({ pid }: { pid?: string }) {
   const color = hexTerrainColor[HexTerrain.tree]
 
   return (
-    <>
-      <mesh
-        userData={{ snowEvergreenTreeUID: pid ?? null }}
-        receiveShadow={isLightsAndShadowsRender}
-        castShadow={isLightsAndShadowsRender}
-        geometry={nodes.Tree10_scanned.geometry}
-        onPointerUp={(e) => (pid ? onPointerUp(e) : noop())}
-        onPointerEnter={(e) => (pid ? onPointerEnterPID(e, pid ?? '') : noop())}
-        onPointerOut={(e) => (pid ? onPointerOut(e) : noop())}
-        material={
-          pid
-            ? basicModelMaterial(
-                color,
-                isLightsAndShadowsRender,
-                undefined,
-                handleSnowBeforeCompile,
-              )
-            : basicModelMaterial(
-                color,
-                isLightsAndShadowsRender,
-                PIECE_PREVIEW_OPACITY,
-                handleSnowBeforeCompile,
-              )
-        }
-      />
-    </>
+    <mesh
+      userData={{ snowEvergreenTreeUID: pid ?? null }}
+      receiveShadow={isLightsAndShadowsRender}
+      castShadow={isLightsAndShadowsRender}
+      geometry={tree.geometry}
+      onPointerUp={(e) => (pid ? onPointerUp(e) : noop())}
+      onPointerEnter={(e) => (pid ? onPointerEnterPID(e, pid ?? '') : noop())}
+      onPointerOut={(e) => (pid ? onPointerOut(e) : noop())}
+      material={
+        texturedMaterial ??
+        basicModelMaterial(
+          color,
+          isLightsAndShadowsRender,
+          pid === undefined ? PIECE_PREVIEW_OPACITY : undefined,
+          handleSnowBeforeCompile,
+        )
+      }
+    />
   )
 }
-
-// useGltf.preload('/forgotten-forest-tree-low-poly-colored.glb')
