@@ -40,3 +40,14 @@ export const getTerrainConstraintSourceForPicker = (
   }
   return setsUsed.length > 0 ? 'setsUsed' : 'none'
 }
+
+/** The picked sets as one line, such as "Lands of Valhalla × 2, Forests". */
+export const describeTerrainSets = (setsUsed: readonly string[]): string =>
+  Object.entries(getTerrainSetCounts(setsUsed))
+    .map(([setID, count]) => {
+      const name =
+        terrainSetsByShortID[setID as keyof typeof terrainSetsByShortID]
+          ?.name ?? setID
+      return count > 1 ? `${name} × ${count}` : name
+    })
+    .join(', ')
