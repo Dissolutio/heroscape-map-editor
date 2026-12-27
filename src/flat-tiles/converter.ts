@@ -8,6 +8,10 @@ import {
 } from 'three'
 import { getPieceGameHeight, piecesSoFar } from '../data/pieces'
 import getPieceTemplateCoords from '../data/rotationTransforms'
+import {
+  BASE_HOLE_DOT_RADIUS,
+  getBaseHoleDots,
+} from '../pdf-svg-shared/baseHoleDots'
 import { getBoardPieceOriginHexes } from '../pdf-svg-shared/boardPieceOriginHexes'
 import { getExportBorderColor } from '../pdf-svg-shared/exportBorderColor'
 import {
@@ -153,6 +157,12 @@ export type FlatTileRecipe = {
   fillGeometry?: BufferGeometry
   borderGeometry?: BufferGeometry
   decorations: FlatTileDecoration[]
+  /**
+   * Dots in the border color, for the holes in an outcrop's bases. They rotate
+   * with the piece. Draw them only where `hasHoledHexBases` is true for the
+   * map's sets.
+   */
+  holeDots: BufferGeometry[]
   labels: FlatTileLabel[]
   label: Pick<FlatTileLabel, 'text' | 'position'>
 }
@@ -1687,6 +1697,14 @@ const makeRecipe = (
     ...artworkDecorationsForPiece(inventoryID, fillColor, showColorBorders),
     ...terrainDecorationsForPiece(inventoryID),
   ]
+  const holeDots = getBaseHoleDots(inventoryID, piece.size).flatMap(
+    ({ x, y }) =>
+      geometryForPoints(
+        svgPointsToWorld(
+          ellipsePoints(x, y, BASE_HOLE_DOT_RADIUS, BASE_HOLE_DOT_RADIUS),
+        ),
+      ) ?? [],
+  )
   const labels = artworkLabelsForPiece(inventoryID)
   const { coverage, missing } = getCoverage(
     inventoryID,
@@ -1702,6 +1720,7 @@ const makeRecipe = (
     fillGeometry,
     borderGeometry,
     decorations,
+    holeDots,
     labels,
     label: {
       text: `${piece.title} (${inventoryID})`,

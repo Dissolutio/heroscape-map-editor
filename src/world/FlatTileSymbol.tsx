@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { DoubleSide } from 'three'
+import { hasHoledHexBases } from '../data/seatedObstacles'
 import {
   getFlatTileArtworkLabels,
   getFlatTileRecipe,
@@ -25,6 +26,9 @@ export function FlatTileSymbol({
 }) {
   const showColorBorders = useBoundStore(
     (state) => state.isShowBirdsEyeColorBorders,
+  )
+  const isShowHoleDots = useBoundStore((state) =>
+    hasHoledHexBases(bp.inventoryID, state.hexMap.setsUsed),
   )
   const recipe = useMemo(
     () => getFlatTileRecipe(bp.inventoryID, showColorBorders),
@@ -133,6 +137,24 @@ export function FlatTileSymbol({
             />
           </mesh>
         ))}
+        {isShowHoleDots &&
+          recipe.holeDots.map((geometry, index) => (
+            <mesh
+              key={index}
+              geometry={geometry}
+              position={[0, 0.01, 0]}
+              raycast={() => null}
+              dispose={null}
+            >
+              <meshBasicMaterial
+                color={recipe.borderColor}
+                side={DoubleSide}
+                toneMapped={false}
+                transparent={opacity < 1}
+                opacity={opacity}
+              />
+            </mesh>
+          ))}
       </group>
       {fixedDecorations.map((decoration, index) => (
         <mesh

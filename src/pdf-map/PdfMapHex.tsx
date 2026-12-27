@@ -38,6 +38,7 @@ import {
 import { type BuriedMarksByUID, getBuriedMarksForHex } from '../utils/tileMarks'
 import { svgColors, svgSubLevelColors } from '../world/maphex/hexColors'
 import {
+  PdfBaseHoleDots,
   PdfCannon,
   PdfCastleArch,
   PdfCastleArchStraight3,
@@ -478,6 +479,13 @@ export const PdfMapHex = ({
         >
           {pieceHeightText}
         </Text>
+        <G transform={`rotate(${pieceRotation})`}>
+          <PdfBaseHoleDots
+            hex={hex}
+            isSubLevel={isSubLevel}
+            useTerrainBorderColor={useLegendBorderColor}
+          />
+        </G>
       </G>
     )
   }

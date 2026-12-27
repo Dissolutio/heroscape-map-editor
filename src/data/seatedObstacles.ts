@@ -24,21 +24,25 @@ const contemporaryBases = [
   Pieces.toxicWater1,
 ] as const
 
-const rockOutcrop3: SeatedObstacleRule = (setsUsed) => {
+/** Whether a map uses classic bases: it lists sets, and all are classic. */
+function usesClassicBases(setsUsed: readonly string[]) {
   const officialSetsUsed = setsUsed.filter(
     (setID) =>
       terrainSetsByShortID[setID as keyof typeof terrainSetsByShortID]?.era !==
       'community',
   )
-  const isClassicOnly =
+  return (
     officialSetsUsed.length > 0 &&
     officialSetsUsed.every(
       (setID) =>
         terrainSetsByShortID[setID as keyof typeof terrainSetsByShortID]
           ?.era === 'classic',
     )
+  )
+}
 
-  return isClassicOnly
+const rockOutcrop3: SeatedObstacleRule = (setsUsed) => {
+  return usesClassicBases(setsUsed)
     ? {
         baseMode: 'built-in',
         allowedBaseIDs: [Pieces.shadow3],
@@ -149,6 +153,21 @@ export function getSeatedObstacleDefinition(
 ): SeatedObstacleDefinition | undefined {
   const rule = seatedObstacleTable[pieceID]
   return typeof rule === 'function' ? rule(setsUsed) : rule
+}
+
+/**
+ * Whether an obstacle's pegs go into contemporary 1-hex bases, one per hex,
+ * which builders have to turn the right way.
+ */
+export function hasHoledHexBases(
+  pieceID: string,
+  setsUsed: readonly string[] = [],
+) {
+  if (pieceID === Pieces.outcrop1 && usesClassicBases(setsUsed)) return false
+  return (
+    getSeatedObstacleDefinition(pieceID, setsUsed)?.baseFootprint ===
+    'one-per-hex'
+  )
 }
 
 export type SeatedBasePlacement = {
