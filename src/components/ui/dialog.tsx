@@ -66,6 +66,11 @@ type DialogContentProps = React.ComponentProps<typeof DialogPrimitive.Popup> & {
   fullScreen?: boolean
   /** Show a close (X) button in the corner. */
   showCloseButton?: boolean
+  /**
+   * For a dialog opened from another dialog: give it its own backdrop, which
+   * Base UI otherwise skips, so clicking outside closes it.
+   */
+  nestedBackdrop?: boolean
 }
 
 function DialogContent({
@@ -75,11 +80,12 @@ function DialogContent({
   fullWidth = false,
   fullScreen = false,
   showCloseButton = false,
+  nestedBackdrop = false,
   ...props
 }: DialogContentProps) {
   return (
     <DialogPrimitive.Portal>
-      <DialogOverlay />
+      <DialogOverlay forceRender={nestedBackdrop} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(

@@ -63,6 +63,7 @@ export function TerrainConstraintsSection(props: Props) {
       </div>
       <Dialog open={isPickerOpen} onOpenChange={setIsPickerOpen}>
         <DialogContent
+          nestedBackdrop
           fullScreen={fullScreen}
           fullWidth={!fullScreen}
           // A set height, so the top, era buttons and Done stay put when the
