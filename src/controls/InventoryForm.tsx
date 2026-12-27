@@ -1,46 +1,50 @@
 import { type ChangeEvent, useMemo, useState } from 'react'
-import { Button, ButtonGroup } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { DialogBody, DialogFooter } from '@/components/ui/dialog'
 import { TextField } from '@/components/ui/input'
-import { Separator } from '@/components/ui/misc'
-import { SimpleTooltip } from '@/components/ui/tooltip'
-import { cn } from '@/lib/utils'
 import { useSnackbar } from 'notistack'
 import { unparse } from 'papaparse'
 import { piecesSoFar } from '../data/pieces'
+import { terrainSetsByShortID } from '../data/terrainSets'
 import { isPieceOfferedForVC } from '../data/vcContent'
-import { CommunityContentSwitch } from '../layout/CommunityContentSwitch'
-import useBoundStore from '../store/store'
+import { applySetPicks } from '../inventory/applySetPicks'
 import { blankPieceInventory } from '../inventory/blankInventory'
+import { FormSection } from '../layout/FormSection'
+import { SetPickerDialog } from '../layout/SetPickerDialog'
+import { TerrainSetPicker } from '../layout/TerrainSetPicker'
+import { LS_KEYS } from '../local-storage/keys'
 import { useLocalPieceInventory } from '../local-storage/useLocalPieceInventory'
-import {
-  getTerrainSetsForEra,
-  type TerrainSet,
-} from '../utils/terrain-set-utils.ts'
-import { parsePieceInventoryFile } from '../utils/piece-inventory'
+import { useLocalStorage } from '../local-storage/useLocalStorage'
+import useBoundStore from '../store/store'
 import type { PieceInventory } from '../types'
-
-const twoColumnGrid = 'grid grid-cols-1 gap-2 sm:grid-cols-2'
+import { parsePieceInventoryFile } from '../utils/piece-inventory'
+import { describeTerrainSets } from '../utils/terrain-set-picker'
 
 const getPieceTitle = (pieceID: string) =>
   piecesSoFar[pieceID]?.title ?? pieceID
 
-const sumInventory = (inventory: PieceInventory) =>
-  Object.values(inventory).reduce((sum, count) => sum + (count ?? 0), 0)
-
-const InventoryForm = () => {
+const InventoryForm = ({ onClose }: { onClose: () => void }) => {
   const { enqueueSnackbar } = useSnackbar()
-  const { clearPieceInventory, pieceInventory, setPieceInventory } =
-    useLocalPieceInventory()
-
-  // The builder is scratch space: nothing here touches the saved inventory
-  // until the user submits it.
-  const [draftInventory, setDraftInventory] =
-    useState<PieceInventory>(pieceInventory)
-  // Set counts only tally what the builder buttons added, since sets share
-  // pieces and cannot be derived back out of a flat piece inventory.
-  const [draftSetCounts, setDraftSetCounts] = useState<Record<string, number>>(
-    {},
+  const { pieceInventory, setPieceInventory } = useLocalPieceInventory()
+  const [storedSets, setStoredSets] = useLocalStorage<string[]>(
+    LS_KEYS.myTerrainSets,
+    [],
   )
+  const savedSets = useMemo(
+    () =>
+      Array.isArray(storedSets)
+        ? storedSets.filter((setID) => setID in terrainSetsByShortID)
+        : [],
+    [storedSets],
+  )
+
+  // Nothing is saved until Save, so Cancel leaves the inventory as it was
+  const [draft, setDraft] = useState(() => ({
+    sets: savedSets,
+    inventory: pieceInventory,
+  }))
+  const [isPickerOpen, setIsPickerOpen] = useState(false)
+  const [isAdjusting, setIsAdjusting] = useState(false)
 
   const includeVCContent = useBoundStore((state) => state.includeVCContent)
   const toggleIncludeVCContent = useBoundStore(
@@ -48,181 +52,66 @@ const InventoryForm = () => {
   )
   // VC pieces are listed only with Include VC unit/terrain data on; their
   // counts stay in the inventory either way.
-  const inventoryPieceIDs = useMemo(
+  const pieceIDs = useMemo(
     () =>
       Object.keys(blankPieceInventory)
         .filter((pieceID) => isPieceOfferedForVC(pieceID, includeVCContent))
         .sort((a, b) => getPieceTitle(a).localeCompare(getPieceTitle(b))),
     [includeVCContent],
   )
-
-  const pieceRows = inventoryPieceIDs.map((pieceID) => ({
-    ID: pieceID,
-    Title: getPieceTitle(pieceID),
-    Count: pieceInventory[pieceID] ?? 0,
-  }))
-
-  const totalPieces = sumInventory(pieceInventory)
-  const totalDraftPieces = sumInventory(draftInventory)
-  const ownedPieceIDs = inventoryPieceIDs.filter(
-    (pieceID) => (pieceInventory[pieceID] ?? 0) > 0,
+  const ownedPieceIDs = pieceIDs.filter(
+    (pieceID) => (draft.inventory[pieceID] ?? 0) > 0,
   )
-  const isDraftDifferent = inventoryPieceIDs.some(
-    (pieceID) =>
-      (draftInventory[pieceID] ?? 0) !== (pieceInventory[pieceID] ?? 0),
+  const totalPieces = ownedPieceIDs.reduce(
+    (sum, pieceID) => sum + (draft.inventory[pieceID] ?? 0),
+    0,
   )
-
-  // Group the terrain set buttons by era while keeping the shared type/date ordering.
-  const contemporaryTerrainSets = useMemo(
-    () => getTerrainSetsForEra('contemporary', includeVCContent),
-    [includeVCContent],
-  )
-
-  const classicTerrainSets = useMemo(
-    () => getTerrainSetsForEra('classic', includeVCContent),
-    [includeVCContent],
-  )
-  const communityTerrainSets = useMemo(
-    () => getTerrainSetsForEra('community', includeVCContent),
-    [includeVCContent],
-  )
-
-  // Convert a set inventory into readable tooltip lines so users can inspect
-  // exactly what will be added or removed before clicking a button.
-  const getTerrainContentsText = (
-    terrainSetInventory: Record<string, number>,
-  ) => {
-    return Object.entries(terrainSetInventory)
-      .filter(([, count]) => count > 0)
-      .sort(([pieceIDA], [pieceIDB]) =>
-        getPieceTitle(pieceIDA).localeCompare(getPieceTitle(pieceIDB)),
-      )
-      .map(([pieceID, count]) => `${count}x ${getPieceTitle(pieceID)}`)
-      .join('\n')
-  }
-
-  const addDraftSet = (terrainSet: TerrainSet) => {
-    setDraftInventory((previous) => {
-      const next: PieceInventory = { ...previous }
-      for (const [pieceID, count] of Object.entries(terrainSet.inventory)) {
-        next[pieceID] = (previous[pieceID] ?? 0) + (count ?? 0)
-      }
-      return next
-    })
-    setDraftSetCounts((previous) => ({
-      ...previous,
-      [terrainSet.id]: (previous[terrainSet.id] ?? 0) + 1,
-    }))
-  }
-
-  const removeDraftSet = (terrainSet: TerrainSet) => {
-    if ((draftSetCounts[terrainSet.id] ?? 0) <= 0) {
-      return
-    }
-    setDraftInventory((previous) => {
-      const next: PieceInventory = { ...previous }
-      for (const [pieceID, count] of Object.entries(terrainSet.inventory)) {
-        next[pieceID] = Math.max((previous[pieceID] ?? 0) - (count ?? 0), 0)
-      }
-      return next
-    })
-    setDraftSetCounts((previous) => ({
-      ...previous,
-      [terrainSet.id]: Math.max((previous[terrainSet.id] ?? 0) - 1, 0),
-    }))
-  }
-
-  const renderTerrainSetCard = (terrainSet: TerrainSet) => {
-    const tooltipText = `${terrainSet.name} · ${terrainSet.setType}\n${getTerrainContentsText(terrainSet.inventory)}`
-    const setCount = draftSetCounts[terrainSet.id] ?? 0
-
-    return (
-      <div
-        key={terrainSet.id}
-        className={cn(
-          'flex items-center gap-2 rounded-md border p-2',
-          setCount > 0 ? 'border-primary' : 'border-border',
-        )}
-      >
-        <div
-          className={cn(
-            'min-w-11 text-center text-2xl leading-none',
-            setCount > 0 ? 'text-primary' : 'text-muted-foreground/60',
-          )}
-        >
-          {setCount}
-        </div>
-        <SimpleTooltip
-          title={<span className="whitespace-pre-line">{tooltipText}</span>}
-          delay={250}
-        >
-          <div className="min-w-0 grow">
-            <p className="m-0 truncate text-sm" title={terrainSet.name}>
-              {terrainSet.name}
-            </p>
-            <span className="text-muted-foreground text-xs">
-              {terrainSet.name} &middot; {terrainSet.setType}
-            </span>
-          </div>
-        </SimpleTooltip>
-        <ButtonGroup>
-          <Button
-            size="sm"
-            aria-label={`Remove one ${terrainSet.name} set`}
-            disabled={setCount <= 0}
-            onClick={() => removeDraftSet(terrainSet)}
-          >
-            &minus;
-          </Button>
-          <Button
-            size="sm"
-            aria-label={`Add one ${terrainSet.name} set`}
-            onClick={() => addDraftSet(terrainSet)}
-          >
-            +
-          </Button>
-        </ButtonGroup>
-      </div>
+  const hasChanges =
+    draft.sets.join() !== savedSets.join() ||
+    Object.keys(blankPieceInventory).some(
+      (pieceID) =>
+        (draft.inventory[pieceID] ?? 0) !== (pieceInventory[pieceID] ?? 0),
     )
-  }
 
-  const updateDraftPieceCount = (pieceID: string, valueRaw: string) => {
-    const nextCount = Number.parseInt(valueRaw, 10)
-    setDraftInventory((previous) => ({
-      ...previous,
-      [pieceID]: Number.isNaN(nextCount) ? 0 : Math.max(0, nextCount),
+  const setsSummary =
+    draft.sets.length > 0
+      ? `Your sets: ${describeTerrainSets(draft.sets)}.`
+      : totalPieces > 0
+        ? 'No sets listed for the pieces below. Sets you choose are added on top of them.'
+        : 'No sets yet. Choose the ones you own.'
+
+  const changeSets = (sets: string[]) =>
+    setDraft((current) => ({
+      sets,
+      inventory: applySetPicks(current.inventory, current.sets, sets),
+    }))
+
+  const changePieceCount = (pieceID: string, value: string) => {
+    const count = Number.parseInt(value, 10)
+    setDraft((current) => ({
+      ...current,
+      inventory: {
+        ...current.inventory,
+        [pieceID]: Number.isNaN(count) ? 0 : Math.max(0, count),
+      },
     }))
   }
 
-  const startDraftFromBlank = () => {
-    setDraftInventory(blankPieceInventory)
-    setDraftSetCounts({})
+  const handleSave = () => {
+    setPieceInventory(draft.inventory)
+    setStoredSets(draft.sets)
+    enqueueSnackbar({ message: 'Saved your inventory', variant: 'success' })
+    onClose()
   }
 
-  const startDraftFromCurrentInventory = () => {
-    setDraftInventory(pieceInventory)
-    setDraftSetCounts({})
-  }
-
-  const submitDraftInventory = () => {
-    setPieceInventory(draftInventory)
-    enqueueSnackbar({
-      message: `Saved ${totalDraftPieces} pieces as your inventory`,
-      variant: 'success',
-    })
-  }
-
-  const handleClearCurrentInventory = () => {
-    clearPieceInventory()
-    enqueueSnackbar({
-      message: 'Cleared your current inventory',
-      variant: 'success',
-    })
-  }
-
-  const handleDownloadInventory = (delimiter: ',' | '\t') => {
+  const handleDownload = (delimiter: ',' | '\t') => {
     const fileSuffix = delimiter === '\t' ? 'tsv' : 'csv'
-    const serialized = unparse(pieceRows, {
+    const rows = pieceIDs.map((pieceID) => ({
+      ID: pieceID,
+      Title: getPieceTitle(pieceID),
+      Count: draft.inventory[pieceID] ?? 0,
+    }))
+    const serialized = unparse(rows, {
       header: true,
       delimiter,
       newline: '\n',
@@ -242,17 +131,13 @@ const InventoryForm = () => {
     })
   }
 
-  const handleInventoryFileImport = async (
-    event: ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file = event.target.files?.[0]
-    if (!file) {
-      return
-    }
+  const handleFileImport = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.target
+    const file = input.files?.[0]
+    if (!file) return
 
     try {
       const { inventory, importedRows } = await parsePieceInventoryFile(file)
-
       if (importedRows === 0) {
         enqueueSnackbar({
           message: 'No valid inventory rows found in file',
@@ -260,11 +145,10 @@ const InventoryForm = () => {
         })
         return
       }
-
-      setDraftInventory(inventory)
-      setDraftSetCounts({})
+      // A file lists pieces, not sets
+      setDraft({ sets: [], inventory })
       enqueueSnackbar({
-        message: `Loaded ${file.name} into the builder below, submit it to save`,
+        message: `Loaded ${file.name}. Save to keep it.`,
         variant: 'success',
       })
     } catch (error) {
@@ -272,161 +156,127 @@ const InventoryForm = () => {
         message: `Failed to load inventory file: ${(error as Error).message}`,
         variant: 'error',
       })
+    } finally {
+      input.value = ''
     }
-
-    event.target.value = ''
   }
 
   return (
-    <div>
-      <div className="grid gap-4 p-2">
-        <h3 className="m-0 font-medium text-xl">Your Current Inventory</h3>
-        <p className="m-0 text-muted-foreground text-sm">
-          This is the collection the app uses right now: {totalPieces} pieces
-          across {ownedPieceIDs.length} piece types.
-        </p>
+    <>
+      <DialogBody>
+        <FormSection
+          title="Terrain sets"
+          description="The quickest way to list what you own."
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="m-0 min-w-0 text-sm">{setsSummary}</p>
+            <Button
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setIsPickerOpen(true)}
+            >
+              Choose sets
+            </Button>
+          </div>
+          <SetPickerDialog
+            title="Your terrain sets"
+            open={isPickerOpen}
+            onOpenChange={setIsPickerOpen}
+          >
+            <TerrainSetPicker
+              setsUsed={draft.sets}
+              includeVCContent={includeVCContent}
+              onSetsUsedChange={changeSets}
+              onIncludeVCContentChange={toggleIncludeVCContent}
+              emptyText="Tap the sets you own."
+            />
+          </SetPickerDialog>
+        </FormSection>
 
-        <div className="rounded-md border border-border p-2">
-          {ownedPieceIDs.length === 0 ? (
-            <p className="m-0 text-muted-foreground text-sm">
-              Your inventory is empty. Build one below and submit it.
-            </p>
-          ) : (
-            <div className={twoColumnGrid}>
-              {ownedPieceIDs.map((pieceID) => (
-                <div key={pieceID} className="flex justify-between gap-2">
-                  <span className="truncate text-sm">
-                    {getPieceTitle(pieceID)}
-                  </span>
-                  <span className="font-bold text-sm">
-                    {pieceInventory[pieceID]}
-                  </span>
-                </div>
+        <FormSection
+          title="Pieces"
+          description={`${totalPieces} pieces, ${ownedPieceIDs.length} types.`}
+        >
+          <Button
+            variant="outline"
+            className="mb-3 min-h-11"
+            aria-expanded={isAdjusting}
+            onClick={() => setIsAdjusting(!isAdjusting)}
+          >
+            {isAdjusting ? 'Done adjusting' : 'Adjust piece counts'}
+          </Button>
+          {isAdjusting ? (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {pieceIDs.map((pieceID) => (
+                <TextField
+                  key={pieceID}
+                  label={getPieceTitle(pieceID)}
+                  type="number"
+                  size="sm"
+                  value={draft.inventory[pieceID] ?? 0}
+                  onChange={(event) =>
+                    changePieceCount(pieceID, event.target.value)
+                  }
+                  min={0}
+                  step={1}
+                />
               ))}
             </div>
+          ) : (
+            <ul className="m-0 grid list-none grid-cols-1 gap-x-4 gap-y-1 p-0 sm:grid-cols-2">
+              {ownedPieceIDs.map((pieceID) => (
+                <li
+                  key={pieceID}
+                  className="flex justify-between gap-2 text-sm"
+                >
+                  <span className="truncate">{getPieceTitle(pieceID)}</span>
+                  <span className="font-bold">{draft.inventory[pieceID]}</span>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
+        </FormSection>
 
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            onClick={() => handleDownloadInventory(',')}
-          >
-            Download CSV
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => handleDownloadInventory('\t')}
-          >
-            Download TSV
-          </Button>
-          <Button
-            variant="warning-outline"
-            onClick={handleClearCurrentInventory}
-          >
-            Clear Current Inventory
-          </Button>
-        </div>
-
-        <Separator />
-
-        <h3 className="m-0 font-medium text-xl">Build a New Inventory</h3>
-        <p className="m-0 text-muted-foreground text-sm">
-          Add terrain sets and fine-tune piece counts here. Nothing changes your
-          current inventory until you submit.
-        </p>
-        <CommunityContentSwitch
-          checked={includeVCContent}
-          onCheckedChange={toggleIncludeVCContent}
-        />
-
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={startDraftFromBlank}>
-            Start Blank
-          </Button>
-          <Button variant="outline" onClick={startDraftFromCurrentInventory}>
-            Start From Current Inventory
-          </Button>
-          <Button
-            variant="outline"
-            // biome-ignore lint/a11y/noLabelWithoutControl: the file input is inside
-            render={<label />}
-            nativeButton={false}
-          >
-            Load CSV or TSV
-            <input
-              hidden
-              type="file"
-              accept=".csv,.tsv,text/csv,text/tab-separated-values"
-              onChange={handleInventoryFileImport}
-            />
-          </Button>
-        </div>
-
-        <div className="sticky top-0 z-[1] flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card p-2">
-          <p className="m-0 text-sm">
-            Builder total: <strong>{totalDraftPieces}</strong> pieces
-            {isDraftDifferent ? ' (unsaved changes)' : ' (matches current)'}
-          </p>
-          <Button
-            variant="default"
-            disabled={!isDraftDifferent}
-            onClick={submitDraftInventory}
-          >
-            Submit As My Inventory
-          </Button>
-        </div>
-
-        <h4 className="m-0 font-normal text-base">
-          Add or Remove Terrain Sets
-        </h4>
-        <h5 className="m-0 font-medium text-muted-foreground text-sm">
-          Contemporary
-        </h5>
-        <div className={twoColumnGrid}>
-          {contemporaryTerrainSets.map(renderTerrainSetCard)}
-        </div>
-
-        <h5 className="m-0 font-medium text-muted-foreground text-sm">
-          Classic
-        </h5>
-        <div className={twoColumnGrid}>
-          {classicTerrainSets.map(renderTerrainSetCard)}
-        </div>
-
-        {includeVCContent && (
-          <>
-            <h5 className="m-0 font-medium text-muted-foreground text-sm">
-              Community
-            </h5>
-            <div className={twoColumnGrid}>
-              {communityTerrainSets.map(renderTerrainSetCard)}
-            </div>
-          </>
-        )}
-
-        <Separator />
-
-        <h4 className="m-0 font-normal text-base">Builder Piece Counts</h4>
-        <div className={cn(twoColumnGrid, 'pb-4')}>
-          {inventoryPieceIDs.map((pieceID) => (
-            <TextField
-              key={pieceID}
-              label={getPieceTitle(pieceID)}
-              type="number"
-              size="sm"
-              value={draftInventory[pieceID] ?? 0}
-              onChange={(event) =>
-                updateDraftPieceCount(pieceID, event.target.value)
+        <FormSection title="Files and reset">
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => handleDownload(',')}>
+              Download CSV
+            </Button>
+            <Button variant="outline" onClick={() => handleDownload('\t')}>
+              Download TSV
+            </Button>
+            <Button
+              variant="outline"
+              // biome-ignore lint/a11y/noLabelWithoutControl: the file input is inside
+              render={<label />}
+              nativeButton={false}
+            >
+              Load CSV or TSV
+              <input
+                hidden
+                type="file"
+                accept=".csv,.tsv,text/csv,text/tab-separated-values"
+                onChange={handleFileImport}
+              />
+            </Button>
+            <Button
+              variant="warning-outline"
+              onClick={() =>
+                setDraft({ sets: [], inventory: blankPieceInventory })
               }
-              min={0}
-              step={1}
-              helperText={pieceID}
-            />
-          ))}
-        </div>
-      </div>
-    </div>
+            >
+              Clear inventory
+            </Button>
+          </div>
+        </FormSection>
+      </DialogBody>
+      <DialogFooter>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button disabled={!hasChanges} onClick={handleSave}>
+          Save
+        </Button>
+      </DialogFooter>
+    </>
   )
 }
 

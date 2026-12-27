@@ -17,7 +17,9 @@ the source before relying on it.
 
 ## Checks
 
-These match CI (`.github/workflows/ci.yml`):
+These match CI (`.github/workflows/ci.yml`). The `pre-push` hook in
+`.githooks/` runs the lint and format checks; don't skip it, and don't pipe a
+check through `tail` or `grep` in a way that hides its exit code.
 
 - `npx @biomejs/biome lint ./src ./e2e playwright.config.ts`
 - `npx @biomejs/biome format ./src ./e2e playwright.config.ts` (add `--write`
