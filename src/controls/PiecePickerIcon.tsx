@@ -22,10 +22,10 @@ import { hexTerrainColor, svgColors } from '../world/maphex/hexColors'
 import { LandTileIcon } from './LandTileIcon'
 
 const icons = {
-  'Trees and plants': GiPineTree,
+  'Trees & plants': GiPineTree,
   Rocks: GiMountainCave,
   'Laur Wall': GiStoneWall,
-  Ruins: GiAncientRuins,
+  Structures: GiAncientRuins,
   Fortress: GiCastle,
   'Ship and gear': GiAnchor,
   'Map marks': MdPlace,
