@@ -19,7 +19,11 @@ export function notifyMustRead(
   message: string,
   variant: VariantType,
   kind: string,
-  options: { hideIconVariant?: boolean } = {},
+  options: {
+    hideIconVariant?: boolean
+    action?: { label: string; onClick: () => void }
+    onDismiss?: () => void
+  } = {},
 ) {
   const current = currentByKind.get(kind)
   if (
@@ -42,15 +46,30 @@ export function notifyMustRead(
     preventDuplicate: true,
     ...(options.hideIconVariant ? { hideIconVariant: true } : {}),
     action: (snackbarKey) => (
-      <Button
-        variant="plain"
-        aria-label="Dismiss"
-        onClick={() => {
-          if (typeof closeSnackbar === 'function') closeSnackbar(snackbarKey)
-        }}
-      >
-        Dismiss
-      </Button>
+      <>
+        {options.action && (
+          <Button
+            variant="plain"
+            onClick={() => {
+              if (typeof closeSnackbar === 'function')
+                closeSnackbar(snackbarKey)
+              options.action?.onClick()
+            }}
+          >
+            {options.action.label}
+          </Button>
+        )}
+        <Button
+          variant="plain"
+          aria-label="Dismiss"
+          onClick={() => {
+            if (typeof closeSnackbar === 'function') closeSnackbar(snackbarKey)
+            options.onDismiss?.()
+          }}
+        >
+          Dismiss
+        </Button>
+      </>
     ),
     onClose: (_event, _reason, snackbarKey) => {
       if (currentByKind.get(kind)?.key === snackbarKey) {

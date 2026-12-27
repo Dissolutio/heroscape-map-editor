@@ -106,6 +106,8 @@ import {
   getRuinsOptions,
 } from './models/piece-adjustments'
 import { HexRingMarker } from './HexRingMarker'
+import { ModelErrorBoundary } from './ModelErrorBoundary'
+import { ModelStandIn } from './ModelStandIn'
 
 type MapBoardPiece3DProps = {
   bp: BoardPiece
@@ -175,7 +177,11 @@ export const MapBoardPiece3D = memo(function MapBoardPiece3D(
   const isVisible =
     props.forceVisible ||
     isPlacedPieceVisibleAtLevel(props.bp, viewingLevel, cameraMode)
-  const { x: matX, z: matZ } = getBoardHex3DCoords({
+  const {
+    x: matX,
+    z: matZ,
+    yBase: standInY,
+  } = getBoardHex3DCoords({
     ...pieceCoords,
     altitude: altitude + 1,
   })
@@ -228,7 +234,21 @@ export const MapBoardPiece3D = memo(function MapBoardPiece3D(
         }
         onPointerMove={props.presentationOnly ? undefined : onPointerMove}
       >
-        <MapBoardPiece3DModel {...props} />
+        <ModelErrorBoundary
+          name={piecesSoFar[props.bp.inventoryID]?.title ?? 'a piece'}
+          fallback={
+            isVisible && (
+              <group position={[matX, standInY, matZ]}>
+                <ModelStandIn
+                  inventoryID={props.bp.inventoryID}
+                  uid={props.presentationOnly ? undefined : uid}
+                />
+              </group>
+            )
+          }
+        >
+          <MapBoardPiece3DModel {...props} />
+        </ModelErrorBoundary>
         {isPivot && isVisible && isPivotVisible && (
           <HexRingMarker hex={{ ...pivotCoords, altitude: pivotAltitude }} />
         )}
@@ -464,13 +484,20 @@ const MapBoardPiece3DModel = ({
         position={[x, VOID_MAT_Y_OFFSET + getVoidMatLayerOffset(uid), z]}
         rotation={[0, pieceRotation, 0]}
       >
-        <Suspense
+        <ModelErrorBoundary
+          name={piece.title}
           fallback={
             <VoidMatFallback isHighlighted={false} isMarker={isMarker} />
           }
         >
-          <VoidMat3D isHighlighted={false} isMarker={isMarker} />
-        </Suspense>
+          <Suspense
+            fallback={
+              <VoidMatFallback isHighlighted={false} isMarker={isMarker} />
+            }
+          >
+            <VoidMat3D isHighlighted={false} isMarker={isMarker} />
+          </Suspense>
+        </ModelErrorBoundary>
       </group>
     )
   }

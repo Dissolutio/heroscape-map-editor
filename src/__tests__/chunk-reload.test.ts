@@ -28,6 +28,8 @@ describe('reload once on stale deployment chunks', () => {
     'Importing a module script failed.',
     // Safari, SPA fallback served index.html for the missing chunk (HEXOSCAPE-77)
     "'text/html' is not a valid JavaScript MIME type for module script 'https://hexoscape.com/assets/World-DhVozl68.js'.",
+    // Vite, a page stylesheet that would not load (HEXOSCAPE-7S)
+    'Unable to preload CSS for /assets/World-abc.css',
   ])('reloads for: %s', (message) => {
     expect(reloadOnceForChunkError(new TypeError(message))).toBe(true)
     expect(reload).toHaveBeenCalledOnce()

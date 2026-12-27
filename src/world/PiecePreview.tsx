@@ -60,6 +60,7 @@ import { LaurWallTrianglePillarPreview } from './models/LaurTrianglePillar'
 import MarroHive6 from './models/MarroHive6'
 import { MarvelRuinPreview } from './models/MarvelRuin'
 import ModelLoader from './models/ModelLoader'
+import { ModelErrorBoundary } from './ModelErrorBoundary'
 import { Outcrop1Preview } from './models/Outcrop1'
 import { Outcrop3Preview } from './models/Outcrop3'
 import { Outcrop4Preview } from './models/Outcrop4'
@@ -375,36 +376,40 @@ export default function PiecePreview() {
           }
           pivot={placementPointerHex}
         >
-          <PiecePreviewModel
-            hoveredHexOverride={
-              seatedSupportHex ??
-              exactSupportHex ??
-              addonPreviewHex ??
-              castleCapHex
-            }
-            unsupported={previewState.unsupported && evaluation.status === 'ok'}
-            rotationOverride={
-              'blocked' in resolution ? undefined : resolution.rotation
-            }
-            roadWallPlacement={
-              !('blocked' in resolution) && piece.id === Pieces.roadWall
-                ? resolution
-                : undefined
-            }
-            canShowGenericGhost={evaluation.status === 'ok'}
-            exactBattlementPlacement={
-              cameraMode === 'birdsEye' &&
-              !('blocked' in resolution) &&
-              piece.id === Pieces.battlement
-                ? resolution
-                : undefined
-            }
-            fortressBannerPlacement={
-              !('blocked' in resolution) && piece.id === Pieces.fortressBanner
-                ? resolution
-                : undefined
-            }
-          />
+          <ModelErrorBoundary key={piece.id} name={piece.title}>
+            <PiecePreviewModel
+              hoveredHexOverride={
+                seatedSupportHex ??
+                exactSupportHex ??
+                addonPreviewHex ??
+                castleCapHex
+              }
+              unsupported={
+                previewState.unsupported && evaluation.status === 'ok'
+              }
+              rotationOverride={
+                'blocked' in resolution ? undefined : resolution.rotation
+              }
+              roadWallPlacement={
+                !('blocked' in resolution) && piece.id === Pieces.roadWall
+                  ? resolution
+                  : undefined
+              }
+              canShowGenericGhost={evaluation.status === 'ok'}
+              exactBattlementPlacement={
+                cameraMode === 'birdsEye' &&
+                !('blocked' in resolution) &&
+                piece.id === Pieces.battlement
+                  ? resolution
+                  : undefined
+              }
+              fortressBannerPlacement={
+                !('blocked' in resolution) && piece.id === Pieces.fortressBanner
+                  ? resolution
+                  : undefined
+              }
+            />
+          </ModelErrorBoundary>
         </PieceRotationPresentation>
       )}
     </group>

@@ -24,6 +24,9 @@ import { HexCapHeightTextDisplay } from './HexCapHeightTextDisplay'
 import { hexTerrainColor } from './hexColors'
 import { shouldShowHeightRing } from './heightRing'
 import { BirdsEyeHitTestOnly } from '../birdsEyeAppearance'
+import { ModelErrorBoundary } from '../ModelErrorBoundary'
+import { ModelStandIn } from '../ModelStandIn'
+import { piecesSoFar } from '../../data/pieces'
 
 export const MapHex3D = memo(function MapHex3D({
   boardHex,
@@ -86,6 +89,15 @@ export const MapHex3D = memo(function MapHex3D({
 
   if (!isVisible) {
     return null
+  }
+  const failure = {
+    name: piecesSoFar[inventoryID]?.title ?? 'a castle piece',
+    fallback: (
+      <ModelStandIn
+        inventoryID={inventoryID}
+        uid={presentationOnly ? undefined : boardHex.boardPieceUID}
+      />
+    ),
   }
   // lets the e2e bridge measure the drawn model (fortressBounds)
   const fortressUserData = { fortressUID: boardHex.boardPieceUID }
@@ -152,12 +164,14 @@ export const MapHex3D = memo(function MapHex3D({
             userData={fortressUserData}
             {...dragHandlers}
           >
-            <Suspense fallback={<ModelLoader />}>
-              <CastleBase
-                boardHex={boardHex}
-                onPointerUp={onPointerUpPaintPiece}
-              />
-            </Suspense>
+            <ModelErrorBoundary {...failure}>
+              <Suspense fallback={<ModelLoader />}>
+                <CastleBase
+                  boardHex={boardHex}
+                  onPointerUp={onPointerUpPaintPiece}
+                />
+              </Suspense>
+            </ModelErrorBoundary>
           </group>
           <ObstacleBase
             x={x}
@@ -176,12 +190,14 @@ export const MapHex3D = memo(function MapHex3D({
             userData={fortressUserData}
             {...dragHandlers}
           >
-            <Suspense fallback={<ModelLoader />}>
-              <CastleWall
-                onPointerUp={onPointerUpPaintPiece}
-                boardHex={boardHex}
-              />
-            </Suspense>
+            <ModelErrorBoundary {...failure}>
+              <Suspense fallback={<ModelLoader />}>
+                <CastleWall
+                  onPointerUp={onPointerUpPaintPiece}
+                  boardHex={boardHex}
+                />
+              </Suspense>
+            </ModelErrorBoundary>
           </group>
           {boardHex.obstacleHeight === 9 && (
             <ObstacleBase
@@ -201,12 +217,14 @@ export const MapHex3D = memo(function MapHex3D({
           userData={fortressUserData}
           {...dragHandlers}
         >
-          <Suspense fallback={<ModelLoader />}>
-            <CastleArch
-              boardHex={boardHex}
-              onPointerUp={onPointerUpPaintPiece}
-            />
-          </Suspense>
+          <ModelErrorBoundary {...failure}>
+            <Suspense fallback={<ModelLoader />}>
+              <CastleArch
+                boardHex={boardHex}
+                onPointerUp={onPointerUpPaintPiece}
+              />
+            </Suspense>
+          </ModelErrorBoundary>
         </group>
       )}
     </>
