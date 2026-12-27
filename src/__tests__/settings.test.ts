@@ -1096,6 +1096,7 @@ describe('settings persistence', () => {
       'isPdfOpen',
       'viewingLevel',
       'penMode',
+      'resumePaintAfterPick',
       'pieceSize',
       'penModeRotation',
       'flatPieceSizes',

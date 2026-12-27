@@ -159,3 +159,17 @@ export function getConstrainedLandInventoryByTerrainAndSize(
     getSetConstrainedInventory(setsUsed),
   )
 }
+
+/**
+ * Whether any piece may be used. The constrained inventory is empty then, which
+ * must not be read as owning nothing.
+ */
+export function isTerrainUnlimited(
+  terrainConstraintSource: TerrainConstraintSource,
+  setsUsed?: string[],
+) {
+  return (
+    terrainConstraintSource === 'none' ||
+    (terrainConstraintSource === 'setsUsed' && !setsUsed?.length)
+  )
+}
