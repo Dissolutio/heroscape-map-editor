@@ -10,7 +10,7 @@ import {
 import { cn } from '@/lib/utils'
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
-import ReactCrop, { type Crop, type PixelCrop } from 'react-image-crop'
+import { ReactCrop, type Crop, type PixelCrop } from 'react-image-crop'
 import { MdCloudUpload } from 'react-icons/md'
 import { useSnackbar } from 'notistack'
 import 'react-image-crop/dist/ReactCrop.css'
