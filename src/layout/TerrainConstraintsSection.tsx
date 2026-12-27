@@ -62,7 +62,15 @@ export function TerrainConstraintsSection(props: Props) {
         </Button>
       </div>
       <Dialog open={isPickerOpen} onOpenChange={setIsPickerOpen}>
-        <DialogContent fullScreen={fullScreen} fullWidth={!fullScreen}>
+        <DialogContent
+          fullScreen={fullScreen}
+          fullWidth={!fullScreen}
+          // A set height, so the top, era buttons and Done stay put when the
+          // eras list different numbers of sets
+          className={
+            fullScreen ? undefined : 'h-[min(54rem,calc(100dvh-4rem))]'
+          }
+        >
           <DialogHeader>
             <DialogTitle>Terrain constraints</DialogTitle>
           </DialogHeader>
