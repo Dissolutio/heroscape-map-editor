@@ -83,7 +83,11 @@ export const PdfMapLevels6PerPage = ({
     Object.values(boardHexes).filter((hex) => hex.terrain !== 'empty'),
     'id',
   )
-  const overlayPages = getOverlayPageLayers(boardPieces, objectiveMarkers)
+  // There is always a first overlay page, even with nothing to put on it
+  const allOverlayPages = getOverlayPageLayers(boardPieces, objectiveMarkers)
+  const overlayPages = allOverlayPages[0]?.currentUIDs.size
+    ? allOverlayPages
+    : []
   const chunksOf6Levels = get6LevelChunk(
     boardHexesWithoutEmpties,
     boardPieces,
@@ -304,7 +308,10 @@ const get6LevelChunk = (
       })
     }
   }
-  if (!combinedGroups.length && !isShowPdfOverlayLayer) {
+  if (
+    !combinedGroups.length &&
+    !(isShowPdfOverlayLayer && overlayPages.length)
+  ) {
     combinedGroups.push({ altitude: 0, hexes: [], pieces: [] })
   }
 

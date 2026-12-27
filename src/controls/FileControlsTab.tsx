@@ -28,7 +28,11 @@ import {
   renderSvgExportPage,
   zipSvgExportPages,
 } from '../svg-map/renderSvgExport'
-import { getCycleableLevels, getOverlayLevel } from '../utils/map-utils'
+import {
+  getBoardPiecesMaxLevel,
+  getCycleableLevels,
+  getOverlayLevel,
+} from '../utils/map-utils'
 import { notifyMustRead } from '../utils/notifyMustRead'
 import { ControlTabsListItemButton } from './ControlTabsListItemButton'
 
@@ -171,8 +175,16 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
     boardPieces.some(
       (piece) => piecesSoFar[piece.inventoryID]?.isOverlayPiece,
     ) || (hexMap.objectiveMarkers?.length ?? 0) > 0
+  // Glyphs and start zones are drawn only on the overlay pages here, so a level
+  // that holds nothing higher than them would come out empty
+  const highestDrawnLevel = getBoardPiecesMaxLevel(
+    boardPieces.filter(
+      (piece) => !piecesSoFar[piece.inventoryID]?.isOverlayPiece,
+    ),
+    boardHexes,
+  )
   const levelsToExport = getCycleableLevels(boardPieces, boardHexes).filter(
-    (level) => level >= 1 && level < overlayLevel,
+    (level) => level >= 1 && level <= highestDrawnLevel,
   )
   const sanitizedMapName = [...hexMap.name.trim()]
     .map((character) => {
