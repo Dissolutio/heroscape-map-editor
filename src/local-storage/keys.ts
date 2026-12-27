@@ -1,5 +1,6 @@
 export const LS_KEYS = {
   pieceInventory: 'pieceInventory',
+  myTerrainSets: 'myTerrainSets',
   lastMap: 'lastMap',
   lastMapPortrait: 'lastMapPortrait',
   settings: 'settings',

@@ -1,18 +1,9 @@
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { terrainSetsByShortID } from '../data/terrainSets'
-import { useMediaQuery } from '../hooks/useMediaQuery'
-import { getTerrainSetCounts } from '../utils/terrain-set-picker'
+import { describeTerrainSets } from '../utils/terrain-set-picker'
 import { FormSection } from './FormSection'
 import { InputSetsUsedCard } from './InputSetsUsedCard'
+import { SetPickerDialog } from './SetPickerDialog'
 
 type Props = React.ComponentProps<typeof InputSetsUsedCard>
 
@@ -22,7 +13,6 @@ type Props = React.ComponentProps<typeof InputSetsUsedCard>
  */
 export function TerrainConstraintsSection(props: Props) {
   const [isPickerOpen, setIsPickerOpen] = React.useState(false)
-  const fullScreen = useMediaQuery('(max-width:900px)')
   const { source, setsUsed, customConstraintInventoryFileName } = props.draft
 
   const getSummary = () => {
@@ -32,16 +22,8 @@ export function TerrainConstraintsSection(props: Props) {
         ? `Limited to the inventory file ${customConstraintInventoryFileName}.`
         : 'No inventory file chosen yet.'
     }
-    const picks = Object.entries(getTerrainSetCounts(setsUsed)).map(
-      ([setID, count]) => {
-        const name =
-          terrainSetsByShortID[setID as keyof typeof terrainSetsByShortID]
-            ?.name ?? setID
-        return count > 1 ? `${name} × ${count}` : name
-      },
-    )
-    return picks.length > 0
-      ? `Limited to: ${picks.join(', ')}.`
+    return setsUsed.length > 0
+      ? `Limited to: ${describeTerrainSets(setsUsed)}.`
       : 'No limits. All terrain is available.'
   }
 
@@ -61,30 +43,13 @@ export function TerrainConstraintsSection(props: Props) {
           Choose terrain
         </Button>
       </div>
-      <Dialog open={isPickerOpen} onOpenChange={setIsPickerOpen}>
-        <DialogContent
-          nestedBackdrop
-          fullScreen={fullScreen}
-          fullWidth={!fullScreen}
-          // A set height, so the top, era buttons and Done stay put when the
-          // eras list different numbers of sets
-          className={
-            fullScreen ? undefined : 'h-[min(54rem,calc(100dvh-4rem))]'
-          }
-        >
-          <DialogHeader>
-            <DialogTitle>Terrain constraints</DialogTitle>
-          </DialogHeader>
-          <DialogBody dividers>
-            <InputSetsUsedCard {...props} />
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" onClick={() => setIsPickerOpen(false)}>
-              Done
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <SetPickerDialog
+        title="Terrain constraints"
+        open={isPickerOpen}
+        onOpenChange={setIsPickerOpen}
+      >
+        <InputSetsUsedCard {...props} />
+      </SetPickerDialog>
     </FormSection>
   )
 }
