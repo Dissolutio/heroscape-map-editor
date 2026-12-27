@@ -1,3 +1,4 @@
+import { isEqual } from 'lodash'
 import { Instance, Instances } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import React from 'react'
@@ -249,7 +250,14 @@ function SubterrainSizeGroup({
   )
 }
 
-function SubterrainInstance({
+const SubterrainInstance = React.memo(
+  SubterrainInstanceView,
+  (previous, next) =>
+    previous.isLightsAndShadowsRender === next.isLightsAndShadowsRender &&
+    isEqual(previous.item, next.item),
+)
+
+function SubterrainInstanceView({
   item,
   isLightsAndShadowsRender,
 }: {

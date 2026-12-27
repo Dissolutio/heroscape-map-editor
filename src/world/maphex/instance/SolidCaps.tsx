@@ -113,7 +113,7 @@ const _colorTemp = new Color()
 
 export default SolidCaps
 
-function SolidCapInstance({
+const SolidCapInstance = React.memo(function SolidCapInstance({
   boardHex,
   onPointerUp,
   isVisible,
@@ -207,7 +207,7 @@ function SolidCapInstance({
       castShadow={isLightsAndShadowsRender}
     />
   )
-}
+})
 
 function getRandomInteger(min: number, max: number, unit = Math.random()) {
   const minimum = Math.ceil(min) // Ensure min is rounded up to the nearest whole number

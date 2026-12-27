@@ -16,6 +16,7 @@ import {
 import { mapTableHexes } from '../data/fitMapToPieces.ts'
 import { isCellsOverlay, isPerHexLandOverride } from '../e2e/isE2E.ts'
 import { useMiddleClickPickPenMode } from '../hooks/useMiddleClickPickPenMode.tsx'
+import { useStableCallback } from '../hooks/useStableCallback.ts'
 import useBoundStore from '../store/store.ts'
 import type { BoardHex, BoardHexes, BoardPiece } from '../types.ts'
 import {
@@ -260,8 +261,9 @@ export default function MapDisplay3D({
     () => getInfiniteMapContentBounds(hexMap, boardPieces),
     [hexMap, boardPieces],
   )
-  const boardHexesArr = Object.values(boardHexes).sort(
-    (a, b) => a.altitude - b.altitude,
+  const boardHexesArr = useMemo(
+    () => Object.values(boardHexes).sort((a, b) => a.altitude - b.altitude),
+    [boardHexes],
   )
   const penMode = useBoundStore((s) => s.penMode)
   const paintTile = useBoundStore((s) => s.paintTile)
@@ -389,22 +391,24 @@ export default function MapDisplay3D({
           hiddenPieceUIDs,
         )
 
-  const onPointerUpPaintPiece = createMapClickHandler({
-    addObjectiveMarker,
-    boardHexes,
-    boardPieces,
-    hexMap,
-    objectiveMarkerMapHexIDs,
-    paintTile,
-    penMode,
-    penModeRotation,
-    pieceSize,
-    toggleSelectedPieceID,
-  })
-  const onClickEmptyHex = createEmptyHexClickHandler({
-    penMode,
-    toggleSelectedPieceID,
-  })
+  // Stable, so that an unchanged hex or piece is not redrawn for it.
+  const onPointerUpPaintPiece = useStableCallback(
+    createMapClickHandler({
+      addObjectiveMarker,
+      boardHexes,
+      boardPieces,
+      hexMap,
+      objectiveMarkerMapHexIDs,
+      paintTile,
+      penMode,
+      penModeRotation,
+      pieceSize,
+      toggleSelectedPieceID,
+    }),
+  )
+  const onClickEmptyHex = useStableCallback(
+    createEmptyHexClickHandler({ penMode, toggleSelectedPieceID }),
+  )
 
   const { length, width } = getBoardHexesRectangularMapDimensions(boardHexes)
   return (

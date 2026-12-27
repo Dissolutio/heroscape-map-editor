@@ -66,9 +66,9 @@ const EmptyHexes = ({
         <ReleaseInstanceBuffers meshRef={ref} />
         <cylinderGeometry args={baseEmptyCapCylinderArgs} />
         <meshBasicMaterial transparent opacity={0.5} />
-        {boardHexArr.map((hex, i) => (
+        {boardHexArr.map((hex) => (
           <EmptyHex
-            key={`${hex.id + i}empty`}
+            key={hex.id}
             boardHex={hex}
             onPointerUp={onPointerUp}
             onClick={onClick}
@@ -81,7 +81,7 @@ const EmptyHexes = ({
 
 export default EmptyHexes
 
-function EmptyHex({
+const EmptyHex = React.memo(function EmptyHex({
   boardHex,
   onPointerUp,
   onClick,
@@ -169,4 +169,4 @@ function EmptyHex({
       castShadow={false}
     />
   )
-}
+})

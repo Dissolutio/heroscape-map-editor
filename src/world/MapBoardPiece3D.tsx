@@ -1,8 +1,12 @@
 import { Billboard, Text } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
-import { Suspense } from 'react'
+import { memo, Suspense } from 'react'
 import { Vector3 } from 'three'
-import { hasSupportingLaurPillar } from '../data/laurPillarStacking'
+import { useShallow } from 'zustand/react/shallow'
+import {
+  hasSupportingLaurPillar,
+  isLaurPillarID,
+} from '../data/laurPillarStacking'
 import { isPieceSeatedOnFluid } from '../data/hexGrid/pieceCells'
 import { piecesSoFar } from '../data/pieces'
 import { isVoidMatPieceID } from '../data/voidMat'
@@ -18,8 +22,15 @@ import {
   shouldRenderPlacedPiece,
 } from '../data/startZoneVisibility'
 import { BirdsEyeHitTestOnly } from './birdsEyeAppearance'
+import { useBoardValue } from '../hooks/useBoardValue'
 import useBoundStore from '../store/store'
-import { type BoardHex, type BoardPiece, HexTerrain, Pieces } from '../types'
+import {
+  type BoardHex,
+  type BoardHexes,
+  type BoardPiece,
+  HexTerrain,
+  Pieces,
+} from '../types'
 import {
   getShipPlacementAltitude,
   isFluidTerrainHex,
@@ -110,15 +121,41 @@ type MapBoardPiece3DProps = {
  * may start dragging this piece, and while another piece is dragged the
  * model stands for the hex it stands on.
  */
-export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
+export const MapBoardPiece3D = memo(function MapBoardPiece3D(
+  props: MapBoardPiece3DProps,
+) {
   const { uid, pieceCoords, altitude } = props.bp
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const cameraMode = useBoundStore((s) => s.cameraMode)
   const isTouchFirst = useBoundStore((s) => s.isTouchFirst)
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const rotationPivot = useBoundStore((s) => s.rotationPivot)
-  const boardPieces = useBoundStore((s) => s.boardPieces)
-  const boardHexes = useBoundStore((s) => s.boardHexes)
+  // The pivot marker, for the last selected piece only. Flat values, so that
+  // a change elsewhere on the board does not redraw this piece.
+  const pivot = useBoundStore(
+    useShallow((s) => {
+      const selected = s.selectedPieceIDs
+      if (selected[selected.length - 1] !== uid) return null
+      const resolved = resolveRotationPivot(
+        selected,
+        s.boardPieces,
+        s.boardHexes,
+        s.rotationPivot,
+      )
+      const coords = resolved?.coords ?? pieceCoords
+      return {
+        q: coords.q,
+        r: coords.r,
+        s: coords.s,
+        altitude: resolved?.surfaceAltitude ?? altitude + 1,
+        isShown: shouldShowRotationPivotMarker(
+          selected,
+          uid,
+          s.boardHexes,
+          pieceCoords,
+          coords,
+        ),
+      }
+    }),
+  )
   const isShowStartZones = useBoundStore((s) => s.isShowStartZones)
   const isShowGlyphs = useBoundStore((s) => s.isShowGlyphs)
   // While dragging, DragPreview3D marks the held hex instead.
@@ -129,27 +166,12 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
   ) {
     return null
   }
-  const isLastSelected = selectedPieceIDs[selectedPieceIDs.length - 1] === uid
-  const resolvedPivot = isLastSelected
-    ? resolveRotationPivot(
-        selectedPieceIDs,
-        boardPieces,
-        boardHexes,
-        rotationPivot,
-      )
-    : undefined
-  const pivotCoords = resolvedPivot?.coords ?? pieceCoords
-  const pivotAltitude = resolvedPivot?.surfaceAltitude ?? altitude + 1
+  const pivotCoords = pivot ?? pieceCoords
+  const pivotAltitude = pivot?.altitude ?? altitude + 1
   const isPivot =
     !isDragShown &&
     isRotationPivotEnabled({ cameraMode, isTouchFirst }) &&
-    shouldShowRotationPivotMarker(
-      selectedPieceIDs,
-      uid,
-      boardHexes,
-      pieceCoords,
-      pivotCoords,
-    )
+    Boolean(pivot?.isShown)
   const isVisible =
     props.forceVisible ||
     isPlacedPieceVisibleAtLevel(props.bp, viewingLevel, cameraMode)
@@ -233,6 +255,26 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
   ) : (
     content
   )
+})
+
+/** Walks down a chain of ladder hexes: does it end on fluid? */
+function isLadderChainOnFluid(
+  boardHexes: BoardHexes,
+  pieceCoords: BoardPiece['pieceCoords'],
+  altitude: number,
+) {
+  let checkAlt = altitude
+  while (checkAlt >= 0) {
+    const checkHex =
+      boardHexes?.[genBoardHexID({ ...pieceCoords, altitude: checkAlt })]
+    // the hex right under the ladder defaults to land
+    if (!checkHex) return false
+    if (checkHex.terrain !== HexTerrain.ladder) {
+      return isFluidTerrainHex(checkHex.terrain)
+    }
+    checkAlt--
+  }
+  return false
 }
 
 const MapBoardPiece3DModel = ({
@@ -242,8 +284,29 @@ const MapBoardPiece3DModel = ({
 }: MapBoardPiece3DProps) => {
   const { inventoryID, altitude, rotation, pieceCoords, uid } = bp
   const piece = piecesSoFar[inventoryID]
-  const boardHexes = useBoundStore((s) => s.boardHexes)
-  const boardPieces = useBoundStore((s) => s.boardPieces)
+  const underHexID = genBoardHexID({ ...pieceCoords, altitude })
+  // Only what this model reads from the board, so that a change elsewhere
+  // does not redraw it.
+  const board = useBoardValue(
+    (boardHexes, boardPieces) => ({
+      underHexTerrain: boardHexes?.[underHexID]?.terrain ?? HexTerrain.grass,
+      isRoadWallSeatedOnFluid:
+        inventoryID === Pieces.roadWall &&
+        isPieceSeatedOnFluid(bp, boardHexes, boardPieces),
+      hasSupportingPillar:
+        isLaurPillarID(inventoryID) && hasSupportingLaurPillar(boardPieces, bp),
+      shipBowRestOffset:
+        inventoryID === Pieces.shipBow
+          ? getShipBowRestOffset(bp, boardHexes)
+          : 0,
+      isLadderChainOnFluid:
+        inventoryID === Pieces.ladder &&
+        isLadderChainOnFluid(boardHexes, pieceCoords, altitude),
+    }),
+    [bp],
+  )
+  const { underHexTerrain, isRoadWallSeatedOnFluid, hasSupportingPillar } =
+    board
   const { x, z, y, yBase, yBaseCap, yWithBase, yGlyph, yGlyphFluidUnder } =
     getBoardHex3DCoords({ ...pieceCoords, altitude: altitude + 1 })
   // Ships sit at the full level even over a half-level fluid cap
@@ -251,12 +314,7 @@ const MapBoardPiece3DModel = ({
     ...pieceCoords,
     altitude: getShipPlacementAltitude(altitude) + 1,
   })
-  const underHexID = genBoardHexID({ ...pieceCoords, altitude })
-  const underHexTerrain = boardHexes?.[underHexID]?.terrain ?? HexTerrain.grass
   const isUnderHexFluid = isFluidTerrainHex(underHexTerrain)
-  const isRoadWallSeatedOnFluid =
-    inventoryID === Pieces.roadWall &&
-    isPieceSeatedOnFluid(bp, boardHexes, boardPieces)
   const {
     x: xLaurWall,
     z: zLaurWall,
@@ -264,7 +322,6 @@ const MapBoardPiece3DModel = ({
   } = getBoardHex3DCoords({ ...pieceCoords, altitude: altitude + 1 })
   const pieceRotation = (rotation * -Math.PI) / 3
   const ruinsOptions = getRuinsOptions(rotation)
-  const hasSupportingPillar = hasSupportingLaurPillar(boardPieces, bp)
   const pillarStackYOffset = hasSupportingPillar
     ? HEXGRID_OBSTACLE_BASE_HEIGHT
     : 0
@@ -609,7 +666,7 @@ const MapBoardPiece3DModel = ({
           yShip -
             HEXGRID_HEX_HEIGHT +
             HEXGRID_HEXCAP_HEIGHT / 2 +
-            getShipBowRestOffset(bp, boardHexes),
+            board.shipBowRestOffset,
           z,
         ]}
         rotation={[0, getObstaclRotation(rotation), 0]}
@@ -921,23 +978,6 @@ const MapBoardPiece3DModel = ({
   }
 
   if (inventoryID === Pieces.ladder) {
-    // Walk down through any chain of ladder hexes to find if the bottom terrain is fluid
-    const isLadderChainOnFluid = (() => {
-      if (isUnderHexFluid) return true
-      if (underHexTerrain !== HexTerrain.ladder) return false
-      let checkAlt = altitude - 1
-      while (checkAlt >= 0) {
-        const checkHex =
-          boardHexes?.[genBoardHexID({ ...pieceCoords, altitude: checkAlt })]
-        if (!checkHex) return false
-        if (checkHex.terrain === HexTerrain.ladder) {
-          checkAlt--
-          continue
-        }
-        return isFluidTerrainHex(checkHex.terrain)
-      }
-      return false
-    })()
     return (
       <group
         position={[
@@ -945,7 +985,7 @@ const MapBoardPiece3DModel = ({
           // either gets moved down to fluid level, or up to solid cap level
           y -
             HEXGRID_HEX_HEIGHT -
-            (isLadderChainOnFluid
+            (board.isLadderChainOnFluid
               ? HEXGRID_HEX_HEIGHT - HEXGRID_HEXCAP_FLUID_HEIGHT
               : -HEXGRID_HEXCAP_HEIGHT / 2),
           z + getLadderBattlementOptions(rotation).zAdd,

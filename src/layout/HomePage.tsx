@@ -22,7 +22,7 @@ import {
 } from '../local-storage/safeStorage'
 import { useLocalPieceInventory } from '../local-storage/useLocalPieceInventory'
 import { getStartingViewingLevel } from '../data/birdsEyeLevelCommands'
-import useBoundStore from '../store/store'
+import useBoundStore, { type AppState } from '../store/store'
 import { lazyWithRetry } from '../utils/lazyWithRetry'
 import { getBoardPiecesMaxLevel } from '../utils/map-utils'
 import ThreeDLoadingFallback from '../world/ThreeDLoadingFallback'
@@ -45,6 +45,27 @@ import { useApplyHotkeys } from '../controls/useApplyHotkeys'
 import { useHotkeyConfig } from '../controls/useHotkeyConfig'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 
+let maxLevelCache: {
+  pieces?: AppState['boardPieces']
+  hexes?: AppState['boardHexes']
+  level: number
+} = { level: 0 }
+
+// Selectors run on every store change, hover included: only walk a new board.
+function selectMaxLevel({ boardPieces, boardHexes }: AppState) {
+  if (
+    boardPieces !== maxLevelCache.pieces ||
+    boardHexes !== maxLevelCache.hexes
+  ) {
+    maxLevelCache = {
+      pieces: boardPieces,
+      hexes: boardHexes,
+      level: getBoardPiecesMaxLevel(boardPieces, boardHexes),
+    }
+  }
+  return maxLevelCache.level
+}
+
 export default function HomePage({
   setSnackbarRoot,
 }: {
@@ -57,14 +78,13 @@ export default function HomePage({
   useShipBowDeckJoinNotice()
   const cameraControlsRef = React.useRef<CameraControls>(null)
   const hexMap = useBoundStore((s) => s.hexMap)
-  const boardHexes = useBoundStore((s) => s.boardHexes)
-  const boardPieces = useBoundStore((s) => s.boardPieces)
   const is2DOpen = useBoundStore((s) => s.is2DOpen)
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
   const toggleViewingLevel = useBoundStore((s) => s.toggleViewingLevel)
   const mapGroupRef = React.useRef<Group<Object3DEventMap> | null>(null)
   const [isResizing, setIsResizing] = useState(false)
-  const maxLevel = getBoardPiecesMaxLevel(boardPieces, boardHexes)
+  // A number, so that a board change does not redraw the whole app.
+  const maxLevel = useBoundStore(selectMaxLevel)
   const isAppReady = useAppReady()
   const isPiecesGridOpen = useBoundStore(
     (s) => s.currentDialog === DIALOGS.viewPiecesGrid,
