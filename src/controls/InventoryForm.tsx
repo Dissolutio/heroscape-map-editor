@@ -1,7 +1,7 @@
 import { type ChangeEvent, useMemo, useState } from 'react'
 import { Button, ButtonGroup } from '@/components/ui/button'
 import { TextField } from '@/components/ui/input'
-import { Separator } from '@/components/ui/misc'
+import { Alert, Separator } from '@/components/ui/misc'
 import { SimpleTooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { useSnackbar } from 'notistack'
@@ -16,7 +16,11 @@ import {
   getTerrainSetsForEra,
   type TerrainSet,
 } from '../utils/terrain-set-utils.ts'
-import { parsePieceInventoryFile } from '../utils/piece-inventory'
+import {
+  describeInventoryImport,
+  type InventoryImportResult,
+  parsePieceInventoryFile,
+} from '../utils/piece-inventory'
 import type { PieceInventory } from '../types'
 
 const twoColumnGrid = 'grid grid-cols-1 gap-2 sm:grid-cols-2'
@@ -41,6 +45,9 @@ const InventoryForm = () => {
   const [draftSetCounts, setDraftSetCounts] = useState<Record<string, number>>(
     {},
   )
+
+  // Shown in the form: snackbars appear behind the open dialog.
+  const [importResult, setImportResult] = useState<InventoryImportResult>()
 
   const includeVCContent = useBoundStore((state) => state.includeVCContent)
   const toggleIncludeVCContent = useBoundStore(
@@ -195,16 +202,19 @@ const InventoryForm = () => {
   }
 
   const startDraftFromBlank = () => {
+    setImportResult(undefined)
     setDraftInventory(blankPieceInventory)
     setDraftSetCounts({})
   }
 
   const startDraftFromCurrentInventory = () => {
+    setImportResult(undefined)
     setDraftInventory(pieceInventory)
     setDraftSetCounts({})
   }
 
   const submitDraftInventory = () => {
+    setImportResult(undefined)
     setPieceInventory(draftInventory)
     enqueueSnackbar({
       message: `Saved ${totalDraftPieces} pieces as your inventory`,
@@ -251,30 +261,25 @@ const InventoryForm = () => {
     }
 
     try {
-      const { inventory, importedRows } = await parsePieceInventoryFile(file)
+      const parsed = await parsePieceInventoryFile(file)
+      setImportResult(
+        describeInventoryImport(
+          parsed,
+          `Loaded ${file.name} into the builder below. Submit it to save.`,
+        ),
+      )
+      if (parsed.importedRows === 0) return
 
-      if (importedRows === 0) {
-        enqueueSnackbar({
-          message: 'No valid inventory rows found in file',
-          variant: 'warning',
-        })
-        return
-      }
-
-      setDraftInventory(inventory)
+      setDraftInventory(parsed.inventory)
       setDraftSetCounts({})
-      enqueueSnackbar({
-        message: `Loaded ${file.name} into the builder below, submit it to save`,
-        variant: 'success',
-      })
     } catch (error) {
-      enqueueSnackbar({
+      setImportResult({
+        severity: 'error',
         message: `Failed to load inventory file: ${(error as Error).message}`,
-        variant: 'error',
       })
+    } finally {
+      event.target.value = ''
     }
-
-    event.target.value = ''
   }
 
   return (
@@ -362,6 +367,9 @@ const InventoryForm = () => {
             />
           </Button>
         </div>
+        {importResult && (
+          <Alert severity={importResult.severity}>{importResult.message}</Alert>
+        )}
 
         <div className="sticky top-0 z-[1] flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card p-2">
           <p className="m-0 text-sm">

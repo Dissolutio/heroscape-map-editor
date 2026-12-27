@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { parse } from 'papaparse'
 /**
  * INVENTORY AND TERRAIN CONSTRAINTS
  *
@@ -13,6 +15,8 @@ import { terrainSetsByShortID } from '../data/terrainSets'
 import { blankPieceInventory } from '../inventory/blankInventory'
 import { Pieces } from '../types'
 import {
+  describeInventoryImport,
+  describeSkippedInventoryRows,
   normalizePieceInventory,
   parsePieceInventoryRows,
 } from '../utils/piece-inventory'
@@ -69,6 +73,54 @@ describe('parsePieceInventoryRows (CSV/TSV rows from a loaded inventory file)', 
     ])
     expect(importedRows).toBe(1) // only g1 counted as a row
     expect(inventory.g1).toBe(0)
+  })
+
+  it('imports every piece of a HeroscapeHelper.com export', () => {
+    const rows = parse<Record<string, string>>(
+      readFileSync(
+        'src/__tests__/fixtures/inventory/heroscape-helper-export.csv',
+        'utf8',
+      ),
+      { header: true, skipEmptyLines: 'greedy' },
+    ).data
+    const { inventory, importedRows, skippedRows } =
+      parsePieceInventoryRows(rows)
+
+    expect(rows).toHaveLength(133)
+    expect(importedRows).toBe(133)
+    expect(skippedRows).toEqual([])
+    for (const row of rows) {
+      expect(inventory[row.ID], row.Title).toBe(Number(row.Count))
+    }
+  })
+
+  it('reports glyphs and unknown rows it leaves out', () => {
+    const { inventory, importedRows, skippedRows } = parsePieceInventoryRows([
+      { ID: 'g1', Title: 'Grass (1 hex)', Count: '4' },
+      { ID: 'y2', Title: '', Count: '1' },
+      { ID: 'glyph-of-something-new', Title: 'Something New', Count: '1' },
+      { ID: '17', Title: 'Wannok', Count: '1' },
+      { ID: 'zz9', Title: 'Moon Rock (9 hex)', Count: '2' },
+      { ID: 'zz1', Title: 'Moon Rock (1 hex)', Count: '0' },
+    ])
+    expect(importedRows).toBe(1)
+    expect(inventory.g1).toBe(4)
+    expect(skippedRows.map((row) => row.isGlyph)).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ])
+    expect(describeSkippedInventoryRows(skippedRows)).toBe(
+      "3 glyph rows were left out: Hexoscape inventories don't track glyphs. 1 row was not recognized and left out: Moon Rock (9 hex).",
+    )
+    expect(describeSkippedInventoryRows([])).toBe('')
+    expect(
+      describeInventoryImport({ inventory, importedRows, skippedRows }, 'OK.'),
+    ).toMatchObject({
+      severity: 'warning',
+      message: expect.stringMatching(/^OK\. 3 glyph rows/),
+    })
   })
 })
 

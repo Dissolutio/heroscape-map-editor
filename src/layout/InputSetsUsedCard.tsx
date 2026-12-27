@@ -2,10 +2,13 @@ import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { Alert } from '@/components/ui/misc'
 import { cn } from '@/lib/utils'
-import { useSnackbar } from 'notistack'
 import { terrainSetsByShortID } from '../data/terrainSets'
 import type { TerrainConstraintSource } from '../types'
-import { parsePieceInventoryFile } from '../utils/piece-inventory'
+import {
+  describeInventoryImport,
+  type InventoryImportResult,
+  parsePieceInventoryFile,
+} from '../utils/piece-inventory'
 import {
   getTerrainSetCounts,
   getTerrainSetPickerGroup,
@@ -60,7 +63,9 @@ export function InputSetsUsedCard({
     { type: 'tile' | 'era'; id: string } | undefined
   >()
   const fileInputRef = React.useRef<HTMLInputElement>(null)
-  const { enqueueSnackbar } = useSnackbar()
+  // Shown here: snackbars appear behind the open dialog.
+  const [importResult, setImportResult] =
+    React.useState<InventoryImportResult>()
   const setCounts = React.useMemo(
     () => getTerrainSetCounts(draft.setsUsed),
     [draft.setsUsed],
@@ -99,6 +104,7 @@ export function InputSetsUsedCard({
   }, [draft.setsUsed])
 
   const addSet = (setID: string) => {
+    setImportResult(undefined)
     const nextCounts = { ...setCounts, [setID]: (setCounts[setID] ?? 0) + 1 }
     const set = terrainSetsByShortID[setID as keyof typeof terrainSetsByShortID]
     onSetsUsedChange(getTerrainSetsUsed(nextCounts))
@@ -111,6 +117,7 @@ export function InputSetsUsedCard({
   }
 
   const removeSet = (setID: string) => {
+    setImportResult(undefined)
     const set = terrainSetsByShortID[setID as keyof typeof terrainSetsByShortID]
     const nextCount = Math.max(0, (setCounts[setID] ?? 0) - 1)
     const nextCounts = { ...setCounts, [setID]: nextCount }
@@ -130,25 +137,21 @@ export function InputSetsUsedCard({
     if (!file) return
 
     try {
-      const { inventory, importedRows } = await parsePieceInventoryFile(file)
-      if (importedRows === 0) {
-        enqueueSnackbar({
-          message: 'No valid inventory rows found in file',
-          variant: 'warning',
-        })
-        return
-      }
+      const parsed = await parsePieceInventoryFile(file)
+      setImportResult(
+        describeInventoryImport(
+          parsed,
+          `Loaded terrain constraints from ${file.name}.`,
+        ),
+      )
+      if (parsed.importedRows === 0) return
 
-      onInventoryFileChange(inventory, file.name)
+      onInventoryFileChange(parsed.inventory, file.name)
       setShowSourceOptions(false)
-      enqueueSnackbar({
-        message: `Loaded terrain constraints from ${file.name}`,
-        variant: 'success',
-      })
     } catch (error) {
-      enqueueSnackbar({
+      setImportResult({
+        severity: 'error',
         message: `Failed to load terrain constraint file: ${(error as Error).message}`,
-        variant: 'error',
       })
     } finally {
       event.target.value = ''
@@ -165,6 +168,9 @@ export function InputSetsUsedCard({
 
   return (
     <section aria-label="Terrain sets" className="space-y-4">
+      {importResult && (
+        <Alert severity={importResult.severity}>{importResult.message}</Alert>
+      )}
       {activeInventorySource && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span>
@@ -177,9 +183,10 @@ export function InputSetsUsedCard({
             variant="outline"
             size="sm"
             className="min-h-11"
-            onClick={() =>
+            onClick={() => {
+              setImportResult(undefined)
               onSourceChange(draft.setsUsed.length > 0 ? 'setsUsed' : 'none')
-            }
+            }}
           >
             Use terrain sets instead
           </Button>
@@ -354,6 +361,7 @@ export function InputSetsUsedCard({
               size="sm"
               className="min-h-11"
               onClick={() => {
+                setImportResult(undefined)
                 onSourceChange('personalInventory')
                 setShowSourceOptions(false)
               }}
