@@ -171,6 +171,7 @@ export function FlatLabelMesh({
       side: DoubleSide,
       toneMapped: false,
     })
+    nextMaterial.userData.keepsAlpha = true
     nextMaterial.onBeforeCompile = (shader) => {
       shader.uniforms.uFlatLabelYaw = labelYaw.current
       shader.vertexShader = shader.vertexShader
