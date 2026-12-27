@@ -301,7 +301,7 @@ export const HOTKEY_ACTIONS: {
   { id: 'openMapInventory', label: 'Open map inventory', group: 'Map' },
   { id: 'undoWorld', label: 'Undo', group: 'Undo and redo' },
   { id: 'redoWorld', label: 'Redo', group: 'Undo and redo' },
-  { id: 'togglePenModeSelect', label: 'Select mode', group: 'Pens' },
+  { id: 'togglePenModeSelect', label: 'Paint mode', group: 'Pens' },
   { id: 'togglePenModePick', label: 'Pick mode', group: 'Pens' },
   { id: 'togglePenModeLast', label: 'Previous pen mode', group: 'Pens' },
   { id: 'togglePenModeGeneric', label: 'Generic', group: 'Pens' },

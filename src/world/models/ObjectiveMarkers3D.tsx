@@ -1,4 +1,5 @@
 import { useConflictInspection } from '../conflictInspection'
+import { endPick } from '../../controls/buildDock/choosePiece'
 import { Billboard, Text } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useMemo } from 'react'
@@ -271,7 +272,7 @@ export function ObjectiveMarkerToken({
     const state = useBoundStore.getState()
     if (state.penMode === PICK_PEN_MODE) {
       state.pickObjectiveMarkerAsPen(marker.uid)
-      useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
+      endPick()
       return
     }
     toggleSelectedPieceID('')
