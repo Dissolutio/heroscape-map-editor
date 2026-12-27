@@ -16,6 +16,7 @@ import {
   STICKER_HIGHLIGHT_TINT,
 } from './glyphSticker'
 import { useDisposableGLTF } from './useDisposableGLTF'
+import { ModelErrorBoundary } from '../ModelErrorBoundary'
 
 const glyphStickerGeometry = makeGlyphStickerGeometry()
 
@@ -69,9 +70,14 @@ function GlyphTop({ inventoryID }: { inventoryID: string }) {
   const letterTop = <GlyphLetter letter={letter} />
   if (!url) return letterTop
   return (
-    <Suspense fallback={letterTop}>
-      <GlyphSticker url={url} />
-    </Suspense>
+    <ModelErrorBoundary
+      name={piecesSoFar[inventoryID]?.title ?? 'a glyph'}
+      fallback={letterTop}
+    >
+      <Suspense fallback={letterTop}>
+        <GlyphSticker url={url} />
+      </Suspense>
+    </ModelErrorBoundary>
   )
 }
 

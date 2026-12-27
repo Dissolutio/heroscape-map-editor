@@ -43,6 +43,7 @@ import {
 } from './landHexInstances'
 import { LIT_STANDARD_MATERIAL_DEFAULTS } from './materials'
 import { useDisposableGLTF } from './useDisposableGLTF'
+import { ModelErrorBoundary } from '../ModelErrorBoundary'
 
 type SubterrainSize =
   '1' | '2' | '3' | '4' | '5' | '6' | '6B' | '7' | '7B' | '9' | '24'
@@ -164,17 +165,18 @@ export default function LandSubterrainInstanced({
   return (
     <>
       {Array.from(groups.entries()).map(([key, items]) => (
-        <SubterrainSizeGroup
-          key={key}
-          size={items[0].size}
-          fluidMaterialClass={
-            items[0].isFluid
-              ? getLandHexFluidMaterialClass(items[0].terrain)
-              : null
-          }
-          items={items}
-          limit={limit}
-        />
+        <ModelErrorBoundary key={key} name="some land tiles">
+          <SubterrainSizeGroup
+            size={items[0].size}
+            fluidMaterialClass={
+              items[0].isFluid
+                ? getLandHexFluidMaterialClass(items[0].terrain)
+                : null
+            }
+            items={items}
+            limit={limit}
+          />
+        </ModelErrorBoundary>
       ))}
     </>
   )

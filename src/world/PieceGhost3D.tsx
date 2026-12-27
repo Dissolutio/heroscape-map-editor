@@ -15,6 +15,7 @@ import { LandPieceGhost } from './LandPieceGhost'
 import { getLandPieceGhostSupport } from './landPieceGhostSupport'
 import { LaurAddonPreview } from './LaurAddonPreview'
 import { MapBoardPiece3D } from './MapBoardPiece3D'
+import { ModelErrorBoundary } from './ModelErrorBoundary'
 import { PieceRotationPresentation } from './PieceRotationPresentation'
 import { CastleArchPreview } from './models/CastleArch'
 import { CastleBasePreview } from './models/CastleBases'
@@ -207,7 +208,12 @@ export function PieceGhost3D({
       {/* A ghost's model may still be loading. Without this boundary the wait
           reaches the canvas, which remounts the scene: the camera controls
           reset and the drag is lost. */}
-      <Suspense fallback={null}>{content}</Suspense>
+      <ModelErrorBoundary
+        key={bp.inventoryID}
+        name={piecesSoFar[bp.inventoryID]?.title ?? 'a piece'}
+      >
+        <Suspense fallback={null}>{content}</Suspense>
+      </ModelErrorBoundary>
     </group>
   )
   return kind === 'drag' ? (
