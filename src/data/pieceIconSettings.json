@@ -28,7 +28,7 @@
     }
   },
   "families": {
-    "Trees and plants": {
+    "Trees & plants": {
       "camera": {
         "turn": 129,
         "tilt": 35,
@@ -50,7 +50,7 @@
         "contrast": 1.3
       }
     },
-    "Ruins": {
+    "Structures": {
       "camera": {
         "familyScale": 0.7
       }
@@ -251,6 +251,27 @@
         "contrast": 1.17
       }
     },
+    "rw": {
+      "camera": {
+        "turn": 43,
+        "tilt": 33,
+        "zoom": 1.07,
+        "vertical": 4
+      },
+      "light": {
+        "direction": -84,
+        "height": 47,
+        "fill": 1.35
+      },
+      "shadow": {
+        "darkness": 0.57
+      },
+      "pop": {
+        "brightness": 0.95,
+        "contrast": 1.62,
+        "outlineWidth": 1.3
+      }
+    },
     "cbe": {
       "camera": {
         "turn": 65,
@@ -333,27 +354,6 @@
         "brightness": 0.96,
         "contrast": 1.39,
         "outlineWidth": 1
-      }
-    },
-    "rw": {
-      "camera": {
-        "turn": 43,
-        "tilt": 33,
-        "zoom": 1.07,
-        "vertical": 4
-      },
-      "light": {
-        "direction": -84,
-        "height": 47,
-        "fill": 1.35
-      },
-      "shadow": {
-        "darkness": 0.57
-      },
-      "pop": {
-        "brightness": 0.95,
-        "contrast": 1.62,
-        "outlineWidth": 1.3
       }
     },
     "sl": {

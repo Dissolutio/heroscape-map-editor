@@ -135,7 +135,7 @@ const basePickerGroups: Group[] = [
     ],
   },
   {
-    family: 'Trees and plants',
+    family: 'Trees & plants',
     ids: [
       Pieces.tree10,
       Pieces.tree11,
@@ -170,7 +170,6 @@ const basePickerGroups: Group[] = [
       Pieces.glacier3,
       Pieces.glacier4,
       Pieces.glacier6,
-      Pieces.hive,
     ],
   },
   {
@@ -190,7 +189,7 @@ const basePickerGroups: Group[] = [
     ],
   },
   {
-    family: 'Ruins',
+    family: 'Structures',
     ids: [
       Pieces.ruins2,
       Pieces.ruins3,
@@ -199,6 +198,8 @@ const basePickerGroups: Group[] = [
       Pieces.marvelBroken,
       Pieces.marvelNoUpper,
       Pieces.marvelNoUpperBroken,
+      Pieces.hive,
+      Pieces.roadWall,
     ],
   },
   {
@@ -215,7 +216,6 @@ const basePickerGroups: Group[] = [
       Pieces.battlement,
       Pieces.fortressBanner,
       Pieces.ladder,
-      Pieces.roadWall,
     ],
   },
   {

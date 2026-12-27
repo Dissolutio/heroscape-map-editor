@@ -6,10 +6,10 @@ import { piecesSoFar } from './pieces'
 
 /** Each family that has pictures, and the piece shown on its button. */
 export const pictureFamilyPiece: Record<string, string> = {
-  'Trees and plants': Pieces.tree11,
+  'Trees & plants': Pieces.tree11,
   Rocks: Pieces.outcrop3,
   'Laur Wall': Pieces.laurWallLong,
-  Ruins: Pieces.ruins3,
+  Structures: Pieces.ruins3,
   Fortress: Pieces.castleArch,
   'Ship and gear': Pieces.shipBow,
 }
