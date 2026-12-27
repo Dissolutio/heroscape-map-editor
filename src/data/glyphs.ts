@@ -1182,15 +1182,32 @@ Zawit
 /** Glyph sticker art lives in `public/glyphs/`, served from the site root. */
 export const GLYPH_IMAGE_DIR = '/glyphs/'
 
+const allGlyphs = [
+  ...powerGlyphs,
+  ...marvelGlyphs,
+  ...treasureGlyphs,
+  ...c3vGlyphs,
+  ...c3vPlaytestGlyphs,
+  ...customGlyphs,
+]
+
+const glyphKeys = new Set(
+  allGlyphs.flatMap((g) => [
+    `${PiecePrefixes.glyph}${g.id}`,
+    g.name.toLowerCase(),
+  ]),
+)
+
+/** Whether this is the inventory ID (`y<id>`) or the name of a known glyph. */
+export function isKnownGlyph(inventoryIDOrName: string) {
+  return (
+    glyphKeys.has(inventoryIDOrName) ||
+    glyphKeys.has(inventoryIDOrName.toLowerCase())
+  )
+}
+
 const glyphImageByInventoryID = new Map<string, string>(
-  [
-    ...powerGlyphs,
-    ...marvelGlyphs,
-    ...treasureGlyphs,
-    ...c3vGlyphs,
-    ...c3vPlaytestGlyphs,
-    ...customGlyphs,
-  ]
+  allGlyphs
     .filter((g) => g.image)
     .map((g) => [
       `${PiecePrefixes.glyph}${g.id}`,

@@ -2,6 +2,7 @@ import { type ChangeEvent, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { DialogBody, DialogFooter } from '@/components/ui/dialog'
 import { TextField } from '@/components/ui/input'
+import { Alert } from '@/components/ui/misc'
 import { useSnackbar } from 'notistack'
 import { unparse } from 'papaparse'
 import { piecesSoFar } from '../data/pieces'
@@ -17,7 +18,11 @@ import { useLocalPieceInventory } from '../local-storage/useLocalPieceInventory'
 import { useLocalStorage } from '../local-storage/useLocalStorage'
 import useBoundStore from '../store/store'
 import type { PieceInventory } from '../types'
-import { parsePieceInventoryFile } from '../utils/piece-inventory'
+import {
+  describeInventoryImport,
+  type InventoryImportResult,
+  parsePieceInventoryFile,
+} from '../utils/piece-inventory'
 import { describeTerrainSets } from '../utils/terrain-set-picker'
 
 const getPieceTitle = (pieceID: string) =>
@@ -45,6 +50,8 @@ const InventoryForm = ({ onClose }: { onClose: () => void }) => {
   }))
   const [isPickerOpen, setIsPickerOpen] = useState(false)
   const [isAdjusting, setIsAdjusting] = useState(false)
+  // Shown in the form: snackbars appear behind the open dialog
+  const [importResult, setImportResult] = useState<InventoryImportResult>()
 
   const includeVCContent = useBoundStore((state) => state.includeVCContent)
   const toggleIncludeVCContent = useBoundStore(
@@ -137,24 +144,20 @@ const InventoryForm = ({ onClose }: { onClose: () => void }) => {
     if (!file) return
 
     try {
-      const { inventory, importedRows } = await parsePieceInventoryFile(file)
-      if (importedRows === 0) {
-        enqueueSnackbar({
-          message: 'No valid inventory rows found in file',
-          variant: 'warning',
-        })
-        return
-      }
+      const parsed = await parsePieceInventoryFile(file)
+      setImportResult(
+        describeInventoryImport(
+          parsed,
+          `Loaded ${file.name}. Save to keep it.`,
+        ),
+      )
+      if (parsed.importedRows === 0) return
       // A file lists pieces, not sets
-      setDraft({ sets: [], inventory })
-      enqueueSnackbar({
-        message: `Loaded ${file.name}. Save to keep it.`,
-        variant: 'success',
-      })
+      setDraft({ sets: [], inventory: parsed.inventory })
     } catch (error) {
-      enqueueSnackbar({
+      setImportResult({
+        severity: 'error',
         message: `Failed to load inventory file: ${(error as Error).message}`,
-        variant: 'error',
       })
     } finally {
       input.value = ''
@@ -261,13 +264,19 @@ const InventoryForm = ({ onClose }: { onClose: () => void }) => {
             </Button>
             <Button
               variant="warning-outline"
-              onClick={() =>
+              onClick={() => {
+                setImportResult(undefined)
                 setDraft({ sets: [], inventory: blankPieceInventory })
-              }
+              }}
             >
               Clear inventory
             </Button>
           </div>
+          {importResult && (
+            <Alert severity={importResult.severity} className="mt-3">
+              {importResult.message}
+            </Alert>
+          )}
         </FormSection>
       </DialogBody>
       <DialogFooter>
