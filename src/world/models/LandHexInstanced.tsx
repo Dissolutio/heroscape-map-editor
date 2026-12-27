@@ -871,6 +871,7 @@ export default function LandHexInstanced({
   viewingLevel,
   genericColors,
   hiddenPieceUIDs,
+  isPreview = false,
   onPointerUpPaintPiece,
 }: {
   boardHexes: BoardHexes
@@ -878,16 +879,21 @@ export default function LandHexInstanced({
   viewingLevel: number
   genericColors: GenericTerrainColorSettings
   hiddenPieceUIDs?: ReadonlySet<string>
+  /** Medium's look whatever the settings: no lights, shadows or PBR. */
+  isPreview?: boolean
   onPointerUpPaintPiece: (
     event: ThreeEvent<PointerEvent>,
     hex: BoardHex,
   ) => void
 }) {
-  const effectiveGraphicsTier = useBoundStore((s) => s.effectiveGraphicsTier)
+  const effectiveGraphicsTier = useBoundStore((s) =>
+    isPreview ? 'medium' : s.effectiveGraphicsTier,
+  )
   const textureLoadStatus = useBoundStore((s) => s.textureLoadStatus)
   const isLightsAndShadowsRender = useBoundStore(
-    (s) => s.isLightsAndShadowsRender,
+    (s) => s.isLightsAndShadowsRender && !isPreview,
   )
+  const showPieceOutlines = useBoundStore((s) => s.isTopOutlinedInterlockHexes)
   const shine = useBoundStore((s) => s.lookSettings.shine)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const isWebGL2 = useThree((state) => state.gl.capabilities.isWebGL2)
@@ -922,6 +928,7 @@ export default function LandHexInstanced({
         textureArrays?.manifest,
         renderTier,
         hiddenPieceUIDs,
+        showPieceOutlines,
       ),
     [
       boardHexes,
@@ -929,6 +936,7 @@ export default function LandHexInstanced({
       genericColors,
       hiddenPieceUIDs,
       renderTier,
+      showPieceOutlines,
       textureArrays,
       viewingLevel,
     ],

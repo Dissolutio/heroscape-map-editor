@@ -164,11 +164,7 @@ export function InputSetsUsedCard({
     draft.source === 'personalInventory' || draft.source === 'inventoryFile'
 
   return (
-    <section aria-labelledby="terrain-sets-heading" className="space-y-4">
-      <h2 id="terrain-sets-heading" className="m-0 font-semibold text-lg">
-        Terrain sets
-      </h2>
-
+    <section aria-label="Terrain sets" className="space-y-4">
       {activeInventorySource && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span>
@@ -231,7 +227,8 @@ export function InputSetsUsedCard({
             </Button>
           </div>
         ) : (
-          <p className="m-0 text-muted-foreground text-sm">
+          // As tall as a pick, so the first pick doesn't move the era buttons
+          <p className="m-0 flex min-h-11 items-center text-muted-foreground text-sm">
             No limits. Tap the sets you want to build with.
           </p>
         )}

@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
-import type { BoardPiece, HexMap, MapState } from '../types'
+import {
+  HexTerrain,
+  Pieces,
+  type BoardPiece,
+  type HexMap,
+  type MapState,
+} from '../types'
 
 vi.mock('notistack', () => ({ enqueueSnackbar: vi.fn() }))
 
@@ -232,4 +238,85 @@ describe('conflicted piece replay', () => {
       }
     }
   })
+})
+
+describe('move replay count', () => {
+  it.each([
+    { scenario: 'ordinary land', fallback: false },
+    { scenario: 'castle on table', fallback: true },
+    { scenario: 'castle without seed cells', fallback: false },
+    { scenario: 'objective marker', fallback: true },
+    { scenario: 'changed overlay', fallback: true },
+    { scenario: 'unowned water', fallback: true },
+  ])(
+    'checks conflicts after moving land with $scenario',
+    async ({ scenario, fallback }) => {
+      const pieces = [bp('moving', 'g1', 2, 2), bp('rock', 'r1', 3, 2)]
+      if (scenario.startsWith('castle'))
+        pieces.push(bp('wall', Pieces.castleWallStraight, 6, 6))
+      if (scenario === 'changed overlay')
+        pieces.push({ ...bp('glyph', Pieces.glyphPower, 2, 2), altitude: 1 })
+      load(pieces)
+      const { boardHexes, hexMap } = store.getState()
+      if (
+        scenario === 'castle without seed cells' ||
+        scenario === 'changed overlay'
+      ) {
+        store.setState({
+          boardHexes: Object.fromEntries(
+            Object.entries(boardHexes).filter(([, hex]) => hex.boardPieceUID),
+          ),
+        })
+      }
+      if (scenario === 'objective marker') {
+        store.setState({
+          hexMap: {
+            ...hexMap,
+            objectiveMarkers: [
+              {
+                uid: 'marker',
+                anchor: { ...at(2, 2), altitude: 1 },
+                size: 2,
+                rotation: 0,
+                style: 'white',
+                content: { kind: 'number', value: 1 },
+              },
+            ],
+          },
+        })
+      }
+      if (scenario === 'unowned water') {
+        const id = '0~2~2'
+        store.setState({
+          boardHexes: {
+            ...boardHexes,
+            [id]: { ...boardHexes[id], terrain: HexTerrain.water },
+          },
+        })
+      }
+      store.temporal.getState().clear()
+      const replay = await import('../data/rebuildBoardState')
+      const initial = vi.spyOn(replay, 'rebuildBoardStateFromPieces')
+      const second = vi.spyOn(replay, 'computeConflictedPieceUIDs')
+      store.getState().movePiece({ uid: 'moving', newPieceCoords: at(3, 2) })
+      expect(initial).toHaveBeenCalledTimes(1)
+      expect(second).toHaveBeenCalledTimes(fallback ? 1 : 0)
+      const after = store.getState()
+      expect(after.conflictedPieceUIDs).toEqual(
+        rebuildBoardStateFromPieces(
+          after.boardPieces,
+          {},
+          after.isOverlayPiecesFollowLand,
+          after.hexMap.objectiveMarkers,
+        ).conflictedPieceUIDs,
+      )
+      expect(after.conflictedPieceUIDs).toContain('moving')
+      expect(store.temporal.getState().pastStates).toHaveLength(1)
+      if (scenario === 'changed overlay') {
+        expect(
+          after.boardPieces.find((piece) => piece.uid === 'glyph')?.altitude,
+        ).toBe(0)
+      }
+    },
+  )
 })

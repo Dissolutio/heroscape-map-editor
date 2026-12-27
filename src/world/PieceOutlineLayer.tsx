@@ -1,5 +1,4 @@
-import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useLayoutEffect, useMemo } from 'react'
 import {
   BufferGeometry,
   Color,
@@ -16,7 +15,11 @@ import useBoundStore from '../store/store'
 import { getSurfaceAltitudeByPieceUID } from '../utils/map-utils'
 import { getPieceOutlineEdges } from './pieceOutlineGeometry'
 import { useConflictInspection } from './conflictInspection'
-import { getOutlineMotion, usePieceMotionUIDs } from './PieceMotionLayer'
+import {
+  getOutlineMotion,
+  subscribeToMotionFrames,
+  usePieceMotionUIDs,
+} from './PieceMotionLayer'
 
 const ignoreRaycast = () => undefined
 
@@ -148,20 +151,22 @@ export function PieceOutlineLayer({
     drag,
   ])
   useEffect(() => () => batch.geometry.dispose(), [batch])
-  const point = useMemo(() => new Vector3(), [])
-  useFrame(() => {
+  useLayoutEffect(() => {
     if (!batch.motionRanges.length) return
     const attribute = batch.geometry.getAttribute('position')
-    for (const { uid, start, end } of batch.motionRanges) {
-      const matrix = getOutlineMotion(uid)?.matrix()
-      if (!matrix) continue
-      for (let vertex = start; vertex < end; vertex++) {
-        point.fromArray(batch.positions, vertex * 3).applyMatrix4(matrix)
-        attribute.setXYZ(vertex, point.x, point.y, point.z)
+    const point = new Vector3()
+    return subscribeToMotionFrames((getMatrix) => {
+      for (const { uid, start, end } of batch.motionRanges) {
+        const matrix = getMatrix(uid)
+        if (!matrix) continue
+        for (let vertex = start; vertex < end; vertex++) {
+          point.fromArray(batch.positions, vertex * 3).applyMatrix4(matrix)
+          attribute.setXYZ(vertex, point.x, point.y, point.z)
+        }
       }
-    }
-    attribute.needsUpdate = true
-  })
+      attribute.needsUpdate = true
+    })
+  }, [batch])
   if (isTakingPicture || !batch.positions.length) return null
   return (
     <mesh

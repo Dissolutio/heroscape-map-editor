@@ -958,7 +958,7 @@ function PiecePreviewModel({
         rotation={[0, pieceRotation, 0]}
       >
         <Suspense fallback={<ModelLoader />}>
-          <SnowEvergreenTree />
+          <SnowEvergreenTree pieceID={pieceID} />
         </Suspense>
       </group>
     )

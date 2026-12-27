@@ -1,14 +1,12 @@
 import { Canvas, useThree } from '@react-three/fiber'
 import { useProgress } from '@react-three/drei'
-import { memo, useEffect, useRef } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import type { Group } from 'three'
-import { pictureFamilies } from '../data/pieceIcons'
-import { piecesSoFar } from '../data/pieces'
+import { landPictures, pictureFamilies } from '../data/pieceIcons'
 import useBoundStore from '../store/store'
-import { type BoardHex, type BoardPiece, PiecePrefixes } from '../types'
-import { MapBoardPiece3D } from '../world/MapBoardPiece3D'
-import { MapHex3D } from '../world/maphex/MapHex3D'
+import { PiecePreviewModel } from '../world/PiecePreviewModel'
 import { createWebGLRenderer } from '../world/webglContext'
+import { loadTerrainTextureArrays } from '../world/textures/terrainTextureArrays'
 import { DRAWING_SIZE, IconRenderer } from './IconRenderer'
 
 // The models read these from the app's store: lights on, and the textures of
@@ -22,47 +20,10 @@ Object.assign(useBoundStore.getState(), {
   isTakingPicture: true,
 })
 
-const noop = () => undefined
-const origin = { q: 0, r: 0, s: 0 }
-
-/** One piece, drawn by the same components as on the map. */
-function PieceModel({ id }: { id: string }) {
-  // Castle bases, walls and arches are drawn from their hex, the rest from
-  // the board piece.
-  if (
-    [
-      PiecePrefixes.castleBase,
-      PiecePrefixes.castleWall,
-      PiecePrefixes.castleArch,
-    ].some((prefix) => id.startsWith(prefix))
-  ) {
-    const boardHex: BoardHex = {
-      ...origin,
-      id: `icon-${id}`,
-      altitude: 1,
-      terrain: piecesSoFar[id].terrain,
-      pieceID: id,
-      boardPieceUID: `icon-${id}`,
-      inventoryID: id,
-      pieceRotation: 0,
-      isObstacleOrigin: true,
-      obstacleHeight: piecesSoFar[id].height,
-    }
-    return (
-      <MapHex3D boardHex={boardHex} forceVisible onPointerUpPaintPiece={noop} />
-    )
-  }
-  const bp: BoardPiece = {
-    uid: `icon-${id}`,
-    inventoryID: id,
-    altitude: 0,
-    rotation: 0,
-    pieceCoords: origin,
-  }
-  return <MapBoardPiece3D bp={bp} forceVisible onPointerUpPaintPiece={noop} />
-}
-
-const ids = pictureFamilies.flatMap((family) => family.ids)
+const ids = [
+  ...pictureFamilies.flatMap((family) => family.ids),
+  ...landPictures,
+]
 
 const hasMesh = (group: Group) => {
   let found = false
@@ -103,7 +64,7 @@ function Pieces({ onReady }: { onReady: (renderer: IconRenderer) => void }) {
         else groups.current.delete(id)
       }}
     >
-      <PieceModel id={id} />
+      <PiecePreviewModel id={id} />
     </group>
   ))
 }
@@ -114,6 +75,23 @@ export const IconScene = memo(function IconScene({
 }: {
   onReady: (renderer: IconRenderer) => void
 }) {
+  // Land takes its textures from this cache when it mounts.
+  const [textures, setTextures] = useState<'loading' | 'ready' | Error>(
+    'loading',
+  )
+  useEffect(() => {
+    let isCurrent = true
+    loadTerrainTextureArrays('medium').then((result) => {
+      if (isCurrent) {
+        setTextures(result.status === 'error' ? result.error : 'ready')
+      }
+    })
+    return () => {
+      isCurrent = false
+    }
+  }, [])
+  if (textures instanceof Error) throw textures
+  if (textures === 'loading') return null
   return (
     <div
       aria-hidden="true"

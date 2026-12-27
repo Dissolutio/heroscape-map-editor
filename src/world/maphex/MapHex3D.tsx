@@ -1,6 +1,7 @@
 import type { ThreeEvent } from '@react-three/fiber'
-import { Suspense } from 'react'
+import { memo, Suspense } from 'react'
 import { Vector3 } from 'three'
+import { useBoardValue } from '../../hooks/useBoardValue'
 import useBoundStore from '../../store/store'
 import { type BoardHex, HexTerrain, Pieces } from '../../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../../utils/board-utils'
@@ -24,17 +25,19 @@ import { hexTerrainColor } from './hexColors'
 import { shouldShowHeightRing } from './heightRing'
 import { BirdsEyeHitTestOnly } from '../birdsEyeAppearance'
 
-export const MapHex3D = ({
+export const MapHex3D = memo(function MapHex3D({
   boardHex,
   onPointerUpPaintPiece,
   forceVisible,
   hitTestOnly,
+  presentationOnly = false,
 }: {
   boardHex: BoardHex
   onPointerUpPaintPiece: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
   forceVisible?: boolean
   hitTestOnly?: boolean
-}) => {
+  presentationOnly?: boolean
+}) {
   const isTopOutlinedInterlockHexes = useBoundStore(
     (s) => s.isTopOutlinedInterlockHexes,
   )
@@ -46,14 +49,25 @@ export const MapHex3D = ({
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
   const { x, y, z, yBase, yBaseCap } = getBoardHex3DCoords(boardHex)
   const isLowGraphicsTier = useBoundStore((s) => s.graphicsTier === 'low')
+  const isInfiniteMap = useBoundStore((s) => s.hexMap.shape === 'infinite')
   const isHeightRingedHex = shouldShowHeightRing(
     boardHex,
     viewingLevel,
     isLowGraphicsTier,
     isTakingPicture,
+    isInfiniteMap,
   )
   const isTopOutlinedInterlockHex =
     isTopOutlinedInterlockHexes && !isTakingPicture
+
+  // Read from the store: the mask depends on the neighbouring hexes.
+  const pieceEdgeMask = useBoardValue(
+    (boardHexes) =>
+      isTopOutlinedInterlockHexes && isSolidTerrainHex(boardHex.terrain)
+        ? getLandPieceEdgeMask(boardHex, boardHexes)
+        : undefined,
+    [boardHex, isTopOutlinedInterlockHexes],
+  )
 
   const inventoryID = boardHex.inventoryID
   const pieceRotation = (boardHex.pieceRotation * -Math.PI) / 3
@@ -78,35 +92,41 @@ export const MapHex3D = ({
 
   // castle pieces render from their hexes: drag-to-move hooks (press to
   // drag a selected one; while dragging another piece, this is a target)
-  const dragHandlers = {
-    onPointerDown: (e: ThreeEvent<PointerEvent>) =>
-      pressPieceForDrag(e, boardHex.boardPieceUID, boardHex),
-    onPointerMove: (e: ThreeEvent<PointerEvent>) => {
-      if (reportObjectiveMarkerDragTarget(boardHex, e)) return
-      if (
-        reportDragTargetHex(
-          boardHex,
-          undefined,
-          {
-            x: e.point.x,
-            z: e.point.z,
-          },
-          { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
-        )
-      ) {
-        e.stopPropagation()
+  const dragHandlers = presentationOnly
+    ? {}
+    : {
+        onPointerDown: (e: ThreeEvent<PointerEvent>) =>
+          pressPieceForDrag(e, boardHex.boardPieceUID, boardHex),
+        onPointerMove: (e: ThreeEvent<PointerEvent>) => {
+          if (reportObjectiveMarkerDragTarget(boardHex, e)) return
+          if (
+            reportDragTargetHex(
+              boardHex,
+              undefined,
+              {
+                x: e.point.x,
+                z: e.point.z,
+              },
+              { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
+            )
+          ) {
+            e.stopPropagation()
+          }
+        },
       }
-    },
-  }
 
   const content = (
     <>
-      <HexCapHeightTextDisplay
-        boardHex={boardHex}
-        position={new Vector3(x, y + 0.2, z)}
-      />
-      {isHeightRingedHex && <HeightRing position={new Vector3(x, y, z)} />}
-      {isTopOutlinedInterlockHex && (
+      {!presentationOnly && (
+        <HexCapHeightTextDisplay
+          boardHex={boardHex}
+          position={new Vector3(x, y + 0.2, z)}
+        />
+      )}
+      {!presentationOnly && isHeightRingedHex && (
+        <HeightRing position={new Vector3(x, y, z)} />
+      )}
+      {!presentationOnly && isTopOutlinedInterlockHex && (
         <TopOutlineInterlockHex
           position={
             new Vector3(
@@ -120,14 +140,7 @@ export const MapHex3D = ({
             )
           }
           boardHex={boardHex}
-          pieceEdgeMask={
-            isSolidTerrainHex(boardHex.terrain)
-              ? getLandPieceEdgeMask(
-                  boardHex,
-                  useBoundStore.getState().boardHexes,
-                )
-              : undefined
-          }
+          pieceEdgeMask={pieceEdgeMask}
         />
       )}
 
@@ -203,4 +216,4 @@ export const MapHex3D = ({
   ) : (
     content
   )
-}
+})

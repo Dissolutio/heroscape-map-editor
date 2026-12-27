@@ -1,9 +1,9 @@
 # Piece pictures and the icon studio
 
 The Build dock shows a picture of the 3D model for trees and plants, rocks,
-Laur wall, ruins, fortress, and ship and gear. Land and map marks keep their
-flat 2D shapes. The pictures are made from the app's own models, with a look
-you tune in the studio.
+Laur wall, ruins, fortress, and ship and gear, made from the app's own models
+with a look you tune in the studio. Land tiles are shown from above, with one
+fixed look (below). Map marks keep their flat 2D shapes.
 
 ![Every picture on both dock backgrounds](examples/icon-studio/all-icons.png)
 
@@ -38,6 +38,7 @@ computers (`npm run dev` is also visible on the local network).
 npm run icons:build                       # all
 npm run icons:build -- --piece tr10       # one piece, by its ID in src/types.ts
 npm run icons:build -- --family Fortress  # one family
+npm run icons:build:land                 # every land tile
 ```
 
 This opens the studio page in Playwright's browser, so the files match the
@@ -46,21 +47,42 @@ preview. It writes 192 px transparent WebP files (64 px at pixel ratio 3) to
 same settings give the same files on the same computer; another computer may
 differ by a few bytes. A picture over 8 KB is saved again at a lower quality.
 
+## Land tiles
+
+Land icons follow the graphics tier, like the Active Piece:
+
+- **Medium and High:** a picture of the textured tile from above, built with
+  the others. Its look is `LAND_LOOK` in `src/icon-studio/iconSettings.ts`;
+  land is not in the studio's grid.
+- **Low:** drawn in code with the Low map's cap and side colors
+  (`src/controls/LandTileIcon.tsx`). It also stands in while a picture loads.
+- **Generic** terrain uses the Low icon on every tier, also as the Active
+  Piece: there is no real piece, and players choose its colors.
+
+Build the land pictures again after changing a terrain texture.
+
 ## A new piece
 
-A new piece in one of the six families is picked up from the Build picker.
-Open the studio to check its look, then run
+A new land tile, or a piece in one of the six families, is picked up from the Build picker.
+For the families, open the studio to check its look. Then run
 `npm run icons:build -- --piece <id>`. Until then the app shows the family's
-symbol, and `src/__tests__/piece-icon-manifest.test.ts` fails. Build the
+symbol or the Low land icon, and `src/__tests__/piece-icon-manifest.test.ts` fails. Build the
 pictures again after changing a model or its materials.
 
-## Mini models for the Active Piece
+## Active Piece models
 
-The Active Piece on the Build dock is a small 3D model that turns. It is drawn
-on a 2D canvas, so the light is baked into its face colors.
+The Active Piece on the Build dock shows its regular icon on Low. On Medium
+and High it shows the same textured 3D model as the map, turning slowly. The
+preview stays blank until the model has loaded and its camera framing is
+finished; pieces without a model keep their icon.
+
+## Legacy mini model files
+
+The mini model pipeline remains for its generated files and format tests, but
+the app no longer loads these files for the Active Piece.
 
 ```sh
-npm run minis:build                   # all pieces that have a picture
+npm run minis:build                   # all pictured pieces
 npm run minis:build -- --piece tr10   # one piece
 ```
 
@@ -71,18 +93,23 @@ same files on the same computer. It takes about four minutes for all of them.
 The look saved in the studio does not apply to minis. Build a piece's mini
 again after changing its model or materials, and look at it turning: a very
 thin or very tangled model may come out poorly (`src/icon-studio/miniBake.ts`).
+The icon studio and Active Piece share the map's piece renderers through
+`src/world/PiecePreviewModel.tsx`.
 
-Land tiles have no files: `src/data/landMini.ts` builds them from the piece's
-hexes and terrain color. Glyphs, start zones and objective markers keep their
-flat pictures.
+Land tiles have no files. Above Low, `src/world/LandPreviewModel.tsx` draws the
+map's textured hexes with Medium's look: no lights or shadows. The unused
+`src/data/landMini.ts` builds land minis from hexes and terrain colors. Glyphs,
+start zones and objective markers keep their flat pictures.
 
 ## Where the code is
 
 - `src/icon-studio/`: the page, the settings rules, and the rendering.
 - `scripts/icon-studio/`: the save endpoint and the build command. The plugin
   also stops a production build that contains the studio.
-- `src/controls/ActivePieceModel.tsx`: the turning model;
-  `src/data/pieceMinis.ts` loads the files and keeps the last few.
+- `src/controls/ActivePieceModel.tsx`: the tier-aware Active Piece preview.
+- `src/world/PiecePreviewModel.tsx`: the map model used by the preview and
+  icon studio.
+- `src/data/pieceMinis.ts`: the legacy mini file loader.
 - `scripts/icon-studio/minis.mjs` and `src/icon-studio/mini*.ts`: the mini
   build.
 - `src/data/pieceIcons.ts`: which families have pictures, and each piece's

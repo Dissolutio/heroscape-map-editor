@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addPiece } from '../data/addPiece'
+import type { ReportConflict } from '../data/conflictContact'
 import { piecesSoFar } from '../data/pieces'
 import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
 import {
@@ -79,6 +80,59 @@ const layouts: Record<string, BoardPiece[]> = {
 }
 
 describe('replay writing into its own grid', () => {
+  it('checks a road wall against its fluid seat before replacing the seat with land', () => {
+    const layout = [
+      bp('water', Pieces.water1, 3, 3),
+      bp('wall', Pieces.roadWall, 3, 3, 1),
+      bp('replacement', Pieces.grass1, 3, 3),
+      bp('beside', Pieces.grass1, 4, 3),
+    ]
+    const contacts: Parameters<ReportConflict>[] = []
+    const replayed = rebuildBoardStateFromPieces(
+      layout,
+      {},
+      true,
+      [],
+      (...args) => contacts.push(args),
+    )
+
+    expect(replayed.conflictedPieceUIDs).toEqual([
+      'water',
+      'replacement',
+      'wall',
+    ])
+    expect(contacts).toEqual([
+      ['replacement', 'water', { cell: 'hex:3,3,-6', bottom: 0, top: 1 }],
+      ['replacement', 'wall', { cell: 'hex:3,3,-6', bottom: 0.5, top: 1 }],
+    ])
+    expect(rebuildBoardStateFromPieces(layout).conflictedPieceUIDs).toEqual(
+      replayed.conflictedPieceUIDs,
+    )
+  })
+
+  it('uses a newly added fluid seat for each hex of a later land tile', () => {
+    const layout = [
+      bp('wall', Pieces.roadWall, 3, 3, 1),
+      bp('dryEnd', Pieces.grass1, 2, 3),
+      bp('water', Pieces.water1, 3, 3),
+      bp('land', Pieces.grass2, 4, 3),
+    ]
+    const contacts: Parameters<ReportConflict>[] = []
+    const replayed = rebuildBoardStateFromPieces(
+      layout,
+      {},
+      true,
+      [],
+      (...args) => contacts.push(args),
+    )
+
+    expect(replayed.conflictedPieceUIDs).toEqual(['wall', 'land'])
+    expect(contacts).toEqual([
+      ['land', 'wall', { cell: 'hex:4,3,-7', bottom: 0.5, top: 1 }],
+      ['land', 'wall', { cell: 'hex:5,3,-8', bottom: 0.5, top: 1 }],
+    ])
+  })
+
   it.each(Object.entries(layouts))('matches copying: %s', (_, layout) => {
     const table = makeTable(10).boardHexes
     const before = structuredClone(table)

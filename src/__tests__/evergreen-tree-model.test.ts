@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { getOptionsForTreeHeight } from '../world/models/piece-adjustments'
 
 type GlbJson = {
   accessors: Array<{
@@ -117,6 +118,29 @@ describe('textured evergreen tree models', () => {
       [0.04, 0.04, 0.04],
       [0.04, 0.04, 0.04],
     )
+  })
+
+  it('fits both snow meshes to the existing tree scales and shares one texture', () => {
+    const path = 'public/snow-evergreens.glb'
+    const snow = readGlbJson(path)
+    const classic = getMeshBounds(
+      readGlbJson('public/forgotten-forest-tree-low-poly-colored.glb'),
+      'Tree10_scanned',
+    )
+    expect(statSync(path).size).toBeLessThan(300 * 1024)
+    expect(snow.images).toHaveLength(1)
+    for (const [name, id] of [
+      ['SnowTree10', 'str10'],
+      ['SnowTree12', 'str12'],
+    ]) {
+      const { scaleX, scaleY } = getOptionsForTreeHeight(id)
+      const scale: [number, number, number] = [scaleX, scaleY, scaleX]
+      const bounds = getMeshBounds(snow, name)
+      expectTexturedMesh(snow, name)
+      expect(bounds.mesh.primitives[0].attributes.NORMAL).toBeDefined()
+      expect(Math.abs(bounds.min[1] * scaleY)).toBeLessThan(0.001)
+      expectBoundsClose(classic, bounds, 0.05, scale, scale)
+    }
   })
 
   it('keeps the large evergreen parts aligned and embeds tree and rock textures', () => {

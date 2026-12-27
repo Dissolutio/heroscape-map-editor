@@ -39,7 +39,8 @@ import type { MapPhysicalSizeInput } from '../utils/mapPhysicalSize'
 import { DIALOGS } from './dialogNames'
 import { InfiniteMapDiagram } from './InfiniteMapDiagram'
 import { MapSizeDisplay } from './MapSizeDisplay'
-import { InputSetsUsedCard } from './InputSetsUsedCard'
+import { FormSection } from './FormSection'
+import { TerrainConstraintsSection } from './TerrainConstraintsSection'
 import { useTerrainSetConstraintDraft } from './useTerrainSetConstraintDraft'
 import {
   MAP_AUTHOR_FIELD_NAME,
@@ -235,137 +236,144 @@ export default function CreateMapFormDialog() {
           <DialogTitle>New Map</DialogTitle>
         </DialogHeader>
         <DialogBody>
-          <MapNameField value={mapName} onChange={setMapName} />
-          <ChoiceGroup
-            label="Map Shape"
-            labelId="map-shape-label"
-            row={!isPhoneWidth}
-          >
-            {(['infinite', 'rectangle', 'hexagon'] as const).map((shape) => {
-              const control = (
+          <FormSection title="Name">
+            <MapNameField value={mapName} onChange={setMapName} />
+          </FormSection>
+          <FormSection title="Size and shape">
+            <ChoiceGroup
+              label="Map Shape"
+              labelId="map-shape-label"
+              row={!isPhoneWidth}
+            >
+              {(['infinite', 'rectangle', 'hexagon'] as const).map((shape) => {
+                const control = (
+                  <ControlLabel
+                    key={shape}
+                    control={
+                      <Radio
+                        name="map-shape-radio-buttons-group"
+                        value={shape}
+                        checked={mapShape === shape}
+                        onChange={handleChangeMapShape}
+                      />
+                    }
+                    label={
+                      shape === 'infinite'
+                        ? 'Infinite'
+                        : shape === 'rectangle'
+                          ? 'Rectangle'
+                          : 'Hexagon'
+                    }
+                    className="text-base"
+                  />
+                )
+                return shape === 'infinite' ? (
+                  <TouchHelp
+                    key={shape}
+                    label="Infinite"
+                    text={INFINITE_MAP_HELP}
+                    className={
+                      isPhoneWidth
+                        ? undefined
+                        : 'w-auto grid-cols-[auto_2.75rem]'
+                    }
+                  >
+                    <SimpleTooltip title={INFINITE_MAP_HELP} describeChild>
+                      {control}
+                    </SimpleTooltip>
+                  </TouchHelp>
+                ) : (
+                  <React.Fragment key={shape}>{control}</React.Fragment>
+                )
+              })}
+            </ChoiceGroup>
+            <div className="flex flex-col gap-4">
+              {mapShape === 'infinite' ? (
+                <div className="flex w-full justify-center">
+                  <InfiniteMapDiagram ariaLabel="Infinite map showing a small built area on an expanding grid" />
+                </div>
+              ) : (
+                <>
+                  <div className="w-full">
+                    {mapShape === 'rectangle' ? (
+                      <>
+                        <div className="my-4">
+                          <div>Map length: </div>
+                          <Slider
+                            aria-label="Map length"
+                            className="pb-12"
+                            min={1}
+                            max={MAX_RECTANGLE_MAP_DIMENSION}
+                            value={mapLength}
+                            onValueChange={setMapLength}
+                            step={1}
+                            showValue
+                            marks={rectangleMarks}
+                          />
+                        </div>
+                        <div className="my-4">
+                          <div>Map width: </div>
+                          <Slider
+                            aria-label="Map width"
+                            className="pb-12"
+                            min={1}
+                            max={MAX_RECTANGLE_MAP_DIMENSION}
+                            value={mapWidth}
+                            onValueChange={setMapWidth}
+                            step={1}
+                            showValue
+                            marks={rectangleMarks}
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <div className="my-4">
+                        <div>Hexes per side: </div>
+                        <Slider
+                          aria-label="Hexes per side"
+                          className="pb-12"
+                          min={1}
+                          max={MAX_HEXAGON_MAP_DIMENSION}
+                          value={mapSize}
+                          onValueChange={setMapSize}
+                          step={1}
+                          showValue
+                          marks={hexagonMarks}
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <MapSizeDisplay hexMap={physicalSizeMap} showDiagram />
+                </>
+              )}
+            </div>
+          </FormSection>
+          <FormSection title="Author and notes">
+            <MapAuthorNotesFields
+              authorName={mapAuthor}
+              onAuthorNameChange={handleAuthorChange}
+              mapNotes={mapNotes}
+              onMapNotesChange={setMapNotes}
+              authorControl={
                 <ControlLabel
-                  key={shape}
                   control={
-                    <Radio
-                      name="map-shape-radio-buttons-group"
-                      value={shape}
-                      checked={mapShape === shape}
-                      onChange={handleChangeMapShape}
+                    <Checkbox
+                      checked={rememberAuthor}
+                      onChange={handleRememberAuthorChange}
                     />
                   }
-                  label={
-                    shape === 'infinite'
-                      ? 'Infinite'
-                      : shape === 'rectangle'
-                        ? 'Rectangle'
-                        : 'Hexagon'
-                  }
+                  label="Remember my name for new maps"
                   className="text-base"
                 />
-              )
-              return shape === 'infinite' ? (
-                <TouchHelp
-                  key={shape}
-                  label="Infinite"
-                  text={INFINITE_MAP_HELP}
-                  className={
-                    isPhoneWidth ? undefined : 'w-auto grid-cols-[auto_2.75rem]'
-                  }
-                >
-                  <SimpleTooltip title={INFINITE_MAP_HELP} describeChild>
-                    {control}
-                  </SimpleTooltip>
-                </TouchHelp>
-              ) : (
-                <React.Fragment key={shape}>{control}</React.Fragment>
-              )
-            })}
-          </ChoiceGroup>
-          <div className="flex flex-col gap-4">
-            {mapShape === 'infinite' ? (
-              <div className="flex w-full justify-center">
-                <InfiniteMapDiagram ariaLabel="Infinite map showing a small built area on an expanding grid" />
-              </div>
-            ) : (
-              <>
-                <div className="w-full">
-                  {mapShape === 'rectangle' ? (
-                    <>
-                      <div className="my-4">
-                        <div>Map length: </div>
-                        <Slider
-                          aria-label="Map length"
-                          className="pb-12"
-                          min={1}
-                          max={MAX_RECTANGLE_MAP_DIMENSION}
-                          value={mapLength}
-                          onValueChange={setMapLength}
-                          step={1}
-                          showValue
-                          marks={rectangleMarks}
-                        />
-                      </div>
-                      <div className="my-4">
-                        <div>Map width: </div>
-                        <Slider
-                          aria-label="Map width"
-                          className="pb-12"
-                          min={1}
-                          max={MAX_RECTANGLE_MAP_DIMENSION}
-                          value={mapWidth}
-                          onValueChange={setMapWidth}
-                          step={1}
-                          showValue
-                          marks={rectangleMarks}
-                        />
-                      </div>
-                    </>
-                  ) : (
-                    <div className="my-4">
-                      <div>Hexes per side: </div>
-                      <Slider
-                        aria-label="Hexes per side"
-                        className="pb-12"
-                        min={1}
-                        max={MAX_HEXAGON_MAP_DIMENSION}
-                        value={mapSize}
-                        onValueChange={setMapSize}
-                        step={1}
-                        showValue
-                        marks={hexagonMarks}
-                      />
-                    </div>
-                  )}
-                </div>
-                <MapSizeDisplay hexMap={physicalSizeMap} showDiagram />
-              </>
-            )}
-          </div>
-          {/* TERRAIN SETS */}
-          <InputSetsUsedCard
+              }
+            />
+          </FormSection>
+          <TerrainConstraintsSection
             draft={terrainDraft.draft}
             onSetsUsedChange={terrainDraft.setSetsUsed}
             onSourceChange={terrainDraft.setSource}
             onIncludeVCContentChange={terrainDraft.setIncludeVCContent}
             onInventoryFileChange={terrainDraft.setInventoryFile}
-          />
-          <MapAuthorNotesFields
-            authorName={mapAuthor}
-            onAuthorNameChange={handleAuthorChange}
-            mapNotes={mapNotes}
-            onMapNotesChange={setMapNotes}
-            authorControl={
-              <ControlLabel
-                control={
-                  <Checkbox
-                    checked={rememberAuthor}
-                    onChange={handleRememberAuthorChange}
-                  />
-                }
-                label="Remember my name for new maps"
-                className="text-base"
-              />
-            }
           />
         </DialogBody>
         <DialogFooter>

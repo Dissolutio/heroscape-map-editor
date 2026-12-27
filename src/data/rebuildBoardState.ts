@@ -125,7 +125,7 @@ export function rebuildBoardStateFromPieces(
       allowDuplicate: true,
       glyphsFollowLand,
       reportConflict,
-      reuseBoardHexes: !hasBlockingPiece,
+      reuseBoardHexes: hasBlockingPiece ? 'after-blockers' : 'before-blockers',
     })
     hasBlockingPiece ||= isBlockedHexesPieceID(piece.id)
 

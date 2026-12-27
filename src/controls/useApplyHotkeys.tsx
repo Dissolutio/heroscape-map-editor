@@ -1,5 +1,6 @@
 import type { CameraControls } from '@react-three/drei'
-import { type RefObject, useRef } from 'react'
+import { type RefObject, useRef, useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useHotkeys } from 'react-hotkeys-hook'
 import type { Group, Object3DEventMap } from 'three'
 import {
@@ -9,7 +10,7 @@ import {
   isObstacleVariantFamily,
 } from '../data/flatPieceSizes'
 import { getInfiniteMapContentBounds } from '../data/infiniteMap'
-import { useConvertTerrainAvailability } from './ConvertTerrainQuickSelect'
+import { getConvertTerrainAvailability } from './convertTerrainAvailability'
 import { PEN_MODE_ACTION_TARGETS } from '../data/hotkeys'
 import { getLaurAddonAllowedRotations } from '../data/laurAddonPlacement'
 import { getBirdsEyeLevels } from '../data/birdsEyeLevelCommands'
@@ -23,7 +24,7 @@ import {
 } from '../data/rotationHotkey'
 import { isPlacementPenMode } from '../data/penMode'
 import { DIALOGS } from '../layout/dialogNames'
-import useBoundStore from '../store/store'
+import useBoundStore, { type AppState } from '../store/store'
 import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
 import { PICK_PEN_MODE, Pieces, SELECT_PEN_MODE } from '../types'
 import { zoomToMap } from '../utils/camera-utils'
@@ -141,6 +142,71 @@ const STANDARD_PIECE_SIZES = new Set<number>([
   STANDARD_PIECE_SIZE_HOTKEYS['5'],
 ])
 
+function getLevelLimits(state: AppState) {
+  const { boardPieces, boardHexes, is2DOpen, isPdfOpen } = state
+  const overlayLevel = getOverlayLevel(boardPieces, boardHexes)
+  const overlayPageCount = getOverlayPageLayers(
+    boardPieces,
+    state.hexMap.objectiveMarkers,
+  ).length
+  const canViewLegend =
+    is2DOpen &&
+    !isPdfOpen &&
+    state.isShowPdfPieceLegend &&
+    boardPieces.length > 0
+  const allowedMaxLevel = canViewLegend
+    ? overlayLevel + overlayPageCount
+    : state.is2DOverlayLevelEnabled && is2DOpen && !isPdfOpen
+      ? overlayLevel + overlayPageCount - 1
+      : getBoardPiecesMaxLevel(boardPieces, boardHexes)
+  return { allowedMaxLevel, canViewLegend, overlayPageCount }
+}
+
+/** The viewing levels the level hotkeys step through. */
+function getAllowedLevels(state: AppState) {
+  const { allowedMaxLevel, canViewLegend, overlayPageCount } =
+    getLevelLimits(state)
+  return getCycleableLevels(
+    state.boardPieces,
+    state.boardHexes,
+    canViewLegend,
+    overlayPageCount,
+  ).filter((level) => level <= allowedMaxLevel)
+}
+
+// Selectors run on every store change, hover included: recompute only when
+// something the limits depend on changed.
+function createLevelLimitsSelector() {
+  let inputs: unknown[] = []
+  let limits = { allowedMaxLevel: 0, birdsEyeMaximum: 0 }
+  return (state: AppState) => {
+    const next = [
+      state.boardPieces,
+      state.boardHexes,
+      state.hexMap.objectiveMarkers,
+      state.is2DOpen,
+      state.isPdfOpen,
+      state.isShowPdfPieceLegend,
+      state.is2DOverlayLevelEnabled,
+      state.cameraMode,
+      state.viewingLevel,
+    ]
+    if (next.some((input, index) => input !== inputs[index])) {
+      inputs = next
+      const { allowedMaxLevel } = getLevelLimits(state)
+      const isBirdsEye =
+        state.cameraMode === 'birdsEye' && !state.is2DOpen && !state.isPdfOpen
+      limits = {
+        allowedMaxLevel,
+        birdsEyeMaximum: isBirdsEye
+          ? getBirdsEyeLevels(state, state.viewingLevel, false).maximum
+          : allowedMaxLevel,
+      }
+    }
+    return limits
+  }
+}
+
 export const useApplyHotkeys = ({
   cameraControlsRef,
   mapGroupRef,
@@ -189,8 +255,6 @@ export const useApplyHotkeys = ({
   const toggleIsCameraDisabled = useBoundStore((s) => s.toggleIsCameraDisabled)
   const unpaintTile = useBoundStore((s) => s.unpaintTile)
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const convertTerrainAvailability =
-    useConvertTerrainAvailability(selectedPieceIDs)
   const toggleCurrentDialog = useBoundStore((s) => s.toggleCurrentDialog)
   const selectedObjectiveMarkerUID = useBoundStore(
     (s) => s.selectedObjectiveMarkerUID,
@@ -198,42 +262,15 @@ export const useApplyHotkeys = ({
   const updateObjectiveMarker = useBoundStore((s) => s.updateObjectiveMarker)
   const removeObjectiveMarker = useBoundStore((s) => s.removeObjectiveMarker)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
-  const boardPieces = useBoundStore((s) => s.boardPieces)
-  const boardHexes = useBoundStore((s) => s.boardHexes)
-  const objectiveMarkers = useBoundStore((s) => s.hexMap.objectiveMarkers)
-  const is2DOpen = useBoundStore((s) => s.is2DOpen)
-  const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
   const isBirdsEye = useBoundStore(
     (s) => s.cameraMode === 'birdsEye' && !s.is2DOpen && !s.isPdfOpen,
   )
-  const isShowPieceKey = useBoundStore((s) => s.isShowPdfPieceLegend)
   const currentDialog = useBoundStore((s) => s.currentDialog)
-  const is2DOverlayLevelEnabled = useBoundStore(
-    (s) => s.is2DOverlayLevelEnabled,
+  // Only the two limits this renders, so that a board change does not redraw
+  // the whole app. The handlers read the board when they run.
+  const { allowedMaxLevel, birdsEyeMaximum } = useBoundStore(
+    useShallow(useMemo(createLevelLimitsSelector, [])),
   )
-  const { width, length } = getBoardHexesRectangularMapDimensions(boardHexes)
-  const maxLevel = getBoardPiecesMaxLevel(boardPieces, boardHexes)
-  const overlayLevel = getOverlayLevel(boardPieces, boardHexes)
-  const overlayPageCount = getOverlayPageLayers(
-    boardPieces,
-    objectiveMarkers,
-  ).length
-  const canViewLegend =
-    is2DOpen && !isPdfOpen && isShowPieceKey && boardPieces.length > 0
-  const allowedMaxLevel = canViewLegend
-    ? overlayLevel + overlayPageCount
-    : is2DOverlayLevelEnabled && is2DOpen && !isPdfOpen
-      ? overlayLevel + overlayPageCount - 1
-      : maxLevel
-  const cycleableLevels = getCycleableLevels(
-    boardPieces,
-    boardHexes,
-    canViewLegend,
-    overlayPageCount,
-  ).filter((level) => level <= allowedMaxLevel)
-  const birdsEyeLevels = isBirdsEye
-    ? getBirdsEyeLevels({ boardHexes, boardPieces }, viewingLevel, false)
-    : { maximum: allowedMaxLevel }
   const isSizes = flatPieceSizes?.length > 0
   const rotationHotkey = (action: string) =>
     Object.entries(hotkeyConfig).find(
@@ -277,6 +314,9 @@ export const useApplyHotkeys = ({
   const zoomToCurrentMap = () => {
     if (mapGroupRef.current) {
       const state = useBoundStore.getState()
+      const { width, length } = getBoardHexesRectangularMapDimensions(
+        state.boardHexes,
+      )
       zoomToMap(
         mapGroupRef,
         cameraControlsRef,
@@ -293,7 +333,9 @@ export const useApplyHotkeys = ({
       navigateBirdsEyeLevel(1)
       return
     }
-    const next = cycleableLevels.find((level) => level > viewingLevel)
+    const next = getAllowedLevels(useBoundStore.getState()).find(
+      (level) => level > viewingLevel,
+    )
     toggleViewingLevel(next ?? allowedMaxLevel)
   }
   const decrementViewingLevel = () => {
@@ -301,7 +343,9 @@ export const useApplyHotkeys = ({
       navigateBirdsEyeLevel(-1)
       return
     }
-    const priorLevels = cycleableLevels.filter((level) => level < viewingLevel)
+    const priorLevels = getAllowedLevels(useBoundStore.getState()).filter(
+      (level) => level < viewingLevel,
+    )
     toggleViewingLevel(
       priorLevels.length ? priorLevels[priorLevels.length - 1] : 0,
     )
@@ -429,7 +473,20 @@ export const useApplyHotkeys = ({
     if (action.selectPen) togglePenMode(OBJECTIVE_MARKER_PEN_MODE)
   }
   const openConvertTerrainPicker = () => {
-    if (convertTerrainAvailability.isDisabled) return
+    const state = useBoundStore.getState()
+    const availability = getConvertTerrainAvailability({
+      boardPieces: state.boardPieces,
+      selectedPieceIDs,
+      setsUsed: state.hexMap.setsUsed,
+      terrainConstraintSource: state.terrainConstraintSource,
+      customConstraintInventory: state.customConstraintInventory,
+      customConstraintInventoryFileName:
+        state.customConstraintInventoryFileName,
+      userPieceInventory: state.userPieceInventory,
+      compact: false,
+      includeVCContent: state.includeVCContent,
+    })
+    if (availability.isDisabled) return
     toggleCurrentDialog(DIALOGS.convertTerrain)
   }
   const openMapInventory = () => {
@@ -502,9 +559,9 @@ export const useApplyHotkeys = ({
     incrementViewingLevel,
     decrementViewingLevel,
     cycleNextPieceRotation,
-    birdsEyeMaxViewingLevel: birdsEyeLevels.maximum,
+    birdsEyeMaxViewingLevel: birdsEyeMaximum,
     canIncrementViewingLevel: isBirdsEye
-      ? viewingLevel < birdsEyeLevels.maximum
+      ? viewingLevel < birdsEyeMaximum
       : viewingLevel < allowedMaxLevel,
     canDecrementViewingLevel: viewingLevel > 0,
     canRotatePiece:

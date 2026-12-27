@@ -120,6 +120,30 @@ export const defaultIconLook = (): IconLook => {
   return look as unknown as IconLook
 }
 
+/**
+ * The one look of every land tile: straight down, its colors as on the map.
+ * It is not tuned in the studio.
+ */
+export const LAND_LOOK: IconLook = {
+  camera: {
+    turn: 0,
+    tilt: 90,
+    zoom: 1,
+    vertical: 0,
+    familyScale: 0,
+    perspective: false,
+  },
+  light: { direction: 0, height: 90, key: 0, fill: 0 },
+  shadow: { darkness: 0, softness: 0, contact: 0 },
+  pop: {
+    brightness: 1,
+    contrast: 1,
+    saturation: 1,
+    outlineWidth: 1.2,
+    outlineColor: '#ffffff',
+  },
+}
+
 export const defaultIconSettings = (): IconSettings => ({
   global: defaultIconLook(),
   families: {},

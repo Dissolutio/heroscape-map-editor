@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Alert } from '@/components/ui/misc'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { pictureFamilies } from '../data/pieceIcons'
+import { landPictures, pictureFamilies } from '../data/pieceIcons'
 import { piecesSoFar } from '../data/pieces'
 import { IconControls } from './IconControls'
 import { MAX_ICON_SIZE, type IconRenderer } from './IconRenderer'
@@ -36,6 +36,8 @@ declare global {
     /** For `npm run icons:build` (scripts/icon-studio/build.mjs). */
     __ICON_STUDIO__?: {
       families: typeof pictureFamilies
+      /** Land tiles, which have one fixed look and no settings. */
+      land: string[]
       problems: string[]
       /** The saved settings' picture of a piece: a WebP file in base64. */
       build: (id: string) => Promise<string>
@@ -101,9 +103,15 @@ export default function IconStudioPage() {
         if (!isCurrent) return
         window.__ICON_STUDIO__ = {
           families: pictureFamilies,
+          land: landPictures,
           problems,
           mini: (id) => buildMini(renderer.root(id)),
           build: async (id) => {
+            if (landPictures.includes(id)) {
+              return blobToBase64(
+                await encodeIcon(renderer.renderLand(id, ICON_SIZE)),
+              )
+            }
             const entry = allPieces.find((candidate) => candidate.id === id)
             if (!entry) throw new Error(`Unknown piece ${id}`)
             return blobToBase64(

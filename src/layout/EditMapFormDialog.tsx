@@ -19,7 +19,8 @@ import {
   MAP_NOTES_FIELD_NAME,
   MapAuthorNotesFields,
 } from './MapAuthorNotesFields'
-import { InputSetsUsedCard } from './InputSetsUsedCard'
+import { FormSection } from './FormSection'
+import { TerrainConstraintsSection } from './TerrainConstraintsSection'
 import { DIALOGS } from './dialogNames'
 import { MapSizeDisplay } from './MapSizeDisplay'
 
@@ -127,20 +128,47 @@ export default function EditMapFormDialog() {
           <DialogTitle>Edit Map</DialogTitle>
         </DialogHeader>
         <DialogBody>
-          <div className="px-1 py-4">
-            <TextField
-              id="newMapName"
-              name="newMapName"
-              // biome-ignore lint/a11y/noAutofocus: the dialog opens to edit the name
-              autoFocus
-              required
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              label="Map Title"
-              type="text"
+          <FormSection title="Details">
+            <div className="px-1 pb-4">
+              <TextField
+                id="newMapName"
+                name="newMapName"
+                // biome-ignore lint/a11y/noAutofocus: the dialog opens to edit the name
+                autoFocus
+                required
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                label="Map Title"
+                type="text"
+              />
+            </div>
+            <MapAuthorNotesFields
+              authorName={newAuthor}
+              onAuthorNameChange={setNewAuthor}
+              mapNotes={newNotes}
+              onMapNotesChange={setNewNotes}
             />
-          </div>
-          <div className="px-1 pb-2">
+            <div className="flex flex-wrap items-center gap-4 px-1">
+              {mapPortraitBase64 ? (
+                <img
+                  src={mapPortraitBase64}
+                  alt="Current map portrait"
+                  style={{
+                    maxWidth: 160,
+                    maxHeight: 100,
+                    objectFit: 'contain',
+                  }}
+                />
+              ) : (
+                <div className="text-muted-foreground">No map picture</div>
+              )}
+              <Button onClick={() => openCropMapPortraitDialog(true)}>
+                Crop or replace picture
+              </Button>
+            </div>
+          </FormSection>
+
+          <FormSection title="Size and shape">
             <MapSizeDisplay
               hexMap={hexMap}
               hint={
@@ -152,43 +180,21 @@ export default function EditMapFormDialog() {
               builtArea={builtArea}
             />
             <MapShapeControls />
-          </div>
+            <Button type="button" onClick={() => setShowSets(true)}>
+              Sets to build this map
+            </Button>
+            {showSets && (
+              <SetsToBuildMapDialog onClose={() => setShowSets(false)} />
+            )}
+          </FormSection>
 
-          {/* TERRAIN SETS */}
-          <InputSetsUsedCard
+          <TerrainConstraintsSection
             draft={terrainDraft.draft}
             onSetsUsedChange={terrainDraft.setSetsUsed}
             onSourceChange={terrainDraft.setSource}
             onIncludeVCContentChange={terrainDraft.setIncludeVCContent}
             onInventoryFileChange={terrainDraft.setInventoryFile}
           />
-          <Button type="button" onClick={() => setShowSets(true)}>
-            Sets to build this map
-          </Button>
-          {showSets && (
-            <SetsToBuildMapDialog onClose={() => setShowSets(false)} />
-          )}
-
-          <MapAuthorNotesFields
-            authorName={newAuthor}
-            onAuthorNameChange={setNewAuthor}
-            mapNotes={newNotes}
-            onMapNotesChange={setNewNotes}
-          />
-          <div className="flex items-center gap-4 py-2">
-            {mapPortraitBase64 ? (
-              <img
-                src={mapPortraitBase64}
-                alt="Current map portrait"
-                style={{ maxWidth: 160, maxHeight: 100, objectFit: 'contain' }}
-              />
-            ) : (
-              <div className="text-muted-foreground">No map picture</div>
-            )}
-            <Button onClick={() => openCropMapPortraitDialog(true)}>
-              Crop or replace picture
-            </Button>
-          </div>
         </DialogBody>
         <DialogFooter>
           <Button onClick={handleClose}>Cancel</Button>
