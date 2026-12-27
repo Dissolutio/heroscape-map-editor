@@ -1,18 +1,9 @@
 # Hexoscape TODO
 
-One bullet per item, 80 characters or less; detail goes in a linked doc.
-Same text as the Project doc `claude/roadmap.md`.
-❓ = needs a decision, 👤 = waiting on the owner.
-
 ## In progress
 
-- 👤 Glyph sticker art: Renegade's OK before the next release
-- Licenses: LeafIt wording in, awaiting their go-ahead; Didier hasn't replied
-- Renegade: may other fan apps use their models? (asked Dec 7)
-- 👤 Tell Project Hexagon what they may reuse (per ASSETS.md)
-- 👤 Tell VirtualScape what they may reuse (per ASSETS.md)
-
-## Next
+- Glyph sticker art asset permissions
+- Relay Renegade assets decisions to downstream builders
 
 ### Bugs
 
@@ -20,44 +11,27 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ### Pieces and rules
 
-- Fortress Banner piece: 7 tall, on a battlement (convert Virtualscape GLB)
+- Fortress Banner needs to be rendered about 0.18 higher (half hex height).
 - 👤 Check Ruins 2/3 cells with `?cells=1` (some may be 1 level off)
 - 👤 Laur Wall Ruins 1–3: better 3D models, closer to the real pieces
-
-### Bird's eye ([plan](docs/birds-eye-plan.md))
-
-- 👤 One switch: Bird's eye, Free or Print (owner is designing it)
-- Flat tiles: draw the last 11 partial pieces in full
-- Bird's eye replaces the 2D view: remove its page in one clean commit
-- "Download SVG" group in the menu: today's options, plus chosen levels
+- Fortified Wallcan support land, because it is an exact height to do so. If a land piece has a hex that goes on a level right above a fortified wall's occupied vertical obstruction hexes, it is supported.
 
 ### Build dock
 
-- Piece icons: small pictures of the real models, with a quality setting
 - Final styling of the dock (owner's call once it has been used)
 
 ### Readability (Free and Bird's eye)
 
 - Selected piece: a clear outline, not solid yellow
-- Solid land in Medium and High: a clear seam between pieces
-- Conflicts: click the badge to slide the pieces apart; no X's
-- Table top: a cheap texture (#721)
-
-### Phones
-
-- Multi-select: the Select button becomes a switch; the pen comes back after
-- The map must not shift when the dock changes height (#720)
-- Action log: a tiny light that pulses in the action's color; tap for the log
+- Table top: a cheap texture(s)
 
 ### Map menu
 
-- Convert the map shape from the menu in one tap (#722)
 - Personal Inventory: its own "User" section, once there are accounts
 
 ### Map pictures
 
-- 👤 Camera mode: you are the camera, settings around the edges (mockup)
-- The picture becomes the camera's screen: crop, map portrait, download
+- Camera control (FOV+), graphics settings, light/shadow control, all surfaced in the "Take a picture" flow, options to download right after.
 
 ### First visit
 
@@ -114,11 +88,6 @@ Bigger ideas, with detail in [docs/ideas.md](docs/ideas.md).
 - Copy/paste pieces, groups of pieces and templates
 - Combine pieces into a larger one and split it back ([ideas](docs/ideas.md))
 
-### Bird's eye editing (after v1.1)
-
-- On-screen joystick as an optional way to pan (gestures come first)
-- Drag-to-paint rows of tiles
-
 ### Database (Supabase)
 
 - ❓ Backend: Supabase free tier? (pauses when idle, no backups, 5 GB egress)
@@ -136,8 +105,6 @@ Bigger ideas, with detail in [docs/ideas.md](docs/ideas.md).
 
 ### Virtualscape
 
-- 👤 Ask Caps if he wants a Virtualscape compatibility doc
-- Snow trees: new model and texture (convert the Virtualscape model)
 - Arena of the Planeswalker sets: template map, convert images and models
 - Freeform mat (Virtualscape's custom hex grid mats)
 
