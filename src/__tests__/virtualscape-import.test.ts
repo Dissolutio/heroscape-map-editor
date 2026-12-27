@@ -558,8 +558,9 @@ describe('Virtualscape binary import', () => {
     // hexes, not the glyph's center cell; the y0 glyph only shares land
     // support. Ship and obstacle center-cell conflicts remain. With the ship
     // and wall anchors from #446, the
-    // Concrete-6, outcrop, road and Ship Bow no longer collide. A road wall
-    // blocks the Concrete-6 beside it. The rope ladder clears the table
+    // Concrete-6, outcrop, road and Ship Bow no longer collide. Another
+    // Concrete-6 fits in the free hex past a road wall's end. The rope ladder
+    // clears the table
     // and the Wood-2 when mounted from the intended side of the edge.
     // The long wall and corner-angle short wall project into the same hex.
     // Three castle walls stand directly on their bases: no conflict.
@@ -582,7 +583,7 @@ describe('Virtualscape binary import', () => {
       ['cwe', 'cbe'],
       ['cws', 'cbs'],
     ])
-    expect(conflicts).toEqual(['c6', 'fw', 'fw', 'lwl', 'lws', 'rw'])
+    expect(conflicts).toEqual(['fw', 'fw', 'lwl', 'lws'])
     // The short wall lacks its required support features.
     expect(unsupported).toEqual(['lws'])
   })

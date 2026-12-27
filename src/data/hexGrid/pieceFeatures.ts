@@ -322,17 +322,18 @@ const fortressBannerBlocks: BlockedHexFootprint = {
   'hex:1,0,-1': { from: 2, to: 7, overHeldLand: true },
 }
 /**
- * Road wall: 4 footprint hexes and one past each end (f), and the 5 land
- * hexes it interlocks with (i), which it blocks from one level up. Seated on
- * fluid at its saved altitude `a`, it blocks f at levels a to a + 4, except
- * fluid at a, and i at levels a + 1 to a + 4, above land at level a.
+ * Road wall: 4 footprint hexes (f, from the origin O), and the 5 land hexes it
+ * interlocks with (i), which it blocks from one level up. The hexes past its
+ * two ends are free. Seated on fluid at its saved altitude `a`, it blocks f at
+ * levels a to a + 4, except fluid at a, and i at levels a + 1 to a + 4, above
+ * land at level a.
  *
- *    f   O   f   f   f   f
+ *        O   f   f   f
  *      i   i   i   i   i
  */
 const roadWallBlocks: BlockedHexFootprint = {
   ...Object.fromEntries(
-    [-1, 0, 1, 2, 3, 4].map((q) => [
+    [0, 1, 2, 3].map((q) => [
       hexCellId({ q, r: 0, s: -q }),
       { from: 1, to: 4 } as const,
     ]),
