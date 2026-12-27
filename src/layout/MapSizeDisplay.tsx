@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { InfiniteMapDiagram } from './InfiniteMapDiagram'
 import {
   formatMapPhysicalSize,
   getMapPhysicalSize,
@@ -39,13 +40,17 @@ export function MapSizeDisplay({
       >
         {summary}
       </p>
-      {showDiagram && size && (
+      {showDiagram && (
         <div className="flex w-full justify-center">
-          <MapSizeDiagram
-            ariaLabel={summary}
-            isHexagon={hexMap.shape === 'hexagon'}
-            size={size}
-          />
+          {size ? (
+            <MapSizeDiagram
+              ariaLabel={summary}
+              isHexagon={hexMap.shape === 'hexagon'}
+              size={size}
+            />
+          ) : (
+            <InfiniteMapDiagram ariaLabel="Infinite map showing a small built area on an expanding grid" />
+          )}
         </div>
       )}
       {hint && size && (
