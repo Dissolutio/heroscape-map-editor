@@ -227,7 +227,8 @@ export function InputSetsUsedCard({
             </Button>
           </div>
         ) : (
-          <p className="m-0 text-muted-foreground text-sm">
+          // As tall as a pick, so the first pick doesn't move the era buttons
+          <p className="m-0 flex min-h-11 items-center text-muted-foreground text-sm">
             No limits. Tap the sets you want to build with.
           </p>
         )}
