@@ -81,6 +81,7 @@ import {
   getAvailableLandPrefixesForInventory,
   getAvailableLandPrefixesForSets,
   getEffectiveTerrainConstraintInventory,
+  isTerrainUnlimited,
 } from '../utils/terrain-constraints'
 import { clearGlobalMaterialCache } from '../world/models/materials'
 import type { AppState } from './store'
@@ -1393,7 +1394,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           customConstraintInventory: draft.customConstraintInventory,
           userPieceInventory: draft.userPieceInventory,
         })
-        if (draft.terrainConstraintSource === 'setsUsed' && val.length === 0) {
+        if (isTerrainUnlimited(draft.terrainConstraintSource, val)) {
           return
         }
         const constrainedPenMode =
@@ -1419,8 +1420,10 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
     set((state) => {
       return produce(state, (draft) => {
         if (
-          draft.terrainConstraintSource === 'setsUsed' &&
-          !draft.hexMap.setsUsed?.length
+          isTerrainUnlimited(
+            draft.terrainConstraintSource,
+            draft.hexMap.setsUsed,
+          )
         ) {
           return
         }
@@ -1529,8 +1532,10 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           userPieceInventory: draft.userPieceInventory,
         })
         if (
-          (draft.terrainConstraintSource !== 'setsUsed' ||
-            (mapState.hexMap?.setsUsed?.length ?? 0) > 0) &&
+          !isTerrainUnlimited(
+            draft.terrainConstraintSource,
+            mapState.hexMap?.setsUsed,
+          ) &&
           !getAvailableLandPrefixesForInventory(constrainedInventory).has(
             draft.lastPenMode,
           )

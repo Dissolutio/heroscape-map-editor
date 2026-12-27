@@ -80,3 +80,24 @@ describe('family pen mode selection', () => {
     })
   })
 })
+
+describe('the pen with no terrain constraints', () => {
+  it.each(['g', Pieces.tree10])(
+    'keeps %s when the map sets are saved or the map is loaded',
+    async (mode) => {
+      vi.resetModules()
+      const { default: useBoundStore } = await import('./store')
+      const state = () => useBoundStore.getState()
+      state().updateTerrainConstraintSource('none')
+      state().togglePenMode(mode)
+      state().changeSetsUsed([])
+      state().syncTerrainConstraintPenMode()
+      state().loadMap({
+        hexMap: { ...state().hexMap, setsUsed: [] },
+        boardPieces: [],
+        boardHexes: {},
+      })
+      expect(state().lastPenMode).toBe(mode)
+    },
+  )
+})
