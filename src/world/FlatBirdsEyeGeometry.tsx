@@ -12,7 +12,6 @@ import {
   type FlatBirdsEyeInstanceState,
 } from '../data/flatBirdsEye'
 import type { BirdsEyeVisibility } from '../data/birdsEyeVisibility'
-import { hasHoledHexBases } from '../data/seatedObstacles'
 import {
   type FlatTileLabel,
   getFlatTileArtworkLabels,
@@ -138,7 +137,6 @@ function buildInstanceStates(
 function buildChunkGeometry(
   instances: readonly FlatBirdsEyeInstanceState[],
   showColorBorders: boolean,
-  setsUsed: readonly string[] | undefined,
 ) {
   const positions: number[] = []
   const colors: number[] = []
@@ -196,11 +194,6 @@ function buildChunkGeometry(
         decoration.rotatesWithPiece !== false,
       )
     }
-    if (hasHoledHexBases(instance.inventoryID, setsUsed)) {
-      for (const dot of recipe.holeDots) {
-        appendGeometry(dot, recipe.borderColor, 0.01, true)
-      }
-    }
     if (colorSpans.length > 0) faceRanges.push({ instance, colorSpans })
   }
 
@@ -254,7 +247,6 @@ function FlatTileChunk({
   const showColorBorders = useBoundStore(
     (state) => state.isShowBirdsEyeColorBorders,
   )
-  const setsUsed = useBoundStore((state) => state.hexMap.setsUsed)
   const boardHexesRef = useRef(boardHexes)
   boardHexesRef.current = boardHexes
   const instances = useMemo(
@@ -262,8 +254,8 @@ function FlatTileChunk({
     [pieces],
   )
   const renderData = useMemo(
-    () => buildChunkGeometry(instances, showColorBorders, setsUsed),
-    [instances, showColorBorders, setsUsed],
+    () => buildChunkGeometry(instances, showColorBorders),
+    [instances, showColorBorders],
   )
   useLayoutEffect(
     () => () => renderData.geometry.dispose(),

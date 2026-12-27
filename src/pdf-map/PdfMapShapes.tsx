@@ -9,10 +9,6 @@ import {
 } from '@react-pdf/renderer'
 import { getPieceGameHeight, piecesSoFar } from '../data/pieces'
 import { blendColorWithWhite } from '../pdf-svg-shared/blendColorWithWhite'
-import {
-  BASE_HOLE_DOT_RADIUS,
-  getBaseHoleDots,
-} from '../pdf-svg-shared/baseHoleDots'
 import { getExportBorderColor } from '../pdf-svg-shared/exportBorderColor'
 import {
   genWoodPlankPath1,
@@ -59,7 +55,6 @@ import {
   getSvgHexSubLevelBorderColor,
   getSvgHexSubLevelFillColor,
 } from '../svg-map/getSvgHexColors'
-import useBoundStore from '../store/store'
 import { pdfHexTextStyle, pdfTextProps } from '../svg-map/pdfText'
 import { svgHiveBlobD } from '../svg-map/svg-hive'
 import {
@@ -1611,36 +1606,6 @@ export const PdfSvgOutcrop6 = ({
     </>
   )
 }
-/** The holes in an outcrop's bases. Draw it inside the piece's rotation. */
-export const PdfBaseHoleDots = ({
-  hex,
-  isSubLevel,
-  useTerrainBorderColor = true,
-}: {
-  hex: BoardHex
-  isSubLevel?: boolean
-  useTerrainBorderColor?: PdfBorderMode
-}) => {
-  const color = getPdfHexBorderForView(hex, isSubLevel, useTerrainBorderColor)
-  const dots = getBaseHoleDots(
-    hex.inventoryID,
-    piecesSoFar[hex.inventoryID]?.size ?? 1,
-    useBoundStore.getState().hexMap.setsUsed,
-  )
-  return (
-    <>
-      {dots.map(({ x, y }) => (
-        <Circle
-          key={`${x},${y}`}
-          cx={x}
-          cy={y}
-          r={BASE_HOLE_DOT_RADIUS}
-          fill={color}
-        />
-      ))}
-    </>
-  )
-}
 export const PdfSvgOutcrop3 = ({
   hex,
   isSubLevel,
@@ -1670,11 +1635,6 @@ export const PdfSvgOutcrop3 = ({
           fill={fillColor}
           stroke={borderColor}
           strokeWidth={PDF_BORDER_WIDTH}
-        />
-        <PdfBaseHoleDots
-          hex={hex}
-          isSubLevel={isSubLevel}
-          useTerrainBorderColor={useTerrainBorderColor}
         />
       </G>
       <Text
