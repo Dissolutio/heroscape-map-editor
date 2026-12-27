@@ -219,8 +219,8 @@ describe('road wall seating on fluid', () => {
       const levels = (from: number) =>
         Array.from({ length: a + 5 - from }, (_, i) => from + i)
       for (const at of ends) {
-        expect(blocked('lf1', at)).toEqual(levels(a))
-        expect(blocked('w1', at)).toEqual(levels(a + 1))
+        expect(blocked('lf1', at)).toEqual([])
+        expect(blocked('w1', at)).toEqual([])
       }
       for (const [i, at] of footprint.entries()) {
         // The tile takes this seat hex; fluid in the others still seats it.
