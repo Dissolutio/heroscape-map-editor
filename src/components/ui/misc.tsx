@@ -15,10 +15,10 @@ const alertVariants = cva(
   {
     variants: {
       severity: {
-        info: 'bg-info/10 text-sky-100 [&>svg]:text-info',
-        warning: 'bg-warning/10 text-orange-100 [&>svg]:text-warning',
-        error: 'bg-destructive/10 text-red-100 [&>svg]:text-destructive',
-        success: 'bg-success/10 text-green-100 [&>svg]:text-success',
+        info: 'bg-info/10 text-foreground [&>svg]:text-info',
+        warning: 'bg-warning/10 text-foreground [&>svg]:text-warning',
+        error: 'bg-destructive/10 text-foreground [&>svg]:text-destructive',
+        success: 'bg-success/10 text-foreground [&>svg]:text-success',
       },
     },
     defaultVariants: { severity: 'info' },
