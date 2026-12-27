@@ -1,9 +1,11 @@
+import { useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { buildPickerGroups } from '../../data/buildPickerFamilies'
 import {
   countPiecesUsedOnMap,
   reconcileLaurLegacyToStackableUsage,
 } from '../../inventory/laurInventoryReconcile'
-import useBoundStore from '../../store/store'
+import useBoundStore, { type AppState } from '../../store/store'
 import {
   getAvailableLandPrefixesForInventory,
   getEffectiveTerrainConstraintInventory,
@@ -25,7 +27,6 @@ export function useDockStock() {
   )
   const userPieceInventory = useBoundStore((s) => s.userPieceInventory)
   const includeVC = useBoundStore((s) => s.includeVCContent)
-  const board = useBoundStore((s) => s.boardPieces)
   const inventory = getEffectiveTerrainConstraintInventory({
     setsUsed,
     terrainConstraintSource,
@@ -37,10 +38,26 @@ export function useDockStock() {
     terrainConstraintSource,
     customConstraintInventoryFileName,
   })
+  // Selected as counts, so that moving a piece does not redraw the dock.
+  const usedOnMap = useBoundStore(
+    useShallow(
+      useMemo(() => {
+        let pieces: AppState['boardPieces'] | undefined
+        let counts: Record<string, number> = {}
+        return (s: AppState) => {
+          if (constrained && s.boardPieces !== pieces) {
+            pieces = s.boardPieces
+            counts = countPiecesUsedOnMap(pieces, setsUsed)
+          }
+          return counts
+        }
+      }, [constrained, setsUsed]),
+    ),
+  )
   const used = constrained
     ? reconcileLaurLegacyToStackableUsage({
         availableInventory: inventory,
-        usedInventory: countPiecesUsedOnMap(board, setsUsed),
+        usedInventory: usedOnMap,
       }).reconciledUsedInventory
     : {}
   const land = getAvailableLandPrefixesForInventory(inventory)

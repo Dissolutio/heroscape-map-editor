@@ -111,7 +111,7 @@ const FluidCaps = ({
 
 export default FluidCaps
 
-function FluidCap({
+const FluidCap = React.memo(function FluidCap({
   boardHex,
   onPointerUp,
   isVisible,
@@ -204,4 +204,4 @@ function FluidCap({
       castShadow={false}
     />
   )
-}
+})

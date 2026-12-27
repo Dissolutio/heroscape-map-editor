@@ -24,6 +24,11 @@ import { getNewPieceSizeForPenMode } from '../data/flatPieceSizes'
 import { getPieceEdgeId } from '../data/hexGrid/pieceFeatures'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import { type MovePieceArgs, applyPieceMoves } from '../data/movePieces'
+import {
+  keepUnchangedHexes,
+  keepUnchangedList,
+  keepUnchangedPieces,
+} from '../data/keepUnchanged'
 import { filterVisibleObjectiveMarkerUIDs } from '../data/objectiveMarkerVisibility'
 import { floatOverlaysWithChangedLand } from '../data/floatingOverlays'
 import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement'
@@ -1092,19 +1097,30 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
               )
             : null
         }
-        draft.boardHexes = moved.boardHexes
-        draft.boardPieces = nextBoardPieces
-        draft.conflictedPieceUIDs =
+        draft.boardHexes = keepUnchangedHexes(
+          state.boardHexes,
+          moved.boardHexes,
+        )
+        draft.boardPieces = keepUnchangedPieces(
+          state.boardPieces,
+          nextBoardPieces,
+        )
+        draft.conflictedPieceUIDs = keepUnchangedList(
+          state.conflictedPieceUIDs,
           moved.canReuseConflicts &&
-          nextBoardPieces === moved.boardPieces &&
-          !draft.hexMap.objectiveMarkers?.length
+            nextBoardPieces === moved.boardPieces &&
+            !draft.hexMap.objectiveMarkers?.length
             ? moved.conflictedPieceUIDs
             : computeConflictedPieceUIDs(
                 nextBoardPieces,
                 draft.isOverlayPiecesFollowLand,
                 draft.hexMap.objectiveMarkers,
-              )
-        draft.unsupportedPieceUIDs = moved.unsupportedPieceUIDs
+              ),
+        )
+        draft.unsupportedPieceUIDs = keepUnchangedList(
+          state.unsupportedPieceUIDs,
+          moved.unsupportedPieceUIDs,
+        )
         // same as painting: keep a piece moved up into view
         if (state.cameraMode !== 'birdsEye') {
           draft.viewingLevel = getViewingLevelAfterPlacing(

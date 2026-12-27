@@ -1,6 +1,7 @@
 import type { ThreeEvent } from '@react-three/fiber'
-import { Suspense } from 'react'
+import { memo, Suspense } from 'react'
 import { Vector3 } from 'three'
+import { useBoardValue } from '../../hooks/useBoardValue'
 import useBoundStore from '../../store/store'
 import { type BoardHex, HexTerrain, Pieces } from '../../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../../utils/board-utils'
@@ -24,7 +25,7 @@ import { hexTerrainColor } from './hexColors'
 import { shouldShowHeightRing } from './heightRing'
 import { BirdsEyeHitTestOnly } from '../birdsEyeAppearance'
 
-export const MapHex3D = ({
+export const MapHex3D = memo(function MapHex3D({
   boardHex,
   onPointerUpPaintPiece,
   forceVisible,
@@ -36,7 +37,7 @@ export const MapHex3D = ({
   forceVisible?: boolean
   hitTestOnly?: boolean
   presentationOnly?: boolean
-}) => {
+}) {
   const isTopOutlinedInterlockHexes = useBoundStore(
     (s) => s.isTopOutlinedInterlockHexes,
   )
@@ -58,6 +59,15 @@ export const MapHex3D = ({
   )
   const isTopOutlinedInterlockHex =
     isTopOutlinedInterlockHexes && !isTakingPicture
+
+  // Read from the store: the mask depends on the neighbouring hexes.
+  const pieceEdgeMask = useBoardValue(
+    (boardHexes) =>
+      isTopOutlinedInterlockHexes && isSolidTerrainHex(boardHex.terrain)
+        ? getLandPieceEdgeMask(boardHex, boardHexes)
+        : undefined,
+    [boardHex, isTopOutlinedInterlockHexes],
+  )
 
   const inventoryID = boardHex.inventoryID
   const pieceRotation = (boardHex.pieceRotation * -Math.PI) / 3
@@ -130,14 +140,7 @@ export const MapHex3D = ({
             )
           }
           boardHex={boardHex}
-          pieceEdgeMask={
-            isSolidTerrainHex(boardHex.terrain)
-              ? getLandPieceEdgeMask(
-                  boardHex,
-                  useBoundStore.getState().boardHexes,
-                )
-              : undefined
-          }
+          pieceEdgeMask={pieceEdgeMask}
         />
       )}
 
@@ -213,4 +216,4 @@ export const MapHex3D = ({
   ) : (
     content
   )
-}
+})
