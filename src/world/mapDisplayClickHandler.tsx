@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { endPick } from '../controls/buildDock/choosePiece'
 import type { ThreeEvent } from '@react-three/fiber'
 import { closeSnackbar, enqueueSnackbar } from 'notistack'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes.ts'
@@ -276,7 +277,7 @@ export function createMapClickHandler({
     const state = useBoundStore.getState()
     if (state.penMode === PICK_PEN_MODE) {
       if (hex.boardPieceUID) pickPieceAsPenMode(hex.boardPieceUID)
-      useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
+      endPick()
       return
     }
 

@@ -1,4 +1,5 @@
 import { useThree } from '@react-three/fiber'
+import { endPick } from '../controls/buildDock/choosePiece'
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type React from 'react'
 import { type Group, type Object3DEventMap, Raycaster, Vector2 } from 'three'
@@ -65,7 +66,7 @@ import type { GenericTerrainColorSettings } from './maphex/genericTerrainColors.
 import { BirdsEyeGridLines } from './BirdsEyeGridLines.tsx'
 import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode.tsx'
 import { isGlyphBoardPiece } from '../data/startZoneVisibility.ts'
-import { PICK_PEN_MODE, SELECT_PEN_MODE } from '../types.ts'
+import { PICK_PEN_MODE } from '../types.ts'
 
 // `?cells=1` only: the module is never loaded otherwise.
 const WallCellsOverlay = isCellsOverlay
@@ -177,7 +178,7 @@ function RightClickPieceCapture({
             )
           ) {
             state.pickObjectiveMarkerAsPen(markerUID)
-            useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
+            endPick()
             return
           }
           const boardPiece = state.boardPieces.find(
@@ -189,7 +190,7 @@ function RightClickPieceCapture({
           )
             return
           pickPieceAsPenMode(boardPiece.uid)
-          useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
+          endPick()
         }, 0)
       } else if (uid) onRightClickPieceRef.current(uid)
     }

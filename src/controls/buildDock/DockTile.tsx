@@ -1,15 +1,18 @@
 import { Button } from '@/components/ui/button'
 import { useRef } from 'react'
 import { doubleTap, sample, type Tap } from '../../data/buildGestures'
+import { isPaintOn } from '../../data/penMode'
 import { piecesSoFar } from '../../data/pieces'
 import {
   TOUCH_FIRST_MEDIA_QUERY,
   useMediaQuery,
 } from '../../hooks/useMediaQuery'
+import useBoundStore from '../../store/store'
+import { SELECT_PEN_MODE } from '../../types'
 import { pullPiece } from '../../world/drag/dragController'
 import { ActivePieceModel } from '../ActivePieceModel'
 import { PiecePickerIcon } from '../PiecePickerIcon'
-import { choosePiece } from './choosePiece'
+import { choosePiece, resumePainting } from './choosePiece'
 import { dockLabel } from './dockLabels'
 import type { DockStock } from './useDockStock'
 
@@ -31,9 +34,30 @@ export type TileProps = {
   tabIndex?: number
 }
 
+/** Choosing another piece leaves Paint mode as it is. */
+const switchPiece = (id: string) =>
+  choosePiece(id, isPaintOn(useBoundStore.getState()))
+
+/** Dragging a piece out needs Select mode; painting returns on release. */
+function pausePaintingForPull(id: string) {
+  const paint = isPaintOn(useBoundStore.getState())
+  choosePiece(id, false)
+  if (!paint) return
+  const release = () => {
+    window.removeEventListener('pointerup', release)
+    window.removeEventListener('pointercancel', release)
+    // After the drop has been handled.
+    window.setTimeout(() => {
+      if (useBoundStore.getState().penMode === SELECT_PEN_MODE) resumePainting()
+    })
+  }
+  window.addEventListener('pointerup', release)
+  window.addEventListener('pointercancel', release)
+}
+
 /** One gesture history for all tiles, so a remounted tile still double-taps. */
 export function useTapMemory() {
-  return useRef<Tap>()
+  return useRef<Tap & { switched: boolean }>()
 }
 
 export function DockTile({
@@ -97,18 +121,20 @@ export function DockTile({
             const down = dy > 0 && !sideways
             if (down || (scroller && (dy > 0 || sideways))) return
           }
-          choosePiece(id, false)
+          pausePaintingForPull(id)
           pullPiece(start, event, id)
         }
         button.onpointerup = () => {
           cleanup()
           const tap = { ...sample(start), id: top ? `active:${id}` : id }
           if (doubleTap(taps.current, tap)) {
+            // A double-tap that also changes piece never stops painting.
+            const stop = !taps.current?.switched && painting && activeID === id
             taps.current = undefined
-            choosePiece(id, !(painting && activeID === id))
+            choosePiece(id, !stop)
           } else {
-            taps.current = tap
-            if (id !== activeID) choosePiece(id, false)
+            taps.current = { ...tap, switched: id !== activeID }
+            if (id !== activeID) switchPiece(id)
           }
         }
       }}
@@ -117,7 +143,7 @@ export function DockTile({
         // Enter on a phone's tile is its double-tap. On desktop it only picks
         // the piece; the Paint button paints.
         if (scroller || top) choosePiece(id, !(painting && activeID === id))
-        else if (id !== activeID) choosePiece(id, false)
+        else if (id !== activeID) switchPiece(id)
       }}
     >
       <ActivePieceModel id={top ? id : undefined}>

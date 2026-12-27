@@ -15,7 +15,7 @@ import type {
   ObjectiveMarker,
   ObjectiveMarkerDraft,
 } from '../data/objectiveMarkers'
-import { isPlacementPenMode } from '../data/penMode'
+import { isPaintingPenMode, isPlacementPenMode } from '../data/penMode'
 import { piecesSoFar } from '../data/pieces'
 import { sanitizeHotkeyOverrides, type HotkeyOverrides } from '../data/hotkeys'
 import {
@@ -143,6 +143,7 @@ export interface UISlice {
   penMode: string
   pieceSize: number
   togglePenMode: (mode: string, options?: TogglePenModeOptions) => void
+  resumePaintAfterPick: boolean
   penModeRotation: number
   togglePenModeRotation: (s: number) => void
   togglePieceSize: (s: number) => void
@@ -722,6 +723,7 @@ const createUISlice: StateCreator<
     }
   },
   penMode: initialPenMode,
+  resumePaintAfterPick: false,
   toggleLastPenMode: () => {
     const { penMode, lastPenMode, pieceSize, lastPenSize } = get()
     if (penMode === lastPenMode && lastPenSize === pieceSize) return
@@ -769,6 +771,9 @@ const createUISlice: StateCreator<
         if (!isPlacementPenMode(mode) && isPlacementPenMode(state.penMode)) {
           state.lastPenMode = state.penMode
           state.lastPenSize = state.pieceSize
+        }
+        if (mode === PICK_PEN_MODE && state.penMode !== PICK_PEN_MODE) {
+          state.resumePaintAfterPick = isPaintingPenMode(state.penMode)
         }
         // then update the pen mode/size and available sizes
         state.penMode = mode

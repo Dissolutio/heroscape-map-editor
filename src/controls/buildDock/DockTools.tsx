@@ -7,7 +7,7 @@ import {
 } from '../../hooks/useMediaQuery'
 import useBoundStore from '../../store/store'
 import { PICK_PEN_MODE, SELECT_PEN_MODE } from '../../types'
-import { choosePiece } from './choosePiece'
+import { choosePiece, endPick } from './choosePiece'
 
 type Tool = {
   name: string
@@ -62,7 +62,7 @@ export function DockTools({
         : 'Click a piece to make it the Active Piece',
       icon: <MdColorize />,
       pressed: picking,
-      run: () => toggle(picking ? SELECT_PEN_MODE : PICK_PEN_MODE),
+      run: () => (picking ? endPick() : toggle(PICK_PEN_MODE)),
     },
   ]
   if (search)

@@ -7,9 +7,10 @@ import {
 } from '../data/buildPickerFamilies'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkers'
+import { isPaintingPenMode, isPaintOn } from '../data/penMode'
 import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import useBoundStore from '../store/store'
-import { PICK_PEN_MODE, SELECT_PEN_MODE } from '../types'
+import { SELECT_PEN_MODE } from '../types'
 import { ActiveStock } from './buildDock/ActiveStock'
 import { DockFamilies } from './buildDock/DockFamilies'
 import { DockPanel } from './buildDock/DockPanel'
@@ -59,7 +60,7 @@ export function BuildDock({
   const last = useBoundStore((s) => s.lastPenMode)
   const size = useBoundStore((s) => s.lastPenSize)
   const activeID = isMarker ? penMode : getPieceIDForPenMode(last, size)
-  const painting = penMode !== SELECT_PEN_MODE && penMode !== PICK_PEN_MODE
+  const painting = isPaintingPenMode(penMode)
   const turning =
     useBoundStore((s) => !!s.dragPreview || !!s.objectiveMarkerDragPreview) &&
     isTouchFirst
@@ -223,8 +224,9 @@ export function BuildDock({
                     <PiecePicker
                       choose={(mode) => {
                         const store = useBoundStore.getState()
+                        const paint = isPaintOn(store)
                         store.togglePenMode(mode)
-                        if (mode !== OBJECTIVE_MARKER_PEN_MODE)
+                        if (!paint && mode !== OBJECTIVE_MARKER_PEN_MODE)
                           store.togglePenMode(SELECT_PEN_MODE)
                         const picked = pickerFamilyFor.get(mode)
                         if (picked) setFamily(picked)

@@ -22,7 +22,11 @@ import {
   getRotationHotkeyTarget,
   isRotationHotkeyReady,
 } from '../data/rotationHotkey'
-import { isPlacementPenMode } from '../data/penMode'
+import {
+  isPaintingPenMode,
+  isPaintOn,
+  isPlacementPenMode,
+} from '../data/penMode'
 import { DIALOGS } from '../layout/dialogNames'
 import useBoundStore, { type AppState } from '../store/store'
 import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
@@ -47,6 +51,7 @@ import {
   doPenModeCounterRotation,
   doPenModeRotation,
 } from './getPossibleRotationsForPenMode'
+import { choosePiece } from './buildDock/choosePiece'
 import { rotateSelectedPieces } from './rotateSelectedPieces'
 import { promptToSaveSelection } from './SaveSelectionButton'
 import { navigateBirdsEyeLevel } from './birdsEyeLevelCommands'
@@ -225,8 +230,9 @@ export const useApplyHotkeys = ({
     penMode === SELECT_PEN_MODE ? s.lastPenSize : s.pieceSize,
   )
   const togglePenMode = (mode: string) => {
+    const paint = isPaintOn(useBoundStore.getState())
     useBoundStore.getState().togglePenMode(mode)
-    if (isPlacementPenMode(mode))
+    if (!paint && isPlacementPenMode(mode))
       useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
   }
   const toggleLastPenMode = useBoundStore((state) => state.toggleLastPenMode)
@@ -455,11 +461,21 @@ export const useApplyHotkeys = ({
   }
   // Instead of one for select, and one for last, maybe combine them and cycle? Could also track
   // a history of pen modes, and cycle backwards.
-  const togglePenModeSelect = () => togglePenMode(SELECT_PEN_MODE)
+  // Keeps its old action name, so that saved hotkeys still apply.
+  const togglePenModeSelect = () => {
+    const state = useBoundStore.getState()
+    if (isPaintingPenMode(state.penMode)) togglePenMode(SELECT_PEN_MODE)
+    else
+      choosePiece(
+        getPieceIDForPenMode(state.lastPenMode, state.lastPenSize),
+        true,
+      )
+  }
   const togglePenModePick = () => togglePenMode(PICK_PEN_MODE)
   const togglePenModeLast = () => {
+    const paint = isPaintOn(useBoundStore.getState())
     toggleLastPenMode()
-    togglePenModeSelect()
+    if (!paint) togglePenMode(SELECT_PEN_MODE)
   }
   const togglePenModePowerGlyph = () => togglePenMode(Pieces.glyphPower)
   const togglePenModeTreasureGlyph = () => togglePenMode(Pieces.glyphTreasure)
