@@ -350,15 +350,12 @@ export const ResizeShiftPanel = ({ onMapLoad }: { onMapLoad: () => void }) => {
               </div>
             )}
           </div>
-          <p
-            aria-label="Physical map size"
-            className="resize-shift-phone-physical-size m-0"
-          >
+          <div className="resize-shift-phone-physical-size m-0">
             {formatMapPhysicalInches(physicalSize.lengthIn)} ×{' '}
             {formatMapPhysicalInches(physicalSize.widthIn)} in (
             {Math.round(physicalSize.lengthCm)} ×{' '}
             {Math.round(physicalSize.widthCm)} cm)
-          </p>
+          </div>
           <div className="resize-shift-trim">
             <SimpleTooltip title={trimTooltip} disabled={!trimDisabled}>
               <span>

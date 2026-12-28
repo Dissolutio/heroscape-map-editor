@@ -1113,7 +1113,7 @@
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
     max-height: none;
     gap: 2px;
-    padding-bottom: 2px;
+    padding-block: 3px 0;
   }
   .dock-resize-shift[data-view="2d"] #resize-shift-panel {
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
