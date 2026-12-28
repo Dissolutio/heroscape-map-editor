@@ -7,6 +7,8 @@ import { replayWithConflictContacts as rebuildBoardStateFromPieces } from './hel
  * The VC setting at map load is a store test: vc-map-load.test.ts.
  */
 import { describe, expect, it } from 'vitest'
+import type { ThreeEvent } from '@react-three/fiber'
+import { endPick } from '../controls/buildDock/choosePiece'
 import { getPossibleRotationsForPenMode } from '../controls/getPossibleRotationsForPenMode'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import { trimAndNormalizeMap } from '../data/convertMapShape'
@@ -19,6 +21,7 @@ import { isLaurAddonSupported } from '../data/laurAddonSupport'
 import { getLaurAddonAllowedRotations } from '../data/laurAddonPlacement'
 import { setInventories } from '../data/inventories'
 import { countPiecesUsedWithLaurStacking } from '../inventory/laurInventoryReconcile'
+import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode'
 import { terrainSetsByShortID } from '../data/terrainSets'
 import { pieceGroups } from '../data/pieceGroups'
 import { piecesSoFar } from '../data/pieces'
@@ -40,10 +43,12 @@ import {
   isVCTerrainSetID,
 } from '../data/vcContent'
 import {
+  countVoidMarkers,
   findVoidMatAtTableHex,
   findVoidMatLayoutForMarkers,
   getVoidMatHexes,
 } from '../data/voidMat'
+import useBoundStore from '../store/store'
 import { withoutUndrawnExportPieces } from '../pdf-svg-shared/undrawnExportPieces'
 import {
   type BoardHex,
@@ -51,8 +56,12 @@ import {
   type CubeCoordinate,
   type HexMap,
   HexTerrain,
+  PICK_PEN_MODE,
   Pieces,
+  SELECT_PEN_MODE,
 } from '../types'
+import { createMapClickHandler } from '../world/mapDisplayClickHandler'
+import { shouldSelectVoidMatHitTarget } from '../world/models/VoidAndPylons'
 import {
   HEX_DIRECTIONS,
   cubeToPixel,
@@ -329,7 +338,74 @@ describe('VC gating (Include VC unit/terrain data off)', () => {
       count: 1,
     })
     expect(countPiecesUsedWithLaurStacking([marker])).toEqual({})
+    expect(countVoidMarkers([marker])).toBe(1)
     expect(getPiecesMissingFromCollection([marker], {})).toEqual([])
+  })
+
+  it.each([
+    { inventoryID: Pieces.voidMat, resumePaintAfterPick: false },
+    { inventoryID: Pieces.voidMarker, resumePaintAfterPick: false },
+    { inventoryID: Pieces.voidMarker, resumePaintAfterPick: true },
+  ])(
+    'leaves table-level $inventoryID for the capture pick with paint $resumePaintAfterPick',
+    ({ inventoryID, resumePaintAfterPick }) => {
+      const previousState = useBoundStore.getState()
+      try {
+        const marker = bp('picked-void-piece', inventoryID, A, 4)
+        useBoundStore.setState({
+          boardPieces: [marker],
+          boardHexes: {},
+          penMode: PICK_PEN_MODE,
+          resumePaintAfterPick,
+          selectedPieceIDs: [],
+        })
+        const state = useBoundStore.getState()
+        const handleClick = createMapClickHandler({
+          ...state,
+          objectiveMarkerMapHexIDs: new Set(),
+        })
+
+        handleClick(
+          {
+            button: 0,
+            stopPropagation: () => undefined,
+          } as unknown as ThreeEvent<PointerEvent>,
+          { ...A, altitude: 0 } as BoardHex,
+        )
+
+        expect(useBoundStore.getState().penMode).toBe(PICK_PEN_MODE)
+        pickPieceAsPenMode(marker.uid)
+        endPick()
+        const picked = useBoundStore.getState()
+        expect(picked.lastPenMode).toBe(inventoryID)
+        expect(picked.penModeRotation).toBe(4)
+        expect(picked.selectedPieceIDs).toEqual([])
+        expect(picked.penMode).toBe(
+          resumePaintAfterPick ? inventoryID : SELECT_PEN_MODE,
+        )
+      } finally {
+        useBoundStore.setState(previousState)
+      }
+    },
+  )
+
+  it('does not select a Void Marker on the click that picks it', () => {
+    expect(
+      shouldSelectVoidMatHitTarget({
+        isNearest: true,
+        button: 0,
+        isSelectPen: true,
+        pickedFromMap: true,
+      }),
+    ).toBe(false)
+    expect(
+      shouldSelectVoidMatHitTarget({
+        isNearest: true,
+        button: 0,
+        isSelectPen: true,
+        pickedFromMap: false,
+      }),
+    ).toBe(true)
   })
 
   it('never offers a pylon to Adapt as a substitute for another obstacle', () => {

@@ -252,8 +252,12 @@ export function createMapClickHandler({
     }
     const state = useBoundStore.getState()
     if (state.penMode === PICK_PEN_MODE) {
-      if (hex.boardPieceUID) pickPieceAsPenMode(hex.boardPieceUID)
-      endPick()
+      if (hex.boardPieceUID) {
+        pickPieceAsPenMode(hex.boardPieceUID)
+        endPick()
+      } else {
+        // MapDisplay3D's capture-phase raycast handles table-level pieces.
+      }
       return
     }
 

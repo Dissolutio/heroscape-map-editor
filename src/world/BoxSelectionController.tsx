@@ -23,7 +23,6 @@ import { CLICK_DRAG_TOLERANCE_PX } from '../utils/constants'
 import { getBoardHex3DCoords } from '../utils/map-utils'
 import {
   addBoxSelectionGroups,
-  excludeBoxSelectionMarkers,
   getBoxSelectionMode,
   hasAdditionalNonTouchButtons,
   getPieceUIDsInRectangle,
@@ -103,7 +102,7 @@ export function getSelectionCandidates(
   canvasRect: DOMRect,
 ): BoxSelectionCandidate[] {
   const state = useBoundStore.getState()
-  const selectableBoardPieces = excludeBoxSelectionMarkers(state.boardPieces)
+  const selectableBoardPieces = state.boardPieces
   const visibleUIDs = new Set(
     getVisibleSelectionPieces(
       selectableBoardPieces,
