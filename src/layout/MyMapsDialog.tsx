@@ -100,7 +100,7 @@ function MyMapsContent({ onClose }: { onClose: () => void }) {
     loadMap(map)
     temporal.clear()
     temporal.resume()
-    navigate(ROUTES.heroscapeHome)
+    navigate(ROUTES.heroscapeHome, { replace: true })
     onClose()
     enqueueSnackbar({
       message: `Opened map: ${map.hexMap.name}`,
