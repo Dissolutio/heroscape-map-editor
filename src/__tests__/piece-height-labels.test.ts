@@ -47,7 +47,7 @@ const RULES_HEIGHT_PIECES = [
 const DEV_PHYSICAL_HEIGHTS = `
 a1:1,a2:1,a24:1,a3:1,a7:1,at1:1,at2:1,at24:1,at3:1,at7:1,bt:5,c1:1,c2:1,
 c24:1,c3:1,c6:1,c7:1,ca:9,cab:9,cbc:1,cbe:1,cbs:1,cg1:1,cg7:1,cg9:1,cn:3,
-cwc:9,cwe:9,cws:9,d1:1,d2:1,d24:1,d3:1,d7:1,fb:7,fw:9,g1:1,g2:1,g24:1,g3:1,
+cwc:9,cwe:9,cws:9,d1:1,d2:1,d24:1,d3:1,d7:1,fb:7,fw:7,g1:1,g2:1,g24:1,g3:1,
 g7:1,gf1:0,gf2:0,gf24:0,gf3:0,gf7:0,gn1:1,gn2:1,gn24:1,gn3:1,gn7:1,h:17,
 i1:0,i3:0,i4:0,i6:0,l1:0,l3:0,lb10:10,ld:2,lf1:1,lf2:1,lf24:1,lf3:1,lf7:1,
 lp13:13,lp14:14,lp15:15,lwa:12,lwl:12,lwl2:12,lwp:12,lwp2:12,lwr:8,lwr2:12,
@@ -56,7 +56,7 @@ og4:8,og6:17,ol1:7,ol3:9,ot1:7,ot3:9,r1:1,r2:1,r24:1,r3:1,r7:1,rd1:1,
 rd2:1,rd5:1,rl:7,rm:9,rmb:9,rmn:9,rmnb:9,rs2:5,rs3:5,rw:3,s1:1,s2:1,
 s24:1,s3:1,s7:1,sb:13,sb10:10,sh1:0,sh3:0,sl:9,sn1:1,sn2:1,sn24:1,sn3:1,
 sn7:1,str10:10,str12:12,sw1:1,sw2:1,sw24:1,sw3:1,sw7:1,tb9:9,tp14:14,
-tp15:15,tp16:16,tr10:9,tr11:11,tr12:11,tr15:15,vc1:0,vc2:8,vc3:8,vc4:8,vc5:0,
+tp15:15,tp16:16,tr10:9,tr11:11,tr12:11,tr15:15,vc1:0,vc2:8,vc3:8,vc4:9,vc5:0,
 w1:0,w3:0,wd2:1,ws1:0,
 ws3:0,ws6:0,ww1:0,x1:1,x3:1,xw1:0,y0:0,y1:0,z1:0,z2:0,z3:0,z4:0,z5:0,
 z6:0,z7:0,z8:0

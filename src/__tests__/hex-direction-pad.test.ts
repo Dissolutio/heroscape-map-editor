@@ -76,7 +76,6 @@ describe('HexDirectionPad', () => {
       onClearPreview: vi.fn(),
       onHoldStart,
       onHoldEnd,
-      cameraRotation: Math.PI / 3,
     })
     const buttons = Children.toArray(pad.props.children)
     const first = buttons[0]
@@ -92,7 +91,9 @@ describe('HexDirectionPad', () => {
     }
 
     expect(first.props.className).toContain('min-h-12')
-    expect(pad.props.style).toEqual({ transform: `rotate(${Math.PI / 3}rad)` })
+    expect(pad.props.style).toEqual({
+      transform: 'rotate(var(--camera-turn, 0rad))',
+    })
     const setPointerCapture = vi.fn()
     const preventDefault = vi.fn()
     first.props.onPointerDown({

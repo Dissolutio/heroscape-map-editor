@@ -1312,7 +1312,7 @@ export const piecesSoFar: Dictionary<Piece> = {
     isObstaclePiece: false,
     size: 1,
     template: Pieces.deflectorShield,
-    height: 8,
+    height: 9, // two pylons are 8; the shield reaches just into level 9
     pieceSizeFamily: 'voidAndPylons',
     variantOrder: 3,
     variantLabel: 'Deflector Shield',
@@ -1352,7 +1352,7 @@ export const piecesSoFar: Dictionary<Piece> = {
     isObstaclePiece: false,
     size: 8,
     template: Pieces.fortifiedWall,
-    height: 9,
+    height: 7,
   },
   [Pieces.marvel]: {
     id: Pieces.marvel,
