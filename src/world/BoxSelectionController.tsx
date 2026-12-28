@@ -31,6 +31,7 @@ import {
   type BoxSelectionMode,
   type BoxSelectionCandidate,
   type ScreenPoint,
+  type ScreenRectangle,
 } from './boxSelection'
 import { filterBirdsEyeIntersections } from './birdsEyePicking'
 import {
@@ -40,7 +41,7 @@ import {
   renderVisiblePieceUIDsInRectangle,
 } from './boxSelectionRendering'
 
-const overlayStyle: CSSProperties = {
+export const overlayStyle: CSSProperties = {
   position: 'fixed',
   zIndex: 5,
   overflow: 'hidden',
@@ -48,7 +49,7 @@ const overlayStyle: CSSProperties = {
   display: 'none',
 }
 
-const boxStyle: CSSProperties = {
+export const boxStyle: CSSProperties = {
   position: 'absolute',
   border: '1px solid var(--primary)',
   background: 'color-mix(in srgb, var(--primary) 16%, transparent)',
@@ -96,7 +97,7 @@ function createScreenProjector(camera: Camera) {
   }
 }
 
-function getSelectionCandidates(
+export function getSelectionCandidates(
   camera: Camera,
   scene: Scene,
   canvasRect: DOMRect,
@@ -208,6 +209,80 @@ function getSelectionCandidates(
         ),
       visible: true,
     }))
+}
+
+export function expandSeatedGroups(selectedUIDs: readonly string[]) {
+  const state = useBoundStore.getState()
+  return addBoxSelectionGroups(selectedUIDs, selectedUIDs, (uid) =>
+    getSeatedGroupUIDs(
+      uid,
+      state.boardHexes,
+      state.boardPieces,
+      state.hexMap.setsUsed,
+    ),
+  )
+}
+
+/** A dot on each piece the box would take. */
+export function syncPreviewMarkers(
+  previewRoot: HTMLElement,
+  previewMarkers: Map<string, HTMLSpanElement>,
+  selectedUIDs: readonly string[],
+  rectangle: ScreenRectangle,
+  candidateByUID: ReadonlyMap<string, BoxSelectionCandidate>,
+  camera: Camera,
+  canvasRect: DOMRect,
+) {
+  const inside = new Set(selectedUIDs)
+  const projectWorld = createScreenProjector(camera)
+  for (const uid of inside) {
+    if (previewMarkers.has(uid)) continue
+    const candidate = candidateByUID.get(uid)
+    const piece = candidate
+      ? undefined
+      : useBoundStore
+          .getState()
+          .boardPieces.find((boardPiece) => boardPiece.uid === uid)
+    if (!candidate && !piece) continue
+    const center =
+      candidate?.hexCenters.find(
+        (point) =>
+          point.x >= rectangle.left &&
+          point.x <= rectangle.right &&
+          point.y >= rectangle.top &&
+          point.y <= rectangle.bottom,
+      ) ??
+      candidate?.fallbackCenter ??
+      (() => {
+        if (!piece) return undefined
+        const point = projectWorld(
+          getBoardHex3DCoords({
+            ...piece.pieceCoords,
+            altitude: piece.altitude + 1,
+          }),
+        )
+        return {
+          x: point.x * canvasRect.width,
+          y: point.y * canvasRect.height,
+        }
+      })()
+    if (!center) continue
+    const marker = document.createElement('span')
+    marker.setAttribute('aria-hidden', 'true')
+    marker.dataset.previewPieceUid = uid
+    Object.assign(marker.style, previewStyle, {
+      left: `${center.x}px`,
+      top: `${center.y}px`,
+    })
+    previewMarkers.set(uid, marker)
+    previewRoot.appendChild(marker)
+  }
+  for (const [uid, marker] of previewMarkers) {
+    if (!inside.has(uid)) {
+      marker.remove()
+      previewMarkers.delete(uid)
+    }
+  }
 }
 
 export function BoxSelectionController({
@@ -341,64 +416,6 @@ export function BoxSelectionController({
       return getPieceUIDsInRectangle(candidates, first, second, active.mode)
     }
 
-    const updatePreview = (
-      active: BoxSession,
-      end: ScreenPoint,
-      selectedUIDs: readonly string[],
-    ) => {
-      const rectangle = normalizeScreenRectangle(active.start, end)
-      const inside = new Set(selectedUIDs)
-      const projectWorld = createScreenProjector(camera)
-      for (const uid of inside) {
-        if (previewMarkers.has(uid)) continue
-        const candidate = active.candidateByUID.get(uid)
-        const piece = candidate
-          ? undefined
-          : useBoundStore
-              .getState()
-              .boardPieces.find((boardPiece) => boardPiece.uid === uid)
-        if (!candidate && !piece) continue
-        const center =
-          candidate?.hexCenters.find(
-            (point) =>
-              point.x >= rectangle.left &&
-              point.x <= rectangle.right &&
-              point.y >= rectangle.top &&
-              point.y <= rectangle.bottom,
-          ) ??
-          candidate?.fallbackCenter ??
-          (() => {
-            if (!piece) return undefined
-            const point = projectWorld(
-              getBoardHex3DCoords({
-                ...piece.pieceCoords,
-                altitude: piece.altitude + 1,
-              }),
-            )
-            return {
-              x: point.x * active.canvasRect.width,
-              y: point.y * active.canvasRect.height,
-            }
-          })()
-        if (!center) continue
-        const marker = document.createElement('span')
-        marker.setAttribute('aria-hidden', 'true')
-        marker.dataset.previewPieceUid = uid
-        Object.assign(marker.style, previewStyle, {
-          left: `${center.x}px`,
-          top: `${center.y}px`,
-        })
-        previewMarkers.set(uid, marker)
-        previewRoot.appendChild(marker)
-      }
-      for (const [uid, marker] of previewMarkers) {
-        if (!inside.has(uid)) {
-          marker.remove()
-          previewMarkers.delete(uid)
-        }
-      }
-    }
-
     const getSelectedUIDs = (active: BoxSession, end: ScreenPoint) =>
       active.mode === 'shift'
         ? [
@@ -413,18 +430,6 @@ export function BoxSelectionController({
             ),
           ]
         : getShapeHits(active, active.start, end)
-
-    const expandSeatedGroups = (selectedUIDs: readonly string[]) => {
-      const state = useBoundStore.getState()
-      return addBoxSelectionGroups(selectedUIDs, selectedUIDs, (uid) =>
-        getSeatedGroupUIDs(
-          uid,
-          state.boardHexes,
-          state.boardPieces,
-          state.hexMap.setsUsed,
-        ),
-      )
-    }
 
     const commitSelection = (
       active: BoxSession,
@@ -454,10 +459,14 @@ export function BoxSelectionController({
         previewFrameId = 0
         if (session !== active || !active.moved) return
         const selectedUIDs = getSelectedUIDs(active, active.currentEnd)
-        updatePreview(
-          active,
-          active.currentEnd,
+        syncPreviewMarkers(
+          previewRoot,
+          previewMarkers,
           expandSeatedGroups(selectedUIDs),
+          normalizeScreenRectangle(active.start, active.currentEnd),
+          active.candidateByUID,
+          camera,
+          active.canvasRect,
         )
         if (active.releasePending) commitSelection(active, selectedUIDs)
       })

@@ -15,6 +15,7 @@ import {
   MdRotateRight,
 } from 'react-icons/md'
 import { TbHexagonPlus, TbHexagonPlusFilled } from 'react-icons/tb'
+import { LuSquareDashed } from 'react-icons/lu'
 import { deleteSelectedPieces } from './deleteSelectedPieces'
 import { piecesSoFar } from '../data/pieces'
 import { PieceFootprintPreview } from './PieceFootprintPreview'
@@ -241,6 +242,17 @@ export function SelectedPieceToolbox({
             ) : (
               <TbHexagonPlus aria-hidden="true" />
             )}
+          </Button>
+        )}
+        {!selectedMarker && isTouchFirst && (
+          <Button
+            aria-label="Box select"
+            title="Draw a box to select pieces"
+            variant="outline"
+            className="size-11 min-h-11 min-w-11 shrink-0 p-0"
+            onClick={() => useBoundStore.getState().startTouchBox()}
+          >
+            <LuSquareDashed aria-hidden="true" />
           </Button>
         )}
         <Button

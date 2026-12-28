@@ -40,6 +40,7 @@ import AutoZoomToMap from './camera/AutoZoomToMap'
 import MyCameraControls from './camera/MyCameraControls'
 import { DragContext } from './drag/DragContext'
 import { BoxSelectionController } from './BoxSelectionController'
+import { TouchBoxSelection } from './TouchBoxSelection'
 import TakeAPictureBox from './camera/TakeAPictureBox'
 import PerspectiveFovApplier from './camera/PerspectiveFovApplier'
 import SelectionContextMenu from '../selection/SelectionContextMenu'
@@ -381,6 +382,7 @@ const World = ({
     (s) => s.selectedObjectiveMarkerUID,
   )
   const is2DOpen = useBoundStore((s) => s.is2DOpen)
+  const isTouchBoxing = useBoundStore((s) => s.touchBox !== null)
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
   const { isSmallScreenWidth } = useMuiMediaQuery()
   const worldContainerRef = useRef<HTMLDivElement>(null)
@@ -657,10 +659,12 @@ const World = ({
             !isHidden &&
             !isTakingPicture &&
             !is2DOpen &&
-            !isPdfOpen
+            !isPdfOpen &&
+            !isTouchBoxing
           }
         />
-        {isResizing && <PausePiecePicking />}
+        {isTouchBoxing && <TouchBoxSelection />}
+        {(isResizing || isTouchBoxing) && <PausePiecePicking />}
         <LookSettingsApplier />
         <PerspectiveCamera
           ref={perspectiveCameraRef}

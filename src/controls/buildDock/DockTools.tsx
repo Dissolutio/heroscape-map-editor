@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button'
 import type { ReactNode, Ref } from 'react'
 import { MdBrush, MdColorize, MdSearch } from 'react-icons/md'
+import { LuSquareDashed } from 'react-icons/lu'
 import {
   TOUCH_FIRST_MEDIA_QUERY,
   useMediaQuery,
@@ -65,6 +66,13 @@ export function DockTools({
       run: () => (picking ? endPick() : toggle(PICK_PEN_MODE)),
     },
   ]
+  if (touch)
+    tools.push({
+      name: 'Box select',
+      title: 'Draw a box to select pieces',
+      icon: <LuSquareDashed />,
+      run: () => useBoundStore.getState().startTouchBox(),
+    })
   if (search)
     tools.push({
       name: 'Build picker',

@@ -58,6 +58,8 @@ export default function MyCameraControls({
   >({})
   const appliedMode = useRef<'free' | 'birdsEye' | null>(null)
 
+  const isTouchBoxing = useBoundStore((s) => s.touchBox !== null)
+
   useEffect(() => {
     const controls = cameraControlsRef.current
     if (!controls) return
@@ -124,6 +126,7 @@ export default function MyCameraControls({
         if (
           !store.isDraggingPiece &&
           !store.objectiveMarkerDragPreview &&
+          !store.touchBox &&
           origin &&
           Math.hypot(event.clientX - origin.x, event.clientY - origin.y) >= 8
         ) {
@@ -204,12 +207,17 @@ export default function MyCameraControls({
     const wantsOrtho = isBirdsEye || isOrthoCam
     if (!controls || wantsOrtho !== 'isOrthographicCamera' in camera) return
     const mode = isBirdsEye ? 'birdsEye' : 'free'
-    controls.mouseButtons.left = isBirdsEye
-      ? CameraControlsImpl.ACTION.TRUCK
-      : CameraControlsImpl.ACTION.ROTATE
-    controls.touches.one = isBirdsEye
-      ? CameraControlsImpl.ACTION.TOUCH_TRUCK
-      : CameraControlsImpl.ACTION.TOUCH_ROTATE
+    // One finger draws the selection box, so only two move the camera then.
+    controls.mouseButtons.left = isTouchBoxing
+      ? CameraControlsImpl.ACTION.NONE
+      : isBirdsEye
+        ? CameraControlsImpl.ACTION.TRUCK
+        : CameraControlsImpl.ACTION.ROTATE
+    controls.touches.one = isTouchBoxing
+      ? CameraControlsImpl.ACTION.NONE
+      : isBirdsEye
+        ? CameraControlsImpl.ACTION.TOUCH_TRUCK
+        : CameraControlsImpl.ACTION.TOUCH_ROTATE
     if (appliedMode.current === mode) return
     appliedMode.current = mode
     const target = controls.getTarget(new Vector3())
@@ -233,7 +241,14 @@ export default function MyCameraControls({
       applyCameraPose(controls, position, target)
     }
     invalidate()
-  }, [camera, cameraControlsRef, invalidate, isBirdsEye, isOrthoCam])
+  }, [
+    camera,
+    cameraControlsRef,
+    invalidate,
+    isBirdsEye,
+    isOrthoCam,
+    isTouchBoxing,
+  ])
   // A piece drag also locks it (see world/drag/dragController.ts, which
   // locks it imperatively first: this prop alone comes too late)
   const isCameraDisabled = useBoundStore(
