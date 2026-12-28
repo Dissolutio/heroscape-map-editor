@@ -518,7 +518,7 @@ describe('Ship Wall cascade', () => {
     // Every interlock tile is there, so the plain check still passes.
     expect(getPieceSupport(board, wall)).toEqual({ supported: true })
     expect(getUnsupportedReasonText(board, wall, amber)).toBe(
-      'Interlocked with unsupported pieces',
+      'Ship Wall not connected at the bottom or deck',
     )
   })
 

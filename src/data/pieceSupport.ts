@@ -37,7 +37,8 @@ import { getSupportingLaurPillar, isLaurPillarID } from './laurPillarStacking'
 export type PieceSupportCandidate = Pick<
   BoardPiece,
   'inventoryID' | 'pieceCoords' | 'rotation' | 'altitude'
->
+> &
+  Partial<Pick<BoardPiece, 'uid'>>
 
 /** A hex at a level: `altitude` is the hex's own altitude in boardHexes. */
 export type SupportLevelHex = CubeCoordinate & { altitude: number }
@@ -129,6 +130,15 @@ export type PieceSupportOptions = {
   onSupportProvider?: (uid: string) => void
   /** Prebuilt once per board; built here when omitted. */
   shipDeckIndex?: ShipDeckIndex
+  /** Exclude one ship while checking whether its deck land stands elsewhere. */
+  excludedShipDeckUID?: string
+  /** Prebuilt once per board for Ship Wall deck-land support checks. */
+  boardPieceByUID?: ReadonlyMap<string, BoardPiece>
+  /** Amber pass override for independently supported Ship Wall deck land. */
+  isShipWallDeckLandSupported?: (
+    wallUID: string | undefined,
+    landUID: string,
+  ) => boolean
   /** Prebuilt once per board; built here when omitted. */
   pillarPortIndex?: PillarPortIndex
 }
@@ -309,6 +319,21 @@ export function getPieceSupport(
   }
 
   if (candidate.inventoryID === Pieces.shipWall) {
+    const isDeckLandSupported = (uid: string) => {
+      if (options.isShipWallDeckLandSupported) {
+        return options.isShipWallDeckLandSupported(candidate.uid, uid)
+      }
+      const land =
+        options.boardPieceByUID?.get(uid) ??
+        board.boardPieces.find((piece) => piece.uid === uid)
+      return (
+        land !== undefined &&
+        getPieceSupport(board, land, {
+          ...options,
+          excludedShipDeckUID: candidate.uid,
+        }).supported
+      )
+    }
     const shipWall = evaluateShipWallSupport(
       candidate,
       board.boardHexes,
@@ -318,6 +343,7 @@ export function getPieceSupport(
         if (isSupported) noteSupportProvider(uid)
         return isSupported
       },
+      isDeckLandSupported,
     )
     if (shipWall.supported) return { supported: true }
     return {
@@ -492,6 +518,7 @@ export function getPieceSupport(
       if (!ships) return false
       let supported = false
       for (const uid of ships) {
+        if (uid === options.excludedShipDeckUID) continue
         if (!isSupportedProvider || isSupportedProvider(uid)) {
           noteSupportProvider(uid)
           supported = true

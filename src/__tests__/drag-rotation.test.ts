@@ -18,6 +18,7 @@ import {
 import { getLaurAddonFeaturePoint } from '../data/laurAddonPlacement'
 import { getLaurAddonHitHex } from '../data/laurAddonStacking'
 import { piecesSoFar } from '../data/pieces'
+import { getShipDeckHexes, getShipDeckPointerHex } from '../data/shipDeck'
 import useBoundStore from '../store/store'
 import type { BoardHex, BoardPiece } from '../types'
 import { Pieces, SELECT_PEN_MODE } from '../types'
@@ -26,6 +27,7 @@ import {
   commitMoveDecision,
   getDragState,
   pressPieceForDrag,
+  reportShipDeckDragTarget,
   registerDragContext,
   reportDragTargetHex,
   rotateDragWithHotkey,
@@ -720,6 +722,60 @@ describe('drag wheel listener lifecycle', () => {
       altitude: expectedTarget.resolution.altitude,
       rotation: expectedTarget.resolution.rotation,
     })
+  })
+
+  it.each([Pieces.shipWall, Pieces.shipBow])(
+    'targets the level-7 deck of %s for a solid-land drag',
+    (inventoryID) => {
+      const current = useBoundStore.getState()
+      const placed = place({
+        board: {
+          boardHexes: current.boardHexes,
+          boardPieces: current.boardPieces,
+        },
+        pieceID: inventoryID,
+        uid: 'SHIP',
+        at: { q: 4, r: 4, s: -8 },
+        altitude: 0,
+        permissive: true,
+      })
+      useBoundStore.setState({
+        boardHexes: placed.board.boardHexes,
+        boardPieces: placed.board.boardPieces,
+      })
+      const ship = placed.board.boardPieces.find(
+        (piece) => piece.uid === 'SHIP',
+      )
+      if (!ship) throw new Error('Ship is missing')
+      const forward = getShipDeckPointerHex(
+        ship,
+        'forward',
+        placed.board.boardHexes,
+      )
+      const aft = getShipDeckPointerHex(ship, 'aft', placed.board.boardHexes)
+      const deck = getShipDeckHexes(ship)
+
+      expect(reportShipDeckDragTarget('forward', forward, aft, ship.uid)).toBe(
+        'forward',
+      )
+      expect(useBoundStore.getState().dragPreview?.previewBp).toMatchObject({
+        pieceCoords: { q: deck.forward.q, r: deck.forward.r },
+        altitude: deck.forward.altitude,
+      })
+    },
+  )
+
+  it('does not target a ship deck that is part of the dragged group', () => {
+    const target = {
+      q: 4,
+      r: 4,
+      s: -8,
+      altitude: 6,
+      boardPieceUID: '',
+    } as BoardHex
+    expect(
+      reportShipDeckDragTarget('forward', target, target, 'DRAG'),
+    ).toBeNull()
   })
 
   it('throttles repeated hotkey rotation to the wheel cooldown', () => {

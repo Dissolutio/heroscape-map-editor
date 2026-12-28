@@ -12,6 +12,7 @@ import {
   evaluateShipWallSupport,
   getShipWallSupportReasons,
 } from '../data/shipWallSupport'
+import { SHIP_DECK_LEVEL } from '../data/shipDeck'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import type { BoardPiece, CubeCoordinate, HexMap } from '../types'
 import { Pieces } from '../types'
@@ -55,7 +56,13 @@ function build({
 }: {
   rotation: number
   wallAltitude?: number
-  land: { at: CubeCoordinate; pieceID?: string; altitude?: number }[]
+  land: {
+    at: CubeCoordinate
+    pieceID?: string
+    altitude?: number
+    rotation?: number
+    uid?: string
+  }[]
   base?: Board
 }) {
   let board: Board = base
@@ -65,6 +72,8 @@ function build({
       pieceID: tile.pieceID ?? 'g1',
       at: tile.at,
       altitude: tile.altitude ?? wallAltitude,
+      rotation: tile.rotation,
+      uid: tile.uid,
       permissive: true,
     })
     board = placed.board
@@ -88,70 +97,228 @@ const at = (offset: CubeCoordinate, rotation: number) =>
 const check = (b: ReturnType<typeof build>) =>
   evaluateShipWallSupport(b.piece, b.board.boardHexes, b.board.boardPieces)
 
-describe.each([0, 2])('Ship Wall support at rotation %i', (rotation) => {
-  const iface = INTERFACE.map((o) => at(o, rotation))
-  const fullLand = iface.map((p) => ({ at: p }))
+describe.each([0, 1, 2, 3, 4, 5])(
+  'Ship Wall support at rotation %i',
+  (rotation) => {
+    const iface = INTERFACE.map((o) => at(o, rotation))
+    const fullLand = iface.map((p) => ({ at: p }))
 
-  it('is supported with all 4 interface hexes on solid land', () => {
-    const result = check(build({ rotation, land: fullLand }))
-    expect(result).toEqual({ supported: true, missingInterfaceHexes: [] })
-  })
+    it('is supported with all 4 interface hexes on solid land', () => {
+      const result = check(build({ rotation, land: fullLand }))
+      expect(result).toEqual({ supported: true, missingInterfaceHexes: [] })
+    })
 
-  it('is unsupported with an empty interface hex, and lists it', () => {
-    const result = check(
-      build({ rotation, land: fullLand.filter((l) => l.at !== iface[2]) }),
-    )
-    expect(result.supported).toBe(false)
-    expect(result.missingInterfaceHexes).toEqual([iface[2]])
-    expect(getShipWallSupportReasons(result)[0]).toBe(
-      'Ship Wall: 1 of 4 interlocks not connected to solid land',
-    )
-  })
-
-  it('does not connect to fluid in an interface hex', () => {
-    const land = fullLand.map((l) =>
-      l.at === iface[1] ? { ...l, pieceID: 'w1' } : l,
-    )
-    const result = check(build({ rotation, land }))
-    expect(result.supported).toBe(false)
-    expect(result.missingInterfaceHexes).toEqual([iface[1]])
-  })
-
-  it.each([1, -1])(
-    'does not connect to land %i level(s) off the wall level',
-    (delta) => {
-      const wallAltitude = 1
-      // stack a tile under so the offset one has a valid support
-      const land = fullLand.map((l) =>
-        l.at === iface[3]
-          ? { ...l, altitude: wallAltitude + delta }
-          : { ...l, altitude: wallAltitude },
-      )
-      const floor = iface.map((p) => ({
-        at: p,
-        altitude: 0,
-      }))
+    it('is unsupported with an empty interface hex, and lists it', () => {
       const result = check(
-        build({ rotation, wallAltitude, land: [...floor, ...land] }),
+        build({ rotation, land: fullLand.filter((l) => l.at !== iface[2]) }),
       )
       expect(result.supported).toBe(false)
-      expect(result.missingInterfaceHexes).toContainEqual(iface[3])
+      expect(result.missingInterfaceHexes).toEqual([iface[2]])
+      expect(getShipWallSupportReasons(result)[0]).toBe(
+        'Ship Wall: not connected at the bottom or at the deck',
+      )
+    })
+
+    it('does not connect to fluid in an interface hex', () => {
+      const land = fullLand.map((l) =>
+        l.at === iface[1] ? { ...l, pieceID: 'w1' } : l,
+      )
+      const result = check(build({ rotation, land }))
+      expect(result.supported).toBe(false)
+      expect(result.missingInterfaceHexes).toEqual([iface[1]])
+    })
+
+    it.each([1, -1])(
+      'does not connect to land %i level(s) off the wall level',
+      (delta) => {
+        const wallAltitude = 1
+        // stack a tile under so the offset one has a valid support
+        const land = fullLand.map((l) =>
+          l.at === iface[3]
+            ? { ...l, altitude: wallAltitude + delta }
+            : { ...l, altitude: wallAltitude },
+        )
+        const floor = iface.map((p) => ({
+          at: p,
+          altitude: 0,
+        }))
+        const result = check(
+          build({ rotation, wallAltitude, land: [...floor, ...land] }),
+        )
+        expect(result.supported).toBe(false)
+        expect(result.missingInterfaceHexes).toContainEqual(iface[3])
+      },
+    )
+
+    it('is supported when stacked at level 2 on top of level-1 tiles', () => {
+      const lower = iface.map((p) => ({ at: p, altitude: 0 }))
+      const upper = iface.map((p) => ({ at: p, altitude: 1 }))
+      const result = check(
+        build({ rotation, wallAltitude: 1, land: [...lower, ...upper] }),
+      )
+      expect(result.supported).toBe(true)
+    })
+
+    it('needs nothing under the wall', () => {
+      const b = build({ rotation, land: fullLand })
+      expect(getUnsupportedPieceUIDs(b.board)).toEqual([])
+    })
+
+    it('is supported by all 4 deck interfaces when their land is held elsewhere', () => {
+      const deckAltitude = SHIP_DECK_LEVEL - 1
+      const deckLand = iface.map((p) => ({
+        at: p,
+        altitude: deckAltitude,
+      }))
+      const result = build({
+        rotation,
+        land: deckLand,
+      })
+      const support = evaluateShipWallSupport(
+        result.piece,
+        result.board.boardHexes,
+        result.board.boardPieces,
+        undefined,
+        () => true,
+      )
+      expect(support).toEqual({
+        supported: true,
+        missingInterfaceHexes: iface,
+      })
+    })
+
+    it('needs all 4 deck interfaces', () => {
+      const result = build({
+        rotation,
+        land: iface.slice(0, 3).map((at) => ({
+          at,
+          altitude: SHIP_DECK_LEVEL - 1,
+        })),
+      })
+      expect(
+        evaluateShipWallSupport(
+          result.piece,
+          result.board.boardHexes,
+          result.board.boardPieces,
+          undefined,
+          () => true,
+        ).supported,
+      ).toBe(false)
+    })
+
+    it('does not connect to fluid on the deck', () => {
+      const deckAltitude = SHIP_DECK_LEVEL - 1
+      const land = iface.map((at, index) => ({
+        at,
+        altitude: deckAltitude,
+        pieceID: index === 1 ? 'w1' : 'g1',
+      }))
+      const result = build({ rotation, land })
+      expect(
+        evaluateShipWallSupport(
+          result.piece,
+          result.board.boardHexes,
+          result.board.boardPieces,
+          undefined,
+          () => true,
+        ).supported,
+      ).toBe(false)
+    })
+  },
+)
+
+describe('Ship Wall deck support cascade', () => {
+  const deckAltitude = SHIP_DECK_LEVEL - 1
+  const deckAnchor = add(ORIGIN, c(3, -6))
+  const deckLand = {
+    at: deckAnchor,
+    pieceID: 'g24',
+    altitude: deckAltitude,
+    uid: 'deck-land',
+  }
+
+  it('does not let its own deck land hold the wall or itself up', () => {
+    const result = build({ rotation: 0, land: [deckLand] })
+    expect(getUnsupportedPieceUIDs(result.board).sort()).toEqual([
+      'deck-land',
+      'wall',
+    ])
+  })
+
+  it('accepts deck land grounded by a stack under another part of the tile', () => {
+    const supportColumn = Array.from(
+      { length: deckAltitude },
+      (_, altitude) => ({
+        at: deckAnchor,
+        altitude,
+      }),
+    )
+    const result = build({
+      rotation: 0,
+      land: [...supportColumn, deckLand],
+    })
+    expect(getUnsupportedPieceUIDs(result.board)).toEqual([])
+  })
+
+  it('does not let two walls joined only by deck land hold each other up', () => {
+    let board = place({
+      board: makeTable(),
+      pieceID: 'g24',
+      at: deckAnchor,
+      altitude: deckAltitude,
+      uid: 'deck-land',
+      permissive: true,
+    }).board
+    for (const [uid, origin] of [
+      ['wall-a', ORIGIN],
+      ['wall-b', add(ORIGIN, c(2, 0))],
+    ] as const) {
+      board = place({
+        board,
+        pieceID: Pieces.shipWall,
+        at: origin,
+        altitude: 0,
+        uid,
+        permissive: true,
+      }).board
+    }
+
+    for (const boardPieces of [
+      board.boardPieces,
+      [...board.boardPieces].reverse(),
+      [
+        board.boardPieces[1],
+        board.boardPieces[0],
+        ...board.boardPieces.slice(2),
+      ],
+    ]) {
+      expect(getUnsupportedPieceUIDs({ ...board, boardPieces }).sort()).toEqual(
+        ['deck-land', 'wall-a', 'wall-b'],
+      )
+    }
+  })
+
+  it.each([Pieces.voidMat, Pieces.voidMarker])(
+    'does not treat %s as Ship Wall support',
+    (pieceID) => {
+      const base = place({
+        board: makeTable(),
+        pieceID,
+        at: ORIGIN,
+        altitude: 0,
+        permissive: true,
+      }).board
+      const wall = place({
+        board: base,
+        pieceID: Pieces.shipWall,
+        at: ORIGIN,
+        altitude: 1,
+        uid: 'wall',
+        permissive: true,
+      }).board
+      expect(getUnsupportedPieceUIDs(wall)).toEqual(['wall'])
     },
   )
-
-  it('is supported when stacked at level 2 on top of level-1 tiles', () => {
-    const lower = iface.map((p) => ({ at: p, altitude: 0 }))
-    const upper = iface.map((p) => ({ at: p, altitude: 1 }))
-    const result = check(
-      build({ rotation, wallAltitude: 1, land: [...lower, ...upper] }),
-    )
-    expect(result.supported).toBe(true)
-  })
-
-  it('needs nothing under the wall', () => {
-    const b = build({ rotation, land: fullLand })
-    expect(getUnsupportedPieceUIDs(b.board)).toEqual([])
-  })
 })
 
 describe('Ship Bow', () => {

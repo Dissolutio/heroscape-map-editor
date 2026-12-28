@@ -9,6 +9,7 @@ import {
 import { getPlacementPreviewState } from '../../data/placementPreview'
 import { placeFromGesture } from '../mapDisplayClickHandler'
 import { getPieceIDForPenMode } from '../../data/flatPieceSizes'
+import { getShipDeckSectionAtPointer } from '../../data/shipDeck'
 import type { CameraControls } from '@react-three/drei'
 import type { RootState, ThreeEvent } from '@react-three/fiber'
 import { enqueueSnackbar } from 'notistack'
@@ -66,6 +67,7 @@ import {
   isGlyphBoardPiece,
   isStartZoneBoardPiece,
 } from '../../data/startZoneVisibility'
+import { isSolidTerrainHex } from '../../utils/board-utils'
 import {
   startTouchDragPan,
   stopTouchDragPan,
@@ -1110,6 +1112,16 @@ export const isDragPassThrough = (uid: string | undefined) =>
   !!uid &&
   !!dragged?.members.some((member) => member.uid === uid)
 
+/** Whether this ship can be a target for the solid land being dragged. */
+export function canDragLandOverShipDeck(shipUID: string | undefined) {
+  return (
+    state.phase === 'dragging' &&
+    !!dragged &&
+    isSolidTerrainHex(piecesSoFar[dragged.bp.inventoryID]?.terrain ?? '') &&
+    !dragged.members.some((member) => member.uid === shipUID)
+  )
+}
+
 /**
  * onPointerMove on a hex surface (cap, table hex, castle top, a piece's
  * support). Returns true when it took the move as the drag target, so the
@@ -1129,15 +1141,74 @@ export function reportDragTargetHex(
   const shifted = getTouchOffsetTarget(hex, worldPoint, screenPoint)
   const shiftedOwnerUID =
     activePointerType === 'touch' ? shifted.hex.boardPieceUID : ownerUID
+  return reportResolvedDragTarget(
+    shifted.hex,
+    shiftedOwnerUID,
+    shifted.worldPoint,
+  )
+}
+
+/**
+ * A ship deck is a target only for solid land. Touch uses the existing shifted
+ * ghost point to select which of the ship's two deck hexes is under the drag.
+ */
+export function reportShipDeckDragTarget(
+  section: 'forward' | 'aft',
+  hex: BoardHex,
+  otherDeckHex: BoardHex,
+  shipUID: string,
+  worldPoint?: { x: number; z: number },
+  screenPoint?: { x: number; y: number },
+): 'forward' | 'aft' | null {
+  if (stroke?.moving) {
+    const store = useBoundStore.getState()
+    const id = getPieceIDForPenMode(store.penMode, store.pieceSize)
+    if (isSolidTerrainHex(piecesSoFar[id]?.terrain ?? '')) {
+      return reportDragTargetHex(hex, shipUID, worldPoint, screenPoint)
+        ? section
+        : null
+    }
+  }
+  if (!canDragLandOverShipDeck(shipUID)) return null
+  const shifted = getTouchOffsetTarget(hex, worldPoint, screenPoint)
+  let targetSection = section
+  if (activePointerType === 'touch') {
+    const shiftedSection = getShipDeckSectionAtPointer(
+      section === 'forward' ? hex : otherDeckHex,
+      section === 'aft' ? hex : otherDeckHex,
+      shifted.hex,
+    )
+    if (!shiftedSection) return null
+    targetSection = shiftedSection
+    const targetHex = targetSection === section ? hex : otherDeckHex
+    return reportResolvedDragTarget(
+      targetHex,
+      shifted.hex.boardPieceUID,
+      shifted.worldPoint,
+    )
+      ? targetSection
+      : null
+  }
+  return reportResolvedDragTarget(hex, shipUID, shifted.worldPoint)
+    ? targetSection
+    : null
+}
+
+function reportResolvedDragTarget(
+  hex: BoardHex,
+  shiftedOwnerUID: string | undefined,
+  worldPoint?: { x: number; z: number },
+): boolean {
+  if (state.phase !== 'dragging' || !dragged) return false
   if (
     shiftedOwnerUID &&
     dragged.members.some((member) => member.uid === shiftedOwnerUID)
   ) {
     return false
   }
-  const targetHex = getLadderDragTargetHex(shifted.hex, shiftedOwnerUID)
+  const targetHex = getLadderDragTargetHex(hex, shiftedOwnerUID)
   hitThisMove = true
-  setTarget(targetHex, shifted.worldPoint)
+  setTarget(targetHex, worldPoint)
   return true
 }
 

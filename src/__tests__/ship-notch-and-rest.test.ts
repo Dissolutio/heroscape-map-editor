@@ -18,6 +18,7 @@ import { evaluatePlacement, resolvePlacement } from '../data/placement'
 import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import {
+  getShipDeckSectionAtPointer,
   getShipDeckHexes,
   getShipDeckPointerHex,
   SHIP_DECK_LEVEL,
@@ -334,6 +335,22 @@ describe.each(ships)(
             altitude: DECK_ALTITUDE,
           })),
         )
+      },
+    )
+
+    it.each([0, 1, 2, 3, 4, 5])(
+      'at rotation %i, a shifted pointer resolves to the deck section under it',
+      (rotation) => {
+        const { ship } = deckBoard(rotation)
+        const { forward, aft } = getShipDeckHexes(ship)
+        expect(getShipDeckSectionAtPointer(forward, aft, aft)).toBe('aft')
+        expect(
+          getShipDeckSectionAtPointer(forward, aft, {
+            ...aft,
+            q: aft.q + 10,
+            s: aft.s - 10,
+          }),
+        ).toBeUndefined()
       },
     )
 

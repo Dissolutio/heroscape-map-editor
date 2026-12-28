@@ -86,9 +86,25 @@ export function getUnsupportedPieceUIDs(board: {
   const options: PieceSupportOptions = {
     pillarPortIndex: buildPillarPortIndex(board.boardPieces),
     shipDeckIndex: buildShipDeckIndex(board.boardPieces),
+    boardPieceByUID: new Map(
+      board.boardPieces.map((piece) => [piece.uid, piece]),
+    ),
   }
 
   const attached: BoardPiece[] = []
+  const supportDependencies = new Map<string, Set<string>>()
+  const dependentsByProvider = new Map<string, Set<string>>()
+  const recordDependencies = (pieceUID: string, providers: Set<string>) => {
+    supportDependencies.set(pieceUID, providers)
+    for (const providerUID of providers) {
+      let dependents = dependentsByProvider.get(providerUID)
+      if (!dependents) {
+        dependents = new Set()
+        dependentsByProvider.set(providerUID, dependents)
+      }
+      dependents.add(pieceUID)
+    }
+  }
 
   for (const piece of board.boardPieces) {
     if (isAttachedPieceID(piece.inventoryID)) attached.push(piece)
@@ -106,9 +122,79 @@ export function getUnsupportedPieceUIDs(board: {
   }
   for (const step of settlingSteps(board.boardPieces)) {
     for (const piece of step) {
-      if (!getPieceSupport(board, piece, cascade).supported) {
+      const dependencies = new Set<string>()
+      const support = getPieceSupport(board, piece, {
+        ...options,
+        isSupportedProvider: (uid) => {
+          if (uid) dependencies.add(uid)
+          return !unsupported.has(uid)
+        },
+        isShipWallDeckLandSupported: (_wallUID, landUID) => {
+          dependencies.add(landUID)
+          return false
+        },
+      })
+      recordDependencies(piece.uid, dependencies)
+      if (!support.supported) {
         unsupported.add(piece.uid)
       }
+    }
+  }
+
+  const landAndWalls = board.boardPieces.filter(
+    (piece) => piece.inventoryID === Pieces.shipWall || isLandPiece(piece),
+  )
+  const shipWallUIDs = new Set(
+    landAndWalls
+      .filter((piece) => piece.inventoryID === Pieces.shipWall)
+      .map((piece) => piece.uid),
+  )
+  const pending: BoardPiece[] = []
+  const queued = new Set<string>()
+  const enqueue = (piece: BoardPiece | undefined) => {
+    if (!piece || !unsupported.has(piece.uid) || queued.has(piece.uid)) return
+    queued.add(piece.uid)
+    pending.push(piece)
+  }
+  for (const piece of landAndWalls) {
+    const dependencies = supportDependencies.get(piece.uid)
+    if (
+      piece.inventoryID === Pieces.shipWall ||
+      [...(dependencies ?? [])].some((uid) => shipWallUIDs.has(uid))
+    ) {
+      enqueue(piece)
+    }
+  }
+
+  for (let cursor = 0; cursor < pending.length; cursor++) {
+    const piece = pending[cursor]
+    if (!piece) continue
+    queued.delete(piece.uid)
+    if (!unsupported.has(piece.uid)) continue
+    const dependencies = new Set<string>()
+    const isSupportedProvider = (uid: string) => {
+      if (uid) dependencies.add(uid)
+      return !unsupported.has(uid)
+    }
+    const support = getPieceSupport(board, piece, {
+      ...options,
+      isSupportedProvider,
+      isShipWallDeckLandSupported: (wallUID, landUID) => {
+        if (landUID) dependencies.add(landUID)
+        const land = options.boardPieceByUID?.get(landUID)
+        if (!land) return false
+        return getPieceSupport(board, land, {
+          ...options,
+          excludedShipDeckUID: wallUID,
+          isSupportedProvider,
+        }).supported
+      },
+    })
+    recordDependencies(piece.uid, dependencies)
+    if (!support.supported) continue
+    unsupported.delete(piece.uid)
+    for (const dependentUID of dependentsByProvider.get(piece.uid) ?? []) {
+      enqueue(options.boardPieceByUID?.get(dependentUID))
     }
   }
 

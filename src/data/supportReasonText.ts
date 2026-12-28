@@ -12,7 +12,7 @@ export function getSupportReasonText(code: SupportReason['code']): string {
     invalidRotation: 'Invalid rotation',
     noSupportUnderFootprint: 'Nothing under it',
     missingPortPillar: 'Missing pillar port',
-    missingShipWallInterface: 'Ship Wall not locked to a deck',
+    missingShipWallInterface: 'Ship Wall not connected at the bottom or deck',
     missingLandInterlock: 'No land for it to hold onto',
     ladderStackNotAnchored: 'No land beside the ladder to hold it',
     missingRoadWallInterlocks: 'Road wall needs land along its whole side',
@@ -32,6 +32,9 @@ export function getUnsupportedReasonText(
     isSupportedProvider: (uid) => !unsupportedUIDs.has(uid),
   })
   if (cascade.supported) return 'Support could not be determined'
+  if (piece.inventoryID === Pieces.shipWall) {
+    return getSupportReasonText('missingShipWallInterface')
+  }
   // These interlock with land beside them; everything else rests on pieces.
   return isAttachedPieceID(piece.inventoryID) ||
     piece.inventoryID === Pieces.shipWall
