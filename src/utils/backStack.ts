@@ -9,7 +9,11 @@ type BackStackWindow = Pick<Window, 'history' | 'location' | 'addEventListener'>
 const STATE_KEY = 'hexoBack'
 
 export function createBackStack(win: BackStackWindow) {
-  const open: { close: () => void }[] = []
+  const open: { close: () => void; reopen?: () => void }[] = []
+  // set by returnOnBack(), taken by the next thing that opens
+  let pending: (() => void) | undefined
+  // StrictMode closes and reopens a dialog as it mounts; it keeps its reopen
+  let released: { close: () => void; reopen?: () => void } | undefined
   const levelOf = (state: unknown): number =>
     (state as { [STATE_KEY]?: number } | null)?.[STATE_KEY] ?? 0
   // history entries of ours at or below the current one (survives a reload)
@@ -25,6 +29,7 @@ export function createBackStack(win: BackStackWindow) {
   }
 
   const sync = () => {
+    released = undefined
     if (isGoingBack) return
     if (open.length > depth) {
       while (depth < open.length) {
@@ -44,6 +49,16 @@ export function createBackStack(win: BackStackWindow) {
       href = win.location.href
     })
   }
+  // whatever the person does next is not what returnOnBack() was about
+  for (const type of ['pointerdown', 'keydown']) {
+    win.addEventListener(
+      type,
+      () => {
+        pending = undefined
+      },
+      true,
+    )
+  }
   win.addEventListener('popstate', (event) => {
     depth = levelOf((event as PopStateEvent).state)
     keepUrl()
@@ -51,21 +66,35 @@ export function createBackStack(win: BackStackWindow) {
       isGoingBack = false
     } else {
       // the person pressed Back (or Forward, which sync() undoes)
-      for (const entry of open.splice(depth).reverse()) entry.close()
+      for (const entry of open.splice(depth).reverse()) {
+        entry.close()
+        entry.reopen?.()
+      }
     }
     sync()
   })
 
   return {
+    /**
+     * The next thing opened calls `reopen` if Back is what closes it: for a
+     * menu that closes itself to open a dialog. It has to open before the
+     * person's next press or key, though it may load first.
+     */
+    returnOnBack(reopen: () => void) {
+      pending = reopen
+    },
     /** Returns the function to call when it is closed by any other way. */
     add(close: () => void) {
-      const entry = { close }
+      const reopen = released?.close === close ? released.reopen : pending
+      const entry = { close, reopen }
+      if (released?.close !== close) pending = undefined
       open.push(entry)
       queueMicrotask(sync)
       return () => {
         const index = open.indexOf(entry)
         if (index < 0) return
         open.splice(index, 1)
+        released = entry
         queueMicrotask(sync)
       }
     },
