@@ -24,35 +24,45 @@ const isLandPiece = (piece: BoardPiece) => {
 }
 
 /**
- * Land and Ship Walls in the order their support settles, lowest first.
+ * Land, Ship Walls and Fortified Walls in the order their support settles,
+ * lowest first.
  *
  * Land rests only on hexes owned by pieces placed lower, or on ship decks, so
  * it settles at its placement altitude. A Ship Wall interlocks with land that
  * fills its own level, which was placed below that level, and holds land only
- * on its deck, levels higher. So it settles at its own level, before any land
- * placed there. Pieces in one step never decide each other's support: the
- * result does not depend on the order inside a step, or on the order of
- * `boardPieces`.
+ * on its deck, levels higher. A Fortified Wall holds land at its top, seven
+ * levels above its placement altitude. Pieces in one step never decide each
+ * other's support: the result does not depend on the order inside a step, or
+ * on the order of `boardPieces`.
  */
 function settlingSteps(boardPieces: BoardPieces): BoardPiece[][] {
-  const steps = new Map<number, { walls: BoardPiece[]; land: BoardPiece[] }>()
+  const steps = new Map<
+    number,
+    { walls: BoardPiece[]; fortifiedWalls: BoardPiece[]; land: BoardPiece[] }
+  >()
   const stepAt = (altitude: number) => {
     const existing = steps.get(altitude)
     if (existing) return existing
-    const step = { walls: [], land: [] }
+    const step = { walls: [], fortifiedWalls: [], land: [] }
     steps.set(altitude, step)
     return step
   }
   for (const piece of boardPieces) {
     if (piece.inventoryID === Pieces.shipWall) {
       stepAt(getShipWallLevel(piece)).walls.push(piece)
+    } else if (piece.inventoryID === Pieces.fortifiedWall) {
+      stepAt(piece.altitude).fortifiedWalls.push(piece)
     } else if (isLandPiece(piece)) {
       stepAt(piece.altitude).land.push(piece)
     }
   }
   return [...steps.entries()]
     .sort(([a], [b]) => a - b)
-    .flatMap(([, { walls, land }]) => [walls, land])
+    .flatMap(([, { walls, fortifiedWalls, land }]) => [
+      walls,
+      fortifiedWalls,
+      land,
+    ])
 }
 
 /**
@@ -69,8 +79,9 @@ function settlingSteps(boardPieces: BoardPieces): BoardPiece[][] {
  * All but the port add-ons cascade: a hex counts only if it is the table or
  * belongs to a piece that is itself supported.
  *
- * One bottom-up pass settles land and Ship Walls (see settlingSteps). The
- * attached pieces go last: they hang on land, and nothing rests on them.
+ * One bottom-up pass settles land and walls (see settlingSteps). Fortified
+ * Walls hold land at their top after the wall itself settles. The attached
+ * pieces go last: they hang on land, and nothing rests on them.
  * Castle pieces count as supporters of land; a ship deck counts unless its
  * ship is amber. Glyphs and markers are not evaluated here.
  *
@@ -126,6 +137,7 @@ export function getUnsupportedPieceUIDs(board: {
       isAttachedPieceID(piece.inventoryID) ||
       isPortAddonPieceID(piece.inventoryID) ||
       piece.inventoryID === Pieces.shipWall ||
+      piece.inventoryID === Pieces.fortifiedWall ||
       (!piecesSoFar[piece.inventoryID]?.isObstaclePiece &&
         verticalSupportTemplates[piece.inventoryID] === undefined)
     ) {

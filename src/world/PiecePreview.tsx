@@ -8,6 +8,7 @@ import {
   getLaurPillarStackAltitude,
 } from '../data/laurPillarStacking'
 import { piecesSoFar } from '../data/pieces'
+import { getFortifiedWallTopSupporters } from '../data/pieceSupport'
 import { isPortAddonPieceID } from '../data/portPieces'
 import {
   getPlacementPreviewProblem,
@@ -453,6 +454,7 @@ function PiecePreviewModel({
   const isExact = useBoundStore((s) => s.cameraMode === 'birdsEye')
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const boardHexes = useBoundStore((s) => s.boardHexes)
+  const unsupportedPieceUIDs = useBoundStore((s) => s.unsupportedPieceUIDs)
   const hoveredPiece = isExact
     ? undefined
     : boardPieces.find((bp) => bp.uid === hoveredPieceID)
@@ -692,6 +694,15 @@ function PiecePreviewModel({
           rotation: penModeRotation,
         })
       : undefined
+  const canPlaceLandOnFortifiedWallTop =
+    (isSolidSubterrain || isFluidSubterrain) &&
+    landGhostSupport !== undefined &&
+    getFortifiedWallTopSupporters(
+      boardPieces,
+      landGhostSupport.footprintCoords,
+      hoveredHexForPreview.altitude,
+      (uid) => !unsupportedPieceUIDs.includes(uid),
+    ).length > 0
   const supportingPillar = canStackOnPillar
     ? boardPieces.find((bp) => bp.uid === hoveredHexForPreview.boardPieceUID)
     : undefined
@@ -717,6 +728,7 @@ function PiecePreviewModel({
     (isSolidSubterrain && (isSolidOrEmptyBeneath || canPlaceSolidOnFluid)) ||
     (isFluidSubterrain &&
       (isSolidOrEmptyBeneath || isFluidBeneathForLandPreview)) ||
+    canPlaceLandOnFortifiedWallTop ||
     (isUnderHexCastleWallArch && piece?.terrain === HexTerrain.wallWalk)
   ) {
     return (
@@ -1144,7 +1156,7 @@ function PiecePreviewModel({
       </group>
     )
   }
-  if (isFortifiedWallHex && isSolidBeneath) {
+  if (isFortifiedWallHex && isSolidOrEmptyBeneath) {
     return (
       <group
         position={[x, yBaseCap + HEXGRID_HEX_HEIGHT, z]}

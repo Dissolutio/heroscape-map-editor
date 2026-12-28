@@ -83,7 +83,6 @@ const originalDefaultBindings = {
   'shift+t': 'togglePenModeToxicWater',
   w: 'togglePenModeWater',
   'shift+w': 'togglePenModeWellspringWater',
-  x: 'togglePenModeLast',
   y: 'togglePenModePowerGlyph',
   'shift+y': 'togglePenModeTreasureGlyph',
   z: 'togglePenModeSelect',
@@ -93,6 +92,7 @@ const originalDefaultBindings = {
 describe('hotkey overrides', () => {
   it('preserves all existing default bindings', () => {
     const newKeys = new Set([
+      'x',
       'f',
       'shift+f',
       'j',
@@ -134,6 +134,22 @@ describe('hotkey overrides', () => {
     expect(config.r).toBeUndefined()
     expect(config.g).toBe('togglePenModeGrass')
     expect(defaultHotkeyConfig).toEqual(before)
+  })
+
+  it('defaults X to next piece and preserves saved custom assignments', () => {
+    expect(defaultHotkeyConfig.x).toBe('nextPieceInCategory')
+    expect(getDefaultActionHotkeys().nextPieceInCategory).toEqual(['x'])
+    expect(getDefaultActionHotkeys().previousPieceInCategory).toEqual([])
+    expect(getDefaultActionHotkeys().togglePenModeLast).toEqual([])
+
+    const { overrides } = sanitizeHotkeyOverrides({
+      togglePenModeGrass: ['x'],
+      togglePenModeLast: ['f10'],
+    })
+    const config = buildHotkeyConfig(overrides)
+
+    expect(config.x).toBe('togglePenModeGrass')
+    expect(config.f10).toBe('togglePenModeLast')
   })
 
   it('lists every default action with unique keys', () => {

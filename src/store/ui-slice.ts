@@ -7,6 +7,7 @@ import {
   getNewPieceSizeForPenMode,
   getPieceIDForPenMode,
 } from '../data/flatPieceSizes'
+import { rememberPieceCategorySize } from '../data/pieceCategoryCycle'
 import { getSeatedGroupUIDs } from '../data/seatedObstacles'
 import { type LookSettings, sanitizeLookSettings } from '../data/lookSettings'
 import { canSelectObjectiveMarker } from '../data/objectiveMarkerVisibility'
@@ -82,6 +83,7 @@ export type UndoSelectionRestoreRecord = {
 export type TogglePenModeOptions = {
   preferredSize?: number
   preserveSelection?: boolean
+  preservePieceCategorySize?: boolean
 }
 
 export const EMPTY_UNDO_SELECTION_RESTORE: UndoSelectionRestoreRecord = {
@@ -776,6 +778,8 @@ const createUISlice: StateCreator<
       newSizes.includes(options.preferredSize)
         ? options.preferredSize
         : calculatedSize
+    if (isPlacementPenMode(mode) && !options?.preservePieceCategorySize)
+      rememberPieceCategorySize(newSize)
     set(
       produce((state) => {
         const startsPlacement =
@@ -837,7 +841,8 @@ const createUISlice: StateCreator<
   flatPieceSizes: getNewPieceSizeForPenMode(initialPenMode, 'select', 0)
     .newSizes,
   pieceSize: 0,
-  togglePieceSize: (n: number) =>
+  togglePieceSize: (n: number) => {
+    if (isPlacementPenMode(get().penMode)) rememberPieceCategorySize(n)
     set(
       produce((s) => {
         const isPieceSizeFamily = Boolean(
@@ -852,7 +857,8 @@ const createUISlice: StateCreator<
           s.lastPenSize = n
         }
       }),
-    ),
+    )
+  },
   penModeRotation: 0,
   togglePenModeRotation: (n: number | string) =>
     set(

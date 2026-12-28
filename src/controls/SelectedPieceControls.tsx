@@ -35,7 +35,7 @@ import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
 import { makeBuriedStatusChecker } from '../utils/buriedStatus'
 import { zoomToPieces } from '../utils/camera-utils'
 import { useSelectedPieceMove } from './useSelectedPieceMove'
-import { useCameraAzimuth } from './useCameraAzimuth'
+import { FollowCameraTurn } from './FollowCameraTurn'
 import {
   genBoardHexID,
   getBoardHexesRectangularMapDimensions,
@@ -187,7 +187,7 @@ function PieceTransformControls({
   onPreviewRotate,
   onPreviewAltitude,
   onClearPreview,
-  cameraRotation,
+  cameraControlsRef,
   onHoldStart,
   onHoldEnd,
 }: {
@@ -205,7 +205,7 @@ function PieceTransformControls({
   onPreviewRotate: (direction: 1 | -1) => void
   onPreviewAltitude: (delta: number) => void
   onClearPreview: () => void
-  cameraRotation: number
+  cameraControlsRef: RefObject<CameraControls>
   onHoldStart: (direction: number) => void
   onHoldEnd: () => void
 }) {
@@ -258,18 +258,19 @@ function PieceTransformControls({
           Zoom to
         </Button>
       </div>
-      <HexDirectionPad
-        label={`Move selected ${isMulti ? 'pieces' : 'piece'}`}
-        onMove={onMove}
-        onPreviewMove={onPreviewMove}
-        onClearPreview={onClearPreview}
-        disabledDirections={disabledMoveDirections}
-        cameraRotation={cameraRotation}
-        isRing
-        isSmall
-        onHoldStart={onHoldStart}
-        onHoldEnd={onHoldEnd}
-      />
+      <FollowCameraTurn cameraControlsRef={cameraControlsRef}>
+        <HexDirectionPad
+          label={`Move selected ${isMulti ? 'pieces' : 'piece'}`}
+          onMove={onMove}
+          onPreviewMove={onPreviewMove}
+          onClearPreview={onClearPreview}
+          disabledDirections={disabledMoveDirections}
+          isRing
+          isSmall
+          onHoldStart={onHoldStart}
+          onHoldEnd={onHoldEnd}
+        />
+      </FollowCameraTurn>
       <ButtonGroup
         aria-label={
           isMulti && pivotEnabled
@@ -339,7 +340,6 @@ export function SelectedPieceControls({
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const cameraMode = useBoundStore((s) => s.cameraMode)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const isShowStartZones = useBoundStore((s) => s.isShowStartZones)
   const isShowGlyphs = useBoundStore((s) => s.isShowGlyphs)
@@ -350,11 +350,6 @@ export function SelectedPieceControls({
   const movePieces = useBoundStore((s) => s.movePieces)
   const setPiecePreviews = useBoundStore((s) => s.setPiecePreviews)
   const selectedMove = useSelectedPieceMove(cameraControlsRef)
-  const cameraRotation = useCameraAzimuth(
-    cameraControlsRef,
-    cameraMode === 'birdsEye',
-    true,
-  )
   const { width: mapWidth, length: mapLength } =
     getBoardHexesRectangularMapDimensions(boardHexes)
 
@@ -703,7 +698,7 @@ export function SelectedPieceControls({
         onPreviewRotate={previewRotate}
         onPreviewAltitude={previewAltitude}
         onClearPreview={selectedMove.clearPreview}
-        cameraRotation={cameraRotation}
+        cameraControlsRef={cameraControlsRef}
         onHoldStart={selectedMove.startHold}
         onHoldEnd={selectedMove.endHold}
       />

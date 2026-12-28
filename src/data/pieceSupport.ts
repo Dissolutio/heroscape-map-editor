@@ -18,6 +18,7 @@ import { genBoardHexID } from '../utils/map-utils'
 import { getTableHex } from './tableHex'
 import { piecesSoFar } from './pieces'
 import getPieceTemplateCoords from './rotationTransforms'
+import { getPieceFootprintCells } from './hexGrid/pieceCells'
 import {
   type PillarPortIndex,
   buildPillarPortIndex,
@@ -120,8 +121,8 @@ export type PieceSupportBoard = {
 export type PieceSupportOptions = {
   /**
    * Cascade: whether the piece with this UID can hold others up. Solid and
-   * fluid land use it for the solid, castle-base, fluid and ship-deck hexes
-   * under them (the table always counts), Ship Walls for the land they
+   * fluid land use it for solid, castle-base, fluid, ship-deck, and Fortified
+   * Wall support (the table always counts), Ship Walls for the land they
    * interlock with, and obstacles and vertical obstructions for their support.
    * Omit it for no cascade.
    */
@@ -172,6 +173,42 @@ const isCastlePieceTerrain = (hex: BoardHex | undefined) =>
   isCastlePiece(hex?.pieceID, PiecePrefixes.castleBase) ||
   isCastlePiece(hex?.pieceID, PiecePrefixes.castleWall) ||
   isCastlePiece(hex?.pieceID, PiecePrefixes.castleArch)
+
+// Land asks for these once per tile, so find them once per board.
+const fortifiedWallsByBoard = new WeakMap<BoardPieces, BoardPiece[]>()
+function getFortifiedWalls(boardPieces: BoardPieces) {
+  let walls = fortifiedWallsByBoard.get(boardPieces)
+  if (!walls) {
+    walls = boardPieces.filter(
+      (piece) => piece.inventoryID === Pieces.fortifiedWall,
+    )
+    fortifiedWallsByBoard.set(boardPieces, walls)
+  }
+  return walls
+}
+
+export function getFortifiedWallTopSupporters(
+  boardPieces: BoardPieces,
+  landFootprintCoords: CubeCoordinate[],
+  altitude: number,
+  isSupportedProvider?: (uid: string) => boolean,
+): BoardPiece[] {
+  const walls = getFortifiedWalls(boardPieces)
+  if (!walls.length) return walls
+  const landHexes = new Set(
+    landFootprintCoords.map(({ q, r, s }) => `${q},${r},${s}`),
+  )
+  return walls.filter(
+    (wall) =>
+      (!isSupportedProvider || isSupportedProvider(wall.uid)) &&
+      getPieceFootprintCells(wall).some(
+        ({ cell, hexes, top }) =>
+          cell.startsWith('edge:') &&
+          top === altitude &&
+          hexes.some(({ q, r, s }) => landHexes.has(`${q},${r},${s}`)),
+      ),
+  )
+}
 
 export function getPieceSupport(
   board: PieceSupportBoard,
@@ -350,10 +387,20 @@ export function getPieceSupport(
     return { supported: true }
   }
 
-  if (
-    piece.terrain === HexTerrain.ruin ||
-    piece.terrain === HexTerrain.fortifiedWall
-  ) {
+  if (piece.terrain === HexTerrain.fortifiedWall) {
+    const origin = underHexes[0]
+    const uid = origin?.boardPieceUID
+    const providerIsSupported =
+      uid === undefined || !isSupportedProvider || isSupportedProvider(uid)
+    const hasSolidAtOrigin =
+      isSolidTerrainHex(origin?.terrain ?? '') && providerIsSupported
+    if (hasSolidAtOrigin) noteSupportProvider(uid)
+    return isPlacingOnTable() || hasSolidAtOrigin
+      ? { supported: true }
+      : unsupportedAt(candidate, 'tableOrOneSolidHex', [footprintCoords[0]])
+  }
+
+  if (piece.terrain === HexTerrain.ruin) {
     const required = verticalSupportTemplates[candidate.inventoryID] ?? []
     const failed = missingHexes(footprintCoords, underHexes, (_, index) => {
       const isSolid = isSolidTerrainHex(underHexes[index]?.terrain ?? '')
@@ -508,11 +555,19 @@ export function getPieceSupport(
     const solidContacts = underHexes.map(isSolidContact)
     const fluidContacts = underHexes.map(isFluidContact)
     const deckSupports = footprintCoords.map((_, index) => isDeckAt(index))
+    const fortifiedWallSupporters = getFortifiedWallTopSupporters(
+      board.boardPieces,
+      footprintCoords,
+      candidate.altitude,
+      isSupportedProvider,
+    )
+    for (const wall of fortifiedWallSupporters) noteSupportProvider(wall.uid)
     const isFluidUnderAtLeastOne = fluidContacts.some(Boolean)
     const isSupported =
       isPlacingOnTable() ||
       solidContacts.some(Boolean) ||
       deckSupports.some(Boolean) ||
+      fortifiedWallSupporters.length > 0 ||
       (isFluidTerrainHex(piece.terrain) && isFluidUnderAtLeastOne) ||
       (isSolidTerrainHex(piece.terrain) &&
         isFluidUnderAtLeastOne &&

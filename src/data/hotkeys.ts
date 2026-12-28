@@ -129,7 +129,7 @@ export const defaultHotkeyConfig = {
   w: 'togglePenModeWater',
   'shift+w': 'togglePenModeWellspringWater',
   'alt+w': undefined,
-  x: 'togglePenModeLast',
+  x: 'nextPieceInCategory',
   'shift+x': 'togglePenModeToxicOutcrop',
   'alt+x': undefined,
   y: 'togglePenModePowerGlyph',
@@ -141,6 +141,9 @@ export const defaultHotkeyConfig = {
 } as const
 
 const unboundPenModeActionIds = [
+  'togglePenModeLast',
+  'nextPieceInCategory',
+  'previousPieceInCategory',
   'togglePenModeGeneric',
   'togglePenModeGenericFluid',
   'togglePenModeTicallaUnderbrush',
@@ -303,6 +306,12 @@ export const HOTKEY_ACTIONS: {
   { id: 'redoWorld', label: 'Redo', group: 'Undo and redo' },
   { id: 'togglePenModeSelect', label: 'Paint mode', group: 'Pens' },
   { id: 'togglePenModePick', label: 'Pick mode', group: 'Pens' },
+  { id: 'nextPieceInCategory', label: 'Next piece in category', group: 'Pens' },
+  {
+    id: 'previousPieceInCategory',
+    label: 'Previous piece in category',
+    group: 'Pens',
+  },
   { id: 'togglePenModeLast', label: 'Previous pen mode', group: 'Pens' },
   { id: 'togglePenModeGeneric', label: 'Generic', group: 'Pens' },
   { id: 'togglePenModeGenericFluid', label: 'Generic fluid', group: 'Pens' },
@@ -504,6 +513,7 @@ export function filterHotkeyActions(
 
 const actionIds = new Set(HOTKEY_ACTIONS.map(({ id }) => id))
 const newDefaultHotkeyKeys = new Set([
+  'x',
   'f',
   'shift+f',
   'j',

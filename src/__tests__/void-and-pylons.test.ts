@@ -7,6 +7,8 @@ import { replayWithConflictContacts as rebuildBoardStateFromPieces } from './hel
  * The VC setting at map load is a store test: vc-map-load.test.ts.
  */
 import { describe, expect, it } from 'vitest'
+import type { ThreeEvent } from '@react-three/fiber'
+import { endPick } from '../controls/buildDock/choosePiece'
 import { getPossibleRotationsForPenMode } from '../controls/getPossibleRotationsForPenMode'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import { trimAndNormalizeMap } from '../data/convertMapShape'
@@ -19,6 +21,7 @@ import { isLaurAddonSupported } from '../data/laurAddonSupport'
 import { getLaurAddonAllowedRotations } from '../data/laurAddonPlacement'
 import { setInventories } from '../data/inventories'
 import { countPiecesUsedWithLaurStacking } from '../inventory/laurInventoryReconcile'
+import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode'
 import { terrainSetsByShortID } from '../data/terrainSets'
 import { pieceGroups } from '../data/pieceGroups'
 import { piecesSoFar } from '../data/pieces'
@@ -40,10 +43,12 @@ import {
   isVCTerrainSetID,
 } from '../data/vcContent'
 import {
+  countVoidMarkers,
   findVoidMatAtTableHex,
   findVoidMatLayoutForMarkers,
   getVoidMatHexes,
 } from '../data/voidMat'
+import useBoundStore from '../store/store'
 import { withoutUndrawnExportPieces } from '../pdf-svg-shared/undrawnExportPieces'
 import {
   type BoardHex,
@@ -51,8 +56,12 @@ import {
   type CubeCoordinate,
   type HexMap,
   HexTerrain,
+  PICK_PEN_MODE,
   Pieces,
+  SELECT_PEN_MODE,
 } from '../types'
+import { createMapClickHandler } from '../world/mapDisplayClickHandler'
+import { shouldSelectVoidMatHitTarget } from '../world/models/VoidAndPylons'
 import {
   HEX_DIRECTIONS,
   cubeToPixel,
@@ -155,7 +164,7 @@ describe('Void and Pylons registry', () => {
       ['vc5', 'Void Marker', HexTerrain.voidMat, 0, 1],
       ['vc2', 'Two-Way Pylon', HexTerrain.voidPylon, 8, 1],
       ['vc3', 'Three-Way Pylon', HexTerrain.voidPylon, 8, 1],
-      ['vc4', 'Deflector Shield', HexTerrain.deflectorShield, 8, 1],
+      ['vc4', 'Deflector Shield', HexTerrain.deflectorShield, 9, 1],
     ])
     expect(piecesSoFar[Pieces.twoWayPylon].isObstaclePiece).toBe(true)
     expect(piecesSoFar[Pieces.threeWayPylon].isObstaclePiece).toBe(true)
@@ -329,7 +338,74 @@ describe('VC gating (Include VC unit/terrain data off)', () => {
       count: 1,
     })
     expect(countPiecesUsedWithLaurStacking([marker])).toEqual({})
+    expect(countVoidMarkers([marker])).toBe(1)
     expect(getPiecesMissingFromCollection([marker], {})).toEqual([])
+  })
+
+  it.each([
+    { inventoryID: Pieces.voidMat, resumePaintAfterPick: false },
+    { inventoryID: Pieces.voidMarker, resumePaintAfterPick: false },
+    { inventoryID: Pieces.voidMarker, resumePaintAfterPick: true },
+  ])(
+    'leaves table-level $inventoryID for the capture pick with paint $resumePaintAfterPick',
+    ({ inventoryID, resumePaintAfterPick }) => {
+      const previousState = useBoundStore.getState()
+      try {
+        const marker = bp('picked-void-piece', inventoryID, A, 4)
+        useBoundStore.setState({
+          boardPieces: [marker],
+          boardHexes: {},
+          penMode: PICK_PEN_MODE,
+          resumePaintAfterPick,
+          selectedPieceIDs: [],
+        })
+        const state = useBoundStore.getState()
+        const handleClick = createMapClickHandler({
+          ...state,
+          objectiveMarkerMapHexIDs: new Set(),
+        })
+
+        handleClick(
+          {
+            button: 0,
+            stopPropagation: () => undefined,
+          } as unknown as ThreeEvent<PointerEvent>,
+          { ...A, altitude: 0 } as BoardHex,
+        )
+
+        expect(useBoundStore.getState().penMode).toBe(PICK_PEN_MODE)
+        pickPieceAsPenMode(marker.uid)
+        endPick()
+        const picked = useBoundStore.getState()
+        expect(picked.lastPenMode).toBe(inventoryID)
+        expect(picked.penModeRotation).toBe(4)
+        expect(picked.selectedPieceIDs).toEqual([])
+        expect(picked.penMode).toBe(
+          resumePaintAfterPick ? inventoryID : SELECT_PEN_MODE,
+        )
+      } finally {
+        useBoundStore.setState(previousState)
+      }
+    },
+  )
+
+  it('does not select a Void Marker on the click that picks it', () => {
+    expect(
+      shouldSelectVoidMatHitTarget({
+        isNearest: true,
+        button: 0,
+        isSelectPen: true,
+        pickedFromMap: true,
+      }),
+    ).toBe(false)
+    expect(
+      shouldSelectVoidMatHitTarget({
+        isNearest: true,
+        button: 0,
+        isSelectPen: true,
+        pickedFromMap: false,
+      }),
+    ).toBe(true)
   })
 
   it('never offers a pylon to Adapt as a substitute for another obstacle', () => {
@@ -426,6 +502,38 @@ describe('Deflector Shield', () => {
     expect(conflictsOnTable([pylonA, pylonB, shield])).toEqual([])
     // Order does not matter: the shield first, then its pylons.
     expect(conflictsOnTable([shield, pylonA, pylonB])).toEqual([])
+  })
+
+  it('lets land over a bare pylon at level 9, and over a shield at level 10', () => {
+    const conflictsWithLand = (
+      board: BoardPiece[],
+      inventoryID: string,
+      coords: CubeCoordinate,
+      level: number,
+    ) =>
+      conflictsOnTable([
+        ...board,
+        bp('land', inventoryID, coords, 0, level - 1),
+      ])
+    expect(conflictsWithLand([pylonA], Pieces.grass1, A, 8)).toEqual([
+      'land',
+      'pylon-a',
+    ])
+    expect(conflictsWithLand([pylonA], Pieces.grass1, A, 9)).toEqual([])
+    // A 2-hex tile across the edge the shield stands on, then a tile over the
+    // pylon that holds the shield's end.
+    const all = [pylonA, pylonB, shield]
+    const west = hexUtilsAdd(A, HEX_DIRECTIONS[2])
+    for (const [land, coords] of [
+      [Pieces.grass2, west],
+      [Pieces.grass1, A],
+    ] as const) {
+      expect(conflictsWithLand(all, land, coords, 9)).toEqual([
+        'land',
+        'shield',
+      ])
+      expect(conflictsWithLand(all, land, coords, 10)).toEqual([])
+    }
   })
 
   it('is unsupported (amber) with one end free', () => {
@@ -574,7 +682,7 @@ describe('Deflector Shield', () => {
         [...ends.map((end) => end.featureId), edge].sort(),
       )
       for (const cell of cells) {
-        expect([cell.bottom, cell.top]).toEqual([2, 10])
+        expect([cell.bottom, cell.top]).toEqual([2, 11])
       }
     }
     expect(

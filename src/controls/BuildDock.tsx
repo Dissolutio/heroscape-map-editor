@@ -1,11 +1,18 @@
 import type { CameraControls } from '@react-three/drei'
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import {
   penModeLabel,
   pickerFamilyFor,
   pickerFamilyNames,
 } from '../data/buildPickerFamilies'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
+import { setPieceCategoryCycleOptions } from '../data/pieceCategoryCycle'
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkers'
 import { isPaintingPenMode, isPaintOn } from '../data/penMode'
 import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
@@ -106,6 +113,21 @@ export function BuildDock({
     !phone &&
     families.some((name) => name !== MAP_MARKS) &&
     countDockPieces(stock) < FEW_PIECES
+  const dockGroups = stock.groupsForFamily(family ?? '')
+  const shownMarkGroup =
+    dockGroups.find((group) => group.heading === markGroup) ?? dockGroups[0]
+  const cycleIDs = few
+    ? [...stock.ids].filter((id) => pickerFamilyFor.get(id) !== MAP_MARKS)
+    : family === MAP_MARKS
+      ? (shownMarkGroup?.ids ?? [])
+      : dockGroups.flatMap((group) => group.ids)
+  const cycleOptions = cycleIDs.map((id) => ({
+    id,
+    enabled: stock.left(id) !== 0,
+  }))
+  useLayoutEffect(() => {
+    setPieceCategoryCycleOptions(cycleOptions, family === MAP_MARKS)
+  })
   const folded = !few && foldedValue === '1'
   // A marker is set up before it is placed, in Map marks.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the marker pen starts
