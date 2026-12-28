@@ -196,7 +196,7 @@ export default function ViewingLevelInput({
                 <p className="m-0 text-muted-foreground text-xs">{`of ${maxLevel}${is2DOverlayLevelEnabled && is2DOpen ? ` (overlay ${overlayLevel})` : ''}`}</p>
               )}
             </div>
-            <div className="flex max-h-28 flex-col-reverse gap-0.5 overflow-auto">
+            <div className="level-stack flex max-h-28 flex-col-reverse gap-0.5 overflow-auto">
               {levelBars.map((bar) => (
                 <button
                   key={bar.level}

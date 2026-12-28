@@ -468,11 +468,35 @@
     white-space: nowrap;
   }
   .dock-level .viewing-level-desktop input {
-    width: 30px;
+    /* Room for "1.5", at one width so the bars don't move. */
+    width: 3ch;
     font-size: 28px;
   }
+  /* Thin lines, thinner on tall maps, to stay within the top row. The gap is
+     part of each button, so there is no dead space between them. */
+  .dock-level .level-stack {
+    max-height: 48px;
+    gap: 0;
+    overflow: hidden;
+  }
   .dock-level .viewing-level-desktop button[aria-label^="View level"] {
-    width: 14px;
+    flex: 0 1 5px;
+    align-items: flex-start;
+    height: 5px;
+    min-height: 0;
+    border-radius: 0;
+  }
+  .dock-level .level-stack .level-bar {
+    height: calc(100% - 1px);
+    border-radius: 1px;
+  }
+  .dock-level .level-stack .level-bar[data-above="true"] {
+    background-image: linear-gradient(
+      90deg,
+      var(--bar) calc(100% - 3px),
+      transparent 0
+    );
+    background-size: calc((100% + 3px) / 4) 100%;
   }
   .dock-level .viewing-level-desktop button:not([aria-label^="View level"]) {
     width: 36px;
