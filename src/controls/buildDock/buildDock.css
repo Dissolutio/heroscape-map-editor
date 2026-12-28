@@ -108,8 +108,16 @@
   top: 0;
   right: 3px;
   background: var(--secondary);
+  color: var(--secondary-foreground);
   padding: 2px;
   border-radius: 4px;
+}
+/* Dim a disabled tile's contents, not its count, which has to stay readable. */
+.pull-dock .stock:disabled {
+  opacity: 1;
+}
+.pull-dock .stock:disabled > :not(b) {
+  opacity: 0.4;
 }
 .stock.family {
   position: sticky;
