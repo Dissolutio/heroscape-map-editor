@@ -3,6 +3,10 @@ import { noop } from 'lodash'
 import React, { useEffect, useState } from 'react'
 import { piecesSoFar } from '../../data/pieces'
 import { getShipDeckPointerHex } from '../../data/shipDeck'
+import {
+  canDragLandOverShipDeck,
+  reportShipDeckDragTarget,
+} from '../drag/dragController'
 import usePieceHoverState from '../../hooks/usePieceHoverState'
 import useBoundStore from '../../store/store'
 import type { BoardHex, BoardPiece, CubeCoordinate } from '../../types'
@@ -45,6 +49,8 @@ export function ShipWall({ pid, bp, onPointerUp }: ShipWallProps) {
   const selectedPiece = piecesSoFar[pieceKey]
   const isSolidLandPenMode =
     selectedPiece && isSolidTerrainHex(selectedPiece.terrain)
+  const isSolidLandPointerActive = () =>
+    Boolean(isSolidLandPenMode) || canDragLandOverShipDeck(pid)
 
   // the deck sections' hexes, at the deck altitude (see getShipDeckPointerHex)
   const getForwardBuildableHex = (): BoardHex =>
@@ -53,7 +59,7 @@ export function ShipWall({ pid, bp, onPointerUp }: ShipWallProps) {
     bp ? getShipDeckPointerHex(bp, 'aft', boardHexes) : ({} as BoardHex)
 
   const onPointerEnterForwardBuildable = (e: ThreeEvent<PointerEvent>) => {
-    if (!isSolidLandPenMode) return
+    if (!isSolidLandPointerActive()) return
     setHoveredBuildableSection('forward')
     toggleHoveredPieceID(pid ?? '')
     toggleHoveredHex(getForwardBuildableHex())
@@ -61,7 +67,7 @@ export function ShipWall({ pid, bp, onPointerUp }: ShipWallProps) {
   }
 
   const onPointerEnterAftBuildable = (e: ThreeEvent<PointerEvent>) => {
-    if (!isSolidLandPenMode) return
+    if (!isSolidLandPointerActive()) return
     setHoveredBuildableSection('aft')
     toggleHoveredPieceID(pid ?? '')
     toggleHoveredHex(getAftBuildableHex())
@@ -126,12 +132,54 @@ export function ShipWall({ pid, bp, onPointerUp }: ShipWallProps) {
     onPointerUpBody(e)
   }
 
+  const onPointerMoveForwardBuildable = (e: ThreeEvent<PointerEvent>) => {
+    if (!pid) return
+    const targetSection = reportShipDeckDragTarget(
+      'forward',
+      getForwardBuildableHex(),
+      getAftBuildableHex(),
+      pid,
+      { x: e.point.x, z: e.point.z },
+      { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
+    )
+    if (
+      targetSection &&
+      canDragLandOverShipDeck(pid) &&
+      (hoveredBuildableSection !== targetSection || hoveredPieceID !== pid)
+    ) {
+      setHoveredBuildableSection(targetSection)
+      toggleHoveredPieceID(pid)
+    }
+    if (targetSection) e.stopPropagation()
+  }
+
+  const onPointerMoveAftBuildable = (e: ThreeEvent<PointerEvent>) => {
+    if (!pid) return
+    const targetSection = reportShipDeckDragTarget(
+      'aft',
+      getAftBuildableHex(),
+      getForwardBuildableHex(),
+      pid,
+      { x: e.point.x, z: e.point.z },
+      { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
+    )
+    if (
+      targetSection &&
+      canDragLandOverShipDeck(pid) &&
+      (hoveredBuildableSection !== targetSection || hoveredPieceID !== pid)
+    ) {
+      setHoveredBuildableSection(targetSection)
+      toggleHoveredPieceID(pid)
+    }
+    if (targetSection) e.stopPropagation()
+  }
+
   // Never trust the local section alone: see getActiveDeckSection
   const activeDeckSection = getActiveDeckSection({
     section: hoveredBuildableSection,
     pid,
     hoveredPieceID,
-    isSolidLandPenMode: Boolean(isSolidLandPenMode),
+    isSolidLandPenMode: isSolidLandPointerActive(),
   })
   useEffect(() => {
     if (hoveredBuildableSection !== null && activeDeckSection === null) {
@@ -172,15 +220,16 @@ export function ShipWall({ pid, bp, onPointerUp }: ShipWallProps) {
         geometry={nodes.ShipWallForwardBuildable.geometry}
         userData={{ shipDeckUID: pid ?? null, shipDeckSection: 'forward' }}
         onPointerUp={(e) => (pid ? onPointerUpForwardBuildable(e) : noop())}
+        onPointerMove={onPointerMoveForwardBuildable}
         onPointerEnter={(e) =>
-          pid && isSolidLandPenMode
+          pid && isSolidLandPointerActive()
             ? onPointerEnterForwardBuildable(e)
             : pid
               ? onPointerEnterNonBuildable(e)
               : noop()
         }
         onPointerOut={(e) =>
-          pid && isSolidLandPenMode
+          pid && isSolidLandPointerActive()
             ? onPointerOutBuildable(e)
             : pid
               ? onPointerOutNonBuildable(e)
@@ -202,15 +251,16 @@ export function ShipWall({ pid, bp, onPointerUp }: ShipWallProps) {
         geometry={nodes.ShipWallAftBuildable.geometry}
         userData={{ shipDeckUID: pid ?? null, shipDeckSection: 'aft' }}
         onPointerUp={(e) => (pid ? onPointerUpAftBuildable(e) : noop())}
+        onPointerMove={onPointerMoveAftBuildable}
         onPointerEnter={(e) =>
-          pid && isSolidLandPenMode
+          pid && isSolidLandPointerActive()
             ? onPointerEnterAftBuildable(e)
             : pid
               ? onPointerEnterNonBuildable(e)
               : noop()
         }
         onPointerOut={(e) =>
-          pid && isSolidLandPenMode
+          pid && isSolidLandPointerActive()
             ? onPointerOutBuildable(e)
             : pid
               ? onPointerOutNonBuildable(e)

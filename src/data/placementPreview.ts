@@ -344,6 +344,7 @@ export function getPlacementPreviewState(
   }
   if (piece.id === Pieces.shipWall && !('blocked' in resolution)) {
     // Ship Walls may be placed anywhere; this only flags them amber.
+    const unsupportedUIDs = getBoardUnsupportedUIDs(board)
     const support = evaluateShipWallSupport(
       {
         altitude: resolution.altitude,
@@ -352,6 +353,20 @@ export function getPlacementPreviewState(
       },
       board.boardHexes,
       board.boardPieces,
+      (uid) => !unsupportedUIDs.has(uid),
+      (uid) => {
+        const land = board.boardPieces.find(
+          (candidate) => candidate.uid === uid,
+        )
+        return Boolean(
+          land &&
+            getPieceSupport(board, land, {
+              isSupportedProvider: (providerUID) =>
+                !unsupportedUIDs.has(providerUID),
+              excludedShipDeckUID: 'placement-preview-ship-wall',
+            }).supported,
+        )
+      },
     )
     unsupported = !support.supported
     if (unsupported) {
@@ -368,7 +383,6 @@ export function getPlacementPreviewState(
         board,
         targetKey(piece, resolution, 'ship-wall'),
         () => {
-          const unsupportedUIDs = getBoardUnsupportedUIDs(board)
           return getUnsupportedReasonText(board, previewPiece, unsupportedUIDs)
         },
       )
