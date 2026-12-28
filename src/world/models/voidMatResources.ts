@@ -74,6 +74,8 @@ export function getVoidMatMaterial(
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
     })
+    // Keeps the printed stars and hex lines readable under a higher level.
+    material.userData.lowerLevelOpacity = 0.82
     materials.set(key, material)
   }
   return material

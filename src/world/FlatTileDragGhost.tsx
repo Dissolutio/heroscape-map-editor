@@ -1,3 +1,4 @@
+import { isVoidMatPieceID } from '../data/voidMat'
 import { getFlatTileRecipe } from '../flat-tiles/converter'
 import type { BoardHex, BoardHexes, BoardPiece } from '../types'
 import { FlatTileSymbol } from './FlatTileSymbol'
@@ -15,7 +16,11 @@ export function FlatTileDragGhost({
   isShipDeckUnder?: boolean
 }) {
   const recipe = getFlatTileRecipe(bp.inventoryID)
-  if (!recipe || recipe.coverage === 'none') {
+  if (
+    !recipe ||
+    recipe.coverage === 'none' ||
+    isVoidMatPieceID(bp.inventoryID)
+  ) {
     return (
       <PieceGhost3D
         bp={bp}
