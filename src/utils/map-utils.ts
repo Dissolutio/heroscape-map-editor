@@ -245,7 +245,9 @@ export const pillarSideRotationsFlip: { [rotation: number]: number } = {
   [4.5]: 1.5,
 }
 export function encodeFilename(str: string) {
-  return str.replace(/[^\w]/g, '_')
+  // Letters and digits of any language stay. \p{M} is their accents and vowel
+  // signs, which can be characters of their own.
+  return str.replace(/[^\p{L}\p{M}\p{N}_]/gu, '_')
 }
 export function genPieceID(
   boardHexID: string,

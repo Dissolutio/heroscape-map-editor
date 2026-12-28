@@ -19,6 +19,8 @@ import {
 import { deleteSelectedPieces } from './deleteSelectedPieces'
 import { piecesSoFar } from '../data/pieces'
 import { PieceFootprintPreview } from './PieceFootprintPreview'
+import { PiecePickerIcon } from './PiecePickerIcon'
+import { pickerFamilyFor } from '../data/buildPickerFamilies'
 import useBoundStore from '../store/store'
 import { SELECT_PEN_MODE } from '../types'
 import { rotateSelectedPieces } from './rotateSelectedPieces'
@@ -206,12 +208,15 @@ export function SelectedPieceToolbox({
         className="build-toolbox-preview"
         data-testid="selected-piece-toolbox-preview"
       >
-        {firstPiece && (
-          <PieceFootprintPreview
-            inventoryID={firstPiece.inventoryID}
-            rotation={firstPiece.rotation}
-          />
-        )}
+        {firstPiece &&
+          (pickerFamilyFor.get(firstPiece.inventoryID) === 'Map marks' ? (
+            <PiecePickerIcon id={firstPiece.inventoryID} />
+          ) : (
+            <PieceFootprintPreview
+              inventoryID={firstPiece.inventoryID}
+              rotation={firstPiece.rotation}
+            />
+          ))}
         <div>
           <strong>{title}</strong>
           {conflictedSelection ? (
