@@ -21,6 +21,7 @@ export function MobileQuickActions({
       {is2DOpen && <UndoRedoButtonGroup compact />}
       <IconButton
         aria-label="Level Down"
+        title="View one level down"
         className="size-11"
         disabled={!actions.canDecrementViewingLevel}
         onClick={actions.decrementViewingLevel}
@@ -32,6 +33,7 @@ export function MobileQuickActions({
       </span>
       <IconButton
         aria-label="Level Up"
+        title="View one level up"
         className="size-11"
         disabled={!actions.canIncrementViewingLevel}
         onClick={actions.incrementViewingLevel}

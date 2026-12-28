@@ -218,6 +218,8 @@ export function CameraPill({
           aria-label={isBirdsEye ? lockLabel : 'Zoom to map'}
           aria-expanded={isBirdsEye ? undefined : dialOpen}
           aria-controls={isBirdsEye ? undefined : 'camera-dial-actions'}
+          // its hold fans out the actions
+          data-no-touch-tip={isBirdsEye ? undefined : ''}
           data-active={isBirdsEye && locked ? '' : undefined}
           title={
             isBirdsEye
@@ -287,6 +289,7 @@ export function CameraPill({
         )}
         <IconButton
           aria-label={dialOpen ? 'Close camera actions' : 'Open camera actions'}
+          title={dialOpen ? 'Close camera actions' : 'More camera actions'}
           aria-expanded={dialOpen}
           aria-controls="camera-dial-actions"
           className="camera-dial-arrow"

@@ -194,6 +194,7 @@ export default function ViewingLevelInput({
             <div className="flex flex-col gap-1">
               <IconButton
                 aria-label="Level Up"
+                title="View one level up"
                 disabled={!canStepUp}
                 onClick={() => stepLevel(1)}
               >
@@ -201,6 +202,7 @@ export default function ViewingLevelInput({
               </IconButton>
               <IconButton
                 aria-label="Level Down"
+                title="View one level down"
                 disabled={!canStepDown}
                 onClick={() => stepLevel(-1)}
               >
@@ -222,6 +224,7 @@ export default function ViewingLevelInput({
           <legend className="sr-only">Viewing level</legend>
           <IconButton
             aria-label="Level Down"
+            title="View one level down"
             disabled={!canStepDown}
             onClick={() => stepLevel(-1)}
           >
@@ -243,6 +246,7 @@ export default function ViewingLevelInput({
           </div>
           <IconButton
             aria-label="Level Up"
+            title="View one level up"
             disabled={!canStepUp}
             onClick={() => stepLevel(1)}
           >
