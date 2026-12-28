@@ -32,11 +32,17 @@ import useBoundStore, { flushMapAutosave } from '../store/store'
 import { warnAboutLoadedMap } from '../utils/warnAboutLoadedMap'
 import { DIALOGS } from './dialogNames'
 
-const formatDate = (time: number) =>
-  new Date(time).toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+/** Short, to fit one line on a phone: the time this year, else the year. */
+const formatDate = (time: number) => {
+  const date = new Date(time)
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    ...(date.getFullYear() === new Date().getFullYear()
+      ? { hour: 'numeric', minute: '2-digit' }
+      : { year: 'numeric' }),
   })
+}
 
 export default function MyMapsDialog() {
   const isOpen = useBoundStore((s) => s.currentDialog) === DIALOGS.myMaps
@@ -230,9 +236,7 @@ function MapRow({
     )
   }
 
-  const details = `${formatDate(map.savedAt)} · ${map.pieceCount} ${
-    map.pieceCount === 1 ? 'piece' : 'pieces'
-  }`
+  const pieces = `${map.pieceCount} ${map.pieceCount === 1 ? 'piece' : 'pieces'}`
   return (
     <li className="flex items-center gap-1 py-1">
       <button
@@ -244,10 +248,12 @@ function MapRow({
       >
         <span className="block truncate font-medium">{map.name}</span>
         <span className="block text-muted-foreground text-sm">
-          {isOpenMap && (
-            <span className="font-medium text-primary">Open now · </span>
+          {isOpenMap ? (
+            <span className="font-medium text-primary">Open now</span>
+          ) : (
+            formatDate(map.savedAt)
           )}
-          {details}
+          {` · ${pieces}`}
         </span>
       </button>
       <IconButton

@@ -17,6 +17,7 @@ export function HexDirectionPad({
   disabledDirections,
   cameraRotation = 0,
   isRing = false,
+  isSmall = false,
   onHoldStart,
   onHoldEnd,
 }: {
@@ -28,6 +29,8 @@ export function HexDirectionPad({
   cameraRotation?: number
   /** Big round buttons in a circle, for thumbs. */
   isRing?: boolean
+  /** The same circle for a mouse, in the selected piece panel. */
+  isSmall?: boolean
   onHoldStart?: (direction: number) => void
   onHoldEnd?: () => void
 }) {
@@ -38,7 +41,7 @@ export function HexDirectionPad({
       aria-label={label}
       className={
         isRing
-          ? 'hex-direction-ring'
+          ? `hex-direction-ring${isSmall ? ' hex-direction-ring--small' : ''}`
           : 'grid w-max grid-cols-[repeat(4,48px)] grid-rows-[48px] gap-x-0.5 py-6'
       }
       style={{ transform: `rotate(${cameraRotation}rad)` }}
