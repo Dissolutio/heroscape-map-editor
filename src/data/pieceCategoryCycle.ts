@@ -5,6 +5,36 @@ export type PieceCategoryOption = {
   enabled: boolean
 }
 
+export type PieceCategoryCycleOptions = {
+  pieces: PieceCategoryOption[]
+  mapMarks: boolean
+}
+
+let categoryOptions: PieceCategoryCycleOptions = {
+  pieces: [],
+  mapMarks: false,
+}
+let rememberedPieceSize = 0
+
+export function setPieceCategoryCycleOptions(
+  pieces: PieceCategoryOption[],
+  mapMarks: boolean,
+) {
+  categoryOptions = { pieces, mapMarks }
+}
+
+export function getPieceCategoryCycleOptions() {
+  return categoryOptions
+}
+
+export function rememberPieceCategorySize(size: number) {
+  if (size > 0) rememberedPieceSize = size
+}
+
+export function getRememberedPieceCategorySize(fallback: number) {
+  return rememberedPieceSize || fallback
+}
+
 const kindFor = (id: string, mapMarks: boolean) => {
   if (mapMarks) return id
   const piece = piecesSoFar[id]

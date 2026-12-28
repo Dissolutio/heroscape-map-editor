@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { Pieces } from '../types'
 import {
+  getPieceCategoryCycleOptions,
   getNextPieceInCategory,
+  getRememberedPieceCategorySize,
+  rememberPieceCategorySize,
+  setPieceCategoryCycleOptions,
   type PieceCategoryOption,
 } from './pieceCategoryCycle'
 
@@ -78,5 +82,45 @@ describe('piece category cycling', () => {
         true,
       ),
     ).toBe(Pieces.startZone2)
+  })
+
+  it('keeps the last chosen size across kinds that do not offer it', () => {
+    rememberPieceCategorySize(3)
+    const rememberedSize = getRememberedPieceCategorySize(1)
+    const category = options(
+      Pieces.grass1,
+      Pieces.grass2,
+      Pieces.grass3,
+      Pieces.road1,
+      Pieces.rock3,
+    )
+    const road = getNextPieceInCategory(
+      category,
+      Pieces.grass3,
+      rememberedSize,
+      false,
+    )
+    expect(road).toBe(Pieces.road1)
+    expect(
+      getNextPieceInCategory(
+        category,
+        road ?? '',
+        getRememberedPieceCategorySize(1),
+        false,
+      ),
+    ).toBe(Pieces.rock3)
+
+    rememberPieceCategorySize(2)
+    expect(getRememberedPieceCategorySize(1)).toBe(2)
+  })
+
+  it('keeps dock options in module state rather than requiring DOM data', () => {
+    const pieces = options(Pieces.grass1, Pieces.rock1)
+    setPieceCategoryCycleOptions(pieces, false)
+
+    expect(getPieceCategoryCycleOptions()).toEqual({
+      pieces,
+      mapMarks: false,
+    })
   })
 })

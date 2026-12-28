@@ -11,7 +11,8 @@ import {
 } from '../data/flatPieceSizes'
 import {
   getNextPieceInCategory,
-  type PieceCategoryOption,
+  getPieceCategoryCycleOptions,
+  getRememberedPieceCategorySize,
 } from '../data/pieceCategoryCycle'
 import { getInfiniteMapContentBounds } from '../data/infiniteMap'
 import { getConvertTerrainAvailability } from './convertTerrainAvailability'
@@ -509,37 +510,25 @@ export const useApplyHotkeys = ({
   const cyclePieceInCategory = (direction: 1 | -1) => {
     const state = useBoundStore.getState()
     if (state.currentDialog || document.querySelector('[role="dialog"]')) return
-    const dock = document.querySelector<HTMLElement>('[data-cycle-pieces]')
+    const dock = document.querySelector<HTMLElement>(
+      '[aria-label="Build dock"]',
+    )
     if (!dock) return
 
-    let options: PieceCategoryOption[]
-    try {
-      options = JSON.parse(dock.dataset.cyclePieces ?? '[]')
-    } catch {
-      return
-    }
-    if (
-      !Array.isArray(options) ||
-      !options.every(
-        (option) =>
-          typeof option?.id === 'string' && typeof option.enabled === 'boolean',
-      )
-    )
-      return
-
+    const { pieces, mapMarks } = getPieceCategoryCycleOptions()
     const activeID =
       state.penMode === OBJECTIVE_MARKER_PEN_MODE
         ? state.penMode
         : getPieceIDForPenMode(state.lastPenMode, state.lastPenSize)
     const nextID = getNextPieceInCategory(
-      options,
+      pieces,
       activeID,
-      state.lastPenSize,
-      dock.dataset.cycleMapMarks === 'true',
+      getRememberedPieceCategorySize(state.lastPenSize),
+      mapMarks,
       direction,
     )
     if (!nextID) return
-    choosePiece(nextID, isPaintOn(state))
+    choosePiece(nextID, isPaintOn(state), true)
     scrollDockPieceIntoView(dock, nextID)
   }
   const togglePenModePowerGlyph = () => togglePenMode(Pieces.glyphPower)

@@ -1,11 +1,18 @@
 import type { CameraControls } from '@react-three/drei'
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import {
   penModeLabel,
   pickerFamilyFor,
   pickerFamilyNames,
 } from '../data/buildPickerFamilies'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
+import { setPieceCategoryCycleOptions } from '../data/pieceCategoryCycle'
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkers'
 import { isPaintingPenMode, isPaintOn } from '../data/penMode'
 import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
@@ -110,6 +117,9 @@ export function BuildDock({
     id,
     enabled: stock.left(id) !== 0,
   }))
+  useLayoutEffect(() => {
+    setPieceCategoryCycleOptions(cycleOptions, family === MAP_MARKS)
+  })
   const folded = !few && foldedValue === '1'
   // A marker is set up before it is placed, in Map marks.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the marker pen starts
@@ -144,8 +154,6 @@ export function BuildDock({
         aria-label="Build dock"
         className="build-controls-container"
         data-2d="true"
-        data-cycle-pieces={JSON.stringify(cycleOptions)}
-        data-cycle-map-marks={family === MAP_MARKS}
       >
         <MobileQuickActions actions={actions} />
         <div className="build-picker-contents">
@@ -186,8 +194,6 @@ export function BuildDock({
       data-layout={phone ? 'phone' : 'desktop'}
       data-folded={!phone && folded}
       data-few={few}
-      data-cycle-pieces={JSON.stringify(cycleOptions)}
-      data-cycle-map-marks={family === MAP_MARKS}
       className="pull-dock bg-card border-t"
     >
       {isShowingToolbox && !phone && (
