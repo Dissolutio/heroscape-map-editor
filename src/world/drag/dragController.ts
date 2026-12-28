@@ -46,6 +46,13 @@ import {
   shouldShowWheelHint,
 } from '../../data/dragRotation'
 import {
+  type FortressBannerAim,
+  aimFortressBanner,
+  getFortressBannerFits,
+  getHexEdgeMidpoint,
+  turnFortressBannerAim,
+} from '../../data/fortressBannerAim'
+import {
   findNearestFittingTableHex,
   footprintTouchesTableEdge,
 } from '../../data/dragBoundary'
@@ -103,6 +110,7 @@ let dragged: {
 let lastCancelReason: DragCancelReason | null = null
 let targetKey = ''
 let rotationSteps = 0
+let bannerAim: FortressBannerAim | null = null
 let wheelAccumulator = initialWheelRotationAccumulator
 let wheelListenerActive = false
 let hasShownWheelHint = false
@@ -583,6 +591,7 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
       forgetStoppedHovers()
       setPreview(null)
       rotationSteps = 0
+      bannerAim = null
       wheelAccumulator = initialWheelRotationAccumulator
       listenWheel()
       showWheelHint()
@@ -769,7 +778,19 @@ function onWindowWheelCapture(event: WheelEvent) {
 }
 
 function applyRotationStep(step: -1 | 1) {
-  rotationSteps = normalizeRotationSteps(rotationSteps + step)
+  // Turning a banner by hand goes round the battlements that are there.
+  const turned =
+    bannerAim && dragged?.target?.pointerHex.id === bannerAim.hexID
+      ? turnFortressBannerAim(bannerAim, step)
+      : null
+  if (turned && dragged) {
+    bannerAim = turned
+    rotationSteps = normalizeRotationSteps(
+      turned.rotation - dragged.bp.rotation,
+    )
+  } else {
+    rotationSteps = normalizeRotationSteps(rotationSteps + step)
+  }
   if (dragged?.target) {
     setTarget(dragged.target.pointerHex, dragged.targetWorldPoint)
   } else {
@@ -1005,6 +1026,7 @@ function beginPress(
   dragPointerScreen = getGhostScreenPoint(event)
   targetKey = ''
   rotationSteps = 0
+  bannerAim = null
   wheelAccumulator = initialWheelRotationAccumulator
   dispatch({
     type: 'press',
@@ -1324,11 +1346,39 @@ function setTarget(
         })
       : store.viewingLevel
   const policy = getPlacementPolicy(store.cameraMode, displayedLevel)
+  // A banner that is not moving with its battlement turns to face the one
+  // nearest the pointer. The point handed on is the middle of that edge.
+  let aimPoint = worldPoint
+  if (
+    piece.id === Pieces.fortressBanner &&
+    dragged.members.length === 1 &&
+    worldPoint
+  ) {
+    const { boardHexes, boardPieces, hexMap } = store
+    bannerAim = aimFortressBanner(
+      bannerAim,
+      hex,
+      worldPoint,
+      getFortressBannerFits(
+        hex,
+        { boardHexes, boardPieces, hexMap, setsUsed: hexMap.setsUsed },
+        dragged.bp.uid,
+        policy,
+      ),
+      normalizeRotationSteps(dragged.bp.rotation + rotationSteps),
+    )
+    if (bannerAim) {
+      rotationSteps = normalizeRotationSteps(
+        bannerAim.rotation - dragged.bp.rotation,
+      )
+      aimPoint = getHexEdgeMidpoint(hex, bannerAim.rotation)
+    }
+  }
   const key = `${getDragTargetKey(
     piece,
     dragged.bp,
     hex,
-    worldPoint,
+    aimPoint,
     dragged.members.length > 1,
   )}:rotation:${rotationSteps}:${policy.mode}:${displayedLevel}`
   if (key === targetKey) return
@@ -1419,7 +1469,7 @@ function setTarget(
     resolverPointerHex,
     transformed.grabOffset,
     transformed.members,
-    worldPoint,
+    aimPoint,
     policy,
   )
   const isOffMap = (candidate: DragTarget) =>
@@ -1606,6 +1656,7 @@ function cancel(reason: DragCancelReason) {
   dragPointerScreen = null
   targetKey = ''
   rotationSteps = 0
+  bannerAim = null
   wheelAccumulator = initialWheelRotationAccumulator
   unlistenWheel()
   restoreCamera()
@@ -1629,6 +1680,7 @@ function end() {
   dragPointerScreen = null
   targetKey = ''
   rotationSteps = 0
+  bannerAim = null
   wheelAccumulator = initialWheelRotationAccumulator
   restoreCamera()
   if (useBoundStore.getState().isDraggingPiece) {
