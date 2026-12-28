@@ -11,6 +11,7 @@ import './styles/globals.css'
 import './layout/index.css'
 import { ROUTES } from './ROUTES'
 import HomePage from './layout/HomePage'
+import { TouchTooltips } from './layout/TouchTooltips'
 import { useMuiMediaQuery } from './layout/useMuiMediaQuery'
 import { lazyWithRetry, reloadOnceForChunkError } from './utils/lazyWithRetry'
 
@@ -53,6 +54,7 @@ const App = () => {
     >
       <EventProvider>
         <TooltipProvider>
+          <TouchTooltips />
           <SnackbarProvider
             domRoot={snackbarRoot ?? undefined}
             classes={{ containerRoot: 'snackbar-container' }}

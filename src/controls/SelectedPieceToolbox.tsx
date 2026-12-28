@@ -226,7 +226,7 @@ export function SelectedPieceToolbox({
         {!selectedMarker && (
           <Button
             aria-label="Multi-select"
-            title="Multi-select"
+            title={multi ? 'Stop selecting several' : 'Select several pieces'}
             aria-pressed={multi}
             variant={multi ? 'default' : 'outline'}
             className="size-11 min-h-11 min-w-11 shrink-0 p-0"
@@ -246,6 +246,7 @@ export function SelectedPieceToolbox({
         )}
         <Button
           className="build-toolbox-done"
+          title="Finish with this selection"
           onClick={() => {
             useBoundStore.getState().setIsPhoneMultiSelect(false)
             if (selectedMarker) {
@@ -276,6 +277,7 @@ export function SelectedPieceToolbox({
         {!selectedMarker && (
           <Button
             aria-label="Rotate piece"
+            title="Turn the piece"
             onClick={() => rotateSelectedPieces(1)}
             variant="outline"
           >
@@ -286,6 +288,7 @@ export function SelectedPieceToolbox({
         {!selectedMarker && (
           <Button
             aria-label="Level Up"
+            title="Move up one level"
             onClick={() => moveLevel(1)}
             variant="outline"
           >
@@ -296,6 +299,7 @@ export function SelectedPieceToolbox({
         {!selectedMarker && (
           <Button
             aria-label="Level Down"
+            title="Move down one level"
             disabled={!canMoveDown}
             onClick={() => moveLevel(-1)}
             variant="outline"
@@ -306,6 +310,7 @@ export function SelectedPieceToolbox({
         )}
         <Button
           aria-label="Move"
+          title="Step it one hex at a time"
           aria-pressed={moveOpen}
           onClick={() => {
             const dock = document.querySelector('.pull-dock')
@@ -319,6 +324,7 @@ export function SelectedPieceToolbox({
         </Button>
         <Button
           aria-label="Delete"
+          title="Delete what is selected"
           onClick={deleteSelectedPieces}
           variant="destructive-outline"
         >

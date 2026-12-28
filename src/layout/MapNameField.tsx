@@ -1,6 +1,7 @@
 import { MdAutorenew } from 'react-icons/md'
 import { IconButton } from '@/components/ui/button'
 import { TextField } from '@/components/ui/input'
+import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { genRandomMapName } from '../utils/genRandomMapName'
 
 export function MapNameField({
@@ -10,12 +11,13 @@ export function MapNameField({
   value: string
   onChange: (value: string) => void
 }) {
+  const touch = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   return (
     <div className="flex w-full items-center gap-1 px-1 py-4">
       <TextField
         id="newMapName"
         // biome-ignore lint/a11y/noAutofocus: the dialog opens to name the map
-        autoFocus
+        autoFocus={!touch}
         required
         value={value}
         name="newMapName"

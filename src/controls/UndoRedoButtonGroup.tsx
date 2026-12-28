@@ -25,8 +25,8 @@ const UndoRedoButtonGroup = ({ compact = false }: { compact?: boolean }) => {
         variant={compact ? 'plain' : 'default'}
         title={
           showHotkeyHints
-            ? `(ctrl/cmd + Z) (${pastStates.length} undoable actions)`
-            : `${pastStates.length} undoable actions`
+            ? `Undo, ctrl/cmd + Z (${pastStates.length} undoable actions)`
+            : `Undo (${pastStates.length} undoable actions)`
         }
         aria-label={`Undo (${pastStates.length} undoable actions)`}
         onClick={() => undoWithSelectionRestore()}
@@ -45,8 +45,8 @@ const UndoRedoButtonGroup = ({ compact = false }: { compact?: boolean }) => {
         variant={compact ? 'plain' : 'default'}
         title={
           showHotkeyHints
-            ? `(ctrl/cmd + Y) (${futureStates.length} redoable actions)`
-            : `${futureStates.length} redoable actions`
+            ? `Redo, ctrl/cmd + Y (${futureStates.length} redoable actions)`
+            : `Redo (${futureStates.length} redoable actions)`
         }
         aria-label={`Redo (${futureStates.length} undoable actions)`}
         onClick={() => redoWithSelectionRestore()}

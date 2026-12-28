@@ -20,6 +20,7 @@ import { ResizeShiftPanel } from '../controls/ResizeShiftPanel'
 import { ControlTabsListItemButton as Row } from '../controls/ControlTabsListItemButton'
 import { AdaptToCollectionDialog } from '../controls/AdaptToCollectionDialog'
 import { ControlsWidthContextProvider } from '../controls/useControlWidth'
+import { returnOnBack } from '../hooks/useBackButton'
 import useBoundStore from '../store/store'
 import type { MapFileState } from '../types'
 import { getCollectionLandSupply } from '../utils/adaptToCollection'
@@ -63,8 +64,13 @@ export function MapMenu({
     setOpen(false)
     setIsResizing(false)
   }
-  function launch(action: () => void) {
+  // for rows that open a dialog: the browser's Back comes back to this menu
+  const leave = () => {
     close()
+    returnOnBack(() => setOpen(true))
+  }
+  function launch(action: () => void) {
+    leave()
     action()
   }
   const logState = () => {
@@ -116,7 +122,7 @@ export function MapMenu({
           >
             <ControlsWidthContextProvider containerRef={drawerRef}>
               <h3>File</h3>
-              <FileControlsTab onAction={close} />
+              <FileControlsTab onAction={leave} />
               <h3>Map</h3>
               {mapShape !== 'infinite' && (
                 <>

@@ -5,6 +5,7 @@ export type HapticEvent =
   | 'mapBorder'
   | 'piecePlaced'
   | 'placementRefused'
+  | 'tooltip'
 
 const patterns: Record<HapticEvent, VibratePattern> = {
   longPress: 35,
@@ -13,6 +14,7 @@ const patterns: Record<HapticEvent, VibratePattern> = {
   mapBorder: 12,
   piecePlaced: 10,
   placementRefused: [24, 35, 24],
+  tooltip: 10,
 }
 
 export function triggerHaptic(event: HapticEvent, enabled: boolean) {

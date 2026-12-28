@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { TextField } from '@/components/ui/input'
-import { useMediaQuery } from '../hooks/useMediaQuery'
+import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { useSnackbar } from 'notistack'
 import * as React from 'react'
 import { useLocation } from 'wouter'
@@ -29,6 +29,7 @@ import { DIALOGS } from './dialogNames'
 
 export default function LoadMapFromUrlDialog() {
   const fullScreen = useMediaQuery('(max-width:900px)')
+  const touch = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const [, navigate] = useLocation()
   const { enqueueSnackbar, closeSnackbar } = useSnackbar()
   const [pastedUrl, setPastedUrl] = React.useState('')
@@ -113,7 +114,7 @@ export default function LoadMapFromUrlDialog() {
           </DialogDescription>
           <TextField
             // biome-ignore lint/a11y/noAutofocus: the dialog exists to take this input
-            autoFocus
+            autoFocus={!touch}
             required
             multiline
             rows={3}

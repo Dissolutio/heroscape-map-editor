@@ -156,3 +156,18 @@
   --black: #fffef9;
   --sub-white: #495e50;
 }
+
+/* A long press on a button shows its tooltip, not the browser's own menu or a
+   text selection (see TouchTooltips). */
+@media (pointer: coarse) {
+  button,
+  [role="button"] {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  button img {
+    -webkit-user-drag: none;
+  }
+}

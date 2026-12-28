@@ -54,6 +54,8 @@ export function HexDirectionPad({
               key={direction}
               aria-label={buttonLabel}
               title={buttonLabel}
+              // holding one repeats the step
+              data-no-touch-tip={onHoldStart ? '' : undefined}
               disabled={disabledDirections?.includes(direction)}
               onClick={(event) => {
                 // A press already moved it; this is for the keyboard.

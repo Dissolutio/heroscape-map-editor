@@ -47,6 +47,7 @@ function fakeWindow() {
     go: win.history.go,
     back: () => traverse(-1),
     forward: () => traverse(1),
+    press: () => emit('pointerdown'),
     index: () => index,
     href: () => entries[index].href,
   }
@@ -139,6 +140,63 @@ describe('back stack', () => {
     fake.back()
     await settle()
     expect(fake.href()).toBe('/hs?v=b')
+  })
+
+  it('returns to the menu that opened a dialog, only on Back', async () => {
+    const { fake, stack } = setup()
+    const reopen = vi.fn()
+    const menu = stack.add(vi.fn())
+    await settle()
+    menu()
+    stack.returnOnBack(reopen)
+    const close = vi.fn()
+    let release = stack.add(close)
+    await settle()
+    fake.back()
+    await settle()
+    expect(close).toHaveBeenCalledOnce()
+    expect(reopen).toHaveBeenCalledOnce()
+    release()
+
+    reopen.mockClear()
+    stack.returnOnBack(reopen)
+    release = stack.add(vi.fn())
+    await settle()
+    release()
+    await settle()
+    expect(reopen).not.toHaveBeenCalled()
+    expect(fake.index()).toBe(1)
+
+    stack.add(vi.fn())
+    await settle()
+    fake.back()
+    await settle()
+    expect(reopen).not.toHaveBeenCalled()
+  })
+
+  it('still returns after a StrictMode remount', async () => {
+    const { fake, stack } = setup()
+    const reopen = vi.fn()
+    const close = vi.fn()
+    stack.returnOnBack(reopen)
+    stack.add(close)()
+    stack.add(close)
+    await settle()
+    fake.back()
+    await settle()
+    expect(reopen).toHaveBeenCalledOnce()
+  })
+
+  it('forgets the menu if the person acts before anything opens', async () => {
+    const { fake, stack } = setup()
+    const reopen = vi.fn()
+    stack.returnOnBack(reopen)
+    fake.press()
+    stack.add(vi.fn())
+    await settle()
+    fake.back()
+    await settle()
+    expect(reopen).not.toHaveBeenCalled()
   })
 
   it('steps back off a dead entry reached by Forward', async () => {

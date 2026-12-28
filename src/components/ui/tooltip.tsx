@@ -7,8 +7,9 @@ import { cn } from '@/lib/utils'
  * Tooltip parts, shadcn style, on Base UI. For the common case use
  * `SimpleTooltip`, which wraps one element.
  *
- * Tooltips need a pointer that can hover. On touch screens, never put
- * information only in a tooltip.
+ * Tooltips need a pointer that can hover. On touch screens a long press shows
+ * them (TouchTooltips), which few people find, so never put information only
+ * in a tooltip.
  */
 function TooltipProvider({
   delay = 100,
@@ -98,6 +99,10 @@ function SimpleTooltip({
 
   const childProps = children.props as Record<string, unknown>
   const extraProps: Record<string, unknown> = {}
+  // read by the long press on touch, see TouchTooltips
+  if (typeof title === 'string' && !disabled) {
+    extraProps['data-touch-tip'] = title
+  }
   if (describeChild) {
     if (open && !disabled) extraProps['aria-describedby'] = descriptionId
   } else if (
