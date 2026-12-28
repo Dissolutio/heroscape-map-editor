@@ -486,18 +486,6 @@
     min-height: 0;
     border-radius: 0;
   }
-  .dock-level .level-stack .level-bar {
-    height: calc(100% - 1px);
-    border-radius: 1px;
-  }
-  .dock-level .level-stack .level-bar[data-above="true"] {
-    background-image: linear-gradient(
-      90deg,
-      var(--bar) calc(100% - 3px),
-      transparent 0
-    );
-    background-size: calc((100% + 3px) / 4) 100%;
-  }
   .dock-level .viewing-level-desktop button:not([aria-label^="View level"]) {
     width: 36px;
     height: 36px;
@@ -743,6 +731,20 @@
 @media (prefers-reduced-motion: reduce) {
   .level-bar {
     transition: none;
+  }
+}
+.pull-dock[data-layout="desktop"] {
+  .dock-level .level-stack .level-bar {
+    height: calc(100% - 1px);
+    border-radius: 1px;
+  }
+  .dock-level .level-stack .level-bar[data-above="true"] {
+    background-image: linear-gradient(
+      90deg,
+      var(--bar) calc(100% - 3px),
+      transparent 0
+    );
+    background-size: calc((100% + 3px) / 4) 100%;
   }
 }
 .dock-level .level-stack-mini {
