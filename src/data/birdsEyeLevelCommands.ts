@@ -53,6 +53,21 @@ export function getBirdsEyeLevels(
   return { levels, maximum }
 }
 
+/** Whether the level control can show this level on this map. */
+export function hasViewingLevel(
+  board: PlacementBoard,
+  level: number,
+  isBirdsEye: boolean,
+) {
+  if (isBirdsEye) {
+    return getBirdsEyeLevels(board, 0, false).levels.includes(level)
+  }
+  return (
+    level <= getBoardPiecesMaxLevel(board.boardPieces, board.boardHexes) &&
+    getCycleableLevels(board.boardPieces, board.boardHexes).includes(level)
+  )
+}
+
 export function planBirdsEyeLevelMove(
   board: PlacementBoard & { conflictedPieceUIDs: string[] },
   selected: readonly BoardPiece[],
