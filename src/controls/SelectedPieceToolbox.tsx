@@ -8,14 +8,13 @@ import {
 import { Button } from '@/components/ui/button'
 import {
   MdCheck,
-  MdCheckBoxOutlineBlank,
   MdDeleteOutline,
   MdKeyboardArrowDown,
   MdKeyboardArrowUp,
   MdOpenInFull,
   MdRotateRight,
-  MdSelectAll,
 } from 'react-icons/md'
+import { TbHexagonPlus, TbHexagonPlusFilled } from 'react-icons/tb'
 import { deleteSelectedPieces } from './deleteSelectedPieces'
 import { piecesSoFar } from '../data/pieces'
 import { PieceFootprintPreview } from './PieceFootprintPreview'
@@ -238,9 +237,9 @@ export function SelectedPieceToolbox({
             }}
           >
             {multi ? (
-              <MdSelectAll aria-hidden="true" />
+              <TbHexagonPlusFilled aria-hidden="true" />
             ) : (
-              <MdCheckBoxOutlineBlank aria-hidden="true" />
+              <TbHexagonPlus aria-hidden="true" />
             )}
           </Button>
         )}
