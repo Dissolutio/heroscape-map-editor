@@ -177,7 +177,7 @@ export const lavaFieldsPieceSet: PieceInventory = {
   [Pieces.lavaField24]: 2,
   [Pieces.lavaRockOutcrop1]: 3,
   [Pieces.lavaRockOutcrop3]: 1,
-  [Pieces.lava1]: 26, // 20 regular, 6 with holes for holding the 3 outcrop-1 pieces and 1 outcrop-3 piece
+  [Pieces.lava1]: 20, // 14 regular, 6 with holes for holding the 3 outcrop-1 pieces and 1 outcrop-3 piece
   [Pieces.lava3]: 3,
 }
 export const roadsOfValhallaPieceSet: PieceInventory = {
