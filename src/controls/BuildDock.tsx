@@ -98,6 +98,18 @@ export function BuildDock({
     !phone &&
     families.some((name) => name !== MAP_MARKS) &&
     countDockPieces(stock) < FEW_PIECES
+  const dockGroups = stock.groupsForFamily(family ?? '')
+  const shownMarkGroup =
+    dockGroups.find((group) => group.heading === markGroup) ?? dockGroups[0]
+  const cycleIDs = few
+    ? [...stock.ids].filter((id) => pickerFamilyFor.get(id) !== MAP_MARKS)
+    : family === MAP_MARKS
+      ? (shownMarkGroup?.ids ?? [])
+      : dockGroups.flatMap((group) => group.ids)
+  const cycleOptions = cycleIDs.map((id) => ({
+    id,
+    enabled: stock.left(id) !== 0,
+  }))
   const folded = !few && foldedValue === '1'
   // A marker is set up before it is placed, in Map marks.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the marker pen starts
@@ -132,6 +144,8 @@ export function BuildDock({
         aria-label="Build dock"
         className="build-controls-container"
         data-2d="true"
+        data-cycle-pieces={JSON.stringify(cycleOptions)}
+        data-cycle-map-marks={family === MAP_MARKS}
       >
         <MobileQuickActions actions={actions} />
         <div className="build-picker-contents">
@@ -172,6 +186,8 @@ export function BuildDock({
       data-layout={phone ? 'phone' : 'desktop'}
       data-folded={!phone && folded}
       data-few={few}
+      data-cycle-pieces={JSON.stringify(cycleOptions)}
+      data-cycle-map-marks={family === MAP_MARKS}
       className="pull-dock bg-card border-t"
     >
       {isShowingToolbox && !phone && (
