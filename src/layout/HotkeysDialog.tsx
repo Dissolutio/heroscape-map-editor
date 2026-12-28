@@ -26,6 +26,7 @@ import {
   updateActionHotkeys,
   type HotkeyAction,
 } from '../data/hotkeys'
+import { useBackButton } from '../hooks/useBackButton'
 import useBoundStore from '../store/store'
 
 type PendingConflict = {
@@ -82,6 +83,7 @@ export default function HotkeysDialog({
   open: boolean
   onClose: () => void
 }) {
+  useBackButton(open, onClose)
   const overrides = useBoundStore((state) => state.hotkeyOverrides)
   const setHotkeyOverrides = useBoundStore((state) => state.setHotkeyOverrides)
   const { enqueueSnackbar } = useSnackbar()

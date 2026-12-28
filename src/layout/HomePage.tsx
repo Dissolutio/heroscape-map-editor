@@ -5,12 +5,15 @@ import type { CameraControls } from '@react-three/drei'
 import React, { Suspense, useEffect, useRef, useState } from 'react'
 import type { Group, Object3DEventMap } from 'three'
 import { BuildDock } from '../controls/BuildDock'
+import { PHONE_DOCK_QUERY } from '../controls/buildDock/layout'
 import UndoRedoButtonGroup from '../controls/UndoRedoButtonGroup'
 import { type ReleaseNoteEntry, decideReleaseNotes } from '../data/releaseNotes'
 import { isE2E, isWhatsNewE2EOptIn } from '../e2e/isE2E'
 import { useAppReady } from '../e2e/useAppReady'
 import useAppUpdater from '../hooks/useAppUpdater'
 import useAutoLoadMapFile from '../hooks/useAutoLoadMapFile'
+import { useBackButton } from '../hooks/useBackButton'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import useShipBowDeckJoinNotice from '../hooks/useShipBowDeckJoinNotice'
 import { EditPieceInventoryDialog } from '../inventory/EditPieceInventoryDialog'
 import ViewMapInventoryDialog from '../inventory/ViewMapInventoryDialog'
@@ -109,6 +112,9 @@ export default function HomePage({
     setSettingsOpen(false)
     settingsTrigger.current?.focus()
   }
+  // On a phone the settings take the dock's place, so Back closes them.
+  const isPhone = useMediaQuery(PHONE_DOCK_QUERY)
+  useBackButton(settingsOpen && isPhone, closeSettings)
   const [unread, setUnread] = useState(0)
   const startupCheckHandled = useRef(false)
 
