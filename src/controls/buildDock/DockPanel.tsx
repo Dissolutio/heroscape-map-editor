@@ -88,7 +88,13 @@ export function DockPanel({
   )
   if (TERRAIN_FAMILIES.has(family))
     return (
-      <div className="dock-terrain" onKeyDown={moveFocus}>
+      // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
+      <div
+        role="group"
+        aria-label={`${family} pieces`}
+        className="dock-terrain"
+        onKeyDown={moveFocus}
+      >
         {shown.map((group) => (
           <section key={group.heading} aria-label={group.heading}>
             <h3>{group.heading}</h3>
@@ -124,7 +130,13 @@ export function DockPanel({
         </div>
       )}
       {marks && settings}
-      <div className="dock-tiles" onKeyDown={moveFocus}>
+      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout */}
+      <div
+        role="group"
+        aria-label={`${family} pieces`}
+        className="dock-tiles"
+        onKeyDown={moveFocus}
+      >
         {shown.flatMap((group) =>
           group.ids.map((id) => tile(id, shortDockLabel(id))),
         )}
