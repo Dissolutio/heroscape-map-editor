@@ -1,4 +1,5 @@
 import { withoutUndrawnExportPieces } from '../pdf-svg-shared/undrawnExportPieces'
+import { partition } from 'lodash'
 import { useMemo } from 'react'
 import { piecesSoFar } from '../data/pieces'
 import type { ObjectiveMarker } from '../data/objectiveMarkers'
@@ -20,6 +21,7 @@ import {
   getPieceKeyModel,
 } from '../pdf-svg-shared/pieceKey'
 import useBoundStore from '../store/store'
+import type { BoardHex } from '../types'
 import { boardPieceToDecodedPieceID, getOverlayLevel } from '../utils/map-utils'
 import {
   BURIED_MARKS_KEY,
@@ -170,11 +172,10 @@ const SvgMapDisplay = ({
       isSubLevel={piece.altitude < viewingLevel}
     />
   ))
-  const renderBoardHex = (hex: (typeof boardHexesArr)[number]) => {
-    const originHex = pieceOriginBySourceID.get(hex.id) ?? hex
+  const renderHex = (originHex: BoardHex, key: string) => {
     return (
       <SvgMapHex
-        key={hex.id}
+        key={key}
         hex={originHex}
         buriedMarksByUID={buriedMarksByUID}
         viewingLevel={
@@ -194,6 +195,31 @@ const SvgMapDisplay = ({
       />
     )
   }
+  const renderBoardHex = (hex: BoardHex) =>
+    renderHex(pieceOriginBySourceID.get(hex.id) ?? hex, hex.id)
+  const renderMissingOrigin = (hex: BoardHex) =>
+    hex.altitude <= viewingLevel
+      ? renderHex(hex, `missing-origin-${hex.boardPieceUID}`)
+      : null
+  // Pieces whose own hex another piece took over, such as a castle base under
+  // its wall. Each is drawn at its level, so what stands higher covers it.
+  // Glyphs own no hex and go on top of everything.
+  const [overlayOriginHexes, missingOriginHexes] = partition(
+    pieceOriginHexes
+      .filter((origin) => !origin.sourceHexID)
+      .map((origin) => origin.hex),
+    (hex) => piecesSoFar[hex.inventoryID]?.isOverlayPiece,
+  )
+  const renderHexesByLevel = (hexes: BoardHex[]) =>
+    [
+      ...hexes.map((hex) => ({ hex, render: renderBoardHex })),
+      ...missingOriginHexes.map((hex) => ({
+        hex,
+        render: renderMissingOrigin,
+      })),
+    ]
+      .sort((a, b) => a.hex.altitude - b.hex.altitude)
+      .map(({ hex, render }) => render(hex))
   const buriedMarkLevels = useMemo(
     () =>
       new Set(
@@ -338,39 +364,15 @@ const SvgMapDisplay = ({
               <>
                 {emptyTableHexesArr.map(renderBoardHex)}
                 {visibleVoidMatSymbols}
-                {nonEmptyBoardHexesArr.map(renderBoardHex)}
+                {renderHexesByLevel(nonEmptyBoardHexesArr)}
               </>
             ) : (
               <>
                 {visibleVoidMatSymbols}
-                {boardHexesArr.map(renderBoardHex)}
+                {renderHexesByLevel(boardHexesArr)}
               </>
             )}
-            {pieceOriginHexes
-              .filter((origin) => !origin.sourceHexID)
-              .map(({ hex }) =>
-                hex.altitude <= viewingLevel ? (
-                  <SvgMapHex
-                    key={`missing-origin-${hex.boardPieceUID}`}
-                    hex={hex}
-                    buriedMarksByUID={buriedMarksByUID}
-                    viewingLevel={
-                      isShow2DExportBuriedMarks || isShow2DExportTileLetters
-                        ? viewingLevel
-                        : 0
-                    }
-                    overlayLevel={overlayLevel}
-                    isVisible
-                    isSubLevel={hex.altitude < viewingLevel}
-                    isOverlayViewing={isOverlayViewing}
-                    is2DOverlayLevelEnabled={is2DOverlayLevelEnabled}
-                    overlaySubLevelUIDs={overlaySubLevelUIDs}
-                    overlayStackedUIDs={overlayStackedUIDs}
-                    isShow2DExportTileLetters={isShow2DExportTileLetters}
-                    isShow2DExportBuriedMarks={isShow2DExportBuriedMarks}
-                  />
-                ) : null,
-              )}
+            {overlayOriginHexes.map(renderMissingOrigin)}
             {decodedBoardPiecesArr
               .filter((bp) => {
                 // when overlay mode is enabled, hide glyph/startzone/objective-like pieces

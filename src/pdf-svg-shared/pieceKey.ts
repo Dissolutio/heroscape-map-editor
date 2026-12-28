@@ -3,6 +3,9 @@ import { piecesSoFar } from '../data/pieces'
 import type { BoardHex, BoardPiece, Piece } from '../types'
 import { HexTerrain, Pieces } from '../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
+import { boardPieceToDecodedPieceID } from '../utils/map-utils'
+import { getBoardPieceOriginHexes } from './boardPieceOriginHexes'
+import { getPieceExportSymbol } from './pieceLegend'
 
 export type PieceKeyEntry = {
   inventoryID: string
@@ -321,7 +324,19 @@ const getCanonicalPieceKeyShape = (piece: Piece) => {
     .filter((hex) => hex.boardPieceUID === uid)
     .map((hex) => ({ ...hex, altitude: 0, pieceRotation: 0 }))
 
-  return { piece: canonicalPiece, hexes }
+  if (hexes.length > 0) return { piece: canonicalPiece, hexes }
+  // A glyph owns no hex on the board, but it is drawn as one.
+  const [glyphOrigin] = getBoardPieceOriginHexes(
+    [boardPieceToDecodedPieceID(canonicalPiece)],
+    [],
+  )
+  return {
+    piece: canonicalPiece,
+    hexes:
+      getPieceExportSymbol(piece.id) === 'glyph' && glyphOrigin
+        ? [{ ...glyphOrigin.hex, altitude: 0 }]
+        : hexes,
+  }
 }
 
 export const getPieceKeyModel = (
