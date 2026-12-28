@@ -90,7 +90,7 @@
 /* Hung from the top, so pictures line up whether a name takes one line or two */
 .pull-dock :is(.stock-row, .dock-tiles) .stock {
   justify-content: flex-start;
-  padding-top: 9px;
+  padding-top: 6px;
 }
 .stock span {
   display: -webkit-box;
