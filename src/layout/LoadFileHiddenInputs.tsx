@@ -67,7 +67,7 @@ export const LoadFileHiddenInputs = () => {
               'pdf-import-summary',
             )
           }
-          navigate(ROUTES.heroscapeHome)
+          navigate(ROUTES.heroscapeHome, { replace: true })
         } catch (error) {
           if (attempt !== pdfImport.current) return
           notifyMustRead(
@@ -104,7 +104,7 @@ export const LoadFileHiddenInputs = () => {
             variant: 'success',
           })
           warnAboutLoadedMap(enqueueSnackbar, jsonMap, closeSnackbar)
-          navigate(ROUTES.heroscapeHome)
+          navigate(ROUTES.heroscapeHome, { replace: true })
           // clear() // clear undo history, initial load should not be undoable
           return
         }
@@ -128,7 +128,7 @@ export const LoadFileHiddenInputs = () => {
           variant: 'success',
         })
         warnAboutLoadedMap(enqueueSnackbar, loadedMap, closeSnackbar)
-        navigate(ROUTES.heroscapeHome)
+        navigate(ROUTES.heroscapeHome, { replace: true })
       } catch (error: unknown) {
         const errorMessage =
           typeof error === 'object' && error !== null && 'message' in error

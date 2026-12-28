@@ -114,7 +114,7 @@ const useAutoLoadMapFile = () => {
                       message: `Loaded last map instead: ${localMapState.hexMap.name}`,
                       variant: 'success',
                     })
-                    navigate(ROUTES.heroscapeHome)
+                    navigate(ROUTES.heroscapeHome, { replace: true })
                   }}
                 >
                   Load last map instead

@@ -76,7 +76,7 @@ export default function LoadMapFromUrlDialog() {
       toggleIsPdfOpen(viewMode === 'pdf')
       toggleIs2DOpen(false)
       if (viewMode === '2d') setCameraMode('birdsEye')
-      navigate(ROUTES.heroscapeHome)
+      navigate(ROUTES.heroscapeHome, { replace: true })
       enqueueSnackbar({
         message: `Loaded map from URL: ${jsonMap.hexMap.name}`,
         variant: 'success',
