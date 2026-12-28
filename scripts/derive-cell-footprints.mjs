@@ -19,7 +19,8 @@
  * getObstaclRotation), the ruins at the origin hex center plus
  * getRuinsOptions(rotation) (src/world/models/piece-adjustments.ts), all on
  * the level the piece stands on (for ships, the full level from
- * getShipPlacementAltitude). No scale is applied.
+ * getShipPlacementAltitude). Fortified Wall uses the same 7-level y-only
+ * scale as its component; other models are unscaled.
  *
  * Method: every triangle of every mesh is sampled on a dense barycentric
  * grid, and each sample is projected (in x/z) onto the nearest hex grid line.
@@ -168,6 +169,7 @@ const pieces = [
     kind: 'wall',
     file: 'public/FortifiedWall.glb',
     meshes: ['FortifiedWall'],
+    scaleY: (7 * LEVEL_HEIGHT) / 2.888,
     placement: (rotation) => ({
       rotationY: (rotation * -Math.PI) / 3,
       xAdd: 0,
@@ -414,6 +416,7 @@ export function deriveFootprint(piece, rotation) {
     sampleTriangle(triangle, (mx, my, mz) => {
       // three.js rotation about Y, then the group position
       const x = mx * cos + mz * sin + xAdd
+      const y = my * (piece.scaleY ?? 1)
       const z = -mx * sin + mz * cos + zAdd
       totalSamples++
       const hex = worldToCube(x, z)
@@ -447,7 +450,7 @@ export function deriveFootprint(piece, rotation) {
         if (Math.hypot(dx, dz) <= HEX_APOTHEM / 2) {
           const id = key('hex', hex)
           const cell = hexes.get(id) ?? { levels: span(), probes: new Set() }
-          widen(cell.levels, my)
+          widen(cell.levels, y)
           CENTER_PROBES.forEach(([px, pz], i) => {
             if (Math.hypot(dx - px, dz - pz) <= PROBE_RADIUS) cell.probes.add(i)
           })
@@ -456,7 +459,7 @@ export function deriveFootprint(piece, rotation) {
       }
       if (bestDistance > lineReach) {
         interiorSamples++
-        interiorTop = Math.max(interiorTop, my)
+        interiorTop = Math.max(interiorTop, y)
         return
       }
       // Hulls reach a node only when a sample comes within REACH of the
@@ -471,13 +474,13 @@ export function deriveFootprint(piece, rotation) {
       if (isNodeSample) {
         const id = bestT < 0.5 ? best.from : best.to
         const node = nodes.get(id) ?? { levels: span(), samples: 0 }
-        widen(node.levels, my)
+        widen(node.levels, y)
         node.samples++
         nodes.set(id, node)
         return
       }
       const edge = edges.get(best.edge) ?? { levels: span(), bins: new Set() }
-      widen(edge.levels, my)
+      widen(edge.levels, y)
       edges.set(best.edge, edge)
       if (bestT < NODE_RADIUS || bestT > 1 - NODE_RADIUS) return
       edge.bins.add(

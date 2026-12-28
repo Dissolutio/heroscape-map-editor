@@ -1352,7 +1352,7 @@ export const piecesSoFar: Dictionary<Piece> = {
     isObstaclePiece: false,
     size: 8,
     template: Pieces.fortifiedWall,
-    height: 9,
+    height: 7,
   },
   [Pieces.marvel]: {
     id: Pieces.marvel,

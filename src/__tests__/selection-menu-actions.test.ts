@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getPieceEdgeId } from '../data/hexGrid/pieceFeatures'
+import { getPieceFootprintCells } from '../data/hexGrid/pieceCells'
 import { hexesForEdge } from '../data/hexGrid/edgesAndNodes'
 import { getPillarPortFeatures } from '../data/laurPillarPorts'
 import { getLaurAddonFeatureId } from '../data/laurAddonPlacement'
@@ -163,6 +164,7 @@ describe('selection menu pure actions', () => {
       template: piecesSoFar[Pieces.road5].template,
       isVsTile: false,
     })
+
     const firstTower = put(table, Pieces.grass1, bridgeCoords[0], 0, 'tower-a')
     const secondTower = put(
       firstTower,
@@ -178,6 +180,29 @@ describe('selection menu pure actions', () => {
         'tower-a',
       ]),
     ).toEqual(['tower-a', 'bridge'])
+  })
+
+  it('selects land resting on the Fortified Wall top', () => {
+    const table = makeTable(16)
+    const center = table.center
+    const floor = put(table, Pieces.grass1, center, 0, 'floor')
+    const supported = put(floor, Pieces.fortifiedWall, center, 1, 'wall')
+    const wall = supported.boardPieces.find(({ uid }) => uid === 'wall')
+    if (!wall) throw new Error('test setup: missing Fortified Wall')
+    const edge = getPieceFootprintCells(wall).find(({ cell }) =>
+      cell.startsWith('edge:'),
+    )
+    const topHex = edge?.hexes.find(
+      ({ q, r, s }) => q !== center.q || r !== center.r || s !== center.s,
+    )
+    if (!topHex) throw new Error('test setup: missing wall-adjacent hex')
+    const topLand = put(supported, Pieces.grass1, topHex, 8, 'top-land')
+
+    expect(
+      selectWithEverythingOnTop(topLand.boardPieces, topLand.boardHexes, [
+        'wall',
+      ]),
+    ).toEqual(['wall', 'top-land'])
   })
 
   it('cascades through Castle walls, overlays, and half-level fluid', () => {
