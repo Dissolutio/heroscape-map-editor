@@ -23,6 +23,7 @@ import { piecesSoFar } from '../data/pieces'
 import { isPlacementBlocked, resolvePlacement } from '../data/placement'
 import { isPortAddonPieceID } from '../data/portPieces'
 import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
+import { getPieceFootprintCells } from '../data/hexGrid/pieceCells'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import { buildShipDeckIndex, getShipDeckHexes } from '../data/shipDeck'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
@@ -277,6 +278,40 @@ describe('obstacles and vertical obstructions', () => {
       hexMap,
     )
     expect(unsupportedOf(supported)).toEqual([])
+  })
+
+  it('settles Fortified Walls before land touching their top edge', () => {
+    const wall = saved('wall', Pieces.fortifiedWall, 1, C)
+    const edge = getPieceFootprintCells(wall).find(({ cell }) =>
+      cell.startsWith('edge:'),
+    )
+    const topLandCoords = edge?.hexes.find(
+      ({ q, r, s }) => q !== C.q || r !== C.r || s !== C.s,
+    )
+    if (!topLandCoords) throw new Error('test setup: missing wall neighbor')
+
+    const unsupportedWall = buildupJsonFileMap(
+      [wall, saved('top-land', Pieces.grass1, 8, topLandCoords)],
+      hexMap,
+    )
+    expect(unsupportedOf(unsupportedWall)).toEqual(['wall', 'top-land'])
+
+    const supportedWall = buildupJsonFileMap(
+      [
+        saved('ground', Pieces.grass1, 0, C),
+        wall,
+        saved('top-land', Pieces.grass1, 8, topLandCoords),
+      ],
+      hexMap,
+    )
+    expect(unsupportedOf(supportedWall)).toEqual([])
+
+    expect(
+      unsupportedOf({
+        ...supportedWall,
+        boardPieces: [...supportedWall.boardPieces].reverse(),
+      }),
+    ).toEqual([])
   })
 })
 
@@ -637,5 +672,87 @@ describe('store: delete and undo', () => {
     store.getState().loadMap(board, { holdAutosave: true })
 
     expect(store.getState().unsupportedPieceUIDs).toEqual(['floating', 'tree'])
+  })
+
+  it('updates land support when its Fortified Wall is removed and restored', () => {
+    const neighbor = getPieceTemplateCoords({
+      clickedHex: C,
+      rotation: 0,
+      template: piecesSoFar[Pieces.fortifiedWall].template,
+      isVsTile: false,
+    }).find(({ q, r, s }) => q !== C.q || r !== C.r || s !== C.s)
+    if (!neighbor) throw new Error('test setup: missing wall neighbor')
+    const board = buildupJsonFileMap(
+      [
+        saved('ground', Pieces.grass1, 0, C),
+        saved('wall', Pieces.fortifiedWall, 1, C),
+        saved('top-land', Pieces.grass1, 8, neighbor),
+      ],
+      hexMap,
+    )
+    store.getState().loadMap(board, { holdAutosave: true })
+    expect(store.getState().unsupportedPieceUIDs).toEqual([])
+
+    store.getState().unpaintTile('wall')
+    expect(store.getState().unsupportedPieceUIDs).toEqual(['top-land'])
+    undoWithSelectionRestore()
+    expect(store.getState().unsupportedPieceUIDs).toEqual([])
+  })
+
+  it('updates land support when its Fortified Wall moves or rotates away and back', () => {
+    const wallTopHexes = (rotation: number) =>
+      getPieceFootprintCells(saved('wall', Pieces.fortifiedWall, 1, C, rotation))
+        .filter(({ cell, top }) => cell.startsWith('edge:') && top === 8)
+        .flatMap(({ hexes }) => hexes)
+    const initialTopHexes = wallTopHexes(0)
+    const keyOf = ({ q, r, s }: CubeCoordinate) => `${q},${r},${s}`
+    const rotationAway = [1, 2, 3, 4, 5].find((rotation) => {
+      const rotatedKeys = new Set(wallTopHexes(rotation).map(keyOf))
+      return initialTopHexes.some(
+        (coords) =>
+          keyOf(coords) !== keyOf(C) && !rotatedKeys.has(keyOf(coords)),
+      )
+    })
+    if (rotationAway === undefined) {
+      throw new Error('test setup: no rotation removes a wall-top contact')
+    }
+    const rotatedKeys = new Set(wallTopHexes(rotationAway).map(keyOf))
+    const topLandCoords = initialTopHexes.find(
+      (coords) =>
+        keyOf(coords) !== keyOf(C) && !rotatedKeys.has(keyOf(coords)),
+    )
+    if (!topLandCoords) throw new Error('test setup: missing wall-top land hex')
+
+    const away = { q: C.q + 8, r: C.r, s: C.s - 8 }
+    const expandedMap = { ...hexMap, width: 31, length: 31 }
+    const board = buildupJsonFileMap(
+      [
+        saved('ground', Pieces.grass1, 0, C),
+        saved('away-ground', Pieces.grass1, 0, away),
+        saved('wall', Pieces.fortifiedWall, 1, C),
+        saved('top-land', Pieces.grass1, 8, topLandCoords),
+      ],
+      expandedMap,
+    )
+    store.getState().loadMap(board, { holdAutosave: true })
+    expect(store.getState().unsupportedPieceUIDs).toEqual([])
+
+    store.getState().movePiece({ uid: 'wall', newPieceCoords: away })
+    expect(store.getState().unsupportedPieceUIDs).toEqual(['top-land'])
+    store.getState().movePiece({ uid: 'wall', newPieceCoords: C })
+    expect(store.getState().unsupportedPieceUIDs).toEqual([])
+
+    store.getState().movePiece({
+      uid: 'wall',
+      newPieceCoords: C,
+      newRotation: rotationAway,
+    })
+    expect(store.getState().unsupportedPieceUIDs).toEqual(['top-land'])
+    store.getState().movePiece({
+      uid: 'wall',
+      newPieceCoords: C,
+      newRotation: 0,
+    })
+    expect(store.getState().unsupportedPieceUIDs).toEqual([])
   })
 })

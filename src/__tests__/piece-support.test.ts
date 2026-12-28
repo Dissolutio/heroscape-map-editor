@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addPiece } from '../data/addPiece'
 import { getPortAddonEnds, getPillarPorts } from '../data/portPieces'
+import { getPieceFootprintCells } from '../data/hexGrid/pieceCells'
 import {
   getPieceSupport,
   type PieceSupportCandidate,
@@ -287,13 +288,9 @@ describe('getPieceSupport', () => {
     })
   })
 
-  it('uses only critical solid hexes for ruins and the Fortified Wall', () => {
+  it('uses only critical solid hexes for ruins', () => {
     const table = makeTable()
-    for (const inventoryID of [
-      Pieces.ruins2,
-      Pieces.ruins3,
-      Pieces.fortifiedWall,
-    ]) {
+    for (const inventoryID of [Pieces.ruins2, Pieces.ruins3]) {
       for (const rotation of rotations) {
         const candidate = candidatePiece(table, inventoryID, 1, rotation)
         const required = verticalSupportTemplates[inventoryID] ?? []
@@ -316,6 +313,123 @@ describe('getPieceSupport', () => {
             requirement: 'criticalSolidHexes',
           },
         })
+      }
+    }
+  })
+
+  it('supports Fortified Walls on table, voids, and solid origin hexes', () => {
+    const table = makeTable()
+    for (const rotation of rotations) {
+      const onTable = candidatePiece(table, Pieces.fortifiedWall, 0, rotation)
+      expect(query(table, onTable), `table, rotation ${rotation}`).toEqual({
+        supported: true,
+      })
+      expect(
+        placeOrThrow(table, Pieces.fortifiedWall, table.center, 0, rotation)
+          .boardPieces,
+      ).toHaveLength(1)
+
+      for (const voidID of [Pieces.voidMarker, Pieces.voidMat]) {
+        const voidBoard = placeOrThrow(table, voidID, table.center, 0)
+        const onVoid = candidatePiece(
+          voidBoard,
+          Pieces.fortifiedWall,
+          0,
+          rotation,
+        )
+        expect(query(voidBoard, onVoid), `${voidID}, rotation ${rotation}`).toEqual({
+          supported: true,
+        })
+        expect(
+          placeOrThrow(
+            voidBoard,
+            Pieces.fortifiedWall,
+            table.center,
+            0,
+            rotation,
+          ).boardPieces,
+        ).toHaveLength(2)
+      }
+
+      const candidate = candidatePiece(table, Pieces.fortifiedWall, 1, rotation)
+      const origin = footprint(candidate)[0]
+      const supported = grassUnder(table, [origin])
+      expect(
+        query(supported, candidate),
+        `solid origin, rotation ${rotation}`,
+      ).toEqual({ supported: true })
+      expect(
+        query(table, candidate),
+        `no origin support, rotation ${rotation}`,
+      ).toMatchObject({
+        supported: false,
+        reason: { code: 'noSupportUnderFootprint' },
+      })
+      const fluidUnder = placeOrThrow(
+        table,
+        Pieces.water1,
+        table.center,
+        0,
+      )
+      expect(
+        query(fluidUnder, candidate),
+        `fluid origin only, rotation ${rotation}`,
+      ).toMatchObject({
+        supported: false,
+        reason: { code: 'noSupportUnderFootprint' },
+      })
+    }
+  })
+
+  it('supports solid and fluid land touching a Fortified Wall edge at its top', () => {
+    const table = makeTable()
+    const wallBase = grassUnder(table, [table.center])
+    for (const rotation of rotations) {
+      const wall = placeOrThrow(
+        wallBase,
+        Pieces.fortifiedWall,
+        table.center,
+        1,
+        rotation,
+      )
+      const wallPiece = wall.boardPieces.find(
+        ({ inventoryID }) => inventoryID === Pieces.fortifiedWall,
+      )
+      if (!wallPiece) throw new Error('test setup: missing Fortified Wall')
+      const edge = getPieceFootprintCells(wallPiece).find(({ cell }) =>
+        cell.startsWith('edge:'),
+      )
+      if (!edge) throw new Error('test setup: Fortified Wall has no edge cells')
+      const touchingHex = edge.hexes.find(
+        ({ q, r, s }) =>
+          q !== table.center.q ||
+          r !== table.center.r ||
+          s !== table.center.s,
+      )
+      if (!touchingHex) throw new Error('test setup: edge has no adjacent hex')
+
+      for (const inventoryID of [Pieces.grass1, Pieces.water1]) {
+        expect(
+          query(wall, {
+            inventoryID,
+            pieceCoords: touchingHex,
+            rotation: 0,
+            altitude: 8,
+          }),
+          `${inventoryID}, rotation ${rotation}`,
+        ).toEqual({ supported: true })
+      }
+
+      for (const altitude of [7, 9]) {
+        expect(
+          query(wall, {
+            inventoryID: Pieces.grass1,
+            pieceCoords: touchingHex,
+            rotation: 0,
+            altitude,
+          }).supported,
+          `rotation ${rotation}, placement altitude ${altitude}`,
+        ).toBe(false)
       }
     }
   })
