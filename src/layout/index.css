@@ -992,9 +992,7 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   }
 }
 
-@media (orientation: landscape) and (width >= 600px) and (height <= 500px) and (
-    pointer: coarse
-  ) {
+@media (orientation: landscape) and (width >= 600px) and (height <= 500px) {
   :root {
     --side-dock: calc(clamp(284px, 52vw, 328px) + env(safe-area-inset-right));
   }

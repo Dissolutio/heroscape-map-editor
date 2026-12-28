@@ -917,6 +917,10 @@
 .dock-resize-shift[data-view="2d"] #resize-shift-panel {
   grid-template-columns: minmax(0, 1fr);
 }
+:is(.pull-dock, .build-controls-container):has(.dock-resize-shift)
+  > :not(.dock-resize-shift) {
+  visibility: hidden;
+}
 .pull-dock:has(.dock-box-bar)
   :is(.active-stock, .build-toolbox, .build-picker-contents) {
   visibility: hidden;
@@ -937,9 +941,7 @@
 /* A phone turned sideways has little height: the dock stands beside the
    map. The minimum width keeps a portrait phone, its height cut by
    the keyboard, out of this. */
-@media (orientation: landscape) and (width >= 480px) and (height <= 500px) and (
-    pointer: coarse
-  ) {
+@media (orientation: landscape) and (width >= 480px) and (height <= 500px) {
   .dock-resize-shift #resize-shift-panel {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -970,12 +972,16 @@
     flex: none;
     flex-direction: column;
     width: var(--side-dock);
+    height: 100%;
     /* At the bottom, near the thumb. */
     justify-content: flex-end;
     min-height: 0;
     padding-right: max(8px, env(safe-area-inset-right));
     border-top: 0;
     border-left-width: 1px;
+  }
+  .pull-dock[data-layout="desktop"] {
+    height: 100%;
   }
   .pull-dock > * {
     flex: none;
