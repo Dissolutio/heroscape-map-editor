@@ -759,8 +759,95 @@
   display: flex;
 }
 
-/* A phone turned sideways has little height: the dock and the toolbox stand
-   beside the map. The minimum width keeps a portrait phone, its height cut by
+/* A selected piece on a phone: its toolbox covers the dock, all but the level
+   control, which keeps its place in the top right corner. */
+.dock-phone {
+  position: relative;
+}
+.dock-phone[data-selected="true"] {
+  :is(.dock-tools, .active-stock, .dock-hint, .stock-row) {
+    visibility: hidden;
+  }
+  .active-stock-help {
+    visibility: hidden;
+  }
+  .build-toolbox {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: grid;
+    grid-template-rows: 96px minmax(0, 1fr);
+    align-items: stretch;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    pointer-events: none;
+  }
+  .build-toolbox-preview {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 4px 8px;
+    margin-right: 112px;
+  }
+  .build-toolbox-preview > div {
+    flex: 1 0 calc(100% - 54px);
+    max-width: calc(100% - 54px);
+  }
+  .build-toolbox-preview > div {
+    position: relative;
+  }
+  .build-toolbox-preview
+    :is(.build-toolbox-conflicted, .build-toolbox-unsupported) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    min-height: 0;
+    font-size: 0.75rem;
+    line-height: 1.15;
+    white-space: normal;
+  }
+  /* The title above is part of the button's touch area. */
+  .build-toolbox-conflict-button::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .build-toolbox-preview > button {
+    flex: 0 0 auto;
+    min-height: 44px;
+  }
+  .build-toolbox-done {
+    border: 1px solid var(--border);
+    padding-inline: 20px;
+  }
+  .build-toolbox-actions {
+    align-items: center;
+  }
+  .build-toolbox-actions button {
+    height: 60px;
+  }
+  .build-toolbox :is(button, a) {
+    pointer-events: auto;
+  }
+}
+.dock-turn-problem {
+  display: block;
+  margin: 0 8px 8px;
+  padding: 4px 10px;
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--destructive);
+  font-size: 13px;
+}
+.dock-turn-problem[data-kind="unsupported"] {
+  color: var(--warning);
+}
+
+/* A phone turned sideways has little height: the dock stands beside the
+   map. The minimum width keeps a portrait phone, its height cut by
    the keyboard, out of this. */
 @media (orientation: landscape) and (width >= 560px) and (height <= 500px) and (
     pointer: coarse
@@ -796,27 +883,6 @@
   }
   .pull-dock .stock-row {
     padding-top: 4px;
-  }
-  .pull-dock .build-picker-contents {
-    position: static;
-  }
-  .pull-dock .build-toolbox {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 4px;
-    padding: 4px 0;
-    border: 0;
-    border-bottom: 1px solid var(--border);
-    box-shadow: none;
-  }
-  .pull-dock .build-toolbox > * {
-    flex: none;
-  }
-  .pull-dock .build-toolbox button {
-    min-height: 44px;
-  }
-  .pull-dock:has(.build-toolbox) .dock-hint {
-    display: none;
   }
   .pull-dock[data-layout="phone"] {
     .dock-topbar {

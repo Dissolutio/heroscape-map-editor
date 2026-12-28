@@ -72,6 +72,12 @@ function preview(
 }
 
 describe('placement preview state', () => {
+  it('says that an identical piece is already there', () => {
+    expect(
+      getPlacementPreviewProblem('blocked', 'duplicatePiece', false),
+    ).toEqual({ kind: 'refused', text: 'An identical piece is already there' })
+  })
+
   it.each([undefined, { mode: 'exact' as const, displayedLevel: 1 }])(
     'previews on empty infinite table like on a fixed table (%o)',
     (policy) => {

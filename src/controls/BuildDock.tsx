@@ -30,6 +30,7 @@ import { PiecePicker } from './PiecePicker'
 import { SelectedPieceToolbox } from './SelectedPieceToolbox'
 import UndoRedoButtonGroup from './UndoRedoButtonGroup'
 import type { useApplyHotkeys } from './useApplyHotkeys'
+import { useDragProblem } from './useDragProblem'
 import { useRecentPieces } from './useRecentPieces'
 import ViewingLevelInput from './ViewingLevelInput'
 import './buildDock/buildDock.css'
@@ -135,6 +136,12 @@ export function BuildDock({
       <ViewingLevelInput actions={actions} />
     </div>
   )
+  const toolbox = (
+    <SelectedPieceToolbox
+      onDone={() => useBoundStore.getState().setSelectedPieceIDs([])}
+      cameraControlsRef={cameraControlsRef}
+    />
+  )
   const showMarkerControls =
     isMarker && (phone || (!folded && !searchOpen && family === MAP_MARKS))
 
@@ -147,33 +154,33 @@ export function BuildDock({
       data-folded={!phone && folded}
       className="pull-dock bg-card border-t"
     >
-      {isShowingToolbox && (
-        <div className="build-picker-contents">
-          <SelectedPieceToolbox
-            onDone={() => useBoundStore.getState().setSelectedPieceIDs([])}
-            cameraControlsRef={cameraControlsRef}
-          />
-        </div>
+      {isShowingToolbox && !phone && (
+        <div className="build-picker-contents">{toolbox}</div>
       )}
       {phone ? (
         <>
-          <div className="dock-topbar">
-            <DockTools activeID={activeID} painting={painting} />
-            {active}
-            {level}
-          </div>
-          {hint && (
-            <div className="dock-hint" aria-live="polite">
-              {hint}
-            </div>
-          )}
           {showMarkerControls && <PhoneMarkerBar />}
-          <PhonePieceRow
-            stock={stock}
-            activeID={activeID}
-            painting={painting}
-            taps={taps}
-          />
+          {/* The toolbox stands where the dock is, at the dock's height, so
+              the map doesn't move. The level control stays in its place. */}
+          <div className="dock-phone" data-selected={isShowingToolbox}>
+            <div className="dock-topbar">
+              <DockTools activeID={activeID} painting={painting} />
+              {active}
+              {level}
+            </div>
+            {hint && (
+              <div className="dock-hint" aria-live="polite">
+                {hint}
+              </div>
+            )}
+            <PhonePieceRow
+              stock={stock}
+              activeID={activeID}
+              painting={painting}
+              taps={taps}
+            />
+            {isShowingToolbox && toolbox}
+          </div>
         </>
       ) : (
         <>
@@ -262,14 +269,25 @@ export function BuildDock({
           </div>
         </>
       )}
-      {turning && (
-        <div className="dock-turn-overlay absolute inset-0 bg-primary text-primary-foreground grid place-items-center font-bold">
-          <span>
-            Tap to turn
-            <small>Drop here to put it back</small>
-          </span>
-        </div>
-      )}
+      {turning && <DockTurnOverlay />}
     </section>
+  )
+}
+
+/** Covers the dock while a finger drags: says what is wrong, and what to do. */
+function DockTurnOverlay() {
+  const problem = useDragProblem()
+  return (
+    <div className="dock-turn-overlay absolute inset-0 bg-primary text-primary-foreground grid place-items-center font-bold">
+      <span>
+        {problem && (
+          <span className="dock-turn-problem" data-kind={problem.kind}>
+            {problem.text}
+          </span>
+        )}
+        Tap to turn
+        <small>Drop here to put it back</small>
+      </span>
+    </div>
   )
 }
