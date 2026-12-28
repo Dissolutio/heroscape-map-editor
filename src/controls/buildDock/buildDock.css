@@ -575,6 +575,61 @@
 .dock-marker > * > div > * {
   break-inside: avoid;
 }
+/* The phone's marker settings: a row on the map's lower edge. */
+.dock-marker-bar {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+}
+.dock-marker-bar button {
+  white-space: nowrap;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 8px;
+}
+.dock-marker-bar > button {
+  flex-shrink: 1;
+  min-width: 72px;
+}
+/* Above the map's own buttons, which the dock otherwise sits under. */
+.pull-dock:has(.dock-marker-sheet) {
+  z-index: 40;
+}
+.dock-marker-sheet {
+  position: fixed;
+  z-index: 8;
+  top: 3rem;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 360px);
+  max-height: calc(100dvh - 3rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--foreground) 20%, transparent);
+}
+.dock-marker-sheet > button {
+  flex: none;
+  align-self: flex-end;
+  min-height: 44px;
+  margin: 4px 4px 0;
+}
+.dock-marker-sheet > :last-child {
+  flex: none;
+  margin: 0;
+}
+.dock-marker-sheet [data-slot="toggle-group-item"] {
+  min-height: 40px;
+}
 .dock-panel .dock-hint {
   text-align: left;
 }
