@@ -68,6 +68,7 @@ import {
   didLastPointerGestureMove,
   isPointerReleaseMoved,
 } from '../utils/pointerGesture.ts'
+import { startPlacementRest } from './placementRest'
 
 type ClickHandlerDependencies = Pick<
   ReturnType<typeof useBoundStore.getState>,
@@ -178,6 +179,7 @@ function highlightUndo() {
 function finishPiecePlacement() {
   highlightUndo()
   useBoundStore.getState().toggleSelectedPieceID('')
+  startPlacementRest()
 }
 
 function placeStackableLaurVariant(

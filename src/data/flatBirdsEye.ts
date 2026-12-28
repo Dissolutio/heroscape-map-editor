@@ -7,6 +7,7 @@ import type { BirdsEyeVisibility } from './birdsEyeVisibility'
 import { getFlatTileRecipe } from '../flat-tiles/converter'
 import type { BoardPiece } from '../types'
 import { shouldRenderPlacedPiece } from './startZoneVisibility'
+import { isVoidMatPieceID } from './voidMat'
 
 export type FlatBirdsEyeColorSpan = {
   start: number
@@ -56,7 +57,10 @@ export function partitionFlatBirdsEyePieces(
       continue
     }
 
-    const recipe = getFlatTileRecipe(piece.inventoryID)
+    // A void mat keeps its printed texture, flat on the table under all land.
+    const recipe = isVoidMatPieceID(piece.inventoryID)
+      ? undefined
+      : getFlatTileRecipe(piece.inventoryID)
     if (!recipe || recipe.coverage === 'none') {
       fallback.push(piece)
       continue

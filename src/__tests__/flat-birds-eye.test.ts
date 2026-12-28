@@ -47,17 +47,15 @@ describe('flat Bird’s-eye batches', () => {
       true,
     )
 
-    expect(result.fallback).toEqual([])
+    // A void mat is drawn with its printed texture, not as a flat tile.
+    expect(result.fallback).toEqual([voidMat])
     expect(
       result.batches.map(({ inventoryID, visibility, pieces }) => [
         inventoryID,
         visibility,
         pieces.map(({ uid }) => uid),
       ]),
-    ).toEqual([
-      ['vc1', 'lower', ['void']],
-      ['z1', 'current', ['zone']],
-    ])
+    ).toEqual([['z1', 'current', ['zone']]])
   })
 
   it('omits start zones when their display preference is off', () => {

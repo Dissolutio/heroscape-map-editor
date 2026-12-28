@@ -62,6 +62,9 @@ function fadeMaterial(
   fadeToColor?: Color,
 ) {
   const faded = source.clone()
+  // A nearly black material turns plain gray at the usual strength.
+  const lowerOpacity: unknown = source.userData.lowerLevelOpacity
+  const colorOpacity = typeof lowerOpacity === 'number' ? lowerOpacity : opacity
   // A cutout, such as a label, is see-through around what it draws. Forcing it
   // opaque would paint its whole rectangle.
   const keepsAlpha = source.userData.keepsAlpha === true
@@ -80,12 +83,12 @@ function fadeMaterial(
       if (shader.fragmentShader.includes(toneMappingFragment)) {
         shader.fragmentShader = shader.fragmentShader.replace(
           toneMappingFragment,
-          `${keepsAlpha ? '' : 'gl_FragColor.a = 1.0;\n'}gl_FragColor.rgb = mix(${glslColor(fadeColor)}, gl_FragColor.rgb, ${opacity.toFixed(5)});\n${toneMappingFragment}`,
+          `${keepsAlpha ? '' : 'gl_FragColor.a = 1.0;\n'}gl_FragColor.rgb = mix(${glslColor(fadeColor)}, gl_FragColor.rgb, ${colorOpacity.toFixed(5)});\n${toneMappingFragment}`,
         )
       }
     }
     faded.customProgramCacheKey = () =>
-      `${source.customProgramCacheKey()}|birdsEyeLower:${keepsAlpha}:${opacity}:${fadeColor.r}:${fadeColor.g}:${fadeColor.b}`
+      `${source.customProgramCacheKey()}|birdsEyeLower:${keepsAlpha}:${colorOpacity}:${fadeColor.r}:${fadeColor.g}:${fadeColor.b}`
   } else if (faded.customProgramCacheKey() !== source.customProgramCacheKey()) {
     faded.customProgramCacheKey = () => source.customProgramCacheKey()
   }

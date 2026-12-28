@@ -18,6 +18,8 @@ import { getPlacementPolicy, type ResolvedPlacement } from '../data/placement'
 import { getSeatedObstacleDefinition } from '../data/seatedObstacles'
 import { getSmartPlacementAltitude } from '../data/smartPlacement'
 import { isE2E } from '../e2e/isE2E'
+import { useRefreshHoverAfterPlacement } from './useRefreshHoverAfterPlacement'
+import { isPlacementResting, usePlacementRest } from './placementRest'
 import { setPlacementPreview } from '../e2e/placementPreviewStore'
 import useBoundStore from '../store/store'
 import type { BoardHex } from '../types'
@@ -129,8 +131,20 @@ export default function PiecePreview() {
     () => ({ boardHexes, boardPieces, hexMap: { shape }, setsUsed }),
     [boardHexes, boardPieces, shape, setsUsed],
   )
+  useRefreshHoverAfterPlacement()
+  const placementRest = usePlacementRest((s) => s.rest)
+  const isResting = isPlacementResting(placementRest, {
+    hoveredHex,
+    boardPieces,
+    penMode,
+    pieceSize: penModeSize,
+    penModeRotation,
+    viewingLevel,
+    cameraMode,
+  })
   const previewState = useMemo(() => {
     if (
+      isResting ||
       !placementPointerHex ||
       !piece ||
       penMode === 'select' ||
@@ -149,6 +163,7 @@ export default function PiecePreview() {
       getPlacementPolicy(cameraMode, viewingLevel),
     )
   }, [
+    isResting,
     boardHexes,
     boardPieces,
     cameraMode,

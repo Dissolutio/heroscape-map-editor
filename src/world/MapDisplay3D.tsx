@@ -66,6 +66,7 @@ import type { GenericTerrainColorSettings } from './maphex/genericTerrainColors.
 import { BirdsEyeGridLines } from './BirdsEyeGridLines.tsx'
 import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode.tsx'
 import { isGlyphBoardPiece } from '../data/startZoneVisibility.ts'
+import { isVoidMatPieceID } from '../data/voidMat.ts'
 import { PICK_PEN_MODE } from '../types.ts'
 
 // `?cells=1` only: the module is never loaded otherwise.
@@ -707,6 +708,8 @@ function BirdsEyeMapGeometry({
                       const recipe = getFlatTileRecipe(piece.inventoryID)
                       return (
                         !hiddenPieceUIDs.has(piece.uid) &&
+                        // Drawn as its real self, with its own hit target.
+                        !isVoidMatPieceID(piece.inventoryID) &&
                         recipe !== undefined &&
                         recipe.coverage !== 'none'
                       )
