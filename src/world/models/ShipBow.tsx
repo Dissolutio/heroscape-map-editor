@@ -3,6 +3,10 @@ import { noop } from 'lodash'
 import React, { useEffect, useState } from 'react'
 import { piecesSoFar } from '../../data/pieces'
 import { getShipDeckPointerHex } from '../../data/shipDeck'
+import {
+  canDragLandOverShipDeck,
+  reportShipDeckDragTarget,
+} from '../drag/dragController'
 import usePieceHoverState from '../../hooks/usePieceHoverState'
 import useBoundStore from '../../store/store'
 import type { BoardHex, BoardPiece } from '../../types'
@@ -44,6 +48,8 @@ export function ShipBow({ pid, bp, onPointerUp }: ShipBowProps) {
   const selectedPiece = piecesSoFar[pieceKey]
   const isSolidLandPenMode =
     selectedPiece && isSolidTerrainHex(selectedPiece.terrain)
+  const isSolidLandPointerActive = () =>
+    Boolean(isSolidLandPenMode) || canDragLandOverShipDeck(pid)
 
   // Get the hexes for buildable sections (at altitude +6)
   const getForwardBuildableHex = (): BoardHex =>
@@ -53,7 +59,7 @@ export function ShipBow({ pid, bp, onPointerUp }: ShipBowProps) {
 
   // Handlers for buildable mesh interactions
   const onPointerEnterForwardBuildable = (e: ThreeEvent<PointerEvent>) => {
-    if (isSolidLandPenMode) {
+    if (isSolidLandPointerActive()) {
       setHoveredBuildableSection('forward')
       toggleHoveredPieceID(pid ?? '')
       const hex = getForwardBuildableHex()
@@ -63,7 +69,7 @@ export function ShipBow({ pid, bp, onPointerUp }: ShipBowProps) {
   }
 
   const onPointerEnterAftBuildable = (e: ThreeEvent<PointerEvent>) => {
-    if (isSolidLandPenMode) {
+    if (isSolidLandPointerActive()) {
       setHoveredBuildableSection('aft')
       toggleHoveredPieceID(pid ?? '')
       const hex = getAftBuildableHex()
@@ -122,6 +128,48 @@ export function ShipBow({ pid, bp, onPointerUp }: ShipBowProps) {
     onPointerUpBody(e)
   }
 
+  const onPointerMoveForwardBuildable = (e: ThreeEvent<PointerEvent>) => {
+    if (!pid) return
+    const targetSection = reportShipDeckDragTarget(
+      'forward',
+      getForwardBuildableHex(),
+      getAftBuildableHex(),
+      pid,
+      { x: e.point.x, z: e.point.z },
+      { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
+    )
+    if (
+      targetSection &&
+      canDragLandOverShipDeck(pid) &&
+      (hoveredBuildableSection !== targetSection || hoveredPieceID !== pid)
+    ) {
+      setHoveredBuildableSection(targetSection)
+      toggleHoveredPieceID(pid)
+    }
+    if (targetSection) e.stopPropagation()
+  }
+
+  const onPointerMoveAftBuildable = (e: ThreeEvent<PointerEvent>) => {
+    if (!pid) return
+    const targetSection = reportShipDeckDragTarget(
+      'aft',
+      getAftBuildableHex(),
+      getForwardBuildableHex(),
+      pid,
+      { x: e.point.x, z: e.point.z },
+      { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
+    )
+    if (
+      targetSection &&
+      canDragLandOverShipDeck(pid) &&
+      (hoveredBuildableSection !== targetSection || hoveredPieceID !== pid)
+    ) {
+      setHoveredBuildableSection(targetSection)
+      toggleHoveredPieceID(pid)
+    }
+    if (targetSection) e.stopPropagation()
+  }
+
   const onPointerUpBody = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation() // prevent pass through
     // Early out right clicks(event.button=2), middle mouse clicks(1)
@@ -142,7 +190,7 @@ export function ShipBow({ pid, bp, onPointerUp }: ShipBowProps) {
     section: hoveredBuildableSection,
     pid,
     hoveredPieceID,
-    isSolidLandPenMode: Boolean(isSolidLandPenMode),
+    isSolidLandPenMode: isSolidLandPointerActive(),
   })
   useEffect(() => {
     if (hoveredBuildableSection !== null && activeDeckSection === null) {
@@ -196,15 +244,18 @@ export function ShipBow({ pid, bp, onPointerUp }: ShipBowProps) {
         geometry={nodes.ShipBowForwardBuildable.geometry}
         userData={{ shipDeckUID: pid ?? null, shipDeckSection: 'forward' }}
         onPointerUp={(e) => (pid ? onPointerUpForwardBuildable(e) : noop())}
+        onPointerMove={onPointerMoveForwardBuildable}
         onPointerEnter={(e) =>
-          isSolidLandPenMode
+          isSolidLandPointerActive()
             ? onPointerEnterForwardBuildable(e)
             : pid
               ? onPointerEnterPID(e, pid ?? '')
               : noop()
         }
         onPointerOut={(e) =>
-          isSolidLandPenMode ? onPointerOutBuildable(e) : onPointerOut(e)
+          isSolidLandPointerActive()
+            ? onPointerOutBuildable(e)
+            : onPointerOut(e)
         }
         material={
           pid
@@ -225,15 +276,18 @@ export function ShipBow({ pid, bp, onPointerUp }: ShipBowProps) {
         geometry={nodes.ShipBowAftBuildable.geometry}
         userData={{ shipDeckUID: pid ?? null, shipDeckSection: 'aft' }}
         onPointerUp={(e) => (pid ? onPointerUpAftBuildable(e) : noop())}
+        onPointerMove={onPointerMoveAftBuildable}
         onPointerEnter={(e) =>
-          isSolidLandPenMode
+          isSolidLandPointerActive()
             ? onPointerEnterAftBuildable(e)
             : pid
               ? onPointerEnterPID(e, pid ?? '')
               : noop()
         }
         onPointerOut={(e) =>
-          isSolidLandPenMode ? onPointerOutBuildable(e) : onPointerOut(e)
+          isSolidLandPointerActive()
+            ? onPointerOutBuildable(e)
+            : onPointerOut(e)
         }
         material={
           pid
