@@ -187,7 +187,10 @@ describe('the cell rule', () => {
       conflictsOn(bp('wall', Pieces.fortifiedWall, O), bp('high', 'g1', SE, 8)),
     ).toEqual([])
     expect(
-      conflictsOn(bp('wall', Pieces.fortifiedWall, O), bp('higher', 'g1', SE, 9)),
+      conflictsOn(
+        bp('wall', Pieces.fortifiedWall, O),
+        bp('higher', 'g1', SE, 9),
+      ),
     ).toEqual([])
   })
 
@@ -649,7 +652,7 @@ describe('footprints', () => {
       altitude: 3,
     })
     expect(moved.map(({ cell }) => cell)).toContain('edge:5,-2,-3') // 2*(2,-1,-1) + (1,0,-1)
-    expect(moved.every(({ bottom, top }) => bottom === 3 && top === 11)).toBe(
+    expect(moved.every(({ bottom, top }) => bottom === 3 && top === 10)).toBe(
       true,
     )
   })
@@ -793,18 +796,19 @@ describe('the same rule in previews and smart placement', () => {
   }
 
   it('previews a Fortified Wall on the table and over a Void Marker', () => {
-    const tableHex = hexAt(floor, O, 0)
+    const bareTable = makeTable()
+    const tableHex = hexAt(bareTable, O, 0)
     if (!tableHex) throw new Error('test setup: no table hex')
     const onTable = getPlacementPreviewState(
       piecesSoFar[Pieces.fortifiedWall],
       tableHex,
       0,
-      floor,
+      bareTable,
     )
     expect(onTable.evaluation.status).toBe('ok')
 
     const voidMarker = place({
-      board: floor,
+      board: bareTable,
       pieceID: Pieces.voidMarker,
       at: O,
       altitude: 0,

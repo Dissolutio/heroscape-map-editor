@@ -701,7 +701,9 @@ describe('store: delete and undo', () => {
 
   it('updates land support when its Fortified Wall moves or rotates away and back', () => {
     const wallTopHexes = (rotation: number) =>
-      getPieceFootprintCells(saved('wall', Pieces.fortifiedWall, 1, C, rotation))
+      getPieceFootprintCells(
+        saved('wall', Pieces.fortifiedWall, 1, C, rotation),
+      )
         .filter(({ cell, top }) => cell.startsWith('edge:') && top === 8)
         .flatMap(({ hexes }) => hexes)
     const initialTopHexes = wallTopHexes(0)
@@ -718,8 +720,7 @@ describe('store: delete and undo', () => {
     }
     const rotatedKeys = new Set(wallTopHexes(rotationAway).map(keyOf))
     const topLandCoords = initialTopHexes.find(
-      (coords) =>
-        keyOf(coords) !== keyOf(C) && !rotatedKeys.has(keyOf(coords)),
+      (coords) => keyOf(coords) !== keyOf(C) && !rotatedKeys.has(keyOf(coords)),
     )
     if (!topLandCoords) throw new Error('test setup: missing wall-top land hex')
 

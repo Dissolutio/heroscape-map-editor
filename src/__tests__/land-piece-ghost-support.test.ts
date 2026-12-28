@@ -99,9 +99,7 @@ describe('land piece ghost support', () => {
     if (!topEdge) throw new Error('test setup: missing Fortified Wall top edge')
     const touchingHex = topEdge.hexes.find(
       ({ q, r, s }) =>
-        q !== table.center.q ||
-        r !== table.center.r ||
-        s !== table.center.s,
+        q !== table.center.q || r !== table.center.r || s !== table.center.s,
     )
     if (!touchingHex) throw new Error('test setup: missing adjacent hex')
     const footprint = getPieceTemplateCoords({
@@ -111,9 +109,7 @@ describe('land piece ghost support', () => {
       isVsTile: false,
     })
 
-    expect(
-      getFortifiedWallTopSupporters([wall], footprint, 8),
-    ).toEqual([wall])
+    expect(getFortifiedWallTopSupporters([wall], footprint, 8)).toEqual([wall])
     expect(getFortifiedWallTopSupporters([wall], footprint, 7)).toEqual([])
     expect(getFortifiedWallTopSupporters([wall], footprint, 9)).toEqual([])
     expect(

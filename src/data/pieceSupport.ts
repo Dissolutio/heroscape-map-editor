@@ -174,18 +174,32 @@ const isCastlePieceTerrain = (hex: BoardHex | undefined) =>
   isCastlePiece(hex?.pieceID, PiecePrefixes.castleWall) ||
   isCastlePiece(hex?.pieceID, PiecePrefixes.castleArch)
 
+// Land asks for these once per tile, so find them once per board.
+const fortifiedWallsByBoard = new WeakMap<BoardPieces, BoardPiece[]>()
+function getFortifiedWalls(boardPieces: BoardPieces) {
+  let walls = fortifiedWallsByBoard.get(boardPieces)
+  if (!walls) {
+    walls = boardPieces.filter(
+      (piece) => piece.inventoryID === Pieces.fortifiedWall,
+    )
+    fortifiedWallsByBoard.set(boardPieces, walls)
+  }
+  return walls
+}
+
 export function getFortifiedWallTopSupporters(
   boardPieces: BoardPieces,
   landFootprintCoords: CubeCoordinate[],
   altitude: number,
   isSupportedProvider?: (uid: string) => boolean,
 ): BoardPiece[] {
+  const walls = getFortifiedWalls(boardPieces)
+  if (!walls.length) return walls
   const landHexes = new Set(
     landFootprintCoords.map(({ q, r, s }) => `${q},${r},${s}`),
   )
-  return boardPieces.filter(
+  return walls.filter(
     (wall) =>
-      wall.inventoryID === Pieces.fortifiedWall &&
       (!isSupportedProvider || isSupportedProvider(wall.uid)) &&
       getPieceFootprintCells(wall).some(
         ({ cell, hexes, top }) =>

@@ -337,7 +337,10 @@ describe('getPieceSupport', () => {
           0,
           rotation,
         )
-        expect(query(voidBoard, onVoid), `${voidID}, rotation ${rotation}`).toEqual({
+        expect(
+          query(voidBoard, onVoid),
+          `${voidID}, rotation ${rotation}`,
+        ).toEqual({
           supported: true,
         })
         expect(
@@ -365,12 +368,7 @@ describe('getPieceSupport', () => {
         supported: false,
         reason: { code: 'noSupportUnderFootprint' },
       })
-      const fluidUnder = placeOrThrow(
-        table,
-        Pieces.water1,
-        table.center,
-        0,
-      )
+      const fluidUnder = placeOrThrow(table, Pieces.water1, table.center, 0)
       expect(
         query(fluidUnder, candidate),
         `fluid origin only, rotation ${rotation}`,
@@ -402,9 +400,7 @@ describe('getPieceSupport', () => {
       if (!edge) throw new Error('test setup: Fortified Wall has no edge cells')
       const touchingHex = edge.hexes.find(
         ({ q, r, s }) =>
-          q !== table.center.q ||
-          r !== table.center.r ||
-          s !== table.center.s,
+          q !== table.center.q || r !== table.center.r || s !== table.center.s,
       )
       if (!touchingHex) throw new Error('test setup: edge has no adjacent hex')
 

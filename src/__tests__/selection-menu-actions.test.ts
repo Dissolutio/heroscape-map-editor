@@ -199,11 +199,9 @@ describe('selection menu pure actions', () => {
     const topLand = put(supported, Pieces.grass1, topHex, 8, 'top-land')
 
     expect(
-      selectWithEverythingOnTop(
-        topLand.boardPieces,
-        topLand.boardHexes,
-        ['wall'],
-      ),
+      selectWithEverythingOnTop(topLand.boardPieces, topLand.boardHexes, [
+        'wall',
+      ]),
     ).toEqual(['wall', 'top-land'])
   })
 

@@ -84,9 +84,7 @@ export function getSmartPlacementAltitude({
         isBlockedHexesPieceID(boardPiece.inventoryID)) &&
       !ignoredUIDs.has(boardPiece.uid),
   )
-  const landHexes = new Set(
-    footprint.map(({ q, r, s }) => `${q},${r},${s}`),
-  )
+  const landHexes = new Set(footprint.map(({ q, r, s }) => `${q},${r},${s}`))
   const fortifiedWallTops = new Set<number>()
   if (isSolidTerrainHex(piece.terrain) || isFluidTerrainHex(piece.terrain)) {
     for (const wall of walls) {
