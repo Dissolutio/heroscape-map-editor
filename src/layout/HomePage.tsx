@@ -11,10 +11,6 @@ import { isE2E, isWhatsNewE2EOptIn } from '../e2e/isE2E'
 import { useAppReady } from '../e2e/useAppReady'
 import useAppUpdater from '../hooks/useAppUpdater'
 import useAutoLoadMapFile from '../hooks/useAutoLoadMapFile'
-import {
-  rememberViewingLevel,
-  takeReloadViewingLevel,
-} from '../local-storage/tabViewingLevel'
 import useShipBowDeckJoinNotice from '../hooks/useShipBowDeckJoinNotice'
 import { EditPieceInventoryDialog } from '../inventory/EditPieceInventoryDialog'
 import ViewMapInventoryDialog from '../inventory/ViewMapInventoryDialog'
@@ -25,10 +21,7 @@ import {
   safeSetItem,
 } from '../local-storage/safeStorage'
 import { useLocalPieceInventory } from '../local-storage/useLocalPieceInventory'
-import {
-  getStartingViewingLevel,
-  hasViewingLevel,
-} from '../data/birdsEyeLevelCommands'
+import { getStartingViewingLevel } from '../data/birdsEyeLevelCommands'
 import useBoundStore, { type AppState } from '../store/store'
 import { lazyWithRetry } from '../utils/lazyWithRetry'
 import { getBoardPiecesMaxLevel } from '../utils/map-utils'
@@ -88,7 +81,6 @@ export default function HomePage({
   const is2DOpen = useBoundStore((s) => s.is2DOpen)
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
   const toggleViewingLevel = useBoundStore((s) => s.toggleViewingLevel)
-  const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const mapGroupRef = React.useRef<Group<Object3DEventMap> | null>(null)
   const [isResizing, setIsResizing] = useState(false)
   // A number, so that a board change does not redraw the whole app.
@@ -134,27 +126,16 @@ export default function HomePage({
   // new map happens inside the 3D scene, see world/camera/AutoZoomToMap.tsx.)
   // biome-ignore lint/correctness/useExhaustiveDependencies: <run on map change>
   useEffect(() => {
-    const state = useBoundStore.getState()
-    const isBirdsEye = state.cameraMode === 'birdsEye'
-    const reloadLevel = hexMap.id
-      ? takeReloadViewingLevel(hexMap.id)
-      : undefined
+    const { cameraMode, boardPieces: pieces } = useBoundStore.getState()
     toggleViewingLevel(
-      reloadLevel !== undefined &&
-        hasViewingLevel(state, reloadLevel, isBirdsEye)
-        ? reloadLevel
-        : isBirdsEye
-          ? getStartingViewingLevel({
-              boardPieces: state.boardPieces,
-              viewingLevel: maxLevel,
-            })
-          : maxLevel,
+      cameraMode === 'birdsEye'
+        ? getStartingViewingLevel({
+            boardPieces: pieces,
+            viewingLevel: maxLevel,
+          })
+        : maxLevel,
     )
   }, [hexMap.id])
-
-  useEffect(() => {
-    if (hexMap.id) rememberViewingLevel(hexMap.id, viewingLevel)
-  }, [hexMap.id, viewingLevel])
 
   // USE EFFECT: a saved Medium or High graphics tier starts as Lowest every
   // session, so load its textures once at startup.
