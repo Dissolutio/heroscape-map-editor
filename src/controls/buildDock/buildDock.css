@@ -692,15 +692,34 @@
 .level-stack-mini {
   display: none;
   flex-direction: column-reverse;
+  align-items: center;
   gap: 1px;
-  width: 20px;
+  width: 24px;
 }
-.level-stack-mini span {
+.level-stack-mini .level-bar {
   height: 2px;
-  background: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
 }
-.level-stack-mini span[data-shown="true"] {
-  background: var(--primary);
+.level-bar {
+  --bar: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
+  background: var(--bar);
+  transition: width 150ms;
+}
+.level-bar[data-above="true"] {
+  --bar: color-mix(in srgb, var(--muted-foreground) 75%, transparent);
+}
+.level-bar[data-shown="true"] {
+  --bar: var(--primary);
+}
+/* The empty level above the map: four dashes. */
+.level-bar[data-above="true"] {
+  background:
+    linear-gradient(90deg, var(--bar) calc(100% - 2px), transparent 0) 0 0 /
+    calc((100% + 2px) / 4) 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .level-bar {
+    transition: none;
+  }
 }
 .dock-level .level-stack-mini {
   display: flex;
