@@ -62,6 +62,7 @@ import {
 } from '../utils/terrain-constraints.ts'
 import { TOUCH_FIRST_MEDIA_QUERY } from '../hooks/useMediaQuery.ts'
 import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode.tsx'
+import { getPiecesLeft } from '../utils/pieceStock.ts'
 import { undoWithSelectionRestore } from '../utils/undoWithSelectionRestore.ts'
 import { warnIfTallFluidStack } from '../utils/warnAboutLoadedMap.ts'
 import {
@@ -550,6 +551,19 @@ export function placeFromGesture(
         return
       }
     }
+  }
+
+  if (getPiecesLeft(currentState, piece.id) === 0) {
+    enqueueSnackbar({
+      message: `No ${piece.title} left. This map is limited to the terrain you chose.`,
+      variant: 'warning',
+      autoHideDuration: 5000,
+      // One message for a whole paint stroke
+      key: 'terrain-limit-reached',
+      preventDuplicate: true,
+    })
+    triggerHaptic('placementRefused', currentState.isVibrationEnabled)
+    return
   }
 
   const { coords, altitude, rotation } = placement
