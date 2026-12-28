@@ -205,7 +205,7 @@ export default function CreateMapFormDialog() {
     addMapPortraitBase64('')
     // clearUndoHistory is commented above, imported
     // clearUndoHistory()
-    navigate(ROUTES.heroscapeHome)
+    navigate(ROUTES.heroscapeHome, { replace: true })
     enqueueSnackbar({
       message: `Created new map: ${editedMapState.hexMap.name}`,
       autoHideDuration: 5000,

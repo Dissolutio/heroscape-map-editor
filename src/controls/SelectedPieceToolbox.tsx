@@ -35,6 +35,7 @@ import { getMostImportantPlacementPreviewProblem } from '../data/placementPrevie
 import { selectWithEverythingOnTop } from '../selection/selectionMenuActions'
 import { HexDirectionPad } from './HexDirectionPad'
 import { useSelectedPieceMove } from './useSelectedPieceMove'
+import { useBackButton } from '../hooks/useBackButton'
 import { useCameraAzimuth } from './useCameraAzimuth'
 
 export function SelectedPieceToolbox({
@@ -86,41 +87,29 @@ export function SelectedPieceToolbox({
   const [moveOpen, setMoveOpen] = useState(false)
   const [moveDockHeight, setMoveDockHeight] = useState(0)
   const movePanelRef = useRef<HTMLDivElement>(null)
-  const historyEntry = useRef(false)
   const moveActions = useSelectedPieceMove(cameraControlsRef, movePanelRef)
   const cameraRotation = useCameraAzimuth(
     cameraControlsRef,
     cameraMode === 'birdsEye',
     moveOpen,
   )
+  useBackButton(moveOpen, () => setMoveOpen(false))
   useEffect(() => {
     if (!moveOpen) return
     useBoundStore.getState().setSelectedMovePadOpen(true)
-    window.history.pushState({ selectedMovePad: true }, '')
-    historyEntry.current = true
-    const closeOnPop = () => {
-      historyEntry.current = false
-      setMoveOpen(false)
-    }
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       event.preventDefault()
       event.stopPropagation()
       setMoveOpen(false)
     }
-    window.addEventListener('popstate', closeOnPop)
     window.addEventListener('keydown', closeOnEscape)
     requestAnimationFrame(moveActions.ensureVisible)
     return () => {
-      window.removeEventListener('popstate', closeOnPop)
       window.removeEventListener('keydown', closeOnEscape)
       useBoundStore.getState().setSelectedMovePadOpen(false)
       moveActions.endHold()
       moveActions.clearPreview()
-      if (historyEntry.current) {
-        historyEntry.current = false
-        window.history.back()
-      }
     }
   }, [
     moveActions.clearPreview,

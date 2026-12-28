@@ -20,6 +20,7 @@ import { ResizeShiftPanel } from '../controls/ResizeShiftPanel'
 import { ControlTabsListItemButton as Row } from '../controls/ControlTabsListItemButton'
 import { AdaptToCollectionDialog } from '../controls/AdaptToCollectionDialog'
 import { ControlsWidthContextProvider } from '../controls/useControlWidth'
+import { useBackButton } from '../hooks/useBackButton'
 import useBoundStore from '../store/store'
 import type { MapFileState } from '../types'
 import { getCollectionLandSupply } from '../utils/adaptToCollection'
@@ -59,9 +60,13 @@ export function MapMenu({
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const hexMap = useBoundStore((s) => s.hexMap)
-  function launch(action: () => void) {
+  const close = () => {
     setOpen(false)
     setIsResizing(false)
+  }
+  useBackButton(open, close)
+  function launch(action: () => void) {
+    close()
     action()
   }
   const logState = () => {
@@ -113,12 +118,7 @@ export function MapMenu({
           >
             <ControlsWidthContextProvider containerRef={drawerRef}>
               <h3>File</h3>
-              <FileControlsTab
-                onAction={() => {
-                  setOpen(false)
-                  setIsResizing(false)
-                }}
-              />
+              <FileControlsTab onAction={close} />
               <h3>Map</h3>
               {mapShape !== 'infinite' && (
                 <>
