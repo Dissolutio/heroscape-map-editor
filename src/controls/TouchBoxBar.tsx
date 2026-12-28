@@ -33,6 +33,7 @@ export function TouchBoxBar() {
         </Button>
         <Button
           className="min-h-11 min-w-28"
+          variant="default"
           disabled={!uids?.length}
           onClick={() => {
             const store = useBoundStore.getState()

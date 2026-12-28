@@ -63,8 +63,8 @@ const xrayBoxStyle: CSSProperties = {
 
 const previewStyle: CSSProperties = {
   position: 'absolute',
-  width: 15,
-  height: 15,
+  width: '10px',
+  height: '10px',
   border: '2px solid var(--primary)',
   borderRadius: '50%',
   background: 'color-mix(in srgb, var(--primary) 30%, transparent)',
