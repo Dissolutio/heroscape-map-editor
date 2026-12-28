@@ -15,7 +15,6 @@ export function HexDirectionPad({
   onPreviewMove,
   onClearPreview,
   disabledDirections,
-  cameraRotation = 0,
   isRing = false,
   isSmall = false,
   onHoldStart,
@@ -26,7 +25,6 @@ export function HexDirectionPad({
   onPreviewMove: (direction: number) => void
   onClearPreview: () => void
   disabledDirections?: readonly number[]
-  cameraRotation?: number
   /** Big round buttons in a circle, for thumbs. */
   isRing?: boolean
   /** The same circle for a mouse, in the selected piece panel. */
@@ -44,7 +42,8 @@ export function HexDirectionPad({
           ? `hex-direction-ring${isSmall ? ' hex-direction-ring--small' : ''}`
           : 'grid w-max grid-cols-[repeat(4,48px)] grid-rows-[48px] gap-x-0.5 py-6'
       }
-      style={{ transform: `rotate(${cameraRotation}rad)` }}
+      // Set by FollowCameraTurn, where the pad follows the camera.
+      style={{ transform: 'rotate(var(--camera-turn, 0rad))' }}
     >
       {HEX_DIRECTION_BUTTONS.map(
         ({ direction, name, glyph, column, offset }) => {
