@@ -19,6 +19,13 @@ describe("Bird's eye visibility", () => {
     expect(classifyBirdsEyeLevel(2, 1.5, true)).toBe('ghost')
   })
 
+  it('counts half a level under a whole viewing level as on it', () => {
+    expect(classifyBirdsEyeLevel(1.5, 2, false)).toBe('current')
+    expect(classifyBirdsEyeLevel(1, 2, false)).toBe('lower')
+    expect(classifyBirdsEyeLevel(2.5, 3, false)).toBe('current')
+    expect(classifyBirdsEyeLevel(1, 1.5, false)).toBe('lower')
+  })
+
   it('fades ghosts monotonically with distance and clamps beyond seven levels', () => {
     const opacities = Array.from({ length: 7 }, (_, index) =>
       getBirdsEyeGhostOpacity(index + 1),

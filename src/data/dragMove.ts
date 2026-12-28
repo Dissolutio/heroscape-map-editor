@@ -26,7 +26,7 @@ import {
   placementBlockedMessages,
   resolvePlacement,
 } from './placement'
-import { getPieceDisplayedLevel } from './placementLevels'
+import { getPieceDisplayedLevel, isAtRequestedLevel } from './placementLevels'
 import { computeConflictedPieceUIDs } from './rebuildBoardState'
 import getPieceTemplateCoords from './rotationTransforms'
 import { getShipDeckHexIDs } from './shipDeck'
@@ -664,11 +664,17 @@ export function evaluateDragTarget(
           ) {
             member.unsupported = true
           }
+          const from =
+            before && getPieceDisplayedLevel(member.piece, before, board)
+          const to =
+            after && getPieceDisplayedLevel(member.piece, after, simulated)
+          // A lone fluid tile may settle; a group keeps its shape.
           if (
-            !before ||
-            !after ||
-            getPieceDisplayedLevel(member.piece, before, board) !==
-              getPieceDisplayedLevel(member.piece, after, simulated)
+            from === undefined ||
+            to === undefined ||
+            !(targetMembers.length === 1
+              ? isAtRequestedLevel(member.piece, to, from)
+              : to === from)
           ) {
             member.evaluation = {
               ...member.evaluation,

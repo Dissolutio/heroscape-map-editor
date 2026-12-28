@@ -77,7 +77,8 @@ covers Grass defaults for new maps, constraint-aware fallback and the one-time
 legacy Generic pen migration.
 
 `birds-eye-placement.test.ts` covers exact-level placement, fluid surface
-conversion, previews, fixed pieces, seated bases, and fixed-level dragging.
+conversion, previews, fixed pieces, seated bases, fixed-level dragging, and
+fluid tiles settling half a level onto fluid.
 `pieceHoverTimer.test.ts` covers delayed piece and selection-menu hover clearing,
 including cancellation and stale-hover protection.
 `drag-move.test.ts` covers direct castle base/wall drag pairing and exclusions;
