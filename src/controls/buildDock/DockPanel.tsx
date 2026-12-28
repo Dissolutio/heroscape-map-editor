@@ -52,6 +52,7 @@ export function DockPanel({
   taps,
   markGroup,
   onMarkGroup,
+  onBack,
   settings,
 }: {
   family: string
@@ -62,6 +63,8 @@ export function DockPanel({
   /** Map marks show one group at a time. */
   markGroup: string
   onMarkGroup: (heading: string) => void
+  /** Back to the pieces, where the dock shows no families. */
+  onBack?: () => void
   /** The marker's settings, under the group buttons. */
   settings?: ReactNode
 }) {
@@ -118,6 +121,11 @@ export function DockPanel({
       {marks && (
         // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
         <div role="group" aria-label="Map mark groups" className="dock-marks">
+          {onBack && (
+            <Button variant="ghost" onClick={onBack}>
+              ‹ Pieces
+            </Button>
+          )}
           {groups.map((group) => (
             <Button
               key={group.heading}

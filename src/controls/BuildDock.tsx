@@ -13,6 +13,11 @@ import useBoundStore from '../store/store'
 import { SELECT_PEN_MODE } from '../types'
 import { ActiveStock } from './buildDock/ActiveStock'
 import { DockFamilies } from './buildDock/DockFamilies'
+import {
+  countDockPieces,
+  DockFewPieces,
+  FEW_PIECES,
+} from './buildDock/DockFewPieces'
 import { DockPanel } from './buildDock/DockPanel'
 import { useTapMemory } from './buildDock/DockTile'
 import { DockTools } from './buildDock/DockTools'
@@ -80,7 +85,12 @@ export function BuildDock({
   const family = families.includes(savedFamily) ? savedFamily : families[0]
   const [markGroup, setMarkGroup] = useState('')
   const [foldedValue, setFolded] = useDockMemory('dock-folded', '')
-  const folded = foldedValue === '1'
+  // A tight set of terrain needs no families, search or folding on desktop.
+  const few =
+    !phone &&
+    families.some((name) => name !== MAP_MARKS) &&
+    countDockPieces(stock) < FEW_PIECES
+  const folded = !few && foldedValue === '1'
   // A marker is set up before it is placed, in Map marks.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the marker pen starts
   useEffect(() => {
@@ -91,7 +101,8 @@ export function BuildDock({
   }, [isMarker])
 
   const searchButton = useRef<HTMLButtonElement>(null)
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchWanted, setSearchOpen] = useState(false)
+  const searchOpen = searchWanted && !few
   const recent = useRecentPieces()
   useEffect(() => {
     const onEscape = (event: KeyboardEvent) => {
@@ -152,6 +163,7 @@ export function BuildDock({
       data-return-zone=""
       data-layout={phone ? 'phone' : 'desktop'}
       data-folded={!phone && folded}
+      data-few={few}
       className="pull-dock bg-card border-t"
     >
       {isShowingToolbox && !phone && (
@@ -165,8 +177,8 @@ export function BuildDock({
           <div className="dock-phone" data-selected={isShowingToolbox}>
             <div className="dock-topbar">
               <DockTools activeID={activeID} painting={painting} />
-              {active}
               {level}
+              {active}
             </div>
             {hint && (
               <div className="dock-hint" aria-live="polite">
@@ -184,89 +196,102 @@ export function BuildDock({
         </>
       ) : (
         <>
-          <DockFamilies
-            names={families}
-            open={searchOpen ? '' : (family ?? '')}
-            folded={folded}
-            onOpen={(name) => {
-              setFamily(name)
-              setSearchOpen(false)
-              setFolded('')
-            }}
-            onFold={() => {
-              setSearchOpen(false)
-              setFolded(folded ? '' : '1')
-            }}
-          />
-          <div className="dock-body">
-            <div className="dock-active-column">
-              <DockTools
-                activeID={activeID}
-                painting={painting}
-                search={{
-                  open: searchOpen,
-                  ref: searchButton,
-                  hint: penModeLabel(isMarker ? penMode : last),
-                  toggle: () => {
-                    setSearchOpen(!searchOpen)
-                    if (!searchOpen) setFolded('')
-                  },
-                }}
-              >
-                <div className="dock-history">
-                  <UndoRedoButtonGroup compact />
-                </div>
-              </DockTools>
-              {active}
-              {level}
-            </div>
-            {!folded && (
-              <div className="dock-panel">
-                {searchOpen ? (
-                  <section aria-label="Piece picker">
-                    {isMarker && <ObjectiveMarkerControls />}
-                    <PiecePicker
-                      choose={(mode) => {
-                        const store = useBoundStore.getState()
-                        const paint = isPaintOn(store)
-                        store.togglePenMode(mode)
-                        if (!paint && mode !== OBJECTIVE_MARKER_PEN_MODE)
-                          store.togglePenMode(SELECT_PEN_MODE)
-                        const picked = pickerFamilyFor.get(mode)
-                        if (picked) setFamily(picked)
-                        if (document.activeElement instanceof HTMLElement)
-                          document.activeElement.blur()
-                      }}
-                      recent={recent}
-                    />
-                  </section>
-                ) : (
-                  <DockPanel
-                    family={family ?? ''}
-                    stock={stock}
-                    activeID={activeID}
-                    painting={painting}
-                    taps={taps}
-                    markGroup={markGroup}
-                    onMarkGroup={setMarkGroup}
-                    settings={
-                      showMarkerControls &&
-                      markGroup === 'Objective markers' && (
-                        <div className="dock-marker">
-                          <ObjectiveMarkerControls />
-                        </div>
-                      )
+          <div className="dock-topbar">
+            <DockTools
+              activeID={activeID}
+              painting={painting}
+              search={
+                few
+                  ? undefined
+                  : {
+                      open: searchOpen,
+                      ref: searchButton,
+                      hint: penModeLabel(isMarker ? penMode : last),
+                      toggle: () => {
+                        setSearchOpen(!searchOpen)
+                        if (!searchOpen) setFolded('')
+                      },
                     }
-                  />
-                )}
-                {hint && (
-                  <div className="dock-hint" aria-live="polite">
-                    {hint}
-                  </div>
-                )}
+              }
+            >
+              <div className="dock-history">
+                <UndoRedoButtonGroup compact />
               </div>
-            )}
+            </DockTools>
+            {level}
           </div>
+          {active}
+          {!few && (
+            <DockFamilies
+              names={families}
+              open={searchOpen ? '' : (family ?? '')}
+              folded={folded}
+              onOpen={(name) => {
+                setFamily(name)
+                setSearchOpen(false)
+                setFolded('')
+              }}
+              onFold={() => {
+                setSearchOpen(false)
+                setFolded(folded ? '' : '1')
+              }}
+            />
+          )}
+          {!folded && (
+            <div className="dock-panel">
+              {few && family !== MAP_MARKS ? (
+                <DockFewPieces
+                  stock={stock}
+                  activeID={activeID}
+                  painting={painting}
+                  taps={taps}
+                  onMarks={() => setFamily(MAP_MARKS)}
+                />
+              ) : searchOpen ? (
+                <section aria-label="Piece picker">
+                  {isMarker && <ObjectiveMarkerControls />}
+                  <PiecePicker
+                    choose={(mode) => {
+                      const store = useBoundStore.getState()
+                      const paint = isPaintOn(store)
+                      store.togglePenMode(mode)
+                      if (!paint && mode !== OBJECTIVE_MARKER_PEN_MODE)
+                        store.togglePenMode(SELECT_PEN_MODE)
+                      const picked = pickerFamilyFor.get(mode)
+                      if (picked) setFamily(picked)
+                      if (document.activeElement instanceof HTMLElement)
+                        document.activeElement.blur()
+                    }}
+                    recent={recent}
+                  />
+                </section>
+              ) : (
+                <DockPanel
+                  family={family ?? ''}
+                  stock={stock}
+                  activeID={activeID}
+                  painting={painting}
+                  taps={taps}
+                  markGroup={markGroup}
+                  onBack={few ? () => setFamily(families[0]) : undefined}
+                  onMarkGroup={setMarkGroup}
+                  settings={
+                    showMarkerControls &&
+                    markGroup === 'Objective markers' && (
+                      <div className="dock-marker">
+                        <ObjectiveMarkerControls />
+                      </div>
+                    )
+                  }
+                />
+              )}
+              {hint && (
+                <div className="dock-hint" aria-live="polite">
+                  {hint}
+                </div>
+              )}
+            </div>
+          )}
         </>
       )}
       {turning && <DockTurnOverlay />}
