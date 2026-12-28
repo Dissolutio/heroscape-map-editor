@@ -2,6 +2,7 @@ import { HexTerrain, type BoardPiece } from '../types'
 import { HEXGRID_MAX_ALTITUDE } from '../utils/constants'
 import { getBoardPiecesMaxLevel, getCycleableLevels } from '../utils/map-utils'
 import { applyPieceMoves, type MovePieceArgs } from './movePieces'
+import { GLYPH_SURFACE_MESSAGE } from './overlayCellConflicts'
 import { piecesSoFar } from './pieces'
 import {
   type PlacementBoard,
@@ -98,7 +99,10 @@ export function planBirdsEyeLevelMove(
       },
       { ignoreUID: ignored, checkHeightBounds: true },
     )
-    if (evaluation.status === 'blocked') {
+    // A glyph's land can be moving with it: the applied move below decides.
+    const isGroupGlyph =
+      selected.length > 1 && evaluation.reason === GLYPH_SURFACE_MESSAGE
+    if (evaluation.status === 'blocked' && !isGroupGlyph) {
       return {
         error:
           placementBlockedMessages[
