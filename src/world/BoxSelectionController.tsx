@@ -523,7 +523,10 @@ export function BoxSelectionController({
       const rawIntersections = raycaster.intersectObject(scene, true)
       const intersections =
         state.cameraMode === 'birdsEye'
-          ? filterBirdsEyeIntersections(rawIntersections)
+          ? filterBirdsEyeIntersections(
+              rawIntersections,
+              event.pointerType === 'touch',
+            )
           : rawIntersections
       let uid: string | undefined
       let hitPoint: Vector3 | undefined

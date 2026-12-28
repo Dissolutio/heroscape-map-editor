@@ -13,6 +13,92 @@ export function getFlatTileClickHex(
 export function getFlatGeometryMinimumWidth(
   geometries: readonly (BufferGeometry | undefined)[],
 ) {
+  const widths: number[] = []
+  for (const geometry of geometries) {
+    if (!geometry) continue
+    const position = geometry.getAttribute('position')
+    const index = geometry.getIndex()
+    const edgeCounts = new Map<
+      string,
+      { first: [number, number]; second: [number, number]; count: number }
+    >()
+    const point = (vertex: number): [number, number] => [
+      position.getX(vertex),
+      position.getZ(vertex),
+    ]
+    const addEdge = (first: [number, number], second: [number, number]) => {
+      const firstKey = `${first[0].toFixed(5)},${first[1].toFixed(5)}`
+      const secondKey = `${second[0].toFixed(5)},${second[1].toFixed(5)}`
+      const key =
+        firstKey < secondKey
+          ? `${firstKey}|${secondKey}`
+          : `${secondKey}|${firstKey}`
+      const edge = edgeCounts.get(key)
+      if (edge) edge.count += 1
+      else edgeCounts.set(key, { first, second, count: 1 })
+    }
+    const vertexCount = index?.count ?? position.count
+    let area = 0
+    for (let vertex = 0; vertex < vertexCount; vertex += 3) {
+      const triangle = [0, 1, 2].map((corner) =>
+        point(index ? index.getX(vertex + corner) : vertex + corner),
+      )
+      area +=
+        Math.abs(
+          (triangle[1][0] - triangle[0][0]) *
+            (triangle[2][1] - triangle[0][1]) -
+            (triangle[1][1] - triangle[0][1]) *
+              (triangle[2][0] - triangle[0][0]),
+        ) / 2
+      addEdge(triangle[0], triangle[1])
+      addEdge(triangle[1], triangle[2])
+      addEdge(triangle[2], triangle[0])
+    }
+    const edges = [...edgeCounts.values()]
+      .filter(({ count }) => count === 1)
+      .map(({ first, second }) => {
+        const dx = second[0] - first[0]
+        const dz = second[1] - first[1]
+        const length = Math.hypot(dx, dz)
+        return {
+          first,
+          second,
+          direction: [dx / length, dz / length] as const,
+          length,
+        }
+      })
+      .filter(({ length }) => length > 0)
+    const perimeter = edges.reduce((sum, edge) => sum + edge.length, 0)
+    let strokeWidth = Number.POSITIVE_INFINITY
+    const cross = (ax: number, az: number, bx: number, bz: number) =>
+      ax * bz - az * bx
+    for (const edge of edges) {
+      const normalX = -edge.direction[1]
+      const normalZ = edge.direction[0]
+      const originX = (edge.first[0] + edge.second[0]) / 2
+      const originZ = (edge.first[1] + edge.second[1]) / 2
+      for (const other of edges) {
+        if (edge === other) continue
+        const otherX = other.second[0] - other.first[0]
+        const otherZ = other.second[1] - other.first[1]
+        const denominator = cross(normalX, normalZ, otherX, otherZ)
+        if (Math.abs(denominator) < 0.00001) continue
+        const offsetX = other.first[0] - originX
+        const offsetZ = other.first[1] - originZ
+        const distance = cross(offsetX, offsetZ, otherX, otherZ) / denominator
+        const edgePosition =
+          cross(offsetX, offsetZ, normalX, normalZ) / denominator
+        if (edgePosition <= 0.05 || edgePosition >= 0.95) continue
+        if (Math.abs(distance) > 0.00001) {
+          strokeWidth = Math.min(strokeWidth, Math.abs(distance))
+        }
+      }
+    }
+    const areaWidth = perimeter > 0 ? (2 * area) / perimeter : Infinity
+    widths.push(Math.min(strokeWidth, areaWidth))
+  }
+  const finiteWidths = widths.filter(Number.isFinite)
+  if (finiteWidths.length > 0) return Math.min(...finiteWidths)
   const points: [number, number][] = []
   for (const geometry of geometries) {
     if (!geometry) continue
@@ -164,8 +250,19 @@ export function getBirdsEyeIntersectionPieceUID(
   }
 }
 
+export function shouldIgnoreBirdsEyeTouchHit(
+  intersection: Intersection,
+  pointerType: string,
+) {
+  return (
+    pointerType !== 'touch' &&
+    intersection.object.userData.flatTileHitZone === 'touch'
+  )
+}
+
 export function filterBirdsEyeIntersections<T extends Intersection>(
   intersections: T[],
+  includeTouchPadding = true,
 ): T[] {
   const visible: T[] = []
   const touchShape: T[] = []
@@ -175,7 +272,7 @@ export function filterBirdsEyeIntersections<T extends Intersection>(
     const visibility = getBirdsEyeObjectVisibility(hit.object)
     if (visibility === 'ghost' || visibility === 'lower') continue
     if (hit.object.userData.flatTileHitZone === 'touch') {
-      touchShape.push(hit)
+      if (includeTouchPadding) touchShape.push(hit)
     } else if (isBirdsEyeHitTestOnly(hit.object)) {
       hitTestOnly.push(hit)
     } else if (

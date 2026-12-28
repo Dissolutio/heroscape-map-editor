@@ -39,14 +39,15 @@ import {
   getFlatGeometryMinimumWidth,
   getBirdsEyeIntersectionPieceUID,
   getFlatTileClickHex,
+  shouldIgnoreBirdsEyeTouchHit,
 } from './birdsEyePicking'
 import { FlatLabelMesh } from './FlatLabelMesh'
 import { MapBoardPiece3D } from './MapBoardPiece3D'
 import { pressPieceForDrag, reportDragTargetHex } from './drag/dragController'
 
 const FLAT_GEOMETRY_CHUNK_SIZE = 128
-const FLAT_TOUCH_TARGET_WIDTH = HEXGRID_HEX_RADIUS * 1.3
-const touchShapeCache = new WeakMap<object, number>()
+const FLAT_TOUCH_TARGET_WIDTH = HEXGRID_HEX_RADIUS * 1.35
+const touchShapeCache = new WeakMap<BufferGeometry, number>()
 const placementPlane = new Plane(new Vector3(0, 1, 0), 0)
 const placementPlanePoint = new Vector3()
 const materials: Record<BirdsEyeVisibility, MeshBasicMaterial> = {
@@ -193,21 +194,14 @@ function buildInstanceStates(
   }))
 }
 
-function needsTouchPadding(
-  recipe: NonNullable<ReturnType<typeof getFlatTileRecipe>>,
-) {
-  const cached = touchShapeCache.get(recipe)
+function getTouchPadding(geometry: BufferGeometry) {
+  const cached = touchShapeCache.get(geometry)
   if (cached !== undefined) return cached
-  const geometries = [
-    recipe.fillGeometry,
-    recipe.borderGeometry,
-    ...recipe.decorations.map(({ geometry }) => geometry),
-  ]
   const padding = Math.max(
     0,
-    (FLAT_TOUCH_TARGET_WIDTH - getFlatGeometryMinimumWidth(geometries)) / 2,
+    (FLAT_TOUCH_TARGET_WIDTH - getFlatGeometryMinimumWidth([geometry])) / 2,
   )
-  touchShapeCache.set(recipe, padding)
+  touchShapeCache.set(geometry, padding)
   return padding
 }
 
@@ -224,15 +218,16 @@ function buildChunkGeometry(
   for (const instance of instances) {
     const recipe = getFlatTileRecipe(instance.inventoryID, showColorBorders)
     if (!recipe) continue
-    const touchPadding = needsTouchPadding(recipe)
     const colorSpans: FaceRange['colorSpans'] = []
     const appendGeometry = (
       geometry: BufferGeometry | undefined,
       baseColor: string,
       yOffset: number,
       rotatesWithPiece: boolean,
+      padForTouch = false,
     ) => {
       if (!geometry) return
+      const padding = padForTouch ? getTouchPadding(geometry) : 0
       const start = positions.length / 3
       const position = geometry.getAttribute('position')
       const index = geometry.getIndex()
@@ -262,8 +257,8 @@ function buildChunkGeometry(
           colors.push(tileColor.r, tileColor.g, tileColor.b)
           vertexUIDs.push(instance.uid)
         }
-        if (touchPadding > 0) {
-          const expanded = expandFlatTriangleForTouch(triangle, touchPadding)
+        if (padding > 0) {
+          const expanded = expandFlatTriangleForTouch(triangle, padding)
           for (let index = 0; index < expanded.length; index += 3) {
             touchPositions.push(
               expanded[index],
@@ -286,6 +281,7 @@ function buildChunkGeometry(
         decoration.color,
         0.01,
         decoration.rotatesWithPiece !== false,
+        true,
       )
     }
     if (colorSpans.length > 0) faceRanges.push({ instance, colorSpans })
@@ -411,7 +407,15 @@ function FlatTileChunk({
     activeUID.current = uid
     onPointerEnter(event, { ...hex, boardPieceUID: uid })
   }
+  const ignoreMouseTouchPadding = (event: ThreeEvent<PointerEvent>) => {
+    if (!shouldIgnoreBirdsEyeTouchHit(event, event.nativeEvent.pointerType)) {
+      return false
+    }
+    event.stopPropagation()
+    return true
+  }
   const handlePointerEnter = (event: ThreeEvent<PointerEvent>) => {
+    if (ignoreMouseTouchPadding(event)) return
     const uid = getBirdsEyeIntersectionPieceUID(event)
     if (uid) enterPiece(event, uid)
   }
@@ -420,6 +424,7 @@ function FlatTileChunk({
     onPointerOut(event)
   }
   const handlePointerMove = (event: ThreeEvent<PointerEvent>) => {
+    if (ignoreMouseTouchPadding(event)) return
     const uid = getBirdsEyeIntersectionPieceUID(event)
     if (!uid) return
     if (activeUID.current !== uid) enterPiece(event, uid)
@@ -442,10 +447,12 @@ function FlatTileChunk({
     }
   }
   const handlePointerDown = (event: ThreeEvent<PointerEvent>) => {
+    if (ignoreMouseTouchPadding(event)) return
     const uid = getBirdsEyeIntersectionPieceUID(event)
     if (uid) pressPieceForDrag(event, uid, getHitHex(uid, event))
   }
   const handlePointerUp = (event: ThreeEvent<PointerEvent>) => {
+    if (ignoreMouseTouchPadding(event)) return
     const uid = getBirdsEyeIntersectionPieceUID(event)
     if (!uid) return
     const isPieceHit = penMode === SELECT_PEN_MODE || penMode === PICK_PEN_MODE

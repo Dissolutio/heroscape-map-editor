@@ -117,7 +117,10 @@ function RightClickPieceCapture({
       raycaster.setFromCamera(pointer, camera)
       const rawIntersections = raycaster.intersectObject(scene, true)
       const intersections = visibilityRef.current
-        ? filterBirdsEyeIntersections(rawIntersections)
+        ? filterBirdsEyeIntersections(
+            rawIntersections,
+            event.pointerType === 'touch',
+          )
         : rawIntersections
       let uid: string | undefined
       let markerUID: string | undefined
