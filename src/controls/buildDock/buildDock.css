@@ -342,6 +342,12 @@
   gap: 4px;
   height: clamp(236px, 33dvh, 340px);
 }
+/* Wide enough for every family to fit in this height. */
+@media (width >= 1280px) {
+  .pull-dock[data-layout="desktop"]:not([data-folded="true"]) {
+    height: clamp(236px, 33dvh, 268px);
+  }
+}
 .dock-families,
 .dock-families nav {
   display: flex;
@@ -849,14 +855,27 @@
 /* A phone turned sideways has little height: the dock stands beside the
    map. The minimum width keeps a portrait phone, its height cut by
    the keyboard, out of this. */
-@media (orientation: landscape) and (width >= 560px) and (height <= 500px) and (
+@media (orientation: landscape) and (width >= 480px) and (height <= 500px) and (
     pointer: coarse
   ) {
   header[data-slot="app-bar"] {
     min-height: 3rem;
   }
+  :root {
+    --side-dock: calc(clamp(284px, 52vw, 328px) + env(safe-area-inset-right));
+  }
+  /* Messages go at the bottom of the map: its top corners have buttons. */
   #root .snackbar-lane {
-    top: calc(3rem + 4px);
+    top: auto;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    padding-inline: max(8px, env(safe-area-inset-left)) 8px;
+  }
+  #root:has(.pull-dock) .snackbar-lane {
+    right: var(--side-dock);
+  }
+  /* notistack's own minimum is wider than the map on small phones. */
+  #root .snackbar-lane .notistack-SnackbarContainer * {
+    min-width: 0;
   }
   .editor-main:has(.pull-dock) {
     flex-direction: row;
@@ -865,7 +884,7 @@
     display: flex;
     flex: none;
     flex-direction: column;
-    width: calc(328px + env(safe-area-inset-right));
+    width: var(--side-dock);
     min-height: 0;
     overflow: hidden auto;
     padding-right: max(8px, env(safe-area-inset-right));
@@ -902,11 +921,11 @@
   .dock-marker-sheet {
     right: 0;
     left: auto;
-    width: calc(328px + env(safe-area-inset-right));
+    width: var(--side-dock);
   }
   .selected-move-overlay {
     left: auto;
-    width: calc(328px + env(safe-area-inset-right));
+    width: var(--side-dock);
     padding-right: max(16px, env(safe-area-inset-right));
     border-left: 1px solid var(--border);
   }

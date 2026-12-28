@@ -37,7 +37,7 @@ export default function SaveSelectionButton() {
       aria-keyshortcuts={hotkey ?? undefined}
       onClick={promptToSaveSelection}
       size="sm"
-      className="mt-1 min-h-7 w-full text-[9px]"
+      className="mt-1 min-h-7 w-full text-[11px]"
       title={
         showHotkeyHints && hotkey
           ? `Save this selection (${hotkey})`

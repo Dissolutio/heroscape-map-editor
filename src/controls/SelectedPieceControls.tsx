@@ -2,7 +2,7 @@ import { Button, ButtonGroup } from '@/components/ui/button'
 import { SimpleTooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import type { CameraControls } from '@react-three/drei'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { getGroupRotationBlockedReason } from '../data/evaluateGroupRotation'
 import {
   hasCastleBaseWallPair,
@@ -49,7 +49,7 @@ import {
 } from './getPossibleRotationsForPenMode'
 import { rotateSelectedPieces } from './rotateSelectedPieces'
 
-const FONT_SIZE = 8
+const SMALL_BUTTON = 'min-h-7 px-1 text-[11px]'
 
 function PieceInfo({
   title,
@@ -80,7 +80,7 @@ function PieceInfo({
       >
         <p
           className={cn(
-            'm-0 mb-1 font-semibold text-[11px]',
+            'm-0 mb-1 font-semibold text-[13px]',
             isMulti ? 'cursor-help' : 'cursor-default',
           )}
         >
@@ -89,7 +89,7 @@ function PieceInfo({
       </SimpleTooltip>
       <p
         className={cn(
-          'm-0 text-[10px] text-muted-foreground',
+          'm-0 text-[11px] text-muted-foreground',
           hasStatus ? 'mb-0.5' : 'mb-2',
         )}
       >
@@ -126,7 +126,7 @@ function PieceStatusIndicators({
       {conflicted > 0 && (
         <p
           title={conflictedReason ?? 'Piece collides with other pieces'}
-          className="m-0 font-bold text-[10px] text-destructive leading-snug"
+          className="m-0 font-bold text-[11px] text-destructive leading-snug"
         >
           {isMulti
             ? `${conflicted} conflicted`
@@ -136,7 +136,7 @@ function PieceStatusIndicators({
         </p>
       )}
       {unsupported > 0 && (
-        <p className="m-0 font-bold text-[10px] text-warning leading-snug">
+        <p className="m-0 font-bold text-[11px] text-warning leading-snug">
           {isMulti
             ? `${unsupported} unsupported`
             : `Unsupported: ${unsupportedReason}`}
@@ -145,7 +145,7 @@ function PieceStatusIndicators({
       {buried > 0 && (
         <p
           title="No hexes from this piece show to the surface"
-          className="m-0 text-[10px] text-muted-foreground leading-snug"
+          className="m-0 text-[11px] text-muted-foreground leading-snug"
         >
           {isMulti ? `${buried} buried` : 'Buried'}
         </p>
@@ -153,7 +153,7 @@ function PieceStatusIndicators({
       {partiallyBuried > 0 && (isMulti || buried === 0) && (
         <p
           title="At least one hex from this piece is covered by land above it"
-          className="m-0 text-[10px] text-muted-foreground leading-snug"
+          className="m-0 text-[11px] text-muted-foreground leading-snug"
         >
           {isMulti
             ? `${partiallyBuried - buried} partially buried`
@@ -163,7 +163,7 @@ function PieceStatusIndicators({
       {subBuried > 0 && (
         <p
           title="All sides of this piece are connected to other pieces"
-          className="m-0 text-[10px] text-muted-foreground leading-snug"
+          className="m-0 text-[11px] text-muted-foreground leading-snug"
         >
           {isMulti ? `${subBuried} subterrain-buried` : 'Subterrain-buried'}
         </p>
@@ -173,6 +173,7 @@ function PieceStatusIndicators({
 }
 
 function PieceTransformControls({
+  usePenButton,
   selectedPieceIDs,
   pivotEnabled,
   disabledMoveDirections,
@@ -190,6 +191,7 @@ function PieceTransformControls({
   onHoldStart,
   onHoldEnd,
 }: {
+  usePenButton: ReactNode
   selectedPieceIDs: string[]
   pivotEnabled: boolean
   disabledMoveDirections: number[]
@@ -219,8 +221,7 @@ function PieceTransformControls({
       onBlur={onClearPreview}
       variant="outline"
       size="sm"
-      className="min-h-7 px-2 uppercase"
-      style={{ fontSize: FONT_SIZE }}
+      className={SMALL_BUTTON}
     >
       {label}
     </Button>
@@ -237,8 +238,7 @@ function PieceTransformControls({
       onBlur={onClearPreview}
       variant="outline"
       size="sm"
-      className="min-h-7 px-2 uppercase"
-      style={{ fontSize: FONT_SIZE }}
+      className={SMALL_BUTTON}
     >
       {label}
     </Button>
@@ -246,16 +246,18 @@ function PieceTransformControls({
 
   return (
     <>
-      <Button
-        variant="outline"
-        size="sm"
-        title={`Zoom to selected terrain${selectedPieceIDs.length > 1 ? 's' : ''}`}
-        onClick={onZoom}
-        className="mt-0.5 mb-1 min-h-7 w-full uppercase"
-        style={{ fontSize: FONT_SIZE }}
-      >
-        {`Zoom To Selected${selectedPieceIDs.length > 1 ? ' Pieces' : ' Piece'}`}
-      </Button>
+      <div className="mt-0.5 flex gap-1 *:flex-1">
+        {usePenButton}
+        <Button
+          variant="outline"
+          size="sm"
+          title={`Zoom to selected terrain${isMulti ? 's' : ''}`}
+          onClick={onZoom}
+          className={SMALL_BUTTON}
+        >
+          Zoom to
+        </Button>
+      </div>
       <HexDirectionPad
         label={`Move selected ${isMulti ? 'pieces' : 'piece'}`}
         onMove={onMove}
@@ -263,6 +265,8 @@ function PieceTransformControls({
         onClearPreview={onClearPreview}
         disabledDirections={disabledMoveDirections}
         cameraRotation={cameraRotation}
+        isRing
+        isSmall
         onHoldStart={onHoldStart}
         onHoldEnd={onHoldEnd}
       />
@@ -272,7 +276,7 @@ function PieceTransformControls({
             ? 'Rotate selected pieces around the pivot hex'
             : 'Rotate selected piece'
         }
-        className="mt-1"
+        className="mt-1 flex w-full *:flex-1"
       >
         {rotateButton(
           -1,
@@ -289,14 +293,17 @@ function PieceTransformControls({
           'CW ↻',
         )}
       </ButtonGroup>
-      <ButtonGroup aria-label="Move selected piece altitude" className="mt-1">
+      <ButtonGroup
+        aria-label="Move selected piece altitude"
+        className="mt-1 flex w-full *:flex-1"
+      >
         {altitudeButton(1, 'Move selected piece up one level', '↑ Up')}
         {altitudeButton(-1, 'Move selected piece down one level', '↓ Down')}
       </ButtonGroup>
       {allHalfLevelFluid && (
         <ButtonGroup
           aria-label="Move selected piece half-level"
-          className="mt-1"
+          className="mt-1 flex w-full *:flex-1"
         >
           {altitudeButton(0.5, 'Move selected piece up half a level', '↑ Up ½')}
           {altitudeButton(
@@ -306,7 +313,7 @@ function PieceTransformControls({
           )}
         </ButtonGroup>
       )}
-      <ButtonGroup className="mt-1">
+      <ButtonGroup className="mt-1 flex w-full *:flex-1">
         <DeletePieceButton />
       </ButtonGroup>
       <ConvertTerrainQuickSelect pieceUIDs={selectedPieceIDs} />
@@ -656,27 +663,29 @@ export function SelectedPieceControls({
         subBuried={subBuriedCount}
       />
       {hiddenSelectionMessage && (
-        <p className="m-0 mb-1 text-[10px] text-muted-foreground">
+        <p className="m-0 mb-1 text-[11px] text-muted-foreground">
           {hiddenSelectionMessage}
         </p>
       )}
-      {selectedPieceIDs.length === 1 && selectedBoardPieces.length === 1 && (
-        <SimpleTooltip title="Use this piece as the pen">
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label="Use selected piece as pen"
-            onClick={() =>
-              pickPieceAsPenMode(firstBp.uid, { preserveSelection: true })
-            }
-            className="mt-0.5 mb-1 min-h-7 w-full uppercase"
-            style={{ fontSize: FONT_SIZE }}
-          >
-            Use as Pen
-          </Button>
-        </SimpleTooltip>
-      )}
       <PieceTransformControls
+        usePenButton={
+          selectedPieceIDs.length === 1 &&
+          selectedBoardPieces.length === 1 && (
+            <SimpleTooltip title="Use this piece as the pen">
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label="Use selected piece as pen"
+                onClick={() =>
+                  pickPieceAsPenMode(firstBp.uid, { preserveSelection: true })
+                }
+                className={SMALL_BUTTON}
+              >
+                Use as pen
+              </Button>
+            </SimpleTooltip>
+          )
+        }
         selectedPieceIDs={selectedPieceIDs}
         pivotEnabled={pivotEnabled}
         disabledMoveDirections={selectedMove.disabledDirections}
