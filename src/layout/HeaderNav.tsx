@@ -1,6 +1,7 @@
 import { Button, IconButton } from '@/components/ui/button'
 import { MdFullscreen, MdFullscreenExit, MdSettings } from 'react-icons/md'
 import { getViewMode } from '../controls/viewMode'
+import { useBackButton } from '../hooks/useBackButton'
 import { useFullscreen } from '../hooks/useFullscreen'
 import { isDesktop } from '../platform'
 import useBoundStore from '../store/store'
@@ -38,6 +39,7 @@ export function HeaderNav({
   const togglePdf = useBoundStore((s) => s.toggleIsPdfOpen)
   const toggle2D = useBoundStore((s) => s.toggleIs2DOpen)
   const active = getViewMode(cameraMode, isPdfOpen)
+  useBackButton(isPdfOpen, () => togglePdf(false))
   const { isFullscreen, toggleFullscreen } = useFullscreen()
   const canFullscreen =
     isDesktop ||
