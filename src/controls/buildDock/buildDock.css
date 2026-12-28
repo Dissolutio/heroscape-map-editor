@@ -910,6 +910,61 @@
 .dock-resize-shift #resize-shift-panel > * {
   min-width: 0;
 }
+.dock-resize-shift .resize-shift-size-content {
+  padding: 2px;
+}
+.dock-resize-shift .resize-shift-phone-physical-size {
+  display: none;
+}
+.dock-resize-shift .resize-map-size-stepper {
+  display: contents;
+}
+.dock-resize-shift .resize-shift-trim button {
+  margin-top: 0;
+}
+.dock-resize-shift .resize-shift-trim {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dock-resize-shift .resize-shift-trim-reason {
+  font-size: 10px;
+}
+.dock-resize-shift .resize-shift-direction-pad > [role="group"] {
+  margin-inline: auto;
+}
+.dock-resize-shift .hex-direction-pad--phone {
+  display: grid;
+  width: max-content;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(3, 44px);
+  gap: 0;
+  padding: 0;
+}
+.dock-resize-shift .hex-direction-pad--phone > button {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.dock-resize-shift .hex-direction-pad--phone > button:nth-child(1) {
+  grid-area: 1 / 1;
+}
+.dock-resize-shift .hex-direction-pad--phone > button:nth-child(2) {
+  grid-area: 1 / 3;
+}
+.dock-resize-shift .hex-direction-pad--phone > button:nth-child(3) {
+  grid-area: 2 / 1;
+}
+.dock-resize-shift .hex-direction-pad--phone > button:nth-child(4) {
+  grid-area: 2 / 3;
+}
+.dock-resize-shift .hex-direction-pad--phone > button:nth-child(5) {
+  grid-area: 3 / 1;
+}
+.dock-resize-shift .hex-direction-pad--phone > button:nth-child(6) {
+  grid-area: 3 / 3;
+}
 .dock-resize-shift button {
   min-width: 44px;
   min-height: 44px;
@@ -941,10 +996,9 @@
 /* A phone turned sideways has little height: the dock stands beside the
    map. The minimum width keeps a portrait phone, its height cut by
    the keyboard, out of this. */
-@media (orientation: landscape) and (width >= 480px) and (height <= 500px) {
-  .dock-resize-shift #resize-shift-panel {
-    grid-template-columns: minmax(0, 1fr);
-  }
+@media (orientation: landscape) and (width >= 480px) and (height <= 500px) and (
+    pointer: coarse
+  ) {
   header[data-slot="app-bar"] {
     min-height: 3rem;
   }
@@ -972,16 +1026,12 @@
     flex: none;
     flex-direction: column;
     width: var(--side-dock);
-    height: 100%;
     /* At the bottom, near the thumb. */
     justify-content: flex-end;
     min-height: 0;
     padding-right: max(8px, env(safe-area-inset-right));
     border-top: 0;
     border-left-width: 1px;
-  }
-  .pull-dock[data-layout="desktop"] {
-    height: 100%;
   }
   .pull-dock > * {
     flex: none;
@@ -1055,35 +1105,93 @@
     min-height: 44px;
   }
 }
+@media (width < 600px) and (orientation: portrait),
+  (orientation: landscape) and (width >= 480px) and (height <= 500px) and (
+    pointer: coarse
+  ) {
+  .dock-resize-shift #resize-shift-panel {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    max-height: none;
+    gap: 2px;
+    padding-bottom: 2px;
+  }
+  .dock-resize-shift[data-view="2d"] #resize-shift-panel {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  }
+  .dock-resize-shift .resize-shift-size-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .dock-resize-shift .resize-map-size-stepper {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 2px;
+  }
+  .dock-resize-shift .resize-map-size-label {
+    overflow: hidden;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .dock-resize-shift .resize-map-size-measurement,
+  .dock-resize-shift .resize-map-size-warning {
+    grid-column: 1 / -1;
+  }
+  .dock-resize-shift .resize-map-size-measurement {
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 12px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .dock-resize-shift
+    .resize-map-size-stepper--hide-phone-measurement
+    .resize-map-size-measurement {
+    display: none;
+  }
+  .dock-resize-shift .resize-map-size-warning {
+    font-size: 10px;
+    line-height: 12px;
+  }
+  .dock-resize-shift .resize-shift-phone-physical-size {
+    display: block;
+    overflow: hidden;
+    font-size: 10px;
+    line-height: 12px;
+    white-space: nowrap;
+  }
+  .dock-resize-shift .resize-shift-size-content > div:first-child {
+    margin-bottom: 0;
+    font-size: 12px;
+  }
+  .dock-resize-shift .resize-shift-size-content > div:first-child p {
+    font-size: 12px;
+  }
+  .dock-resize-shift .resize-shift-size-content {
+    padding-block: 0;
+  }
+  .dock-resize-shift
+    #resize-shift-panel
+    > [data-slot="card"]
+    + [data-slot="card"]
+    > [data-slot="card-content"] {
+    padding: 8px;
+  }
+  .dock-resize-shift .resize-map-size-diagonal > div {
+    display: none;
+  }
+  .dock-resize-shift .resize-map-size-diagonal .resize-map-size-label {
+    grid-column: 1;
+  }
+  .dock-resize-shift .resize-map-size-diagonal .resize-map-size-measurement {
+    grid-column: 2;
+    text-align: right;
+  }
+}
 @media (width < 600px) and (orientation: portrait) {
   .dock-resize-shift {
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  .dock-resize-shift-header {
-    position: sticky;
-    top: -4px;
-    z-index: 1;
-    flex: none;
-    margin: -4px -4px 0;
-    padding: 4px;
-    background: var(--card);
-  }
-  .dock-resize-shift-header .mobile-quick-actions {
-    display: flex;
-    min-width: 0;
-    padding: 0;
-  }
-  .dock-resize-shift-body {
-    flex: none;
-    overflow: visible;
-  }
-  .dock-resize-shift #resize-shift-panel {
-    display: flex;
-    flex-direction: column;
-    max-height: none;
-    overflow: visible;
+    top: auto;
+    height: min(calc(100% + 110px), calc(100dvh - 3.5rem));
   }
 }
