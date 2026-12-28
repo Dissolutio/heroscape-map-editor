@@ -628,6 +628,7 @@ function resolveByRule(
   rotation: number,
   { boardHexes, boardPieces, hexMap }: PlacementBoard,
   {
+    policy,
     ignoreUID,
     worldPoint,
     edgeId,
@@ -635,6 +636,7 @@ function resolveByRule(
     ignoreUID?: IgnoredPieceUIDs
     worldPoint?: { x: number; z: number }
     edgeId?: HexEdgeId
+    policy?: PlacementPolicy
   },
 ): PlacementResolution {
   const hex = pointerHex
@@ -800,13 +802,35 @@ function resolveByRule(
     )
     return at('pillarStack', stackAltitude, clickedHex.pieceRotation)
   }
-  // LAND TILE: solid or fluid (includes ship bow buildable sections). Gated so solid
-  // can't land on a half-level fluid cap, and both must target a hoverable land hex.
+  // LAND TILE: solid or fluid (includes ship bow buildable sections). Solid can't
+  // sit only on whole-level fluid caps. A tile with a hex anywhere else may, even
+  // when the pointer is over the fluid.
   if (isSolidTerrainHex(piece.terrain) || isFluidTerrainHex(piece.terrain)) {
-    if (!canPlaceLandTileOnHex(piece.terrain, hex.terrain, hex.altitude)) {
-      return { blocked: 'landTileNotOnHex' }
+    const altitude = smartAltitude()
+    let isAllowedHere = canPlaceLandTileOnHex(
+      piece.terrain,
+      hex.terrain,
+      hex.altitude,
+    )
+    if (!isAllowedHere && isFluidTerrainHex(hex.terrain)) {
+      // In 2D the level is given, so the smart one doesn't count.
+      const level = policy?.mode === 'exact' ? clickedAltitude : altitude
+      isAllowedHere = getPieceTemplateCoords({
+        clickedHex: coords,
+        rotation,
+        template: piece.template,
+        isVsTile: false,
+      }).some((footprintHex) =>
+        canPlaceLandTileOnHex(
+          piece.terrain,
+          boardHexes[genBoardHexID({ ...footprintHex, altitude: level })]
+            ?.terrain,
+          level,
+        ),
+      )
     }
-    return at('land', smartAltitude())
+    if (!isAllowedHere) return { blocked: 'landTileNotOnHex' }
+    return at('land', altitude)
   }
   return at('default', smartAltitude())
 }

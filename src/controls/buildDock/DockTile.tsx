@@ -31,7 +31,6 @@ export type TileProps = {
    * panel doesn't, so it can be pulled any way but down.
    */
   scroller?: () => HTMLElement | null
-  tabIndex?: number
 }
 
 /** Choosing another piece leaves Paint mode as it is. */
@@ -69,7 +68,6 @@ export function DockTile({
   label = dockLabel(id),
   caption,
   scroller,
-  tabIndex,
   taps,
 }: TileProps & { taps: ReturnType<typeof useTapMemory> }) {
   const piece = piecesSoFar[id]
@@ -83,7 +81,6 @@ export function DockTile({
       className="stock"
       data-stock={top ? undefined : id}
       disabled={left === 0 || !stock.ids.has(id)}
-      tabIndex={tabIndex}
       aria-label={top ? `Active Piece ${activeLabel}` : label}
       title={`${label}${count} · Double-${touch ? 'tap' : 'click'} to ${top && painting ? 'stop painting' : 'paint'}`}
       aria-pressed={activeID === id}

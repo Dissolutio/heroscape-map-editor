@@ -16,7 +16,7 @@ import {
 } from '../utils/constants'
 import { getBoardHex3DCoords } from '../utils/map-utils'
 import { getFlatTileRecipe } from '../flat-tiles/converter'
-import { FlatTileSymbol } from './FlatTileSymbol'
+import { FLAT_GHOST_LIFT, FlatTileSymbol } from './FlatTileSymbol'
 import { hexTerrainColor } from './maphex/hexColors'
 import {
   Subterrain1,
@@ -137,7 +137,10 @@ export function LandPieceGhost({
   // The Flat tiles look has no 3D land: a tile's lower part is not its picture
   if (isFlatTiles && getFlatTileRecipe(piece.id)) {
     return (
-      <group userData={{ placementGhost, flatGhost: true }}>
+      <group
+        position={[0, FLAT_GHOST_LIFT, 0]}
+        userData={{ placementGhost, flatGhost: true }}
+      >
         <FlatTileSymbol
           bp={{
             uid: 'land-ghost',
