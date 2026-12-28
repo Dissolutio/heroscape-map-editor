@@ -41,3 +41,8 @@ export function makeGlyphStickerGeometry(): THREE.BufferGeometry {
 export function glyphLetterFontSize(letter: string): number {
   return Math.min(0.8, 1.2 / Math.max(1, letter.length))
 }
+
+/** Font size of the name under the letters; long names are set smaller. */
+export function glyphNameFontSize(name: string): number {
+  return name.length > 16 ? 0.13 : 0.16
+}

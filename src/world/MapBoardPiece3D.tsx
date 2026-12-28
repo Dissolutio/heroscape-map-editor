@@ -1,4 +1,3 @@
-import { Billboard, Text } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import { memo, Suspense } from 'react'
 import { Vector3 } from 'three'
@@ -352,14 +351,8 @@ const MapBoardPiece3DModel = ({
   const cameraMode = useBoundStore((s) => s.cameraMode)
   const isVisible =
     forceVisible || isPlacedPieceVisibleAtLevel(bp, viewingLevel, cameraMode)
-  const isPowerGlyph = inventoryID === Pieces.glyphPower
   const isTreasureGlyph = inventoryID === Pieces.glyphTreasure
   const isAnyGlyph = inventoryID.startsWith('y')
-  const isNamedGlyph =
-    isAnyGlyph &&
-    !isPowerGlyph &&
-    !isTreasureGlyph &&
-    piecesSoFar?.[inventoryID]
   if (!isVisible) {
     return null
   }
@@ -784,42 +777,20 @@ const MapBoardPiece3DModel = ({
 
   if (isAnyGlyph) {
     return (
-      <>
-        {isNamedGlyph && (
-          <Billboard
-            position={[
-              x,
-              (isUnderHexFluid ? yGlyphFluidUnder : yGlyph) +
-                HEXGRID_HEX_HEIGHT / 3,
-              z,
-            ]}
-          >
-            <Text
-              font="/fonts/Inter_18pt-Bold.ttf"
-              fontSize={0.14}
-              color={'white'}
-            >
-              {piecesSoFar?.[inventoryID]?.title}
-            </Text>
-          </Billboard>
-        )}
-        <group
-          position={[x, isUnderHexFluid ? yGlyphFluidUnder : yGlyph, z]}
-          rotation={[0, pieceRotation, 0]}
-        >
-          <Suspense fallback={<ModelLoader />}>
-            <GlyphModel
-              pid={uid}
-              inventoryID={inventoryID}
-              terrain={
-                isTreasureGlyph
-                  ? HexTerrain.glyphTreasure
-                  : HexTerrain.glyphPower
-              }
-            />
-          </Suspense>
-        </group>
-      </>
+      <group
+        position={[x, isUnderHexFluid ? yGlyphFluidUnder : yGlyph, z]}
+        rotation={[0, pieceRotation, 0]}
+      >
+        <Suspense fallback={<ModelLoader />}>
+          <GlyphModel
+            pid={uid}
+            inventoryID={inventoryID}
+            terrain={
+              isTreasureGlyph ? HexTerrain.glyphTreasure : HexTerrain.glyphPower
+            }
+          />
+        </Suspense>
+      </group>
     )
   }
 
