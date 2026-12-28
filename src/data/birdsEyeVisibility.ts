@@ -41,13 +41,24 @@ export function getBirdsEyeGhostDistanceBucket(distance: number): number {
   )
 }
 
+/**
+ * A whole viewing level also holds what sits half a level under it: that is
+ * where a fluid tile dropped onto fluid ends up.
+ */
+function isOnViewingLevel(level: number, viewingLevel: number) {
+  return (
+    level === viewingLevel ||
+    (Number.isInteger(viewingLevel) && level === viewingLevel - 0.5)
+  )
+}
+
 export function classifyBirdsEyeLevel(
   level: number,
   viewingLevel: number,
   onionSkin: boolean,
 ): BirdsEyeVisibility {
+  if (isOnViewingLevel(level, viewingLevel)) return 'current'
   if (level < viewingLevel) return 'lower'
-  if (level === viewingLevel) return 'current'
   return onionSkin ? 'ghost' : 'hidden'
 }
 

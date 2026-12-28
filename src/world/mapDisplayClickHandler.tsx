@@ -264,6 +264,8 @@ export function createMapClickHandler({
       clickedPiece && piecesSoFar[clickedPiece.inventoryID]
     if (
       state.cameraMode === 'birdsEye' &&
+      // Exact on purpose, unlike classifyBirdsEyeLevel: a click on a tile half
+      // a level down builds on it, as the preview shows.
       // A marker goes on the land at the level shown, so the click is for it.
       state.penMode !== OBJECTIVE_MARKER_PEN_MODE &&
       clickedPiece &&
