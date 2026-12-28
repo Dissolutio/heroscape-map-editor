@@ -645,6 +645,10 @@
     height: 44px;
     min-height: 44px;
   }
+  .editor-canvas .build-map-history button {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 /* Narrow desktop windows. */
 @media (width < 900px) {
@@ -745,4 +749,102 @@
 }
 .dock-level .level-stack-mini {
   display: flex;
+}
+
+/* A phone turned sideways has little height: the dock and the toolbox stand
+   beside the map. The minimum width keeps a portrait phone, its height cut by
+   the keyboard, out of this. */
+@media (orientation: landscape) and (width >= 560px) and (height <= 500px) and (
+    pointer: coarse
+  ) {
+  header[data-slot="app-bar"] {
+    min-height: 3rem;
+  }
+  #root .snackbar-lane {
+    top: calc(3rem + 4px);
+  }
+  .editor-main:has(.pull-dock) {
+    flex-direction: row;
+  }
+  .pull-dock {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: calc(328px + env(safe-area-inset-right));
+    min-height: 0;
+    overflow: hidden auto;
+    padding-right: max(8px, env(safe-area-inset-right));
+    border-top: 0;
+    border-left-width: 1px;
+  }
+  /* Pushes the dock to the bottom, and can still be scrolled past. */
+  .pull-dock::before {
+    content: "";
+    order: -2;
+    margin-top: auto;
+  }
+  .pull-dock > * {
+    flex: none;
+  }
+  .pull-dock .stock-row {
+    padding-top: 4px;
+  }
+  .pull-dock .build-picker-contents {
+    position: static;
+  }
+  .pull-dock .build-toolbox {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 4px 0;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    box-shadow: none;
+  }
+  .pull-dock .build-toolbox > * {
+    flex: none;
+  }
+  .pull-dock .build-toolbox button {
+    min-height: 44px;
+  }
+  .pull-dock:has(.build-toolbox) .dock-hint {
+    display: none;
+  }
+  .pull-dock[data-layout="phone"] {
+    .dock-topbar {
+      grid-template-columns: auto minmax(0, 1fr) 112px;
+    }
+    .active-stock-help,
+    .active-stock .stock {
+      width: 108px;
+    }
+  }
+  .dock-marker-bar {
+    position: static;
+    order: -1;
+    padding-inline: 0;
+    gap: 4px;
+  }
+  .dock-marker-sheet {
+    right: 0;
+    left: auto;
+    width: calc(328px + env(safe-area-inset-right));
+  }
+  .selected-move-overlay {
+    left: auto;
+    width: calc(328px + env(safe-area-inset-right));
+    padding-right: max(16px, env(safe-area-inset-right));
+    border-left: 1px solid var(--border);
+  }
+  .editor-canvas .camera-dial-actions button,
+  .editor-canvas .camera-dial-trigger {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .editor-canvas .build-map-history button {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }

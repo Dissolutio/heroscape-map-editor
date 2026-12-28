@@ -92,8 +92,10 @@ function keepMoveTargetVisible(
   if (!canvas) return
   const bounds = canvas.getBoundingClientRect()
   if (bounds.width <= 0 || bounds.height <= 0) return
+  // A panel beside the map covers none of it.
+  const panel = obstructionRef?.current?.getBoundingClientRect()
   const obstructedTop =
-    obstructionRef?.current?.getBoundingClientRect().top ?? bounds.bottom
+    panel && panel.left < bounds.right ? panel.top : bounds.bottom
   const visible = {
     left: bounds.left + 8,
     right: bounds.right - 8,
