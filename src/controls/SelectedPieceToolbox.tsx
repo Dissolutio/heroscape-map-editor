@@ -34,7 +34,7 @@ import { getSelectedPieceProblem } from '../data/selectedPieceProblem'
 import { HexDirectionPad } from './HexDirectionPad'
 import { useSelectedPieceMove } from './useSelectedPieceMove'
 import { useBackButton } from '../hooks/useBackButton'
-import { useCameraAzimuth } from './useCameraAzimuth'
+import { FollowCameraTurn } from './FollowCameraTurn'
 import { useDragProblem } from './useDragProblem'
 
 export function SelectedPieceToolbox({
@@ -65,7 +65,6 @@ export function SelectedPieceToolbox({
   )
   const isDraggingPiece = useBoundStore((state) => state.isDraggingPiece)
   const isTouchFirst = useBoundStore((state) => state.isTouchFirst)
-  const cameraMode = useBoundStore((state) => state.cameraMode)
   const selectedMarker = useBoundStore((state) =>
     state.hexMap.objectiveMarkers?.find(
       (marker) => marker.uid === state.selectedObjectiveMarkerUID,
@@ -76,11 +75,6 @@ export function SelectedPieceToolbox({
   const [moveDockHeight, setMoveDockHeight] = useState(0)
   const movePanelRef = useRef<HTMLDivElement>(null)
   const moveActions = useSelectedPieceMove(cameraControlsRef, movePanelRef)
-  const cameraRotation = useCameraAzimuth(
-    cameraControlsRef,
-    cameraMode === 'birdsEye',
-    moveOpen,
-  )
   useBackButton(moveOpen, () => setMoveOpen(false))
   useEffect(() => {
     if (!moveOpen) return
@@ -341,17 +335,18 @@ export function SelectedPieceToolbox({
                 <MdCheck aria-hidden="true" />
               </Button>
             </div>
-            <HexDirectionPad
-              label={`Move selected ${selectedMarker ? 'objective marker' : selectedPieces.length > 1 ? 'pieces' : 'piece'}`}
-              onMove={moveActions.move}
-              onPreviewMove={moveActions.preview}
-              onClearPreview={moveActions.clearPreview}
-              disabledDirections={moveActions.disabledDirections}
-              cameraRotation={cameraRotation}
-              isRing
-              onHoldStart={moveActions.startHold}
-              onHoldEnd={moveActions.endHold}
-            />
+            <FollowCameraTurn cameraControlsRef={cameraControlsRef}>
+              <HexDirectionPad
+                label={`Move selected ${selectedMarker ? 'objective marker' : selectedPieces.length > 1 ? 'pieces' : 'piece'}`}
+                onMove={moveActions.move}
+                onPreviewMove={moveActions.preview}
+                onClearPreview={moveActions.clearPreview}
+                disabledDirections={moveActions.disabledDirections}
+                isRing
+                onHoldStart={moveActions.startHold}
+                onHoldEnd={moveActions.endHold}
+              />
+            </FollowCameraTurn>
           </div>,
           document.body,
         )}
