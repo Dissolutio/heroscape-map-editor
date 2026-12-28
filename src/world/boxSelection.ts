@@ -1,5 +1,3 @@
-import { Pieces } from '../types'
-
 export type ScreenPoint = { x: number; y: number }
 
 export type BoxSelectionCandidate = {
@@ -36,12 +34,6 @@ export function hasAdditionalNonTouchButtons(
   buttons: number,
 ): boolean {
   return pointerType !== 'touch' && (buttons & ~1) !== 0
-}
-
-export function excludeBoxSelectionMarkers<T extends { inventoryID: string }>(
-  pieces: readonly T[],
-): T[] {
-  return pieces.filter(({ inventoryID }) => inventoryID !== Pieces.voidMarker)
 }
 
 export function normalizeScreenRectangle(
