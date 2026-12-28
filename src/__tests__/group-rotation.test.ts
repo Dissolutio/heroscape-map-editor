@@ -3,8 +3,10 @@ import {
   getPossibleRotationsForPenMode,
   getRotationByListStep,
 } from '../controls/getPossibleRotationsForPenMode'
+import { planBirdsEyeLevelMove } from '../data/birdsEyeLevelCommands'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import { getGroupRotationBlockedReason } from '../data/evaluateGroupRotation'
+import { getPieceEdgeId } from '../data/hexGrid/pieceFeatures'
 import { getPillarPorts } from '../data/laurPillarPorts'
 import { piecesSoFar } from '../data/pieces'
 import type { PlacementBlockedReason, PlacementBoard } from '../data/placement'
@@ -22,6 +24,8 @@ import { cubeToPixel, hexUtilsGetNeighborForRotation } from '../utils/hex-utils'
 import { makeTable, place } from './helpers/board'
 import type { Board } from './helpers/board'
 import { legacyLaurAddonCanonicalKey } from './helpers/laurLegacyIdentity'
+
+vi.mock('notistack', () => ({ enqueueSnackbar: vi.fn() }))
 
 const at = (q: number, r: number): CubeCoordinate => ({
   q,
@@ -992,5 +996,105 @@ describe('group rotation placement checks', () => {
       'second',
       'pivot',
     ])
+  })
+})
+
+describe('group rotation with attached pieces', () => {
+  // A battlement held by the land at (5, 5), with its banner.
+  const land = uidPiece('land', Pieces.grass1, at(5, 5))
+  const battlement = uidPiece('battlement', Pieces.battlement, at(6, 5), 0, 3)
+  const banner = { ...battlement, uid: 'banner', inventoryID: 'fb' }
+  const poseOf = (uid: string) => {
+    const piece = store.getState().boardPieces.find((bp) => bp.uid === uid)
+    if (!piece) throw new Error(`${uid} is gone`)
+    const { pieceCoords, rotation, altitude } = piece
+    return { pieceCoords, rotation, altitude, edge: getPieceEdgeId(piece) }
+  }
+
+  it.each([
+    ['3D', 'free', ['battlement', 'banner']],
+    ['3D, banner only', 'free', ['banner']],
+    ['3D, battlement only', 'free', ['battlement']],
+    ['3D, with land', 'free', ['banner', 'battlement', 'land']],
+    ['2D', 'birdsEye', ['battlement', 'banner']],
+    ['2D, banner only', 'birdsEye', ['banner']],
+    ['2D, with land', 'birdsEye', ['banner', 'battlement', 'land']],
+  ] as const)(
+    'turns a banner with its battlement: %s',
+    async (_, mode, uids) => {
+      const { rotateSelectedPieces, rotateSelectedPiecesWithWheel } =
+        await import('../controls/rotateSelectedPieces')
+      for (const rotate of [
+        () => rotateSelectedPieces(1),
+        () => rotateSelectedPieces(-1),
+        () => rotateSelectedPiecesWithWheel(1),
+      ]) {
+        loadStore([land, battlement, banner])
+        store.setState({ cameraMode: mode, selectedPieceIDs: [...uids] })
+        const before = poseOf('battlement')
+
+        expect(rotate()).toBe(true)
+
+        expect(poseOf('banner')).toEqual(poseOf('battlement'))
+        expect(poseOf('banner')).not.toEqual(before)
+      }
+    },
+  )
+
+  it('turns a banner and battlement around any pivot', () => {
+    loadStore([land, battlement, banner])
+    const pair = [battlement, banner]
+    for (const pivot of [at(6, 5), at(5, 5), at(3, 7)]) {
+      for (const direction of [1, -1] as const) {
+        const moves = rotateGroupAroundPivot(pair, pivot, direction)
+        expect(
+          getGroupRotationBlockedReason(store.getState(), pair, moves),
+        ).toBeUndefined()
+      }
+    }
+  })
+
+  it('keeps a banner off another battlement that has one', () => {
+    const turned = rotateGroupAroundPivot([battlement, banner], at(5, 5), 1)
+    const others = [battlement, banner].map((piece, index) => ({
+      ...piece,
+      uid: `other-${piece.uid}`,
+      pieceCoords: turned[index].newPieceCoords,
+      rotation: turned[index].newRotation ?? piece.rotation,
+    }))
+    loadStore([land, battlement, banner, ...others])
+
+    // Banner first: the battlement under it is refused as a duplicate.
+    expect(
+      getGroupRotationBlockedReason(
+        store.getState(),
+        [banner, battlement],
+        [...turned].reverse(),
+      ),
+    ).toBe('fortressBannerAlreadyPlaced')
+  })
+
+  it('turns a glyph with the land under it', () => {
+    const glyph = uidPiece('glyph', Pieces.glyphPower, at(7, 5), 1)
+    const tile = uidPiece('tile', Pieces.grass1, at(7, 5))
+    loadStore([tile, glyph])
+
+    expect(
+      getGroupRotationBlockedReason(
+        store.getState(),
+        [tile, glyph],
+        rotateGroupAroundPivot([tile, glyph], at(5, 5), 1),
+      ),
+    ).toBeUndefined()
+  })
+
+  it('moves a glyph up a level with the land under it in 2D', () => {
+    const tile = uidPiece('tile', Pieces.grass1, at(7, 5))
+    loadStore([tile, uidPiece('glyph', Pieces.glyphPower, at(7, 5), 1)])
+    const state = store.getState()
+
+    const plan = planBirdsEyeLevelMove(state, state.boardPieces, 'tile', 2)
+
+    expect(plan).not.toHaveProperty('error')
   })
 })

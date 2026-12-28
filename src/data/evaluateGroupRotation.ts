@@ -1,10 +1,12 @@
 import type { BoardHex, BoardPiece, CubeCoordinate, Piece } from '../types'
 import { HexTerrain, Pieces } from '../types'
 import { genBoardHexID } from '../utils/map-utils'
+import { getFortressBannerBattlement } from './fortressBanner'
 import { getTableHex } from './tableHex'
 import type { HexEdgeId } from './hexGrid/edgesAndNodes'
 import { getPieceEdgeAnchor, getPieceEdgeId } from './hexGrid/pieceFeatures'
-import type { MovePieceArgs } from './movePieces'
+import { applyPieceMoves, type MovePieceArgs } from './movePieces'
+import { GLYPH_SURFACE_MESSAGE } from './overlayCellConflicts'
 import { piecesSoFar } from './pieces'
 import {
   type PlacementBlockedReason,
@@ -74,6 +76,25 @@ function getResolverTarget(
   }
 }
 
+/**
+ * A banner clips onto a battlement, not onto land, so it needs one where the
+ * moving pieces will be, and no banner that stays may be on it.
+ */
+function getBannerBlockedReason(
+  banner: BoardPiece,
+  movedPieces: readonly BoardPiece[],
+  movingUIDs: Set<string>,
+): PlacementBlockedReason | undefined {
+  const battlement = getFortressBannerBattlement(banner, movedPieces)
+  if (!battlement) return 'notOnFortressBannerBattlement'
+  const hasOtherBanner = movedPieces.some(
+    (other) =>
+      !movingUIDs.has(other.uid) &&
+      getFortressBannerBattlement(other, [battlement]),
+  )
+  if (hasOtherBanner) return 'fortressBannerAlreadyPlaced'
+}
+
 export function getGroupRotationBlockedReason(
   board: PlacementBoard,
   selectedPieces: readonly BoardPiece[],
@@ -81,6 +102,17 @@ export function getGroupRotationBlockedReason(
 ): PlacementBlockedReason | undefined {
   const movingUIDs = new Set(selectedPieces.map((piece) => piece.uid))
   const ignoredUIDs = [...movingUIDs]
+  const movedPieces = board.boardPieces.map((piece) => {
+    const move = moves.find((candidate) => candidate.uid === piece.uid)
+    return move
+      ? {
+          ...piece,
+          pieceCoords: move.newPieceCoords,
+          rotation: move.newRotation ?? piece.rotation,
+          altitude: move.newAltitude ?? piece.altitude,
+        }
+      : piece
+  })
 
   for (const move of moves) {
     const boardPiece = selectedPieces.find((piece) => piece.uid === move.uid)
@@ -94,30 +126,42 @@ export function getGroupRotationBlockedReason(
 
     const rotation = move.newRotation ?? boardPiece.rotation
     const altitude = move.newAltitude ?? boardPiece.altitude
-    const resolverTarget = getResolverTarget(
-      piece,
-      move.newPieceCoords,
-      rotation,
-      move.newEdgeId,
-    )
-    const targetHex = getTargetHex(
-      board,
-      resolverTarget.coords,
-      altitude + resolverTarget.altitudeOffset,
-      movingUIDs,
-    )
-    if (!targetHex) return 'offMap'
-    const resolved = resolvePlacement(piece, targetHex, rotation, board, {
-      ignoreUID: ignoredUIDs,
-      deferOffMapCheck: true,
-      edgeId: resolverTarget.edgeId,
-    })
-    if (isPlacementBlocked(resolved)) return resolved.blocked
+    let rule: ResolvedPlacement['rule'] = 'fortressBanner'
+    if (piece.id === Pieces.fortressBanner) {
+      const blocked = getBannerBlockedReason(
+        { ...boardPiece, pieceCoords: move.newPieceCoords, rotation, altitude },
+        movedPieces,
+        movingUIDs,
+      )
+      if (blocked) return blocked
+    } else {
+      const resolverTarget = getResolverTarget(
+        piece,
+        move.newPieceCoords,
+        rotation,
+        move.newEdgeId,
+      )
+      const targetHex = getTargetHex(
+        board,
+        resolverTarget.coords,
+        altitude + resolverTarget.altitudeOffset,
+        movingUIDs,
+      )
+      if (!targetHex) return 'offMap'
+      const resolved = resolvePlacement(piece, targetHex, rotation, board, {
+        ignoreUID: ignoredUIDs,
+        deferOffMapCheck: true,
+        edgeId: resolverTarget.edgeId,
+      })
+      if (isPlacementBlocked(resolved)) return resolved.blocked
+      rule = resolved.rule
+    }
     const resolution: ResolvedPlacement = {
-      ...resolved,
+      piece,
       coords: move.newPieceCoords,
       altitude,
       rotation,
+      rule,
     }
     if (hangsOffMap(board.boardHexes, resolution, board.hexMap)) {
       return 'offMap'
@@ -128,6 +172,13 @@ export function getGroupRotationBlockedReason(
       checkHeightBounds: true,
     })
     if (evaluation.status === 'blocked') {
+      // A glyph's land can be moving with it: ask the move itself.
+      if (
+        evaluation.reason === GLYPH_SURFACE_MESSAGE &&
+        applyPieceMoves({ ...board, conflictedPieceUIDs: [] }, [...moves])
+      ) {
+        continue
+      }
       if (!evaluation.reason) {
         throw new Error(`Blocked rotation for ${move.uid} has no reason`)
       }
