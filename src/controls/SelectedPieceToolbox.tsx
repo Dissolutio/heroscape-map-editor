@@ -1,5 +1,5 @@
 import type { CameraControls } from '@react-three/drei'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   getConflictPeerNames,
@@ -31,11 +31,10 @@ import {
 import { includeFortressBannerPairs } from '../data/fortressBanner'
 import { moveSelectedBirdsEyeLevel } from './birdsEyeLevelCommands'
 import { getSelectedPieceProblem } from '../data/selectedPieceProblem'
-import { selectWithEverythingOnTop } from '../selection/selectionMenuActions'
 import { HexDirectionPad } from './HexDirectionPad'
 import { useSelectedPieceMove } from './useSelectedPieceMove'
 import { useBackButton } from '../hooks/useBackButton'
-import { useCameraAzimuth } from './useCameraAzimuth'
+import { FollowCameraTurn } from './FollowCameraTurn'
 import { useDragProblem } from './useDragProblem'
 
 export function SelectedPieceToolbox({
@@ -49,19 +48,9 @@ export function SelectedPieceToolbox({
   const boardPieces = useBoundStore((state) => state.boardPieces)
   const boardHexes = useBoundStore((state) => state.boardHexes)
   const selectedPieceIDs = useBoundStore((state) => state.selectedPieceIDs)
-  const setSelectedPieceIDs = useBoundStore(
-    (state) => state.setSelectedPieceIDs,
-  )
   const movePieces = useBoundStore((state) => state.movePieces)
   const selectedPieces = boardPieces.filter((piece) =>
     selectedPieceIDs.includes(piece.uid),
-  )
-  const piecesOnTop = useMemo(
-    () =>
-      selectedPieceIDs.length
-        ? selectWithEverythingOnTop(boardPieces, boardHexes, selectedPieceIDs)
-        : [],
-    [boardPieces, boardHexes, selectedPieceIDs],
   )
   const transformPieces = includeFortressBannerPairs(
     includeCastleBaseWallPairs(selectedPieces, boardPieces),
@@ -76,7 +65,6 @@ export function SelectedPieceToolbox({
   )
   const isDraggingPiece = useBoundStore((state) => state.isDraggingPiece)
   const isTouchFirst = useBoundStore((state) => state.isTouchFirst)
-  const cameraMode = useBoundStore((state) => state.cameraMode)
   const selectedMarker = useBoundStore((state) =>
     state.hexMap.objectiveMarkers?.find(
       (marker) => marker.uid === state.selectedObjectiveMarkerUID,
@@ -87,11 +75,6 @@ export function SelectedPieceToolbox({
   const [moveDockHeight, setMoveDockHeight] = useState(0)
   const movePanelRef = useRef<HTMLDivElement>(null)
   const moveActions = useSelectedPieceMove(cameraControlsRef, movePanelRef)
-  const cameraRotation = useCameraAzimuth(
-    cameraControlsRef,
-    cameraMode === 'birdsEye',
-    moveOpen,
-  )
   useBackButton(moveOpen, () => setMoveOpen(false))
   useEffect(() => {
     if (!moveOpen) return
@@ -272,21 +255,6 @@ export function SelectedPieceToolbox({
       <div className="build-toolbox-actions">
         {!selectedMarker && (
           <Button
-            aria-label="Select with everything on top"
-            title={
-              piecesOnTop.length > selectedPieceIDs.length
-                ? 'Includes pieces supported directly or through other pieces, even if they also rest on something outside the selection.'
-                : 'Nothing is resting on the selected pieces.'
-            }
-            disabled={piecesOnTop.length === selectedPieceIDs.length}
-            onClick={() => setSelectedPieceIDs(piecesOnTop)}
-            variant="outline"
-          >
-            Stack
-          </Button>
-        )}
-        {!selectedMarker && (
-          <Button
             aria-label="Rotate piece"
             title="Turn the piece"
             onClick={() => rotateSelectedPieces(1)}
@@ -367,17 +335,18 @@ export function SelectedPieceToolbox({
                 <MdCheck aria-hidden="true" />
               </Button>
             </div>
-            <HexDirectionPad
-              label={`Move selected ${selectedMarker ? 'objective marker' : selectedPieces.length > 1 ? 'pieces' : 'piece'}`}
-              onMove={moveActions.move}
-              onPreviewMove={moveActions.preview}
-              onClearPreview={moveActions.clearPreview}
-              disabledDirections={moveActions.disabledDirections}
-              cameraRotation={cameraRotation}
-              isRing
-              onHoldStart={moveActions.startHold}
-              onHoldEnd={moveActions.endHold}
-            />
+            <FollowCameraTurn cameraControlsRef={cameraControlsRef}>
+              <HexDirectionPad
+                label={`Move selected ${selectedMarker ? 'objective marker' : selectedPieces.length > 1 ? 'pieces' : 'piece'}`}
+                onMove={moveActions.move}
+                onPreviewMove={moveActions.preview}
+                onClearPreview={moveActions.clearPreview}
+                disabledDirections={moveActions.disabledDirections}
+                isRing
+                onHoldStart={moveActions.startHold}
+                onHoldEnd={moveActions.endHold}
+              />
+            </FollowCameraTurn>
           </div>,
           document.body,
         )}

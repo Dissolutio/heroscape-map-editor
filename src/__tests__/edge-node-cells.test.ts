@@ -148,17 +148,17 @@ describe('the cell rule', () => {
   })
 
   it('a wall above or below another does not conflict; overlapping levels do', () => {
-    // The Fortified Wall stands 8 levels: at altitude 1 it fills [1, 9).
+    // The Fortified Wall stands 7 levels: at altitude 1 it fills [1, 8).
     expect(
       conflictsOn(
         bp('lower', Pieces.fortifiedWall, O, 1),
-        bp('upper', Pieces.fortifiedWall, O, 9),
+        bp('upper', Pieces.fortifiedWall, O, 8),
       ),
     ).toEqual([])
     expect(
       conflictsOn(
         bp('lower', Pieces.fortifiedWall, O, 1),
-        bp('upper', Pieces.fortifiedWall, O, 8),
+        bp('upper', Pieces.fortifiedWall, O, 7),
       ),
     ).toEqual(['lower', 'upper'])
   })
@@ -180,11 +180,17 @@ describe('the cell rule', () => {
     ).toEqual(['land', 'wall'])
   })
 
-  it('land under the wall, or above its top, does not conflict', () => {
+  it('land at the wall top or above does not conflict', () => {
     expect(conflictsOn(bp('wall', Pieces.fortifiedWall, O))).toEqual([])
-    // placed at altitude 9, the tile is the hex at 10 and fills [9, 10)
+    // Placed at altitude 8, the tile rests at the wall's top boundary.
     expect(
-      conflictsOn(bp('wall', Pieces.fortifiedWall, O), bp('high', 'g1', SE, 9)),
+      conflictsOn(bp('wall', Pieces.fortifiedWall, O), bp('high', 'g1', SE, 8)),
+    ).toEqual([])
+    expect(
+      conflictsOn(
+        bp('wall', Pieces.fortifiedWall, O),
+        bp('higher', 'g1', SE, 9),
+      ),
     ).toEqual([])
   })
 
@@ -507,7 +513,7 @@ describe('footprints', () => {
     expect(summary(Pieces.fortifiedWall)).toEqual({
       edges: 7,
       nodes: 8,
-      tallest: 8,
+      tallest: 7,
     })
     expect(summary(Pieces.ruins2)).toEqual({ edges: 5, nodes: 6, tallest: 10 })
     expect(summary(Pieces.ruins3)).toEqual({ edges: 7, nodes: 8, tallest: 10 })
@@ -646,7 +652,7 @@ describe('footprints', () => {
       altitude: 3,
     })
     expect(moved.map(({ cell }) => cell)).toContain('edge:5,-2,-3') // 2*(2,-1,-1) + (1,0,-1)
-    expect(moved.every(({ bottom, top }) => bottom === 3 && top === 11)).toBe(
+    expect(moved.every(({ bottom, top }) => bottom === 3 && top === 10)).toBe(
       true,
     )
   })
@@ -789,6 +795,34 @@ describe('the same rule in previews and smart placement', () => {
     return hex
   }
 
+  it('previews a Fortified Wall on the table and over a Void Marker', () => {
+    const bareTable = makeTable()
+    const tableHex = hexAt(bareTable, O, 0)
+    if (!tableHex) throw new Error('test setup: no table hex')
+    const onTable = getPlacementPreviewState(
+      piecesSoFar[Pieces.fortifiedWall],
+      tableHex,
+      0,
+      bareTable,
+    )
+    expect(onTable.evaluation.status).toBe('ok')
+
+    const voidMarker = place({
+      board: bareTable,
+      pieceID: Pieces.voidMarker,
+      at: O,
+      altitude: 0,
+      uid: 'void-marker',
+    }).board
+    const overVoid = getPlacementPreviewState(
+      piecesSoFar[Pieces.fortifiedWall],
+      tableHex,
+      0,
+      voidMarker,
+    )
+    expect(overVoid.evaluation.status).toBe('ok')
+  })
+
   it('hovering a Fortified Wall beside a wall that shares no cell shows ok', () => {
     const preview = getPlacementPreviewState(
       piecesSoFar[Pieces.fortifiedWall],
@@ -844,6 +878,33 @@ describe('the same rule in previews and smart placement', () => {
     expect(altitude([])).toBe(2)
     // No level is clean: it keeps the hovered level, as it always does then.
     expect(altitude(raised.boardPieces)).toBe(1)
+  })
+
+  it('smart placement offers land the Fortified Wall top level', () => {
+    const topHex = Object.values(walled.boardHexes).find(
+      (hex) => hex.boardPieceUID === 'wall' && hex.altitude === 8,
+    )
+    if (!topHex) throw new Error('test setup: no Fortified Wall top hex')
+    const resolveAt = (altitude: number) =>
+      getSmartPlacementAltitude({
+        boardHexes: walled.boardHexes,
+        boardPieces: walled.boardPieces,
+        piece: piecesSoFar.g1,
+        pieceCoords: topHex,
+        altitude,
+        rotation: 0,
+      })
+
+    expect(resolveAt(8)).toBe(8)
+    expect(resolveAt(7)).toBe(8)
+    const placed = place({
+      board: walled,
+      pieceID: Pieces.grass1,
+      at: topHex,
+      altitude: resolveAt(8),
+      uid: 'land-on-wall',
+    })
+    expect(placed.error).toBeUndefined()
   })
 })
 

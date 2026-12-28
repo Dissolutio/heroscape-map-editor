@@ -263,6 +263,7 @@ export function shouldIgnoreBirdsEyeTouchHit(
 export function filterBirdsEyeIntersections<T extends Intersection>(
   intersections: T[],
   includeTouchPadding = true,
+  lowerPieceUIDs?: ReadonlySet<string>,
 ): T[] {
   const visible: T[] = []
   const touchShape: T[] = []
@@ -270,8 +271,10 @@ export function filterBirdsEyeIntersections<T extends Intersection>(
   const other: T[] = []
   for (const hit of intersections) {
     const visibility = getBirdsEyeObjectVisibility(hit.object)
-    if (visibility === 'ghost' || visibility === 'lower') continue
-    if (hit.object.userData.flatTileHitZone === 'touch') {
+    if (visibility === 'ghost') continue
+    if (visibility === 'lower') {
+      if (hasBoardPieceUID(hit.object, lowerPieceUIDs)) other.push(hit)
+    } else if (hit.object.userData.flatTileHitZone === 'touch') {
       if (includeTouchPadding) touchShape.push(hit)
     } else if (isBirdsEyeHitTestOnly(hit.object)) {
       hitTestOnly.push(hit)
@@ -285,4 +288,17 @@ export function filterBirdsEyeIntersections<T extends Intersection>(
     }
   }
   return [...visible, ...touchShape, ...hitTestOnly, ...other]
+}
+
+function hasBoardPieceUID(
+  object: Object3D,
+  pieceUIDs: ReadonlySet<string> | undefined,
+) {
+  if (!pieceUIDs) return false
+  let node: Object3D | null = object
+  while (node) {
+    if (pieceUIDs.has(node.userData.boardPieceUID)) return true
+    node = node.parent
+  }
+  return false
 }

@@ -52,6 +52,7 @@ export function getLandPieceGhostSupport({
   const shipDeckHexIDs = getShipDeckHexIDs(boardPieces)
 
   return {
+    footprintCoords: footprint,
     underHexes: underHexIDs.map((id) => boardHexes[id]),
     isShipDeckUnder: underHexIDs.some((id) => shipDeckHexIDs.has(id)),
   }

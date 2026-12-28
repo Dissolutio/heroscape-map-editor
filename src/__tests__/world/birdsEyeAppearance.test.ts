@@ -198,4 +198,27 @@ describe("Bird's eye appearance", () => {
       filterBirdsEyeIntersections([ghost, lower, current, ground]),
     ).toEqual([current, ground])
   })
+
+  it('keeps requested lower-level piece hits behind current-level hits', () => {
+    const voidMarker = new Group()
+    voidMarker.userData.birdsEyeVisibility = 'lower'
+    voidMarker.userData.boardPieceUID = 'void-marker'
+    const current = new Group()
+    current.userData.birdsEyeVisibility = 'current'
+    const hit = (object: Group, distance: number) => ({
+      object,
+      distance,
+      point: new Vector3(),
+    })
+    const voidHit = hit(voidMarker, 1)
+    const currentHit = hit(current, 2)
+
+    expect(
+      filterBirdsEyeIntersections(
+        [voidHit, currentHit],
+        true,
+        new Set(['void-marker']),
+      ),
+    ).toEqual([currentHit, voidHit])
+  })
 })

@@ -11,6 +11,7 @@ import { SimpleTooltip } from '@/components/ui/tooltip'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import React from 'react'
 import { piecesSoFar } from '../data/pieces'
+import { countVoidMarkers } from '../data/voidMat'
 import { isPieceOfferedForVC } from '../data/vcContent'
 import { DIALOGS } from '../layout/dialogNames'
 import useBoundStore from '../store/store'
@@ -24,6 +25,7 @@ import {
   countPiecesUsedOnMap,
   reconcileLaurLegacyToStackableUsage,
 } from './laurInventoryReconcile'
+import { Pieces } from '../types'
 
 const ViewMapInventoryDialog = () => {
   const fullScreen = useMediaQuery('(max-width:900px)')
@@ -76,7 +78,9 @@ const ViewMapInventoryDialog = () => {
         conversionsByStackableID: {} as Record<string, LaurReconcileDetail>,
       }
 
-  const piecesUsed = reconciledUsedInventory
+  const piecesUsed = { ...reconciledUsedInventory }
+  const voidMarkerCount = countVoidMarkers(boardPieces)
+  if (voidMarkerCount > 0) piecesUsed[Pieces.voidMarker] = voidMarkerCount
 
   // Merge all pieceIDs from combinedInventory and piecesUsed
   // VC pieces are listed only with Include VC unit/terrain data on
@@ -96,13 +100,15 @@ const ViewMapInventoryDialog = () => {
     const usedA = piecesUsed[a] || 0
     const isExactA = usedA === availableA && availableA > 0
     const isOverA = usedA > availableA && availableA > 0
-    const isNotAllowedA = availableA === 0 && usedA > 0
+    const isNotAllowedA =
+      availableA === 0 && usedA > 0 && a !== Pieces.voidMarker
     const isSpecialA = isStartZoneOrGlyph(a)
     const availableB = combinedInventory[b] || 0
     const usedB = piecesUsed[b] || 0
     const isExactB = usedB === availableB && availableB > 0
     const isOverB = usedB > availableB && availableB > 0
-    const isNotAllowedB = availableB === 0 && usedB > 0
+    const isNotAllowedB =
+      availableB === 0 && usedB > 0 && b !== Pieces.voidMarker
     const isSpecialB = isStartZoneOrGlyph(b)
     // Glyphs/start zones always at the end
     if (isSpecialA && !isSpecialB) return 1
@@ -143,7 +149,10 @@ const ViewMapInventoryDialog = () => {
               const conversion = conversionsByStackableID[pieceID]
               const isOver = usedCount > available && available > 0
               const isExact = usedCount === available && available > 0
-              const isNotAllowed = available === 0 && usedCount > 0
+              const isNotAllowed =
+                available === 0 &&
+                usedCount > 0 &&
+                pieceID !== Pieces.voidMarker
               const skipAlert = isStartZoneOrGlyph(pieceID) || !hasConstraints
               const piece = piecesSoFar[pieceID]
               const canSetPenMode = Boolean(piece)

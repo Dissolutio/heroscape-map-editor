@@ -4,6 +4,7 @@ import useBoundStore from '../../store/store'
 import { HexTerrain } from '../../types'
 import { PIECE_PREVIEW_OPACITY } from '../../utils/constants'
 import { hexTerrainColor } from '../maphex/hexColors'
+import { FORTIFIED_WALL_HEIGHT_SCALE } from '../fortifiedWallHeight'
 import { basicModelMaterial } from './materials'
 import { useDisposableGLTF } from './useDisposableGLTF'
 
@@ -37,6 +38,7 @@ export function FortifiedWall({ pid }: { pid: string }) {
       onPointerOut={(e) => onPointerOut(e)}
       geometry={nodes.FortifiedWall.geometry}
       material={basicModelMaterial(color, isLightsAndShadowsRender)}
+      scale={[1, FORTIFIED_WALL_HEIGHT_SCALE, 1]}
     />
   )
 }
@@ -57,6 +59,7 @@ export function FortifiedWallPreview() {
         isLightsAndShadowsRender,
         PIECE_PREVIEW_OPACITY,
       )}
+      scale={[1, FORTIFIED_WALL_HEIGHT_SCALE, 1]}
     />
   )
 }

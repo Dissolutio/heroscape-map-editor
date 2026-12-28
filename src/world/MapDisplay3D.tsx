@@ -116,10 +116,22 @@ function RightClickPieceCapture({
       scene.updateMatrixWorld(true)
       raycaster.setFromCamera(pointer, camera)
       const rawIntersections = raycaster.intersectObject(scene, true)
+      const lowerVoidPieceUIDs =
+        isPickGesture && visibilityRef.current
+          ? new Set(
+              useBoundStore
+                .getState()
+                .boardPieces.filter((piece) =>
+                  isVoidMatPieceID(piece.inventoryID),
+                )
+                .map((piece) => piece.uid),
+            )
+          : undefined
       const intersections = visibilityRef.current
         ? filterBirdsEyeIntersections(
             rawIntersections,
             event.pointerType === 'touch',
+            lowerVoidPieceUIDs,
           )
         : rawIntersections
       let uid: string | undefined
@@ -189,14 +201,20 @@ function RightClickPieceCapture({
             endPick()
             return
           }
+          if (!uid) {
+            endPick()
+            return
+          }
           const boardPiece = state.boardPieces.find(
             (piece) => piece.uid === uid,
           )
           if (
             !boardPiece ||
             (!state.isShowGlyphs && isGlyphBoardPiece(boardPiece))
-          )
+          ) {
+            endPick()
             return
+          }
           pickPieceAsPenMode(boardPiece.uid)
           endPick()
         }, 0)

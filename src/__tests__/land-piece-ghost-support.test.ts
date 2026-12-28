@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { getFortifiedWallTopSupporters } from '../data/pieceSupport'
 import { piecesSoFar } from '../data/pieces'
+import { getPieceFootprintCells } from '../data/hexGrid/pieceCells'
 import getPieceTemplateCoords from '../data/rotationTransforms'
+import { Pieces } from '../types'
 import {
   getLandPieceGhostAltitudeIncrement,
   getLandPieceGhostSupport,
@@ -79,5 +82,38 @@ describe('land piece ghost support', () => {
         ...support,
       }),
     ).toBe(1)
+  })
+
+  it('only enables land preview on a Fortified Wall top edge', () => {
+    const table = makeTable()
+    const wall = {
+      uid: 'wall',
+      inventoryID: Pieces.fortifiedWall,
+      altitude: 1,
+      rotation: 0,
+      pieceCoords: table.center,
+    }
+    const topEdge = getPieceFootprintCells(wall).find(
+      ({ cell, top }) => cell.startsWith('edge:') && top === 8,
+    )
+    if (!topEdge) throw new Error('test setup: missing Fortified Wall top edge')
+    const touchingHex = topEdge.hexes.find(
+      ({ q, r, s }) =>
+        q !== table.center.q || r !== table.center.r || s !== table.center.s,
+    )
+    if (!touchingHex) throw new Error('test setup: missing adjacent hex')
+    const footprint = getPieceTemplateCoords({
+      clickedHex: touchingHex,
+      template: piecesSoFar.g1.template,
+      rotation: 0,
+      isVsTile: false,
+    })
+
+    expect(getFortifiedWallTopSupporters([wall], footprint, 8)).toEqual([wall])
+    expect(getFortifiedWallTopSupporters([wall], footprint, 7)).toEqual([])
+    expect(getFortifiedWallTopSupporters([wall], footprint, 9)).toEqual([])
+    expect(
+      getFortifiedWallTopSupporters([wall], footprint, 8, () => false),
+    ).toEqual([])
   })
 })

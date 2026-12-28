@@ -226,7 +226,6 @@ describe('placement rules (strict mode)', () => {
     for (const [pieceID, title] of [
       ['rs2', 'Ruins (2)'],
       ['rs3', 'Ruins (3)'],
-      ['fw', 'Fortified Wall'],
     ]) {
       const result = place({
         board: table,
@@ -235,7 +234,7 @@ describe('placement rules (strict mode)', () => {
         altitude: 0,
       })
       expect(result.error?.message).toBe(
-        `${title} needs solid ground under ${pieceID === 'fw' ? '1 hex' : '3 hexes'}`,
+        `${title} needs solid ground under 3 hexes`,
       )
     }
   })

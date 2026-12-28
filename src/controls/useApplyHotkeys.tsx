@@ -9,6 +9,11 @@ import {
   getPieceIDForPenMode,
   isObstacleVariantFamily,
 } from '../data/flatPieceSizes'
+import {
+  getNextPieceInCategory,
+  getPieceCategoryCycleOptions,
+  getRememberedPieceCategorySize,
+} from '../data/pieceCategoryCycle'
 import { getInfiniteMapContentBounds } from '../data/infiniteMap'
 import { getConvertTerrainAvailability } from './convertTerrainAvailability'
 import { PEN_MODE_ACTION_TARGETS } from '../data/hotkeys'
@@ -55,6 +60,31 @@ import { choosePiece } from './buildDock/choosePiece'
 import { rotateSelectedPieces } from './rotateSelectedPieces'
 import { promptToSaveSelection } from './SaveSelectionButton'
 import { navigateBirdsEyeLevel } from './birdsEyeLevelCommands'
+
+function scrollDockPieceIntoView(dock: HTMLElement, id: string) {
+  window.requestAnimationFrame(() => {
+    if (dock.dataset.folded === 'true') return
+    const tile = [
+      ...dock.querySelectorAll<HTMLButtonElement>('[data-stock]'),
+    ].find((button) => button.dataset.stock === id)
+    const scroller = tile?.closest<HTMLElement>('.dock-panel, .dock-few')
+    if (!tile || !scroller) return
+
+    const tileRect = tile.getBoundingClientRect()
+    const scrollerRect = scroller.getBoundingClientRect()
+    if (scroller.classList.contains('dock-few')) {
+      if (tileRect.left < scrollerRect.left)
+        scroller.scrollLeft -= scrollerRect.left - tileRect.left
+      else if (tileRect.right > scrollerRect.right)
+        scroller.scrollLeft += tileRect.right - scrollerRect.right
+      return
+    }
+    if (tileRect.top < scrollerRect.top)
+      scroller.scrollTop -= scrollerRect.top - tileRect.top
+    else if (tileRect.bottom > scrollerRect.bottom)
+      scroller.scrollTop += tileRect.bottom - scrollerRect.bottom
+  })
+}
 
 export const STANDARD_PIECE_SIZE_HOTKEYS = {
   '1': 1,
@@ -477,6 +507,30 @@ export const useApplyHotkeys = ({
     toggleLastPenMode()
     if (!paint) togglePenMode(SELECT_PEN_MODE)
   }
+  const cyclePieceInCategory = (direction: 1 | -1) => {
+    const state = useBoundStore.getState()
+    if (state.currentDialog || document.querySelector('[role="dialog"]')) return
+    const dock = document.querySelector<HTMLElement>(
+      '[aria-label="Build dock"]',
+    )
+    if (!dock) return
+
+    const { pieces, mapMarks } = getPieceCategoryCycleOptions()
+    const activeID =
+      state.penMode === OBJECTIVE_MARKER_PEN_MODE
+        ? state.penMode
+        : getPieceIDForPenMode(state.lastPenMode, state.lastPenSize)
+    const nextID = getNextPieceInCategory(
+      pieces,
+      activeID,
+      getRememberedPieceCategorySize(state.lastPenSize),
+      mapMarks,
+      direction,
+    )
+    if (!nextID) return
+    choosePiece(nextID, isPaintOn(state), true)
+    scrollDockPieceIntoView(dock, nextID)
+  }
   const togglePenModePowerGlyph = () => togglePenMode(Pieces.glyphPower)
   const togglePenModeTreasureGlyph = () => togglePenMode(Pieces.glyphTreasure)
   const togglePenModeObjectiveMarker = () => applyObjectiveMarkerHotkey('m')
@@ -547,6 +601,8 @@ export const useApplyHotkeys = ({
     togglePenModeSelect: togglePenModeSelect,
     togglePenModePick: togglePenModePick,
     togglePenModeLast: togglePenModeLast,
+    nextPieceInCategory: () => cyclePieceInCategory(1),
+    previousPieceInCategory: () => cyclePieceInCategory(-1),
     togglePenModePowerGlyph: togglePenModePowerGlyph,
     togglePenModeTreasureGlyph: togglePenModeTreasureGlyph,
     togglePenModeObjectiveMarker: togglePenModeObjectiveMarker,

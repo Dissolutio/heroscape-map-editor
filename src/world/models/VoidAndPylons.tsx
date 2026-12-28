@@ -10,7 +10,7 @@
  */
 import { useTexture } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
-import { useLayoutEffect } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { getLaurAddonHitHex } from '../../data/laurAddonStacking'
 import usePieceHoverState from '../../hooks/usePieceHoverState'
 import useBoundStore from '../../store/store'
@@ -19,6 +19,7 @@ import {
   type BoardPiece,
   HexTerrain,
   Pieces,
+  PICK_PEN_MODE,
   SELECT_PEN_MODE,
 } from '../../types'
 import { PIECE_PREVIEW_OPACITY } from '../../utils/constants'
@@ -327,6 +328,20 @@ export function VoidMatFallback({
   )
 }
 
+export function shouldSelectVoidMatHitTarget({
+  isNearest,
+  button,
+  isSelectPen,
+  pickedFromMap,
+}: {
+  isNearest: boolean
+  button: number
+  isSelectPen: boolean
+  pickedFromMap: boolean
+}) {
+  return isNearest && button === 0 && isSelectPen && !pickedFromMap
+}
+
 /**
  * An invisible hit target in the mat's outline (full hexes and the half hexes
  * around them). It takes the pointer only where it is the nearest thing hit,
@@ -344,6 +359,7 @@ export function VoidMatHitTarget({
 }) {
   const { onPointerEnterPID } = usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
+  const pickedFromMap = useRef(false)
   const isNearest = (event: ThreeEvent<MouseEvent | PointerEvent>) =>
     event.intersections[0]?.eventObject === event.eventObject
   const isSelectPen = () => useBoundStore.getState().penMode === SELECT_PEN_MODE
@@ -352,8 +368,16 @@ export function VoidMatHitTarget({
     <mesh
       geometry={getVoidMatGeometry(isMarker)}
       renderOrder={-1}
+      userData={{ boardPieceUID: uid }}
       onPointerDown={(event: ThreeEvent<PointerEvent>) => {
-        if (isNearest(event)) pressPieceForDrag(event, uid)
+        if (!isNearest(event)) return
+        pickedFromMap.current =
+          event.button === 0 &&
+          useBoundStore.getState().penMode === PICK_PEN_MODE
+        if (!pickedFromMap.current) pressPieceForDrag(event, uid)
+      }}
+      onPointerUp={(event: ThreeEvent<PointerEvent>) => {
+        if (pickedFromMap.current) event.stopPropagation()
       }}
       onPointerEnter={(event: ThreeEvent<PointerEvent>) => {
         if (isSelectPen() && isNearest(event)) onPointerEnterPID(event, uid)
@@ -364,7 +388,18 @@ export function VoidMatHitTarget({
         }
       }}
       onClick={(event: ThreeEvent<MouseEvent>) => {
-        if (!isNearest(event) || event.button !== 0 || !isSelectPen()) return
+        if (
+          !shouldSelectVoidMatHitTarget({
+            isNearest: isNearest(event),
+            button: event.button,
+            isSelectPen: isSelectPen(),
+            pickedFromMap: pickedFromMap.current,
+          })
+        ) {
+          pickedFromMap.current = false
+          return
+        }
+        pickedFromMap.current = false
         event.stopPropagation()
         toggleSelectedPieceID(
           uid,

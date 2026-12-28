@@ -14,7 +14,11 @@ import {
 } from '../data/birdsEyeVisibility'
 import { worldToCube } from '../data/dragMove'
 import { piecesSoFar } from '../data/pieces'
-import { isVoidMatPieceID } from '../data/voidMat'
+import {
+  findVoidMatAtTableHex,
+  getVoidMatHexes,
+  isVoidMatPieceID,
+} from '../data/voidMat'
 import { getSeatedGroupUIDs } from '../data/seatedObstacles'
 import { getVisibleSelectionPieces } from '../selection/selectionMenuActions'
 import useBoundStore from '../store/store'
@@ -23,7 +27,6 @@ import { CLICK_DRAG_TOLERANCE_PX } from '../utils/constants'
 import { getBoardHex3DCoords } from '../utils/map-utils'
 import {
   addBoxSelectionGroups,
-  excludeBoxSelectionMarkers,
   getBoxSelectionMode,
   hasAdditionalNonTouchButtons,
   getPieceUIDsInRectangle,
@@ -106,7 +109,7 @@ export function getSelectionCandidates(
   canvasRect: DOMRect,
 ): BoxSelectionCandidate[] {
   const state = useBoundStore.getState()
-  const selectableBoardPieces = excludeBoxSelectionMarkers(state.boardPieces)
+  const selectableBoardPieces = state.boardPieces
   const visibleUIDs = new Set(
     getVisibleSelectionPieces(
       selectableBoardPieces,
@@ -134,6 +137,25 @@ export function getSelectionCandidates(
       visibleUIDs.has(piece.uid) &&
       piecesSoFar[piece.inventoryID]?.terrain !== HexTerrain.startZone,
   )
+  const exposedTableVoidHexesByUID = new Map<
+    string,
+    ReturnType<typeof getVoidMatHexes>
+  >()
+  if (state.cameraMode === 'birdsEye' && state.viewingLevel === 1) {
+    for (const piece of selectable) {
+      if (!isVoidMatPieceID(piece.inventoryID) || piece.altitude !== 0) {
+        continue
+      }
+      const exposedHexes = getVoidMatHexes(piece).filter(
+        (hex) =>
+          findVoidMatAtTableHex(selectableBoardPieces, state.boardHexes, hex)
+            ?.uid === piece.uid,
+      )
+      if (exposedHexes.length) {
+        exposedTableVoidHexesByUID.set(piece.uid, exposedHexes)
+      }
+    }
+  }
   const birdsEyeLevels =
     state.cameraMode === 'birdsEye'
       ? getBirdsEyeDisplayedLevels({
@@ -148,7 +170,9 @@ export function getSelectionCandidates(
         const level = birdsEyeLevels.get(piece.uid)
         return (
           level !== undefined &&
-          classifyBirdsEyeLevel(level, state.viewingLevel, false) === 'current'
+          (classifyBirdsEyeLevel(level, state.viewingLevel, false) ===
+            'current' ||
+            exposedTableVoidHexesByUID.has(piece.uid))
         )
       })
       .map((piece) => piece.uid),
@@ -173,6 +197,15 @@ export function getSelectionCandidates(
     const centers = hexCentersByUID.get(uid)
     if (centers) centers.push(center)
     else hexCentersByUID.set(uid, [center])
+  }
+  for (const [uid, hexes] of exposedTableVoidHexesByUID) {
+    const centers = hexCentersByUID.get(uid) ?? []
+    centers.push(
+      ...hexes.map((hex) =>
+        projectWorld(getBoardHex3DCoords({ ...hex, altitude: 0 })),
+      ),
+    )
+    hexCentersByUID.set(uid, centers)
   }
 
   const missingHexUIDs = new Set(
