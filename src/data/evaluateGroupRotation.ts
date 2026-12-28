@@ -102,8 +102,9 @@ export function getGroupRotationBlockedReason(
 ): PlacementBlockedReason | undefined {
   const movingUIDs = new Set(selectedPieces.map((piece) => piece.uid))
   const ignoredUIDs = [...movingUIDs]
+  const movesByUID = new Map(moves.map((move) => [move.uid, move]))
   const movedPieces = board.boardPieces.map((piece) => {
-    const move = moves.find((candidate) => candidate.uid === piece.uid)
+    const move = movesByUID.get(piece.uid)
     return move
       ? {
           ...piece,
@@ -113,6 +114,14 @@ export function getGroupRotationBlockedReason(
         }
       : piece
   })
+  // Rebuilds the whole board, so at most once per rotation.
+  let moveApplies: boolean | undefined
+  const doesMoveApply = () => {
+    moveApplies ??= Boolean(
+      applyPieceMoves({ ...board, conflictedPieceUIDs: [] }, [...moves]),
+    )
+    return moveApplies
+  }
 
   for (const move of moves) {
     const boardPiece = selectedPieces.find((piece) => piece.uid === move.uid)
@@ -173,10 +182,7 @@ export function getGroupRotationBlockedReason(
     })
     if (evaluation.status === 'blocked') {
       // A glyph's land can be moving with it: ask the move itself.
-      if (
-        evaluation.reason === GLYPH_SURFACE_MESSAGE &&
-        applyPieceMoves({ ...board, conflictedPieceUIDs: [] }, [...moves])
-      ) {
+      if (evaluation.reason === GLYPH_SURFACE_MESSAGE && doesMoveApply()) {
         continue
       }
       if (!evaluation.reason) {
