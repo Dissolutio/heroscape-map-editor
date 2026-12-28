@@ -1091,6 +1091,7 @@ describe('settings persistence', () => {
       'isBirdsEyeOnionSkin',
       'isTouchFirst',
       'isPhoneMultiSelect',
+      'touchBox',
       'isShowObjectiveMarkers',
       'is2DOpen',
       'isPdfOpen',

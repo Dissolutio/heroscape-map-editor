@@ -272,6 +272,19 @@
   .dock-topbar {
     gap: calc(var(--active-width) + 8px);
   }
+  /* Three tools need to be a little narrower on a small phone. */
+  @media (width < 390px) and (orientation: portrait) {
+    .dock-topbar {
+      gap: var(--active-width);
+    }
+    .dock-tools {
+      margin-right: -4px;
+    }
+    .dock-tools > button {
+      width: 40px;
+      min-width: 40px;
+    }
+  }
   .dock-level .viewing-level-control {
     width: auto;
   }
@@ -788,6 +801,26 @@
   .build-toolbox :is(button, a) {
     pointer-events: auto;
   }
+}
+/* While a box is drawn to select pieces, its bar stands where the dock is, so
+   the map keeps its size and nothing on it is covered. */
+.dock-box-bar {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px;
+  background: var(--card);
+  text-align: center;
+  font-weight: 700;
+}
+.pull-dock:has(.dock-box-bar)
+  :is(.active-stock, .build-toolbox, .build-picker-contents) {
+  visibility: hidden;
 }
 .dock-turn-problem {
   display: block;

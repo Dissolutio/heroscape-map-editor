@@ -164,6 +164,13 @@ export interface UISlice {
   selectedPieceIDs: string[]
   isPhoneMultiSelect: boolean
   setIsPhoneMultiSelect: (enabled: boolean) => void
+  /**
+   * The box drawn with a finger to select pieces; null while it is off, and
+   * `uids` is null until a box is drawn.
+   */
+  touchBox: { uids: readonly string[] | null } | null
+  startTouchBox: () => void
+  setTouchBox: (touchBox: UISlice['touchBox']) => void
   selectedObjectiveMarkerUID: string | null
   setSelectedObjectiveMarkerUID: (uid: string | null) => void
   hoveredObjectiveMarkerUID: string | null
@@ -448,6 +455,19 @@ const createUISlice: StateCreator<
   selectedPieceIDs: [],
   isPhoneMultiSelect: false,
   setIsPhoneMultiSelect: (enabled) => set({ isPhoneMultiSelect: enabled }),
+  touchBox: null,
+  startTouchBox: () => {
+    if (get().penMode !== SELECT_PEN_MODE) {
+      get().togglePenMode(SELECT_PEN_MODE, { preserveSelection: true })
+    }
+    set({
+      touchBox: { uids: null },
+      hoveredPieceID: '',
+      hoveredHex: undefined,
+      hoveredWorldPoint: undefined,
+    })
+  },
+  setTouchBox: (touchBox) => set({ touchBox }),
   selectedObjectiveMarkerUID: null,
   setSelectedObjectiveMarkerUID: (uid) => {
     if (isPointerReleaseMoved()) return
@@ -762,6 +782,7 @@ const createUISlice: StateCreator<
           !shouldTrackHoveredWorldPoint(state.penMode) &&
           shouldTrackHoveredWorldPoint(mode)
         if (mode !== SELECT_PEN_MODE) state.isPhoneMultiSelect = false
+        state.touchBox = null
         // when we switch terrains, we have different size options available and must update smartly
         // Keep the active painting mode and size available after a reload.
         if (isPlacementPenMode(mode)) {

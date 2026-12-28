@@ -33,6 +33,7 @@ import ObjectiveMarkerControls from './ObjectiveMarkerControls'
 import { PhoneMarkerBar } from './PhoneMarkerBar'
 import { PiecePicker } from './PiecePicker'
 import { SelectedPieceToolbox } from './SelectedPieceToolbox'
+import { TouchBoxBar } from './TouchBoxBar'
 import UndoRedoButtonGroup from './UndoRedoButtonGroup'
 import type { useApplyHotkeys } from './useApplyHotkeys'
 import { useDragProblem } from './useDragProblem'
@@ -53,6 +54,13 @@ export function BuildDock({
   )
   const penMode = useBoundStore((s) => s.penMode)
   const is2DOpen = useBoundStore((s) => s.is2DOpen)
+  const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
+  const isTouchBoxing = useBoundStore((s) => s.touchBox !== null)
+  // The box is drawn on the 2D or 3D view, and goes when that view does.
+  useEffect(() => {
+    if (is2DOpen || isPdfOpen) useBoundStore.getState().setTouchBox(null)
+  }, [is2DOpen, isPdfOpen])
+  useEffect(() => () => useBoundStore.getState().setTouchBox(null), [])
 
   const phone = useMediaQuery(PHONE_DOCK_QUERY)
   const isMarker = penMode === OBJECTIVE_MARKER_PEN_MODE
@@ -295,6 +303,7 @@ export function BuildDock({
         </>
       )}
       {turning && <DockTurnOverlay />}
+      {isTouchBoxing && <TouchBoxBar />}
     </section>
   )
 }
