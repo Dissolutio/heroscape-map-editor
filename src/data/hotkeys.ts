@@ -442,20 +442,64 @@ export const HOTKEY_ACTIONS: {
   },
 ]
 
+/**
+ * How well a name fits what was typed: 0 is no match. Letters may be left out
+ * ("lvr" finds Lava Rock), and the start of a word counts most.
+ */
+export function fuzzyScore(query: string, text: string): number {
+  const haystack = text.toLowerCase()
+  let total = 0
+  for (const word of query.toLowerCase().trim().split(/\s+/)) {
+    const at = haystack.indexOf(word)
+    if (at >= 0) {
+      const startsWord = at === 0 || !/[a-z0-9]/.test(haystack[at - 1])
+      total += startsWord ? (at === 0 ? 100 : 80) : 50
+      continue
+    }
+    // Every letter in order, from the start of some word.
+    let best = 0
+    for (let start = 0; start < haystack.length; start += 1) {
+      if (haystack[start] !== word[0]) continue
+      if (start > 0 && /[a-z0-9]/.test(haystack[start - 1])) continue
+      let position = start
+      let matched = 1
+      while (matched < word.length) {
+        position = haystack.indexOf(word[matched], position + 1)
+        if (position < 0) break
+        matched += 1
+      }
+      if (matched === word.length)
+        best = Math.max(
+          best,
+          Math.max(1, 40 - (position - start - word.length)),
+        )
+    }
+    if (!best) return 0
+    total += best
+  }
+  return total
+}
+
+/** The commands that fit a search by name, group or key, the best first. */
 export function filterHotkeyActions(
   actions: readonly (typeof HOTKEY_ACTIONS)[number][],
   bindings: Record<HotkeyAction, string[]>,
   query: string,
 ): (typeof HOTKEY_ACTIONS)[number][] {
-  const textQuery = query.trim().toLowerCase()
-  if (!textQuery) return [...actions]
-  const keyQuery = textQuery.replace(/\s+/g, '')
-
-  return actions.filter(
-    ({ id, label }) =>
-      label.toLowerCase().includes(textQuery) ||
-      bindings[id].some((key) => key.toLowerCase() === keyQuery),
-  )
+  if (!query.trim()) return [...actions]
+  const keyQuery = normalizeHotkey(query.replace(/\s+/g, ''))
+  return actions
+    .map((action) => ({
+      action,
+      score:
+        keyQuery && bindings[action.id].includes(keyQuery)
+          ? 1000
+          : fuzzyScore(query, action.label) ||
+            fuzzyScore(query, `${action.label} ${action.group}`) / 10,
+    }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map(({ action }) => action)
 }
 
 const actionIds = new Set(HOTKEY_ACTIONS.map(({ id }) => id))
@@ -501,6 +545,64 @@ const keyNames = new Set([
   'left',
   'right',
 ])
+/**
+ * Hotkeys are matched by the key's place on the keyboard (`event.code`), so
+ * these keys go by that name, not by the character they type.
+ */
+const punctuationKeys: Record<string, string> = {
+  '-': 'minus',
+  '=': 'equal',
+  '[': 'bracketleft',
+  ']': 'bracketright',
+  '\\': 'backslash',
+  ';': 'semicolon',
+  "'": 'quote',
+  ',': 'comma',
+  '.': 'period',
+  '/': 'slash',
+  '`': 'backquote',
+}
+/** What Shift types on those keys and the digits, as older versions saved it. */
+const shiftedCharacters: Record<string, string> = {
+  '!': '1',
+  '@': '2',
+  '#': '3',
+  $: '4',
+  '%': '5',
+  '^': '6',
+  '&': '7',
+  '*': '8',
+  '(': '9',
+  ')': '0',
+  _: 'minus',
+  '{': 'bracketleft',
+  '}': 'bracketright',
+  '|': 'backslash',
+  ':': 'semicolon',
+  '"': 'quote',
+  '<': 'comma',
+  '>': 'period',
+  '?': 'slash',
+  '~': 'backquote',
+}
+const punctuationNames = new Set(Object.values(punctuationKeys))
+const punctuationCharacters = Object.fromEntries(
+  Object.entries(punctuationKeys).map(([character, name]) => [name, character]),
+)
+
+/** A key's name as it is printed on the key. */
+export const hotkeyKeyLabel = (key: string) =>
+  punctuationCharacters[key] ??
+  {
+    pageup: 'PgUp',
+    pagedown: 'PgDn',
+    up: '↑',
+    down: '↓',
+    left: '←',
+    right: '→',
+  }[key] ??
+  key[0].toUpperCase() + key.slice(1)
+
 const modifierOrder = ['mod', 'alt', 'shift']
 
 export function normalizeHotkey(value: string): string | null {
@@ -521,11 +623,16 @@ export function normalizeHotkey(value: string): string | null {
           ? 'left'
           : rawKey === 'arrowright'
             ? 'right'
-            : rawKey
+            : ((rawKey && parts.includes('shift')
+                ? shiftedCharacters[rawKey]
+                : undefined) ??
+              punctuationKeys[rawKey ?? ''] ??
+              rawKey)
   if (
     !key ||
     !(
       /^[a-z0-9]$/.test(key) ||
+      punctuationNames.has(key) ||
       /^[^\s+]$/.test(key) ||
       /^f(?:[1-9]|1[0-2])$/.test(key) ||
       keyNames.has(key)
@@ -547,15 +654,19 @@ export function hotkeyFromKeyboardEvent(
   event: Pick<
     KeyboardEvent,
     'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'
-  >,
+  > & { code?: string },
 ): string | null {
-  const key =
+  const typed =
     event.key.toLowerCase() === ' '
       ? 'space'
       : event.key.toLowerCase().replace(/^arrow/, '')
-  if (key === 'control' || key === 'meta' || key === 'alt' || key === 'shift') {
+  if (['control', 'meta', 'alt', 'altgraph', 'shift'].includes(typed)) {
     return null
   }
+  // The place on the keyboard, as the app matches it. Shift+1 types "!".
+  const place = event.code?.toLowerCase().replace(/key|digit|numpad/, '') ?? ''
+  const key =
+    /^[a-z0-9]$/.test(place) || punctuationNames.has(place) ? place : typed
   return normalizeHotkey(
     [
       event.ctrlKey || event.metaKey ? 'mod' : '',
@@ -762,6 +873,36 @@ export function swapActionHotkeys(
     ...previousKeys,
   ]
   bindings[action] = [key]
+  return overridesFromBindings(bindings)
+}
+
+/** Which other command has this key. */
+export function getHotkeyOwner(
+  overrides: HotkeyOverrides,
+  key: string,
+  action?: HotkeyAction,
+): HotkeyAction | null {
+  const bindings = bindingsFromOverrides(overrides)
+  return (
+    HOTKEY_ACTIONS.find(({ id }) => id !== action && bindings[id].includes(key))
+      ?.id ?? null
+  )
+}
+
+/**
+ * Gives a key to a command, and takes it from the command that had it. With
+ * `keepOld` the command's other keys stay too, up to 5.
+ */
+export function takeHotkey(
+  overrides: HotkeyOverrides,
+  action: HotkeyAction,
+  key: string,
+  keepOld = false,
+): HotkeyOverrides {
+  const bindings = bindingsFromOverrides(overrides)
+  for (const { id } of HOTKEY_ACTIONS)
+    bindings[id] = bindings[id].filter((assigned) => assigned !== key)
+  bindings[action] = keepOld ? [...bindings[action].slice(-4), key] : [key]
   return overridesFromBindings(bindings)
 }
 
