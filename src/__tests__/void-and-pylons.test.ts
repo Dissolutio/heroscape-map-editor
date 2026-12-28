@@ -155,7 +155,7 @@ describe('Void and Pylons registry', () => {
       ['vc5', 'Void Marker', HexTerrain.voidMat, 0, 1],
       ['vc2', 'Two-Way Pylon', HexTerrain.voidPylon, 8, 1],
       ['vc3', 'Three-Way Pylon', HexTerrain.voidPylon, 8, 1],
-      ['vc4', 'Deflector Shield', HexTerrain.deflectorShield, 8, 1],
+      ['vc4', 'Deflector Shield', HexTerrain.deflectorShield, 9, 1],
     ])
     expect(piecesSoFar[Pieces.twoWayPylon].isObstaclePiece).toBe(true)
     expect(piecesSoFar[Pieces.threeWayPylon].isObstaclePiece).toBe(true)
@@ -428,6 +428,29 @@ describe('Deflector Shield', () => {
     expect(conflictsOnTable([shield, pylonA, pylonB])).toEqual([])
   })
 
+  it('lets land over the pylons at level 9, and over the shield at level 10', () => {
+    const conflictsWithLand = (
+      inventoryID: string,
+      coords: CubeCoordinate,
+      level: number,
+    ) =>
+      conflictsOnTable([
+        pylonA,
+        pylonB,
+        shield,
+        bp('land', inventoryID, coords, 0, level - 1),
+      ])
+    expect(conflictsWithLand(Pieces.grass1, A, 8)).toContain('pylon-a')
+    expect(conflictsWithLand(Pieces.grass1, A, 9)).toEqual([])
+    // A 2-hex tile across the edge that the shield stands on.
+    const west = hexUtilsAdd(A, HEX_DIRECTIONS[2])
+    expect(conflictsWithLand(Pieces.grass2, west, 9)).toEqual([
+      'land',
+      'shield',
+    ])
+    expect(conflictsWithLand(Pieces.grass2, west, 10)).toEqual([])
+  })
+
   it('is unsupported (amber) with one end free', () => {
     expect(
       getUnsupportedPieceUIDs({
@@ -574,7 +597,7 @@ describe('Deflector Shield', () => {
         [...ends.map((end) => end.featureId), edge].sort(),
       )
       for (const cell of cells) {
-        expect([cell.bottom, cell.top]).toEqual([2, 10])
+        expect([cell.bottom, cell.top]).toEqual([2, 11])
       }
     }
     expect(
