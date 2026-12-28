@@ -481,11 +481,23 @@
     white-space: nowrap;
   }
   .dock-level .viewing-level-desktop input {
-    width: 30px;
+    /* Room for "1.5", at one width so the bars don't move. */
+    width: 3ch;
     font-size: 28px;
   }
+  /* Thin lines, thinner on tall maps, to stay within the top row. The gap is
+     part of each button, so there is no dead space between them. */
+  .dock-level .level-stack {
+    max-height: 48px;
+    gap: 0;
+    overflow: hidden;
+  }
   .dock-level .viewing-level-desktop button[aria-label^="View level"] {
-    width: 14px;
+    flex: 0 1 5px;
+    align-items: flex-start;
+    height: 5px;
+    min-height: 0;
+    border-radius: 0;
   }
   .dock-level .viewing-level-desktop button:not([aria-label^="View level"]) {
     width: 36px;
@@ -705,15 +717,48 @@
 .level-stack-mini {
   display: none;
   flex-direction: column-reverse;
+  align-items: center;
   gap: 1px;
-  width: 20px;
+  width: 24px;
 }
-.level-stack-mini span {
+.level-stack-mini .level-bar {
   height: 2px;
-  background: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
 }
-.level-stack-mini span[data-shown="true"] {
-  background: var(--primary);
+.level-bar {
+  --bar: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
+  background: var(--bar);
+  transition: width 150ms;
+}
+.level-bar[data-above="true"] {
+  --bar: color-mix(in srgb, var(--muted-foreground) 75%, transparent);
+}
+.level-bar[data-shown="true"] {
+  --bar: var(--primary);
+}
+/* The empty level above the map: four dashes. */
+.level-bar[data-above="true"] {
+  background:
+    linear-gradient(90deg, var(--bar) calc(100% - 2px), transparent 0) 0 0 /
+    calc((100% + 2px) / 4) 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .level-bar {
+    transition: none;
+  }
+}
+.pull-dock[data-layout="desktop"] {
+  .dock-level .level-stack .level-bar {
+    height: calc(100% - 1px);
+    border-radius: 1px;
+  }
+  .dock-level .level-stack .level-bar[data-above="true"] {
+    background-image: linear-gradient(
+      90deg,
+      var(--bar) calc(100% - 3px),
+      transparent 0
+    );
+    background-size: calc((100% + 3px) / 4) 100%;
+  }
 }
 .dock-level .level-stack-mini {
   display: flex;

@@ -1,9 +1,10 @@
 import { IconButton } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { MdAdd, MdRemove } from 'react-icons/md'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import useBoundStore from '../store/store'
+import { getBirdsEyeDisplayedLevels } from '../data/birdsEyeVisibility'
 import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
 import {
   getBoardPiecesMaxLevel,
@@ -11,7 +12,7 @@ import {
   getOverlayLevel,
 } from '../utils/map-utils'
 import { useHotkeyConfig } from './useHotkeyConfig'
-import { getLevelStack } from './levelStack'
+import { getLevelBars, getLevelStack } from './levelStack'
 import type { useApplyHotkeys } from './useApplyHotkeys'
 
 export default function ViewingLevelInput({
@@ -71,6 +72,27 @@ export default function ViewingLevelInput({
     ? actions.canIncrementViewingLevel
     : currentLevelIndex >= 0 && currentLevelIndex < cycleableLevels.length - 1
   const isLegendLevel = canViewLegend && viewingLevel === legendLevel
+  const pieceLevels = useMemo(
+    () => [...getBirdsEyeDisplayedLevels({ boardHexes, boardPieces }).values()],
+    [boardHexes, boardPieces],
+  )
+  // Levels above the map in the Print view hold overlays, so are not empty.
+  const levelBars = getLevelBars(
+    getLevelStack(cycleableLevels),
+    pieceLevels,
+    is2DOpen ? Number.POSITIVE_INFINITY : maxLevel,
+  )
+  const getLevelTitle = ({
+    level,
+    count,
+    isAboveMap,
+  }: (typeof levelBars)[0]) => {
+    if (canViewLegend && level === legendLevel) return 'Legend'
+    if (isAboveMap) return `Level ${level}: empty, above the map`
+    if (is2DOpen && level > maxLevel) return `Level ${level}: overlays`
+    if (count === 0) return `Level ${level}: empty`
+    return `Level ${level}: ${count} ${count === 1 ? 'piece' : 'pieces'}`
+  }
   const { hotkeyLookup } = useHotkeyConfig()
   const showHotkeyHints = useHotkeyHintVisibility()
   // Adjust viewing level down when it's over the allowed max (allow overlay level when toggle is enabled)
@@ -174,21 +196,24 @@ export default function ViewingLevelInput({
                 <p className="m-0 text-muted-foreground text-xs">{`of ${maxLevel}${is2DOverlayLevelEnabled && is2DOpen ? ` (overlay ${overlayLevel})` : ''}`}</p>
               )}
             </div>
-            <div className="flex max-h-28 flex-col-reverse gap-0.5 overflow-auto">
-              {getLevelStack(cycleableLevels).map((level) => (
+            <div className="level-stack flex max-h-28 flex-col-reverse gap-0.5 overflow-auto">
+              {levelBars.map((bar) => (
                 <button
-                  key={level}
+                  key={bar.level}
                   type="button"
-                  aria-label={`View level ${level}`}
-                  aria-current={level === viewingLevel ? 'true' : undefined}
-                  onClick={() => toggleViewingLevel(level)}
-                  className={cn(
-                    'h-1.5 w-9 shrink-0 rounded-sm',
-                    level <= viewingLevel
-                      ? 'bg-primary'
-                      : 'bg-muted-foreground/40',
-                  )}
-                />
+                  aria-label={`View level ${bar.level}`}
+                  aria-current={bar.level === viewingLevel ? 'true' : undefined}
+                  title={getLevelTitle(bar)}
+                  onClick={() => toggleViewingLevel(bar.level)}
+                  className="flex h-1.5 w-9 shrink-0 justify-center rounded-sm"
+                >
+                  <span
+                    className="level-bar h-full rounded-sm"
+                    data-shown={bar.level <= viewingLevel}
+                    data-above={bar.isAboveMap}
+                    style={{ width: `${bar.width * 100}%` }}
+                  />
+                </button>
               ))}
             </div>
             <div className="flex flex-col gap-1">
@@ -239,8 +264,14 @@ export default function ViewingLevelInput({
               {isLegendLevel ? 'Legend' : viewingLevel}
             </span>
             <span aria-hidden="true" className="level-stack-mini">
-              {getLevelStack(cycleableLevels).map((level) => (
-                <span key={level} data-shown={level <= viewingLevel} />
+              {levelBars.map((bar) => (
+                <span
+                  key={bar.level}
+                  className="level-bar"
+                  data-shown={bar.level <= viewingLevel}
+                  data-above={bar.isAboveMap}
+                  style={{ width: `${bar.width * 100}%` }}
+                />
               ))}
             </span>
           </div>
