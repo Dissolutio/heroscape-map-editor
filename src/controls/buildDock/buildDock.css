@@ -863,6 +863,60 @@
   text-align: center;
   font-weight: 700;
 }
+.dock-resize-shift {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+  overflow: hidden;
+  background: var(--card);
+  color: var(--card-foreground);
+}
+.dock-resize-shift-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 44px;
+}
+.dock-resize-shift-header .dock-level {
+  min-width: 0;
+}
+.dock-resize-shift-header .mobile-quick-actions {
+  display: none;
+}
+.dock-resize-shift-header .mobile-quick-actions button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.dock-resize-shift-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.dock-resize-shift #resize-shift-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 4px;
+  width: 100%;
+  max-height: 100%;
+}
+.dock-resize-shift #resize-shift-panel > * {
+  min-width: 0;
+}
+.dock-resize-shift button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.dock-resize-shift[data-view="2d"] #resize-shift-panel {
+  grid-template-columns: minmax(0, 1fr);
+}
 .pull-dock:has(.dock-box-bar)
   :is(.active-stock, .build-toolbox, .build-picker-contents) {
   visibility: hidden;
@@ -886,6 +940,9 @@
 @media (orientation: landscape) and (width >= 480px) and (height <= 500px) and (
     pointer: coarse
   ) {
+  .dock-resize-shift #resize-shift-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
   header[data-slot="app-bar"] {
     min-height: 3rem;
   }
@@ -990,5 +1047,37 @@
   .editor-canvas .build-map-history button {
     min-width: 44px;
     min-height: 44px;
+  }
+}
+@media (width < 600px) and (orientation: portrait) {
+  .dock-resize-shift {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .dock-resize-shift-header {
+    position: sticky;
+    top: -4px;
+    z-index: 1;
+    flex: none;
+    margin: -4px -4px 0;
+    padding: 4px;
+    background: var(--card);
+  }
+  .dock-resize-shift-header .mobile-quick-actions {
+    display: flex;
+    min-width: 0;
+    padding: 0;
+  }
+  .dock-resize-shift-body {
+    flex: none;
+    overflow: visible;
+  }
+  .dock-resize-shift #resize-shift-panel {
+    display: flex;
+    flex-direction: column;
+    max-height: none;
+    overflow: visible;
   }
 }

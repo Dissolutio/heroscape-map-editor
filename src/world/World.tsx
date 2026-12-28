@@ -652,7 +652,7 @@ const World = ({
             fade
             speed={1}
           /> */}
-        <PieceWheelRotation />
+        {!isResizing && <PieceWheelRotation />}
         <BoxSelectionController
           enabled={
             !isResizing &&

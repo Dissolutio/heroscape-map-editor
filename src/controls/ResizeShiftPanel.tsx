@@ -18,6 +18,7 @@ import {
   formatMapPhysicalInches,
   getMapPhysicalSize,
 } from '../utils/mapPhysicalSize'
+import type { BoardPieces, HexMap } from '../types'
 import { HexDirectionPad } from './HexDirectionPad'
 
 function MapSizeStepper({
@@ -101,7 +102,7 @@ function MapSizeStepper({
   )
 }
 
-export const ResizeShiftPanel = () => {
+export const ResizeShiftPanel = ({ onMapLoad }: { onMapLoad: () => void }) => {
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
@@ -112,6 +113,12 @@ export const ResizeShiftPanel = () => {
   const clearPreview = () => setPiecePreviews(null)
 
   useEffect(() => () => setPiecePreviews(null), [setPiecePreviews])
+
+  const loadEditedMap = (boardPieces: BoardPieces, hexMap: HexMap) => {
+    const map = buildupJsonFileMap(boardPieces, hexMap)
+    onMapLoad()
+    loadMap(map)
+  }
 
   const previewAllPiecesMove = (direction: number) => {
     const shifted = shiftAllPieces(
@@ -147,7 +154,7 @@ export const ResizeShiftPanel = () => {
     const newHexMap = shifted.objectiveMarkers.length
       ? { ...hexMap, objectiveMarkers: shifted.objectiveMarkers }
       : hexMap
-    loadMap(buildupJsonFileMap(shifted.boardPieces, newHexMap))
+    loadEditedMap(shifted.boardPieces, newHexMap)
     // Refresh the preview from the new positions so hovering while clicking
     // always shows the next step (or none, if the next step is refused).
     const next = shiftAllPieces(
@@ -161,7 +168,7 @@ export const ResizeShiftPanel = () => {
   }
   const resizeAndLoad = (dimension: 'length' | 'width', delta: 1 | -1) => {
     const resized = resizeMap(hexMap, boardPieces, dimension, delta)
-    loadMap(buildupJsonFileMap(resized.boardPieces, resized.hexMap))
+    loadEditedMap(resized.boardPieces, resized.hexMap)
   }
   // Memoized: the fit walks every piece, and this tab re-renders often.
   const trimResult = useMemo(
@@ -181,7 +188,7 @@ export const ResizeShiftPanel = () => {
             : 'This will remove all extra hexes from the edges of a map, potentially reducing its size.'
   const trimMapAction = () => {
     if (trimDisabled || !trimResult.ok) return
-    loadMap(buildupJsonFileMap(trimResult.boardPieces, trimResult.hexMap))
+    loadEditedMap(trimResult.boardPieces, trimResult.hexMap)
     useBoundStore.getState().recordActionLog({
       type: 'trim',
       length: trimResult.hexMap.length,
@@ -212,7 +219,7 @@ export const ResizeShiftPanel = () => {
     <section
       id="resize-shift-panel"
       aria-label="Resize / Shift"
-      className="overflow-y-auto rounded-lg border bg-card p-1 text-card-foreground shadow-lg"
+      className="resize-shift-panel overflow-y-auto rounded-lg border bg-card p-1 text-card-foreground shadow-lg"
     >
       <Card className="rounded-sm border-0">
         <CardContent>
