@@ -15,6 +15,7 @@ import {
 import {
   getDisplayedLevelAtPlacement,
   getPieceDisplayedLevel,
+  isAtRequestedLevel,
 } from '../data/placementLevels'
 import {
   findIdenticalPiece,
@@ -399,7 +400,11 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           if (
             state.cameraMode !== 'birdsEye' ||
             state.viewingLevel !== placementPolicy.displayedLevel ||
-            actualLevel !== placementPolicy.displayedLevel
+            !isAtRequestedLevel(
+              piece,
+              actualLevel,
+              placementPolicy.displayedLevel,
+            )
           ) {
             error = {
               message: 'This piece cannot be placed exactly on that level',
@@ -1057,13 +1062,13 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
               (piece) => piece.uid === move.uid,
             )
             const piece = before && piecesSoFar[before.inventoryID]
-            return (
-              !before ||
-              !after ||
-              !piece ||
-              getPieceDisplayedLevel(piece, before, state) !==
-                getPieceDisplayedLevel(piece, after, moved)
-            )
+            if (!before || !after || !piece) return true
+            const from = getPieceDisplayedLevel(piece, before, state)
+            const to = getPieceDisplayedLevel(piece, after, moved)
+            // A lone fluid tile may settle; a group keeps its shape.
+            return movesWithSeats.length === 1
+              ? !isAtRequestedLevel(piece, to, from)
+              : to !== from
           })
         )
           return

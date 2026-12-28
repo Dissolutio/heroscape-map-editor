@@ -12,15 +12,17 @@ import {
   resolvePlacementPlan,
 } from '../data/placement'
 import {
+  getDisplayedLevelAtPlacement,
   getPieceDisplayedLevel,
   getPlacementAltitudeForDisplayedLevel,
 } from '../data/placementLevels'
+import getPieceTemplateCoords from '../data/rotationTransforms'
 import { getPlacementPreviewState } from '../data/placementPreview'
 import { isPlacedPieceVisibleAtLevel } from '../data/startZoneVisibility'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import useBoundStore from '../store/store'
-import { HexTerrain, Pieces } from '../types'
-import { hexAt, makeTable, place } from './helpers/board'
+import { type CubeCoordinate, HexTerrain, Pieces } from '../types'
+import { type Board, hexAt, makeTable, place } from './helpers/board'
 
 const exact = (displayedLevel: number) => ({
   mode: 'exact' as const,
@@ -652,5 +654,149 @@ describe('exact store commit', () => {
     expect(state.boardPieces).toHaveLength(2)
     expect(state.conflictedPieceUIDs).toContain('existing')
     expect(state.conflictedPieceUIDs).toContain(state.boardPieces[1].uid)
+  })
+})
+
+describe('fluid settles half a level', () => {
+  const original = useBoundStore.getState()
+  afterEach(() => {
+    useBoundStore.setState(original)
+    useBoundStore.temporal.getState().clear()
+  })
+  const water = piecesSoFar[Pieces.water1]
+  const stack = (board: Board, at: CubeCoordinate, altitude: number) =>
+    place({
+      board,
+      pieceID: Pieces.water1,
+      at,
+      altitude,
+      uid: `water-${altitude}`,
+    }).board
+  const altitudeFor = (
+    board: Board,
+    at: CubeCoordinate,
+    level: number,
+    piece = water,
+  ) => getPlacementAltitudeForDisplayedLevel(piece, at, 0, level, board)
+
+  it('drops onto fluid only when the level itself is not possible', () => {
+    const table = makeTable(9)
+    const at = table.center
+    const one = stack(table, at, 0)
+    expect(altitudeFor(one, at, 1)).toBe(0)
+    expect(altitudeFor(one, at, 2)).toBe(1)
+    expect(altitudeFor(one, at, 3)).toBe(2)
+    const two = stack(one, at, 1)
+    expect(altitudeFor(two, at, 2)).toBe(1.5)
+    expect(altitudeFor(two, at, 2.5)).toBe(1.5)
+    expect(altitudeFor(two, at, 3)).toBe(2)
+  })
+
+  it('never drops solid land', () => {
+    const table = makeTable(9)
+    const at = table.center
+    const two = stack(stack(table, at, 0), at, 1)
+    const grass = piecesSoFar[Pieces.grass1]
+    expect(altitudeFor(two, at, 2, grass)).toBe(1.5)
+    expect(getDisplayedLevelAtPlacement(grass, at, 0, 1.5, two)).toBe(2)
+  })
+
+  it('paints at the viewing level without moving it, and undoes', () => {
+    const table = makeTable(9)
+    const at = table.center
+    const board = stack(table, at, 0)
+    useBoundStore.setState({
+      boardHexes: board.boardHexes,
+      boardPieces: board.boardPieces,
+      cameraMode: 'birdsEye',
+      viewingLevel: 2,
+    })
+    useBoundStore.temporal.getState().clear()
+    const paint = () =>
+      useBoundStore.getState().paintTile({
+        piece: water,
+        clickedHexCoords: at,
+        altitude: 0,
+        rotation: 0,
+        placementPolicy: exact(2),
+        placementRequest: {
+          pointerHex: required(hexAt(board, at, 1)),
+          rotation: 0,
+        },
+      })
+    expect(paint()).toBeUndefined()
+    expect(paint()).toBeUndefined()
+    expect(
+      useBoundStore.getState().boardPieces.map((bp) => bp.altitude),
+    ).toEqual([0, 1, 1.5])
+    expect(useBoundStore.getState().viewingLevel).toBe(2)
+    useBoundStore.temporal.getState().undo()
+    useBoundStore.temporal.getState().undo()
+    expect(useBoundStore.getState().boardPieces).toHaveLength(1)
+  })
+
+  it('settles a 3-hex tile over water and empty, not over water and grass', () => {
+    const table = makeTable(9)
+    const at = table.center
+    const piece = piecesSoFar[Pieces.water3]
+    const wet = stack(table, at, 0)
+    expect(altitudeFor(wet, at, 2, piece)).toBe(1)
+    expect(getDisplayedLevelAtPlacement(piece, at, 0, 1, wet)).toBe(1.5)
+    const other = required(
+      getPieceTemplateCoords({
+        clickedHex: at,
+        rotation: 0,
+        template: piece.template,
+        isVsTile: false,
+      }).find((hex) => hex.q !== at.q || hex.r !== at.r),
+    )
+    const mixed = place({
+      board: wet,
+      pieceID: Pieces.grass1,
+      at: other,
+      altitude: 0,
+    }).board
+    expect(altitudeFor(mixed, at, 2, piece)).toBe(1)
+    expect(getDisplayedLevelAtPlacement(piece, at, 0, 1, mixed)).toBe(2)
+  })
+
+  it('drags a lone fluid tile down onto fluid', () => {
+    const table = makeTable(9)
+    const at = table.center
+    const to = { q: at.q + 2, r: at.r, s: at.s - 2 }
+    let board = stack(table, to, 0)
+    board = place({ board, pieceID: Pieces.grass1, at, altitude: 0 }).board
+    board = place({
+      board,
+      pieceID: Pieces.water1,
+      at,
+      altitude: 1,
+      uid: 'moving',
+    }).board
+    const bp = required(board.boardPieces.find((p) => p.uid === 'moving'))
+    const target = evaluateDragTarget(
+      board,
+      water,
+      bp,
+      required(hexAt(board, to, 1)),
+      { q: 0, r: 0, s: 0 },
+      [bp],
+      undefined,
+      exact(2),
+    )
+    const decision = decideDrop(bp.uid, target)
+    if (decision.type !== 'move') throw new Error(decision.reason)
+    useBoundStore.setState({
+      boardHexes: board.boardHexes,
+      boardPieces: board.boardPieces,
+      cameraMode: 'birdsEye',
+      viewingLevel: 2,
+    })
+    useBoundStore
+      .getState()
+      .movePieces({ moves: [decision], preserveExactLevels: true })
+    expect(
+      useBoundStore.getState().boardPieces.find((p) => p.uid === 'moving'),
+    ).toMatchObject({ pieceCoords: to, altitude: 1 })
   })
 })

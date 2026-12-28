@@ -95,7 +95,10 @@ export function getPieceDisplayedLevel(
   )
 }
 
-/** Invert the placement surface calculation; never round or snap a level. */
+/**
+ * Invert the placement surface calculation. The one exception to "exactly that
+ * level" is a fluid tile settling half a level (see isAtRequestedLevel).
+ */
 export function getPlacementAltitudeForDisplayedLevel(
   piece: Piece,
   coords: CubeCoordinate,
@@ -153,5 +156,35 @@ export function getPlacementAltitudeForDisplayedLevel(
       unsupportedCandidate ??= altitude
     }
   }
-  return unsupportedCandidate
+  if (unsupportedCandidate !== null || displayedLevel < 1) {
+    return unsupportedCandidate
+  }
+  // Nothing gives this level exactly: a fluid tile may drop onto fluid instead.
+  const dropped = getDisplayedLevelAtPlacement(
+    piece,
+    coords,
+    rotation,
+    displayedLevel - 1,
+    board,
+    ignoreUID,
+  )
+  return isAtRequestedLevel(piece, dropped, displayedLevel)
+    ? displayedLevel - 1
+    : null
+}
+
+/**
+ * Whether a placement that ends up on `level` answers a request for
+ * `requested`. Fluid on fluid rises only half a level, so a fluid tile may end
+ * up half a level below it.
+ */
+export function isAtRequestedLevel(
+  piece: Piece,
+  level: number,
+  requested: number,
+): boolean {
+  return (
+    level === requested ||
+    (isFluidTerrainHex(piece.terrain) && level === requested - 0.5)
+  )
 }
