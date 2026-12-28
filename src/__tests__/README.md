@@ -89,9 +89,10 @@ multi-hex drags at every side and corner of rectangle and hexagon maps;
 `settings.test.ts` covers touch-first camera lock defaults and persistence;
 `touch-edge-pan.test.ts` covers the reduced panning speed under lock resistance.
 `box-selection.test.ts` covers rectangle hit testing for multi-hex and
-center-only pieces, table-level Void Marker candidates, hidden-level filtering,
-invisible render geometry, empty boxes, inclusive edges, and all four drag
-directions, plus additive expansion of selected seated groups.
+center-only pieces, exposed table-level Void Markers and Mats at 2D level 1,
+hidden-level filtering, invisible render geometry, empty boxes, inclusive
+edges, and all four drag directions, plus additive expansion of selected
+seated groups.
 `world/touchBox.test.ts` covers the box drawn with a finger: smallest size,
 staying on the canvas, moving, resizing and which part a finger takes hold of.
 `world/boxSelectionRendering.test.ts` checks that presentation-only objects are
