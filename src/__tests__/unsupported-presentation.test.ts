@@ -67,9 +67,13 @@ describe('unsupported presentation', () => {
       invalidRotation: getSupportReasonText('invalidRotation'),
       noSupportUnderFootprint: getSupportReasonText('noSupportUnderFootprint'),
       missingPortPillar: getSupportReasonText('missingPortPillar'),
-      missingShipWallInterface: getSupportReasonText(
-        'missingShipWallInterface',
-      ),
+      missingShipWallInterface: getSupportReasonText({
+        code: 'missingShipWallInterface',
+        inventoryID: Pieces.shipWall,
+        connectedAtBottom: 2,
+        connectedAtDeck: 1,
+        missingInterfaceHexes: [],
+      }),
       missingLandInterlock: getSupportReasonText('missingLandInterlock'),
       ladderStackNotAnchored: getSupportReasonText('ladderStackNotAnchored'),
       missingRoadWallInterlocks: getSupportReasonText(
@@ -80,7 +84,8 @@ describe('unsupported presentation', () => {
       invalidRotation: 'Invalid rotation',
       noSupportUnderFootprint: 'Nothing under it',
       missingPortPillar: 'Missing pillar port',
-      missingShipWallInterface: 'Ship Wall not locked to a deck',
+      missingShipWallInterface:
+        'Ship Wall: 2/4 bottom and 1/4 deck interlocks connected; 3 needed at bottom and 3 at deck',
       missingLandInterlock: 'No land for it to hold onto',
       ladderStackNotAnchored: 'No land beside the ladder to hold it',
       missingRoadWallInterlocks: 'Road wall needs land along its whole side',

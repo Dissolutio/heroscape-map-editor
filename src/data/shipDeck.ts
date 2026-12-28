@@ -30,6 +30,21 @@ export type ShipDeckHex = CubeCoordinate & {
   altitude: number
 }
 
+export function getShipDeckSectionAtPointer(
+  forward: Pick<BoardHex, 'q' | 'r' | 's' | 'altitude'>,
+  aft: Pick<BoardHex, 'q' | 'r' | 's' | 'altitude'>,
+  pointer: Pick<BoardHex, 'q' | 'r' | 's' | 'altitude'>,
+): ShipDeckSection | undefined {
+  const isAt = (hex: typeof pointer) =>
+    hex.q === pointer.q &&
+    hex.r === pointer.r &&
+    hex.s === pointer.s &&
+    hex.altitude === pointer.altitude
+  if (isAt(forward)) return 'forward'
+  if (isAt(aft)) return 'aft'
+  return undefined
+}
+
 /**
  * A ship's two deck hexes: forward is CUBE_NE of the origin, aft is east of
  * that one (rotated with the piece). `altitude` is the placement altitude of
