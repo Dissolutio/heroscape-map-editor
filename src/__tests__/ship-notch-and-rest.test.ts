@@ -193,6 +193,8 @@ describe('Ship Wall support with the notch hexes', () => {
         expect(board.conflictedPieceUIDs).toEqual([])
         expect(evaluateShipWallSupport(wall, board.boardHexes)).toEqual({
           supported: true,
+          connectedAtBottom: 4,
+          connectedAtDeck: 0,
           missingInterfaceHexes: [],
         })
         expect(
@@ -217,9 +219,9 @@ describe('Ship Wall support with the notch hexes', () => {
       [...floor, ...land, wall],
       table.boardHexes,
     )
-    expect(evaluateShipWallSupport(wall, board.boardHexes).supported).toBe(
-      false,
-    )
+    const support = evaluateShipWallSupport(wall, board.boardHexes)
+    expect(support.supported).toBe(true)
+    expect(support.connectedAtBottom).toBe(3)
   })
 })
 

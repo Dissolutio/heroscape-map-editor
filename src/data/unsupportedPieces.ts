@@ -61,7 +61,7 @@ function settlingSteps(boardPieces: BoardPieces): BoardPiece[][] {
  * - port add-ons missing pillar ports (the Ship Bow stands on its own and is
  *   never listed);
  * - solid and fluid land that nothing holds up. One supported hex is enough;
- * - Ship Walls without solid land at all four interlocks;
+ * - Ship Walls without three solid land interlocks at either level;
  * - ladder stacks, rope ladders, battlements and road walls that no land
  *   holds (attachedPieceSupport.ts).
  * - obstacles and vertical obstructions without their required support.

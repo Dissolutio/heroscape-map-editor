@@ -487,6 +487,8 @@ describe('getPieceSupport', () => {
         reason: {
           code: 'missingShipWallInterface',
           inventoryID: Pieces.shipWall,
+          connectedAtBottom: 0,
+          connectedAtDeck: 0,
           missingInterfaceHexes: missing,
         },
       })

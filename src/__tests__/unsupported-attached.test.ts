@@ -509,8 +509,8 @@ describe('Ship Wall cascade', () => {
     const pieces = [...grounded, saved('on-deck', 'g1', deck.altitude, deck)]
     expect(amberOf(pieces)).toEqual([])
 
-    const floating = without(pieces, 'land2-1')
-    expect(amberOf(floating)).toEqual(['land2-2', 'on-deck', 'ship'])
+    const floating = without(pieces, 'land1-1', 'land2-1')
+    expect(amberOf(floating)).toEqual(['land1-2', 'land2-2', 'on-deck', 'ship'])
     const board = load(floating)
     const amber = new Set(getUnsupportedPieceUIDs(board))
     const wall = board.boardPieces.find(({ uid }) => uid === 'ship')
@@ -518,7 +518,7 @@ describe('Ship Wall cascade', () => {
     // Every interlock tile is there, so the plain check still passes.
     expect(getPieceSupport(board, wall)).toEqual({ supported: true })
     expect(getUnsupportedReasonText(board, wall, amber)).toBe(
-      'Ship Wall not connected at the bottom or deck',
+      'Ship Wall: 2/4 bottom and 0/4 deck interlocks connected; 3 needed at bottom and 3 at deck',
     )
   })
 
@@ -551,7 +551,7 @@ describe('Ship Wall cascade', () => {
     ]
     const before = amberOf(pieces)
     expect(before).not.toContain('upper')
-    const after = amberOf(without(pieces, 'land0-1'))
+    const after = amberOf(without(pieces, 'land0-1', 'land1-1'))
     expect(after).toEqual(expect.arrayContaining(['ship', 'on-deck', 'upper']))
   })
 })

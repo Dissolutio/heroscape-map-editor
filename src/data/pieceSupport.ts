@@ -65,6 +65,8 @@ export type SupportReason =
   | {
       code: 'missingShipWallInterface'
       inventoryID: string
+      connectedAtBottom: number
+      connectedAtDeck: number
       missingInterfaceHexes: CubeCoordinate[]
     }
   /*
@@ -351,6 +353,8 @@ export function getPieceSupport(
       reason: {
         code: 'missingShipWallInterface',
         inventoryID: candidate.inventoryID,
+        connectedAtBottom: shipWall.connectedAtBottom,
+        connectedAtDeck: shipWall.connectedAtDeck,
         missingInterfaceHexes: shipWall.missingInterfaceHexes,
       },
     }

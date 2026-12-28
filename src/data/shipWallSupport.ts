@@ -38,8 +38,9 @@ export const SHIP_WALL_INTERFACE_OFFSETS: CubeCoordinate[] = [
   { q: 2, r: -1, s: -1 },
   { q: 3, r: -1, s: -2 },
 ]
-export const SHIP_WALL_BOTTOM_INTERLOCKS_REQUIRED = 4
-export const SHIP_WALL_DECK_INTERLOCKS_REQUIRED = 4
+// Official game rules ask for 4; this app currently requires 3.
+export const SHIP_WALL_BOTTOM_INTERLOCKS_REQUIRED = 3
+export const SHIP_WALL_DECK_INTERLOCKS_REQUIRED = 3
 /*
  Ship Bow: it always stands on its own, so there is no check and no warning.
  Interlock sides, recorded for a future "official rules" check:
@@ -51,6 +52,8 @@ export const SHIP_WALL_DECK_INTERLOCKS_REQUIRED = 4
 
 export type ShipWallSupport = {
   supported: boolean
+  connectedAtBottom: number
+  connectedAtDeck: number
   missingInterfaceHexes: CubeCoordinate[]
 }
 
@@ -124,15 +127,22 @@ export function evaluateShipWallSupport(
     supported:
       connectedAtBottom.length >= SHIP_WALL_BOTTOM_INTERLOCKS_REQUIRED ||
       connectedAtDeck.length >= SHIP_WALL_DECK_INTERLOCKS_REQUIRED,
+    connectedAtBottom: connectedAtBottom.length,
+    connectedAtDeck: connectedAtDeck.length,
     missingInterfaceHexes,
   }
 }
 
+export function getShipWallSupportReasonText(
+  support: Pick<ShipWallSupport, 'connectedAtBottom' | 'connectedAtDeck'>,
+): string {
+  const interfaceCount = SHIP_WALL_INTERFACE_OFFSETS.length
+  return `Ship Wall: ${support.connectedAtBottom}/${interfaceCount} bottom and ${support.connectedAtDeck}/${interfaceCount} deck interlocks connected; ${SHIP_WALL_BOTTOM_INTERLOCKS_REQUIRED} needed at bottom and ${SHIP_WALL_DECK_INTERLOCKS_REQUIRED} at deck`
+}
+
 /** The amber readout lines for a Ship Wall that fails the check. */
 export function getShipWallSupportReasons(support: ShipWallSupport): string[] {
-  return support.supported
-    ? []
-    : ['Ship Wall: not connected at the bottom or at the deck']
+  return support.supported ? [] : [getShipWallSupportReasonText(support)]
 }
 
 export function getUnsupportedShipWallUIDs(board: {
