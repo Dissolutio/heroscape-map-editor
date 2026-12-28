@@ -100,17 +100,34 @@ describe("Bird's eye grid lines", () => {
     ).not.toContain(clearanceID)
   })
 
-  it('grids empty fixed-table cells only when they are two levels below', () => {
+  it('grids empty fixed-table cells at every level', () => {
     const table = makeTable(5)
+    const count = Object.keys(table.boardHexes).length
 
-    expect(getBirdsEyeGridHexes(table.boardHexes, new Map(), 1, true)).toEqual(
-      [],
-    )
+    for (const level of [0, 1, 2]) {
+      expect(
+        getBirdsEyeGridHexes(table.boardHexes, new Map(), level, true),
+      ).toHaveLength(count)
+      expect(
+        getBirdsEyeGridHexes(table.boardHexes, new Map(), level, false),
+      ).toEqual([])
+    }
+  })
+
+  it('leaves a piece on the viewed level without lines', () => {
+    const board = place({
+      board: makeTable(5),
+      pieceID: Pieces.grass1,
+      at: makeTable(5).center,
+      altitude: 0,
+      uid: 'land',
+    }).board
+    const levels = getBirdsEyeDisplayedLevels(board)
+
     expect(
-      getBirdsEyeGridHexes(table.boardHexes, new Map(), 2, true),
-    ).toHaveLength(Object.keys(table.boardHexes).length)
-    expect(getBirdsEyeGridHexes(table.boardHexes, new Map(), 2, false)).toEqual(
-      [],
-    )
+      getBirdsEyeGridHexes(board.boardHexes, levels, 1, true).filter(
+        (hex) => hex.boardPieceUID === 'land',
+      ),
+    ).toEqual([])
   })
 })
