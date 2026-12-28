@@ -8,6 +8,7 @@ import { buildupJsonFileMap } from '../data/buildupMap'
 import { parseMapDataArrayFromCrushed } from '../data/jsonCrush'
 import { readMapFromLocalStorage } from '../local-storage/get-local-item'
 import { LS_KEYS } from '../local-storage/keys'
+import { withOwnMapID } from '../local-storage/myMaps'
 import { safeRemove } from '../local-storage/safeStorage'
 import useBoundStore from '../store/store'
 import { genRandomMapName } from '../utils/genRandomMapName'
@@ -140,7 +141,7 @@ const useAutoLoadMapFile = () => {
             autoHideDuration: null,
           })
         }
-        loadMapWithoutUndo(jsonMap)
+        loadMapWithoutUndo(withOwnMapID(jsonMap, 'link'))
         warnAboutLoadedMap(enqueueSnackbar, jsonMap, closeSnackbar)
         return
 
@@ -199,7 +200,7 @@ const useAutoLoadMapFile = () => {
         if (!jsonMap.hexMap.name) {
           jsonMap.hexMap.name = fileName
         }
-        loadMapWithoutUndo(jsonMap)
+        loadMapWithoutUndo(withOwnMapID(jsonMap, 'file'))
         warnAboutLoadedMap(enqueueSnackbar, jsonMap, closeSnackbar)
         enqueueSnackbar({
           message: 'WELCOME!',

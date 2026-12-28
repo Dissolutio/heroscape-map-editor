@@ -3,7 +3,8 @@ import { useSnackbar } from 'notistack'
 import { useLocation } from 'wouter'
 import { ROUTES } from '../ROUTES'
 import { buildupJsonFileMap, loadVirtualscapeFile } from '../data/buildupMap'
-import useBoundStore from '../store/store'
+import { withOwnMapID } from '../local-storage/myMaps'
+import useBoundStore, { flushMapAutosave } from '../store/store'
 import type { MapFileState } from '../types'
 import { normalizeBoardPiecesWithDropped } from '../utils/map-utils'
 import { getMapFileLoader } from '../utils/mapFileLoader'
@@ -98,7 +99,8 @@ export const LoadFileHiddenInputs = () => {
           if (!jsonMap.hexMap.name) {
             jsonMap.hexMap.name = file.name
           }
-          loadMap(jsonMap)
+          flushMapAutosave()
+          loadMap(withOwnMapID(jsonMap, 'file'))
           enqueueSnackbar({
             message: `Loaded map: ${jsonMap.hexMap.name}`,
             variant: 'success',

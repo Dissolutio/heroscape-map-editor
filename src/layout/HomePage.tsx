@@ -31,6 +31,7 @@ import CropMapPortraitDialog from './CropMapPortraitDialog'
 import EditMapFormDialog from './EditMapFormDialog'
 import { HeaderNav } from './HeaderNav'
 import LoadMapFromUrlDialog from './LoadMapFromUrlDialog'
+import MyMapsDialog from './MyMapsDialog'
 import { LoadFileHiddenInputs } from './LoadFileHiddenInputs'
 import { DIALOGS } from './dialogNames'
 import WhatsNewDialog, { releaseNoteEntries } from './WhatsNewDialog'
@@ -219,6 +220,7 @@ export default function HomePage({
         </Suspense>
       )}
       <LoadMapFromUrlDialog />
+      <MyMapsDialog />
       <LoadFileHiddenInputs />
       <div
         data-hotkey-hints={showHotkeyHints ? 'visible' : 'hidden'}

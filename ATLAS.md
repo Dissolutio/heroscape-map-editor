@@ -59,7 +59,7 @@ and dependencies are intentionally omitted.
 ## File Import, Export & Persistence
 
 - **Setup / Providers:** `HomePage` mounts `LoadFileHiddenInputs`; `store.ts` calls `createMapAutosave` to persist map changes.
-- **Core Entry Points:** [`src/hooks/useAutoLoadMapFile.tsx`](./src/hooks/useAutoLoadMapFile.tsx) restores the URL/local/default map; [`src/local-storage/mapAutosave.ts`](./src/local-storage/mapAutosave.ts) and [`src/local-storage/mapStorage.ts`](./src/local-storage/mapStorage.ts) persist map data and portraits.
+- **Core Entry Points:** [`src/hooks/useAutoLoadMapFile.tsx`](./src/hooks/useAutoLoadMapFile.tsx) restores the URL/local/default map; [`src/local-storage/mapAutosave.ts`](./src/local-storage/mapAutosave.ts) and [`src/local-storage/mapStorage.ts`](./src/local-storage/mapStorage.ts), [`src/local-storage/myMaps.ts`](./src/local-storage/myMaps.ts) (every map kept on this device, listed by `src/layout/MyMapsDialog.tsx`) persist map data and portraits.
 - **Core Entry Points:** [`src/data/buildupMap.ts`](./src/data/buildupMap.ts) rebuilds JSON and Virtualscape maps; [`src/data/readVirtualscapeMapFile.ts`](./src/data/readVirtualscapeMapFile.ts) parses `.hsc` files; [`src/pdf-import/loadVirtualscapePdf.ts`](./src/pdf-import/loadVirtualscapePdf.ts) handles PDF map import.
 - **Core Entry Points:** [`src/data/jsonCrush.ts`](./src/data/jsonCrush.ts) and [`src/data/shareUrl.ts`](./src/data/shareUrl.ts) encode share links; [`src/data/writeVirtualscapeMapFile.ts`](./src/data/writeVirtualscapeMapFile.ts) writes `.hsc` exports.
 - **Core Entry Points:** [`src/svg-map/SvgMapDisplay.tsx`](./src/svg-map/SvgMapDisplay.tsx) renders 2D maps; [`src/pdf-map/ReactPdfRoot.tsx`](./src/pdf-map/ReactPdfRoot.tsx) renders PDF instructions.

@@ -6,7 +6,13 @@ import React from 'react'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { lazyWithRetry } from '../utils/lazyWithRetry'
 import { FaDiscord, FaSlack } from 'react-icons/fa'
-import { FcAddImage, FcDownload, FcLink, FcUpload } from 'react-icons/fc'
+import {
+  FcAddImage,
+  FcDownload,
+  FcFolder,
+  FcLink,
+  FcUpload,
+} from 'react-icons/fc'
 import { MdExpandLess, MdExpandMore, MdFolderZip } from 'react-icons/md'
 import {
   buildShareUrlWithFallback,
@@ -61,6 +67,9 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
   const mapPortraitBase64 = hexMap?.mapPortraitBase64 ?? ''
   const toggleIsNewMapDialogOpen = useBoundStore(
     (state) => state.toggleIsNewMapDialogOpen,
+  )
+  const toggleCurrentDialog = useBoundStore(
+    (state) => state.toggleCurrentDialog,
   )
   const openCropMapPortraitDialog = useBoundStore(
     (state) => state.openCropMapPortraitDialog,
@@ -528,6 +537,11 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
           primary={'Create New Map'}
           onClick={() => toggleIsNewMapDialogOpen(!isNewMapDialogOpen)}
           icon={<FcAddImage />}
+        />
+        <ControlTabsListItemButton
+          primary="My maps"
+          onClick={() => toggleCurrentDialog(DIALOGS.myMaps)}
+          icon={<FcFolder />}
         />
 
         {/* SHARE URL */}

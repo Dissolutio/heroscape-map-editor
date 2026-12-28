@@ -86,7 +86,9 @@ useBoundStore.temporal.subscribe((state) => {
   knownFutureCount = futureCount
 })
 
-createMapAutosave(useBoundStore)
+const mapAutosave = createMapAutosave(useBoundStore)
+/** Saves an edit now that would otherwise wait for a quiet moment. */
+export const flushMapAutosave = () => mapAutosave.flush()
 
 const settingsWriter = createSettingsWriter(
   {
