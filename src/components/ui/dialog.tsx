@@ -3,6 +3,7 @@ import type * as React from 'react'
 import { MdClose } from 'react-icons/md'
 
 import { cn } from '@/lib/utils'
+import { useBackButton } from '../../hooks/useBackButton'
 
 /**
  * Dialog parts, shadcn style, on Base UI.
@@ -16,8 +17,21 @@ import { cn } from '@/lib/utils'
  *     </DialogContent>
  *   </Dialog>
  */
-function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+function Dialog({
+  onOpenChange,
+  ...props
+}: Omit<React.ComponentProps<typeof DialogPrimitive.Root>, 'onOpenChange'> & {
+  onOpenChange?: (open: boolean) => void
+}) {
+  // The browser's Back button closes a dialog, like Escape does.
+  useBackButton(props.open === true, () => onOpenChange?.(false))
+  return (
+    <DialogPrimitive.Root
+      data-slot="dialog"
+      onOpenChange={(open) => onOpenChange?.(open)}
+      {...props}
+    />
+  )
 }
 
 function DialogTrigger(

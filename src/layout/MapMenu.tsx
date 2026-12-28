@@ -20,7 +20,6 @@ import { ResizeShiftPanel } from '../controls/ResizeShiftPanel'
 import { ControlTabsListItemButton as Row } from '../controls/ControlTabsListItemButton'
 import { AdaptToCollectionDialog } from '../controls/AdaptToCollectionDialog'
 import { ControlsWidthContextProvider } from '../controls/useControlWidth'
-import { useBackButton } from '../hooks/useBackButton'
 import useBoundStore from '../store/store'
 import type { MapFileState } from '../types'
 import { getCollectionLandSupply } from '../utils/adaptToCollection'
@@ -64,7 +63,6 @@ export function MapMenu({
     setOpen(false)
     setIsResizing(false)
   }
-  useBackButton(open, close)
   function launch(action: () => void) {
     close()
     action()
