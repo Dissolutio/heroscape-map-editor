@@ -33,7 +33,10 @@ import {
   type ScreenPoint,
   type ScreenRectangle,
 } from './boxSelection'
-import { filterBirdsEyeIntersections } from './birdsEyePicking'
+import {
+  filterBirdsEyeIntersections,
+  getBirdsEyeIntersectionPieceUID,
+} from './birdsEyePicking'
 import {
   createBoxSelectionRenderResources,
   disposeBoxSelectionRenderResources,
@@ -550,6 +553,7 @@ export function BoxSelectionController({
           }
           object = object.parent
         }
+        uid ??= getBirdsEyeIntersectionPieceUID(intersection)
         if (uid) break
       }
       if (
