@@ -7,7 +7,7 @@ import { piecesSoFar } from '../../data/pieces'
 import { isPortAddonPieceID } from '../../data/portPieces'
 import { isRotationPivotEnabled } from '../../data/rotationPivot'
 import useBoundStore from '../../store/store'
-import type { BoardPiece } from '../../types'
+import type { BoardHexes, BoardPiece } from '../../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../../utils/board-utils'
 import { getBoardHex3DCoords } from '../../utils/map-utils'
 import {
@@ -18,11 +18,15 @@ import {
 import { HexRingMarker } from '../HexRingMarker'
 import { PreviewArrow } from '../OperationPiecePreviews'
 import { FlatTileDragGhost } from '../FlatTileDragGhost'
+import { FLAT_GHOST_LIFT } from '../FlatTileSymbol'
 import { PieceGhost3D } from '../PieceGhost3D'
 import { PlacementFootprint } from '../PlacementFootprint'
 import { PlacementPreviewReason } from '../PlacementPreviewReason'
 import { PieceRotationPresentation } from '../PieceRotationPresentation'
 import { isTouchDragPanResisting } from './touchDragPan'
+
+/** A held ghost's height comes from its altitude alone. */
+const NO_HEXES: BoardHexes = {}
 
 /**
  * What a drag shows: each member's footprint where it would land, coloured
@@ -41,6 +45,9 @@ export function DragPreview3D() {
   const isFlatBirdsEye =
     cameraMode === 'birdsEye' && birdsEyeLook === 'flatTiles'
   const edgeBumpKey = dragPreview?.edgeBumpKey ?? 0
+  // A 2D ghost with no place to go is held at the level in view, so the tiles
+  // below don't draw through it.
+  const heldAltitude = useBoundStore((s) => s.viewingLevel) - 1
 
   if (!dragPreview) return null
   const sourcePreview = isFlatBirdsEye ? getDragSourcePreview() : null
@@ -60,7 +67,10 @@ export function DragPreview3D() {
     return (
       <>
         {startMarker}
-        <PointerFollower heldHex={sourcePreview.grabbedHex}>
+        <PointerFollower
+          heldHex={sourcePreview.grabbedHex}
+          lift={FLAT_GHOST_LIFT}
+        >
           <PieceRotationPresentation
             targetRotation={
               (
@@ -72,7 +82,11 @@ export function DragPreview3D() {
             pivot={sourcePreview.grabbedHex}
           >
             {sourcePreview.members.map((bp) => (
-              <FlatTileDragGhost key={bp.uid} bp={bp} boardHexes={boardHexes} />
+              <FlatTileDragGhost
+                key={bp.uid}
+                bp={{ ...bp, altitude: Math.max(bp.altitude, heldAltitude) }}
+                boardHexes={NO_HEXES}
+              />
             ))}
           </PieceRotationPresentation>
         </PointerFollower>
@@ -178,7 +192,10 @@ export function DragPreview3D() {
         </group>
       )}
       {heldHex && rotationPivotPiece && (
-        <PointerFollower heldHex={heldHex}>
+        <PointerFollower
+          heldHex={heldHex}
+          lift={isFlatBirdsEye ? FLAT_GHOST_LIFT : 0}
+        >
           <PieceRotationPresentation
             targetRotation={rotationPivotPiece.rotation}
             pivot={heldHex}
@@ -205,14 +222,14 @@ export function DragPreview3D() {
                               heldHex.s -
                               sourcePreview!.grabbedHex.s,
                           },
-                          altitude: heldHex.altitude,
+                          altitude: Math.max(heldHex.altitude, heldAltitude),
                         }
                       : null)
                   return bp ? (
                     <FlatTileDragGhost
                       key={member.uid}
                       bp={bp}
-                      boardHexes={boardHexes}
+                      boardHexes={member.previewBp ? boardHexes : NO_HEXES}
                       underHexes={member.previewUnderHexes}
                       isShipDeckUnder={member.previewIsShipDeckUnder}
                     />
@@ -268,9 +285,12 @@ function BoundaryJiggle({ children }: { children: ReactNode }) {
  */
 function PointerFollower({
   heldHex,
+  lift,
   children,
 }: {
   heldHex: DragPreviewMember['pointerHex']
+  /** How far to raise the ghost. It doesn't move on screen from above. */
+  lift: number
   children: ReactNode
 }) {
   const ref = useRef<Group>(null)
@@ -292,10 +312,10 @@ function PointerFollower({
         : 0
     ref.current.position.set(
       pointer.x - heldX + jitter,
-      0,
+      lift,
       pointer.z - heldZ - jitter,
     )
-  }, [heldX, heldY, heldZ, reduceMotion])
+  }, [heldX, heldY, heldZ, lift, reduceMotion])
   useLayoutEffect(follow, [follow])
   useFrame(follow)
   return (

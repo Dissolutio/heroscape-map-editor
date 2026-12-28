@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button'
-import { type KeyboardEvent, type ReactNode, useState } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { piecesSoFar } from '../../data/pieces'
 import { CommunityContentSwitch } from '../../layout/CommunityContentSwitch'
 import useBoundStore from '../../store/store'
@@ -68,7 +68,6 @@ export function DockPanel({
   /** The marker's settings, under the group buttons. */
   settings?: ReactNode
 }) {
-  const [focusID, setFocusID] = useState('')
   const includeVC = useBoundStore((s) => s.includeVCContent)
   const toggleIncludeVC = useBoundStore((s) => s.toggleIncludeVCContent)
   const groups = stock.groupsForFamily(family)
@@ -76,12 +75,6 @@ export function DockPanel({
   const shownMarks =
     groups.find((group) => group.heading === markGroup) ?? groups[0]
   const shown = marks ? (shownMarks ? [shownMarks] : []) : groups
-  const enabled = shown
-    .flatMap((group) => group.ids)
-    .filter((id) => stock.left(id) !== 0)
-  // One Tab stop for all the pieces.
-  const tabID =
-    [focusID, activeID].find((id) => enabled.includes(id)) ?? enabled[0]
   const tile = (id: string, caption?: string) => (
     <DockTile
       key={id}
@@ -91,19 +84,17 @@ export function DockPanel({
       activeID={activeID}
       painting={painting}
       taps={taps}
-      tabIndex={id === tabID ? 0 : -1}
     />
   )
-  const onKeys = {
-    onKeyDown: moveFocus,
-    onFocus: (event: { target: HTMLElement }) => {
-      const id = event.target.dataset.stock
-      if (id) setFocusID(id)
-    },
-  }
   if (TERRAIN_FAMILIES.has(family))
     return (
-      <div className="dock-terrain" {...onKeys}>
+      // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
+      <div
+        role="group"
+        aria-label={`${family} pieces`}
+        className="dock-terrain"
+        onKeyDown={moveFocus}
+      >
         {shown.map((group) => (
           <section key={group.heading} aria-label={group.heading}>
             <h3>{group.heading}</h3>
@@ -139,7 +130,13 @@ export function DockPanel({
         </div>
       )}
       {marks && settings}
-      <div className="dock-tiles" {...onKeys}>
+      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout */}
+      <div
+        role="group"
+        aria-label={`${family} pieces`}
+        className="dock-tiles"
+        onKeyDown={moveFocus}
+      >
         {shown.flatMap((group) =>
           group.ids.map((id) => tile(id, shortDockLabel(id))),
         )}

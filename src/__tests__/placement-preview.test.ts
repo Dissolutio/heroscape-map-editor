@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { piecesSoFar } from '../data/pieces'
+import getPieceTemplateCoords from '../data/rotationTransforms'
 import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import { getUnsupportedReasonText } from '../data/supportReasonText'
@@ -447,12 +448,20 @@ describe('placement preview state', () => {
   })
 
   it('blocks a Marvel Ruin when its Concrete-6 base is not placeable', () => {
-    const waterBoard = place({
-      board: cloneBoard(table),
-      pieceID: Pieces.water1,
-      at: center,
-      altitude: 1,
-    }).board
+    // Water under all of the base; one hex off it would hold the base up.
+    let waterBoard: ReturnType<typeof place>['board'] = cloneBoard(table)
+    for (const at of getPieceTemplateCoords({
+      clickedHex: center,
+      rotation: 3,
+      template: piecesSoFar[Pieces.concrete6].template,
+      isVsTile: false,
+    }))
+      waterBoard = place({
+        board: waterBoard,
+        pieceID: Pieces.water1,
+        at,
+        altitude: 1,
+      }).board
     const waterCap = requiredHex(waterBoard, center, 2)
 
     expect(preview(waterBoard, Pieces.marvel, waterCap, 3)).toMatchObject({

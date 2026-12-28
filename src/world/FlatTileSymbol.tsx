@@ -9,6 +9,9 @@ import type { BoardHexes, BoardPiece } from '../types'
 import useBoundStore from '../store/store'
 import { FlatLabelMesh } from './FlatLabelMesh'
 
+/** Puts a flat ghost over the borders and labels of tiles on its own level. */
+export const FLAT_GHOST_LIFT = 0.06
+
 /**
  * A piece's flat tile as a ghost: the drag and the pen hover draw it in the
  * Flat tiles look, in place of the 3D model. Draws nothing for a piece with

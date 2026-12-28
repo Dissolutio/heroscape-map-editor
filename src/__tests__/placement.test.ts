@@ -608,15 +608,44 @@ describe('resolvePlacement', () => {
   })
 
   describe('blocked', () => {
-    it.each(['g1', 'r7', 'sw24'])(
-      'solid %s cannot sit on a whole-level fluid cap',
+    it.each(['g1', 'g2'])(
+      'solid %s cannot sit only on whole-level fluid caps',
       (pieceID) => {
-        const water = add(table, 'w1', c, 1)
+        const water = add(
+          add(table, 'w1', c, 1),
+          'w1',
+          { q: c.q + 1, r: c.r, s: c.s - 1 },
+          1,
+        )
         expect(resolve(water, pieceID, topHex(water, c, 2))).toEqual({
           blocked: 'landTileNotOnHex',
         })
       },
     )
+
+    it('solid land may reach from a fluid cap onto solid land, from either hex', () => {
+      const east = { q: c.q + 1, r: c.r, s: c.s - 1 }
+      const mixed = add(add(table, 'w1', c, 1), 'g1', east, 1)
+      const resolution = resolve(mixed, 'g2', topHex(mixed, c, 2))
+      expect(resolution).toMatchObject({ rule: 'land', altitude: 2 })
+      expect(evaluatePlacement(mixed, resolution)).toMatchObject({
+        status: 'ok',
+        displacedUIDs: [],
+      })
+    })
+
+    it('solid land over fluid goes up to higher land under its other hexes', () => {
+      const east = { q: c.q + 1, r: c.r, s: c.s - 1 }
+      const mixed = add(
+        add(add(table, 'w1', c, 1), 'g1', east, 1),
+        'g1',
+        east,
+        2,
+      )
+      expect(resolve(mixed, 'g2', topHex(mixed, c, 2))).toMatchObject({
+        altitude: 3,
+      })
+    })
 
     it('solid land may sit on a half-level fluid cap (altitude not pinned)', () => {
       const halfLevelWater = {
