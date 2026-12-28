@@ -428,27 +428,36 @@ describe('Deflector Shield', () => {
     expect(conflictsOnTable([shield, pylonA, pylonB])).toEqual([])
   })
 
-  it('lets land over the pylons at level 9, and over the shield at level 10', () => {
+  it('lets land over a bare pylon at level 9, and over a shield at level 10', () => {
     const conflictsWithLand = (
+      board: BoardPiece[],
       inventoryID: string,
       coords: CubeCoordinate,
       level: number,
     ) =>
       conflictsOnTable([
-        pylonA,
-        pylonB,
-        shield,
+        ...board,
         bp('land', inventoryID, coords, 0, level - 1),
       ])
-    expect(conflictsWithLand(Pieces.grass1, A, 8)).toContain('pylon-a')
-    expect(conflictsWithLand(Pieces.grass1, A, 9)).toEqual([])
-    // A 2-hex tile across the edge that the shield stands on.
-    const west = hexUtilsAdd(A, HEX_DIRECTIONS[2])
-    expect(conflictsWithLand(Pieces.grass2, west, 9)).toEqual([
+    expect(conflictsWithLand([pylonA], Pieces.grass1, A, 8)).toEqual([
       'land',
-      'shield',
+      'pylon-a',
     ])
-    expect(conflictsWithLand(Pieces.grass2, west, 10)).toEqual([])
+    expect(conflictsWithLand([pylonA], Pieces.grass1, A, 9)).toEqual([])
+    // A 2-hex tile across the edge the shield stands on, then a tile over the
+    // pylon that holds the shield's end.
+    const all = [pylonA, pylonB, shield]
+    const west = hexUtilsAdd(A, HEX_DIRECTIONS[2])
+    for (const [land, coords] of [
+      [Pieces.grass2, west],
+      [Pieces.grass1, A],
+    ] as const) {
+      expect(conflictsWithLand(all, land, coords, 9)).toEqual([
+        'land',
+        'shield',
+      ])
+      expect(conflictsWithLand(all, land, coords, 10)).toEqual([])
+    }
   })
 
   it('is unsupported (amber) with one end free', () => {
