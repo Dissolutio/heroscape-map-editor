@@ -7,4 +7,5 @@ export const DIALOGS = {
   editPersonalInventory: 'editPersonalInventory',
   viewPiecesGrid: 'viewPiecesGrid',
   loadFromUrl: 'loadFromUrl',
+  myMaps: 'myMaps',
 }

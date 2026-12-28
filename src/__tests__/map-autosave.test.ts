@@ -212,17 +212,17 @@ describe('map autosave state gating', () => {
 
   it('uses the map-storage warning and retries failed local writes', async () => {
     const store = await createTestStore()
+    const { enqueueSnackbar } = await import('notistack')
+    createMapAutosave(store)
     browserStorage.setItem.mockImplementationOnce(() => {
       throw new DOMException('Full', 'QuotaExceededError')
     })
-    const { enqueueSnackbar } = await import('notistack')
-    createMapAutosave(store)
 
     expect(() => store.getState().loadMap(makeMap('uploaded'))).not.toThrow()
     expect(enqueueSnackbar).toHaveBeenCalledWith(
       expect.objectContaining({
         message:
-          'Storage is full. Your map could not be saved locally. Download the map to keep a copy.',
+          'Storage is full. Your map could not be saved locally. Download the map to keep a copy, or delete maps you no longer need in My maps.',
         variant: 'warning',
         persist: true,
         preventDuplicate: true,

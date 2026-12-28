@@ -3,6 +3,7 @@ export const LS_KEYS = {
   myTerrainSets: 'myTerrainSets',
   lastMap: 'lastMap',
   lastMapPortrait: 'lastMapPortrait',
+  myMapsMigration: 'myMapsMigration',
   settings: 'settings',
   cameraModePreference: 'cameraModePreference',
   cameraLockPreference: 'cameraLockPreference',

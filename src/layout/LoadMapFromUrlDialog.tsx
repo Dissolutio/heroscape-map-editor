@@ -16,7 +16,8 @@ import { useLocation } from 'wouter'
 import { ROUTES } from '../ROUTES'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import { parseMapDataArrayFromCrushed } from '../data/jsonCrush'
-import useBoundStore from '../store/store'
+import { withOwnMapID } from '../local-storage/myMaps'
+import useBoundStore, { flushMapAutosave } from '../store/store'
 import { genRandomMapName } from '../utils/genRandomMapName'
 import { normalizeBoardPiecesWithDropped } from '../utils/map-utils'
 import {
@@ -71,7 +72,8 @@ export default function LoadMapFromUrlDialog() {
       if (!jsonMap.hexMap.name) {
         jsonMap.hexMap.name = genRandomMapName()
       }
-      loadMap(jsonMap, { holdAutosave: true })
+      flushMapAutosave()
+      loadMap(withOwnMapID(jsonMap, 'link'), { holdAutosave: true })
       const viewMode = getViewModeFromQueryParam(v)
       toggleIsPdfOpen(viewMode === 'pdf')
       toggleIs2DOpen(false)
