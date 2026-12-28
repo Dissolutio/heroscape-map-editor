@@ -25,6 +25,7 @@ import { useDockReturn } from './buildDock/useDockReturn'
 import { useDockStock } from './buildDock/useDockStock'
 import { MobileQuickActions } from './MobileQuickActions'
 import ObjectiveMarkerControls from './ObjectiveMarkerControls'
+import { PhoneMarkerBar } from './PhoneMarkerBar'
 import { PiecePicker } from './PiecePicker'
 import { SelectedPieceToolbox } from './SelectedPieceToolbox'
 import UndoRedoButtonGroup from './UndoRedoButtonGroup'
@@ -166,11 +167,7 @@ export function BuildDock({
               {hint}
             </div>
           )}
-          {showMarkerControls && (
-            <div className="absolute bottom-[calc(100%+64px)] bg-card">
-              <ObjectiveMarkerControls />
-            </div>
-          )}
+          {showMarkerControls && <PhoneMarkerBar />}
           <PhonePieceRow
             stock={stock}
             activeID={activeID}
