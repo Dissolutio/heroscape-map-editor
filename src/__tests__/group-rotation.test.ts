@@ -5,9 +5,13 @@ import {
 } from '../controls/getPossibleRotationsForPenMode'
 import { planBirdsEyeLevelMove } from '../data/birdsEyeLevelCommands'
 import { buildupJsonFileMap } from '../data/buildupMap'
-import { getGroupRotationBlockedReason } from '../data/evaluateGroupRotation'
+import {
+  getGroupRotationBlockedReason,
+  movedLandCarriesGlyphs,
+} from '../data/evaluateGroupRotation'
 import { getPieceEdgeId } from '../data/hexGrid/pieceFeatures'
 import { getPillarPorts } from '../data/laurPillarPorts'
+import { applyPieceMoves } from '../data/movePieces'
 import { piecesSoFar } from '../data/pieces'
 import type { PlacementBlockedReason, PlacementBoard } from '../data/placement'
 import { rotateGroupAroundPivot } from '../data/rotateGroup'
@@ -1086,6 +1090,63 @@ describe('group rotation with attached pieces', () => {
         rotateGroupAroundPivot([tile, glyph], at(5, 5), 1),
       ),
     ).toBeUndefined()
+  })
+
+  const glyphAt = (uid: string, q: number, altitude: number) =>
+    uidPiece(uid, Pieces.glyphPower, at(q, 5), altitude)
+  const landAt = (uid: string, inventoryID: string, q: number, altitude = 0) =>
+    uidPiece(uid, inventoryID, at(q, 5), altitude)
+
+  // [name, pieces that turn, pieces that stay, shortcut, the move applies]
+  it.each([
+    ['grass', [landAt('a', 'g1', 7), glyphAt('y', 7, 1)], [], true, true],
+    [
+      'two levels of grass',
+      [landAt('a', 'g3', 7), landAt('b', 'g1', 7, 1), glyphAt('y', 7, 2)],
+      [],
+      true,
+      true,
+    ],
+    ['water', [landAt('a', 'w1', 7), glyphAt('y', 7, 1)], [], true, true],
+    [
+      'a glyph a level above its land',
+      [landAt('a', 'g1', 7), glyphAt('y', 7, 2)],
+      [],
+      false,
+      false,
+    ],
+    [
+      'water on water, half a level up',
+      [landAt('a', 'w1', 7), landAt('b', 'w1', 7, 1), glyphAt('y', 7, 1.5)],
+      [],
+      false,
+      true,
+    ],
+    [
+      'water on water, a whole level up',
+      [landAt('a', 'w1', 7), landAt('b', 'w1', 7, 1), glyphAt('y', 7, 2)],
+      [],
+      false,
+      false,
+    ],
+    [
+      'a second glyph whose land stays',
+      [
+        landAt('a', 'g1', 7),
+        glyphAt('y', 7, 1),
+        { ...glyphAt('z', 9, 1), inventoryID: Pieces.glyphTreasure },
+      ],
+      [landAt('b', 'g1', 9)],
+      false,
+      false,
+    ],
+  ])('agrees with the move: %s', (_, turning, staying, shortcut, applies) => {
+    loadStore([...turning, ...staying])
+    const board = { ...store.getState(), conflictedPieceUIDs: [] }
+    const moves = rotateGroupAroundPivot(turning, at(5, 5), 1)
+
+    expect(movedLandCarriesGlyphs(board, moves)).toBe(shortcut)
+    expect(Boolean(applyPieceMoves(board, moves))).toBe(applies)
   })
 
   it('moves a glyph up a level with the land under it in 2D', () => {
