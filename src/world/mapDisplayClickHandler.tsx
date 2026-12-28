@@ -288,6 +288,8 @@ export function createMapClickHandler({
       clickedPiece && piecesSoFar[clickedPiece.inventoryID]
     if (
       state.cameraMode === 'birdsEye' &&
+      // A marker goes on the land at the level shown, so the click is for it.
+      state.penMode !== OBJECTIVE_MARKER_PEN_MODE &&
       clickedPiece &&
       clickedPieceDefinition &&
       getPieceDisplayedLevel(clickedPieceDefinition, clickedPiece, {
