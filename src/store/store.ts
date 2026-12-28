@@ -16,6 +16,7 @@ import createUISlice, {
   EMPTY_UNDO_SELECTION_RESTORE,
   type UISlice,
 } from './ui-slice'
+import { UNDO_LIMIT } from './undoLimit'
 
 export type AppState = MapSlice & UISlice & ActionLogSlice
 
@@ -32,7 +33,7 @@ const useBoundStore = create<AppState>()(
       }),
       // undo/redo config object
       {
-        limit: 30,
+        limit: UNDO_LIMIT,
         // onSave: (state) => console.log('saved', state),
         partialize: (state) => {
           return {

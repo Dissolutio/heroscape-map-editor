@@ -69,6 +69,7 @@ import {
   loadTerrainTextureArrays,
 } from '../world/textures/terrainTextureArrays'
 import type { AppState } from './store'
+import { UNDO_LIMIT } from './undoLimit'
 
 export type { LightPosition } from '../local-storage/settings'
 
@@ -883,7 +884,7 @@ const createUISlice: StateCreator<
           restoreObjectiveMarkerSelection:
             record.restoreObjectiveMarkerSelection,
         })
-        if (s.pendingUndoSelectionRestoreStack.length > 30) {
+        if (s.pendingUndoSelectionRestoreStack.length > UNDO_LIMIT) {
           s.pendingUndoSelectionRestoreStack.shift()
         }
       }),
@@ -939,7 +940,7 @@ const createUISlice: StateCreator<
           restoreObjectiveMarkerSelection:
             record.restoreObjectiveMarkerSelection,
         })
-        if (s.pendingRedoSelectionRestoreStack.length > 30) {
+        if (s.pendingRedoSelectionRestoreStack.length > UNDO_LIMIT) {
           s.pendingRedoSelectionRestoreStack.shift()
         }
       }),
