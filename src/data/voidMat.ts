@@ -11,6 +11,11 @@ import getPieceTemplateCoords from './rotationTransforms'
 export const isVoidMatPieceID = (inventoryID: string) =>
   piecesSoFar[inventoryID]?.terrain === HexTerrain.voidMat
 
+export function countVoidMarkers(boardPieces: readonly BoardPiece[]) {
+  return boardPieces.filter((piece) => piece.inventoryID === Pieces.voidMarker)
+    .length
+}
+
 export type VoidMatLayout = {
   pieceCoords: CubeCoordinate
   rotation: number

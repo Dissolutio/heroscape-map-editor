@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   BoxGeometry,
   InstancedMesh,
@@ -9,7 +9,6 @@ import {
 } from 'three'
 import {
   addBoxSelectionGroups,
-  excludeBoxSelectionMarkers,
   doesTriangleIntersectRectangle,
   getBoxSelectionMode,
   hasAdditionalNonTouchButtons,
@@ -17,8 +16,16 @@ import {
   type BoxSelectionCandidate,
 } from '../world/boxSelection'
 import { getProjectedPieceTriangles } from '../world/boxSelectionRendering'
+import { getSelectionCandidates } from '../world/BoxSelectionController'
 import { getDreiInstanceUIDs } from '../world/maphex/instance-hex'
-import { Pieces } from '../types'
+import { shouldSelectVoidMatHitTarget } from '../world/models/VoidAndPylons'
+import useBoundStore from '../store/store'
+import { type BoardPiece, Pieces } from '../types'
+import { makeTable, place } from './helpers/board'
+
+const originalState = useBoundStore.getState()
+
+afterEach(() => useBoundStore.setState(originalState))
 
 const candidate = (
   uid: string,
@@ -225,18 +232,194 @@ describe('box selection hit testing', () => {
     ).toEqual(['visible'])
   })
 
-  it('excludes terrain marker pieces from box hits', () => {
-    const selectablePieces = excludeBoxSelectionMarkers([
-      { uid: 'void-marker', inventoryID: Pieces.voidMarker },
-      { uid: 'land', inventoryID: 'g1' },
-    ])
-    const candidates = selectablePieces.map(({ uid }) =>
-      candidate(uid, [{ x: 15, y: 15 }]),
+  it.each(['free', 'birdsEye'] as const)(
+    'includes a table-level Void Marker in %s box selection',
+    (cameraMode) => {
+      const marker = {
+        uid: 'void-marker',
+        inventoryID: Pieces.voidMarker,
+        pieceCoords: { q: 0, r: 0, s: 0 },
+        altitude: 0,
+        rotation: 3,
+      } as BoardPiece
+      useBoundStore.setState({
+        boardPieces: [marker],
+        boardHexes: {},
+        cameraMode,
+        viewingLevel: 0,
+      })
+      const camera = new OrthographicCamera(-5, 5, 5, -5, 0.1, 100)
+      camera.position.set(0, 10, 10)
+      camera.lookAt(0, 0, 0)
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+      const candidates = getSelectionCandidates(camera, new Scene(), {
+        width: 100,
+        height: 100,
+      } as DOMRect)
+      const markerCandidate = candidates.find(({ uid }) => uid === marker.uid)
+
+      expect(markerCandidate).toBeDefined()
+      if (!markerCandidate) throw new Error('marker candidate was not found')
+      expect(
+        getPieceUIDsInRectangle(
+          candidates,
+          markerCandidate.fallbackCenter,
+          markerCandidate.fallbackCenter,
+        ),
+      ).toEqual([marker.uid])
+    },
+  )
+
+  it('box-selects two uncovered table-level Void Markers at level 1 in 2D', () => {
+    const pieces = [
+      {
+        uid: 'first-marker',
+        inventoryID: Pieces.voidMarker,
+        pieceCoords: { q: 0, r: 0, s: 0 },
+        altitude: 0,
+        rotation: 0,
+      },
+      {
+        uid: 'second-marker',
+        inventoryID: Pieces.voidMarker,
+        pieceCoords: { q: 1, r: -1, s: 0 },
+        altitude: 0,
+        rotation: 0,
+      },
+      {
+        uid: 'grass',
+        inventoryID: Pieces.grass1,
+        pieceCoords: { q: 0, r: 1, s: -1 },
+        altitude: 0,
+        rotation: 0,
+      },
+    ] as BoardPiece[]
+    useBoundStore.setState({
+      boardPieces: pieces,
+      boardHexes: {},
+      cameraMode: 'birdsEye',
+      viewingLevel: 1,
+    })
+    const camera = new OrthographicCamera(-5, 5, 5, -5, 0.1, 100)
+    camera.position.set(0, 10, 10)
+    camera.lookAt(0, 0, 0)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    const canvasRect = { width: 100, height: 100 } as DOMRect
+    const candidates = getSelectionCandidates(camera, new Scene(), canvasRect)
+    const points = candidates.flatMap(({ hexCenters, fallbackCenter }) =>
+      hexCenters.length ? hexCenters : [fallbackCenter],
+    )
+    const boxStart = {
+      x: Math.min(...points.map(({ x }) => x)),
+      y: Math.min(...points.map(({ y }) => y)),
+    }
+    const boxEnd = {
+      x: Math.max(...points.map(({ x }) => x)),
+      y: Math.max(...points.map(({ y }) => y)),
+    }
+
+    expect(getPieceUIDsInRectangle(candidates, boxStart, boxEnd)).toEqual(
+      pieces.map(({ uid }) => uid),
     )
 
+    useBoundStore.setState({ viewingLevel: 2 })
     expect(
-      getPieceUIDsInRectangle(candidates, { x: 10, y: 10 }, { x: 20, y: 20 }),
-    ).toEqual(['land'])
+      getSelectionCandidates(camera, new Scene(), canvasRect).map(
+        ({ uid }) => uid,
+      ),
+    ).toEqual([])
+  })
+
+  it('uses exposed table hexes to box-select a Void Mat at level 1 in 2D', () => {
+    const mat = {
+      uid: 'void-mat',
+      inventoryID: Pieces.voidMat,
+      pieceCoords: { q: 0, r: 0, s: 0 },
+      altitude: 0,
+      rotation: 0,
+    } as BoardPiece
+    useBoundStore.setState({
+      boardPieces: [mat],
+      boardHexes: {},
+      cameraMode: 'birdsEye',
+      viewingLevel: 1,
+    })
+    const camera = new OrthographicCamera(-5, 5, 5, -5, 0.1, 100)
+    camera.position.set(0, 10, 10)
+    camera.lookAt(0, 0, 0)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    const candidates = getSelectionCandidates(camera, new Scene(), {
+      width: 100,
+      height: 100,
+    } as DOMRect)
+    const matCandidate = candidates.find(({ uid }) => uid === mat.uid)
+
+    expect(matCandidate?.hexCenters.length).toBeGreaterThan(0)
+    if (!matCandidate) throw new Error('mat candidate was not found')
+    expect(
+      getPieceUIDsInRectangle(
+        candidates,
+        matCandidate.hexCenters[0],
+        matCandidate.hexCenters[0],
+      ),
+    ).toEqual([mat.uid])
+  })
+
+  it('does not box-select a table-level Void Marker covered by land at level 1', () => {
+    const table = makeTable(3)
+    const board = place({
+      board: table,
+      pieceID: Pieces.grass1,
+      at: table.center,
+      altitude: 0,
+    }).board
+    const marker = {
+      uid: 'covered-marker',
+      inventoryID: Pieces.voidMarker,
+      pieceCoords: table.center,
+      altitude: 0,
+      rotation: 0,
+    } as BoardPiece
+    useBoundStore.setState({
+      boardPieces: [...board.boardPieces, marker],
+      boardHexes: board.boardHexes,
+      cameraMode: 'birdsEye',
+      viewingLevel: 1,
+    })
+    const camera = new OrthographicCamera(-5, 5, 5, -5, 0.1, 100)
+    camera.position.set(0, 10, 10)
+    camera.lookAt(0, 0, 0)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+
+    expect(
+      getSelectionCandidates(camera, new Scene(), {
+        width: 100,
+        height: 100,
+      } as DOMRect).map(({ uid }) => uid),
+    ).not.toContain(marker.uid)
+  })
+
+  it('does not select a Void Marker on the click that picks it', () => {
+    expect(
+      shouldSelectVoidMatHitTarget({
+        isNearest: true,
+        button: 0,
+        isSelectPen: true,
+        pickedFromMap: true,
+      }),
+    ).toBe(false)
+    expect(
+      shouldSelectVoidMatHitTarget({
+        isNearest: true,
+        button: 0,
+        isSelectPen: true,
+        pickedFromMap: false,
+      }),
+    ).toBe(true)
   })
 
   it('returns no pieces for an empty box', () => {
