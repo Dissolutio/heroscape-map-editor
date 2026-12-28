@@ -6,6 +6,10 @@ import {
   exportHotkeyFile,
   filterHotkeyActions,
   getActionHotkeys,
+  getHotkeyOwner,
+  hotkeyFromKeyboardEvent,
+  normalizeHotkey,
+  takeHotkey,
   getCustomHotkeyCount,
   getDefaultActionHotkeys,
   HOTKEY_ACTIONS,
@@ -17,6 +21,7 @@ import {
   swapActionHotkeys,
   updateActionHotkeys,
 } from './hotkeys'
+import { KEYBOARD_KEYS } from '../layout/hotkeys/keyboardLayout'
 import { getPieceIDForPenMode } from './flatPieceSizes'
 import { piecesSoFar } from './pieces'
 import { pieceGroups } from './pieceGroups'
@@ -474,5 +479,63 @@ describe('hotkey overrides', () => {
     expect(
       parseHotkeyFile(JSON.stringify({ version: 2, overrides: {} })).overrides,
     ).toBeNull()
+  })
+})
+
+describe('assigning hotkeys', () => {
+  const press = (key: string, code: string, more = {}) =>
+    hotkeyFromKeyboardEvent({
+      key,
+      code,
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      shiftKey: false,
+      ...more,
+    })
+
+  it('records the place on the keyboard, which is what the map matches', () => {
+    expect(press('!', 'Digit1', { shiftKey: true })).toBe('shift+1')
+    expect(press('[', 'BracketLeft')).toBe('bracketleft')
+    expect(press('ß', 'KeyS', { altKey: true })).toBe('alt+s')
+    expect(press('ArrowUp', 'ArrowUp')).toBe('up')
+    expect(press('Shift', 'ShiftLeft', { shiftKey: true })).toBeNull()
+  })
+
+  it('repairs keys that older versions saved by their character', () => {
+    expect(normalizeHotkey('[')).toBe('bracketleft')
+    expect(normalizeHotkey('shift+!')).toBe('shift+1')
+  })
+
+  it('takes a key from the command that had it, and saves both', () => {
+    const taken = takeHotkey({}, 'togglePenModeRock', 'g')
+    expect(getHotkeyOwner({}, 'g', 'togglePenModeRock')).toBe(
+      'togglePenModeGrass',
+    )
+    const saved = getActionHotkeys(sanitizeHotkeyOverrides(taken).overrides)
+    expect(saved.togglePenModeRock).toEqual(['g'])
+    expect(saved.togglePenModeGrass).toEqual([])
+    expect(
+      getActionHotkeys(takeHotkey({}, 'togglePenModeRock', '8', true))
+        .togglePenModeRock,
+    ).toEqual(['r', '8'])
+  })
+
+  it('finds commands with letters left out, the closest first', () => {
+    const find = (query: string) =>
+      filterHotkeyActions(HOTKEY_ACTIONS, getActionHotkeys({}), query).map(
+        ({ label }) => label,
+      )
+    expect(find('lv rck')[0]).toBe('Lava rock outcrops')
+    expect(find('rock')[0]).toBe('Rock')
+    expect(find('g')[0]).toBe('Grass')
+    expect(find('zzzz')).toEqual([])
+  })
+
+  it('offers only keys that can be saved', () => {
+    for (const key of KEYBOARD_KEYS) {
+      expect(normalizeHotkey(key)).toBe(key)
+      expect(normalizeHotkey(`shift+${key}`)).toBe(`shift+${key}`)
+    }
   })
 })
