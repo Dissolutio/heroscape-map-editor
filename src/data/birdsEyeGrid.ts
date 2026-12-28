@@ -17,9 +17,7 @@ export function getBirdsEyeGridHexes(
       hex.terrain === HexTerrain.empty &&
       hex.altitude === 0 &&
       !hex.boardPieceUID
-    if (isEmptyTableHex && (!includeEmptyTable || viewingLevel < 2)) {
-      continue
-    }
+    if (isEmptyTableHex && !includeEmptyTable) continue
 
     const level = isEmptyTableHex
       ? 0
@@ -37,7 +35,11 @@ export function getBirdsEyeGridHexes(
     }
   }
 
+  // Bare table has no other outline in 2D, so it is gridded at every level.
   return [...surfaces.values()]
-    .filter(({ level }) => viewingLevel - level >= 2)
+    .filter(
+      ({ hex, level }) =>
+        hex.terrain === HexTerrain.empty || viewingLevel - level >= 2,
+    )
     .map(({ hex }) => hex)
 }

@@ -50,6 +50,8 @@ fluid surfaces, distance-based ghost opacity and grouping, overlays, and
 attachments.
 `birds-eye-grid.test.ts` covers the exposed stack surface, half-level grid
 eligibility, overhang clearances, and empty fixed-table cells.
+`tab-viewing-level.test.ts` covers restoring the viewing level after a reload
+of the tab, and which levels a map has.
 `piece-wheel-rotation.test.ts` covers wheel routing and placement rotation
 eligibility; `settings.test.ts` covers wheel preference persistence and reset.
 `rotation-hotkey.test.ts` covers selected-piece wheel rotation skipping blocked
