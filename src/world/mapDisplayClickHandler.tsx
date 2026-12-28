@@ -60,7 +60,6 @@ import {
   getEffectiveTerrainConstraintInventory,
   hasActiveTerrainConstraints,
 } from '../utils/terrain-constraints.ts'
-import { TOUCH_FIRST_MEDIA_QUERY } from '../hooks/useMediaQuery.ts'
 import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode.tsx'
 import { getPiecesLeft } from '../utils/pieceStock.ts'
 import { undoWithSelectionRestore } from '../utils/undoWithSelectionRestore.ts'
@@ -176,31 +175,9 @@ function highlightUndo() {
     // Private browsing can disable storage. Placement must still finish.
   }
 }
-function finishPiecePlacement(
-  pieceID: string,
-  previousPieceUIDs: Set<string>,
-  pointerType?: string,
-) {
+function finishPiecePlacement() {
   highlightUndo()
-  const isTouchFirst =
-    pointerType === 'touch' ||
-    (typeof window !== 'undefined' &&
-      window.matchMedia(TOUCH_FIRST_MEDIA_QUERY).matches)
-  const state = useBoundStore.getState()
-  const placedPiece = isTouchFirst
-    ? state.boardPieces.find(
-        (boardPiece) =>
-          !previousPieceUIDs.has(boardPiece.uid) &&
-          boardPiece.inventoryID === pieceID,
-      )
-    : undefined
-
-  if (!placedPiece) {
-    state.toggleSelectedPieceID('')
-    return
-  }
-
-  state.setSelectedPieceIDs([placedPiece.uid])
+  useBoundStore.getState().toggleSelectedPieceID('')
 }
 
 function placeStackableLaurVariant(
@@ -212,12 +189,8 @@ function placeStackableLaurVariant(
     rotation: number
     worldPoint?: { x: number; z: number }
   },
-  pointerType?: string,
 ) {
   const state = useBoundStore.getState()
-  const previousPieceUIDs = new Set(
-    state.boardPieces.map((boardPiece) => boardPiece.uid),
-  )
   state.togglePenMode(piece.id)
   const error = state.paintTile({
     piece,
@@ -237,7 +210,7 @@ function placeStackableLaurVariant(
     return
   }
 
-  finishPiecePlacement(piece.id, previousPieceUIDs, pointerType)
+  finishPiecePlacement()
   enqueueSnackbar({
     message: 'Placed the stackable version',
     variant: 'success',
@@ -392,7 +365,6 @@ export function createMapClickHandler({
       hex,
       event.point,
       { paintTile, boardHexes, boardPieces, toggleSelectedPieceID },
-      event.pointerType,
       event.shiftKey || event.ctrlKey || event.metaKey,
     )
   }
@@ -413,7 +385,6 @@ export function placeFromGesture(
     ClickHandlerDependencies,
     'paintTile' | 'boardHexes' | 'boardPieces' | 'toggleSelectedPieceID'
   > = useBoundStore.getState(),
-  pointerType?: string,
   multi = false,
 ) {
   const piece = piecesSoFar[pieceMode]
@@ -431,9 +402,6 @@ export function placeFromGesture(
     hexMap: currentState.hexMap,
     setsUsed: currentState.hexMap.setsUsed,
   }
-  const previousPieceUIDs = new Set(
-    currentState.boardPieces.map((boardPiece) => boardPiece.uid),
-  )
   const placementPlan = resolvePlacementPlan(
     piece,
     hex,
@@ -469,11 +437,13 @@ export function placeFromGesture(
     if (evaluation.status === 'blocked') {
       enqueueSnackbar({
         message:
-          placementBlockedMessages[
-            evaluation.reason as keyof typeof placementBlockedMessages
-          ] ??
-          evaluation.reason ??
-          'This placement is not allowed.',
+          evaluation.reason === 'duplicatePiece'
+            ? IDENTICAL_PIECE_MESSAGE
+            : (placementBlockedMessages[
+                evaluation.reason as keyof typeof placementBlockedMessages
+              ] ??
+              evaluation.reason ??
+              'This placement is not allowed.'),
         variant: 'warning',
         autoHideDuration: 5000,
       })
@@ -531,7 +501,6 @@ export function placeFromGesture(
                   stackablePlacement,
                   policy,
                   placementRequest,
-                  pointerType,
                 )
               }}
             >
@@ -548,7 +517,6 @@ export function placeFromGesture(
           stackablePlacement,
           policy,
           placementRequest,
-          pointerType,
         )
         return
       }
@@ -643,6 +611,6 @@ export function placeFromGesture(
         variant: 'info',
       })
     }
-    finishPiecePlacement(piece.id, previousPieceUIDs, pointerType)
+    finishPiecePlacement()
   }
 }

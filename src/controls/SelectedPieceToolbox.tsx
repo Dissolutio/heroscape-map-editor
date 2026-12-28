@@ -31,12 +31,12 @@ import {
 import { includeFortressBannerPairs } from '../data/fortressBanner'
 import { moveSelectedBirdsEyeLevel } from './birdsEyeLevelCommands'
 import { getSelectedPieceProblem } from '../data/selectedPieceProblem'
-import { getMostImportantPlacementPreviewProblem } from '../data/placementPreview'
 import { selectWithEverythingOnTop } from '../selection/selectionMenuActions'
 import { HexDirectionPad } from './HexDirectionPad'
 import { useSelectedPieceMove } from './useSelectedPieceMove'
 import { useBackButton } from '../hooks/useBackButton'
 import { useCameraAzimuth } from './useCameraAzimuth'
+import { useDragProblem } from './useDragProblem'
 
 export function SelectedPieceToolbox({
   onDone,
@@ -74,7 +74,6 @@ export function SelectedPieceToolbox({
   const unsupportedPieceUIDs = useBoundStore(
     (state) => state.unsupportedPieceUIDs,
   )
-  const dragPreview = useBoundStore((state) => state.dragPreview)
   const isDraggingPiece = useBoundStore((state) => state.isDraggingPiece)
   const isTouchFirst = useBoundStore((state) => state.isTouchFirst)
   const cameraMode = useBoundStore((state) => state.cameraMode)
@@ -117,6 +116,7 @@ export function SelectedPieceToolbox({
     moveActions.ensureVisible,
     moveOpen,
   ])
+  const dragProblem = useDragProblem()
   if (!firstPiece && !selectedMarker) return null
 
   const piece = firstPiece ? piecesSoFar[firstPiece.inventoryID] : undefined
@@ -133,30 +133,6 @@ export function SelectedPieceToolbox({
     unsupportedPieceUIDs,
   )
   const isPhoneDrag = isTouchFirst && isDraggingPiece
-  const dragDiagnostics =
-    dragPreview?.members?.map(
-      ({ status, reason, unsupported, unsupportedReason }) => ({
-        status,
-        reason,
-        unsupported,
-        unsupportedReason,
-      }),
-    ) ??
-    (dragPreview?.status
-      ? [
-          {
-            status: dragPreview.status,
-            reason: dragPreview.reason,
-            unsupported: false,
-            unsupportedReason: undefined,
-          },
-        ]
-      : [])
-  const dragProblem =
-    getMostImportantPlacementPreviewProblem(
-      dragDiagnostics,
-      cameraMode === 'birdsEye' ? 'exact' : 'smart',
-    )?.problem ?? null
   const visibleProblem = isPhoneDrag ? dragProblem : problem
   const conflictedSelection =
     !isPhoneDrag && visibleProblem?.kind === 'conflicted'
@@ -271,7 +247,6 @@ export function SelectedPieceToolbox({
         <Button
           className="build-toolbox-done"
           onClick={() => {
-            useBoundStore.getState().togglePenMode(SELECT_PEN_MODE)
             useBoundStore.getState().setIsPhoneMultiSelect(false)
             if (selectedMarker) {
               useBoundStore.getState().setSelectedObjectiveMarkerUID(null)

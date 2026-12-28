@@ -1,3 +1,4 @@
+import { IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 import type { BoardHex, Piece } from '../types'
 import { Pieces } from '../types'
 import { addPiece } from './addPiece'
@@ -154,6 +155,9 @@ export function getPlacementPreviewProblem(
   unsupportedReason?: PlacementPreviewDiagnostic['unsupportedReason'],
   mode: PlacementPolicy['mode'] = 'smart',
 ): PlacementPreviewProblem | null {
+  if (status === 'blocked' && reason === 'duplicatePiece') {
+    return { kind: 'refused', text: IDENTICAL_PIECE_MESSAGE }
+  }
   if (status === 'blocked') {
     return {
       kind: 'refused',
