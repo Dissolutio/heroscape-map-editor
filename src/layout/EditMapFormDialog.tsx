@@ -122,6 +122,7 @@ export default function EditMapFormDialog() {
       <DialogContent
         fullScreen={fullScreen}
         fullWidth={!fullScreen}
+        focusSelf
         render={<form onSubmit={handleSubmitEditMapForm} />}
       >
         <DialogHeader>
@@ -133,8 +134,6 @@ export default function EditMapFormDialog() {
               <TextField
                 id="newMapName"
                 name="newMapName"
-                // biome-ignore lint/a11y/noAutofocus: the dialog opens to edit the name
-                autoFocus
                 required
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}

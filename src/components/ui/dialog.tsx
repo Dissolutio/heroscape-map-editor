@@ -1,9 +1,13 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
-import type * as React from 'react'
+import * as React from 'react'
 import { MdClose } from 'react-icons/md'
 
 import { cn } from '@/lib/utils'
 import { useBackButton } from '../../hooks/useBackButton'
+import {
+  TOUCH_FIRST_MEDIA_QUERY,
+  useMediaQuery,
+} from '../../hooks/useMediaQuery'
 
 /**
  * Dialog parts, shadcn style, on Base UI.
@@ -85,6 +89,11 @@ type DialogContentProps = React.ComponentProps<typeof DialogPrimitive.Popup> & {
    * Base UI otherwise skips, so clicking outside closes it.
    */
   nestedBackdrop?: boolean
+  /**
+   * Focus the dialog itself as it opens, not its first control. Always so on
+   * touch, where a focused text box opens the keyboard over the dialog.
+   */
+  focusSelf?: boolean
 }
 
 function DialogContent({
@@ -95,13 +104,18 @@ function DialogContent({
   fullScreen = false,
   showCloseButton = false,
   nestedBackdrop = false,
+  focusSelf = false,
   ...props
 }: DialogContentProps) {
+  const popup = React.useRef<HTMLDivElement>(null)
+  const touch = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   return (
     <DialogPrimitive.Portal>
       <DialogOverlay forceRender={nestedBackdrop} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
+        ref={popup}
+        initialFocus={touch || focusSelf ? popup : undefined}
         className={cn(
           'fixed z-[1300] flex flex-col bg-card text-card-foreground shadow-2xl outline-none transition-[opacity,scale] duration-150 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0',
           fullScreen
