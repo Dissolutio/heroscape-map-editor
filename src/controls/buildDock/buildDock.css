@@ -7,6 +7,7 @@
   min-width: 0;
   z-index: 6;
   padding: 4px 8px max(4px, env(safe-area-inset-bottom));
+  --active-width: 128px;
 }
 .dock-topbar,
 .dock-tools,
@@ -18,10 +19,17 @@
 }
 .dock-topbar {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* The Active Piece sits between the two sides. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  min-height: 96px;
-  gap: 4px;
+  gap: calc(var(--active-width) + 16px);
+  min-height: 52px;
+}
+.dock-topbar .dock-tools {
+  justify-self: end;
+}
+.dock-topbar .dock-level {
+  justify-self: start;
 }
 .dock-tools {
   display: flex;
@@ -125,22 +133,24 @@
   z-index: 1;
   background: var(--card);
 }
+/* The Active Piece's center is on the dock's upper border: half in the dock and
+   half on the map, where it can be pulled to. */
 .active-stock {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: max-content;
-  max-width: 100%;
-  margin: 0 auto;
-  border-radius: 12px;
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 50%;
+  width: var(--active-width);
+  border: 1px solid var(--border);
+  border-radius: 20px;
   background: var(--card);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--foreground) 22%, transparent);
+  transform: translate(-50%, -50%);
 }
 .active-stock-help {
   position: relative;
   display: block;
-  width: 112px;
+  width: 100%;
 }
 .active-stock-help > button {
   position: absolute;
@@ -149,12 +159,25 @@
 }
 .active-stock .stock {
   touch-action: none;
-  height: 96px;
-  width: 112px;
+  height: 94px;
+  width: 100%;
+  border-radius: 19px;
 }
 .active-stock .stock > span {
   display: block;
   overflow: visible;
+}
+/* The pen's rotation, on the map beside the piece. */
+.active-stock .rotation-grid {
+  position: absolute;
+  bottom: calc(50% + 6px);
+  left: calc(100% + 8px);
+  width: 80px;
+  height: 80px;
+  background: var(--card);
+}
+.pull-dock:has(.dock-turn-overlay) .active-stock {
+  opacity: 0;
 }
 /* These rows style every span as text; a picture is not text. */
 .pull-dock .stock > .piece-picture {
@@ -241,16 +264,13 @@
   }
 }
 .pull-dock[data-layout="phone"] {
-  .dock-topbar {
-    grid-template-columns: auto minmax(112px, 1fr) 112px;
-    gap: 0;
+  --active-width: 112px;
+  /* The dock's padding: from its content up to its border. */
+  .active-stock {
+    top: -4px;
   }
-  /* Two high, so the turning model keeps its room beside the rotation. */
-  .dock-tools {
-    display: grid;
-    grid-auto-columns: 44px;
-    grid-auto-flow: column;
-    grid-template-rows: repeat(2, 44px);
+  .dock-topbar {
+    gap: calc(var(--active-width) + 8px);
   }
   .dock-level .viewing-level-control {
     width: auto;
@@ -276,12 +296,8 @@
     display: flex;
     padding: 0;
   }
-  .stock {
+  .stock-row .stock {
     width: 98px;
-  }
-  .active-stock-help,
-  .active-stock .stock {
-    width: 128px;
   }
   .active-stock .rotation-grid {
     width: 48px;
@@ -333,19 +349,19 @@
   overflow: hidden;
 }
 
-/* Desktop: the families across the top; under them the Active Piece in a fixed
-   place, and the open family's pieces in a panel that wraps. The height doesn't
-   change with the family, so the map stays still. */
+/* Desktop: the tools and the level beside the Active Piece, then the families,
+   then the open family's pieces in a panel that wraps. The height doesn't change
+   with the family, so the map stays still. */
 .pull-dock[data-layout="desktop"] {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  height: clamp(236px, 33dvh, 340px);
+  height: clamp(248px, 35dvh, 340px);
 }
 /* Wide enough for every family to fit in this height. */
 @media (width >= 1280px) {
   .pull-dock[data-layout="desktop"]:not([data-folded="true"]) {
-    height: clamp(236px, 33dvh, 268px);
+    height: clamp(248px, 35dvh, 268px);
   }
 }
 .dock-families,
@@ -399,29 +415,9 @@
     text-align: left;
   }
 }
-.dock-body {
-  display: flex;
-  flex: 1;
-  gap: 8px;
-  min-height: 0;
-}
-.dock-active-column {
-  display: grid;
-  flex: none;
-  grid-template-areas: "tools active level";
-  grid-template-columns: 84px 112px 92px;
-  align-content: start;
-  gap: 4px;
-  overflow: hidden auto;
-  border-right: 1px solid var(--border);
-  padding-right: 6px;
-}
 .pull-dock[data-layout="desktop"] {
   .dock-tools {
-    grid-area: tools;
-    display: grid;
-    grid-template-columns: repeat(2, 42px);
-    align-content: start;
+    gap: 4px;
   }
   .dock-tools > button,
   .dock-history button {
@@ -446,16 +442,6 @@
     width: 20px;
     height: 20px;
   }
-  .active-stock {
-    grid-area: active;
-    flex-direction: column;
-    align-self: start;
-    width: 112px;
-    margin: 0;
-  }
-  .dock-level {
-    grid-area: level;
-  }
   .dock-level .viewing-level-control {
     display: block;
   }
@@ -468,14 +454,11 @@
       display: none;
     }
   }
-  @media (pointer: coarse) {
-    .dock-level .touch-viewing-level-stepper {
-      flex-direction: column-reverse;
-      gap: 0;
-    }
-  }
   .dock-level .viewing-level-desktop > div {
-    gap: 4px;
+    gap: 8px;
+  }
+  .dock-level .viewing-level-desktop > div > div:last-child {
+    flex-direction: row-reverse;
   }
   .dock-level .viewing-level-desktop label,
   .dock-level .viewing-level-desktop > span {
@@ -507,9 +490,11 @@
 }
 .dock-terrain {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   align-content: start;
   gap: 4px 8px;
+  /* Room for the chosen piece's outline. */
+  padding: 0 2px 2px;
 }
 .dock-terrain section {
   min-width: 0;
@@ -593,7 +578,8 @@
 .dock-marker-bar {
   position: absolute;
   right: 0;
-  bottom: 100%;
+  /* Clear of the Active Piece's upper half. */
+  bottom: calc(100% + 52px);
   left: 0;
   display: flex;
   justify-content: center;
@@ -664,84 +650,39 @@
     min-height: 44px;
   }
 }
-/* Narrow desktop windows. */
-@media (width < 900px) {
-  .dock-active-column {
-    grid-template-columns: 84px 96px 88px;
-  }
-  .pull-dock[data-layout="desktop"] .active-stock,
-  .pull-dock[data-layout="desktop"] .active-stock-help,
-  .pull-dock[data-layout="desktop"] .active-stock .stock {
-    width: 96px;
-  }
-  .pull-dock[data-layout="desktop"] .active-stock .stock > .active-piece-model,
-  .pull-dock[data-layout="desktop"]
-    .active-stock
-    .stock
-    > .active-piece-preview {
-    width: 92px;
-  }
-}
-/* Folded: one slim row, or two where the families need the whole width. */
 .pull-dock[data-layout="desktop"][data-folded="true"] {
-  flex-flow: row wrap;
-  justify-content: center;
-  align-items: center;
   height: auto;
-
-  .dock-families {
-    flex: 1 1 760px;
-  }
-  .dock-family {
-    flex-direction: column;
-    gap: 2px;
-    text-align: center;
-  }
-  .dock-body {
-    flex: none;
-  }
-  .dock-active-column {
-    grid-template-columns: auto auto auto;
-    grid-template-areas: "active tools level";
-    align-items: center;
-    align-content: center;
-    border: 0;
-    padding: 0;
-    overflow: visible;
-  }
-  .dock-tools {
-    display: flex;
-  }
-  .active-stock {
-    flex-direction: row;
-    width: auto;
-  }
-  .active-stock-help {
-    width: 64px;
-  }
-  .active-stock .stock {
-    width: 64px;
-    height: 52px;
-  }
-  .active-stock .stock > span {
-    display: none;
-  }
-  .active-stock .stock > .active-piece-model,
-  .active-stock .stock > .active-piece-preview {
-    width: 60px;
-    height: 48px;
-  }
-  .active-stock .rotation-grid {
-    width: 48px;
-    height: 44px;
-  }
-  .dock-level .viewing-level-desktop > div > div:nth-child(2),
-  .dock-level .viewing-level-desktop p {
-    display: none;
-  }
-  .dock-level .viewing-level-desktop > div > div:last-child {
-    flex-direction: row;
-  }
+}
+/* A tight set of terrain: one row of pieces, and more room for the map. */
+.pull-dock[data-layout="desktop"][data-few="true"] {
+  height: 188px;
+}
+.dock-few {
+  display: flex;
+  align-items: flex-start;
+  justify-content: safe center;
+  gap: 6px;
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.pull-dock .dock-few .stock {
+  justify-content: flex-start;
+  width: 96px;
+  height: 96px;
+  padding-top: 8px;
+}
+.pull-dock .dock-few .stock :is(svg, .piece-picture) {
+  width: 48px;
+  height: 44px;
+}
+.pull-dock[data-few="true"] :is(.dock-marks, .dock-hint) {
+  justify-content: center;
+  text-align: center;
+}
+.pull-dock[data-few="true"] .dock-tiles {
+  grid-template-columns: repeat(auto-fit, 96px);
+  justify-content: center;
 }
 /* Search shows in the panel, at the panel's tile size. */
 .dock-panel .picker-tile-grid {
@@ -774,15 +715,13 @@
   :is(.dock-tools, .active-stock, .dock-hint, .stock-row) {
     visibility: hidden;
   }
-  .active-stock-help {
-    visibility: hidden;
-  }
+  /* The title takes the strip of map the Active Piece was on. */
   .build-toolbox {
     position: absolute;
-    inset: 0;
+    inset: -52px 0 0;
     z-index: 2;
     display: grid;
-    grid-template-rows: 96px minmax(0, 1fr);
+    grid-template-rows: 104px minmax(0, 1fr);
     align-items: stretch;
     gap: 4px;
     padding: 0;
@@ -791,11 +730,22 @@
     box-shadow: none;
     pointer-events: none;
   }
+  .build-toolbox::before {
+    content: "";
+    position: absolute;
+    inset: 0 -8px auto;
+    height: 50px;
+    border-top: 1px solid var(--border);
+    background: var(--card);
+    pointer-events: auto;
+  }
+  .build-toolbox > * {
+    position: relative;
+  }
   .build-toolbox-preview {
     flex-wrap: wrap;
-    align-content: center;
+    align-content: space-around;
     gap: 4px 8px;
-    margin-right: 112px;
   }
   .build-toolbox-preview > div {
     flex: 1 0 calc(100% - 54px);
@@ -885,17 +835,12 @@
     flex: none;
     flex-direction: column;
     width: var(--side-dock);
+    /* At the bottom, near the thumb. */
+    justify-content: flex-end;
     min-height: 0;
-    overflow: hidden auto;
     padding-right: max(8px, env(safe-area-inset-right));
     border-top: 0;
     border-left-width: 1px;
-  }
-  /* Pushes the dock to the bottom, and can still be scrolled past. */
-  .pull-dock::before {
-    content: "";
-    order: -2;
-    margin-top: auto;
   }
   .pull-dock > * {
     flex: none;
@@ -904,12 +849,34 @@
     padding-top: 4px;
   }
   .pull-dock[data-layout="phone"] {
+    /* The dock's border with the map is its left one, so the Active Piece's
+       center is on that. */
     .dock-topbar {
-      grid-template-columns: auto minmax(0, 1fr) 112px;
+      position: relative;
+      grid-template-columns: auto auto;
+      justify-content: space-evenly;
+      gap: 0;
+      min-height: 100px;
+      padding-left: calc(var(--active-width) / 2);
     }
-    .active-stock-help,
-    .active-stock .stock {
-      width: 108px;
+    .active-stock {
+      top: 50%;
+      left: -8px;
+    }
+    .active-stock .rotation-grid {
+      top: calc(100% + 6px);
+      bottom: auto;
+      left: 0;
+    }
+    .build-toolbox {
+      inset: 0;
+      grid-template-rows: 100px minmax(0, 1fr);
+    }
+    .build-toolbox::before {
+      display: none;
+    }
+    .build-toolbox-preview {
+      margin-right: 112px;
     }
   }
   .dock-marker-bar {
@@ -917,6 +884,12 @@
     order: -1;
     padding-inline: 0;
     gap: 4px;
+  }
+  .dock-marker-bar button {
+    padding-inline: 5px;
+  }
+  .dock-marker-bar > button {
+    min-width: 0;
   }
   .dock-marker-sheet {
     right: 0;
