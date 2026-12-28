@@ -12,6 +12,7 @@ import { unlitModelMaterial } from './materials'
 import {
   GLYPH_TOP_Y,
   glyphLetterFontSize,
+  glyphNameFontSize,
   makeGlyphStickerGeometry,
   STICKER_HIGHLIGHT_TINT,
 } from './glyphSticker'
@@ -44,30 +45,59 @@ function GlyphSticker({ url }: { url: string }) {
   )
 }
 
-function GlyphLetter({ letter }: { letter: string }) {
+function GlyphText({
+  children,
+  fontSize,
+  z = 0,
+}: {
+  children: string
+  fontSize: number
+  z?: number
+}) {
   return (
     <Text
       font="/fonts/Inter_18pt-Bold.ttf"
-      fontSize={glyphLetterFontSize(letter)}
+      fontSize={fontSize}
       color={'white'}
       anchorX="center"
       anchorY="middle"
-      position={[0, GLYPH_TOP_Y + 0.002, 0]}
+      textAlign="center"
+      // Narrow enough to stay inside the hex below its middle.
+      maxWidth={1.15}
+      position={[0, GLYPH_TOP_Y + 0.002, z]}
       rotation={[-Math.PI / 2, 0, 0]}
     >
-      {letter}
+      {children}
     </Text>
+  )
+}
+
+/** The glyph's letter, with its name below if it has one. */
+function GlyphLetter({ letter, name }: { letter: string; name?: string }) {
+  return (
+    <>
+      <GlyphText fontSize={glyphLetterFontSize(letter)} z={name ? -0.14 : 0}>
+        {letter}
+      </GlyphText>
+      {name && (
+        <GlyphText fontSize={glyphNameFontSize(name)} z={0.32}>
+          {name}
+        </GlyphText>
+      )}
+    </>
   )
 }
 
 /**
  * What sits on a glyph's top face: its sticker art if it has some, otherwise
- * its letter ('?' for the generic power and treasure glyphs, as in 2D).
+ * its letter and name ('?' alone for the generic power and treasure glyphs, as
+ * in 2D).
  */
 function GlyphTop({ inventoryID }: { inventoryID: string }) {
   const url = getGlyphImageUrl(inventoryID)
   const letter = piecesSoFar[inventoryID]?.glyphLetter ?? '?'
-  const letterTop = <GlyphLetter letter={letter} />
+  const name = letter === '?' ? undefined : piecesSoFar[inventoryID]?.title
+  const letterTop = <GlyphLetter letter={letter} name={name} />
   if (!url) return letterTop
   return (
     <ModelErrorBoundary
