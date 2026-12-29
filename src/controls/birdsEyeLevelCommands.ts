@@ -16,7 +16,6 @@ export function navigateBirdsEyeLevel(direction: 1 | -1) {
   const { levels } = getBirdsEyeLevels(
     { boardHexes: state.boardHexes, boardPieces: state.boardPieces },
     state.viewingLevel,
-    false,
   )
   const target =
     direction === 1
@@ -56,11 +55,7 @@ export function moveSelectedBirdsEyeLevel(direction: 1 | -1) {
     (anchor && anchorPiece
       ? getPieceDisplayedLevel(anchorPiece, anchor, board)
       : state.viewingLevel)
-  const { levels } = getBirdsEyeLevels(
-    board,
-    current,
-    Boolean(anchor || marker),
-  )
+  const { levels } = getBirdsEyeLevels(board, current)
   const index = levels.indexOf(current)
   const target = levels[index + direction]
   if (target === undefined) return

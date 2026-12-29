@@ -16,9 +16,9 @@ import { makeTable, place } from './helpers/board'
 vi.mock('notistack', () => ({ enqueueSnackbar: vi.fn() }))
 
 describe('Bird’s eye level commands', () => {
-  it('allows one empty whole level above the map and retains half levels', () => {
+  it('always has one more level above and retains half levels', () => {
     const table = makeTable()
-    expect(getBirdsEyeLevels(table, 0, false).levels).toEqual([0, 1])
+    expect(getBirdsEyeLevels(table, 0).levels).toEqual([0, 1])
     const water = place({
       board: table,
       pieceID: Pieces.water1,
@@ -33,7 +33,13 @@ describe('Bird’s eye level commands', () => {
       altitude: 1,
       uid: 'upper',
     }).board
-    expect(getBirdsEyeLevels(upper, 1.5, false).levels).toEqual([0, 1, 1.5, 2])
+    expect(getBirdsEyeLevels(upper, 1.5).levels).toEqual([0, 1, 1.5, 2])
+  })
+
+  it('goes on above the map, a level at a time, and back down', () => {
+    const table = makeTable()
+    expect(getBirdsEyeLevels(table, 6).levels).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+    expect(getBirdsEyeLevels(table, 100).maximum).toBe(100)
   })
 
   it('moves a group rigidly without mutating its source board', () => {
@@ -199,7 +205,8 @@ describe('Bird’s eye level commands', () => {
     expect(useBoundStore.getState().viewingLevel).toBe(1)
     expect(useBoundStore.temporal.getState().pastStates).toHaveLength(0)
     navigateBirdsEyeLevel(1)
-    expect(useBoundStore.getState().viewingLevel).toBe(1)
+    expect(useBoundStore.getState().viewingLevel).toBe(2)
+    navigateBirdsEyeLevel(-1)
     navigateBirdsEyeLevel(-1)
     expect(useBoundStore.getState().viewingLevel).toBe(0)
   })
