@@ -11,7 +11,7 @@ export const pictureFamilyPiece: Record<string, string> = {
   'Laur Wall': Pieces.laurWallLong,
   Structures: Pieces.ruins3,
   Fortress: Pieces.castleArch,
-  'Ship and gear': Pieces.shipBow,
+  'Ship & Void': Pieces.shipBow,
 }
 
 /** Every piece that should have a picture, by family, in picker order. */
