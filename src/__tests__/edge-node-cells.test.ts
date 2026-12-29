@@ -106,19 +106,11 @@ describe('fixture maps built physically', () => {
     expect(conflicted).toEqual([])
   })
 
-  it('flags start zones over center-filling ship walls in the dockyard', () => {
+  it('keeps start zones beside the ship walls clear in the dockyard', () => {
+    // Four zones lie on land under the walls' overhang (owner, 2026-12-29)
     const { map, conflicted } = loadFixture(twinIronsDockyard)
     expect(map.droppedPieces).toEqual([])
-    expect(conflicted.sort()).toEqual(
-      [
-        'E33heLuAEL',
-        'aiA0lYUp1X',
-        'BYc3nX8H2O',
-        'L7HmlI7AVr',
-        'MTdDRn1ZL6',
-        'VuqIJ_2rVe',
-      ].sort(),
-    )
+    expect(conflicted).toEqual([])
   })
 })
 

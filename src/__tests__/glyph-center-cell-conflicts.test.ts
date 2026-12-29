@@ -7,6 +7,8 @@ import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
 import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement'
 import type { BoardPiece, CubeCoordinate } from '../types'
 import { HexTerrain, Pieces } from '../types'
+import { SHIP_NOTCH_OFFSETS } from '../data/tileTemplates'
+import { hexUtilsAdd, hexUtilsRotateAroundOrigin_000 } from '../utils/hex-utils'
 import { genBoardHexID } from '../utils/map-utils'
 import { makeTable, place, withGrassFloor, type Board } from './helpers/board'
 
@@ -221,6 +223,67 @@ describe('glyph center-cell conflicts', () => {
         boardPiece('zone', Pieces.startZone1, origin),
       ]),
     ).toEqual([])
+  })
+
+  describe('beside a ship', () => {
+    // From the owner's example map: land at level 1 locks into the wall, whose
+    // hull only overhangs these two hexes. A figure can still stand there.
+    const notchHexes = (ship: BoardPiece) =>
+      SHIP_NOTCH_OFFSETS.map((offset) =>
+        hexUtilsAdd(
+          ship.pieceCoords,
+          hexUtilsRotateAroundOrigin_000(offset, ship.rotation),
+        ),
+      )
+    const conflictsAt = (
+      ship: BoardPiece,
+      inventoryID: string,
+      coords: CubeCoordinate,
+      altitude = 1,
+    ) => {
+      const overlay = boardPiece('overlay', inventoryID, coords, altitude)
+      const shipLast = [...floor.boardPieces, overlay, ship]
+      const shipFirst = [...floor.boardPieces, ship, overlay]
+      return [shipLast, shipFirst].map((pieces) =>
+        computeConflictedPieceUIDs(pieces).filter((uid) => uid === 'overlay'),
+      )
+    }
+
+    it.each([Pieces.shipWall, Pieces.shipBow])(
+      'keeps start zones and glyphs clear in the overhung hexes of %s',
+      (shipID) => {
+        for (let rotation = 0; rotation < 6; rotation += 1) {
+          const ship = boardPiece('ship', shipID, origin, 0, rotation)
+          for (const coords of notchHexes(ship)) {
+            for (const id of [Pieces.startZone1, Pieces.glyphPower]) {
+              expect(conflictsAt(ship, id, coords)).toEqual([[], []])
+            }
+          }
+          // The hull itself still covers its hex completely
+          for (const id of [Pieces.startZone1, Pieces.glyphPower]) {
+            expect(conflictsAt(ship, id, origin)).toEqual([
+              ['overlay'],
+              ['overlay'],
+            ])
+          }
+        }
+      },
+    )
+
+    it.each([Pieces.shipWall, Pieces.shipBow])(
+      'still blocks land and a cannon in the overhung hexes of %s',
+      (shipID) => {
+        const ship = boardPiece('ship', shipID, origin, 0)
+        for (const coords of notchHexes(ship)) {
+          for (const id of [Pieces.grass1, Pieces.cannon]) {
+            expect(conflictsAt(ship, id, coords)).toEqual([
+              ['overlay'],
+              ['overlay'],
+            ])
+          }
+        }
+      },
+    )
   })
 
   it('applies the same mutual center-cell rules to objective markers', () => {

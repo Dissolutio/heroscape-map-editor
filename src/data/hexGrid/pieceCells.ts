@@ -102,6 +102,11 @@ export type FilledCell = {
   hexes: readonly CubeCoordinate[]
   /** This cell blocks land placement without filling the hex center. */
   isBlocking?: boolean
+  /**
+   * A ship's hull reaches over this hex without covering it. A figure can
+   * stand on the land here, so start zones and glyphs fit; nothing else does.
+   */
+  isOverhang?: boolean
 }
 
 type CellPiece = {
@@ -316,33 +321,35 @@ export function getPieceFootprintCells(
   const base = isShipPieceID(piece.inventoryID)
     ? getShipPlacementAltitude(piece.altitude)
     : piece.altitude
-  const cells = footprints[rotation].map(({ kind, coords, entry }) => {
-    const scale = SCALE[kind]
-    const offsets = getObstructedLevelOffsets(entry)
-    const cell =
-      `${kind}:${normalizeZero(scale * q + coords.q)},${normalizeZero(
-        scale * r + coords.r,
-      )},${normalizeZero(scale * s + coords.s)}` as PieceCellId
-    // Seated on fluid, the piece sits half a level lower. The land it holds is
-    // a whole level lower, so the space above that land starts there. A seat
-    // on double-stacked fluid (a half-level altitude) is not covered by this.
-    const isOverHeldLand =
-      typeof entry !== 'number' &&
-      'overHeldLand' in entry &&
-      Number.isInteger(piece.altitude)
-    const topOffset = seatedOnFluid ? -0.5 : 0
-    const bottomOffset = seatedOnFluid && isOverHeldLand ? -1 : topOffset
-    return {
-      cell,
-      bottom:
-        base +
-        bottomOffset +
-        Math.min(...offsets) +
-        (typeof entry !== 'number' && 'fluidFits' in entry ? 0.5 : 0),
-      top: base + topOffset + Math.max(...offsets) + 1,
-      hexes: hexesTouchingCell(cell),
-    }
-  })
+  const cells: FilledCell[] = footprints[rotation].map(
+    ({ kind, coords, entry }) => {
+      const scale = SCALE[kind]
+      const offsets = getObstructedLevelOffsets(entry)
+      const cell =
+        `${kind}:${normalizeZero(scale * q + coords.q)},${normalizeZero(
+          scale * r + coords.r,
+        )},${normalizeZero(scale * s + coords.s)}` as PieceCellId
+      // Seated on fluid, the piece sits half a level lower. The land it holds is
+      // a whole level lower, so the space above that land starts there. A seat
+      // on double-stacked fluid (a half-level altitude) is not covered by this.
+      const isOverHeldLand =
+        typeof entry !== 'number' &&
+        'overHeldLand' in entry &&
+        Number.isInteger(piece.altitude)
+      const topOffset = seatedOnFluid ? -0.5 : 0
+      const bottomOffset = seatedOnFluid && isOverHeldLand ? -1 : topOffset
+      return {
+        cell,
+        bottom:
+          base +
+          bottomOffset +
+          Math.min(...offsets) +
+          (typeof entry !== 'number' && 'fluidFits' in entry ? 0.5 : 0),
+        top: base + topOffset + Math.max(...offsets) + 1,
+        hexes: hexesTouchingCell(cell),
+      }
+    },
+  )
   if (isShipPieceID(piece.inventoryID)) {
     const notchEntries = verticalObstructionTemplates[piece.inventoryID]?.slice(
       -SHIP_NOTCH_OFFSETS.length,
@@ -362,6 +369,7 @@ export function getPieceFootprintCells(
           bottom: base + Math.min(...offsets),
           top: base + Math.max(...offsets) + 1,
           hexes: [coords],
+          isOverhang: true,
         })
       }
     }
@@ -461,12 +469,15 @@ export function findCenterCellConflicts({
   uid,
   boardHexes,
   boardPieces,
+  fitsUnderOverhang = true,
   reportConflict,
 }: {
   cells: FilledCell[]
   uid: string
   boardHexes: BoardHexes
   boardPieces: BoardPieces
+  /** False for a real piece in the hex center, such as a cannon. */
+  fitsUnderOverhang?: boolean
   reportConflict?: ReportConflict
 }) {
   const conflicts = new Set<string>()
@@ -513,6 +524,7 @@ export function findCenterCellConflicts({
       if (
         other.uid !== uid &&
         !other.isBlocking &&
+        !(other.isOverhang && fitsUnderOverhang) &&
         overlaps(cell.bottom, cell.top, other)
       ) {
         conflicts.add(other.uid)
@@ -1099,6 +1111,7 @@ export function findCellConflicts(
       uid,
       boardHexes,
       boardPieces,
+      fitsUnderOverhang: isGlyphPieceID(piece.inventoryID),
       reportConflict: glyphsFollowLand
         ? reportConflict
         : reportConflict &&
@@ -1133,6 +1146,7 @@ export function findCellConflicts(
             (cell.isBlocking && isHexCenterPieceID(wall.piece.inventoryID)) ||
             (wall.isBlocking && isHexCenterPieceID(piece.inventoryID))
           ) &&
+          !(cell.isOverhang && isGlyphPieceID(wall.piece.inventoryID)) &&
           overlaps(cell.bottom, cell.top, wall) &&
           !isPluggedPort(piece, wall.piece, cell.cell)
         ) {
