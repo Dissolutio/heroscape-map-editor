@@ -219,7 +219,7 @@ const basePickerGroups: Group[] = [
     ],
   },
   {
-    family: 'Ship and gear',
+    family: 'Ship & Void',
     ids: [
       Pieces.shipWall,
       Pieces.shipBow,

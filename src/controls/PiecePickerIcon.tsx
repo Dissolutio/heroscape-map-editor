@@ -27,7 +27,7 @@ const icons = {
   'Laur Wall': GiStoneWall,
   Structures: GiAncientRuins,
   Fortress: GiCastle,
-  'Ship and gear': GiAnchor,
+  'Ship & Void': GiAnchor,
   'Map marks': MdPlace,
 }
 

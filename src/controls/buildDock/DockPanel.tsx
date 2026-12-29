@@ -141,7 +141,7 @@ export function DockPanel({
           group.ids.map((id) => tile(id, shortDockLabel(id))),
         )}
       </div>
-      {family === 'Ship and gear' && (
+      {family === 'Ship & Void' && (
         <CommunityContentSwitch
           compact
           checked={includeVC}

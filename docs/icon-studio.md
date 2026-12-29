@@ -1,7 +1,7 @@
 # Piece pictures and the icon studio
 
 The Build dock shows a picture of the 3D model for trees and plants, rocks,
-Laur wall, ruins, fortress, and ship and gear, made from the app's own models
+Laur wall, ruins, fortress, and ship and void, made from the app's own models
 with a look you tune in the studio. Land tiles are shown from above, with one
 fixed look (below). Map marks keep their flat 2D shapes.
 
