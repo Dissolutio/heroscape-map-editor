@@ -6,10 +6,10 @@ import { DockTile, type useTapMemory } from './DockTile'
 import { MAP_MARKS } from './familyNames'
 import type { DockStock } from './useDockStock'
 
-/** With fewer kinds of piece than this, the desktop dock shows them all. */
+/** With fewer kinds of piece than this, the dock shows them all. */
 export const FEW_PIECES = 12
 
-const dockPieces = (stock: Pick<DockStock, 'ids'>) =>
+export const dockPieces = (stock: Pick<DockStock, 'ids'>) =>
   [...stock.ids].filter((id) => pickerFamilyFor.get(id) !== MAP_MARKS)
 
 /** The kinds of piece on offer. Map marks are always there, so don't count. */

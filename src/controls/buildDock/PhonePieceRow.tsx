@@ -2,22 +2,30 @@ import { Button } from '@/components/ui/button'
 import { useRef, useState } from 'react'
 import { pickerFamilyNames } from '../../data/buildPickerFamilies'
 import { PiecePickerIcon } from '../PiecePickerIcon'
+import { dockPieces } from './DockFewPieces'
 import { DockTile, type TileProps, type useTapMemory } from './DockTile'
+import { MAP_MARKS } from './familyNames'
 import type { DockStock } from './useDockStock'
 
-/** One row: families, then a terrain type or mark group, then its pieces. */
+/**
+ * One row: families, then a terrain type or mark group, then its pieces. A
+ * tight set of terrain has its pieces beside Map marks instead of in families.
+ */
 export function PhonePieceRow({
   stock,
+  flat,
   activeID,
   painting,
   taps,
 }: {
   stock: DockStock
+  flat: boolean
   activeID: string
   painting: boolean
   taps: ReturnType<typeof useTapMemory>
 }) {
-  const [family, setFamily] = useState('')
+  const [openedFamily, setFamily] = useState('')
+  const family = flat && openedFamily !== MAP_MARKS ? '' : openedFamily
   const [heading, setHeading] = useState('')
   const strip = useRef<HTMLDivElement>(null)
   const familyScrollLeft = useRef(0)
@@ -39,7 +47,7 @@ export function PhonePieceRow({
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!reduced) {
       for (const child of row.querySelectorAll<HTMLElement>(
-        '.stock-family, .stock-category',
+        '.stock-family, .stock-category, [data-stock]',
       )) {
         if (!child.contains(button ?? null))
           child.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -100,8 +108,9 @@ export function PhonePieceRow({
           e.currentTarget.scrollLeft += e.deltaY
       }}
     >
+      {!family && flat && dockPieces(stock).map((id) => tile(id))}
       {!family &&
-        pickerFamilyNames.map((name) => {
+        (flat ? [MAP_MARKS] : pickerFamilyNames).map((name) => {
           if (!stock.groupsForFamily(name).length) return null
           return (
             <div key={name} className="stock-family">
