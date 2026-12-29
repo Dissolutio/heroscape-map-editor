@@ -388,6 +388,19 @@ describe('flat-tile converter', () => {
     expect(recipe?.borderGeometry).toBeDefined()
   })
 
+  it('keeps the pillar shape pink without color borders', () => {
+    for (const id of [
+      Pieces.laurWallSquarePillar,
+      Pieces.laurWallPillarStackable,
+      Pieces.laurWallTrianglePillar,
+    ]) {
+      const colors = getFlatTileRecipe(id, false)?.decorations.map(
+        (decoration) => decoration.color,
+      )
+      expect(colors).toEqual([svgColors.outlineLaurWall])
+    }
+  })
+
   it('converts every catalogue piece at integer and half-step rotations', () => {
     for (const piece of Object.values(piecesSoFar)) {
       for (let halfStep = 0; halfStep < 12; halfStep += 1) {
