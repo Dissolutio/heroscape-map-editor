@@ -1,10 +1,10 @@
 import { createElement, type RefObject, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { pickerFamilyFor } from '../../data/buildPickerFamilies'
-import type { RestoredPiece } from '../../utils/restoredPieces'
+import type { AddedPiece } from '../../utils/addedPieces'
 import { hideUntilLanded } from '../../world/arrivingPieces'
 import { getScreenPoint } from '../../world/drag/dragController'
-import { MAX_FLIGHTS } from '../flyToDock'
+import { flyToDock, MAX_FLIGHTS } from '../flyToDock'
 import { PiecePickerIcon } from '../PiecePickerIcon'
 
 const FLIGHT_MS = 320
@@ -39,8 +39,9 @@ function fly(
 }
 
 /**
- * A deleted piece flies to its own tile, or to its family's button. Undoing
- * that flies it back out to its place on the map.
+ * A deleted piece flies to its own tile, or to its family's button. Undo and
+ * redo do the same for the pieces they take away, and fly the ones they bring
+ * back out to their places on the map.
  */
 export function useDockReturn(dock: RefObject<HTMLElement>) {
   useEffect(() => {
@@ -75,7 +76,7 @@ export function useDockReturn(dock: RefObject<HTMLElement>) {
     const leave = (event: Event) => {
       if (still()) return
       const flying: string[] = []
-      for (const { uid, id, hex } of (event as CustomEvent<RestoredPiece[]>)
+      for (const { uid, id, hex } of (event as CustomEvent<AddedPiece[]>)
         .detail) {
         const point = getScreenPoint(hex)
         const from = tileFor(id)
@@ -93,10 +94,15 @@ export function useDockReturn(dock: RefObject<HTMLElement>) {
       }
       if (flying.length) hideUntilLanded(flying, LANDED_MS)
     }
+    const recall = (event: Event) =>
+      flyToDock((event as CustomEvent<AddedPiece[]>).detail)
+
     window.addEventListener('dock-return', back)
+    window.addEventListener('dock-recall', recall)
     window.addEventListener('dock-leave', leave)
     return () => {
       window.removeEventListener('dock-return', back)
+      window.removeEventListener('dock-recall', recall)
       window.removeEventListener('dock-leave', leave)
     }
   }, [dock])

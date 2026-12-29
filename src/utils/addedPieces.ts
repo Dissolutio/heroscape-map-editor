@@ -1,7 +1,7 @@
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkerConstants'
 import type { BoardPiece, CubeCoordinate, HexMap } from '../types'
 
-export type RestoredPiece = {
+export type AddedPiece = {
   uid: string
   id: string
   hex: CubeCoordinate & { altitude: number }
@@ -13,13 +13,10 @@ type Board = {
 }
 
 /**
- * What an undo brought back. Nothing if it also took something away, because
- * then it undid a change of piece or of map, not a deletion.
+ * The pieces and markers that only the second board has. Nothing if it also
+ * lacks some of the first: then pieces were converted, not added.
  */
-export function getRestoredPieces(
-  before: Board,
-  after: Board,
-): RestoredPiece[] {
+export function getAddedPieces(before: Board, after: Board): AddedPiece[] {
   if (before.hexMap.id !== after.hexMap.id) return []
   const uids = ({ boardPieces, hexMap }: Board) =>
     new Set(

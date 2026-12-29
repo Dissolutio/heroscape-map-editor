@@ -1,6 +1,6 @@
 import { filterVisiblePieceIDs } from '../data/startZoneVisibility'
 import useBoundStore from '../store/store'
-import { getRestoredPieces } from './restoredPieces'
+import { getAddedPieces } from './addedPieces'
 import type { UndoSelectionRestoreRecord } from '../store/ui-slice'
 
 export function undoWithSelectionRestore() {
@@ -17,16 +17,27 @@ export function undoWithSelectionRestore() {
     const record = useBoundStore.getState().peekPendingRedoSelectionRestore()
     if (record) restoreTouchedSelection(record)
     useBoundStore.getState().recordUndoActionLog()
-    // They fly back out of the dock (see useDockReturn)
-    const restored = getRestoredPieces(before, useBoundStore.getState())
-    if (restored.length && typeof window !== 'undefined')
-      window.dispatchEvent(new CustomEvent('dock-leave', { detail: restored }))
+    flyChangedPieces(before)
+  }
+}
+
+/** Undo and redo fly pieces out of the dock, or back to it (useDockReturn). */
+function flyChangedPieces(before: ReturnType<typeof useBoundStore.getState>) {
+  if (typeof window === 'undefined') return
+  const after = useBoundStore.getState()
+  for (const [name, pieces] of [
+    ['dock-leave', getAddedPieces(before, after)],
+    ['dock-recall', getAddedPieces(after, before)],
+  ] as const) {
+    if (pieces.length)
+      window.dispatchEvent(new CustomEvent(name, { detail: pieces }))
   }
 }
 
 export function redoWithSelectionRestore() {
   const temporalState = useBoundStore.temporal.getState()
   const canRedo = temporalState.futureStates.length > 0
+  const before = useBoundStore.getState()
 
   temporalState.redo()
   useBoundStore.getState().recomputeConflicts()
@@ -37,6 +48,7 @@ export function redoWithSelectionRestore() {
     const record = useBoundStore.getState().peekPendingUndoSelectionRestore()
     if (record) restoreTouchedSelection(record)
     useBoundStore.getState().recordRedoActionLog()
+    flyChangedPieces(before)
   }
 }
 
