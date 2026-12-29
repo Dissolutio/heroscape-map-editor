@@ -402,7 +402,7 @@ describe('convertMapShape', () => {
     expectNoEmptyRectangleRowsOrColumns(result.hexMap, result.boardPieces)
   })
 
-  it('preserves the dockyard start-zone conflicts while trimming bounds', () => {
+  it('keeps the dockyard free of conflicts while trimming bounds', () => {
     const fixture = twinIronsDockyard as {
       hexMap: HexMap
       boardPieces: BoardPiece[]
@@ -419,16 +419,7 @@ describe('convertMapShape', () => {
     if (!result.ok) throw new Error(result.error)
     expect(result.hexMap.length).toBeLessThanOrEqual(13)
     expect(result.hexMap.width).toBeLessThanOrEqual(19)
-    expect(computeConflictedPieceUIDs(result.boardPieces).sort()).toEqual(
-      [
-        'E33heLuAEL',
-        'aiA0lYUp1X',
-        'BYc3nX8H2O',
-        'L7HmlI7AVr',
-        'MTdDRn1ZL6',
-        'VuqIJ_2rVe',
-      ].sort(),
-    )
+    expect(computeConflictedPieceUIDs(result.boardPieces)).toEqual([])
     expectNoEmptyRectangleRowsOrColumns(result.hexMap, result.boardPieces)
   })
 
