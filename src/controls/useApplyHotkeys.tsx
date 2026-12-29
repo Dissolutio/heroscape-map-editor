@@ -57,6 +57,8 @@ import {
   doPenModeRotation,
 } from './getPossibleRotationsForPenMode'
 import { choosePiece } from './buildDock/choosePiece'
+import { deleteSelectedPieces } from './deleteSelectedPieces'
+import { flyToDock } from './flyToDock'
 import { rotateSelectedPieces } from './rotateSelectedPieces'
 import { promptToSaveSelection } from './SaveSelectionButton'
 import { navigateBirdsEyeLevel } from './birdsEyeLevelCommands'
@@ -301,7 +303,6 @@ export const useApplyHotkeys = ({
   const toggleIsOrthoCam = useBoundStore((s) => s.toggleIsOrthoCam)
   const isCameraDisabled = useBoundStore((s) => s.isCameraDisabled)
   const toggleIsCameraDisabled = useBoundStore((s) => s.toggleIsCameraDisabled)
-  const unpaintTile = useBoundStore((s) => s.unpaintTile)
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const toggleCurrentDialog = useBoundStore((s) => s.toggleCurrentDialog)
   const selectedObjectiveMarkerUID = useBoundStore(
@@ -309,7 +310,6 @@ export const useApplyHotkeys = ({
   )
   const updateObjectiveMarker = useBoundStore((s) => s.updateObjectiveMarker)
   const removeObjectiveMarker = useBoundStore((s) => s.removeObjectiveMarker)
-  const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const isBirdsEye = useBoundStore(
     (s) => s.cameraMode === 'birdsEye' && !s.is2DOpen && !s.isPdfOpen,
   )
@@ -331,26 +331,17 @@ export const useApplyHotkeys = ({
 
   const deleteSelectedPiece = () => {
     if (selectedObjectiveMarkerUID) {
+      const marker = useBoundStore
+        .getState()
+        .hexMap.objectiveMarkers?.find(
+          ({ uid }) => uid === selectedObjectiveMarkerUID,
+        )
+      if (marker)
+        flyToDock([{ id: OBJECTIVE_MARKER_PEN_MODE, hex: marker.anchor }])
       removeObjectiveMarker(selectedObjectiveMarkerUID)
       return
     }
-    if (selectedPieceIDs.length) {
-      // Save the IDs so undo() can re-select them
-      useBoundStore
-        .getState()
-        .pushPendingUndoSelectionRestore([...selectedPieceIDs])
-      // Zundo batching: let the first delete run normally so zundo records the
-      // pre-batch snapshot into history, then pause so intermediate deletes are
-      // not individually tracked. resume() after the loop collapses everything
-      // into a single undo step.
-      for (const [i, id] of selectedPieceIDs.entries()) {
-        if (i === 1) useBoundStore.temporal.getState().pause()
-        unpaintTile(id)
-      }
-      if (selectedPieceIDs.length > 1)
-        useBoundStore.temporal.getState().resume()
-      toggleSelectedPieceID('')
-    }
+    if (selectedPieceIDs.length) deleteSelectedPieces()
   }
   const handleToggleIsOrthoCam = () => {
     if (useBoundStore.getState().cameraMode === 'birdsEye') return

@@ -249,12 +249,10 @@
 .return-piece {
   position: fixed;
   pointer-events: none;
-  top: -20px;
-  left: -40px;
-  background: var(--primary);
-  color: var(--primary-foreground);
-  padding: 8px;
-  border-radius: var(--radius);
+  top: -28px;
+  left: -28px;
+  color: var(--foreground);
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.45));
   z-index: 100;
 }
 @keyframes dock-in {
@@ -326,9 +324,10 @@
     transform: none;
   }
 }
-.return-piece svg {
-  width: 48px;
-  height: 42px;
+.return-piece :is(svg, img) {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
 }
 .pull-dock .build-picker-contents {
   height: auto;

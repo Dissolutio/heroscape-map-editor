@@ -1,5 +1,7 @@
-import { type RefObject, useEffect } from 'react'
-import { penModeLabel, pickerFamilyFor } from '../../data/buildPickerFamilies'
+import { createElement, type RefObject, useEffect } from 'react'
+import { createRoot } from 'react-dom/client'
+import { pickerFamilyFor } from '../../data/buildPickerFamilies'
+import { PiecePickerIcon } from '../PiecePickerIcon'
 
 /** A piece put back flies to its own tile, or to its family's button. */
 export function useDockReturn(dock: RefObject<HTMLElement>) {
@@ -20,9 +22,8 @@ export function useDockReturn(dock: RefObject<HTMLElement>) {
       const rect = target.getBoundingClientRect()
       const ghost = document.createElement('div')
       ghost.className = 'return-piece'
-      const icon = target.querySelector('svg')
-      if (icon) ghost.append(icon.cloneNode(true))
-      else ghost.textContent = penModeLabel(id)
+      const picture = createRoot(ghost)
+      picture.render(createElement(PiecePickerIcon, { id }))
       document.body.append(ghost)
       const endX = Math.min(
         innerWidth - 40,
@@ -36,6 +37,7 @@ export function useDockReturn(dock: RefObject<HTMLElement>) {
         { duration: 320, easing: 'ease-in', fill: 'forwards' },
       )
       flight.onfinish = () => {
+        picture.unmount()
         ghost.remove()
         target.animate([{ scale: 1 }, { scale: 1.16 }, { scale: 1 }], 220)
       }
