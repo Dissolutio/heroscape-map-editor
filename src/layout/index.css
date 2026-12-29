@@ -23,7 +23,7 @@ html {
 }
 
 #root {
-  background-color: var(--white);
+  background-color: var(--background);
   box-sizing: border-box;
   padding: 0;
   margin: 0;
@@ -672,8 +672,8 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   }
   .settings-panel {
     flex: 0 0 min(50dvh, 410px);
-    border: 1px solid var(--border);
-    border-radius: 16px 16px 0 0;
+    border: 0;
+    border-top: 1px solid var(--border);
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
