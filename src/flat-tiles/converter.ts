@@ -887,11 +887,8 @@ const artworkDecorationsForPiece = (
         : squarePoints
     return polygonsToDecorations(
       [svgPointListToWorld(points)],
-      borderColorFor(
-        inventoryID,
-        piecesSoFar[inventoryID].terrain,
-        showColorBorders,
-      ),
+      // Always the wall's pink: black on dark purple can't be read.
+      svgColors.outlineLaurWall,
     )
   }
   if (
