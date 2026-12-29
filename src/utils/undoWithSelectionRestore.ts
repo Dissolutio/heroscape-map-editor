@@ -1,10 +1,12 @@
 import { filterVisiblePieceIDs } from '../data/startZoneVisibility'
 import useBoundStore from '../store/store'
+import { getRestoredPieces } from './restoredPieces'
 import type { UndoSelectionRestoreRecord } from '../store/ui-slice'
 
 export function undoWithSelectionRestore() {
   const temporalState = useBoundStore.temporal.getState()
   const canUndo = temporalState.pastStates.length > 0
+  const before = useBoundStore.getState()
 
   temporalState.undo()
   useBoundStore.getState().recomputeConflicts()
@@ -15,6 +17,10 @@ export function undoWithSelectionRestore() {
     const record = useBoundStore.getState().peekPendingRedoSelectionRestore()
     if (record) restoreTouchedSelection(record)
     useBoundStore.getState().recordUndoActionLog()
+    // They fly back out of the dock (see useDockReturn)
+    const restored = getRestoredPieces(before, useBoundStore.getState())
+    if (restored.length && typeof window !== 'undefined')
+      window.dispatchEvent(new CustomEvent('dock-leave', { detail: restored }))
   }
 }
 

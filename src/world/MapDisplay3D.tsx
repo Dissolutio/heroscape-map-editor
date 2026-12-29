@@ -38,6 +38,7 @@ import InfiniteGrid from './InfiniteGrid.tsx'
 import { DragPreview3D } from './drag/DragPreview3D.tsx'
 import { useConflictInspection } from './conflictInspection'
 import { PieceOutlineLayer } from './PieceOutlineLayer'
+import { useArrivingUIDs } from './arrivingPieces.ts'
 import { PieceMotionLayer, usePieceMotionUIDs } from './PieceMotionLayer.tsx'
 import { clearLastPointerWorldPoint } from './hoverWorldPoint.ts'
 import { getInstanceBoardHexes } from './instanceBoardHexes.ts'
@@ -274,15 +275,17 @@ export default function MapDisplay3D({
     return uids
   }, [dragPreview, isFlatBirdsEye])
   const motionUIDs = usePieceMotionUIDs()
+  const arrivingUIDs = useArrivingUIDs()
   const inspection = useConflictInspection()
   const hiddenPieceUIDs = useMemo(
     () =>
       new Set([
         ...dragGhostUIDSet,
         ...motionUIDs,
+        ...arrivingUIDs,
         ...(inspection?.pieces.map(({ piece }) => piece.uid) ?? []),
       ]),
-    [dragGhostUIDSet, motionUIDs, inspection?.pieces],
+    [dragGhostUIDSet, motionUIDs, arrivingUIDs, inspection?.pieces],
   )
   const infiniteContentBounds = useMemo(
     () => getInfiniteMapContentBounds(hexMap, boardPieces),

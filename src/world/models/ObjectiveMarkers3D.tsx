@@ -1,3 +1,4 @@
+import { useArrivingUIDs } from '../arrivingPieces'
 import { useConflictInspection } from '../conflictInspection'
 import { endPick } from '../../controls/buildDock/choosePiece'
 import { Billboard, Text } from '@react-three/drei'
@@ -95,6 +96,7 @@ export default function ObjectiveMarkers3D({
   ghostDistance?: number
 }) {
   const inspection = useConflictInspection()
+  const arrivingUIDs = useArrivingUIDs()
   const markers = useBoundStore((state) => state.hexMap.objectiveMarkers)
   const draggingMarkerUID = useBoundStore((state) =>
     state.cameraMode === 'birdsEye' && state.birdsEyeLook === 'flatTiles'
@@ -118,7 +120,8 @@ export default function ObjectiveMarkers3D({
     <>
       {shouldRenderObjectiveMarker(isShowObjectiveMarkers) &&
         (markers ?? EMPTY_MARKERS).map((marker) => {
-          if (marker.uid === draggingMarkerUID) return null
+          if (marker.uid === draggingMarkerUID || arrivingUIDs.has(marker.uid))
+            return null
           if (
             inspection?.pieces.some((item) => item.marker?.uid === marker.uid)
           )

@@ -1,48 +1,103 @@
 import { createElement, type RefObject, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { pickerFamilyFor } from '../../data/buildPickerFamilies'
+import type { RestoredPiece } from '../../utils/restoredPieces'
+import { hideUntilLanded } from '../../world/arrivingPieces'
+import { getScreenPoint } from '../../world/drag/dragController'
+import { MAX_FLIGHTS } from '../flyToDock'
 import { PiecePickerIcon } from '../PiecePickerIcon'
 
-/** A piece put back flies to its own tile, or to its family's button. */
+const FLIGHT_MS = 320
+/** The piece is drawn a moment before its picture goes, so it never blinks. */
+const LANDED_MS = 280
+
+const inView = (value: number, size: number) =>
+  Math.min(size - 40, Math.max(40, value))
+
+function fly(
+  id: string,
+  frames: Keyframe[],
+  options: KeyframeAnimationOptions,
+) {
+  const ghost = document.createElement('div')
+  ghost.className = 'return-piece'
+  const picture = createRoot(ghost)
+  picture.render(createElement(PiecePickerIcon, { id }))
+  document.body.append(ghost)
+  const flight = ghost.animate(frames, {
+    duration: FLIGHT_MS,
+    fill: 'forwards',
+    ...options,
+  })
+  return (onLanded?: () => void) => {
+    flight.onfinish = () => {
+      picture.unmount()
+      ghost.remove()
+      onLanded?.()
+    }
+  }
+}
+
+/**
+ * A deleted piece flies to its own tile, or to its family's button. Undoing
+ * that flies it back out to its place on the map.
+ */
 export function useDockReturn(dock: RefObject<HTMLElement>) {
   useEffect(() => {
+    const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+    const tileFor = (id: string) =>
+      document.querySelector<HTMLElement>(`[data-stock="${CSS.escape(id)}"]`) ??
+      document.querySelector<HTMLElement>(
+        `[data-family="${pickerFamilyFor.get(id)}"]`,
+      ) ??
+      dock.current
+    const atTile = (rect: DOMRect) =>
+      `translate(${inView(rect.x + rect.width / 2, innerWidth)}px,${rect.y + 30}px) scale(.45)`
+
     const back = (event: Event) => {
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      if (still()) return
       const { x, y, id, index } = (event as CustomEvent).detail
-      const target =
-        document.querySelector<HTMLElement>(
-          `[data-stock="${CSS.escape(id)}"]`,
-        ) ??
-        document.querySelector<HTMLElement>(
-          `[data-family="${pickerFamilyFor.get(id)}"]`,
-        ) ??
-        dock.current
+      const target = tileFor(id)
       if (!target) return
       target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-      const rect = target.getBoundingClientRect()
-      const ghost = document.createElement('div')
-      ghost.className = 'return-piece'
-      const picture = createRoot(ghost)
-      picture.render(createElement(PiecePickerIcon, { id }))
-      document.body.append(ghost)
-      const endX = Math.min(
-        innerWidth - 40,
-        Math.max(40, rect.x + rect.width / 2),
-      )
-      const flight = ghost.animate(
+      fly(
+        id,
         [
           { transform: `translate(${x + index * 12}px,${y}px)` },
-          { transform: `translate(${endX}px,${rect.y + 30}px) scale(.45)` },
+          { transform: atTile(target.getBoundingClientRect()) },
         ],
-        { duration: 320, easing: 'ease-in', fill: 'forwards' },
+        { easing: 'ease-in' },
+      )(() =>
+        target.animate([{ scale: 1 }, { scale: 1.16 }, { scale: 1 }], 220),
       )
-      flight.onfinish = () => {
-        picture.unmount()
-        ghost.remove()
-        target.animate([{ scale: 1 }, { scale: 1.16 }, { scale: 1 }], 220)
+    }
+
+    const leave = (event: Event) => {
+      if (still()) return
+      const flying: string[] = []
+      for (const { uid, id, hex } of (event as CustomEvent<RestoredPiece[]>)
+        .detail) {
+        const point = getScreenPoint(hex)
+        const from = tileFor(id)
+        if (!point?.visible || !from) continue
+        fly(
+          id,
+          [
+            { transform: atTile(from.getBoundingClientRect()) },
+            { transform: `translate(${point.x}px,${point.y}px)` },
+          ],
+          { easing: 'ease-out' },
+        )()
+        flying.push(uid)
+        if (flying.length === MAX_FLIGHTS) break
       }
+      if (flying.length) hideUntilLanded(flying, LANDED_MS)
     }
     window.addEventListener('dock-return', back)
-    return () => window.removeEventListener('dock-return', back)
+    window.addEventListener('dock-leave', leave)
+    return () => {
+      window.removeEventListener('dock-return', back)
+      window.removeEventListener('dock-leave', leave)
+    }
   }, [dock])
 }
