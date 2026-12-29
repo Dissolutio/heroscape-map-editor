@@ -262,9 +262,11 @@ describe('set-based constraints', () => {
 })
 
 describe('what an inventory makes available', () => {
-  it('does not constrain the uninventoried Void Marker', () => {
-    expect(isInventoryPieceAvailable(Pieces.voidMarker, {}, true)).toBe(true)
-    expect(isPenModePieceAvailable(Pieces.voidMarker, {}, true)).toBe(true)
+  it('offers the uninventoried Void Marker with the Void Mat', () => {
+    const mats = { [Pieces.voidMat]: 10 }
+    expect(isPenModePieceAvailable(Pieces.voidMarker, {}, true)).toBe(false)
+    expect(isPenModePieceAvailable(Pieces.voidMarker, mats, true)).toBe(true)
+    expect(isPenModePieceAvailable(Pieces.voidMarker, {}, false)).toBe(true)
   })
 
   it('uses the same aliases for pen-mode availability as the selector', () => {

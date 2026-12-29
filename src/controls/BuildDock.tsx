@@ -23,6 +23,7 @@ import { DockFamilies } from './buildDock/DockFamilies'
 import {
   countDockPieces,
   DockFewPieces,
+  dockPieces,
   FEW_PIECES,
 } from './buildDock/DockFewPieces'
 import { DockPanel } from './buildDock/DockPanel'
@@ -108,16 +109,17 @@ export function BuildDock({
   const family = families.includes(savedFamily) ? savedFamily : families[0]
   const [markGroup, setMarkGroup] = useState('')
   const [foldedValue, setFolded] = useDockMemory('dock-folded', '')
-  // A tight set of terrain needs no families, search or folding on desktop.
-  const few =
-    !phone &&
+  // A tight set of terrain needs no families. On desktop, it needs no search or
+  // folding either.
+  const flat =
     families.some((name) => name !== MAP_MARKS) &&
     countDockPieces(stock) < FEW_PIECES
+  const few = flat && !phone
   const dockGroups = stock.groupsForFamily(family ?? '')
   const shownMarkGroup =
     dockGroups.find((group) => group.heading === markGroup) ?? dockGroups[0]
-  const cycleIDs = few
-    ? [...stock.ids].filter((id) => pickerFamilyFor.get(id) !== MAP_MARKS)
+  const cycleIDs = flat
+    ? dockPieces(stock)
     : family === MAP_MARKS
       ? (shownMarkGroup?.ids ?? [])
       : dockGroups.flatMap((group) => group.ids)
@@ -239,6 +241,7 @@ export function BuildDock({
             )}
             <PhonePieceRow
               stock={stock}
+              flat={flat}
               activeID={activeID}
               painting={painting}
               taps={taps}
