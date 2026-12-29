@@ -30,23 +30,23 @@ export function getStartingViewingLevel({
   return boardPieces.length === 0 ? 1 : viewingLevel
 }
 
-export function getBirdsEyeLevels(
-  board: PlacementBoard,
-  viewingLevel: number,
-  hasSelection: boolean,
-) {
+/**
+ * The levels to step through in Bird's eye. There is always one more above, on
+ * and beyond the map: the upper deck of a ship is far above its hull.
+ */
+export function getBirdsEyeLevels(board: PlacementBoard, viewingLevel: number) {
   const top = getBoardPiecesMaxLevel(board.boardPieces, board.boardHexes)
   const maximum = Math.min(
     HEXGRID_MAX_ALTITUDE,
-    Math.max(
-      Math.floor(top) + 1,
-      hasSelection ? Math.floor(viewingLevel) + 1 : 0,
-    ),
+    Math.floor(Math.max(top, viewingLevel)) + 1,
   )
   const levels = [
     ...getCycleableLevels(board.boardPieces, board.boardHexes),
+    ...Array.from(
+      { length: Math.max(0, maximum - Math.floor(top)) },
+      (_, i) => Math.floor(top) + 1 + i,
+    ),
     viewingLevel,
-    maximum,
   ]
     .filter((level) => level >= 0 && level <= maximum)
     .filter((level, index, all) => all.indexOf(level) === index)

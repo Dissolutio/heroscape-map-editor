@@ -246,7 +246,7 @@ function createLevelLimitsSelector() {
       limits = {
         allowedMaxLevel,
         birdsEyeMaximum: isBirdsEye
-          ? getBirdsEyeLevels(state, state.viewingLevel, false).maximum
+          ? getBirdsEyeLevels(state, state.viewingLevel).maximum
           : allowedMaxLevel,
       }
     }

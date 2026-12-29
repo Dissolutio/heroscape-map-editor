@@ -1,18 +1,18 @@
 import { IconButton } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { MdAdd, MdRemove } from 'react-icons/md'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import useBoundStore from '../store/store'
-import { getBirdsEyeDisplayedLevels } from '../data/birdsEyeVisibility'
 import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
 import {
   getBoardPiecesMaxLevel,
   getCycleableLevels,
   getOverlayLevel,
 } from '../utils/map-utils'
+import { HEXGRID_MAX_ALTITUDE } from '../utils/constants'
 import { useHotkeyConfig } from './useHotkeyConfig'
-import { getLevelBars, getLevelStack } from './levelStack'
+import { getLevelStack } from './levelStack'
 import type { useApplyHotkeys } from './useApplyHotkeys'
 
 export default function ViewingLevelInput({
@@ -72,27 +72,14 @@ export default function ViewingLevelInput({
     ? actions.canIncrementViewingLevel
     : currentLevelIndex >= 0 && currentLevelIndex < cycleableLevels.length - 1
   const isLegendLevel = canViewLegend && viewingLevel === legendLevel
-  const pieceLevels = useMemo(
-    () => [...getBirdsEyeDisplayedLevels({ boardHexes, boardPieces }).values()],
-    [boardHexes, boardPieces],
+  // Bird's eye goes on above the map: one dashed line for all those levels.
+  const isAboveMap = isBirdsEye && viewingLevel > maxLevel
+  const firstLevelAbove = Math.floor(maxLevel) + 1
+  const levelBars = getLevelStack(
+    isBirdsEye
+      ? cycleableLevels.filter((level) => level <= maxLevel)
+      : cycleableLevels,
   )
-  // Levels above the map in the Print view hold overlays, so are not empty.
-  const levelBars = getLevelBars(
-    getLevelStack(cycleableLevels),
-    pieceLevels,
-    is2DOpen ? Number.POSITIVE_INFINITY : maxLevel,
-  )
-  const getLevelTitle = ({
-    level,
-    count,
-    isAboveMap,
-  }: (typeof levelBars)[0]) => {
-    if (canViewLegend && level === legendLevel) return 'Legend'
-    if (isAboveMap) return `Level ${level}: empty, above the map`
-    if (is2DOpen && level > maxLevel) return `Level ${level}: overlays`
-    if (count === 0) return `Level ${level}: empty`
-    return `Level ${level}: ${count} ${count === 1 ? 'piece' : 'pieces'}`
-  }
   const { hotkeyLookup } = useHotkeyConfig()
   const showHotkeyHints = useHotkeyHintVisibility()
   // Adjust viewing level down when it's over the allowed max (allow overlay level when toggle is enabled)
@@ -114,6 +101,15 @@ export default function ViewingLevelInput({
     }
     const entered = Number.parseFloat(value)
     if (Number.isNaN(entered)) return
+    if (isBirdsEye && entered > maxLevel) {
+      toggleViewingLevel(
+        Math.min(
+          HEXGRID_MAX_ALTITUDE,
+          Math.max(firstLevelAbove, Math.round(entered)),
+        ),
+      )
+      return
+    }
     const direction = Math.sign(entered - viewingLevel)
     const nearest = cycleableLevels.reduce((best, level) => {
       const distance = Math.abs(level - entered)
@@ -188,33 +184,55 @@ export default function ViewingLevelInput({
                   : {
                       step: 0.5,
                       min: 0,
-                      max: allowedMaxLevel ?? 0,
+                      max: isBirdsEye
+                        ? HEXGRID_MAX_ALTITUDE
+                        : (allowedMaxLevel ?? 0),
                       type: 'number',
                     })}
               />
               {!isLegendLevel && (
-                <p className="m-0 text-muted-foreground text-xs">{`of ${maxLevel}${is2DOverlayLevelEnabled && is2DOpen ? ` (overlay ${overlayLevel})` : ''}`}</p>
+                <p className="m-0 text-muted-foreground text-xs">
+                  {isAboveMap
+                    ? `top ${maxLevel}`
+                    : `of ${maxLevel}${is2DOverlayLevelEnabled && is2DOpen ? ` (overlay ${overlayLevel})` : ''}`}
+                </p>
               )}
             </div>
             <div className="level-stack flex max-h-28 flex-col-reverse gap-0.5 overflow-auto">
-              {levelBars.map((bar) => (
+              {levelBars.map((level) => (
                 <button
-                  key={bar.level}
+                  key={level}
                   type="button"
-                  aria-label={`View level ${bar.level}`}
-                  aria-current={bar.level === viewingLevel ? 'true' : undefined}
-                  title={getLevelTitle(bar)}
-                  onClick={() => toggleViewingLevel(bar.level)}
-                  className="flex h-1.5 w-9 shrink-0 justify-center rounded-sm"
+                  aria-label={`View level ${level}`}
+                  aria-current={level === viewingLevel ? 'true' : undefined}
+                  title={`Level ${level}`}
+                  onClick={() => toggleViewingLevel(level)}
+                  className="flex h-1.5 w-9 shrink-0 rounded-sm"
                 >
                   <span
                     className="level-bar h-full rounded-sm"
-                    data-shown={bar.level <= viewingLevel}
-                    data-above={bar.isAboveMap}
-                    style={{ width: `${bar.width * 100}%` }}
+                    data-shown={level <= viewingLevel}
                   />
                 </button>
               ))}
+              {isBirdsEye && (
+                <button
+                  type="button"
+                  aria-label="View above the map"
+                  aria-current={isAboveMap ? 'true' : undefined}
+                  title={
+                    isAboveMap
+                      ? `Level ${viewingLevel}, above the map`
+                      : 'Go above the map'
+                  }
+                  onClick={() => {
+                    if (!isAboveMap) toggleViewingLevel(firstLevelAbove)
+                  }}
+                  className="flex shrink-0"
+                >
+                  <span className="level-above" data-shown={isAboveMap} />
+                </button>
+              )}
             </div>
             <div className="flex flex-col gap-1">
               <IconButton
@@ -264,15 +282,16 @@ export default function ViewingLevelInput({
               {isLegendLevel ? 'Legend' : viewingLevel}
             </span>
             <span aria-hidden="true" className="level-stack-mini">
-              {levelBars.map((bar) => (
+              {levelBars.map((level) => (
                 <span
-                  key={bar.level}
+                  key={level}
                   className="level-bar"
-                  data-shown={bar.level <= viewingLevel}
-                  data-above={bar.isAboveMap}
-                  style={{ width: `${bar.width * 100}%` }}
+                  data-shown={level <= viewingLevel}
                 />
               ))}
+              {isBirdsEye && (
+                <span className="level-above" data-shown={isAboveMap} />
+              )}
             </span>
           </div>
           <IconButton
