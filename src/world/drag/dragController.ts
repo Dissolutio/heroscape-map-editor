@@ -81,6 +81,7 @@ import useBoundStore from '../../store/store'
 import {
   type BoardHex,
   type BoardPiece,
+  type CubeCoordinate,
   type HexMap,
   SELECT_PEN_MODE,
   Pieces,
@@ -1060,6 +1061,21 @@ export function pullPiece(
   beginPress(start, bp, [bp], zero)
   onWindowPointerMoveCapture(event)
 }
+/** Where a hex is on the page, and whether the map's view shows it. */
+export function getScreenPoint(hex: CubeCoordinate & { altitude: number }) {
+  const view = getR3F?.()
+  if (!view) return null
+  const rect = view.gl.domElement.getBoundingClientRect()
+  const center = getBoardHex3DCoords(hex)
+  const { x, y, z } = new Vector3(center.x, center.y, center.z).project(
+    view.camera,
+  )
+  return {
+    x: rect.x + ((x + 1) * rect.width) / 2,
+    y: rect.y + ((1 - y) * rect.height) / 2,
+    visible: Math.abs(x) <= 1 && Math.abs(y) <= 1 && Math.abs(z) <= 1,
+  }
+}
 function returnPieces(bp: BoardPiece, event: PointerEvent) {
   const store = useBoundStore.getState()
   const ids = store.selectedPieceIDs.includes(bp.uid)
@@ -1071,21 +1087,10 @@ function returnPieces(bp: BoardPiece, event: PointerEvent) {
     for (const [i, id] of ids.entries()) {
       const item = store.boardPieces.find((p) => p.uid === id)
       if (!item) continue
-      const view = getR3F?.()
-      const rect = view?.gl.domElement.getBoundingClientRect()
-      const center = getBoardHex3DCoords({
-        ...item.pieceCoords,
-        altitude: item.altitude,
-      })
-      const projected =
-        view && new Vector3(center.x, center.y, center.z).project(view.camera)
       const origin =
-        rect && projected && ids.length > 1
-          ? {
-              x: rect.x + ((projected.x + 1) * rect.width) / 2,
-              y: rect.y + ((1 - projected.y) * rect.height) / 2,
-            }
-          : sample(event)
+        (ids.length > 1 &&
+          getScreenPoint({ ...item.pieceCoords, altitude: item.altitude })) ||
+        sample(event)
       window.dispatchEvent(
         new CustomEvent('dock-return', {
           detail: { ...origin, id: item.inventoryID, index: i },
