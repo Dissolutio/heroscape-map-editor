@@ -34,7 +34,7 @@ import {
   shouldSwallowRelease,
   worldToCube,
 } from '../../data/dragMove'
-import { isVoidMatPieceID } from '../../data/voidMat'
+import { getPaintRotation, isVoidMatPieceID } from '../../data/voidMat'
 import {
   WHEEL_ROTATION_COOLDOWN_MS,
   accumulateWheelRotation,
@@ -406,7 +406,12 @@ function paintStroke(hex: BoardHex, worldPoint?: { x: number; z: number }) {
   const batch = stroke.placed && history.isTracking
   if (batch) history.pause()
   try {
-    placeFromGesture(stroke.id, store.penModeRotation, hex, worldPoint)
+    placeFromGesture(
+      stroke.id,
+      getPaintRotation(stroke.id, hex, store.penModeRotation),
+      hex,
+      worldPoint,
+    )
     if (store.boardPieces !== useBoundStore.getState().boardPieces)
       stroke.placed = true
   } finally {

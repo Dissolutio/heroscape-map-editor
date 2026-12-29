@@ -17,7 +17,7 @@ import {
   getObjectiveMarkerDraftContent,
 } from '../data/objectiveMarkers.ts'
 import { piecesSoFar } from '../data/pieces.ts'
-import { findVoidMatAtTableHex } from '../data/voidMat.ts'
+import { findVoidMatAtTableHex, getPaintRotation } from '../data/voidMat.ts'
 import {
   LAUR_STACKABLE_VARIANT_UNAVAILABLE_MESSAGE,
   type ResolvedPlacement,
@@ -367,9 +367,10 @@ export function createMapClickHandler({
       }
       return
     }
+    const pieceID = getPieceIDForPenMode(penMode, pieceSize)
     placeFromGesture(
-      getPieceIDForPenMode(penMode, pieceSize),
-      penModeRotation,
+      pieceID,
+      getPaintRotation(pieceID, hex, penModeRotation),
       hex,
       event.point,
       { paintTile, boardHexes, boardPieces, toggleSelectedPieceID },
