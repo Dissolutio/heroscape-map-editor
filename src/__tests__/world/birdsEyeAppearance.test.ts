@@ -216,6 +216,7 @@ describe("Bird's eye appearance", () => {
     expect(
       filterBirdsEyeIntersections(
         [voidHit, currentHit],
+        true,
         new Set(['void-marker']),
       ),
     ).toEqual([currentHit, voidHit])

@@ -61,12 +61,13 @@ const FluidCaps = ({
     : boardHexArr.filter((bh) => bh.altitude <= viewingLevel).length
   React.useLayoutEffect(() => {
     if (ref.current) {
+      ref.current.userData.birdsEyeHitTestOnly = hitTestOnly
       ref.current.userData.boxSelectionInstanceUIDs = getDreiInstanceUIDs(
         ref.current,
         range,
       )
     }
-  }, [boardHexArr, range])
+  }, [boardHexArr, hitTestOnly, range])
   if (boardHexArr.length === 0) return null
   return (
     <Instances

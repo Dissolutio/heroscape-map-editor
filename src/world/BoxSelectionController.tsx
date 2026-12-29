@@ -36,7 +36,10 @@ import {
   type ScreenPoint,
   type ScreenRectangle,
 } from './boxSelection'
-import { filterBirdsEyeIntersections } from './birdsEyePicking'
+import {
+  filterBirdsEyeIntersections,
+  getBirdsEyeIntersectionPieceUID,
+} from './birdsEyePicking'
 import {
   createBoxSelectionRenderResources,
   disposeBoxSelectionRenderResources,
@@ -553,7 +556,10 @@ export function BoxSelectionController({
       const rawIntersections = raycaster.intersectObject(scene, true)
       const intersections =
         state.cameraMode === 'birdsEye'
-          ? filterBirdsEyeIntersections(rawIntersections)
+          ? filterBirdsEyeIntersections(
+              rawIntersections,
+              event.pointerType === 'touch',
+            )
           : rawIntersections
       let uid: string | undefined
       let hitPoint: Vector3 | undefined
@@ -583,6 +589,7 @@ export function BoxSelectionController({
           }
           object = object.parent
         }
+        uid ??= getBirdsEyeIntersectionPieceUID(intersection)
         if (uid) break
       }
       if (
