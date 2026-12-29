@@ -46,6 +46,7 @@ import {
   countVoidMarkers,
   findVoidMatAtTableHex,
   findVoidMatLayoutForMarkers,
+  getPaintRotation,
   getVoidMatHexes,
 } from '../data/voidMat'
 import useBoundStore from '../store/store'
@@ -872,6 +873,32 @@ describe('Void Mat', () => {
         rotation: 4,
         rule: 'voidMat',
       })
+    })
+
+    it('paints each hex at its own scattered rotation, turned by the pen', () => {
+      const counts = [0, 0, 0, 0, 0, 0]
+      let sameAsNeighbor = 0
+      for (let q = 0; q < 30; q += 1) {
+        for (let r = 0; r < 30; r += 1) {
+          const rotation = getPaintRotation(Pieces.voidMarker, { q, r }, 0)
+          counts[rotation] += 1
+          if (
+            rotation === getPaintRotation(Pieces.voidMarker, { q: q + 1, r }, 0)
+          ) {
+            sameAsNeighbor += 1
+          }
+          expect(getPaintRotation(Pieces.voidMarker, { q, r }, 2)).toBe(
+            (rotation + 2) % 6,
+          )
+          expect(getPaintRotation(Pieces.voidMat, { q, r }, 2)).toBe(2)
+        }
+      }
+      // An even spread over 900 hexes is 150 each way
+      for (const count of counts) {
+        expect(count).toBeGreaterThan(110)
+        expect(count).toBeLessThan(190)
+      }
+      expect(sameAsNeighbor).toBeLessThan(200)
     })
 
     it('is board-piece only and overlaps mats and other markers without conflict', () => {

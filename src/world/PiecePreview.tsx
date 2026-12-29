@@ -18,6 +18,7 @@ import { isPieceSeatedOnFluid } from '../data/hexGrid/pieceCells'
 import { getPlacementPolicy, type ResolvedPlacement } from '../data/placement'
 import { getSeatedObstacleDefinition } from '../data/seatedObstacles'
 import { getSmartPlacementAltitude } from '../data/smartPlacement'
+import { getPaintRotation } from '../data/voidMat'
 import { isE2E } from '../e2e/isE2E'
 import { useRefreshHoverAfterPlacement } from './useRefreshHoverAfterPlacement'
 import { isPlacementResting, usePlacementRest } from './placementRest'
@@ -157,7 +158,7 @@ export default function PiecePreview() {
     return getPlacementPreviewState(
       piece,
       placementPointerHex,
-      penModeRotation,
+      getPaintRotation(piece.id, placementPointerHex, penModeRotation),
       placementBoard,
       hoveredAddon ? undefined : hoveredWorldPoint,
       isOverlayPiecesFollowLand,
@@ -387,6 +388,12 @@ export default function PiecePreview() {
         })}
       {evaluation.status !== 'blocked' && (
         <PieceRotationPresentation
+          // Each hex has its own marker rotation: snap to it, don't spin
+          key={
+            piece.id === Pieces.voidMarker
+              ? `${placementPointerHex.q},${placementPointerHex.r}`
+              : undefined
+          }
           targetRotation={
             'blocked' in resolution ? penModeRotation : resolution.rotation
           }
