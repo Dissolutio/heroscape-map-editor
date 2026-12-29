@@ -6,7 +6,7 @@ import type { ContentBounds } from '../data/contentBounds'
 import { getContentWorldBounds } from '../data/contentBounds'
 import { getLaurAddonFootprint } from '../data/laurAddonFootprints'
 import type { BoardHexes, BoardPieces } from '../types'
-import { HEXGRID_HEX_RADIUS } from './constants'
+import { HEXGRID_HEX_APOTHEM, HEXGRID_HEX_RADIUS } from './constants'
 import { fitTiltedView } from './fitTiltedView'
 import { getBoardHex3DCoords } from './map-utils'
 
@@ -53,6 +53,26 @@ export const getContentBoundsBox = (contentBounds: ContentBounds) => {
   )
 }
 
+/** Hexes in view, each way, that a small infinite map is framed with. */
+const MIN_HEXES_IN_VIEW = 13
+const MIN_VIEW_WIDTH = MIN_HEXES_IN_VIEW * 2 * HEXGRID_HEX_APOTHEM
+const MIN_VIEW_LENGTH = MIN_HEXES_IN_VIEW * 1.5 * HEXGRID_HEX_RADIUS
+
+/** Infinite maps have no table edge to frame, so leave room to build. */
+export const getInfiniteMapViewBox = (contentBounds: ContentBounds) => {
+  const box = getContentBoundsBox(contentBounds).expandByScalar(
+    HEXGRID_HEX_RADIUS * 6,
+  )
+  const size = box.getSize(new Vector3())
+  return box.expandByVector(
+    new Vector3(
+      Math.max(0, MIN_VIEW_WIDTH - size.x) / 2,
+      0,
+      Math.max(0, MIN_VIEW_LENGTH - size.z) / 2,
+    ),
+  )
+}
+
 export const zoomToMap = (
   mapGroupRef: RefObject<Group<Object3DEventMap>>,
   cameraControlsRef: RefObject<CameraControls>,
@@ -64,22 +84,16 @@ export const zoomToMap = (
 ) => {
   if (mapGroupRef.current) {
     refreshInstancedBounds(mapGroupRef.current)
-    // Infinite maps have no table edge to frame, so leave room to build.
     const fitBox = contentBounds
-      ? getContentBoundsBox(contentBounds).expandByScalar(
-          HEXGRID_HEX_RADIUS * 6,
-        )
+      ? getInfiniteMapViewBox(contentBounds)
       : mapGroupRef.current
     const controls = cameraControlsRef.current
-    // With nothing to frame, fitToBox turns to the nearest face of the box:
-    // from a tilted view, that can be its side.
-    const emptyAndTilted =
-      contentBounds?.empty && (controls?.polarAngle ?? 0) > Math.PI / 4
-    if (!isBirdsEye && (firstFreeCameraEntry || emptyAndTilted)) {
+    if (!isBirdsEye && firstFreeCameraEntry) {
       if (controls) fitTiltedView(controls, fitBox)
       return
     }
-    if (!isBirdsEye && !contentBounds?.empty) {
+    if (!isBirdsEye) {
+      // fitToBox looks at the nearest face of the box, so turn to its top
       const x = Math.max(1, width)
       const z = Math.max(1, length)
       controls?.setPosition?.(x, x + z, z, true)

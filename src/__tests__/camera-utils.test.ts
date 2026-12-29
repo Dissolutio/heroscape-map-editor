@@ -76,7 +76,7 @@ const zoomAndGetBounds = (
 }
 
 describe('zoomToMap', () => {
-  it('fits an empty infinite map without competing camera animations', () => {
+  it('shows an empty infinite map from above, with room to build', () => {
     const { width, length } = getBoardHexesRectangularMapDimensions({})
     expect([width, length]).toEqual([0, 0])
     const controls = {
@@ -92,10 +92,12 @@ describe('zoomToMap', () => {
       false,
       getContentBounds([]),
     )
-    expect(controls.setPosition).not.toHaveBeenCalled()
-    expect(controls.rotateTo).not.toHaveBeenCalled()
+    expect(controls.rotateTo).toHaveBeenCalledWith(0, 0, true)
     const box = controls.fitToBox.mock.calls[0][0] as Box3
     expect(box.getCenter(new Vector3()).toArray()).toEqual([0, 0, 0])
+    const size = box.getSize(new Vector3())
+    expect(size.x).toBeCloseTo(13 * Math.sqrt(3))
+    expect(size.z).toBeCloseTo(13 * 1.5)
     expect(
       [...box.min.toArray(), ...box.max.toArray()].every(Number.isFinite),
     ).toBe(true)
@@ -108,15 +110,18 @@ describe('zoomToMap', () => {
       rotateTo: vi.fn(),
       setPosition: vi.fn(),
     }
-    const contentBounds = getContentBounds([
-      {
-        uid: 'piece',
+    const contentBounds = getContentBounds(
+      [
+        { q: 0, r: 0, s: 0 },
+        { q: 8, r: 8, s: -16 },
+      ].map((pieceCoords, i) => ({
+        uid: `piece${i}`,
         inventoryID: Pieces.grass1,
-        pieceCoords: { q: 4, r: 0, s: -4 },
+        pieceCoords,
         rotation: 0,
         altitude: 0,
-      },
-    ])
+      })),
+    )
     const expected = getContentBoundsBox(contentBounds).expandByScalar(6)
 
     zoomToMap(
