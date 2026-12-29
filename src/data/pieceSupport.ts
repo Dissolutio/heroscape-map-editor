@@ -1,3 +1,4 @@
+import { isDraft } from 'immer'
 import type {
   BoardHex,
   BoardHexes,
@@ -186,17 +187,25 @@ const isCastlePieceTerrain = (hex: BoardHex | undefined) =>
   isCastlePiece(hex?.pieceID, PiecePrefixes.castleWall) ||
   isCastlePiece(hex?.pieceID, PiecePrefixes.castleArch)
 
-// Land asks for these once per tile, so find them once per board.
-const fortifiedWallsByBoard = new WeakMap<BoardPieces, BoardPiece[]>()
+// Land asks for these once per tile, so find them once per board. Keeps their
+// places in the list, not the pieces: while the store saves a change they are
+// drafts, which stop working when it is done.
+const fortifiedWallsByBoard = new WeakMap<
+  BoardPieces,
+  { length: number; positions: number[] }
+>()
 function getFortifiedWalls(boardPieces: BoardPieces) {
-  let walls = fortifiedWallsByBoard.get(boardPieces)
-  if (!walls) {
-    walls = boardPieces.filter(
-      (piece) => piece.inventoryID === Pieces.fortifiedWall,
-    )
-    fortifiedWallsByBoard.set(boardPieces, walls)
+  const cacheable = !isDraft(boardPieces)
+  let walls = cacheable ? fortifiedWallsByBoard.get(boardPieces) : undefined
+  if (walls?.length !== boardPieces.length) {
+    const positions: number[] = []
+    for (const [position, piece] of boardPieces.entries()) {
+      if (piece.inventoryID === Pieces.fortifiedWall) positions.push(position)
+    }
+    walls = { length: boardPieces.length, positions }
+    if (cacheable) fortifiedWallsByBoard.set(boardPieces, walls)
   }
-  return walls
+  return walls.positions.map((position) => boardPieces[position])
 }
 
 export function getFortifiedWallTopSupporters(

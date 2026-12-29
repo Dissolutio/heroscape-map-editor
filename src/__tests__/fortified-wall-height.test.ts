@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { pieceFootprints } from '../data/hexGrid/pieceFootprints'
+import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
+import { buildupJsonFileMap } from '../data/buildupMap'
+import { getFortifiedWallTopSupporters } from '../data/pieceSupport'
 import { piecesSoFar } from '../data/pieces'
+import useBoundStore from '../store/store'
 import { Pieces } from '../types'
 import { HEXGRID_HEX_HEIGHT } from '../utils/constants'
 import {
@@ -51,6 +55,43 @@ describe('Fortified Wall height', () => {
     expect(columns.size).toBe(piecesSoFar[Pieces.fortifiedWall].size)
     for (const levels of columns.values()) {
       expect(levels.sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7])
+    }
+  })
+})
+
+describe('a map with a Fortified Wall', () => {
+  it('can still be read after each placement', () => {
+    const store = useBoundStore.getState
+    const hexMap = {
+      ...store().hexMap,
+      shape: 'rectangle',
+      width: 14,
+      length: 12,
+    }
+    const coords = (q: number, r: number) => ({ q, r, s: -q - r })
+    const wall = {
+      uid: 'wall',
+      inventoryID: Pieces.fortifiedWall,
+      altitude: 0,
+      rotation: 0,
+      pieceCoords: coords(5, 5),
+    }
+    store().loadMap({ ...buildupJsonFileMap([wall], hexMap), hexMap })
+    for (const q of [1, 2, 3]) {
+      store().paintTile({
+        piece: piecesSoFar[Pieces.grass1],
+        clickedHexCoords: coords(q, 1),
+        altitude: 0,
+        rotation: 0,
+      })
+      const { boardPieces } = store()
+      expect(boardPieces).toHaveLength(1 + q)
+      expect(
+        getFortifiedWallTopSupporters(boardPieces, [coords(5, 5)], 7).map(
+          (piece) => piece.uid,
+        ),
+      ).toEqual(['wall'])
+      expect(getUnsupportedPieceUIDs(store())).toEqual([])
     }
   })
 })
