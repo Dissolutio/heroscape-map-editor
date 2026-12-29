@@ -5,6 +5,7 @@ import type { CameraControls } from '@react-three/drei'
 import React, { Suspense, useEffect, useRef, useState } from 'react'
 import type { Group, Object3DEventMap } from 'three'
 import { BuildDock } from '../controls/BuildDock'
+import { partitionResizeShiftMapLoads } from '../controls/resizeShiftMapLoads'
 import { PHONE_DOCK_QUERY } from '../controls/buildDock/layout'
 import UndoRedoButtonGroup from '../controls/UndoRedoButtonGroup'
 import { type ReleaseNoteEntry, decideReleaseNotes } from '../data/releaseNotes'
@@ -87,6 +88,27 @@ export default function HomePage({
   const toggleViewingLevel = useBoundStore((s) => s.toggleViewingLevel)
   const mapGroupRef = React.useRef<Group<Object3DEventMap> | null>(null)
   const [isResizing, setIsResizing] = useState(false)
+  const resizeShiftMapLoads = useRef(0)
+  useEffect(
+    () =>
+      useBoundStore.subscribe((state, previous) => {
+        const loads = state.mapLoadRevision - previous.mapLoadRevision
+        if (loads <= 0) return
+        const partition = partitionResizeShiftMapLoads(
+          loads,
+          resizeShiftMapLoads.current,
+        )
+        resizeShiftMapLoads.current = partition.ownLoads
+        if (partition.externalLoads > 0) setIsResizing(false)
+      }),
+    [],
+  )
+  useEffect(() => {
+    if (hexMap.shape === 'infinite' || isPdfOpen) setIsResizing(false)
+  }, [hexMap.shape, isPdfOpen])
+  const onResizeShiftMapLoad = () => {
+    resizeShiftMapLoads.current++
+  }
   // A number, so that a board change does not redraw the whole app.
   const maxLevel = useBoundStore(selectMaxLevel)
   const isAppReady = useAppReady()
@@ -160,6 +182,7 @@ export default function HomePage({
     hotkeyConfig,
     cameraControlsRef,
     mapGroupRef,
+    isResizing,
   })
 
   useEffect(() => {
@@ -306,6 +329,9 @@ export default function HomePage({
               <BuildDock
                 actions={buildActions}
                 cameraControlsRef={cameraControlsRef}
+                isResizing={isResizing}
+                setIsResizing={setIsResizing}
+                onResizeShiftMapLoad={onResizeShiftMapLoad}
               />
             )}
           </div>

@@ -991,6 +991,31 @@ html[data-camera-resistance-edge] .camera-dial-lock {
     display: none;
   }
 }
+
+@media (orientation: landscape) and (width >= 600px) and (height <= 500px) and (
+    pointer: coarse
+  ) {
+  :root:has(.dock-resize-shift) {
+    --side-dock: calc(clamp(284px, 52vw, 328px) + env(safe-area-inset-right));
+  }
+  .editor-main:has(
+    .build-controls-container[data-2d="true"]:has(.dock-resize-shift)
+  ) {
+    flex-direction: row;
+  }
+  .build-controls-container[data-2d="true"]:has(.dock-resize-shift) {
+    flex: 0 0 var(--side-dock);
+    width: var(--side-dock);
+    max-height: none;
+    border: 0;
+    border-left: 1px solid var(--border);
+    border-radius: 0;
+  }
+  #root:has(.build-controls-container[data-2d="true"]:has(.dock-resize-shift))
+    .snackbar-lane {
+    right: var(--side-dock);
+  }
+}
 @media (width >= 600px) and (height <= 500px) {
   .build-picker-contents {
     grid-template-columns: auto minmax(100px, 1fr) auto auto;

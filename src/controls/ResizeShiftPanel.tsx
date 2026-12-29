@@ -13,11 +13,13 @@ import {
   MAX_HEXAGON_MAP_DIMENSION,
   MAX_RECTANGLE_MAP_DIMENSION,
 } from '../utils/constants'
+import { PHONE_DOCK_QUERY } from './buildDock/layout'
 import {
   formatMapPhysicalDimension,
   formatMapPhysicalInches,
   getMapPhysicalSize,
 } from '../utils/mapPhysicalSize'
+import type { BoardPieces, HexMap } from '../types'
 import { HexDirectionPad } from './HexDirectionPad'
 
 function MapSizeStepper({
@@ -31,6 +33,8 @@ function MapSizeStepper({
   removeTitle,
   removeBlocked,
   removeBlockedTitle,
+  removeBlockedReason,
+  hidePhoneMeasurement = false,
   addDisabled,
   removeDisabled,
   onAdd,
@@ -46,6 +50,8 @@ function MapSizeStepper({
   removeTitle: string
   removeBlocked: boolean
   removeBlockedTitle: string
+  removeBlockedReason: string
+  hidePhoneMeasurement?: boolean
   addDisabled: boolean
   removeDisabled: boolean
   onAdd: () => void
@@ -54,9 +60,15 @@ function MapSizeStepper({
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
 
   return (
-    <>
-      <p className="m-0 text-sm">{label}</p>
-      <div className="flex items-center justify-center">
+    <div
+      className={`resize-map-size-stepper ${
+        hidePhoneMeasurement
+          ? 'resize-map-size-stepper--hide-phone-measurement'
+          : ''
+      }`}
+    >
+      <p className="resize-map-size-label m-0 text-sm">{label}</p>
+      <div className="resize-map-size-controls flex items-center justify-center">
         <SimpleTooltip
           title={removeBlocked ? removeBlockedTitle : ''}
           disabled={!removeBlocked}
@@ -89,20 +101,21 @@ function MapSizeStepper({
           <span aria-hidden="true">+</span>
         </IconButton>
       </div>
-      <p className="m-0 text-right text-sm [overflow-wrap:anywhere]">
+      <p className="resize-map-size-measurement m-0 text-right text-sm [overflow-wrap:anywhere]">
         {measurement}
       </p>
       {isTouchFirst && removeBlocked && (
-        <p className="col-span-3 m-0 text-muted-foreground text-xs">
-          {removeBlockedTitle}
+        <p className="resize-map-size-warning col-span-3 m-0 text-muted-foreground text-xs">
+          {removeBlockedReason}
         </p>
       )}
-    </>
+    </div>
   )
 }
 
-export const ResizeShiftPanel = () => {
+export const ResizeShiftPanel = ({ onMapLoad }: { onMapLoad: () => void }) => {
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
+  const isPhoneDock = useMediaQuery(PHONE_DOCK_QUERY)
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const hexMap = useBoundStore((s) => s.hexMap)
@@ -112,6 +125,12 @@ export const ResizeShiftPanel = () => {
   const clearPreview = () => setPiecePreviews(null)
 
   useEffect(() => () => setPiecePreviews(null), [setPiecePreviews])
+
+  const loadEditedMap = (boardPieces: BoardPieces, hexMap: HexMap) => {
+    const map = buildupJsonFileMap(boardPieces, hexMap)
+    onMapLoad()
+    loadMap(map)
+  }
 
   const previewAllPiecesMove = (direction: number) => {
     const shifted = shiftAllPieces(
@@ -147,7 +166,7 @@ export const ResizeShiftPanel = () => {
     const newHexMap = shifted.objectiveMarkers.length
       ? { ...hexMap, objectiveMarkers: shifted.objectiveMarkers }
       : hexMap
-    loadMap(buildupJsonFileMap(shifted.boardPieces, newHexMap))
+    loadEditedMap(shifted.boardPieces, newHexMap)
     // Refresh the preview from the new positions so hovering while clicking
     // always shows the next step (or none, if the next step is refused).
     const next = shiftAllPieces(
@@ -161,7 +180,7 @@ export const ResizeShiftPanel = () => {
   }
   const resizeAndLoad = (dimension: 'length' | 'width', delta: 1 | -1) => {
     const resized = resizeMap(hexMap, boardPieces, dimension, delta)
-    loadMap(buildupJsonFileMap(resized.boardPieces, resized.hexMap))
+    loadEditedMap(resized.boardPieces, resized.hexMap)
   }
   // Memoized: the fit walks every piece, and this tab re-renders often.
   const trimResult = useMemo(
@@ -181,7 +200,7 @@ export const ResizeShiftPanel = () => {
             : 'This will remove all extra hexes from the edges of a map, potentially reducing its size.'
   const trimMapAction = () => {
     if (trimDisabled || !trimResult.ok) return
-    loadMap(buildupJsonFileMap(trimResult.boardPieces, trimResult.hexMap))
+    loadEditedMap(trimResult.boardPieces, trimResult.hexMap)
     useBoundStore.getState().recordActionLog({
       type: 'trim',
       length: trimResult.hexMap.length,
@@ -208,21 +227,37 @@ export const ResizeShiftPanel = () => {
     : hexMap.shape === 'hexagon'
       ? 'Remove one outer ring of hexes'
       : 'Remove one column of hexes from the east side'
+  const lengthShrinkReason =
+    hexMap.shape === 'hexagon'
+      ? 'Outer ring has pieces.'
+      : 'South row has pieces.'
+  const widthShrinkReason =
+    hexMap.shape === 'hexagon'
+      ? 'Outer ring has pieces.'
+      : 'East column has pieces.'
+  const trimDisabledReason =
+    trimResult.ok && trimResult.note === 'empty'
+      ? 'Nothing to trim.'
+      : trimResult.ok && trimResult.note === 'too-wide'
+        ? 'Trim would exceed max width.'
+        : trimResult.ok && trimResult.note === 'too-long'
+          ? 'Trim would exceed max length.'
+          : 'Already trimmed.'
   return (
     <section
       id="resize-shift-panel"
       aria-label="Resize / Shift"
-      className="overflow-y-auto rounded-lg border bg-card p-1 text-card-foreground shadow-lg"
+      className="resize-shift-panel overflow-y-auto rounded-lg border bg-card p-1 text-card-foreground shadow-lg"
     >
       <Card className="rounded-sm border-0">
-        <CardContent>
+        <CardContent className="resize-shift-size-content">
           <div className="mb-1.5 flex justify-between">
             <p className="m-0 text-muted-foreground text-sm">Map size</p>
             <p className="m-0 text-muted-foreground text-sm">
               {hexMap.shape === 'hexagon' ? 'Hexagon' : 'Rectangle'}
             </p>
           </div>
-          <div className="grid grid-cols-[52px_82px_minmax(0,1fr)] items-center gap-x-1 gap-y-0.5">
+          <div className="resize-shift-size-grid grid grid-cols-[52px_82px_minmax(0,1fr)] items-center gap-x-1 gap-y-0.5">
             {hexMap.shape === 'hexagon' ? (
               <>
                 <MapSizeStepper
@@ -235,6 +270,7 @@ export const ResizeShiftPanel = () => {
                   )} in (${Math.round(physicalSize.lengthCm)} × ${Math.round(
                     physicalSize.widthCm,
                   )} cm)`}
+                  hidePhoneMeasurement
                   valueTestId="map-size-length-value"
                   addLabel="Add an outer ring"
                   removeLabel="Remove the outer ring"
@@ -242,6 +278,7 @@ export const ResizeShiftPanel = () => {
                   removeTitle={lengthShrinkTitle}
                   removeBlocked={lengthShrinkBlockedByPieces}
                   removeBlockedTitle={lengthShrinkTitle}
+                  removeBlockedReason={lengthShrinkReason}
                   addDisabled={hexMap.length >= MAX_HEXAGON_MAP_DIMENSION}
                   removeDisabled={
                     hexMap.length <= 1 || lengthShrinkBlockedByPieces
@@ -259,6 +296,7 @@ export const ResizeShiftPanel = () => {
                     physicalSize.lengthIn,
                     physicalSize.lengthCm,
                   )}
+                  hidePhoneMeasurement
                   valueTestId="map-size-length-value"
                   addLabel="Add a row on the south side"
                   removeLabel="Remove the south row"
@@ -266,6 +304,7 @@ export const ResizeShiftPanel = () => {
                   removeTitle={lengthShrinkTitle}
                   removeBlocked={lengthShrinkBlockedByPieces}
                   removeBlockedTitle={lengthShrinkTitle}
+                  removeBlockedReason={lengthShrinkReason}
                   addDisabled={hexMap.length >= MAX_RECTANGLE_MAP_DIMENSION}
                   removeDisabled={
                     hexMap.length <= 1 || lengthShrinkBlockedByPieces
@@ -280,6 +319,7 @@ export const ResizeShiftPanel = () => {
                     physicalSize.widthIn,
                     physicalSize.widthCm,
                   )}
+                  hidePhoneMeasurement
                   valueTestId="map-size-width-value"
                   addLabel="Add a column on the east side"
                   removeLabel="Remove the east column"
@@ -287,6 +327,7 @@ export const ResizeShiftPanel = () => {
                   removeTitle={widthShrinkTitle}
                   removeBlocked={widthShrinkBlockedByPieces}
                   removeBlockedTitle={widthShrinkTitle}
+                  removeBlockedReason={widthShrinkReason}
                   addDisabled={hexMap.width >= MAX_RECTANGLE_MAP_DIMENSION}
                   removeDisabled={
                     hexMap.width <= 1 || widthShrinkBlockedByPieces
@@ -297,16 +338,42 @@ export const ResizeShiftPanel = () => {
               </>
             )}
             {hexMap.shape === 'rectangle' && (
-              <>
-                <p className="m-0 text-sm">Diagonal</p>
+              <div className="resize-map-size-stepper resize-map-size-diagonal">
+                <p className="resize-map-size-label m-0 text-sm">Diagonal</p>
                 <div />
-                <p className="m-0 text-right text-sm [overflow-wrap:anywhere]">
+                <p className="resize-map-size-measurement m-0 text-right text-sm [overflow-wrap:anywhere]">
                   {formatMapPhysicalDimension(
                     physicalSize.diagonalIn,
                     physicalSize.diagonalCm,
                   )}
                 </p>
-              </>
+              </div>
+            )}
+          </div>
+          <div className="resize-shift-phone-physical-size m-0">
+            {formatMapPhysicalInches(physicalSize.lengthIn)} ×{' '}
+            {formatMapPhysicalInches(physicalSize.widthIn)} in (
+            {Math.round(physicalSize.lengthCm)} ×{' '}
+            {Math.round(physicalSize.widthCm)} cm)
+          </div>
+          <div className="resize-shift-trim">
+            <SimpleTooltip title={trimTooltip} disabled={!trimDisabled}>
+              <span>
+                <Button
+                  aria-label="Trim map"
+                  disabled={trimDisabled}
+                  onClick={trimMapAction}
+                  size="sm"
+                  title={trimTooltip}
+                >
+                  Trim map
+                </Button>
+              </span>
+            </SimpleTooltip>
+            {isTouchFirst && trimDisabled && (
+              <p className="resize-shift-trim-reason m-0 text-muted-foreground text-xs">
+                {trimDisabledReason}
+              </p>
             )}
           </div>
         </CardContent>
@@ -315,33 +382,17 @@ export const ResizeShiftPanel = () => {
       <Card className="rounded-sm border-0">
         <CardContent>
           <p className="m-0 mb-1.5 text-muted-foreground text-sm">
-            Shift all pieces in 1 direction
+            Shift all pieces
           </p>
-          <HexDirectionPad
-            label="Move all pieces"
-            onMove={movePieces}
-            onPreviewMove={previewAllPiecesMove}
-            onClearPreview={clearPreview}
-          />
-          <SimpleTooltip title={trimTooltip} disabled={!trimDisabled}>
-            <span>
-              <Button
-                aria-label="Trim map"
-                disabled={trimDisabled}
-                onClick={trimMapAction}
-                size="sm"
-                className="ml-2 align-middle"
-                title={trimTooltip}
-              >
-                Trim map
-              </Button>
-            </span>
-          </SimpleTooltip>
-          {isTouchFirst && trimDisabled && (
-            <p className="m-0 mt-1 text-muted-foreground text-xs">
-              {trimTooltip}
-            </p>
-          )}
+          <div className="resize-shift-direction-pad">
+            <HexDirectionPad
+              label="Move all pieces"
+              onMove={movePieces}
+              onPreviewMove={previewAllPiecesMove}
+              onClearPreview={clearPreview}
+              compactPhone={isPhoneDock}
+            />
+          </div>
         </CardContent>
       </Card>
     </section>

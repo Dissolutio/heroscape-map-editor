@@ -863,6 +863,119 @@
   text-align: center;
   font-weight: 700;
 }
+.dock-resize-shift {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+  overflow: hidden;
+  background: var(--card);
+  color: var(--card-foreground);
+}
+.dock-resize-shift-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 44px;
+}
+.dock-resize-shift-header .dock-level {
+  min-width: 0;
+}
+.dock-resize-shift-header .mobile-quick-actions {
+  display: none;
+}
+.dock-resize-shift-header .mobile-quick-actions button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.dock-resize-shift-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.dock-resize-shift #resize-shift-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 4px;
+  width: 100%;
+  max-height: 100%;
+}
+.dock-resize-shift #resize-shift-panel > * {
+  min-width: 0;
+}
+.dock-resize-shift .resize-shift-size-content {
+  padding: 2px;
+}
+.dock-resize-shift .resize-shift-phone-physical-size {
+  display: none;
+}
+.dock-resize-shift .resize-map-size-stepper {
+  display: contents;
+}
+.dock-resize-shift .resize-shift-trim button {
+  margin-top: 0;
+}
+.dock-resize-shift .resize-shift-trim {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dock-resize-shift .resize-shift-trim-reason {
+  font-size: 10px;
+}
+.dock-resize-shift .resize-shift-direction-pad > [role="group"] {
+  margin-inline: auto;
+}
+.dock-resize-shift .hex-direction-pad--phone {
+  display: grid;
+  width: max-content;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(3, 44px);
+  gap: 0;
+  padding: 0;
+}
+.dock-resize-shift .hex-direction-pad--phone > button {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.dock-resize-shift .hex-direction-pad--phone > button:nth-child(1) {
+  grid-area: 1 / 1;
+}
+.dock-resize-shift .hex-direction-pad--phone > button:nth-child(2) {
+  grid-area: 1 / 3;
+}
+.dock-resize-shift .hex-direction-pad--phone > button:nth-child(3) {
+  grid-area: 2 / 1;
+}
+.dock-resize-shift .hex-direction-pad--phone > button:nth-child(4) {
+  grid-area: 2 / 3;
+}
+.dock-resize-shift .hex-direction-pad--phone > button:nth-child(5) {
+  grid-area: 3 / 1;
+}
+.dock-resize-shift .hex-direction-pad--phone > button:nth-child(6) {
+  grid-area: 3 / 3;
+}
+.dock-resize-shift button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.dock-resize-shift[data-view="2d"] #resize-shift-panel {
+  grid-template-columns: minmax(0, 1fr);
+}
+:is(.pull-dock, .build-controls-container):has(.dock-resize-shift)
+  > :not(.dock-resize-shift) {
+  visibility: hidden;
+}
 .pull-dock:has(.dock-box-bar)
   :is(.active-stock, .build-toolbox, .build-picker-contents) {
   visibility: hidden;
@@ -990,5 +1103,95 @@
   .editor-canvas .build-map-history button {
     min-width: 44px;
     min-height: 44px;
+  }
+}
+@media (width < 600px) and (orientation: portrait),
+  (orientation: landscape) and (width >= 480px) and (height <= 500px) and (
+    pointer: coarse
+  ) {
+  .dock-resize-shift #resize-shift-panel {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    max-height: none;
+    gap: 2px;
+    padding-block: 3px 0;
+  }
+  .dock-resize-shift[data-view="2d"] #resize-shift-panel {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  }
+  .dock-resize-shift .resize-shift-size-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .dock-resize-shift .resize-map-size-stepper {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 2px;
+  }
+  .dock-resize-shift .resize-map-size-label {
+    overflow: hidden;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .dock-resize-shift .resize-map-size-measurement,
+  .dock-resize-shift .resize-map-size-warning {
+    grid-column: 1 / -1;
+  }
+  .dock-resize-shift .resize-map-size-measurement {
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 12px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .dock-resize-shift
+    .resize-map-size-stepper--hide-phone-measurement
+    .resize-map-size-measurement {
+    display: none;
+  }
+  .dock-resize-shift .resize-map-size-warning {
+    font-size: 10px;
+    line-height: 12px;
+  }
+  .dock-resize-shift .resize-shift-phone-physical-size {
+    display: block;
+    overflow: hidden;
+    font-size: 10px;
+    line-height: 12px;
+    white-space: nowrap;
+  }
+  .dock-resize-shift .resize-shift-size-content > div:first-child {
+    margin-bottom: 0;
+    font-size: 12px;
+  }
+  .dock-resize-shift .resize-shift-size-content > div:first-child p {
+    font-size: 12px;
+  }
+  .dock-resize-shift .resize-shift-size-content {
+    padding-block: 0;
+  }
+  .dock-resize-shift
+    #resize-shift-panel
+    > [data-slot="card"]
+    + [data-slot="card"]
+    > [data-slot="card-content"] {
+    padding: 8px;
+  }
+  .dock-resize-shift .resize-map-size-diagonal > div {
+    display: none;
+  }
+  .dock-resize-shift .resize-map-size-diagonal .resize-map-size-label {
+    grid-column: 1;
+  }
+  .dock-resize-shift .resize-map-size-diagonal .resize-map-size-measurement {
+    grid-column: 2;
+    text-align: right;
+  }
+}
+@media (width < 600px) and (orientation: portrait) {
+  .dock-resize-shift {
+    top: auto;
+    height: min(calc(100% + 110px), calc(100dvh - 3.5rem));
   }
 }

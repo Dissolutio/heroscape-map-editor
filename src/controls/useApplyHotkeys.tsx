@@ -177,6 +177,16 @@ const STANDARD_PIECE_SIZES = new Set<number>([
   STANDARD_PIECE_SIZE_HOTKEYS['5'],
 ])
 
+const RESIZE_SHIFT_SAFE_HOTKEYS = new Set([
+  'incrementViewingLevel',
+  'decrementViewingLevel',
+  'handleToggleIsOrthoCam',
+  'handleToggleIsCameraDisabled',
+  'zoomToMap',
+  'undoWorld',
+  'redoWorld',
+])
+
 function getLevelLimits(state: AppState) {
   const { boardPieces, boardHexes, is2DOpen, isPdfOpen } = state
   const overlayLevel = getOverlayLevel(boardPieces, boardHexes)
@@ -246,10 +256,12 @@ export const useApplyHotkeys = ({
   cameraControlsRef,
   mapGroupRef,
   hotkeyConfig,
+  isResizing,
 }: {
   cameraControlsRef: RefObject<CameraControls>
   mapGroupRef: RefObject<Group<Object3DEventMap>>
   hotkeyConfig: { [key: string]: string | undefined }
+  isResizing: boolean
 }) => {
   const lastNonDragRotationAt = useRef<number | null>(null)
   const penMode = useBoundStore((s) => s.penMode)
@@ -611,7 +623,11 @@ export const useApplyHotkeys = ({
 
   const activeHotkeys = Object.keys(hotkeyConfig).filter((key) => {
     const action = hotkeyConfig[key]
-    return action !== undefined && actionMap[action] !== undefined
+    return (
+      action !== undefined &&
+      actionMap[action] !== undefined &&
+      (!isResizing || RESIZE_SHIFT_SAFE_HOTKEYS.has(action))
+    )
   })
   useHotkeys(
     activeHotkeys,

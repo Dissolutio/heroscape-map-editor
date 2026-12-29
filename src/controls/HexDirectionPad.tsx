@@ -17,6 +17,7 @@ export function HexDirectionPad({
   disabledDirections,
   isRing = false,
   isSmall = false,
+  compactPhone = false,
   onHoldStart,
   onHoldEnd,
 }: {
@@ -29,6 +30,7 @@ export function HexDirectionPad({
   isRing?: boolean
   /** The same circle for a mouse, in the selected piece panel. */
   isSmall?: boolean
+  compactPhone?: boolean
   onHoldStart?: (direction: number) => void
   onHoldEnd?: () => void
 }) {
@@ -40,10 +42,16 @@ export function HexDirectionPad({
       className={
         isRing
           ? `hex-direction-ring${isSmall ? ' hex-direction-ring--small' : ''}`
-          : 'grid w-max grid-cols-[repeat(4,48px)] grid-rows-[48px] gap-x-0.5 py-6'
+          : compactPhone
+            ? 'hex-direction-pad--phone'
+            : 'grid w-max grid-cols-[repeat(4,48px)] grid-rows-[48px] gap-x-0.5 py-6'
       }
       // Set by FollowCameraTurn, where the pad follows the camera.
-      style={{ transform: 'rotate(var(--camera-turn, 0rad))' }}
+      style={
+        compactPhone
+          ? undefined
+          : { transform: 'rotate(var(--camera-turn, 0rad))' }
+      }
     >
       {HEX_DIRECTION_BUTTONS.map(
         ({ direction, name, glyph, column, offset }) => {
@@ -84,10 +92,12 @@ export function HexDirectionPad({
                     {
                       transform: `rotate(${direction * 60}deg) translateX(var(--ring-radius)) rotate(${direction * -60}deg)`,
                     }
-                  : {
-                      gridColumn: column,
-                      transform: `translateY(${offset * 100}%)`,
-                    }
+                  : compactPhone
+                    ? undefined
+                    : {
+                        gridColumn: column,
+                        transform: `translateY(${offset * 100}%)`,
+                      }
               }
             >
               {glyph}

@@ -39,6 +39,7 @@ import { MobileQuickActions } from './MobileQuickActions'
 import ObjectiveMarkerControls from './ObjectiveMarkerControls'
 import { PhoneMarkerBar } from './PhoneMarkerBar'
 import { PiecePicker } from './PiecePicker'
+import { ResizeShiftDock } from './ResizeShiftDock'
 import { SelectedPieceToolbox } from './SelectedPieceToolbox'
 import { TouchBoxBar } from './TouchBoxBar'
 import UndoRedoButtonGroup from './UndoRedoButtonGroup'
@@ -51,9 +52,15 @@ import './buildDock/buildDock.css'
 export function BuildDock({
   actions,
   cameraControlsRef,
+  isResizing,
+  setIsResizing,
+  onResizeShiftMapLoad,
 }: {
   cameraControlsRef: RefObject<CameraControls>
   actions: ReturnType<typeof useApplyHotkeys>
+  isResizing: boolean
+  setIsResizing: (value: boolean) => void
+  onResizeShiftMapLoad: () => void
 }) {
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const selectedObjectiveMarkerUID = useBoundStore(
@@ -65,8 +72,9 @@ export function BuildDock({
   const isTouchBoxing = useBoundStore((s) => s.touchBox !== null)
   // The box is drawn on the 2D or 3D view, and goes when that view does.
   useEffect(() => {
-    if (is2DOpen || isPdfOpen) useBoundStore.getState().setTouchBox(null)
-  }, [is2DOpen, isPdfOpen])
+    if (is2DOpen || isPdfOpen || isResizing)
+      useBoundStore.getState().setTouchBox(null)
+  }, [is2DOpen, isPdfOpen, isResizing])
   useEffect(() => () => useBoundStore.getState().setTouchBox(null), [])
 
   const phone = useMediaQuery(PHONE_DOCK_QUERY)
@@ -155,6 +163,13 @@ export function BuildDock({
         className="build-controls-container"
         data-2d="true"
       >
+        {isResizing && (
+          <ResizeShiftDock
+            actions={actions}
+            onClose={() => setIsResizing(false)}
+            onMapLoad={onResizeShiftMapLoad}
+          />
+        )}
         <MobileQuickActions actions={actions} />
         <div className="build-picker-contents">
           <ViewingLevelInput actions={actions} />
@@ -196,6 +211,13 @@ export function BuildDock({
       data-few={few}
       className="pull-dock bg-card border-t"
     >
+      {isResizing && (
+        <ResizeShiftDock
+          actions={actions}
+          onClose={() => setIsResizing(false)}
+          onMapLoad={onResizeShiftMapLoad}
+        />
+      )}
       {isShowingToolbox && !phone && (
         <div className="build-picker-contents">{toolbox}</div>
       )}

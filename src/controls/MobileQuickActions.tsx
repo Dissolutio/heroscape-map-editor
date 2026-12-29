@@ -6,8 +6,10 @@ import UndoRedoButtonGroup from './UndoRedoButtonGroup'
 
 export function MobileQuickActions({
   actions,
+  showUndoRedo = true,
 }: {
   actions: ReturnType<typeof useApplyHotkeys>
+  showUndoRedo?: boolean
 }) {
   const is2DOpen = useBoundStore((s) => s.is2DOpen)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
@@ -18,7 +20,7 @@ export function MobileQuickActions({
       aria-label="Mobile build actions"
       className="mobile-quick-actions"
     >
-      {is2DOpen && <UndoRedoButtonGroup compact />}
+      {is2DOpen && showUndoRedo && <UndoRedoButtonGroup compact />}
       <IconButton
         aria-label="Level Down"
         title="View one level down"

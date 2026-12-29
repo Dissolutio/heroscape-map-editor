@@ -16,7 +16,6 @@ import {
   MdSwapHoriz,
 } from 'react-icons/md'
 import { FileControlsTab } from '../controls/FileControlsTab'
-import { ResizeShiftPanel } from '../controls/ResizeShiftPanel'
 import { ControlTabsListItemButton as Row } from '../controls/ControlTabsListItemButton'
 import { AdaptToCollectionDialog } from '../controls/AdaptToCollectionDialog'
 import { ControlsWidthContextProvider } from '../controls/useControlWidth'
@@ -131,13 +130,8 @@ export function MapMenu({
                     icon={<MdOpenWith />}
                     ariaExpanded={isResizing}
                     ariaControls="resize-shift-panel"
-                    onClick={() => setIsResizing(!isResizing)}
+                    onClick={() => launch(() => setIsResizing(!isResizing))}
                   />
-                  {isResizing && (
-                    <div className="px-2">
-                      <ResizeShiftPanel />
-                    </div>
-                  )}
                 </>
               )}
               <MapShapeControls />
