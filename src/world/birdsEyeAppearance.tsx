@@ -289,7 +289,11 @@ export function BirdsEyeHitTestOnly({ children }: PropsWithChildren) {
     const manager = createBirdsEyeAppearance(group.current, 1, true)
     return () => manager.dispose()
   }, [])
-  return <group ref={group}>{children}</group>
+  return (
+    <group ref={group} userData={{ birdsEyeHitTestOnly: true }}>
+      {children}
+    </group>
+  )
 }
 
 export function BirdsEyeAppearance({

@@ -61,7 +61,10 @@ import { lazyWithRetry } from '../utils/lazyWithRetry.ts'
 import { UnsupportedOverlay } from './UnsupportedOverlay.tsx'
 import { isPointerReleaseMoved } from '../utils/pointerGesture'
 import { BirdsEyeAppearance } from './birdsEyeAppearance.tsx'
-import { filterBirdsEyeIntersections } from './birdsEyePicking.ts'
+import {
+  filterBirdsEyeIntersections,
+  getBirdsEyeIntersectionPieceUID,
+} from './birdsEyePicking.ts'
 import type { GenericTerrainColorSettings } from './maphex/genericTerrainColors.ts'
 import { BirdsEyeGridLines } from './BirdsEyeGridLines.tsx'
 import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode.tsx'
@@ -125,7 +128,11 @@ function RightClickPieceCapture({
             )
           : undefined
       const intersections = visibilityRef.current
-        ? filterBirdsEyeIntersections(rawIntersections, lowerVoidPieceUIDs)
+        ? filterBirdsEyeIntersections(
+            rawIntersections,
+            event.pointerType === 'touch',
+            lowerVoidPieceUIDs,
+          )
         : rawIntersections
       let uid: string | undefined
       let markerUID: string | undefined
@@ -144,6 +151,7 @@ function RightClickPieceCapture({
           }
           object = object.parent
         }
+        uid ??= getBirdsEyeIntersectionPieceUID(intersection)
         if (uid || markerUID) break
       }
 
@@ -700,6 +708,7 @@ function BirdsEyeMapGeometry({
                   <Suspense fallback={null}>
                     <FlatBirdsEyeGeometry
                       boardHexes={hexes}
+                      pickBoardHexes={boardHexes}
                       pieces={pieces}
                       visibility={visibility}
                       hiddenPieceUIDs={hiddenPieceUIDs}
