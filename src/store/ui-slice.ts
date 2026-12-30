@@ -207,8 +207,6 @@ export interface UISlice {
   toggleHoveredWorldPoint: (point?: { x: number; z: number }) => void
   viewingLevel: number
   toggleViewingLevel: (level: number) => void
-  is2DOpen: boolean
-  toggleIs2DOpen: (b: boolean) => void
   isPdfOpen: boolean
   toggleIsPdfOpen: (b: boolean) => void
   useHighQualityForPicture: boolean
@@ -1098,7 +1096,6 @@ const createUISlice: StateCreator<
     }
     set(() => ({
       cameraMode,
-      is2DOpen: false,
       isPdfOpen: false,
       ...(cameraMode === 'birdsEye'
         ? {
@@ -1325,14 +1322,6 @@ const createUISlice: StateCreator<
     set(
       produce((s) => {
         s.isLightsAndShadowsRender = b
-      }),
-    ),
-  is2DOpen: false,
-  toggleIs2DOpen: (b: boolean) =>
-    set(
-      produce((s) => {
-        s.isPdfOpen = false
-        s.is2DOpen = b
       }),
     ),
   isPdfOpen: false,

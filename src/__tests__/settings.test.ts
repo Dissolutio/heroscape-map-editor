@@ -1037,7 +1037,6 @@ describe('settings persistence', () => {
     store.setState({
       viewingLevel: 4,
       selectedPieceIDs: ['selected-piece'],
-      is2DOpen: true,
       isPdfOpen: true,
     })
     store.getState().toggleIsOrthoCam(false)
@@ -1049,7 +1048,6 @@ describe('settings persistence', () => {
       isLightsAndShadowsRender: false,
       viewingLevel: 4,
       selectedPieceIDs: ['selected-piece'],
-      is2DOpen: false,
       isPdfOpen: false,
     })
     store.getState().setCameraMode('free')
@@ -1093,7 +1091,6 @@ describe('settings persistence', () => {
       'isPhoneMultiSelect',
       'touchBox',
       'isShowObjectiveMarkers',
-      'is2DOpen',
       'isPdfOpen',
       'viewingLevel',
       'penMode',

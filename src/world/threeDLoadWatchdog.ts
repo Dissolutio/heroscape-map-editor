@@ -3,7 +3,7 @@
 // If something the 3D view suspends on never settles (a blocked worker, a
 // model or texture that never loads), React keeps showing the fallback
 // forever. The watchdog lets the fallback give up after a while, offer the
-// 2D view instead, and report the hang once per session.
+// Print instead, and report the hang once per session.
 //
 // Keep this module free of three.js imports: the fallback that uses it lives
 // in the main bundle, outside the lazily loaded 3D chunk.

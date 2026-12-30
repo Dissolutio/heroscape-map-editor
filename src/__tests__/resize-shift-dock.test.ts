@@ -1,7 +1,6 @@
 import { type ReactElement, createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import useBoundStore from '../store/store'
 import { ResizeShiftDock } from '../controls/ResizeShiftDock'
 import type { useApplyHotkeys } from '../controls/useApplyHotkeys'
 import { partitionResizeShiftMapLoads } from '../controls/resizeShiftMapLoads'
@@ -39,24 +38,19 @@ describe('Resize / Shift dock', () => {
   })
 
   it('leaves Undo and Redo on the map on phone layouts', () => {
-    const originalIs2DOpen = useBoundStore.getState().is2DOpen
     media.phoneLayout = true
     try {
-      for (const is2DOpen of [false, true]) {
-        useBoundStore.setState({ is2DOpen })
-        const markup = renderToStaticMarkup(
-          h(ResizeShiftDock, {
-            actions,
-            onClose: () => undefined,
-            onMapLoad: () => undefined,
-          }) as ReactElement,
-        )
+      const markup = renderToStaticMarkup(
+        h(ResizeShiftDock, {
+          actions,
+          onClose: () => undefined,
+          onMapLoad: () => undefined,
+        }) as ReactElement,
+      )
 
-        expect(markup).not.toContain('Undo (')
-        expect(markup).not.toContain('Redo (')
-      }
+      expect(markup).not.toContain('Undo (')
+      expect(markup).not.toContain('Redo (')
     } finally {
-      useBoundStore.setState({ is2DOpen: originalIs2DOpen })
       media.phoneLayout = false
     }
   })

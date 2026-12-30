@@ -85,7 +85,7 @@ const SETTINGS_HELP_TEXT = {
   svgOverlay:
     'Enable/disable an overlay level of the map with startzones, objectives, and glyphs (they will not be shown on their placed levels)',
   svgLevelLogo:
-    'Enable/disable the illustrated level plaque added above the map when downloading SVGs (it is never shown in the 2D view itself)',
+    'Enable/disable the illustrated level plaque added above the map when downloading SVGs',
   svgLiveText:
     'For designers with Proxima Nova installed. In Illustrator, select all, then Type > Create Outlines and Object > Expand Appearance, so the logo scales cleanly.',
   svgTileLetters:
@@ -132,7 +132,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const resetSettings = useBoundStore((s) => s.resetSettings)
   const [hotkeys, setHotkeys] = React.useState(false)
   const showHotkeyHints = useHotkeyHintVisibility()
-  const is3D = useBoundStore((s) => !s.is2DOpen && !s.isPdfOpen)
+  const is3D = useBoundStore((s) => !s.isPdfOpen)
   return (
     <section
       ref={panelRef}
@@ -373,9 +373,8 @@ function PictureControls() {
         },
         waitForSettledFrames,
         capture: () => {
-          const { is2DOpen: show2D, isPdfOpen: showPdf } =
-            useBoundStore.getState()
-          return !show2D && !showPdf && publish(EVENTS.savePng)
+          const { isPdfOpen: showPdf } = useBoundStore.getState()
+          return !showPdf && publish(EVENTS.savePng)
         },
         warn: () =>
           enqueueSnackbar(
