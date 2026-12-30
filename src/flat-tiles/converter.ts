@@ -1,3 +1,4 @@
+import { getTicallaOrientationLine } from '../pdf-svg-shared/ticallaOrientationLine'
 import {
   BufferGeometry,
   Shape,
@@ -126,6 +127,8 @@ export type FlatTileLabel = {
   maxWidth: number
   /** The SVG view's text color for this piece. */
   color: string
+  /** Omit the contrast outline around this label. */
+  noOutline?: boolean
   /**
    * Set for words written along a wall: the wall's direction on the board, in
    * radians from +X toward +Z. Without it, the text is upright on screen.
@@ -683,7 +686,7 @@ const createHiveDecorations = (
     ]
   })
 
-  return [
+  const layers = [
     ...polygonsToDecorations([svgPointsToWorld(footprint)], fillColor),
     ...polygonsToDecorations(
       [svgPointsToWorld(outline)],
@@ -693,6 +696,11 @@ const createHiveDecorations = (
     ...blobStroke,
     ...ellipseDecorations,
   ]
+  // Separate overlapping hive artwork to avoid depth fighting.
+  layers.forEach(({ geometry }, index) => {
+    geometry.translate(0, index * 0.0008, 0)
+  })
+  return layers
 }
 
 const parseHiveBlobPath = () => {
@@ -1025,6 +1033,28 @@ const artworkDecorationsForPiece = (
     ]
   }
   if (
+    [Pieces.brush9, Pieces.palm14, Pieces.palm15, Pieces.palm16].some(
+      (id) => id === inventoryID,
+    )
+  ) {
+    const line = getTicallaOrientationLine(
+      SVG_HEX_RADIUS,
+      SVG_TREE_JUNGLE_OUTCROP_BORDER_WIDTH,
+    )
+    return polygonsToDecorations(
+      [
+        svgPointsToWorld(
+          capsulePoints(
+            { x: line.x1, y: line.y1 },
+            { x: line.x2, y: line.y2 },
+            SHROUDSHROOM13_ORIGIN_LINE_WIDTH,
+          ),
+        ),
+      ],
+      SHROUDSHROOM13_ORIGIN_LINE_COLOR,
+    )
+  }
+  if (
     piecesSoFar[inventoryID].terrain === HexTerrain.palm ||
     piecesSoFar[inventoryID].terrain === HexTerrain.brush
   ) {
@@ -1135,17 +1165,12 @@ const artworkDecorationsForPiece = (
     inventoryID === Pieces.castleArch ||
     inventoryID === Pieces.castleArchNoDoor
   ) {
-    const underlay =
-      get3HexStraightSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS).corners
     const arch = getCastleArchSvgFilledSilhouettePoints(
       HEXGRID_HEX_RADIUS,
       width,
       width / 4,
     ).corners
-    return [
-      ...polygonsToDecorations([underlay], fillColor),
-      ...polygonsToDecorations([arch], castleColor),
-    ]
+    return polygonsToDecorations([arch], castleColor)
   }
   return []
 }
@@ -1192,6 +1217,8 @@ const artworkLabelsForPiece = (inventoryID: string, rotation = 0) => {
       fontSize: size.fontSize * HEXGRID_HEX_RADIUS,
       maxWidth: size.maxWidth * HEXGRID_HEX_RADIUS,
       color: labelColorFor(inventoryID, piece.terrain),
+      ...((piece.terrain === HexTerrain.glyphPower ||
+        piece.terrain === HexTerrain.glyphTreasure) && { noOutline: true }),
       ...(wallAngle === undefined ? {} : { wallAngle }),
     })
   }
@@ -1555,7 +1582,13 @@ const borderColorFor = (
 ) => {
   const hex = svgColorHex(inventoryID, terrain)
   const colorBorder = getSvgHexBorderColor(hex)
-  if (terrain === HexTerrain.toxicOutcrop) return colorBorder
+  if (
+    terrain === HexTerrain.toxicOutcrop ||
+    terrain === HexTerrain.castleWall ||
+    terrain === HexTerrain.castleBase ||
+    terrain === HexTerrain.laurWall
+  )
+    return colorBorder
   return getExportBorderColor({
     terrain,
     isFluid: isFluidTerrainHex(terrain),
@@ -1673,9 +1706,14 @@ const makeRecipe = (
         outlineWidth,
       )
     : undefined
-  const fillGeometry = source
-    ? geometryForPoints(source.fill.corners)
-    : undefined
+  const isCastleArch =
+    inventoryID === Pieces.castleArch || inventoryID === Pieces.castleArchNoDoor
+  // The door silhouette overlaps its backing. Use the lower fill layer for
+  // the backing so the two surfaces do not compete for the same depth.
+  const fillPoints = isCastleArch
+    ? get3HexStraightSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS).corners
+    : source?.fill.corners
+  const fillGeometry = fillPoints ? geometryForPoints(fillPoints) : undefined
   const borderGeometry =
     source && piece.terrain !== HexTerrain.startZone
       ? geometryForPoints(source.outline.corners, true)

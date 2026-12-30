@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { Float32BufferAttribute, BufferGeometry } from 'three'
-import type { BoardHexes } from '../types'
+import type { BoardHexes, BoardPiece } from '../types'
+import { FLAT_TILE_DECORATION_Y_OFFSET } from '../data/flatBirdsEye'
 import { isFluidTerrainHex } from '../utils/board-utils'
 import {
   HEXGRID_EMPTYHEX_HEIGHT,
@@ -29,13 +30,26 @@ function getGridSurfaceY(terrain: string, y: number) {
   return y + HEXGRID_HEXCAP_HEIGHT / 2 + 0.002
 }
 
-function makeGridGeometry(hexes: ReturnType<typeof getBirdsEyeGridHexes>) {
+export function makeBirdsEyeGridGeometry(
+  hexes: ReturnType<typeof getBirdsEyeGridHexes>,
+  flatPieces?: readonly BoardPiece[],
+) {
+  const flatPiecesByUID = flatPieces
+    ? new Map(flatPieces.map((piece) => [piece.uid, piece]))
+    : undefined
   const positions: number[] = []
   const seenEdges = new Set<string>()
 
   for (const hex of hexes) {
     const { x, y, z } = getBoardHex3DCoords(hex)
-    const surfaceY = getGridSurfaceY(hex.terrain, y)
+    const flatPiece = flatPiecesByUID?.get(hex.boardPieceUID ?? '')
+    // Flat artwork sits at the stored piece origin's altitude plus one,
+    // regardless of the cap height used by the 3D model.
+    const surfaceY = flatPiece
+      ? (flatPiece.altitude + 1) * HEXGRID_HEX_HEIGHT +
+        FLAT_TILE_DECORATION_Y_OFFSET +
+        0.01
+      : getGridSurfaceY(hex.terrain, y)
     const vertices = Array.from({ length: HEX_SIDES }, (_, side) => {
       const angle = (side * Math.PI) / 3
       return [
@@ -69,12 +83,14 @@ function makeGridGeometry(hexes: ReturnType<typeof getBirdsEyeGridHexes>) {
 
 export function BirdsEyeGridLines({
   boardHexes,
+  flatPieces,
   displayedLevels,
   viewingLevel,
   includeEmptyTable,
   enabled,
 }: {
   boardHexes: BoardHexes
+  flatPieces?: readonly BoardPiece[]
   displayedLevels: ReadonlyMap<string, number>
   viewingLevel: number
   includeEmptyTable: boolean
@@ -83,15 +99,17 @@ export function BirdsEyeGridLines({
   const theme = useResolvedTheme()
   const geometry = useMemo(
     () =>
-      makeGridGeometry(
+      makeBirdsEyeGridGeometry(
         getBirdsEyeGridHexes(
           boardHexes,
           displayedLevels,
           viewingLevel,
           includeEmptyTable,
+          flatPieces,
         ),
+        flatPieces,
       ),
-    [boardHexes, displayedLevels, includeEmptyTable, viewingLevel],
+    [boardHexes, displayedLevels, flatPieces, includeEmptyTable, viewingLevel],
   )
   useEffect(() => () => geometry.dispose(), [geometry])
 

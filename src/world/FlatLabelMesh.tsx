@@ -18,8 +18,12 @@ const CELL_HEIGHT = 96
 const COLUMNS = 5
 const FONT = `600 ${FONT_PIXELS}px Inter, Arial, Helvetica, sans-serif`
 
-const cellKey = ({ text, color }: Pick<FlatTileLabel, 'text' | 'color'>) =>
-  `${color} ${text}`
+const cellKey = ({
+  text,
+  color,
+  noOutline,
+}: Pick<FlatTileLabel, 'text' | 'color' | 'noOutline'>) =>
+  `${color} ${noOutline ? 'plain' : 'outlined'} ${text}`
 
 /** Light text gets a dark edge and dark text a light one. */
 const edgeColorFor = (color: string) => {
@@ -47,7 +51,7 @@ function makeLabelAtlas(labels: readonly FlatTileLabel[]) {
   context.lineWidth = 5
   context.lineJoin = 'round'
   const cells = new Map<string, { index: number; widthInEms: number }>()
-  texts.forEach(({ text, color }, index) => {
+  texts.forEach(({ text, color, noOutline }, index) => {
     // Fonts leave room under the baseline and beside letters, so center what
     // is printed rather than the text's line box.
     const ink = context.measureText(text)
@@ -57,11 +61,13 @@ function makeLabelAtlas(labels: readonly FlatTileLabel[]) {
     const y =
       (Math.floor(index / COLUMNS) + 0.5) * CELL_HEIGHT +
       (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2
-    context.strokeStyle = edgeColorFor(color)
+    if (!noOutline) {
+      context.strokeStyle = edgeColorFor(color)
+      context.strokeText(text, x, y)
+    }
     context.fillStyle = color
-    context.strokeText(text, x, y)
     context.fillText(text, x, y)
-    cells.set(cellKey({ text, color }), {
+    cells.set(cellKey({ text, color, noOutline }), {
       index,
       widthInEms:
         (ink.actualBoundingBoxLeft + ink.actualBoundingBoxRight) / FONT_PIXELS,

@@ -307,7 +307,7 @@ describe('flat-tile converter', () => {
   })
 
   it('applies the border style to artwork decorations as well as footprints', () => {
-    const inventoryID = Pieces.palm14
+    const inventoryID = Pieces.laurPalm14
     const piece = piecesSoFar[inventoryID]
     const hex = {
       inventoryID,
@@ -348,8 +348,6 @@ describe('flat-tile converter', () => {
     Pieces.ruins3,
     Pieces.ladder,
     Pieces.battlement,
-    Pieces.castleArch,
-    Pieces.castleArchNoDoor,
     Pieces.shipWall,
     Pieces.shipBow,
     Pieces.cannon,
@@ -387,6 +385,31 @@ describe('flat-tile converter', () => {
     expect(recipe?.fillGeometry).toBeDefined()
     expect(recipe?.borderGeometry).toBeDefined()
   })
+
+  it.each([
+    [Pieces.castleWallStraight, svgColors.castleWall],
+    [Pieces.castleBaseStraight, svgColors.castleBase],
+    [Pieces.laurWallSquarePillar, svgColors.outlineLaurWall],
+  ])('keeps the terrain border for %s in both border modes', (id, color) => {
+    expect(getFlatTileRecipe(id, true)?.borderColor).toBe(color)
+    expect(getFlatTileRecipe(id, false)?.borderColor).toBe(color)
+  })
+
+  it.each([Pieces.brush9, Pieces.palm14, Pieces.palm15, Pieces.palm16])(
+    'draws a gray orientation line for %s',
+    (id) => {
+      const line = getFlatTileRecipe(id)?.decorations[0]
+      expect(line?.color).toBe('#999999')
+      line?.geometry.computeBoundingBox()
+      const bounds = line?.geometry.boundingBox
+      expect(bounds).toBeDefined()
+      expect(bounds!.max.z).toBeLessThan(-0.45 * HEXGRID_HEX_RADIUS)
+      expect(bounds!.min.z).toBeLessThan(-0.8 * HEXGRID_HEX_RADIUS)
+      expect(bounds!.max.z - bounds!.min.z).toBeGreaterThan(
+        (bounds!.max.x - bounds!.min.x) * 3,
+      )
+    },
+  )
 
   it('keeps the pillar shape pink without color borders', () => {
     for (const id of [
@@ -517,6 +540,7 @@ describe('flat-tile converter', () => {
         position: [0, 0, 0],
         ...FLAT_LABEL_SIZES.glyph,
         color: svgColors.glyphText,
+        noOutline: true,
       },
     ])
     expect(getFlatTileArtworkLabels(Pieces.tree10)).toEqual([
@@ -590,6 +614,17 @@ describe('flat-tile converter', () => {
         )
         expect(actual.sort()).toEqual(expected.sort())
       }
+    },
+  )
+
+  it.each([Pieces.castleArch, Pieces.castleArchNoDoor])(
+    'separates the %s backing from its overlapping silhouette',
+    (id) => {
+      const recipe = getFlatTileRecipe(id)
+      expect(recipe?.fillGeometry).toBeDefined()
+      expect(recipe?.borderGeometry).toBeUndefined()
+      expect(recipe?.decorations).toHaveLength(1)
+      expect(recipe?.decorations[0].color).not.toBe(recipe?.fillColor)
     },
   )
 

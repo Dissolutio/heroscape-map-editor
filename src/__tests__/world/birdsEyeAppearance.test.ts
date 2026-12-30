@@ -62,6 +62,26 @@ describe("Bird's eye appearance", () => {
     expect(mesh.material).toBe(original)
   })
 
+  it('keeps invisible touch padding from occluding lower tile artwork', () => {
+    const root = new Group()
+    const touchTarget = new Mesh(
+      new BoxGeometry(),
+      new MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
+    )
+    root.add(touchTarget)
+    const appearance = createBirdsEyeAppearance(
+      root,
+      0.45,
+      false,
+      true,
+      new Color('#354139'),
+    )
+
+    expect(touchTarget.material.colorWrite).toBe(false)
+    expect(touchTarget.material.depthWrite).toBe(false)
+    appearance.dispose()
+  })
+
   it('mixes after source shader color adjustments', () => {
     const root = new Group()
     const original = new MeshBasicMaterial()
