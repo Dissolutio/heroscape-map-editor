@@ -3,6 +3,7 @@ import { Suspense, useEffect, useMemo, useRef } from 'react'
 import type { Group } from 'three'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
 import { getLaurAddonHitHex } from '../data/laurAddonStacking'
+import { getBattlementPenAim } from '../data/battlementPlacement'
 import {
   areMatchingLaurPillarShapes,
   getLaurPillarStackAltitude,
@@ -151,14 +152,25 @@ export default function PiecePreview() {
     ) {
       return null
     }
+    const policy = getPlacementPolicy(cameraMode, viewingLevel)
+    const rotation =
+      piece.id === Pieces.battlement
+        ? getBattlementPenAim(
+            placementPointerHex,
+            hoveredWorldPoint,
+            penModeRotation,
+            placementBoard,
+            policy,
+          ).rotation
+        : getPaintRotation(piece.id, placementPointerHex, penModeRotation)
     return getPlacementPreviewState(
       piece,
       placementPointerHex,
-      getPaintRotation(piece.id, placementPointerHex, penModeRotation),
+      rotation,
       placementBoard,
       hoveredAddon ? undefined : hoveredWorldPoint,
       isOverlayPiecesFollowLand,
-      getPlacementPolicy(cameraMode, viewingLevel),
+      policy,
     )
   }, [
     isResting,
@@ -413,10 +425,8 @@ export default function PiecePreview() {
                   : undefined
               }
               canShowGenericGhost={evaluation.status === 'ok'}
-              exactBattlementPlacement={
-                cameraMode === 'birdsEye' &&
-                !('blocked' in resolution) &&
-                piece.id === Pieces.battlement
+              battlementPlacement={
+                !('blocked' in resolution) && piece.id === Pieces.battlement
                   ? resolution
                   : undefined
               }
@@ -439,7 +449,7 @@ function PiecePreviewModel({
   unsupported,
   roadWallPlacement,
   canShowGenericGhost,
-  exactBattlementPlacement,
+  battlementPlacement,
   fortressBannerPlacement,
 }: {
   hoveredHexOverride?: BoardHex
@@ -447,7 +457,7 @@ function PiecePreviewModel({
   unsupported: boolean
   roadWallPlacement?: Pick<ResolvedPlacement, 'coords' | 'altitude'>
   canShowGenericGhost: boolean
-  exactBattlementPlacement?: Pick<ResolvedPlacement, 'coords' | 'altitude'>
+  battlementPlacement?: Pick<ResolvedPlacement, 'coords' | 'altitude'>
   fortressBannerPlacement?: Pick<ResolvedPlacement, 'coords' | 'altitude'>
 }) {
   const hoveredHex = useBoundStore((s) => s.hoveredHex)
@@ -1332,10 +1342,10 @@ function PiecePreviewModel({
     )
   }
   if (isBattlement) {
-    if (exactBattlementPlacement) {
+    if (battlementPlacement) {
       const { x, y, z } = getBoardHex3DCoords({
-        ...exactBattlementPlacement.coords,
-        altitude: exactBattlementPlacement.altitude + 1,
+        ...battlementPlacement.coords,
+        altitude: battlementPlacement.altitude + 1,
       })
       const options = getLadderBattlementOptions(resolvedRotation)
       return (
