@@ -58,7 +58,6 @@ import {
   getEdgeNodePieceColumns,
   getIsBelowTable,
   HANGS_INTO_TABLE_MESSAGE,
-  isPieceSeatedOnFluid,
 } from './hexGrid/pieceCells'
 
 /** The two pieces of state placement reads. */
@@ -102,7 +101,7 @@ export type PlacementRule =
   | 'castleCap' // a castle wall or wall walk on a castle wall/arch top
   | 'battlement' // the edge toward the pen rotation, one level down
   | 'fortressBanner' // the matching battlement edge and level
-  | 'roadWall' // the footprint, one level down except when seated on fluid
+  | 'roadWall' // its own 4 hexes, on what is under them
   | 'ropeLadder' // the clicked hex, one level down
   | 'ladderStack' // a ladder on a ladder: one level up, same rotation
   | 'pillarStack' // a Laur pillar on a matching pillar: 9 up, same rotation
@@ -799,19 +798,7 @@ function resolveByRule(
     )
   }
   if (piece.id === Pieces.roadWall) {
-    const altitude = isPieceSeatedOnFluid(
-      {
-        inventoryID: piece.id,
-        pieceCoords: coords,
-        rotation,
-        altitude: clickedAltitude,
-      },
-      boardHexes,
-      boardPieces,
-    )
-      ? clickedAltitude
-      : Math.max(0, clickedAltitude - 1)
-    return at('roadWall', altitude)
+    return at('roadWall', smartAltitude())
   }
   if (piece.id === Pieces.ropeLadder) {
     return at('ropeLadder', clickedAltitude - 1)

@@ -280,6 +280,11 @@ export function createMapClickHandler({
       // a level down builds on it, as the preview shows.
       // A marker goes on the land at the level shown, so the click is for it.
       state.penMode !== OBJECTIVE_MARKER_PEN_MODE &&
+      // So does a battlement, on an edge of that land.
+      !(
+        state.penMode === Pieces.battlement &&
+        clickedPiece?.inventoryID !== Pieces.battlement
+      ) &&
       clickedPiece &&
       clickedPieceDefinition &&
       getPieceDisplayedLevel(clickedPieceDefinition, clickedPiece, {

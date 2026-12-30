@@ -395,14 +395,14 @@ export const placementCases: PlacementCase[] = [
     pieceID: 'rw',
     rotation: 0,
     setup: onGrass,
-    expected: { placed: { coords: c, altitude: 0, rotation: 0 } },
+    expected: { placed: { coords: c, altitude: 1, rotation: 0 } },
   },
   {
     name: 'road wall: on grass, rotation 1',
     pieceID: 'rw',
     rotation: 1,
     setup: onGrass,
-    expected: { placed: { coords: c, altitude: 0, rotation: 1 } },
+    expected: { placed: { coords: c, altitude: 1, rotation: 1 } },
   },
   // LADDER
   {

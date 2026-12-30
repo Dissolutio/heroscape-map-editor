@@ -323,6 +323,15 @@ describe('resolveLaurAddonEdge', () => {
         secondPillar,
       ]),
     ).toEqual([rotation])
+    // The pillar's cell on the board is one level above its saved altitude.
+    expect(
+      getLaurAddonOpenRotations(
+        Pieces.laurWallLong,
+        { ...pillarHit(pillar), boardPieceUID: pillar.uid },
+        1,
+        [pillar, secondPillar],
+      ),
+    ).toEqual([rotation])
   })
 
   it('holds a chosen port near a boundary, keeps hand turns, then changes clearly', () => {
