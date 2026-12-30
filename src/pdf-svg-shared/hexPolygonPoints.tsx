@@ -1100,10 +1100,14 @@ export function getFortifiedWallSvgPolygonPoints(
     */
     { x: 0, y: radius - borderWidth }, // bottom-inside hex1
     { x: -2 * apothem, y: radius - borderWidth }, // top-left hex2
-    { x: -2 * apothem, y: radius }, //  bottom hex2
+    { x: -3 * apothem, y: radius / 2 - borderWidth }, // inside left wing
+    { x: -3 * apothem, y: radius / 2 }, // end of left wing
+    { x: -2 * apothem, y: radius }, // bottom hex2
     { x: 0, y: radius }, // bottom-outside hex1
     { x: apothem, y: radius / 2 }, //  bottom-right-outside hex1
-    { x: 2 * apothem, y: -radius }, //  bottom-right-outside hex3
+    { x: 2 * apothem, y: -radius }, // bottom-right-outside hex3
+    { x: 2 * apothem, y: -2 * radius }, // end of right wing
+    { x: 2 * apothem - borderWidth, y: -2 * radius }, // inside right wing
 
     // { x: 2 * apothem - borderWidth / 2, y: -radius - (borderWidth * ratio) }, //  bottom-right-inside hex3
     { x: apothem + apothemInner, y: -1.5 * radius + 0.5 * radiusInner }, //  bottom-right // FROM MultiHex1
