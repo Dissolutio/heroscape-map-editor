@@ -1555,7 +1555,13 @@ const borderColorFor = (
 ) => {
   const hex = svgColorHex(inventoryID, terrain)
   const colorBorder = getSvgHexBorderColor(hex)
-  if (terrain === HexTerrain.toxicOutcrop) return colorBorder
+  if (
+    terrain === HexTerrain.toxicOutcrop ||
+    terrain === HexTerrain.castleWall ||
+    terrain === HexTerrain.castleBase ||
+    terrain === HexTerrain.laurWall
+  )
+    return colorBorder
   return getExportBorderColor({
     terrain,
     isFluid: isFluidTerrainHex(terrain),
