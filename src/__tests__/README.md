@@ -69,6 +69,8 @@ view-only navigation with a selection, half-levels, rigid group moves, and
 fixed Void Marker refusals.
 `hex-direction-pad.test.ts` covers the six direction mappings, disabled moves,
 camera-aligned layout, repeat-hold callbacks, and 48px touch targets.
+`objective-marker-controls.test.ts` covers the compact phone editor's preview,
+fields, pin value, and size-specific rotation control.
 
 `piece-minis.test.ts` covers the legacy mini model files and bake pipeline: every piece with a picture has a file in `public/piece-minis` within the face and size budgets, broken files are refused, pictured pieces and land (not generic) use the textured Active Piece model above Low, land tiles built in code (half-height terrain half as thick), and the bake being repeatable with light from above. The app no longer loads the mini files; a failure about them usually means `npm run minis:build`.
 

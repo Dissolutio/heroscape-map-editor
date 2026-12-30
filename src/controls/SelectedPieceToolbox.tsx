@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import {
   MdCheck,
   MdDeleteOutline,
+  MdEdit,
   MdKeyboardArrowDown,
   MdKeyboardArrowUp,
   MdOpenInFull,
@@ -36,13 +37,18 @@ import { useSelectedPieceMove } from './useSelectedPieceMove'
 import { useBackButton } from '../hooks/useBackButton'
 import { FollowCameraTurn } from './FollowCameraTurn'
 import { useDragProblem } from './useDragProblem'
+import SaveSelectionButton from './SaveSelectionButton'
 
 export function SelectedPieceToolbox({
   onDone,
   cameraControlsRef,
+  phone,
+  onEditMarker,
 }: {
   onDone: () => void
   cameraControlsRef: React.RefObject<CameraControls>
+  phone: boolean
+  onEditMarker: (uid: string) => void
 }) {
   const multi = useBoundStore((s) => s.isPhoneMultiSelect)
   const boardPieces = useBoundStore((state) => state.boardPieces)
@@ -301,6 +307,18 @@ export function SelectedPieceToolbox({
           <MdOpenInFull aria-hidden="true" />
           Move
         </Button>
+        {selectedMarker && phone && (
+          <Button
+            aria-label="Edit objective marker"
+            title="Edit the marker"
+            onClick={() => onEditMarker(selectedMarker.uid)}
+            variant="outline"
+          >
+            <MdEdit aria-hidden="true" />
+            Edit
+          </Button>
+        )}
+        {selectedMarker && phone && <SaveSelectionButton />}
         <Button
           aria-label="Delete"
           title="Delete what is selected"

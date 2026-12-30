@@ -7,6 +7,12 @@ export { OBJECTIVE_MARKER_PEN_MODE } from './objectiveMarkerConstants'
 
 export type ObjectiveMarkerHotkey = '1' | '2' | 'm' | 'shift+m'
 
+export function getNextObjectiveMarkerRotation(
+  rotation: ObjectiveMarker['rotation'],
+): ObjectiveMarker['rotation'] {
+  return ((rotation + 1) % 6) as ObjectiveMarker['rotation']
+}
+
 export type ObjectiveMarkerAnchor = CubeCoordinate & {
   altitude: number
 }

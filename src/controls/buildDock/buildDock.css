@@ -654,8 +654,116 @@
 .dock-marker-sheet [data-slot="toggle-group-item"] {
   min-height: 40px;
 }
+.phone-marker-editor-panel {
+  position: fixed;
+  z-index: 50;
+  top: env(safe-area-inset-top);
+  right: 0;
+  left: 0;
+  max-height: calc(100dvh - env(safe-area-inset-top));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--foreground) 20%, transparent);
+}
+.phone-marker-editor-fields {
+  margin: 0;
+}
+.phone-marker-editor-grid {
+  display: grid;
+  grid-template-areas:
+    "preview content name done"
+    "preview size style extra"
+    "error error error error";
+  grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 4px 8px;
+}
+.phone-marker-editor-preview {
+  grid-area: preview;
+  width: 76px;
+  height: 96px;
+}
+.phone-marker-editor-done {
+  grid-area: done;
+  min-height: 44px;
+}
+.phone-marker-editor-grid .objective-marker-size {
+  grid-area: size;
+}
+.phone-marker-editor-grid .objective-marker-style {
+  grid-area: style;
+}
+.phone-marker-editor-grid .objective-marker-content {
+  grid-area: content;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.phone-marker-editor-content > p {
+  display: none;
+}
+.phone-marker-editor-grid .objective-marker-content > p {
+  display: none;
+}
+.phone-marker-editor-grid .objective-marker-content [data-slot="toggle-group"] {
+  flex: none;
+}
+.phone-marker-editor-grid .objective-marker-content [data-slot="text-field"] {
+  flex: 1;
+  min-width: 0;
+}
+.phone-marker-editor-grid
+  .objective-marker-content
+  [data-slot="text-field"]
+  > label {
+  display: none;
+}
+.phone-marker-editor-grid .objective-marker-name {
+  grid-area: name;
+}
+.phone-marker-editor-grid .objective-marker-pin,
+.phone-marker-editor-grid .objective-marker-rotation {
+  grid-area: extra;
+  margin: 0;
+}
+.phone-marker-editor-grid .objective-marker-placement-error {
+  grid-area: error;
+}
+.phone-marker-editor-grid
+  :is(.objective-marker-size, .objective-marker-style)
+  > p {
+  margin-bottom: 2px;
+}
+.phone-marker-editor-grid [data-slot="toggle-group-item"] {
+  min-height: 44px;
+}
+.phone-marker-editor-grid [data-slot="input"] {
+  min-height: 44px;
+  font-size: 16px;
+}
+.phone-marker-editor-grid .objective-marker-rotation button {
+  min-height: 44px;
+}
 .dock-panel .dock-hint {
   text-align: left;
+}
+@media (width < 600px) {
+  .phone-marker-editor-grid {
+    grid-template-areas:
+      "preview content done"
+      "name name name"
+      "size style style"
+      "extra extra extra"
+      "error error error";
+    grid-template-columns: 76px minmax(0, 1fr) auto;
+  }
+  .phone-marker-editor-grid .objective-marker-name > label {
+    font-size: 0.75rem;
+  }
 }
 @media (pointer: coarse) {
   .dock-terrain {

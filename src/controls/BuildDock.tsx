@@ -1,6 +1,8 @@
 import type { CameraControls } from '@react-three/drei'
+import { createPortal } from 'react-dom'
 import {
   type RefObject,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -43,6 +45,7 @@ import { ResizeShiftDock } from './ResizeShiftDock'
 import { SelectedPieceToolbox } from './SelectedPieceToolbox'
 import { TouchBoxBar } from './TouchBoxBar'
 import UndoRedoButtonGroup from './UndoRedoButtonGroup'
+import { useBackButton } from '../hooks/useBackButton'
 import type { useApplyHotkeys } from './useApplyHotkeys'
 import { useDragProblem } from './useDragProblem'
 import { useRecentPieces } from './useRecentPieces'
@@ -66,6 +69,7 @@ export function BuildDock({
   const selectedObjectiveMarkerUID = useBoundStore(
     (s) => s.selectedObjectiveMarkerUID,
   )
+  const objectiveMarkers = useBoundStore((s) => s.hexMap.objectiveMarkers)
   const penMode = useBoundStore((s) => s.penMode)
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
   const isTouchBoxing = useBoundStore((s) => s.touchBox !== null)
@@ -76,6 +80,47 @@ export function BuildDock({
   useEffect(() => () => useBoundStore.getState().setTouchBox(null), [])
 
   const phone = useMediaQuery(PHONE_DOCK_QUERY)
+  const [markerEditorTargetUID, setMarkerEditorTargetUID] = useState<
+    string | null | undefined
+  >(undefined)
+  const markerEditorOpen = markerEditorTargetUID !== undefined
+  const editingMarker =
+    markerEditorTargetUID === null
+      ? undefined
+      : objectiveMarkers?.find((marker) => marker.uid === markerEditorTargetUID)
+  const closeMarkerEditor = useCallback(
+    () => setMarkerEditorTargetUID(undefined),
+    [],
+  )
+  useBackButton(markerEditorOpen, closeMarkerEditor)
+  useEffect(() => {
+    if (!markerEditorOpen) return
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      closeMarkerEditor()
+    }
+    window.addEventListener('keydown', onEscape, true)
+    return () => window.removeEventListener('keydown', onEscape, true)
+  }, [closeMarkerEditor, markerEditorOpen])
+  useEffect(() => {
+    if (
+      markerEditorTargetUID !== undefined &&
+      markerEditorTargetUID !== null &&
+      (selectedObjectiveMarkerUID !== markerEditorTargetUID || !editingMarker)
+    ) {
+      closeMarkerEditor()
+    }
+  }, [
+    closeMarkerEditor,
+    editingMarker,
+    markerEditorTargetUID,
+    selectedObjectiveMarkerUID,
+  ])
+  useEffect(() => {
+    if (!phone) closeMarkerEditor()
+  }, [closeMarkerEditor, phone])
   const isMarker = penMode === OBJECTIVE_MARKER_PEN_MODE
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const isShowingToolbox =
@@ -174,6 +219,8 @@ export function BuildDock({
     <SelectedPieceToolbox
       onDone={() => useBoundStore.getState().setSelectedPieceIDs([])}
       cameraControlsRef={cameraControlsRef}
+      phone={phone}
+      onEditMarker={(uid) => setMarkerEditorTargetUID(uid)}
     />
   )
   const showMarkerControls =
@@ -196,12 +243,30 @@ export function BuildDock({
           onMapLoad={onResizeShiftMapLoad}
         />
       )}
+      {phone &&
+        markerEditorOpen &&
+        createPortal(
+          <div
+            className="phone-marker-editor-panel"
+            role="dialog"
+            aria-label="Edit objective marker"
+          >
+            <ObjectiveMarkerControls
+              marker={editingMarker}
+              compact
+              onDone={closeMarkerEditor}
+            />
+          </div>,
+          document.body,
+        )}
       {isShowingToolbox && !phone && (
         <div className="build-picker-contents">{toolbox}</div>
       )}
       {phone ? (
         <>
-          {showMarkerControls && <PhoneMarkerBar />}
+          {showMarkerControls && (
+            <PhoneMarkerBar onEdit={() => setMarkerEditorTargetUID(null)} />
+          )}
           {/* The toolbox stands where the dock is, at the dock's height, so
               the map doesn't move. The level control stays in its place. */}
           <div className="dock-phone" data-selected={isShowingToolbox}>
