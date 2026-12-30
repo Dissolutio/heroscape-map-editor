@@ -697,9 +697,9 @@ const createHiveDecorations = (
     ...ellipseDecorations,
   ]
   // Separate overlapping hive artwork to avoid depth fighting.
-  layers.forEach(({ geometry }, index) =>
-    geometry.translate(0, index * 0.0008, 0),
-  )
+  layers.forEach(({ geometry }, index) => {
+    geometry.translate(0, index * 0.0008, 0)
+  })
   return layers
 }
 
