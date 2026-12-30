@@ -5,9 +5,9 @@ import { MdAdd, MdRemove } from 'react-icons/md'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import useBoundStore from '../store/store'
 import { HEXGRID_MAX_ALTITUDE } from '../utils/constants'
-import { getBoardPiecesMaxLevel, getCycleableLevels } from '../utils/map-utils'
+import { getCycleableLevels, getPieceLevels } from '../utils/map-utils'
 import { useHotkeyConfig } from './useHotkeyConfig'
-import { getLevelStack } from './levelStack'
+import { getLevelBars } from './levelStack'
 import type { useApplyHotkeys } from './useApplyHotkeys'
 
 export default function ViewingLevelInput({
@@ -23,7 +23,8 @@ export default function ViewingLevelInput({
   const isBirdsEye = useBoundStore(
     (s) => s.cameraMode === 'birdsEye' && !s.isPdfOpen,
   )
-  const maxLevel = getBoardPiecesMaxLevel(boardPieces, boardHexes)
+  const pieceLevels = getPieceLevels(boardPieces, boardHexes)
+  const maxLevel = Math.max(0, ...pieceLevels)
   const allowedMaxLevel = isBirdsEye
     ? actions.birdsEyeMaxViewingLevel
     : maxLevel
@@ -45,11 +46,7 @@ export default function ViewingLevelInput({
   // Bird's eye goes on above the map: one dashed line for all those levels.
   const isAboveMap = isBirdsEye && viewingLevel > maxLevel
   const firstLevelAbove = Math.floor(maxLevel) + 1
-  const levelBars = getLevelStack(
-    isBirdsEye
-      ? cycleableLevels.filter((level) => level <= maxLevel)
-      : cycleableLevels,
-  )
+  const levelBars = getLevelBars(pieceLevels)
   const { hotkeyLookup } = useHotkeyConfig()
   const showHotkeyHints = useHotkeyHintVisibility()
   // Adjust viewing level down when it's over the allowed max.
@@ -153,10 +150,21 @@ export default function ViewingLevelInput({
               </p>
             </div>
             <div className="level-stack flex max-h-28 flex-col-reverse gap-0.5 overflow-auto">
-              {levelBars.map((level) => (
+              <button
+                type="button"
+                aria-label="View level 0"
+                aria-current={viewingLevel === 0 ? 'true' : undefined}
+                title="Level 0, the table"
+                onClick={() => toggleViewingLevel(0)}
+                className="flex w-9 shrink-0"
+              >
+                <span className="level-zero" data-shown={viewingLevel === 0} />
+              </button>
+              {levelBars.map(({ level, gap }) => (
                 <button
                   key={level}
                   type="button"
+                  data-gap={gap}
                   aria-label={`View level ${level}`}
                   aria-current={level === viewingLevel ? 'true' : undefined}
                   title={`Level ${level}`}
@@ -236,10 +244,12 @@ export default function ViewingLevelInput({
               {viewingLevel}
             </span>
             <span aria-hidden="true" className="level-stack-mini">
-              {levelBars.map((level) => (
+              <span className="level-zero" data-shown={viewingLevel === 0} />
+              {levelBars.map(({ level, gap }) => (
                 <span
                   key={level}
                   className="level-bar"
+                  data-gap={gap}
                   data-shown={level <= viewingLevel}
                 />
               ))}

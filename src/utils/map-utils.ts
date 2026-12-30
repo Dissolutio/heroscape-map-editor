@@ -292,13 +292,14 @@ export const getSurfaceAltitudeByPieceUID = (
   }
   return surfaceByUID
 }
-export const getBoardPiecesMaxLevel = (
+/** The levels that have a piece on them. A tall piece counts for its lowest. */
+export const getPieceLevels = (
   boardPieces: BoardPiece[],
   boardHexes: BoardHexes,
-) => {
-  if (!boardPieces.length) return 0
+): Set<number> => {
+  const levels = new Set<number>()
+  if (!boardPieces.length) return levels
   const surfaceByUID = getSurfaceAltitudeByPieceUID(boardHexes)
-  let maxLevel = 0
   for (const bp of boardPieces) {
     const piece = piecesSoFar[bp.inventoryID]
     const isLand =
@@ -306,13 +307,16 @@ export const getBoardPiecesMaxLevel = (
       (isSolidTerrainHex(piece.terrain) || isFluidTerrainHex(piece.terrain))
     // Land pieces: use their real (possibly half-level) surface altitude from boardHexes.
     // Everything else (obstacles etc.) keeps the original support+1 behavior.
-    const level = isLand
-      ? (surfaceByUID.get(bp.uid) ?? bp.altitude + 1)
-      : bp.altitude + 1
-    if (level > maxLevel) maxLevel = level
+    levels.add(
+      isLand ? (surfaceByUID.get(bp.uid) ?? bp.altitude + 1) : bp.altitude + 1,
+    )
   }
-  return maxLevel
+  return levels
 }
+export const getBoardPiecesMaxLevel = (
+  boardPieces: BoardPiece[],
+  boardHexes: BoardHexes,
+) => Math.max(0, ...getPieceLevels(boardPieces, boardHexes))
 // The overlay layer (glyphs/start zones) must always land on a whole level, even when
 // the tallest surface on the map is a half-level fluid stack.
 export const getOverlayLevel = (

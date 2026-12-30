@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
-const COARSE_POINTER_QUERY = '(pointer: coarse) and (hover: none)'
+// Not hover: some Android phones say they can hover.
+const COARSE_POINTER_QUERY = '(pointer: coarse)'
 const subscribers = new Set<() => void>()
 let keyboardUsed = false
 let pointerQuery: MediaQueryList | null = null
@@ -9,8 +10,15 @@ function notifySubscribers() {
   for (const subscriber of subscribers) subscriber()
 }
 
-function handleKeyDown() {
+/** A phone's on-screen keyboard sends keys too, but only to a text field. */
+function handleKeyDown(event: KeyboardEvent) {
   if (keyboardUsed) return
+  const { target } = event
+  if (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || target.matches('input, textarea'))
+  )
+    return
   keyboardUsed = true
   window.removeEventListener('keydown', handleKeyDown, true)
   notifySubscribers()

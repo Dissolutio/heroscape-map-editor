@@ -712,12 +712,13 @@
 .dock-panel .picker-tile-grid {
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
 }
-/* The level's stack, lowest level at the bottom. Blue in both themes. */
+/* The level's stack, lowest level at the bottom. The bright blue of the
+   rotation pivot's ring, a little deeper on a light background. */
 :root {
-  --level-shown: var(--primary);
+  --level-shown: #00e5ff;
 }
 :root[data-theme="light"] {
-  --level-shown: var(--info);
+  --level-shown: #00a5e0;
 }
 .level-stack-mini {
   display: none;
@@ -735,6 +736,31 @@
 }
 .level-bar[data-shown="true"] {
   background: var(--level-shown);
+}
+/* Empty levels under this bar */
+.level-bar[data-gap="true"],
+button[data-gap="true"] {
+  margin-bottom: 3px;
+}
+/* Many bars: smaller gaps, to stay within the dock */
+:is(.level-stack, .level-stack-mini):has(> :nth-child(9)) > [data-gap="true"] {
+  margin-bottom: 1px;
+}
+button[data-gap="true"] > .level-bar {
+  margin-bottom: 0;
+}
+/* Level 0, the table: a dotted line. It lights up at level 0. */
+.level-zero {
+  --bar: color-mix(in srgb, var(--muted-foreground) 75%, transparent);
+  width: 100%;
+  height: 3px;
+  margin-top: 1px;
+  background:
+    radial-gradient(circle, var(--bar) 1.2px, transparent 1.5px) 0 0 / 4px 3px;
+}
+.level-zero[data-shown="true"] {
+  --bar: var(--level-shown);
+  filter: drop-shadow(0 0 3px var(--level-shown));
 }
 /* All levels above the map: two dashes, a plus, two dashes. It lights up when
    the viewing level is up there. */
@@ -759,6 +785,9 @@
   .dock-level .level-stack .level-bar {
     height: calc(100% - 1px);
     border-radius: 1px;
+  }
+  .dock-level .viewing-level-desktop button[aria-label="View level 0"] {
+    flex-shrink: 0;
   }
   .dock-level .viewing-level-desktop button[aria-label="View above the map"] {
     width: 36px;
