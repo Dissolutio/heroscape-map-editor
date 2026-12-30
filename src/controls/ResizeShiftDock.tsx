@@ -15,7 +15,7 @@ export function ResizeShiftDock({
 }: {
   actions: ReturnType<typeof useApplyHotkeys>
   onClose: () => void
-  onMapLoad: () => void
+  onMapLoad: (frameMap?: boolean) => void
 }) {
   const isPhoneDock = useMediaQuery(PHONE_DOCK_QUERY)
   useBackButton(true, onClose)

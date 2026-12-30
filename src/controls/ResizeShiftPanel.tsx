@@ -115,7 +115,11 @@ function MapSizeStepper({
   )
 }
 
-export const ResizeShiftPanel = ({ onMapLoad }: { onMapLoad: () => void }) => {
+export const ResizeShiftPanel = ({
+  onMapLoad,
+}: {
+  onMapLoad: (frameMap?: boolean) => void
+}) => {
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const isPhoneDock = useMediaQuery(PHONE_DOCK_QUERY)
   const boardHexes = useBoundStore((s) => s.boardHexes)
@@ -134,9 +138,10 @@ export const ResizeShiftPanel = ({ onMapLoad }: { onMapLoad: () => void }) => {
     savedSelections?: ReturnType<
       typeof useBoundStore.getState
     >['savedSelections'],
+    frameMap = false,
   ) => {
     const map = buildupJsonFileMap(boardPieces, hexMap, [], savedSelections)
-    onMapLoad()
+    onMapLoad(frameMap)
     loadMap(map)
   }
 
@@ -211,7 +216,12 @@ export const ResizeShiftPanel = ({ onMapLoad }: { onMapLoad: () => void }) => {
     }
     const state = useBoundStore.getState()
     const selectedObjectiveMarkerUID = state.selectedObjectiveMarkerUID
-    loadEditedMap(turned.boardPieces, turned.hexMap, state.savedSelections)
+    loadEditedMap(
+      turned.boardPieces,
+      turned.hexMap,
+      state.savedSelections,
+      true,
+    )
     if (
       selectedObjectiveMarkerUID &&
       turned.hexMap.objectiveMarkers?.some(
@@ -290,7 +300,10 @@ export const ResizeShiftPanel = ({ onMapLoad }: { onMapLoad: () => void }) => {
       aria-label="Resize / Shift"
       className="resize-shift-panel overflow-y-auto rounded-lg border bg-card p-1 text-card-foreground shadow-lg"
     >
-      <Card className="rounded-sm border-0">
+      <Card
+        className="rounded-sm border-0"
+        hidden={hexMap.shape === 'infinite'}
+      >
         <CardContent className="resize-shift-size-content">
           <div className="mb-1.5 flex justify-between">
             <p className="m-0 text-muted-foreground text-sm">Map size</p>

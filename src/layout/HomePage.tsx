@@ -86,6 +86,7 @@ export default function HomePage({
   const toggleViewingLevel = useBoundStore((s) => s.toggleViewingLevel)
   const mapGroupRef = React.useRef<Group<Object3DEventMap> | null>(null)
   const [isResizing, setIsResizing] = useState(false)
+  const [mapFrameRevision, setMapFrameRevision] = useState(0)
   const resizeShiftMapLoads = useRef(0)
   useEffect(
     () =>
@@ -102,10 +103,11 @@ export default function HomePage({
     [],
   )
   useEffect(() => {
-    if (hexMap.shape === 'infinite' || isPdfOpen) setIsResizing(false)
-  }, [hexMap.shape, isPdfOpen])
-  const onResizeShiftMapLoad = () => {
+    if (isPdfOpen) setIsResizing(false)
+  }, [isPdfOpen])
+  const onResizeShiftMapLoad = (frameMap = false) => {
     resizeShiftMapLoads.current++
+    if (frameMap) setMapFrameRevision((revision) => revision + 1)
   }
   // A number, so that a board change does not redraw the whole app.
   const maxLevel = useBoundStore(selectMaxLevel)
@@ -284,6 +286,7 @@ export default function HomePage({
                 <Suspense fallback={<ThreeDLoadingFallback />}>
                   <World
                     isResizing={isResizing}
+                    mapFrameRevision={mapFrameRevision}
                     cameraControlsRef={cameraControlsRef}
                     mapGroupRef={mapGroupRef}
                   />

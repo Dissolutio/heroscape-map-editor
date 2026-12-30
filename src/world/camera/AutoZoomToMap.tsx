@@ -20,9 +20,11 @@ import { createMapSettleTracker } from './mapSettleTracker'
 export default function AutoZoomToMap({
   cameraControlsRef,
   mapGroupRef,
+  frameRevision,
 }: {
   cameraControlsRef: React.RefObject<CameraControls>
   mapGroupRef: React.RefObject<Group<Object3DEventMap>>
+  frameRevision: number
 }) {
   const mapID = useBoundStore((s) => s.hexMap.id)
   const pendingRef = useRef<ReturnType<typeof createMapSettleTracker> | null>(
@@ -31,14 +33,14 @@ export default function AutoZoomToMap({
   const hasFramedFreeCamera = useRef(false)
   const firstFreeCameraEntry = useRef(false)
 
-  // Runs on mount, and again for each newly loaded map.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-arm per map
+  // Runs on mount, each newly loaded map, and requested reframes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: map/frame re-arm
   useEffect(() => {
     pendingRef.current = createMapSettleTracker(performance.now())
     const opensFree = useBoundStore.getState().cameraMode === 'free'
     hasFramedFreeCamera.current = opensFree
     firstFreeCameraEntry.current = opensFree
-  }, [mapID])
+  }, [frameRevision, mapID])
 
   useEffect(
     () =>
