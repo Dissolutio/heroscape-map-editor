@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button'
 import type { ReactNode, Ref } from 'react'
 import { MdBrush, MdColorize, MdSearch } from 'react-icons/md'
-import { LuSquareDashed } from 'react-icons/lu'
+import { LuHand, LuSquareDashed } from 'react-icons/lu'
 import { TbHexagonPlus, TbHexagonPlusFilled } from 'react-icons/tb'
 import {
   TOUCH_FIRST_MEDIA_QUERY,
@@ -49,9 +49,22 @@ export function DockTools({
   const picking = useBoundStore((s) => s.penMode === PICK_PEN_MODE)
   const toggle = useBoundStore((s) => s.togglePenMode)
   const touch = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
+  const movePieces = useBoundStore((s) => s.isMovePiecesEnabled)
+  const setMovePieces = useBoundStore((s) => s.setIsMovePiecesEnabled)
   const multi = useBoundStore((s) => s.isPhoneMultiSelect)
   const boxing = useBoundStore((s) => s.touchBox !== null)
-  const tools: Tool[] = [
+  const tools: Tool[] = []
+  if (touch)
+    tools.push({
+      name: 'Move pieces',
+      title: movePieces
+        ? 'Dragging moves pieces. Tap to only move the camera.'
+        : 'Dragging only moves the camera. Tap to move pieces again.',
+      icon: <LuHand />,
+      pressed: movePieces,
+      run: () => setMovePieces(!movePieces),
+    })
+  tools.push(
     {
       name: 'Paint',
       title: painting
@@ -73,7 +86,7 @@ export function DockTools({
       pressed: picking,
       run: () => (picking ? endPick() : toggle(PICK_PEN_MODE)),
     },
-  ]
+  )
   if (touch)
     tools.push({
       name: 'Box select',

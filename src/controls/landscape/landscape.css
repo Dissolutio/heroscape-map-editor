@@ -825,10 +825,13 @@
     width: 34px;
     height: 34px;
   }
-  .pull-dock .dock-marker-sheet {
-    top: 0;
-    left: var(--land-rail);
-    max-height: 100dvh;
+  .phone-marker-editor-panel {
+    top: 8px;
+    right: max(12px, env(safe-area-inset-right));
+    left: calc(var(--land-rail) + 10px);
+    max-height: calc(100dvh - 16px);
+    border: 2px solid var(--primary);
+    border-radius: 18px;
   }
 
   /* What floats over the map */

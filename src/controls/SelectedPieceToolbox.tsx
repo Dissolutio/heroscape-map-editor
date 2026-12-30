@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import {
   MdCheck,
   MdDeleteOutline,
+  MdEdit,
   MdKeyboardArrowDown,
   MdKeyboardArrowUp,
   MdOpenInFull,
@@ -40,10 +41,14 @@ import { useDragProblem } from './useDragProblem'
 export function SelectedPieceToolbox({
   onDone,
   cameraControlsRef,
+  phone,
+  onEditMarker,
   moveCenter,
 }: {
   onDone: () => void
   cameraControlsRef: React.RefObject<CameraControls>
+  phone: boolean
+  onEditMarker: (uid: string) => void
   /** In the middle of the landscape move ring, in place of the check. */
   moveCenter?: React.ReactNode
 }) {
@@ -299,10 +304,27 @@ export function SelectedPieceToolbox({
           <MdOpenInFull aria-hidden="true" />
           Move
         </Button>
+        {selectedMarker && phone && (
+          <Button
+            aria-label="Edit objective marker"
+            title="Edit the marker"
+            onClick={() => onEditMarker(selectedMarker.uid)}
+            variant="outline"
+          >
+            <MdEdit aria-hidden="true" />
+            Edit
+          </Button>
+        )}
         <Button
           aria-label="Delete"
           title="Delete what is selected"
-          onClick={deleteSelectedPieces}
+          onClick={() => {
+            if (selectedMarker) {
+              useBoundStore.getState().removeObjectiveMarker(selectedMarker.uid)
+              return
+            }
+            deleteSelectedPieces()
+          }}
           variant="destructive-outline"
         >
           <MdDeleteOutline aria-hidden="true" />

@@ -21,6 +21,7 @@ export function LandscapeDock({
   pieces,
   toolbox,
   active,
+  onEditMarker,
 }: {
   state: ReturnType<typeof getStripState>
   activeID: string
@@ -31,6 +32,8 @@ export function LandscapeDock({
   pieces: ReactNode
   toolbox: ReactNode
   active: ReactNode
+  /** Opens the editor for the marker pen. */
+  onEditMarker: () => void
 }) {
   const dragging = state === 'drag'
   return (
@@ -51,7 +54,9 @@ export function LandscapeDock({
         >
           {pieces}
         </div>
-        {isMarker && !isShowingToolbox && <LandscapeMarkerStrip />}
+        {isMarker && !isShowingToolbox && (
+          <LandscapeMarkerStrip onEdit={onEditMarker} />
+        )}
         {isShowingToolbox && toolbox}
       </div>
       {state !== 'box' && state !== 'resize' && (

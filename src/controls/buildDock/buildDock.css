@@ -273,18 +273,11 @@
   .dock-topbar {
     gap: calc(var(--active-width) + 8px);
   }
-  /* Three tools need to be a little narrower on a small phone. */
-  @media (width < 390px) and (orientation: portrait) {
-    .dock-topbar {
-      gap: var(--active-width);
-    }
-    .dock-tools {
-      margin-right: -4px;
-    }
-    .dock-tools > button {
-      width: 40px;
-      min-width: 40px;
-    }
+  /* Four tools beside the Active Piece: two rows of two. */
+  .dock-tools {
+    display: grid;
+    grid-template-columns: 44px 44px;
+    gap: 2px;
   }
   .dock-level .viewing-level-control {
     width: auto;
@@ -625,40 +618,122 @@
   flex-shrink: 1;
   min-width: 72px;
 }
-/* Above the map's own buttons, which the dock otherwise sits under. */
-.pull-dock:has(.dock-marker-sheet) {
-  z-index: 40;
-}
-.dock-marker-sheet {
+.phone-marker-editor-panel {
   position: fixed;
-  z-index: 8;
-  top: 3rem;
+  z-index: 50;
+  top: calc(48px + env(safe-area-inset-top));
+  right: 0;
   left: 0;
-  display: flex;
-  flex-direction: column;
-  width: min(100%, 360px);
-  max-height: calc(100dvh - 3rem);
+  max-height: calc(100dvh - 48px - env(safe-area-inset-top));
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
   background: var(--card);
   box-shadow: 0 4px 12px color-mix(in srgb, var(--foreground) 20%, transparent);
 }
-.dock-marker-sheet > button {
-  flex: none;
-  align-self: flex-end;
-  min-height: 44px;
-  margin: 4px 4px 0;
-}
-.dock-marker-sheet > :last-child {
-  flex: none;
+.phone-marker-editor-fields {
   margin: 0;
 }
-.dock-marker-sheet [data-slot="toggle-group-item"] {
-  min-height: 40px;
+.phone-marker-editor-grid {
+  display: grid;
+  grid-template-areas:
+    "preview content name done"
+    "preview size style extra"
+    "error error error error";
+  grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 4px 8px;
+}
+.phone-marker-editor-preview {
+  grid-area: preview;
+  width: 76px;
+  height: 96px;
+}
+.phone-marker-editor-done {
+  grid-area: done;
+  min-height: 44px;
+}
+.phone-marker-editor-grid .objective-marker-size {
+  grid-area: size;
+}
+.phone-marker-editor-grid .objective-marker-style {
+  grid-area: style;
+}
+.phone-marker-editor-grid .objective-marker-content {
+  grid-area: content;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.phone-marker-editor-grid .objective-marker-content > p {
+  display: none;
+}
+.phone-marker-editor-grid .objective-marker-content [data-slot="toggle-group"] {
+  flex: none;
+}
+.phone-marker-editor-grid .objective-marker-content [data-slot="text-field"] {
+  flex: 1;
+  min-width: 0;
+}
+.phone-marker-editor-grid
+  .objective-marker-content
+  [data-slot="text-field"]
+  > label {
+  display: none;
+}
+.phone-marker-editor-grid .objective-marker-name {
+  grid-area: name;
+}
+.phone-marker-editor-grid .objective-marker-pin,
+.phone-marker-editor-grid .objective-marker-rotation {
+  grid-area: extra;
+  margin: 0;
+}
+.phone-marker-editor-grid .objective-marker-placement-error {
+  grid-area: error;
+}
+.phone-marker-editor-grid
+  :is(.objective-marker-size, .objective-marker-style)
+  > p {
+  margin-bottom: 2px;
+}
+.phone-marker-editor-grid [data-slot="toggle-group-item"] {
+  min-height: 44px;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+.phone-marker-editor-grid [data-slot="control-label"] {
+  min-height: 44px;
+}
+.phone-marker-editor-grid [data-slot="input"] {
+  min-height: 44px;
+  font-size: 16px;
+}
+.phone-marker-editor-grid .objective-marker-rotation button {
+  min-height: 44px;
 }
 .dock-panel .dock-hint {
   text-align: left;
+}
+@media (width < 600px) {
+  .phone-marker-editor-grid {
+    grid-template-areas:
+      "preview content done"
+      "name name name"
+      "size size style"
+      "extra extra extra"
+      "error error error";
+    grid-template-columns: 76px minmax(0, 1fr) auto;
+  }
+  .phone-marker-editor-grid .objective-marker-content {
+    flex-direction: column;
+  }
+  .phone-marker-editor-grid .objective-marker-name > label {
+    font-size: 0.75rem;
+  }
 }
 @media (pointer: coarse) {
   .dock-terrain {

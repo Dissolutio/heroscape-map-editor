@@ -7,7 +7,7 @@ import { MarkerHex } from './SelectionPicture'
 import { MAP_MARKS } from '../buildDock/familyNames'
 
 /** The marker pen: back, the phone's marker bar, and quick numbers in it. */
-export function LandscapeMarkerStrip() {
+export function LandscapeMarkerStrip({ onEdit }: { onEdit: () => void }) {
   const markers = useBoundStore((s) => s.hexMap.objectiveMarkers)
   const draft = useBoundStore((s) => s.objectiveMarkerDraft)
   const updateDraft = useBoundStore((s) => s.updateObjectiveMarkerDraft)
@@ -20,7 +20,7 @@ export function LandscapeMarkerStrip() {
       >
         ‹ {MAP_MARKS}
       </Button>
-      <PhoneMarkerBar />
+      <PhoneMarkerBar onEdit={onEdit} />
       <div className="land-numbers">
         {[1, 2, 3, 4].map((value) => (
           <Button
