@@ -126,6 +126,8 @@ export type FlatTileLabel = {
   maxWidth: number
   /** The SVG view's text color for this piece. */
   color: string
+  /** Omit the contrast outline around this label. */
+  noOutline?: boolean
   /**
    * Set for words written along a wall: the wall's direction on the board, in
    * radians from +X toward +Z. Without it, the text is upright on screen.
@@ -1214,6 +1216,8 @@ const artworkLabelsForPiece = (inventoryID: string, rotation = 0) => {
       fontSize: size.fontSize * HEXGRID_HEX_RADIUS,
       maxWidth: size.maxWidth * HEXGRID_HEX_RADIUS,
       color: labelColorFor(inventoryID, piece.terrain),
+      ...((piece.terrain === HexTerrain.glyphPower ||
+        piece.terrain === HexTerrain.glyphTreasure) && { noOutline: true }),
       ...(wallAngle === undefined ? {} : { wallAngle }),
     })
   }

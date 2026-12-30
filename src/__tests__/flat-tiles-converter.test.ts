@@ -538,6 +538,7 @@ describe('flat-tile converter', () => {
         position: [0, 0, 0],
         ...FLAT_LABEL_SIZES.glyph,
         color: svgColors.glyphText,
+        noOutline: true,
       },
     ])
     expect(getFlatTileArtworkLabels(Pieces.tree10)).toEqual([
