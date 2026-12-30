@@ -18,12 +18,3 @@ export async function setEditorView(page: Page, mode: '2d' | '3d') {
   await button.click()
   await expect(button).toHaveAttribute('aria-pressed', 'true')
 }
-
-export async function openLegacySvgPreview(page: Page) {
-  await page.evaluate(async () => {
-    const importModule = (path: string) => import(path)
-    const { default: store } = await importModule('/src/store/store.ts')
-    store.getState().toggleIs2DOpen(true)
-  })
-  await expect(page.locator('[id="2d-svg-view"]')).toBeVisible()
-}

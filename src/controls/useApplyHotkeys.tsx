@@ -17,7 +17,10 @@ import {
 import { getInfiniteMapContentBounds } from '../data/infiniteMap'
 import { getConvertTerrainAvailability } from './convertTerrainAvailability'
 import { PEN_MODE_ACTION_TARGETS } from '../data/hotkeys'
-import { getLaurAddonAllowedRotations } from '../data/laurAddonPlacement'
+import {
+  getLaurAddonRotationChoices,
+  turnLaurAddonAim,
+} from '../data/laurAddonPlacement'
 import { getBirdsEyeLevels } from '../data/birdsEyeLevelCommands'
 import {
   OBJECTIVE_MARKER_PEN_MODE,
@@ -34,14 +37,12 @@ import {
 } from '../data/penMode'
 import { DIALOGS } from '../layout/dialogNames'
 import useBoundStore, { type AppState } from '../store/store'
-import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
 import { PICK_PEN_MODE, Pieces, SELECT_PEN_MODE } from '../types'
 import { zoomToMap } from '../utils/camera-utils'
 import {
   getBoardHexesRectangularMapDimensions,
   getBoardPiecesMaxLevel,
   getCycleableLevels,
-  getOverlayLevel,
 } from '../utils/map-utils'
 import {
   redoWithSelectionRestore,
@@ -190,35 +191,19 @@ const RESIZE_SHIFT_SAFE_HOTKEYS = new Set([
 ])
 
 function getLevelLimits(state: AppState) {
-  const { boardPieces, boardHexes, is2DOpen, isPdfOpen } = state
-  const overlayLevel = getOverlayLevel(boardPieces, boardHexes)
-  const overlayPageCount = getOverlayPageLayers(
-    boardPieces,
-    state.hexMap.objectiveMarkers,
-  ).length
-  const canViewLegend =
-    is2DOpen &&
-    !isPdfOpen &&
-    state.isShowPdfPieceLegend &&
-    boardPieces.length > 0
-  const allowedMaxLevel = canViewLegend
-    ? overlayLevel + overlayPageCount
-    : state.is2DOverlayLevelEnabled && is2DOpen && !isPdfOpen
-      ? overlayLevel + overlayPageCount - 1
-      : getBoardPiecesMaxLevel(boardPieces, boardHexes)
-  return { allowedMaxLevel, canViewLegend, overlayPageCount }
+  return {
+    allowedMaxLevel: getBoardPiecesMaxLevel(
+      state.boardPieces,
+      state.boardHexes,
+    ),
+  }
 }
 
 /** The viewing levels the level hotkeys step through. */
 function getAllowedLevels(state: AppState) {
-  const { allowedMaxLevel, canViewLegend, overlayPageCount } =
-    getLevelLimits(state)
-  return getCycleableLevels(
-    state.boardPieces,
-    state.boardHexes,
-    canViewLegend,
-    overlayPageCount,
-  ).filter((level) => level <= allowedMaxLevel)
+  return getCycleableLevels(state.boardPieces, state.boardHexes).filter(
+    (level) => level <= getLevelLimits(state).allowedMaxLevel,
+  )
 }
 
 // Selectors run on every store change, hover included: recompute only when
@@ -231,18 +216,14 @@ function createLevelLimitsSelector() {
       state.boardPieces,
       state.boardHexes,
       state.hexMap.objectiveMarkers,
-      state.is2DOpen,
       state.isPdfOpen,
-      state.isShowPdfPieceLegend,
-      state.is2DOverlayLevelEnabled,
       state.cameraMode,
       state.viewingLevel,
     ]
     if (next.some((input, index) => input !== inputs[index])) {
       inputs = next
       const { allowedMaxLevel } = getLevelLimits(state)
-      const isBirdsEye =
-        state.cameraMode === 'birdsEye' && !state.is2DOpen && !state.isPdfOpen
+      const isBirdsEye = state.cameraMode === 'birdsEye' && !state.isPdfOpen
       limits = {
         allowedMaxLevel,
         birdsEyeMaximum: isBirdsEye
@@ -298,6 +279,7 @@ export const useApplyHotkeys = ({
   const penModeRotation = useBoundStore((s) => s.penModeRotation)
   const togglePenModeRotation = useBoundStore((s) => s.togglePenModeRotation)
   const hoveredHex = useBoundStore((s) => s.hoveredHex)
+  const laurAddonAim = useBoundStore((s) => s.laurAddonAim)
   const pieceSize = useBoundStore((s) => s.pieceSize)
   const isOrthoCam = useBoundStore((s) => s.isOrthoCam)
   const toggleIsOrthoCam = useBoundStore((s) => s.toggleIsOrthoCam)
@@ -311,7 +293,7 @@ export const useApplyHotkeys = ({
   const updateObjectiveMarker = useBoundStore((s) => s.updateObjectiveMarker)
   const removeObjectiveMarker = useBoundStore((s) => s.removeObjectiveMarker)
   const isBirdsEye = useBoundStore(
-    (s) => s.cameraMode === 'birdsEye' && !s.is2DOpen && !s.isPdfOpen,
+    (s) => s.cameraMode === 'birdsEye' && !s.isPdfOpen,
   )
   const currentDialog = useBoundStore((s) => s.currentDialog)
   // Only the two limits this renders, so that a board change does not redraw
@@ -438,13 +420,30 @@ export const useApplyHotkeys = ({
   const redoWorld = redoWithSelectionRestore
   const rotatePenMode = (direction: 1 | -1) => {
     const pieceID = getPieceIDForPenMode(penMode, pieceSize)
+    const activeAim =
+      laurAddonAim?.pieceID === pieceID && laurAddonAim.hexID === hoveredHex?.id
+        ? laurAddonAim
+        : null
+    if (activeAim) {
+      useBoundStore
+        .getState()
+        .setLaurAddonAim(turnLaurAddonAim(activeAim, direction))
+      return
+    }
+    const currentRotation = penModeRotation
+    const state = useBoundStore.getState()
     const rotate =
       direction === 1 ? doPenModeRotation : doPenModeCounterRotation
     rotate(
       penMode,
-      penModeRotation,
+      currentRotation,
       togglePenModeRotation,
-      getLaurAddonAllowedRotations(pieceID, hoveredHex),
+      getLaurAddonRotationChoices(
+        pieceID,
+        hoveredHex,
+        state.boardPieces,
+        currentRotation,
+      ),
     )
   }
   const rotatePiece = (direction: 1 | -1) => {

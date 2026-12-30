@@ -41,7 +41,6 @@ import { DIALOGS } from './dialogNames'
 import WhatsNewDialog, { releaseNoteEntries } from './WhatsNewDialog'
 // 1. Define your lazy-loaded components
 const ReactPdfRoot = lazyWithRetry(() => import('../pdf-map/ReactPdfRoot'))
-const SvgMapDisplay = lazyWithRetry(() => import('../svg-map/SvgMapDisplay'))
 const World = lazyWithRetry(() => import('../world/World'))
 // The pieces grid is only needed when its dialog is open; loading it lazily
 // keeps its table code out of the startup bundle.
@@ -83,7 +82,6 @@ export default function HomePage({
   useShipBowDeckJoinNotice()
   const cameraControlsRef = React.useRef<CameraControls>(null)
   const hexMap = useBoundStore((s) => s.hexMap)
-  const is2DOpen = useBoundStore((s) => s.is2DOpen)
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
   const toggleViewingLevel = useBoundStore((s) => s.toggleViewingLevel)
   const mapGroupRef = React.useRef<Group<Object3DEventMap> | null>(null)
@@ -282,24 +280,16 @@ export default function HomePage({
                   </div>
                 </Suspense>
               )}
-              {is2DOpen && !isPdfOpen && (
-                <Suspense fallback={<div>Loading page...</div>}>
-                  <div className="absolute inset-0 overflow-auto">
-                    <SvgMapDisplay />
-                  </div>
-                </Suspense>
-              )}
-              {!is2DOpen && !isPdfOpen && (
+              {!isPdfOpen && (
                 <Suspense fallback={<ThreeDLoadingFallback />}>
                   <World
                     isResizing={isResizing}
-                    isHidden={is2DOpen || isPdfOpen}
                     cameraControlsRef={cameraControlsRef}
                     mapGroupRef={mapGroupRef}
                   />
                 </Suspense>
               )}
-              {!is2DOpen && !isPdfOpen && (
+              {!isPdfOpen && (
                 <CameraPill
                   cameraControlsRef={cameraControlsRef}
                   mapGroupRef={mapGroupRef}
@@ -308,18 +298,12 @@ export default function HomePage({
               {!isPdfOpen && (
                 <div
                   role="toolbar"
-                  aria-label={is2DOpen ? 'Map tools' : 'Mobile build actions'}
-                  className={
-                    is2DOpen ? 'canvas-map-tools' : 'build-map-history'
-                  }
+                  aria-label="Mobile build actions"
+                  className="build-map-history"
                 >
                   <div className="flex items-center justify-end gap-1">
                     <div className="desktop-undo-redo">
-                      {is2DOpen ? (
-                        <UndoRedoButtonGroup />
-                      ) : (
-                        <UndoRedoButtonGroup compact />
-                      )}
+                      <UndoRedoButtonGroup compact />
                     </div>
                   </div>
                 </div>

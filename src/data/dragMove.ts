@@ -2,6 +2,7 @@ import type { BoardHex, BoardPiece, CubeCoordinate, Piece } from '../types'
 import { isGlyphBoardPiece, isStartZoneBoardPiece } from './startZoneVisibility'
 import { HexTerrain, PiecePrefixes, Pieces } from '../types'
 import { isPortAddonPieceID } from './portPieces'
+import type { LaurAddonAim } from './laurAddonPlacement'
 import { CLICK_DRAG_TOLERANCE_PX, HEXGRID_HEX_RADIUS } from '../utils/constants'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
 import { cubeToPixel } from '../utils/hex-utils'
@@ -373,6 +374,8 @@ export function evaluateDragTarget(
   movingPieces: BoardPiece[] = [bp],
   worldPoint?: { x: number; z: number },
   policy?: PlacementPolicy,
+  rotationOverride?: number,
+  laurAddonAim?: LaurAddonAim | null,
 ): DragTarget {
   const dropHex = getDropPointerHex(pointerHex, grabOffset, board.boardHexes)
   const selectedMembers = [
@@ -396,12 +399,16 @@ export function evaluateDragTarget(
   let resolution = resolvePlacement(
     piece,
     dropHex,
-    edgeTarget?.rotation ?? groupEdgeTarget?.rotation ?? bp.rotation,
+    edgeTarget?.rotation ??
+      groupEdgeTarget?.rotation ??
+      rotationOverride ??
+      bp.rotation,
     board,
     {
       ignoreUID: ignoredUIDs,
       deferOffMapCheck: true,
       worldPoint: groupEdgeDrag ? undefined : worldPoint,
+      laurAddonAim,
       edgeId: edgeTarget?.edgeId ?? groupEdgeTarget?.edgeId,
       policy,
     },
@@ -1117,8 +1124,30 @@ export function getDragPreview(
 const isEdgeDragPiece = (piece: Piece) =>
   piece.id === Pieces.battlement ||
   piece.id === Pieces.fortressBanner ||
-  piece.id === Pieces.roadWall ||
   piece.id === Pieces.ropeLadder
+
+function getRigidMemberTargetHex(
+  board: PlacementBoard,
+  coords: CubeCoordinate,
+  altitude: number,
+  ignoredUIDs: IgnoredPieceUIDs,
+): BoardHex | undefined {
+  const ignored = toIgnoredPieceUIDSet(ignoredUIDs)
+  for (
+    let candidateAltitude = altitude;
+    candidateAltitude >= 0;
+    candidateAltitude -= 0.5
+  ) {
+    const hex =
+      board.boardHexes[
+        genBoardHexID({ ...coords, altitude: candidateAltitude })
+      ] ??
+      (candidateAltitude === 0 && board.hexMap
+        ? getTableHex(board.hexMap, board.boardHexes, coords)
+        : undefined)
+    if (hex && !ignored.has(hex.boardPieceUID ?? '')) return hex
+  }
+}
 
 function resolveRigidMemberPlacement(
   board: PlacementBoard,
@@ -1136,6 +1165,29 @@ function resolveRigidMemberPlacement(
     toIgnoredPieceUIDSet(ignoredUIDs).has(pairedBattlementUID)
   ) {
     return { piece, coords, altitude, rotation, rule: 'fortressBanner' }
+  }
+  if (piece.id === Pieces.roadWall) {
+    const targetHex = getRigidMemberTargetHex(
+      board,
+      coords,
+      altitude + 1,
+      ignoredUIDs,
+    )
+    if (!targetHex)
+      return {
+        piece,
+        coords,
+        altitude: Math.max(0, altitude),
+        rotation,
+        rule: 'roadWall',
+      }
+    const resolution = resolvePlacement(piece, targetHex, rotation, board, {
+      ignoreUID: ignoredUIDs,
+      deferOffMapCheck: true,
+      policy,
+    })
+    if (isPlacementBlocked(resolution)) return resolution
+    return { ...resolution, coords, altitude: Math.max(0, altitude), rotation }
   }
   if (!isEdgeDragPiece(piece)) {
     return { piece, coords, altitude, rotation, rule: 'default' }
@@ -1285,8 +1337,5 @@ export function getDragTargetKey(
   )
   if (edgeTarget) return `${hex.id}:edge:${edgeTarget.edgeId}`
   if (isGroupDrag && isEdgeDragPiece(piece)) return hex.id
-  if (isPortAddonPieceID(piece.id) && worldPoint) {
-    return `${hex.id}:${worldPoint.x}:${worldPoint.z}`
-  }
   return hex.id
 }

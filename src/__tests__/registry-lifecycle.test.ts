@@ -20,6 +20,7 @@ import {
   getPortAddonEnds,
   isPortAddonPieceID,
 } from '../data/portPieces'
+import { ROAD_WALL_INTERLOCK_OFFSETS } from '../data/attachedPieceSupport'
 import { piecesSoFar } from '../data/pieces'
 import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
 import {
@@ -37,6 +38,7 @@ import {
   HEX_DIRECTIONS,
   hexUtilsAdd,
   hexUtilsGetNeighborForRotation,
+  hexUtilsRotateAroundOrigin_000,
 } from '../utils/hex-utils'
 import { normalizeBoardPiecesWithDropped } from '../utils/map-utils'
 import {
@@ -277,22 +279,42 @@ function makeFixture(piece: Piece): Fixture {
   // the table, which the floor does not touch.
   const blankTable = isPortAddon
     ? makeTable(mapSize)
-    : mapSize === 8
-      ? FLOOR_8
-      : mapSize === 9
-        ? FLOOR_9
-        : mapSize === 10
-          ? FLOOR_10
-          : FLOOR_15
-  let board: Board = ATTACHED_IDS.has(piece.id)
-    ? makeColumns(mapSize, capLevel(piece.id))
-    : cloneBoard(blankTable)
+    : piece.id === Pieces.roadWall
+      ? makeTable(mapSize)
+      : mapSize === 8
+        ? FLOOR_8
+        : mapSize === 9
+          ? FLOOR_9
+          : mapSize === 10
+            ? FLOOR_10
+            : FLOOR_15
+  let board: Board =
+    ATTACHED_IDS.has(piece.id) && piece.id !== Pieces.roadWall
+      ? makeColumns(mapSize, capLevel(piece.id))
+      : cloneBoard(blankTable)
   const sourceCoords = blankTable.center
   const rotation = getPossibleRotationsForPenMode(piece.id)[0] ?? 0
   let pointerHex: BoardHex | undefined
   let targetAddonHex: BoardHex | undefined
 
-  if (piece.id === Pieces.fortressBanner) {
+  if (piece.id === Pieces.roadWall) {
+    for (const [index, offset] of ROAD_WALL_INTERLOCK_OFFSETS.entries()) {
+      const at = hexUtilsAdd(
+        sourceCoords,
+        hexUtilsRotateAroundOrigin_000(offset, rotation),
+      )
+      const support = place({
+        board,
+        pieceID: Pieces.grass1,
+        at,
+        altitude: 0,
+        uid: `road-wall-support-${index}`,
+      })
+      if (support.error) throw new Error(support.error.message)
+      board = support.board
+    }
+    pointerHex = capAt(board, sourceCoords, 0)
+  } else if (piece.id === Pieces.fortressBanner) {
     pointerHex = capAt(board, sourceCoords, capLevel(piece.id))
     const support = requireResolution(
       resolvePlacement(
@@ -412,7 +434,7 @@ function findDragTarget(fixture: Fixture) {
   for (const cap of candidateCaps(
     fixture.pieceBoard,
     subject.pieceCoords,
-    capLevel(piece.id),
+    piece.id === Pieces.roadWall ? 0 : capLevel(piece.id),
   )) {
     const worldPoint = EDGE_IDS.has(piece.id) ? edgePoint(cap, 0) : undefined
     const target = evaluateDragTarget(

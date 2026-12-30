@@ -17,7 +17,6 @@ import { cubeToPixel } from '../utils/hex-utils'
 import {
   genBoardHexID,
   getBattlementClickedHexCoords,
-  getRoadWallClickedHexCoords,
 } from '../utils/map-utils'
 import { getTableHex, isWithinInfiniteMapCoordinateLimit } from './tableHex'
 import { addPiece } from './addPiece'
@@ -25,8 +24,10 @@ import { IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 import { GLYPH_SURFACE_MESSAGE } from './overlayCellConflicts'
 import { type IgnoredPieceUIDs, toIgnoredPieceUIDSet } from './ignoredPieceUIDs'
 import {
-  getLaurAddonAllowedRotations,
+  type LaurAddonAim,
   getLaurAddonFeatureId,
+  getLaurAddonAim,
+  getLaurAddonOpenRotations,
   resolveLaurAddonEdge,
 } from './laurAddonPlacement'
 import {
@@ -40,6 +41,7 @@ import {
 } from './laurPillarStacking'
 import { piecesSoFar } from './pieces'
 import { isPortAddonPieceID } from './portPieces'
+import { getPossibleRotationsForPenMode } from '../controls/getPossibleRotationsForPenMode'
 import getPieceTemplateCoords from './rotationTransforms'
 import {
   getDefaultSeatedBasePlacements,
@@ -88,6 +90,7 @@ type PlacementOptions = {
   ignoreUID?: IgnoredPieceUIDs
   deferOffMapCheck?: boolean
   worldPoint?: { x: number; z: number }
+  laurAddonAim?: LaurAddonAim | null
   edgeId?: HexEdgeId
   policy?: PlacementPolicy
 }
@@ -99,7 +102,7 @@ export type PlacementRule =
   | 'castleCap' // a castle wall or wall walk on a castle wall/arch top
   | 'battlement' // the edge toward the pen rotation, one level down
   | 'fortressBanner' // the matching battlement edge and level
-  | 'roadWall' // the edge two steps clockwise of it, one level down
+  | 'roadWall' // the footprint, one level down except when seated on fluid
   | 'ropeLadder' // the clicked hex, one level down
   | 'ladderStack' // a ladder on a ladder: one level up, same rotation
   | 'pillarStack' // a Laur pillar on a matching pillar: 9 up, same rotation
@@ -204,7 +207,6 @@ export function resolvePlacement(
   const isEdgePiece =
     piece.id === Pieces.battlement ||
     piece.id === Pieces.fortressBanner ||
-    piece.id === Pieces.roadWall ||
     piece.id === Pieces.ropeLadder
   const edgeId = isEdgePiece
     ? (options.edgeId ?? edgeIdFromHex(pointerHex, rotation))
@@ -251,7 +253,6 @@ function resolveExactPlacement(
   const edgePiece =
     piece.id === Pieces.battlement ||
     piece.id === Pieces.fortressBanner ||
-    piece.id === Pieces.roadWall ||
     piece.id === Pieces.ropeLadder
   // Edge rules use the support hex on the displayed level, while ordinary
   // pieces use the level of their base. Never use the raycast hit's height.
@@ -560,9 +561,7 @@ export function resolvePlacementPlan(
 /**
  * Whether any hex of the piece's footprint is outside the map. Every map
  * position has a table hex at altitude 0, and nothing removes those.
- * Battlements and road walls sit on an edge of the clicked hex, so only
- * that hex counts for them, and it is on the map: their stored coords are
- * the neighbour across that edge.
+ * Battlements and road walls retain their rim exception.
  */
 export function hangsOffMap(
   boardHexes: BoardHexes,
@@ -631,10 +630,12 @@ function resolveByRule(
     policy,
     ignoreUID,
     worldPoint,
+    laurAddonAim,
     edgeId,
   }: {
     ignoreUID?: IgnoredPieceUIDs
     worldPoint?: { x: number; z: number }
+    laurAddonAim?: LaurAddonAim | null
     edgeId?: HexEdgeId
     policy?: PlacementPolicy
   },
@@ -699,21 +700,48 @@ function resolveByRule(
         ? hoveredAddon
         : undefined
     const requestedRotation = stackBase?.rotation ?? rotation
-    const edge = resolveLaurAddonEdge(
-      coords,
-      worldPoint ?? { x: center.x, z: center.y },
-      requestedRotation,
-      getLaurAddonAllowedRotations(piece.id, hex),
-    )
-    const resolvedRotation = edge?.rotation ?? requestedRotation
+    const stackEdge = stackBase
+      ? resolveLaurAddonEdge(
+          coords,
+          worldPoint ?? { x: center.x, z: center.y },
+          requestedRotation,
+          getPossibleRotationsForPenMode(piece.id),
+        )
+      : null
     const canStackOnHoveredAddon =
       stackBase &&
-      edge?.featureId ===
+      stackEdge?.featureId ===
         getLaurAddonFeatureId(stackBase.pieceCoords, stackBase.rotation)
+    const candidates = stackBase
+      ? []
+      : getLaurAddonOpenRotations(
+          piece.id,
+          hex,
+          clickedAltitude,
+          boardPieces,
+          ignoreUID,
+        )
+    const previousAim =
+      laurAddonAim?.pieceID === piece.id && laurAddonAim.hexID === hex.id
+        ? laurAddonAim
+        : null
+    const aim = getLaurAddonAim(
+      previousAim,
+      piece.id,
+      hex,
+      worldPoint ?? { x: center.x, z: center.y },
+      candidates,
+      requestedRotation,
+    )
+    const resolvedRotation = stackBase
+      ? (stackEdge?.rotation ?? requestedRotation)
+      : (aim?.rotation ?? requestedRotation)
     return at(
       'laurAddon',
-      canStackOnHoveredAddon
-        ? getLaurAddonStackAltitude(stackBase.altitude)
+      stackBase
+        ? canStackOnHoveredAddon
+          ? getLaurAddonStackAltitude(stackBase.altitude)
+          : clickedAltitude
         : clickedAltitude,
       resolvedRotation,
     )
@@ -771,11 +799,10 @@ function resolveByRule(
     )
   }
   if (piece.id === Pieces.roadWall) {
-    const roadWallCoords = getRoadWallClickedHexCoords(clickedHex, rotation)
     const altitude = isPieceSeatedOnFluid(
       {
         inventoryID: piece.id,
-        pieceCoords: roadWallCoords,
+        pieceCoords: coords,
         rotation,
         altitude: clickedAltitude,
       },
@@ -783,8 +810,8 @@ function resolveByRule(
       boardPieces,
     )
       ? clickedAltitude
-      : clickedAltitude - 1
-    return at('roadWall', altitude, rotation, roadWallCoords)
+      : Math.max(0, clickedAltitude - 1)
+    return at('roadWall', altitude)
   }
   if (piece.id === Pieces.ropeLadder) {
     return at('ropeLadder', clickedAltitude - 1)

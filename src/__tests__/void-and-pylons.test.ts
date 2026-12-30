@@ -18,7 +18,10 @@ import { nodeIdFromHexRotation } from '../data/hexGrid/edgesAndNodes'
 import { getPieceFootprintCells } from '../data/hexGrid/pieceCells'
 import { pieceCellDeclarations } from '../data/hexGrid/pieceFeatures'
 import { isLaurAddonSupported } from '../data/laurAddonSupport'
-import { getLaurAddonAllowedRotations } from '../data/laurAddonPlacement'
+import {
+  getLaurAddonAllowedRotations,
+  getLaurAddonOpenRotations,
+} from '../data/laurAddonPlacement'
 import { setInventories } from '../data/inventories'
 import { countPiecesUsedWithLaurStacking } from '../inventory/laurInventoryReconcile'
 import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode'
@@ -595,6 +598,31 @@ describe('Deflector Shield', () => {
         pieceRotation: 0,
       }),
     ).toEqual([0.5, 1.5, 2.5, 3.5, 4.5, 5.5])
+  })
+
+  it('uses only open shield ports and prefers a connected pylon', () => {
+    expect(
+      getLaurAddonOpenRotations(Pieces.deflectorShield, pylonHit(pylonA), 0, [
+        pylonA,
+        pylonB,
+      ]),
+    ).toEqual([1.5])
+    expect(
+      getLaurAddonOpenRotations(Pieces.deflectorShield, pylonHit(pylonA), 0, [
+        pylonA,
+        pylonB,
+        shield,
+      ]),
+    ).toEqual([4.5])
+    expect(
+      getLaurAddonOpenRotations(
+        Pieces.deflectorShield,
+        pylonHit(pylonA),
+        0,
+        [pylonA, pylonB, shield],
+        shield.uid,
+      ),
+    ).toEqual([1.5])
   })
 
   it('preview snaps to the port nearest the pointer and agrees with the replay', () => {

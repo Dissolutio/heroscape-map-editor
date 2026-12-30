@@ -36,7 +36,6 @@ import { useDockHint } from './buildDock/useDockHint'
 import { useDockMemory } from './buildDock/useDockMemory'
 import { useDockReturn } from './buildDock/useDockReturn'
 import { useDockStock } from './buildDock/useDockStock'
-import { MobileQuickActions } from './MobileQuickActions'
 import ObjectiveMarkerControls from './ObjectiveMarkerControls'
 import { PhoneMarkerBar } from './PhoneMarkerBar'
 import { PiecePicker } from './PiecePicker'
@@ -68,14 +67,12 @@ export function BuildDock({
     (s) => s.selectedObjectiveMarkerUID,
   )
   const penMode = useBoundStore((s) => s.penMode)
-  const is2DOpen = useBoundStore((s) => s.is2DOpen)
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
   const isTouchBoxing = useBoundStore((s) => s.touchBox !== null)
-  // The box is drawn on the 2D or 3D view, and goes when that view does.
+  // The box is drawn on the 3D view, and goes when that view does.
   useEffect(() => {
-    if (is2DOpen || isPdfOpen || isResizing)
-      useBoundStore.getState().setTouchBox(null)
-  }, [is2DOpen, isPdfOpen, isResizing])
+    if (isPdfOpen || isResizing) useBoundStore.getState().setTouchBox(null)
+  }, [isPdfOpen, isResizing])
   useEffect(() => () => useBoundStore.getState().setTouchBox(null), [])
 
   const phone = useMediaQuery(PHONE_DOCK_QUERY)
@@ -157,27 +154,6 @@ export function BuildDock({
     window.addEventListener('keydown', onEscape)
     return () => window.removeEventListener('keydown', onEscape)
   }, [painting, searchOpen])
-
-  if (is2DOpen)
-    return (
-      <section
-        aria-label="Build dock"
-        className="build-controls-container"
-        data-2d="true"
-      >
-        {isResizing && (
-          <ResizeShiftDock
-            actions={actions}
-            onClose={() => setIsResizing(false)}
-            onMapLoad={onResizeShiftMapLoad}
-          />
-        )}
-        <MobileQuickActions actions={actions} />
-        <div className="build-picker-contents">
-          <ViewingLevelInput actions={actions} />
-        </div>
-      </section>
-    )
 
   const active = (
     <ActiveStock

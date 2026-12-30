@@ -256,15 +256,15 @@ function WebGLFailure({ error }: { error: unknown }) {
           The 3D view could not start
         </h1>
         <p className="m-0 text-muted-foreground">
-          This device could not create a WebGL graphics context. The 2D and PDF
-          views are still available.
+          This device could not create a WebGL graphics context. Print is still
+          available.
         </p>
         <div className="flex flex-wrap justify-center gap-2">
           <Button
             variant="default"
-            onClick={() => useBoundStore.getState().toggleIs2DOpen(true)}
+            onClick={() => useBoundStore.getState().toggleIsPdfOpen(true)}
           >
-            Switch to 2D view
+            Open Print
           </Button>
           <Button onClick={copyDiagnostics}>Copy diagnostics</Button>
         </div>
@@ -343,11 +343,9 @@ const World = ({
   isResizing,
   cameraControlsRef,
   mapGroupRef,
-  isHidden,
 }: {
   cameraControlsRef: React.RefObject<CameraControls>
   mapGroupRef: React.RefObject<Group<Object3DEventMap>>
-  isHidden: boolean
   isResizing: boolean
 }) => {
   useConflictInspectionInput()
@@ -381,7 +379,6 @@ const World = ({
   const selectedObjectiveMarkerUID = useBoundStore(
     (s) => s.selectedObjectiveMarkerUID,
   )
-  const is2DOpen = useBoundStore((s) => s.is2DOpen)
   const isTouchBoxing = useBoundStore((s) => s.touchBox !== null)
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
   const { isSmallScreenWidth } = useMuiMediaQuery()
@@ -592,7 +589,6 @@ const World = ({
       style={{
         width: '100%',
         height: '100%',
-        display: isHidden ? 'none' : 'block',
         position: 'relative',
         backgroundColor: 'var(--black)',
       }}
@@ -640,7 +636,6 @@ const World = ({
         frameloop={
           !isTabActive ? 'never' : isFrameloopDemand ? 'demand' : 'always'
         }
-        hidden={isHidden}
         shadows={isLightsAndShadowsRender && !isBirdsEye ? 'percentage' : false}
       >
         {/* <Stars
@@ -655,12 +650,7 @@ const World = ({
         {!isResizing && <PieceWheelRotation />}
         <BoxSelectionController
           enabled={
-            !isResizing &&
-            !isHidden &&
-            !isTakingPicture &&
-            !is2DOpen &&
-            !isPdfOpen &&
-            !isTouchBoxing
+            !isResizing && !isTakingPicture && !isPdfOpen && !isTouchBoxing
           }
         />
         {isTouchBoxing && <TouchBoxSelection />}
@@ -741,9 +731,7 @@ const World = ({
         onClose={closeSelectionMenu}
       />
       <E2EStatus />
-      {!isHidden &&
-        !isTakingPicture &&
-        !is2DOpen &&
+      {!isTakingPicture &&
         !isPdfOpen &&
         isShowActionLog &&
         !(

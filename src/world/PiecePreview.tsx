@@ -42,11 +42,7 @@ import {
 } from '../utils/constants'
 import { PieceGhost3D } from './PieceGhost3D'
 import { PieceRotationPresentation } from './PieceRotationPresentation'
-import {
-  genBoardHexID,
-  getBoardHex3DCoords,
-  getRoadWallClickedHexCoords,
-} from '../utils/map-utils'
+import { genBoardHexID, getBoardHex3DCoords } from '../utils/map-utils'
 import { LandPieceGhost } from './LandPieceGhost'
 import { getLandPieceGhostSupport } from './landPieceGhostSupport'
 import { LaurAddonPreview } from './LaurAddonPreview'
@@ -111,6 +107,7 @@ export default function PiecePreview() {
   const penMode = useBoundStore((s) => s.penMode)
   const penModeSize = useBoundStore((s) => s.pieceSize)
   const penModeRotation = useBoundStore((s) => s.penModeRotation)
+  const laurAddonAim = useBoundStore((s) => s.laurAddonAim)
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
   const isOverlayPiecesFollowLand = useBoundStore(
     (s) => s.isOverlayPiecesFollowLand,
@@ -130,6 +127,22 @@ export default function PiecePreview() {
     () => (hoveredAddon ? getLaurAddonHitHex(hoveredAddon) : hoveredHex),
     [hoveredAddon, hoveredHex],
   )
+  const previewRotation =
+    piece &&
+    laurAddonAim?.pieceID === piece.id &&
+    laurAddonAim.hexID === placementPointerHex?.id
+      ? laurAddonAim.rotation
+      : piece
+        ? placementPointerHex
+          ? getPaintRotation(piece.id, placementPointerHex, penModeRotation)
+          : penModeRotation
+        : penModeRotation
+  const placementWorldPoint =
+    piece && isPortAddonPieceID(piece.id)
+      ? undefined
+      : hoveredAddon
+        ? undefined
+        : hoveredWorldPoint
   const placementBoard = useMemo(
     () => ({ boardHexes, boardPieces, hexMap: { shape }, setsUsed }),
     [boardHexes, boardPieces, shape, setsUsed],
@@ -166,15 +179,19 @@ export default function PiecePreview() {
             placementBoard,
             policy,
           ).rotation
-        : getPaintRotation(piece.id, placementPointerHex, penModeRotation)
+        : previewRotation
     return getPlacementPreviewState(
       piece,
       placementPointerHex,
       rotation,
       placementBoard,
-      hoveredAddon ? undefined : hoveredWorldPoint,
+      placementWorldPoint,
       isOverlayPiecesFollowLand,
       policy,
+      laurAddonAim?.pieceID === piece.id &&
+        laurAddonAim.hexID === placementPointerHex.id
+        ? laurAddonAim
+        : null,
     )
   }, [
     isResting,
@@ -185,12 +202,14 @@ export default function PiecePreview() {
     setsUsed,
     hoveredAddon,
     placementPointerHex,
-    hoveredWorldPoint,
+    placementWorldPoint,
     isTakingPicture,
     isOverlayPiecesFollowLand,
     dragPreview,
     penMode,
+    laurAddonAim,
     penModeRotation,
+    previewRotation,
     piece,
     placementBoard,
   ])
@@ -346,9 +365,7 @@ export default function PiecePreview() {
     cameraMode === 'birdsEye' && !('blocked' in resolution)
       ? (() => {
           const edge =
-            piece.id === Pieces.battlement ||
-            piece.id === Pieces.roadWall ||
-            piece.id === Pieces.ropeLadder
+            piece.id === Pieces.battlement || piece.id === Pieces.ropeLadder
           const coords = edge ? placementPointerHex : resolution.coords
           const altitude = edge ? viewingLevel : resolution.altitude
           const existing = boardHexes[genBoardHexID({ ...coords, altitude })]
@@ -1308,11 +1325,9 @@ function PiecePreviewModel({
     )
   }
   if (isRoadWall) {
-    const roadWallCoords =
-      roadWallPlacement?.coords ??
-      getRoadWallClickedHexCoords(hoveredHexForPreview, penModeRotation)
+    const roadWallCoords = roadWallPlacement?.coords ?? hoveredHexForPreview
     const roadWallAltitude =
-      roadWallPlacement?.altitude ?? hoveredHexForPreview.altitude - 1
+      roadWallPlacement?.altitude ?? hoveredHexForPreview.altitude
     const {
       x: xRoadWall,
       y: yRoadWall,
