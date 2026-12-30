@@ -297,7 +297,6 @@
     left: auto;
     width: 56px;
     height: 56px;
-    color: var(--foreground);
   }
   .land-draft {
     position: absolute;

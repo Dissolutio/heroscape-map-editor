@@ -26,7 +26,7 @@ import {
   doPenModeRotation,
   getPossibleRotationsForPenMode,
 } from './getPossibleRotationsForPenMode'
-import { sectorCenters, sectorClip } from './rotationSectors'
+import { arrowBaseAngle, sectorCenters, sectorClip } from './rotationSectors'
 
 export default function RotationSelect({
   cameraControlsRef,
@@ -150,7 +150,10 @@ export default function RotationSelect({
   }, [mode, rotation, setRotation])
 
   if (hidden) return null
-  const angles = sectorCenters(directional ? 0 : center, rotations.length)
+  const angles = sectorCenters(
+    directional ? arrowBaseAngle(id) : center,
+    rotations.length,
+  )
   const activeRotation = activeAim?.rotation ?? rotation
   const displayedRotation = rotations.includes(activeRotation)
     ? activeRotation
@@ -188,7 +191,7 @@ export default function RotationSelect({
                 <path
                   d="M .25 -.34 L 1.25 -.34 L 1.25 -.72 L 2 0 L 1.25 .72 L 1.25 .34 L .25 .34 Z"
                   fill="currentColor"
-                  transform={`rotate(${turn * 60})`}
+                  transform={`rotate(${arrowBaseAngle(id) + turn * 60})`}
                 />
               ) : (
                 <FootprintPolygons centers={centers} fill={color} />

@@ -1,3 +1,12 @@
+import { Pieces } from '../types'
+
+/**
+ * Where a one-hex piece's arrow points at rotation 0, in degrees from east.
+ * The fortress wall ends connect on their west side.
+ */
+export const arrowBaseAngle = (pieceID: string) =>
+  pieceID === Pieces.castleWallEnd || pieceID === Pieces.castleBaseEnd ? 180 : 0
+
 export function sectorClip(center: number, count: number) {
   const half = 180 / count
   const points = [0, 1, 2, 3, 4].map((step) => {
