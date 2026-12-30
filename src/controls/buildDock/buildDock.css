@@ -1181,3 +1181,23 @@ button[data-gap="true"] > .level-bar {
     height: min(calc(100% + 110px), calc(100dvh - 3.5rem));
   }
 }
+
+/* Left-handed: the level and the tools change sides, also with a piece
+   selected. */
+#root[data-hand="left"] .pull-dock[data-layout="phone"] {
+  .dock-topbar .dock-level {
+    order: -1;
+    justify-self: end;
+  }
+  .dock-topbar .dock-tools {
+    justify-self: start;
+  }
+  .build-toolbox-preview {
+    justify-content: flex-end;
+  }
+  /* A marker has no picture before its name. */
+  .build-toolbox-preview > div:first-child {
+    max-width: 100%;
+    flex-basis: 100%;
+  }
+}

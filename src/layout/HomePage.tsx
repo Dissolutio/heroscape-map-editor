@@ -140,6 +140,16 @@ export default function HomePage({
   }
   // On a phone the settings take the dock's place, so Back closes them.
   const isPhone = useMediaQuery(PHONE_DOCK_QUERY)
+  const isLeftHandedLayout = useBoundStore((s) => s.isLeftHandedLayout)
+  React.useLayoutEffect(() => {
+    const root = document.getElementById('root')
+    if (!root) return
+    if (isPhone && isLeftHandedLayout) root.dataset.hand = 'left'
+    else delete root.dataset.hand
+    return () => {
+      delete root.dataset.hand
+    }
+  }, [isLeftHandedLayout, isPhone])
   useBackButton(settingsOpen && isPhone, closeSettings)
   const isLandscape = useMediaQuery(PHONE_LANDSCAPE_QUERY)
   const [unread, setUnread] = useState(0)
@@ -260,7 +270,6 @@ export default function HomePage({
         data-hotkey-hints={showHotkeyHints ? 'visible' : 'hidden'}
         style={{
           display: 'flex',
-          flexDirection: isLandscape ? 'row' : 'column',
           width: '100%',
           height: '100dvh',
           padding: 0,

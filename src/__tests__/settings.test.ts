@@ -388,6 +388,23 @@ describe('settings persistence', () => {
     expect(loadSettings().isVibrationEnabled).toBe(true)
   })
 
+  it('defaults left-handed layout off and persists/resets the preference', () => {
+    expect(SETTINGS_DEFAULTS.isLeftHandedLayout).toBe(false)
+    expect(serializeSettings(SETTINGS_DEFAULTS)).toBeNull()
+    const changed = { ...SETTINGS_DEFAULTS, isLeftHandedLayout: true }
+    expect(serializeSettings(changed)).toEqual({
+      v: 1,
+      values: { isLeftHandedLayout: true },
+    })
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify(serializeSettings(changed)),
+    )
+    expect(loadSettings().isLeftHandedLayout).toBe(true)
+    expect(resetSettings()).toBe(true)
+    expect(loadSettings().isLeftHandedLayout).toBe(false)
+  })
+
   it('migrates older camera settings to Free and validates the saved mode', () => {
     storage.setItem(
       LS_KEYS.settings,
