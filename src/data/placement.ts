@@ -25,8 +25,10 @@ import { IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 import { GLYPH_SURFACE_MESSAGE } from './overlayCellConflicts'
 import { type IgnoredPieceUIDs, toIgnoredPieceUIDSet } from './ignoredPieceUIDs'
 import {
-  getLaurAddonAllowedRotations,
+  type LaurAddonAim,
   getLaurAddonFeatureId,
+  getLaurAddonAim,
+  getLaurAddonOpenRotations,
   resolveLaurAddonEdge,
 } from './laurAddonPlacement'
 import {
@@ -40,6 +42,7 @@ import {
 } from './laurPillarStacking'
 import { piecesSoFar } from './pieces'
 import { isPortAddonPieceID } from './portPieces'
+import { getPossibleRotationsForPenMode } from '../controls/getPossibleRotationsForPenMode'
 import getPieceTemplateCoords from './rotationTransforms'
 import {
   getDefaultSeatedBasePlacements,
@@ -88,6 +91,7 @@ type PlacementOptions = {
   ignoreUID?: IgnoredPieceUIDs
   deferOffMapCheck?: boolean
   worldPoint?: { x: number; z: number }
+  laurAddonAim?: LaurAddonAim | null
   edgeId?: HexEdgeId
   policy?: PlacementPolicy
 }
@@ -631,10 +635,12 @@ function resolveByRule(
     policy,
     ignoreUID,
     worldPoint,
+    laurAddonAim,
     edgeId,
   }: {
     ignoreUID?: IgnoredPieceUIDs
     worldPoint?: { x: number; z: number }
+    laurAddonAim?: LaurAddonAim | null
     edgeId?: HexEdgeId
     policy?: PlacementPolicy
   },
@@ -699,21 +705,48 @@ function resolveByRule(
         ? hoveredAddon
         : undefined
     const requestedRotation = stackBase?.rotation ?? rotation
-    const edge = resolveLaurAddonEdge(
-      coords,
-      worldPoint ?? { x: center.x, z: center.y },
-      requestedRotation,
-      getLaurAddonAllowedRotations(piece.id, hex),
-    )
-    const resolvedRotation = edge?.rotation ?? requestedRotation
+    const stackEdge = stackBase
+      ? resolveLaurAddonEdge(
+          coords,
+          worldPoint ?? { x: center.x, z: center.y },
+          requestedRotation,
+          getPossibleRotationsForPenMode(piece.id),
+        )
+      : null
     const canStackOnHoveredAddon =
       stackBase &&
-      edge?.featureId ===
+      stackEdge?.featureId ===
         getLaurAddonFeatureId(stackBase.pieceCoords, stackBase.rotation)
+    const candidates = stackBase
+      ? []
+      : getLaurAddonOpenRotations(
+          piece.id,
+          hex,
+          clickedAltitude,
+          boardPieces,
+          ignoreUID,
+        )
+    const previousAim =
+      laurAddonAim?.pieceID === piece.id && laurAddonAim.hexID === hex.id
+        ? laurAddonAim
+        : null
+    const aim = getLaurAddonAim(
+      previousAim,
+      piece.id,
+      hex,
+      worldPoint ?? { x: center.x, z: center.y },
+      candidates,
+      requestedRotation,
+    )
+    const resolvedRotation = stackBase
+      ? (stackEdge?.rotation ?? requestedRotation)
+      : (aim?.rotation ?? requestedRotation)
     return at(
       'laurAddon',
-      canStackOnHoveredAddon
-        ? getLaurAddonStackAltitude(stackBase.altitude)
+      stackBase
+        ? canStackOnHoveredAddon
+          ? getLaurAddonStackAltitude(stackBase.altitude)
+          : clickedAltitude
         : clickedAltitude,
       resolvedRotation,
     )

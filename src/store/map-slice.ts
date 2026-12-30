@@ -5,6 +5,7 @@ import { nanoid } from 'nanoid'
 import { enqueueSnackbar } from 'notistack'
 import type { StateCreator } from 'zustand'
 import { addPiece } from '../data/addPiece'
+import type { LaurAddonAim } from '../data/laurAddonPlacement'
 import {
   type PlacementPolicy,
   evaluatePlacementPlan,
@@ -227,6 +228,7 @@ type PaintTileArgs = {
     pointerHex: BoardHex
     rotation: number
     worldPoint?: { x: number; z: number }
+    laurAddonAim?: LaurAddonAim | null
   }
   automaticBases?: {
     piece: Piece
@@ -325,7 +327,11 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         placementRequest.pointerHex,
         placementRequest.rotation,
         board,
-        { policy: placementPolicy, worldPoint: placementRequest.worldPoint },
+        {
+          policy: placementPolicy,
+          worldPoint: placementRequest.worldPoint,
+          laurAddonAim: placementRequest.laurAddonAim,
+        },
       )
       if (isPlacementBlocked(plan.resolution)) {
         triggerHaptic('placementRefused', state.isVibrationEnabled)

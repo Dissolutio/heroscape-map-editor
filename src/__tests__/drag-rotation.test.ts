@@ -303,12 +303,12 @@ describe('drag rotation transforms', () => {
     ).toEqual({ q: 1, r: 1, s: -2 })
   })
 
-  it('does not rotate a single pointer-oriented piece with the wheel', () => {
+  it('does not rotate a single edge-oriented piece with the wheel', () => {
     const battlement = piecesSoFar.bt
     const addon = piecesSoFar.lws
     const ladder = piecesSoFar.ld
     expect(shouldRotateDragWithWheel(battlement, 1)).toBe(false)
-    expect(shouldRotateDragWithWheel(addon, 1)).toBe(false)
+    expect(shouldRotateDragWithWheel(addon, 1)).toBe(true)
     expect(shouldRotateDragWithWheel(ladder, 1)).toBe(false)
   })
 
@@ -330,6 +330,7 @@ describe('drag rotation transforms', () => {
     ['glyph', piecesSoFar[Pieces.glyphPower], 1],
     ['start zone', piecesSoFar[Pieces.startZone1], 1],
     ['Laur pillar', piecesSoFar.lwp, 1],
+    ['Laur add-on', piecesSoFar.lws, 1],
     ['group led by an edge piece', piecesSoFar.bt, 2],
   ])('shows the wheel hint for a %s drag', (_name, piece, memberCount) => {
     expect(shouldShowWheelHint(piece, memberCount, false)).toBe(true)
@@ -338,7 +339,6 @@ describe('drag rotation transforms', () => {
   it.each([
     ['ladder', piecesSoFar.ld, 1],
     ['ladder stack', piecesSoFar.ld, 2],
-    ['Laur add-on', piecesSoFar.lws, 1],
     ['lone battlement', piecesSoFar.bt, 1],
     ['lone road wall', piecesSoFar.rw, 1],
     ['lone rope ladder', piecesSoFar.rl, 1],
@@ -410,7 +410,7 @@ describe('drag rotation transforms', () => {
       [addon],
       feature,
     )
-    expect(shouldRotateDragWithWheel(piecesSoFar.lws, 1)).toBe(false)
+    expect(shouldRotateDragWithWheel(piecesSoFar.lws, 1)).toBe(true)
     if ('blocked' in target.resolution) {
       throw new Error(
         `Laur add-on placement blocked: ${target.resolution.blocked}`,

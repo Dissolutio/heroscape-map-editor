@@ -4,6 +4,10 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { closeSnackbar, enqueueSnackbar } from 'notistack'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes.ts'
 import { IDENTICAL_PIECE_MESSAGE } from '../data/duplicatePieces.ts'
+import {
+  getLaurAddonAim,
+  getLaurAddonOpenRotations,
+} from '../data/laurAddonPlacement.ts'
 import { getPieceDisplayedLevel } from '../data/placementLevels.ts'
 import { LAUR_ADDON_STACK_INCREMENT } from '../data/laurAddonStacking.ts'
 import {
@@ -17,6 +21,7 @@ import {
   getObjectiveMarkerDraftContent,
 } from '../data/objectiveMarkers.ts'
 import { piecesSoFar } from '../data/pieces.ts'
+import { isPortAddonPieceID } from '../data/portPieces.ts'
 import { findVoidMatAtTableHex, getPaintRotation } from '../data/voidMat.ts'
 import {
   LAUR_STACKABLE_VARIANT_UNAVAILABLE_MESSAGE,
@@ -51,6 +56,7 @@ import {
   SELECT_PEN_MODE,
 } from '../types.ts'
 import { isFluidTerrainHex } from '../utils/board-utils.ts'
+import { cubeToPixel } from '../utils/hex-utils.ts'
 import { triggerHaptic } from '../utils/haptics.ts'
 import {
   didFluidStackCrossWarningLimit,
@@ -411,21 +417,46 @@ export function placeFromGesture(
     hexMap: currentState.hexMap,
     setsUsed: currentState.hexMap.setsUsed,
   }
+  const previousAim =
+    currentState.laurAddonAim?.pieceID === piece.id &&
+    currentState.laurAddonAim.hexID === hex.id
+      ? currentState.laurAddonAim
+      : null
+  const center = cubeToPixel(hex)
+  const aim = isPortAddonPieceID(piece.id)
+    ? getLaurAddonAim(
+        previousAim,
+        piece.id,
+        hex,
+        point ? { x: point.x, z: point.z } : { x: center.x, z: center.y },
+        getLaurAddonOpenRotations(
+          piece.id,
+          hex,
+          hex.altitude,
+          currentState.boardPieces,
+        ),
+        previousAim?.rotation ?? penModeRotation,
+      )
+    : null
+  if (!currentState.isDraggingPiece) currentState.setLaurAddonAim(aim)
+  const effectiveRotation = aim?.rotation ?? penModeRotation
   const placementPlan = resolvePlacementPlan(
     piece,
     hex,
-    penModeRotation,
+    effectiveRotation,
     placementBoard,
     {
       worldPoint: point ? { x: point.x, z: point.z } : undefined,
       policy,
+      laurAddonAim: aim,
     },
   )
   const placement = placementPlan.resolution
   const placementRequest = {
     pointerHex: hex,
-    rotation: penModeRotation,
+    rotation: effectiveRotation,
     worldPoint: point ? { x: point.x, z: point.z } : undefined,
+    laurAddonAim: aim,
   }
   if (isPlacementBlocked(placement)) {
     const message =
@@ -473,7 +504,7 @@ export function placeFromGesture(
     const stackablePlacement = resolvePlacement(
       stackablePiece,
       hex,
-      penModeRotation,
+      effectiveRotation,
       { boardHexes, boardPieces, hexMap: currentState.hexMap },
       {
         worldPoint: point ? { x: point.x, z: point.z } : undefined,

@@ -67,6 +67,18 @@ describe('piece wheel rotation routing', () => {
     ).toBe('place')
   })
 
+  it('allows wheel rotation while placing Laur add-ons', () => {
+    const addon = getPiece(Pieces.laurWallLong)
+    expect(shouldRotatePlacementWithWheel(addon)).toBe(true)
+    expect(
+      route({
+        isPlacing: true,
+        isValidPlacement: true,
+        isRotatablePlacement: shouldRotatePlacementWithWheel(addon),
+      }),
+    ).toBe('place')
+  })
+
   it('rotates selection anywhere in select mode', () => {
     expect(route({ selectedPieceCount: 1 })).toBe('selection')
     expect(route({ hasSelectedObjectiveMarker: true })).toBe('selection')

@@ -1071,6 +1071,7 @@ describe('settings persistence', () => {
       'hoveredPieceID',
       'hoveredHex',
       'hoveredWorldPoint',
+      'laurAddonAim',
       'piecePreviews',
       'isDraggingPiece',
       'dragPreview',

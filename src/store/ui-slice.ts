@@ -3,6 +3,7 @@ import { produce } from 'immer'
 import { enqueueSnackbar } from 'notistack'
 import type { StateCreator } from 'zustand'
 import type { DragPreview } from '../data/dragMove'
+import type { LaurAddonAim } from '../data/laurAddonPlacement'
 import {
   getNewPieceSizeForPenMode,
   getPieceIDForPenMode,
@@ -205,6 +206,8 @@ export interface UISlice {
   toggleHoveredHex: (hex?: BoardHex) => void
   hoveredWorldPoint: { x: number; z: number } | undefined
   toggleHoveredWorldPoint: (point?: { x: number; z: number }) => void
+  laurAddonAim: LaurAddonAim | null
+  setLaurAddonAim: (aim: LaurAddonAim | null) => void
   viewingLevel: number
   toggleViewingLevel: (level: number) => void
   is2DOpen: boolean
@@ -724,6 +727,7 @@ const createUISlice: StateCreator<
       produce((state) => {
         state.hoveredHex = hex
         if (!hex) state.hoveredWorldPoint = undefined
+        if (!hex) state.laurAddonAim = null
       }),
     ),
   hoveredWorldPoint: undefined,
@@ -745,6 +749,24 @@ const createUISlice: StateCreator<
       finishPerformanceTiming('store.toggleHoveredWorldPoint', startedAt)
     }
   },
+  laurAddonAim: null,
+  setLaurAddonAim: (aim) =>
+    set((state) => {
+      const previous = state.laurAddonAim
+      if (
+        previous?.pieceID === aim?.pieceID &&
+        previous?.hexID === aim?.hexID &&
+        previous?.over === aim?.over &&
+        previous?.rotation === aim?.rotation &&
+        previous?.candidates.length === aim?.candidates.length &&
+        previous?.candidates.every(
+          (rotation, index) => rotation === aim?.candidates[index],
+        )
+      ) {
+        return state
+      }
+      return { laurAddonAim: aim }
+    }),
   penMode: initialPenMode,
   resumePaintAfterPick: false,
   toggleLastPenMode: () => {
@@ -787,6 +809,7 @@ const createUISlice: StateCreator<
           shouldTrackHoveredWorldPoint(mode)
         if (mode !== SELECT_PEN_MODE) state.isPhoneMultiSelect = false
         state.touchBox = null
+        state.laurAddonAim = null
         // when we switch terrains, we have different size options available and must update smartly
         // Keep the active painting mode and size available after a reload.
         if (isPlacementPenMode(mode)) {

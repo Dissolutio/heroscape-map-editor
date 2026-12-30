@@ -1,11 +1,22 @@
 import { Button } from '@/components/ui/button'
 import type { CameraControls } from '@react-three/drei'
-import { type RefObject, useEffect, useRef } from 'react'
+import { type RefObject, useCallback, useEffect, useRef } from 'react'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkers'
 import { piecesSoFar } from '../data/pieces'
+import {
+  getLaurAddonAim,
+  getLaurAddonOpenRotations,
+  getLaurAddonRotationChoices,
+} from '../data/laurAddonPlacement'
+import {
+  isPortAddonPieceID,
+  isPortPillarID,
+  isSamePortFamily,
+} from '../data/portPieces'
 import useBoundStore from '../store/store'
 import { HexTerrain } from '../types'
+import { cubeToPixel } from '../utils/hex-utils'
 import {
   FootprintPolygons,
   footprint,
@@ -28,13 +39,64 @@ export default function RotationSelect({
   const mode = useBoundStore((s) => s.penMode)
   const size = useBoundStore((s) => s.pieceSize)
   const birdsEye = useBoundStore((s) => s.cameraMode === 'birdsEye')
-  const setRotation = useBoundStore((s) => s.togglePenModeRotation)
+  const setPenModeRotation = useBoundStore((s) => s.togglePenModeRotation)
+  const hoveredHex = useBoundStore((s) => s.hoveredHex)
+  const boardPieces = useBoundStore((s) => s.boardPieces)
+  const laurAddonAim = useBoundStore((s) => s.laurAddonAim)
   const id = getPieceIDForPenMode(mode, size)
   const piece = piecesSoFar[id]
   const color = usePieceColor(id)
   const grid = useRef<HTMLDivElement>(null)
   const marker = mode === OBJECTIVE_MARKER_PEN_MODE
-  const rotations = getPossibleRotationsForPenMode(mode)
+  const activeAim =
+    laurAddonAim?.pieceID === id && laurAddonAim.hexID === hoveredHex?.id
+      ? laurAddonAim
+      : null
+  const rotations =
+    isPortAddonPieceID(id) && activeAim
+      ? activeAim.candidates
+      : isPortAddonPieceID(id)
+        ? getLaurAddonRotationChoices(id, hoveredHex, boardPieces, rotation)
+        : getPossibleRotationsForPenMode(mode)
+  const setRotation = useCallback(
+    (next: number) => {
+      if (activeAim?.candidates.includes(next)) {
+        useBoundStore
+          .getState()
+          .setLaurAddonAim({ ...activeAim, rotation: next })
+        return
+      }
+      if (
+        isPortAddonPieceID(id) &&
+        hoveredHex &&
+        isPortPillarID(hoveredHex.inventoryID) &&
+        isSamePortFamily(id, hoveredHex.inventoryID)
+      ) {
+        const current = useBoundStore.getState()
+        const candidates = getLaurAddonOpenRotations(
+          id,
+          hoveredHex,
+          hoveredHex.altitude,
+          current.boardPieces,
+        )
+        const center = cubeToPixel(hoveredHex)
+        const aim = getLaurAddonAim(
+          null,
+          id,
+          hoveredHex,
+          current.hoveredWorldPoint ?? { x: center.x, z: center.y },
+          candidates,
+          current.penModeRotation,
+        )
+        if (aim && candidates.includes(next)) {
+          current.setLaurAddonAim({ ...aim, rotation: next })
+          return
+        }
+      }
+      setPenModeRotation(next)
+    },
+    [activeAim, hoveredHex, id, setPenModeRotation],
+  )
   const terrain = piece?.terrain
   const edge =
     terrain === HexTerrain.ruin ||
@@ -89,8 +151,9 @@ export default function RotationSelect({
 
   if (hidden) return null
   const angles = sectorCenters(directional ? 0 : center, rotations.length)
-  const displayedRotation = rotations.includes(rotation)
-    ? rotation
+  const activeRotation = activeAim?.rotation ?? rotation
+  const displayedRotation = rotations.includes(activeRotation)
+    ? activeRotation
     : rotations[0]
   const layers = rotations.map((turn) => ({
     turn,
