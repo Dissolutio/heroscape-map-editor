@@ -12,6 +12,7 @@ import {
 } from './attachedPieceSupport'
 import { evaluateLaurAddonConflicts } from './laurAddonConflicts'
 import { isLaurAddonSupported } from './laurAddonSupport'
+import type { LaurAddonAim } from './laurAddonPlacement'
 import { getPortAddon, isPortAddonPieceID } from './portPieces'
 import {
   evaluateShipWallSupport,
@@ -222,11 +223,13 @@ export function getPlacementPreviewState(
   worldPoint?: { x: number; z: number },
   glyphsFollowLand = true,
   policy?: PlacementPolicy,
+  laurAddonAim?: LaurAddonAim | null,
 ): PlacementPreviewState {
   const plan = resolvePlacementPlan(piece, pointerHex, rotation, board, {
     deferOffMapCheck: true,
     worldPoint,
     policy,
+    laurAddonAim,
   })
   const { resolution } = plan
   const evaluation = evaluatePlacementPlan(board, plan, { glyphsFollowLand })

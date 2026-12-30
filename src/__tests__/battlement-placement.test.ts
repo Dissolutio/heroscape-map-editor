@@ -388,10 +388,10 @@ describe('aiming battlements at edges', () => {
     expect(aimBattlementEdge(prior, hex, undefined, [0, 3], 4).rotation).toBe(4)
   })
 
-  it('falls back to the nearest edge when no outer edge fits', () => {
-    const aim = aimBattlementEdge(null, hex, getHexEdgeMidpoint(hex, 5), [], 0)
+  it('holds its rotation when no outer edge fits', () => {
+    const aim = aimBattlementEdge(null, hex, getHexEdgeMidpoint(hex, 5), [], 2)
 
-    expect(aim.over).toBe(5)
+    expect(aim.rotation).toBe(2)
   })
 
   it('places the edge selected by the pen preview', () => {

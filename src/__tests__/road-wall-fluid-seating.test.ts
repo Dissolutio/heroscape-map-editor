@@ -96,7 +96,7 @@ describe('road wall seating on fluid', () => {
     },
   )
 
-  it('uses the wall footprint over land and keeps its base on that level', () => {
+  it('stands on land under it', () => {
     const table = makeTable()
     const board = add(table, Pieces.grass1, table.center, 0)
     const pointerHex = hexAt(board, table.center, 1)
@@ -106,7 +106,7 @@ describe('road wall seating on fluid', () => {
       resolvePlacement(piecesSoFar[Pieces.roadWall], pointerHex, 0, board),
     ).toMatchObject({
       coords: table.center,
-      altitude: 0,
+      altitude: 1,
       rotation: 0,
       rule: 'roadWall',
     })

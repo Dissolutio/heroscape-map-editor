@@ -14,6 +14,14 @@ import {
   getBattlementStrokePath,
   paintBattlementStrokeEdge,
 } from '../../data/battlementPlacement'
+import {
+  getLaurAddonAim,
+  getLaurAddonOpenRotations,
+  getLaurAddonRotationChoices,
+  turnLaurAddonAim,
+  type LaurAddonAim,
+} from '../../data/laurAddonPlacement'
+import { isPortAddonPieceID } from '../../data/portPieces'
 import { getPieceIDForPenMode } from '../../data/flatPieceSizes'
 import { getShipDeckSectionAtPointer } from '../../data/shipDeck'
 import type { CameraControls } from '@react-three/drei'
@@ -67,7 +75,11 @@ import {
 import { mapTableHexes } from '../../data/fitMapToPieces'
 import { piecesSoFar } from '../../data/pieces'
 import { getPieceDisplayedLevel } from '../../data/placementLevels'
-import { getPlacementPolicy, isPlacementBlocked } from '../../data/placement'
+import {
+  getPlacementPolicy,
+  isPlacementBlocked,
+  type PlacementPolicy,
+} from '../../data/placement'
 import { getPiecesLeft } from '../../utils/pieceStock'
 import {
   GLYPHS_HIDDEN_MESSAGE,
@@ -124,6 +136,8 @@ let targetKey = ''
 let rotationSteps = 0
 let bannerAim: FortressBannerAim | null = null
 let battlementAim: FortressBannerAim | null = null
+let addonAim: LaurAddonAim | null = null
+let addonFreeRotation = 0
 let wheelAccumulator = initialWheelRotationAccumulator
 let wheelListenerActive = false
 let hasShownWheelHint = false
@@ -731,6 +745,7 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
       rotationSteps = 0
       bannerAim = null
       battlementAim = null
+      addonAim = null
       wheelAccumulator = initialWheelRotationAccumulator
       listenWheel()
       showWheelHint()
@@ -917,6 +932,39 @@ function onWindowWheelCapture(event: WheelEvent) {
 }
 
 function applyRotationStep(step: -1 | 1) {
+  const piece = dragged && piecesSoFar[dragged.bp.inventoryID]
+  if (
+    dragged &&
+    piece &&
+    isPortAddonPieceID(piece.id) &&
+    dragged.members.length === 1
+  ) {
+    if (addonAim) {
+      addonAim = turnLaurAddonAim(addonAim, step)
+    } else {
+      const store = useBoundStore.getState()
+      const rotations = getLaurAddonRotationChoices(
+        piece.id,
+        dragged.target?.pointerHex,
+        store.boardPieces,
+        addonFreeRotation,
+        dragged.bp.uid,
+      )
+      if (rotations.length === 1) return
+      const current = rotations.indexOf(addonFreeRotation)
+      const next =
+        current < 0
+          ? step === 1
+            ? 0
+            : rotations.length - 1
+          : (current + step + rotations.length) % rotations.length
+      addonFreeRotation = rotations[next]
+    }
+    if (dragged.target) {
+      setTarget(dragged.target.pointerHex, dragged.targetWorldPoint)
+    }
+    return
+  }
   // Turning a banner by hand goes round the battlements that are there.
   const turned =
     bannerAim && dragged?.target?.pointerHex.id === bannerAim.hexID
@@ -1167,6 +1215,8 @@ function beginPress(
   rotationSteps = 0
   bannerAim = null
   battlementAim = null
+  addonAim = null
+  addonFreeRotation = bp.rotation
   wheelAccumulator = initialWheelRotationAccumulator
   dispatch({
     type: 'press',
@@ -1533,6 +1583,7 @@ function setTarget(
   if (!hex) {
     atMapBoundary = false
     targetKey = ''
+    addonAim = null
     dragged.target = null
     dragged.targetWorldPoint = undefined
     setPreview(null)
@@ -1557,6 +1608,27 @@ function setTarget(
     }
   }
   const store = useBoundStore.getState()
+  let addonRotation: number | undefined
+  if (isPortAddonPieceID(piece.id) && dragged.members.length === 1) {
+    const candidates = getLaurAddonOpenRotations(
+      piece.id,
+      hex,
+      hex.altitude,
+      store.boardPieces,
+      dragged.bp.uid,
+    )
+    addonAim = getLaurAddonAim(
+      addonAim,
+      piece.id,
+      hex,
+      worldPoint ?? getBoardHex3DCoords({ ...hex, altitude: 0 }),
+      candidates,
+      addonAim?.rotation ?? addonFreeRotation,
+    )
+    addonRotation = addonAim?.rotation ?? addonFreeRotation
+  } else {
+    addonAim = null
+  }
   const original =
     store.boardPieces.find((bp) => bp.uid === dragged?.bp.uid) ?? dragged.bp
   const displayedLevel =
@@ -1624,13 +1696,14 @@ function setTarget(
       aimPoint = getHexEdgeMidpoint(hex, bannerAim.rotation)
     }
   }
+  const keyRotation = addonRotation ?? rotationSteps
   const key = `${getDragTargetKey(
     piece,
     dragged.bp,
     hex,
     aimPoint,
     dragged.members.length > 1,
-  )}:rotation:${rotationSteps}:${policy.mode}:${displayedLevel}`
+  )}:rotation:${keyRotation}:${policy.mode}:${displayedLevel}`
   if (key === targetKey) return
   targetKey = key
   const { boardHexes, boardPieces, hexMap } = useBoundStore.getState()
@@ -1653,10 +1726,30 @@ function setTarget(
     setsUsed: hexMap.setsUsed,
   }
   function evaluate(
-    ...args: Parameters<typeof evaluateDragTarget>
+    board: typeof placementBoard,
+    piece: (typeof piecesSoFar)[string],
+    bp: BoardPiece,
+    pointerHex: BoardHex,
+    grabOffset: CubeCoordinate,
+    movingPieces: BoardPiece[],
+    worldPoint?: { x: number; z: number },
+    policy?: PlacementPolicy,
+    laurAddonAim?: LaurAddonAim | null,
   ): DragTarget {
-    const [board, piece, bp, pointerHex, , , worldPoint, policy] = args
-    if (bp.uid !== NEW_UID) return evaluateDragTarget(...args)
+    if (bp.uid !== NEW_UID) {
+      return evaluateDragTarget(
+        board,
+        piece,
+        bp,
+        pointerHex,
+        grabOffset,
+        movingPieces,
+        worldPoint,
+        policy,
+        addonRotation,
+        laurAddonAim ?? addonAim,
+      )
+    }
     const {
       resolution,
       evaluation,
@@ -1666,11 +1759,12 @@ function setTarget(
     } = getPlacementPreviewState(
       piece,
       pointerHex,
-      bp.rotation,
+      addonRotation ?? bp.rotation,
       board,
       worldPoint,
       store.isOverlayPiecesFollowLand,
       policy,
+      laurAddonAim ?? addonAim,
     )
     const grabbedHex = isPlacementBlocked(resolution)
       ? null
@@ -1866,13 +1960,20 @@ export function commitMoveDecision(
 function drop(target: DragTarget | null) {
   if (!dragged) return
   if (dragged.bp.uid === NEW_UID) {
-    if (target)
+    if (target) {
+      const piece = piecesSoFar[dragged.bp.inventoryID]
+      const isAddon = Boolean(piece && isPortAddonPieceID(piece.id))
+      if (isAddon) useBoundStore.getState().setLaurAddonAim(addonAim)
       placeFromGesture(
         dragged.bp.inventoryID,
-        normalizeRotationSteps(dragged.bp.rotation + rotationSteps),
+        isAddon && !isPlacementBlocked(target.resolution)
+          ? target.resolution.rotation
+          : normalizeRotationSteps(dragged.bp.rotation + rotationSteps),
         target.pointerHex,
         dragged.targetWorldPoint,
       )
+      if (isAddon) useBoundStore.getState().setLaurAddonAim(null)
+    }
     return
   }
   const decision = decideDrop(dragged.bp.uid, target)
@@ -1908,6 +2009,8 @@ function cancel(reason: DragCancelReason) {
   rotationSteps = 0
   bannerAim = null
   battlementAim = null
+  addonAim = null
+  addonFreeRotation = 0
   wheelAccumulator = initialWheelRotationAccumulator
   unlistenWheel()
   restoreCamera()

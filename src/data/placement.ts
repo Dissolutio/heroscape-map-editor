@@ -24,8 +24,10 @@ import { IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 import { GLYPH_SURFACE_MESSAGE } from './overlayCellConflicts'
 import { type IgnoredPieceUIDs, toIgnoredPieceUIDSet } from './ignoredPieceUIDs'
 import {
-  getLaurAddonAllowedRotations,
+  type LaurAddonAim,
   getLaurAddonFeatureId,
+  getLaurAddonAim,
+  getLaurAddonOpenRotations,
   resolveLaurAddonEdge,
 } from './laurAddonPlacement'
 import {
@@ -39,6 +41,7 @@ import {
 } from './laurPillarStacking'
 import { piecesSoFar } from './pieces'
 import { isPortAddonPieceID } from './portPieces'
+import { getPossibleRotationsForPenMode } from '../controls/getPossibleRotationsForPenMode'
 import getPieceTemplateCoords from './rotationTransforms'
 import {
   getDefaultSeatedBasePlacements,
@@ -87,6 +90,7 @@ type PlacementOptions = {
   ignoreUID?: IgnoredPieceUIDs
   deferOffMapCheck?: boolean
   worldPoint?: { x: number; z: number }
+  laurAddonAim?: LaurAddonAim | null
   edgeId?: HexEdgeId
   policy?: PlacementPolicy
 }
@@ -98,7 +102,7 @@ export type PlacementRule =
   | 'castleCap' // a castle wall or wall walk on a castle wall/arch top
   | 'battlement' // the edge toward the pen rotation, one level down
   | 'fortressBanner' // the matching battlement edge and level
-  | 'roadWall' // the footprint, one level down except when seated on fluid
+  | 'roadWall' // its own 4 hexes, on what is under them
   | 'ropeLadder' // the clicked hex, one level down
   | 'ladderStack' // a ladder on a ladder: one level up, same rotation
   | 'pillarStack' // a Laur pillar on a matching pillar: 9 up, same rotation
@@ -626,10 +630,12 @@ function resolveByRule(
     policy,
     ignoreUID,
     worldPoint,
+    laurAddonAim,
     edgeId,
   }: {
     ignoreUID?: IgnoredPieceUIDs
     worldPoint?: { x: number; z: number }
+    laurAddonAim?: LaurAddonAim | null
     edgeId?: HexEdgeId
     policy?: PlacementPolicy
   },
@@ -694,21 +700,48 @@ function resolveByRule(
         ? hoveredAddon
         : undefined
     const requestedRotation = stackBase?.rotation ?? rotation
-    const edge = resolveLaurAddonEdge(
-      coords,
-      worldPoint ?? { x: center.x, z: center.y },
-      requestedRotation,
-      getLaurAddonAllowedRotations(piece.id, hex),
-    )
-    const resolvedRotation = edge?.rotation ?? requestedRotation
+    const stackEdge = stackBase
+      ? resolveLaurAddonEdge(
+          coords,
+          worldPoint ?? { x: center.x, z: center.y },
+          requestedRotation,
+          getPossibleRotationsForPenMode(piece.id),
+        )
+      : null
     const canStackOnHoveredAddon =
       stackBase &&
-      edge?.featureId ===
+      stackEdge?.featureId ===
         getLaurAddonFeatureId(stackBase.pieceCoords, stackBase.rotation)
+    const candidates = stackBase
+      ? []
+      : getLaurAddonOpenRotations(
+          piece.id,
+          hex,
+          clickedAltitude,
+          boardPieces,
+          ignoreUID,
+        )
+    const previousAim =
+      laurAddonAim?.pieceID === piece.id && laurAddonAim.hexID === hex.id
+        ? laurAddonAim
+        : null
+    const aim = getLaurAddonAim(
+      previousAim,
+      piece.id,
+      hex,
+      worldPoint ?? { x: center.x, z: center.y },
+      candidates,
+      requestedRotation,
+    )
+    const resolvedRotation = stackBase
+      ? (stackEdge?.rotation ?? requestedRotation)
+      : (aim?.rotation ?? requestedRotation)
     return at(
       'laurAddon',
-      canStackOnHoveredAddon
-        ? getLaurAddonStackAltitude(stackBase.altitude)
+      stackBase
+        ? canStackOnHoveredAddon
+          ? getLaurAddonStackAltitude(stackBase.altitude)
+          : clickedAltitude
         : clickedAltitude,
       resolvedRotation,
     )
@@ -766,19 +799,7 @@ function resolveByRule(
     )
   }
   if (piece.id === Pieces.roadWall) {
-    const altitude = isPieceSeatedOnFluid(
-      {
-        inventoryID: piece.id,
-        pieceCoords: coords,
-        rotation,
-        altitude: clickedAltitude,
-      },
-      boardHexes,
-      boardPieces,
-    )
-      ? clickedAltitude
-      : Math.max(0, clickedAltitude - 1)
-    return at('roadWall', altitude)
+    return at('roadWall', smartAltitude())
   }
   if (piece.id === Pieces.ropeLadder) {
     return at('ropeLadder', clickedAltitude - 1)

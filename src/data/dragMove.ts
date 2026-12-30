@@ -2,6 +2,7 @@ import type { BoardHex, BoardPiece, CubeCoordinate, Piece } from '../types'
 import { isGlyphBoardPiece, isStartZoneBoardPiece } from './startZoneVisibility'
 import { HexTerrain, PiecePrefixes, Pieces } from '../types'
 import { isPortAddonPieceID } from './portPieces'
+import type { LaurAddonAim } from './laurAddonPlacement'
 import { CLICK_DRAG_TOLERANCE_PX, HEXGRID_HEX_RADIUS } from '../utils/constants'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
 import { cubeToPixel } from '../utils/hex-utils'
@@ -373,6 +374,8 @@ export function evaluateDragTarget(
   movingPieces: BoardPiece[] = [bp],
   worldPoint?: { x: number; z: number },
   policy?: PlacementPolicy,
+  rotationOverride?: number,
+  laurAddonAim?: LaurAddonAim | null,
 ): DragTarget {
   const dropHex = getDropPointerHex(pointerHex, grabOffset, board.boardHexes)
   const selectedMembers = [
@@ -396,12 +399,16 @@ export function evaluateDragTarget(
   let resolution = resolvePlacement(
     piece,
     dropHex,
-    edgeTarget?.rotation ?? groupEdgeTarget?.rotation ?? bp.rotation,
+    edgeTarget?.rotation ??
+      groupEdgeTarget?.rotation ??
+      rotationOverride ??
+      bp.rotation,
     board,
     {
       ignoreUID: ignoredUIDs,
       deferOffMapCheck: true,
       worldPoint: groupEdgeDrag ? undefined : worldPoint,
+      laurAddonAim,
       edgeId: edgeTarget?.edgeId ?? groupEdgeTarget?.edgeId,
       policy,
     },
@@ -1330,8 +1337,5 @@ export function getDragTargetKey(
   )
   if (edgeTarget) return `${hex.id}:edge:${edgeTarget.edgeId}`
   if (isGroupDrag && isEdgeDragPiece(piece)) return hex.id
-  if (isPortAddonPieceID(piece.id) && worldPoint) {
-    return `${hex.id}:${worldPoint.x}:${worldPoint.z}`
-  }
   return hex.id
 }
