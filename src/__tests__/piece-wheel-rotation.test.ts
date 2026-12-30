@@ -100,6 +100,7 @@ describe('piece wheel rotation routing', () => {
     expect(shouldRotatePlacementWithWheel(getPiece(Pieces.battlement))).toBe(
       false,
     )
+    expect(shouldRotatePlacementWithWheel(getPiece(Pieces.roadWall))).toBe(true)
     expect(shouldRotatePlacementWithWheel(getPiece(Pieces.grass3))).toBe(true)
     expect(shouldRotatePlacementWithWheel(getPiece(Pieces.tree10))).toBe(true)
   })

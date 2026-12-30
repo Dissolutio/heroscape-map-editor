@@ -45,13 +45,13 @@ export default function ThreeDLoadingFallback() {
     >
       <div className="flex max-w-[560px] flex-col items-center gap-4 text-center">
         <p className="m-0">
-          3D couldn't start on this computer. 2D and PDF still work.
+          3D couldn't start on this computer. Print is still available.
         </p>
         <Button
           variant="default"
-          onClick={() => useBoundStore.getState().toggleIs2DOpen(true)}
+          onClick={() => useBoundStore.getState().toggleIsPdfOpen(true)}
         >
-          Switch to 2D view
+          Open Print
         </Button>
       </div>
     </div>

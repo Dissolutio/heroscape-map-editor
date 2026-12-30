@@ -894,13 +894,6 @@
 .dock-resize-shift-header .dock-level {
   min-width: 0;
 }
-.dock-resize-shift-header .mobile-quick-actions {
-  display: none;
-}
-.dock-resize-shift-header .mobile-quick-actions button {
-  min-width: 44px;
-  min-height: 44px;
-}
 .dock-resize-shift-body {
   min-height: 0;
   overflow: auto;
@@ -975,9 +968,6 @@
 .dock-resize-shift button {
   min-width: 44px;
   min-height: 44px;
-}
-.dock-resize-shift[data-view="2d"] #resize-shift-panel {
-  grid-template-columns: minmax(0, 1fr);
 }
 :is(.pull-dock, .build-controls-container):has(.dock-resize-shift)
   > :not(.dock-resize-shift) {
@@ -1121,9 +1111,6 @@
     max-height: none;
     gap: 2px;
     padding-block: 3px 0;
-  }
-  .dock-resize-shift[data-view="2d"] #resize-shift-panel {
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   }
   .dock-resize-shift .resize-shift-size-grid {
     display: flex;

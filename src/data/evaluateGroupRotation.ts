@@ -53,7 +53,6 @@ function getResolverTarget(
 ) {
   if (
     piece.id !== Pieces.battlement &&
-    piece.id !== Pieces.roadWall &&
     piece.terrain !== HexTerrain.ropeLadder
   ) {
     return { coords, altitudeOffset: 1 }

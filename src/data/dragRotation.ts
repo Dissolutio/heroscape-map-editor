@@ -74,9 +74,7 @@ export function shouldRotateDragWithWheel(piece: Piece, memberCount: number) {
     return false
   }
   const isEdgePiece =
-    piece.id === Pieces.battlement ||
-    piece.id === Pieces.roadWall ||
-    piece.id === Pieces.ropeLadder
+    piece.id === Pieces.battlement || piece.id === Pieces.ropeLadder
   return !isEdgePiece || memberCount > 1
 }
 

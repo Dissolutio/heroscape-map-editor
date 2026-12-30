@@ -423,6 +423,10 @@ describe('rotation equivariance', () => {
           1,
         ).find((candidate) => candidate.uid === 'member')
         if (!moved) throw new Error(`Missing move for ${inventoryID}`)
+        expect(moved.newPieceCoords).toEqual(
+          rotateAroundPivot(anchor, pivot, 1),
+        )
+        expect(moved.newRotation).toBe((rotation + 1) % 6)
         expect(
           edgeSupport(
             inventoryID,

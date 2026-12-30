@@ -17,7 +17,6 @@ import { cubeToPixel } from '../utils/hex-utils'
 import {
   genBoardHexID,
   getBattlementClickedHexCoords,
-  getRoadWallClickedHexCoords,
 } from '../utils/map-utils'
 import { getTableHex, isWithinInfiniteMapCoordinateLimit } from './tableHex'
 import { addPiece } from './addPiece'
@@ -103,7 +102,7 @@ export type PlacementRule =
   | 'castleCap' // a castle wall or wall walk on a castle wall/arch top
   | 'battlement' // the edge toward the pen rotation, one level down
   | 'fortressBanner' // the matching battlement edge and level
-  | 'roadWall' // the edge two steps clockwise of it, one level down
+  | 'roadWall' // the footprint, one level down except when seated on fluid
   | 'ropeLadder' // the clicked hex, one level down
   | 'ladderStack' // a ladder on a ladder: one level up, same rotation
   | 'pillarStack' // a Laur pillar on a matching pillar: 9 up, same rotation
@@ -208,7 +207,6 @@ export function resolvePlacement(
   const isEdgePiece =
     piece.id === Pieces.battlement ||
     piece.id === Pieces.fortressBanner ||
-    piece.id === Pieces.roadWall ||
     piece.id === Pieces.ropeLadder
   const edgeId = isEdgePiece
     ? (options.edgeId ?? edgeIdFromHex(pointerHex, rotation))
@@ -255,7 +253,6 @@ function resolveExactPlacement(
   const edgePiece =
     piece.id === Pieces.battlement ||
     piece.id === Pieces.fortressBanner ||
-    piece.id === Pieces.roadWall ||
     piece.id === Pieces.ropeLadder
   // Edge rules use the support hex on the displayed level, while ordinary
   // pieces use the level of their base. Never use the raycast hit's height.
@@ -564,9 +561,7 @@ export function resolvePlacementPlan(
 /**
  * Whether any hex of the piece's footprint is outside the map. Every map
  * position has a table hex at altitude 0, and nothing removes those.
- * Battlements and road walls sit on an edge of the clicked hex, so only
- * that hex counts for them, and it is on the map: their stored coords are
- * the neighbour across that edge.
+ * Battlements and road walls retain their rim exception.
  */
 export function hangsOffMap(
   boardHexes: BoardHexes,
@@ -804,11 +799,10 @@ function resolveByRule(
     )
   }
   if (piece.id === Pieces.roadWall) {
-    const roadWallCoords = getRoadWallClickedHexCoords(clickedHex, rotation)
     const altitude = isPieceSeatedOnFluid(
       {
         inventoryID: piece.id,
-        pieceCoords: roadWallCoords,
+        pieceCoords: coords,
         rotation,
         altitude: clickedAltitude,
       },
@@ -816,8 +810,8 @@ function resolveByRule(
       boardPieces,
     )
       ? clickedAltitude
-      : clickedAltitude - 1
-    return at('roadWall', altitude, rotation, roadWallCoords)
+      : Math.max(0, clickedAltitude - 1)
+    return at('roadWall', altitude)
   }
   if (piece.id === Pieces.ropeLadder) {
     return at('ropeLadder', clickedAltitude - 1)
