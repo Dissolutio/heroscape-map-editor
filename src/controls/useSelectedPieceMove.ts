@@ -92,18 +92,12 @@ function keepMoveTargetVisible(
   if (!canvas) return
   const bounds = canvas.getBoundingClientRect()
   if (bounds.width <= 0 || bounds.height <= 0) return
-  // A panel beside the map covers none of it.
-  const panel = obstructionRef?.current?.getBoundingClientRect()
-  const obstructedTop =
-    panel && panel.left < bounds.right ? panel.top : bounds.bottom
   const visible = {
     left: bounds.left + 8,
     right: bounds.right - 8,
     top: bounds.top + 8,
-    bottom: Math.min(bounds.bottom - 8, obstructedTop - 12),
+    bottom: bounds.bottom - 8,
   }
-  if (visible.bottom <= visible.top) return
-
   const projected = hexes.map((hex) => {
     const world = getBoardHex3DCoords(hex)
     const point = new Vector3(world.x, world.y, world.z).project(
@@ -119,6 +113,12 @@ function keepMoveTargetVisible(
   const maxX = Math.max(...projected.map((point) => point.x))
   const minY = Math.min(...projected.map((point) => point.y))
   const maxY = Math.max(...projected.map((point) => point.y))
+  // A panel beside the map covers none of it, nor one in a corner that the
+  // pieces are not over.
+  const panel = obstructionRef?.current?.getBoundingClientRect()
+  if (panel && panel.left < maxX && panel.right > minX)
+    visible.bottom = Math.min(visible.bottom, panel.top - 12)
+  if (visible.bottom <= visible.top) return
   const shiftX =
     minX < visible.left
       ? visible.left - minX
