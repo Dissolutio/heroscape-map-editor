@@ -7,7 +7,6 @@ import {
   type Sample,
 } from '../../data/buildGestures'
 import { getPlacementPreviewState } from '../../data/placementPreview'
-import { placeFromGesture } from '../mapDisplayClickHandler'
 import {
   getLaurAddonAim,
   getLaurAddonOpenRotations,
@@ -16,6 +15,13 @@ import {
   type LaurAddonAim,
 } from '../../data/laurAddonPlacement'
 import { isPortAddonPieceID } from '../../data/portPieces'
+import { placeFromGesture, warnNoPiecesLeft } from '../mapDisplayClickHandler'
+import {
+  aimBattlementEdge,
+  getBattlementOuterEdges,
+  getBattlementStrokePath,
+  paintBattlementStrokeEdge,
+} from '../../data/battlementPlacement'
 import { getPieceIDForPenMode } from '../../data/flatPieceSizes'
 import { getShipDeckSectionAtPointer } from '../../data/shipDeck'
 import type { CameraControls } from '@react-three/drei'
@@ -32,6 +38,7 @@ import {
   decideDrop,
   dragReducer,
   evaluateDragTarget,
+  getDropPointerHex,
   getDragPreview,
   getDragTargetKey,
   getDraggableSelectionGroup,
@@ -73,6 +80,7 @@ import {
   isPlacementBlocked,
   type PlacementPolicy,
 } from '../../data/placement'
+import { getPiecesLeft } from '../../utils/pieceStock'
 import {
   GLYPHS_HIDDEN_MESSAGE,
   START_ZONES_HIDDEN_MESSAGE,
@@ -92,6 +100,7 @@ import {
 import useBoundStore from '../../store/store'
 import {
   type BoardHex,
+  type BoardHexes,
   type BoardPiece,
   type CubeCoordinate,
   type HexMap,
@@ -128,6 +137,7 @@ let rotationSteps = 0
 let bannerAim: FortressBannerAim | null = null
 let addonAim: LaurAddonAim | null = null
 let addonFreeRotation = 0
+let battlementAim: FortressBannerAim | null = null
 let wheelAccumulator = initialWheelRotationAccumulator
 let wheelListenerActive = false
 let hasShownWheelHint = false
@@ -335,11 +345,17 @@ function startLongPress(event: PointerEvent, uid: string | undefined) {
 let stroke:
   | {
       first?: { hex: BoardHex; point: { x: number; z: number } }
+      lastPoint?: { x: number; z: number }
       start: PointerEvent
       seen: Set<string>
       id: string
       moving: boolean
       placed: boolean
+      placedBattlementUIDs: Set<string>
+      limitedMessageShown: boolean
+      surfaceBoardHexes?: BoardHexes
+      surfaceHexes?: Map<string, BoardHex>
+      surfacePolicy?: string
     }
   | undefined
 function beginStroke(event: PointerEvent) {
@@ -356,7 +372,15 @@ function beginStroke(event: PointerEvent) {
   const store = useBoundStore.getState()
   const id = getPieceIDForPenMode(store.penMode, store.pieceSize)
   if (piecesSoFar[id]?.size !== 1) return
-  stroke = { start: event, id, seen: new Set(), moving: false, placed: false }
+  stroke = {
+    start: event,
+    id,
+    seen: new Set(),
+    moving: false,
+    placed: false,
+    placedBattlementUIDs: new Set(),
+    limitedMessageShown: false,
+  }
   lockCamera()
   window.addEventListener('pointermove', moveStroke, true)
   window.addEventListener('pointerup', finishStroke, true)
@@ -410,12 +434,118 @@ function finishStroke(event?: Event) {
 }
 function paintStroke(hex: BoardHex, worldPoint?: { x: number; z: number }) {
   if (!stroke?.moving) return false
-  const key = visitHex(stroke.seen, hex.q, hex.r)
-  if (!key) return true
-  stroke.seen.add(key)
   const store = useBoundStore.getState()
   if (getPieceIDForPenMode(store.penMode, store.pieceSize) !== stroke.id)
     return false
+  if (stroke.id === Pieces.battlement) {
+    const activeStroke = stroke
+    if (activeStroke.limitedMessageShown || !worldPoint) return true
+    const policy = getPlacementPolicy(store.cameraMode, store.viewingLevel)
+    const policyKey =
+      policy.mode === 'exact'
+        ? `${policy.mode}:${policy.displayedLevel}`
+        : policy.mode
+    for (const point of getBattlementStrokePath(
+      activeStroke.lastPoint,
+      worldPoint,
+    )) {
+      const current = useBoundStore.getState()
+      if (
+        activeStroke.surfaceBoardHexes !== current.boardHexes ||
+        activeStroke.surfacePolicy !== policyKey
+      ) {
+        activeStroke.surfaceBoardHexes = current.boardHexes
+        activeStroke.surfacePolicy = policyKey
+        activeStroke.surfaceHexes = new Map()
+        if (policy.mode === 'smart') {
+          for (const surface of Object.values(current.boardHexes)) {
+            if (surface.isVerticalClearanceHex) continue
+            const key = `${surface.q},${surface.r},${surface.s}`
+            const prior = activeStroke.surfaceHexes.get(key)
+            if (!prior || surface.altitude > prior.altitude) {
+              activeStroke.surfaceHexes.set(key, surface)
+            }
+          }
+        }
+      }
+      const coords = worldToCube(point.x, point.z)
+      const targetHex =
+        policy.mode === 'exact'
+          ? current.boardHexes[
+              genBoardHexID({
+                ...coords,
+                altitude: policy.displayedLevel,
+              })
+            ]
+          : activeStroke.surfaceHexes?.get(
+              `${coords.q},${coords.r},${coords.s}`,
+            )
+      if (!targetHex) continue
+      const result = paintBattlementStrokeEdge(
+        targetHex,
+        point,
+        () => {
+          const board = useBoundStore.getState()
+          return {
+            boardHexes: board.boardHexes,
+            boardPieces: board.boardPieces,
+            hexMap: board.hexMap,
+            setsUsed: board.hexMap.setsUsed,
+          }
+        },
+        policy,
+        (rotation) => {
+          if (activeStroke.limitedMessageShown) return 'stop'
+          const before = useBoundStore.getState()
+          const history = useBoundStore.temporal.getState()
+          const batch = activeStroke.placed && history.isTracking
+          if (batch) history.pause()
+          try {
+            placeFromGesture(
+              activeStroke.id,
+              rotation,
+              targetHex,
+              point,
+              undefined,
+              false,
+              true,
+            )
+          } finally {
+            if (batch) history.resume()
+          }
+          const after = useBoundStore.getState()
+          if (before.boardPieces !== after.boardPieces) {
+            activeStroke.placed = true
+            for (const piece of after.boardPieces) {
+              if (
+                piece.inventoryID === Pieces.battlement &&
+                !before.boardPieces.some(({ uid }) => uid === piece.uid)
+              ) {
+                activeStroke.placedBattlementUIDs.add(piece.uid)
+              }
+            }
+            if (getPiecesLeft(after, Pieces.battlement) === 0) {
+              activeStroke.limitedMessageShown = true
+              warnNoPiecesLeft(piecesSoFar[Pieces.battlement], after)
+              return 'stop'
+            }
+            return 'placed'
+          }
+          if (getPiecesLeft(after, Pieces.battlement) === 0) {
+            activeStroke.limitedMessageShown = true
+            return 'stop'
+          }
+          return 'skip'
+        },
+      )
+      if (result === 'stop') break
+    }
+    activeStroke.lastPoint = worldPoint
+    return true
+  }
+  const key = visitHex(stroke.seen, hex.q, hex.r)
+  if (!key) return true
+  stroke.seen.add(key)
   const history = useBoundStore.temporal.getState()
   const batch = stroke.placed && history.isTracking
   if (batch) history.pause()
@@ -615,6 +745,7 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
       rotationSteps = 0
       bannerAim = null
       addonAim = null
+      battlementAim = null
       wheelAccumulator = initialWheelRotationAccumulator
       listenWheel()
       showWheelHint()
@@ -1084,9 +1215,8 @@ function beginPress(
   rotationSteps = 0
   bannerAim = null
   addonAim = null
-  addonFreeRotation = 0
-  addonAim = null
   addonFreeRotation = bp.rotation
+  battlementAim = null
   wheelAccumulator = initialWheelRotationAccumulator
   dispatch({
     type: 'press',
@@ -1198,6 +1328,14 @@ export function reportDragTargetHex(
   worldPoint?: { x: number; z: number },
   screenPoint?: { x: number; y: number },
 ): boolean {
+  if (
+    stroke?.id === Pieces.battlement &&
+    ownerUID &&
+    stroke.placedBattlementUIDs.has(ownerUID)
+  ) {
+    if (worldPoint) stroke.lastPoint = worldPoint
+    return true
+  }
   if (hex && paintStroke(hex, worldPoint)) return true
   if (state.phase !== 'dragging' || !dragged || !hex) return false
   const shifted = getTouchOffsetTarget(hex, worldPoint, screenPoint)
@@ -1501,10 +1639,39 @@ function setTarget(
         })
       : store.viewingLevel
   const policy = getPlacementPolicy(store.cameraMode, displayedLevel)
-  // A banner that is not moving with its battlement turns to face the one
-  // nearest the pointer. The point handed on is the middle of that edge.
+  // Aim a single attachment at the selected edge midpoint for target resolution.
   let aimPoint = worldPoint
   if (
+    piece.id === Pieces.battlement &&
+    dragged.members.length === 1 &&
+    worldPoint
+  ) {
+    const board = {
+      boardHexes: store.boardHexes,
+      boardPieces: store.boardPieces,
+      hexMap: store.hexMap,
+      setsUsed: store.hexMap.setsUsed,
+    }
+    const grabOffset =
+      state.phase === 'dragging' ? state.grabOffset : { q: 0, r: 0, s: 0 }
+    const dropHex = getDropPointerHex(hex, grabOffset, store.boardHexes)
+    battlementAim = aimBattlementEdge(
+      battlementAim,
+      dropHex,
+      worldPoint,
+      getBattlementOuterEdges(
+        dropHex,
+        board,
+        policy,
+        dragged.bp.uid === NEW_UID ? undefined : dragged.bp.uid,
+      ),
+      normalizeRotationSteps(dragged.bp.rotation + rotationSteps),
+    )
+    rotationSteps = normalizeRotationSteps(
+      battlementAim.rotation - dragged.bp.rotation,
+    )
+    aimPoint = getHexEdgeMidpoint(dropHex, battlementAim.rotation)
+  } else if (
     piece.id === Pieces.fortressBanner &&
     dragged.members.length === 1 &&
     worldPoint
@@ -1843,6 +2010,7 @@ function cancel(reason: DragCancelReason) {
   bannerAim = null
   addonAim = null
   addonFreeRotation = 0
+  battlementAim = null
   wheelAccumulator = initialWheelRotationAccumulator
   unlistenWheel()
   restoreCamera()
@@ -1867,6 +2035,7 @@ function end() {
   targetKey = ''
   rotationSteps = 0
   bannerAim = null
+  battlementAim = null
   wheelAccumulator = initialWheelRotationAccumulator
   restoreCamera()
   if (useBoundStore.getState().isDraggingPiece) {

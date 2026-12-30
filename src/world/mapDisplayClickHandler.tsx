@@ -8,6 +8,7 @@ import {
   getLaurAddonAim,
   getLaurAddonOpenRotations,
 } from '../data/laurAddonPlacement.ts'
+import { getBattlementPenAim } from '../data/battlementPlacement.ts'
 import { getPieceDisplayedLevel } from '../data/placementLevels.ts'
 import { LAUR_ADDON_STACK_INCREMENT } from '../data/laurAddonStacking.ts'
 import {
@@ -54,6 +55,7 @@ import {
   type Piece,
   type PieceInventory,
   SELECT_PEN_MODE,
+  Pieces,
 } from '../types.ts'
 import { isFluidTerrainHex } from '../utils/board-utils.ts'
 import { cubeToPixel } from '../utils/hex-utils.ts'
@@ -385,6 +387,24 @@ export function createMapClickHandler({
   }
 }
 
+export function warnNoPiecesLeft(
+  piece: Piece,
+  currentState: ReturnType<
+    typeof useBoundStore.getState
+  > = useBoundStore.getState(),
+) {
+  if (getPiecesLeft(currentState, piece.id) !== 0) return
+  enqueueSnackbar({
+    message: `No ${piece.title} left. This map is limited to the terrain you chose.`,
+    variant: 'warning',
+    autoHideDuration: 5000,
+    // One message for a whole paint stroke
+    key: 'terrain-limit-reached',
+    preventDuplicate: true,
+  })
+  triggerHaptic('placementRefused', currentState.isVibrationEnabled)
+}
+
 /** Taps, strokes and stock drops share the same resolver and commit path. */
 export function placeFromGesture(
   pieceMode: string,
@@ -401,6 +421,7 @@ export function placeFromGesture(
     'paintTile' | 'boardHexes' | 'boardPieces' | 'toggleSelectedPieceID'
   > = useBoundStore.getState(),
   multi = false,
+  fixedBattlementRotation = false,
 ) {
   const piece = piecesSoFar[pieceMode]
   if (!piece) {
@@ -439,11 +460,15 @@ export function placeFromGesture(
       )
     : null
   if (!currentState.isDraggingPiece) currentState.setLaurAddonAim(aim)
-  const effectiveRotation = aim?.rotation ?? penModeRotation
+  const placementRotation =
+    piece.id === Pieces.battlement && !fixedBattlementRotation
+      ? getBattlementPenAim(hex, point, penModeRotation, placementBoard, policy)
+          .rotation
+      : (aim?.rotation ?? penModeRotation)
   const placementPlan = resolvePlacementPlan(
     piece,
     hex,
-    effectiveRotation,
+    placementRotation,
     placementBoard,
     {
       worldPoint: point ? { x: point.x, z: point.z } : undefined,
@@ -454,7 +479,7 @@ export function placeFromGesture(
   const placement = placementPlan.resolution
   const placementRequest = {
     pointerHex: hex,
-    rotation: effectiveRotation,
+    rotation: placementRotation,
     worldPoint: point ? { x: point.x, z: point.z } : undefined,
     laurAddonAim: aim,
   }
@@ -504,7 +529,7 @@ export function placeFromGesture(
     const stackablePlacement = resolvePlacement(
       stackablePiece,
       hex,
-      effectiveRotation,
+      placementRotation,
       { boardHexes, boardPieces, hexMap: currentState.hexMap },
       {
         worldPoint: point ? { x: point.x, z: point.z } : undefined,
@@ -564,15 +589,7 @@ export function placeFromGesture(
   }
 
   if (getPiecesLeft(currentState, piece.id) === 0) {
-    enqueueSnackbar({
-      message: `No ${piece.title} left. This map is limited to the terrain you chose.`,
-      variant: 'warning',
-      autoHideDuration: 5000,
-      // One message for a whole paint stroke
-      key: 'terrain-limit-reached',
-      preventDuplicate: true,
-    })
-    triggerHaptic('placementRefused', currentState.isVibrationEnabled)
+    warnNoPiecesLeft(piece, currentState)
     return
   }
 
