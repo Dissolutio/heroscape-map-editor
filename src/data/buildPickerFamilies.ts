@@ -205,9 +205,6 @@ const basePickerGroups: Group[] = [
   {
     family: 'Fortress',
     ids: [
-      Pieces.castleBaseEnd,
-      Pieces.castleBaseStraight,
-      Pieces.castleBaseCorner,
       Pieces.castleArch,
       Pieces.castleArchNoDoor,
       Pieces.castleWallEnd,
@@ -216,6 +213,9 @@ const basePickerGroups: Group[] = [
       Pieces.battlement,
       Pieces.fortressBanner,
       Pieces.ladder,
+      Pieces.castleBaseEnd,
+      Pieces.castleBaseStraight,
+      Pieces.castleBaseCorner,
     ],
   },
   {
