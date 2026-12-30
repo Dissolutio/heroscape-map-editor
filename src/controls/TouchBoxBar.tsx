@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Button } from '@/components/ui/button'
+import { LuSquareDashed } from 'react-icons/lu'
 import { useBackButton } from '../hooks/useBackButton'
 import useBoundStore from '../store/store'
 
@@ -44,6 +45,7 @@ export function TouchBoxBar() {
             ])
           }}
         >
+          <LuSquareDashed aria-hidden="true" className="dock-box-icon" />
           Select
         </Button>
       </div>

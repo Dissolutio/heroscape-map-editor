@@ -237,6 +237,9 @@
   text-align: center;
   pointer-events: none;
 }
+.dock-box-icon {
+  display: none;
+}
 .dock-turn-overlay {
   z-index: 10;
   text-align: center;
@@ -270,18 +273,11 @@
   .dock-topbar {
     gap: calc(var(--active-width) + 8px);
   }
-  /* Three tools need to be a little narrower on a small phone. */
-  @media (width < 390px) and (orientation: portrait) {
-    .dock-topbar {
-      gap: var(--active-width);
-    }
-    .dock-tools {
-      margin-right: -4px;
-    }
-    .dock-tools > button {
-      width: 40px;
-      min-width: 40px;
-    }
+  /* Four tools beside the Active Piece: two rows of two. */
+  .dock-tools {
+    display: grid;
+    grid-template-columns: 44px 44px;
+    gap: 2px;
   }
   .dock-level .viewing-level-control {
     width: auto;
@@ -622,38 +618,6 @@
   flex-shrink: 1;
   min-width: 72px;
 }
-/* Above the map's own buttons, which the dock otherwise sits under. */
-.pull-dock:has(.dock-marker-sheet) {
-  z-index: 40;
-}
-.dock-marker-sheet {
-  position: fixed;
-  z-index: 8;
-  top: 3rem;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  width: min(100%, 360px);
-  max-height: calc(100dvh - 3rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--border);
-  background: var(--card);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--foreground) 20%, transparent);
-}
-.dock-marker-sheet > button {
-  flex: none;
-  align-self: flex-end;
-  min-height: 44px;
-  margin: 4px 4px 0;
-}
-.dock-marker-sheet > :last-child {
-  flex: none;
-  margin: 0;
-}
-.dock-marker-sheet [data-slot="toggle-group-item"] {
-  min-height: 40px;
-}
 .phone-marker-editor-panel {
   position: fixed;
   z-index: 50;
@@ -738,6 +702,8 @@
 }
 .phone-marker-editor-grid [data-slot="toggle-group-item"] {
   min-height: 44px;
+  padding-inline: 10px;
+  white-space: nowrap;
 }
 .phone-marker-editor-grid [data-slot="control-label"] {
   min-height: 44px;
@@ -757,7 +723,7 @@
     grid-template-areas:
       "preview content done"
       "name name name"
-      "size style style"
+      "size size style"
       "extra extra extra"
       "error error error";
     grid-template-columns: 76px minmax(0, 1fr) auto;
@@ -1131,122 +1097,7 @@ button[data-gap="true"] > .level-bar {
   color: var(--warning);
 }
 
-/* A phone turned sideways has little height: the dock stands beside the
-   map. The minimum width keeps a portrait phone, its height cut by
-   the keyboard, out of this. */
-@media (orientation: landscape) and (width >= 480px) and (height <= 500px) and (
-    pointer: coarse
-  ) {
-  header[data-slot="app-bar"] {
-    min-height: 3rem;
-  }
-  :root {
-    --side-dock: calc(clamp(284px, 52vw, 328px) + env(safe-area-inset-right));
-  }
-  /* Messages go at the bottom of the map: its top corners have buttons. */
-  #root .snackbar-lane {
-    top: auto;
-    bottom: max(8px, env(safe-area-inset-bottom));
-    padding-inline: max(8px, env(safe-area-inset-left)) 8px;
-  }
-  #root:has(.pull-dock) .snackbar-lane {
-    right: var(--side-dock);
-  }
-  /* notistack's own minimum is wider than the map on small phones. */
-  #root .snackbar-lane .notistack-SnackbarContainer * {
-    min-width: 0;
-  }
-  .editor-main:has(.pull-dock) {
-    flex-direction: row;
-  }
-  .pull-dock {
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    width: var(--side-dock);
-    /* At the bottom, near the thumb. */
-    justify-content: flex-end;
-    min-height: 0;
-    padding-right: max(8px, env(safe-area-inset-right));
-    border-top: 0;
-    border-left-width: 1px;
-  }
-  .pull-dock > * {
-    flex: none;
-  }
-  .pull-dock .stock-row {
-    padding-top: 4px;
-  }
-  .pull-dock[data-layout="phone"] {
-    /* The dock's border with the map is its left one, so the Active Piece's
-       center is on that. */
-    .dock-topbar {
-      position: relative;
-      grid-template-columns: auto auto;
-      justify-content: space-evenly;
-      gap: 0;
-      min-height: 100px;
-      padding-left: calc(var(--active-width) / 2);
-    }
-    .active-stock {
-      top: 50%;
-      left: -8px;
-    }
-    .active-stock .rotation-grid {
-      top: calc(100% + 6px);
-      bottom: auto;
-      left: 0;
-    }
-    .build-toolbox {
-      inset: 0;
-      grid-template-rows: 100px minmax(0, 1fr);
-    }
-    .build-toolbox::before {
-      display: none;
-    }
-    .build-toolbox-preview {
-      margin-right: 112px;
-    }
-  }
-  .dock-marker-bar {
-    position: static;
-    order: -1;
-    padding-inline: 0;
-    gap: 4px;
-  }
-  .dock-marker-bar button {
-    padding-inline: 5px;
-  }
-  .dock-marker-bar > button {
-    min-width: 0;
-  }
-  .dock-marker-sheet {
-    right: 0;
-    left: auto;
-    width: var(--side-dock);
-  }
-  .selected-move-overlay {
-    left: auto;
-    width: var(--side-dock);
-    padding-right: max(16px, env(safe-area-inset-right));
-    border-left: 1px solid var(--border);
-  }
-  .editor-canvas .camera-dial-actions button,
-  .editor-canvas .camera-dial-trigger {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
-  }
-  .editor-canvas .build-map-history button {
-    min-width: 44px;
-    min-height: 44px;
-  }
-}
-@media (width < 600px) and (orientation: portrait),
-  (orientation: landscape) and (width >= 480px) and (height <= 500px) and (
-    pointer: coarse
-  ) {
+@media (width < 600px) and (orientation: portrait) {
   .dock-resize-shift #resize-shift-panel {
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
     max-height: none;

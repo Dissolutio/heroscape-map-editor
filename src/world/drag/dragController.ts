@@ -111,6 +111,7 @@ import { CLICK_DRAG_TOLERANCE_PX } from '../../utils/constants'
 import { triggerHaptic } from '../../utils/haptics'
 import { genBoardHexID, getBoardHex3DCoords } from '../../utils/map-utils'
 import { TOUCH_DRAG_PIECE_OFFSET_PX } from './touchDragPan'
+import { shouldDragPlacedPieces } from '../../utils/touchMovePieces'
 
 /**
  * Drag-to-move wiring: turns pointer events into the pure state machine in
@@ -822,16 +823,17 @@ function onWindowPointerMove(event: PointerEvent) {
 }
 
 export function isDockDrop(event: PointerEvent) {
-  const dock = globalThis.document
-    ?.querySelector('[data-return-zone]')
-    ?.getBoundingClientRect()
-  const overDock =
-    dock &&
-    event.clientY >= dock.top &&
-    event.clientY <= dock.bottom &&
-    event.clientX >= dock.left &&
-    event.clientX <= dock.right
-  return !!overDock
+  const zones =
+    globalThis.document?.querySelectorAll('[data-return-zone]') ?? []
+  return [...zones].some((zone) => {
+    const rect = zone.getBoundingClientRect()
+    return (
+      event.clientY >= rect.top &&
+      event.clientY <= rect.bottom &&
+      event.clientX >= rect.left &&
+      event.clientX <= rect.right
+    )
+  })
 }
 function onWindowPointerUpCapture(event: PointerEvent) {
   if (event.pointerId !== activePointerId) return
@@ -1165,6 +1167,8 @@ export function pressPieceForDrag(
     event.ctrlKey ||
     event.metaKey
   )
+    return
+  if (!shouldDragPlacedPieces(useBoundStore.getState().isMovePiecesEnabled))
     return
   const selectedMembers = getDraggableSelectionGroup(
     selectedPieceIDs.includes(uid) ? selectedPieceIDs : [uid],

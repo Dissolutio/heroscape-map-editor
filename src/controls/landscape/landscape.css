@@ -1,0 +1,987 @@
+/* A phone held sideways. The same query is PHONE_LANDSCAPE_QUERY. */
+@media (orientation: landscape) and (width >= 480px) and (height <= 500px) and (
+    pointer: coarse
+  ) {
+  :root {
+    --land-rail: calc(64px + env(safe-area-inset-left));
+    --land-strip: calc(72px + env(safe-area-inset-bottom));
+    --land-card: 112px;
+    /* What the settings panel takes at the right. */
+    --land-side: 0px;
+    --land-tool: clamp(
+      40px,
+      calc((100dvh - var(--land-strip) - 92px) / 4),
+      46px
+    );
+  }
+  :root:has(.editor-workspace[data-settings-open="true"]) {
+    --land-side: clamp(240px, 34vw, 340px);
+  }
+
+  /* The rail, the view switch and the buttons at the top right. */
+  .land-rail {
+    position: relative;
+    z-index: 7;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    width: var(--land-rail);
+    padding: 6px 0 max(6px, env(safe-area-inset-bottom))
+      env(safe-area-inset-left);
+    border-right: 1px solid var(--border);
+    background: var(--card);
+    color: var(--foreground);
+  }
+  .land-rail > button {
+    flex: none;
+    width: 52px;
+    min-width: 52px;
+    height: 44px;
+    min-height: 40px;
+  }
+  .land-rail > button svg {
+    width: 24px;
+    height: 24px;
+  }
+  .land-history [role="group"] {
+    display: flex;
+    flex-direction: column;
+  }
+  .land-history button {
+    gap: 0;
+    width: 52px;
+    height: 44px;
+    min-height: 40px;
+    padding: 0;
+    /* The words are in the accessible name. */
+    font-size: 0;
+  }
+  .land-history button svg {
+    width: 24px;
+    height: 24px;
+  }
+  .land-level .viewing-level-control {
+    display: block;
+    width: 52px;
+  }
+  .land-level .viewing-level-input {
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent);
+  }
+  .land-level .viewing-level-desktop {
+    display: none;
+  }
+  .land-level .touch-viewing-level-stepper {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0;
+  }
+  .land-level .touch-viewing-level-stepper button {
+    width: 52px;
+    min-width: 52px;
+    height: 44px;
+    min-height: 40px;
+  }
+  .land-level .touch-viewing-level-stepper [role="status"] {
+    font-size: 26px;
+  }
+  .land-level .level-stack-mini {
+    display: flex;
+    max-height: max(0px, calc(100dvh - 312px));
+    overflow: hidden;
+  }
+  .land-views {
+    position: fixed;
+    top: 8px;
+    left: calc((var(--land-rail) + 100vw - var(--land-side)) / 2);
+    transform: translateX(-50%);
+  }
+  .land-views > [role="group"] {
+    height: 40px;
+    border-color: var(--foreground);
+    background: var(--card);
+  }
+  .land-views button {
+    min-width: 50px;
+  }
+  .land-fullscreen {
+    position: fixed;
+    top: 12px;
+    right: calc(68px + env(safe-area-inset-right) + var(--land-side));
+    border: 1px solid var(--border);
+    background: var(--card);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 16%, transparent);
+  }
+  .editor-canvas .camera-controls-desktop {
+    display: none;
+  }
+  .editor-canvas .camera-controls-mobile {
+    display: flex;
+    top: 10px;
+    right: calc(12px + env(safe-area-inset-right));
+    bottom: auto;
+  }
+  .editor-canvas .camera-dial-actions button,
+  .editor-canvas .camera-dial-trigger {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .editor-workspace {
+    flex-direction: row;
+    min-width: 0;
+  }
+  .settings-panel {
+    flex: 0 0 var(--land-side);
+    padding-bottom: 0;
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+
+  /* The strip */
+  .pull-dock[data-layout="landscape"] {
+    flex: none;
+    height: var(--land-strip);
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+  }
+  .land-strip {
+    height: 100%;
+  }
+  .land-pieces {
+    height: 100%;
+    margin-right: calc(var(--land-card) + 20px);
+  }
+  .land-pieces[data-covered="true"],
+  .pull-dock:is([data-state="box"], [data-state="drag"]) .land-strip {
+    visibility: hidden;
+  }
+  .land-pieces[data-covered="true"] {
+    position: absolute;
+    inset: 0;
+  }
+  .pull-dock[data-layout="landscape"] .stock-row {
+    height: 100%;
+    gap: 0;
+    padding-inline: 4px;
+    scrollbar-width: none;
+  }
+  .pull-dock[data-layout="landscape"] .stock-family {
+    display: flex;
+    flex: 1 0 64px;
+    padding: 0;
+    border: 0;
+  }
+  .pull-dock[data-layout="landscape"] .stock-row .stock {
+    flex: 1 0 64px;
+    gap: 2px;
+    width: auto;
+    max-width: 104px;
+    height: 68px;
+    padding: 3px 1px 0;
+    border-radius: 12px;
+  }
+  .pull-dock[data-layout="landscape"] .stock-row .stock-family .stock {
+    width: 100%;
+    max-width: none;
+  }
+  .pull-dock[data-layout="landscape"]
+    .stock-row
+    .stock
+    :is(svg, .piece-picture) {
+    width: 34px;
+    height: 34px;
+  }
+  .pull-dock[data-layout="landscape"] .stock-row .stock .piece-picture svg {
+    width: 100%;
+    height: 100%;
+  }
+  .pull-dock[data-layout="landscape"] .stock-row > .stock.family {
+    flex: 0 0 92px;
+    background: linear-gradient(var(--accent) 0 0), var(--card);
+  }
+
+  /* Tools */
+  .land-tools {
+    position: fixed;
+    top: 56px;
+    left: calc(var(--land-rail) + 10px);
+  }
+  .pull-dock[data-layout="landscape"] .dock-tools {
+    flex-direction: column;
+    gap: 2px;
+    max-height: calc(100dvh - var(--land-strip) - 60px);
+    overflow-y: auto;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 16%, transparent);
+  }
+  .pull-dock[data-layout="landscape"] .dock-tools > button {
+    flex: none;
+    width: var(--land-tool);
+    min-width: var(--land-tool);
+    height: var(--land-tool);
+    min-height: var(--land-tool);
+    border-radius: 12px;
+  }
+  .dock-tools > button svg {
+    width: 24px;
+    height: 24px;
+  }
+  .pull-dock:is([data-state="drag"], [data-state="resize"]) .land-tools {
+    visibility: hidden;
+  }
+
+  /* The corner card */
+  .land-card {
+    position: absolute;
+    z-index: 3;
+    right: calc(12px + env(safe-area-inset-right));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    width: var(--land-card);
+    height: 104px;
+  }
+  .pull-dock[data-state="drag"] .land-card,
+  :root:has(.selected-move-overlay[data-open="true"]) .land-card {
+    visibility: hidden;
+  }
+  .land-card .active-stock,
+  .land-selection {
+    width: 100%;
+    height: 100%;
+    border: 2px solid var(--primary);
+    border-radius: 18px;
+    background: linear-gradient(var(--accent) 0 0), var(--card);
+    box-shadow: 0 3px 10px
+      color-mix(in srgb, var(--foreground) 22%, transparent);
+  }
+  .land-card .active-stock {
+    position: relative;
+    top: 0;
+    left: 0;
+    transform: none;
+  }
+  .land-card .active-stock[data-paint="true"] {
+    background: var(--primary);
+  }
+  .pull-dock[data-layout="landscape"] .active-stock .stock {
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    height: 100px;
+    border-radius: 16px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 16px;
+  }
+  .land-card
+    .active-stock
+    .active-stock-help
+    .stock
+    > :is(.active-piece-model, .active-piece-preview) {
+    width: 100px;
+    height: 58px;
+  }
+  /* The pen's rotation stands on the card. */
+  .land-card .active-stock .rotation-grid {
+    position: absolute;
+    top: auto;
+    right: 0;
+    bottom: calc(100% + 8px);
+    left: auto;
+    width: 56px;
+    height: 56px;
+    color: var(--foreground);
+  }
+  .land-draft {
+    position: absolute;
+    top: 8px;
+    left: 0;
+    display: grid;
+    width: 100%;
+    height: 58px;
+    place-items: center;
+    background: linear-gradient(var(--accent) 0 0), var(--card);
+    pointer-events: none;
+  }
+  .land-card:has([data-paint="true"]) .land-draft {
+    background: var(--primary);
+  }
+  .land-draft .land-marker-hex {
+    width: 52px;
+    height: 52px;
+  }
+  .land-selection {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 2px 4px;
+    overflow: hidden;
+    color: var(--foreground);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 15px;
+    text-align: center;
+  }
+  .land-selection > :is(svg, .piece-picture) {
+    flex: none;
+    width: 50px;
+    height: 48px;
+    color: var(--primary);
+  }
+  .land-selection > span:last-of-type {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .land-selection small {
+    font-size: 12px;
+    font-weight: 400;
+  }
+  .land-count {
+    font-size: 34px;
+    line-height: 40px;
+  }
+
+  /* What is selected: Delete, the problem if any, Done, Move, Down, Up, Rotate */
+  .pull-dock[data-layout="landscape"] .build-toolbox {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    height: 100%;
+    padding: 0 calc(var(--land-card) + 20px) 0 6px;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    animation: none;
+  }
+  .land-strip :is(.build-toolbox-preview, .build-toolbox-actions) {
+    display: contents;
+  }
+  .land-strip .build-toolbox-preview > div {
+    flex: 1 1 0;
+    min-width: 0;
+    order: 2;
+    text-align: center;
+  }
+  .land-strip
+    .build-toolbox-preview
+    :is(svg, .piece-picture, strong, span:not([class])),
+  .land-strip
+    .build-toolbox-preview
+    > :is([aria-label="Multi-select"], [aria-label="Box select"]) {
+    display: none;
+  }
+  .land-strip
+    .build-toolbox-preview
+    :is(.build-toolbox-conflicted, .build-toolbox-unsupported) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    min-height: 0;
+    text-align: center;
+    white-space: normal;
+  }
+  .land-strip .build-toolbox-conflict-button {
+    min-height: 44px;
+  }
+  .land-strip .build-toolbox-done {
+    flex: none;
+    order: 3;
+    min-width: clamp(52px, 9vw, 72px);
+    min-height: 46px;
+    margin-right: 2px;
+    padding-inline: 8px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--foreground);
+    font-weight: 600;
+  }
+  .land-strip .build-toolbox-actions button {
+    flex: none;
+    order: 4;
+    gap: 3px;
+    width: clamp(46px, 8vw, 66px);
+    height: 60px;
+    border: 0;
+    border-radius: 12px;
+    color: var(--foreground);
+    font-size: 12px;
+  }
+  .land-strip .build-toolbox-actions button svg {
+    width: 26px;
+    height: 26px;
+  }
+  .land-strip .build-toolbox-actions [aria-label="Delete"] {
+    order: 1;
+    color: var(--destructive);
+  }
+  .land-strip .build-toolbox-actions [aria-label="Level Down"] {
+    order: 5;
+  }
+  .land-strip .build-toolbox-actions [aria-label="Level Up"] {
+    order: 6;
+  }
+  .land-strip .build-toolbox-actions [aria-label="Rotate piece"] {
+    order: 7;
+    background: var(--accent);
+  }
+
+  /* The move ring takes the corner; the strip makes room for it. */
+  .land-strip .build-toolbox-actions [aria-label="Move"][aria-pressed="true"] {
+    display: none;
+  }
+  .pull-dock[data-layout="landscape"]
+    .build-toolbox:has([aria-label="Move"][aria-pressed="true"]) {
+    padding-right: 186px;
+  }
+  .selected-move-overlay,
+  .selected-move-overlay[data-open="true"],
+  .pull-dock[data-layout="landscape"]
+    .dock-resize-shift
+    [data-slot="card"]
+    + [data-slot="card"] {
+    position: fixed;
+    top: auto;
+    right: calc(10px + env(safe-area-inset-right));
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    left: auto;
+    width: 168px;
+    height: 168px;
+    min-height: 0 !important;
+    padding: 0;
+    border: 2px solid var(--primary);
+    border-radius: 50%;
+    background: linear-gradient(var(--accent) 0 0), var(--card);
+    box-shadow: 0 3px 10px
+      color-mix(in srgb, var(--foreground) 22%, transparent);
+  }
+  .selected-move-overlay {
+    transform: none;
+  }
+  .selected-move-overlay .hex-direction-ring,
+  .dock-resize-shift .hex-direction-ring {
+    --ring-radius: 57px;
+    --ring-button: 46px;
+    width: 164px;
+    height: 164px;
+    margin: 0;
+  }
+  .selected-move-overlay .hex-direction-ring > button,
+  .dock-resize-shift .hex-direction-ring > button {
+    border-color: var(--primary);
+    background: var(--card);
+    font-size: 22px;
+  }
+  .selected-move-overlay-header {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    pointer-events: none;
+  }
+  .selected-move-overlay-header strong {
+    display: none;
+  }
+  .selected-move-overlay-header button {
+    z-index: 1;
+    width: 62px;
+    height: 62px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    pointer-events: auto;
+  }
+  .selected-move-overlay-header button > :is(svg, .piece-picture) {
+    width: 48px;
+    height: 46px;
+    color: var(--primary);
+  }
+
+  /* Resize / Shift */
+  .pull-dock[data-layout="landscape"] .dock-resize-shift {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 186px env(safe-area-inset-bottom) 8px;
+    overflow: visible;
+  }
+  .dock-resize-shift .dock-resize-shift-header {
+    flex: none;
+    order: 1;
+  }
+  .dock-resize-shift .dock-resize-shift-header button {
+    min-width: 64px;
+    min-height: 46px;
+    border-radius: 12px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .dock-resize-shift .dock-resize-shift-body {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    overflow: visible;
+  }
+  .dock-resize-shift #resize-shift-panel {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+  }
+  .dock-resize-shift #resize-shift-panel > :first-child {
+    height: 100%;
+    overflow: visible;
+    background: none;
+    box-shadow: none;
+  }
+  .dock-resize-shift .resize-shift-size-content {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: repeat(3, 14px);
+    align-content: center;
+    align-items: center;
+    column-gap: 6px;
+    height: 100%;
+    padding: 0;
+  }
+  .dock-resize-shift .resize-shift-size-grid {
+    display: contents;
+  }
+  .dock-resize-shift .resize-map-size-stepper:not(.resize-map-size-diagonal) {
+    display: flex;
+    grid-row: 1 / -1;
+    flex-direction: column;
+    align-items: center;
+  }
+  .dock-resize-shift .resize-map-size-label {
+    font-size: 12px;
+    line-height: 14px;
+  }
+  .dock-resize-shift .resize-map-size-controls {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .dock-resize-shift .resize-map-size-controls button {
+    width: clamp(36px, 5.2vw, 44px);
+    min-width: 36px;
+    height: 40px;
+    min-height: 40px;
+    font-size: 22px;
+  }
+  .dock-resize-shift .resize-map-size-controls p {
+    font-size: 17px;
+  }
+  .dock-resize-shift .resize-map-size-warning {
+    max-width: 112px;
+    margin: 0;
+    font-size: 9px;
+    line-height: 11px;
+  }
+  .dock-resize-shift
+    .resize-map-size-stepper:not(.resize-map-size-diagonal)
+    > .resize-map-size-measurement {
+    display: none;
+  }
+  .dock-resize-shift
+    .resize-shift-size-content
+    > :is(div:first-child, .resize-shift-phone-physical-size),
+  .dock-resize-shift .resize-map-size-diagonal {
+    display: block;
+    grid-column: 3;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 14px;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dock-resize-shift .resize-shift-size-content > div:first-child {
+    grid-row: 1;
+    font-weight: 600;
+  }
+  .dock-resize-shift .resize-shift-size-content > div:first-child p:first-child,
+  .dock-resize-shift .resize-map-size-diagonal > :not(:last-child) {
+    display: none;
+  }
+  .dock-resize-shift .resize-map-size-diagonal {
+    grid-row: 2;
+  }
+  .dock-resize-shift .resize-map-size-diagonal > p::after {
+    content: " corner to corner";
+  }
+  .dock-resize-shift .resize-map-size-diagonal .resize-map-size-measurement {
+    text-align: center;
+    font-size: 11px;
+  }
+  .dock-resize-shift .resize-shift-phone-physical-size {
+    grid-row: 3;
+  }
+  .dock-resize-shift .resize-shift-trim {
+    grid-column: 4;
+    grid-row: 1 / -1;
+    flex-direction: column;
+    justify-content: center;
+    max-width: 92px;
+    text-align: center;
+  }
+  .dock-resize-shift .resize-shift-trim button {
+    min-height: 46px;
+    border-radius: 12px;
+  }
+  .dock-resize-shift .resize-shift-trim-reason {
+    font-size: 9px;
+    line-height: 11px;
+  }
+  .pull-dock[data-layout="landscape"]
+    .dock-resize-shift
+    [data-slot="card"]
+    + [data-slot="card"] {
+    overflow: visible;
+  }
+  .dock-resize-shift [data-slot="card"] + [data-slot="card"] > div {
+    display: grid;
+    height: 100%;
+    padding: 0;
+    place-items: center;
+  }
+  .dock-resize-shift [data-slot="card"] + [data-slot="card"] > div > * {
+    grid-area: 1 / 1;
+  }
+  .dock-resize-shift [data-slot="card"] + [data-slot="card"] p {
+    width: 56px;
+    margin: 0;
+    color: var(--foreground);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 13px;
+    text-align: center;
+  }
+
+  /* Box select */
+  .pull-dock[data-layout="landscape"] .dock-box-bar {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 16px;
+    padding: 0 calc(var(--land-card) + 20px) env(safe-area-inset-bottom) 8px;
+    text-align: left;
+    font-weight: 500;
+  }
+  .dock-box-bar > div {
+    display: contents;
+  }
+  .dock-box-bar > div > button:first-child {
+    order: -1;
+    min-width: 84px;
+  }
+  .dock-box-bar > div > button:last-child {
+    position: absolute;
+    right: calc(12px + env(safe-area-inset-right));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    flex-direction: column;
+    width: var(--land-card);
+    min-width: 0;
+    height: 104px;
+    border-radius: 18px;
+  }
+  .dock-box-bar .dock-box-icon {
+    display: block;
+    width: 34px;
+    height: 34px;
+  }
+
+  /* Dragging */
+  .land-drop {
+    position: absolute;
+    z-index: 10;
+    inset: 0;
+    padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+    background: var(--card);
+  }
+  .land-drop > div {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 100%;
+    border: 2px dashed var(--primary);
+    border-radius: 14px;
+    background: var(--accent);
+    font-weight: 600;
+  }
+  .land-drop .dock-turn-problem {
+    margin: 0;
+  }
+  .land-turn {
+    position: fixed;
+    bottom: calc(var(--land-strip) + 16px);
+    left: calc(var(--land-rail) + 10px);
+    flex-direction: column;
+    gap: 2px;
+    width: clamp(88px, 29dvh, 112px);
+    height: clamp(88px, 29dvh, 112px);
+    border-radius: 50%;
+  }
+  .land-turn svg {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* The marker pen */
+  .land-marker {
+    position: absolute;
+    inset: 0 calc(var(--land-card) + 20px) 0 0;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 0 6px 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .land-marker .dock-marker-bar {
+    display: contents;
+  }
+  .land-marker .land-back {
+    flex: none;
+    order: -1;
+    height: 60px;
+    border-radius: 12px;
+    background: var(--accent);
+    color: var(--foreground);
+  }
+  .land-marker .dock-marker-bar > [role="group"],
+  .land-numbers {
+    position: relative;
+    flex: none;
+    margin-block: 0;
+    overflow: visible;
+  }
+  .dock-marker-bar > [aria-label="Marker size"]::before,
+  .dock-marker-bar > [aria-label="Marker style"]::before,
+  .land-numbers::before {
+    position: absolute;
+    bottom: calc(100% + 2px);
+    left: 0;
+    width: 100%;
+    color: var(--muted-foreground);
+    font-size: 11px;
+    line-height: 13px;
+    text-align: center;
+  }
+  .dock-marker-bar > [aria-label="Marker size"]::before {
+    content: "Size" / "";
+  }
+  .dock-marker-bar > [aria-label="Marker style"]::before {
+    content: "Color" / "";
+  }
+  .land-numbers::before {
+    content: "Marker" / "";
+  }
+  .land-marker .dock-marker-bar button {
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+  .land-marker .dock-marker-bar > button {
+    order: 2;
+    flex: none;
+    max-width: 132px;
+  }
+  .land-numbers {
+    display: flex;
+    order: 1;
+  }
+  .land-numbers button {
+    width: 40px;
+    min-width: 40px;
+    height: 44px;
+    padding: 0;
+  }
+  .land-numbers button[aria-pressed="true"] {
+    background: var(--accent);
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+  .land-numbers .land-marker-hex {
+    width: 34px;
+    height: 34px;
+  }
+  .phone-marker-editor-panel {
+    top: 8px;
+    right: max(12px, env(safe-area-inset-right));
+    left: calc(var(--land-rail) + 10px);
+    max-height: calc(100dvh - 16px);
+    border: 2px solid var(--primary);
+    border-radius: 18px;
+  }
+
+  /* What floats over the map */
+  .land-hint {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 70px;
+    right: calc(var(--land-card) + 20px);
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .land-hint span {
+    padding: 3px 10px;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--card);
+    color: var(--muted-foreground);
+    font-size: 12px;
+    text-align: center;
+  }
+  #root .snackbar-lane {
+    top: auto;
+    right: calc(var(--land-card) + 20px + var(--land-side));
+    bottom: calc(var(--land-strip) + 8px);
+    left: calc(var(--land-rail) + 72px);
+  }
+  #root:has(.land-hint) .snackbar-lane {
+    bottom: calc(var(--land-strip) + 36px);
+  }
+  #root:has(.land-turn) .snackbar-lane {
+    left: calc(var(--land-rail) + 130px);
+  }
+  #root:has(.selected-move-overlay[data-open="true"], .dock-resize-shift)
+    .snackbar-lane {
+    right: calc(184px + env(safe-area-inset-right));
+  }
+  /* notistack's own minimum is wider than the space on small phones. */
+  #root .snackbar-lane .notistack-SnackbarContainer * {
+    min-width: 0;
+  }
+  /* The marker's details stay reachable, clear of the tools and the card. */
+  .selected-piece-mobile-readout {
+    right: calc(var(--land-card) + 20px);
+    bottom: 6px;
+    left: 72px;
+  }
+  .selected-piece-mobile-details {
+    max-height: calc(100dvh - var(--land-strip) - 120px);
+  }
+  :root:has(.selected-move-overlay[data-open="true"])
+    .selected-piece-mobile-readout {
+    visibility: hidden;
+  }
+  /* The view switch floats over the top of the print page. */
+  .editor-canvas > .overflow-auto {
+    padding-top: 56px;
+  }
+  .conflict-inspection-label {
+    top: 56px;
+  }
+  :root:has(.land-fullscreen) .action-log {
+    right: 120px;
+    max-width: calc(100% - 132px);
+  }
+}
+
+/* Too little height for the level's bars. */
+@media (orientation: landscape) and (width >= 480px) and (height < 340px) and (
+    pointer: coarse
+  ) {
+  .land-rail .level-stack-mini {
+    display: none;
+  }
+  .land-rail > button,
+  .land-history button,
+  .land-level .touch-viewing-level-stepper button {
+    height: 40px;
+  }
+}
+@media (orientation: landscape) and (width >= 480px) and (width < 640px) and (
+    height <= 500px
+  ) and (pointer: coarse) {
+  :root {
+    --land-card: 96px;
+  }
+}
+/* Narrow: the size text wraps, then gives way to the steppers. */
+@media (orientation: landscape) and (width >= 480px) and (width < 800px) and (
+    height <= 500px
+  ) and (pointer: coarse) {
+  .pull-dock[data-layout="landscape"] .dock-resize-shift {
+    gap: 4px;
+    padding-left: 4px;
+  }
+  .dock-resize-shift .resize-shift-size-content {
+    grid-template-rows: repeat(3, auto);
+    column-gap: 4px;
+  }
+  .pull-dock .dock-resize-shift .resize-shift-size-content > div,
+  .pull-dock .dock-resize-shift .resize-map-size-diagonal > p {
+    font-size: 10px;
+    line-height: 11px;
+    white-space: normal;
+  }
+}
+@media (orientation: landscape) and (width >= 480px) and (width < 640px) and (
+    height <= 500px
+  ) and (pointer: coarse) {
+  .pull-dock
+    .dock-resize-shift
+    .resize-shift-size-content
+    > :is(div:first-child, .resize-shift-phone-physical-size),
+  .pull-dock .dock-resize-shift .resize-map-size-diagonal {
+    display: none;
+  }
+  .dock-resize-shift .resize-shift-size-content {
+    grid-template-columns: auto auto 0 minmax(0, 1fr);
+  }
+  .dock-resize-shift .resize-map-size-label {
+    font-size: 11px;
+    line-height: 12px;
+  }
+  .dock-resize-shift .resize-map-size-controls button {
+    width: 32px;
+    min-width: 32px;
+    height: 34px;
+    min-height: 34px;
+  }
+  .dock-resize-shift .resize-map-size-warning {
+    max-width: 90px;
+    line-height: 9px;
+  }
+  .dock-resize-shift .resize-shift-trim button {
+    min-width: 44px;
+    padding-inline: 4px;
+  }
+  .dock-resize-shift .dock-resize-shift-header button {
+    min-width: 48px;
+    padding-inline: 8px;
+  }
+}
+@media (orientation: landscape) and (width >= 480px) and (width < 700px) and (
+    height <= 500px
+  ) and (pointer: coarse) {
+  /* No room beside the camera button with the settings open. */
+  :root:has(.editor-workspace[data-settings-open="true"]) .land-views {
+    top: 64px;
+  }
+  :root:has(.editor-workspace[data-settings-open="true"]) .land-fullscreen {
+    visibility: hidden;
+  }
+}
