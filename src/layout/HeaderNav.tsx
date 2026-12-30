@@ -32,12 +32,10 @@ export function HeaderNav({
 }) {
   const name = useBoundStore((s) => s.hexMap.name)
   const cameraMode = useBoundStore((s) => s.cameraMode)
-  const is2DOpen = useBoundStore((s) => s.is2DOpen)
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
   const setCameraMode = useBoundStore((s) => s.setCameraMode)
   const toggleIsCameraDisabled = useBoundStore((s) => s.toggleIsCameraDisabled)
   const togglePdf = useBoundStore((s) => s.toggleIsPdfOpen)
-  const toggle2D = useBoundStore((s) => s.toggleIs2DOpen)
   const active = getViewMode(cameraMode, isPdfOpen)
   useBackButton(isPdfOpen, () => togglePdf(false))
   const { isFullscreen, toggleFullscreen } = useFullscreen()
@@ -78,7 +76,6 @@ export function HeaderNav({
             className="relative z-10 min-h-11 min-w-11 rounded-md px-3 before:absolute before:inset-x-0 before:inset-y-2.5 before:-z-10 before:rounded-md before:content-[''] aria-pressed:before:bg-primary aria-pressed:text-primary-foreground"
             onClick={() => {
               if (active === mode) {
-                if (mode !== 'pdf' && is2DOpen) toggle2D(false)
                 return
               }
               if (mode === 'pdf') togglePdf(true)

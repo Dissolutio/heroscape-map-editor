@@ -2,9 +2,7 @@ import { Button } from '@/components/ui/button'
 import { useEffect } from 'react'
 import { useBackButton } from '../hooks/useBackButton'
 import { useMediaQuery } from '../hooks/useMediaQuery'
-import useBoundStore from '../store/store'
 import { PHONE_DOCK_QUERY } from './buildDock/layout'
-import { MobileQuickActions } from './MobileQuickActions'
 import type { useApplyHotkeys } from './useApplyHotkeys'
 import UndoRedoButtonGroup from './UndoRedoButtonGroup'
 import ViewingLevelInput from './ViewingLevelInput'
@@ -19,7 +17,6 @@ export function ResizeShiftDock({
   onClose: () => void
   onMapLoad: () => void
 }) {
-  const is2DOpen = useBoundStore((s) => s.is2DOpen)
   const isPhoneDock = useMediaQuery(PHONE_DOCK_QUERY)
   useBackButton(true, onClose)
 
@@ -36,27 +33,12 @@ export function ResizeShiftDock({
   }, [onClose])
 
   return (
-    <div
-      className="dock-resize-shift"
-      data-testid="resize-shift-dock"
-      data-view={is2DOpen ? '2d' : '3d'}
-    >
+    <div className="dock-resize-shift" data-testid="resize-shift-dock">
       <div className="dock-resize-shift-header">
-        {is2DOpen ? (
-          <>
-            <MobileQuickActions actions={actions} showUndoRedo={!isPhoneDock} />
-            <div className="dock-level">
-              <ViewingLevelInput actions={actions} />
-            </div>
-          </>
-        ) : (
-          <>
-            {!isPhoneDock && <UndoRedoButtonGroup compact />}
-            <div className="dock-level">
-              <ViewingLevelInput actions={actions} />
-            </div>
-          </>
-        )}
+        {!isPhoneDock && <UndoRedoButtonGroup compact />}
+        <div className="dock-level">
+          <ViewingLevelInput actions={actions} />
+        </div>
         <Button
           aria-label="Done"
           className="min-h-11 min-w-11"

@@ -169,22 +169,6 @@ canvas {
   position: relative;
   container-type: inline-size;
 }
-.canvas-map-tools {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 6;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  max-width: calc(100% - 16px);
-  max-height: calc(100% - 16px);
-  pointer-events: none;
-}
-.canvas-map-tools > * {
-  pointer-events: auto;
-}
 .camera-controls-desktop button {
   width: 44px;
   height: 44px;
@@ -359,9 +343,6 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   gap: 12px;
   overflow: auto;
   padding: 16px 12px;
-}
-.mobile-quick-actions {
-  display: none;
 }
 .selected-piece-mobile-readout,
 .selected-piece-mobile-chip,
@@ -609,14 +590,6 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   .desktop-undo-redo {
     display: none;
   }
-  .mobile-quick-actions {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-shrink: 0;
-    gap: 2px;
-    padding: 4px;
-  }
   .build-controls-container {
     flex: 0 1 auto;
     max-height: 55dvh;
@@ -702,19 +675,6 @@ html[data-camera-resistance-edge] .camera-dial-lock {
     max-height: 34dvh;
     border-top: 1px solid var(--border);
     border-right: 0;
-  }
-  .mobile-quick-actions {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-shrink: 0;
-    gap: 2px;
-    padding: 2px;
-  }
-  .build-controls-container .mobile-quick-actions button {
-    min-width: 34px;
-    min-height: 34px;
-    padding: 2px 6px;
   }
   .build-picker-contents {
     display: grid;
@@ -962,7 +922,7 @@ html[data-camera-resistance-edge] .camera-dial-lock {
     width: 56px;
     height: 48px;
   }
-  .build-controls-container[data-2d="false"] .viewing-level-control {
+  .build-controls-container .viewing-level-control {
     display: block;
   }
   .viewing-level-desktop {
@@ -987,9 +947,6 @@ html[data-camera-resistance-edge] .camera-dial-lock {
     max-height: 55dvh;
     touch-action: pan-y;
   }
-  .build-controls-container[data-2d="false"] .mobile-quick-actions {
-    display: none;
-  }
 }
 
 @media (orientation: landscape) and (width >= 600px) and (height <= 500px) and (
@@ -997,23 +954,6 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   ) {
   :root:has(.dock-resize-shift) {
     --side-dock: calc(clamp(284px, 52vw, 328px) + env(safe-area-inset-right));
-  }
-  .editor-main:has(
-    .build-controls-container[data-2d="true"]:has(.dock-resize-shift)
-  ) {
-    flex-direction: row;
-  }
-  .build-controls-container[data-2d="true"]:has(.dock-resize-shift) {
-    flex: 0 0 var(--side-dock);
-    width: var(--side-dock);
-    max-height: none;
-    border: 0;
-    border-left: 1px solid var(--border);
-    border-radius: 0;
-  }
-  #root:has(.build-controls-container[data-2d="true"]:has(.dock-resize-shift))
-    .snackbar-lane {
-    right: var(--side-dock);
   }
 }
 @media (width >= 600px) and (height <= 500px) {
