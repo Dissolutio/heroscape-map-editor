@@ -683,7 +683,7 @@ const createHiveDecorations = (
     ]
   })
 
-  return [
+  const layers = [
     ...polygonsToDecorations([svgPointsToWorld(footprint)], fillColor),
     ...polygonsToDecorations(
       [svgPointsToWorld(outline)],
@@ -693,6 +693,11 @@ const createHiveDecorations = (
     ...blobStroke,
     ...ellipseDecorations,
   ]
+  // Separate overlapping hive artwork to avoid depth fighting.
+  layers.forEach(({ geometry }, index) =>
+    geometry.translate(0, index * 0.0008, 0),
+  )
+  return layers
 }
 
 const parseHiveBlobPath = () => {
