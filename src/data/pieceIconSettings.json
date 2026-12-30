@@ -36,7 +36,7 @@
         "familyScale": 1
       }
     },
-    "Rocks": {
+    "Outcrops": {
       "camera": {
         "familyScale": 0.5
       }
@@ -69,6 +69,11 @@
     }
   },
   "pieces": {
+    "category-trees-plants": {
+      "camera": {
+        "familyScale": 0
+      }
+    },
     "tr10": {
       "camera": {
         "zoom": 1.5
@@ -175,6 +180,11 @@
         "familyScale": 0
       }
     },
+    "category-outcrops": {
+      "camera": {
+        "familyScale": 0
+      }
+    },
     "ot1": {
       "camera": {
         "turn": -30
@@ -208,6 +218,11 @@
         "contrast": 1.35
       }
     },
+    "category-laur-wall": {
+      "camera": {
+        "familyScale": 0
+      }
+    },
     "lwp2": {
       "pop": {
         "outlineWidth": 3,
@@ -234,6 +249,11 @@
     "lwr3": {
       "camera": {
         "turn": 155
+      }
+    },
+    "category-structures": {
+      "camera": {
+        "familyScale": 0
       }
     },
     "fw": {
@@ -270,6 +290,11 @@
         "brightness": 0.95,
         "contrast": 1.62,
         "outlineWidth": 1.3
+      }
+    },
+    "category-fortress": {
+      "camera": {
+        "familyScale": 0
       }
     },
     "cwe": {
@@ -354,6 +379,16 @@
       "camera": {
         "turn": -90,
         "familyScale": 0.25
+      }
+    },
+    "category-ship": {
+      "camera": {
+        "familyScale": 0
+      }
+    },
+    "category-ship-void": {
+      "camera": {
+        "familyScale": 0
       }
     },
     "sl": {

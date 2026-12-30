@@ -118,3 +118,16 @@ start zones and objective markers keep their flat pictures.
 
 The pictures keep the terms of the models they show. See
 [ASSETS.md](../ASSETS.md#piece-pictures-same-terms-as-the-models).
+
+## Category pictures
+
+The studio grid includes a separate category scene for Trees & plants, Outcrops,
+Laur Wall, Structures, Fortress, Ship, and Ship & Void. Select a category scene
+and choose its **Piece** setting to tune its picture independently of the
+individual pieces. Ship is used when VC content is off, and Ship & Void when
+it is on. The scene maps are in `src/icon-studio/category-maps/`.
+
+Save the settings and run `npm run icons:build` to generate the category
+pictures along with the piece pictures. To build one scene, use for example
+`npm run icons:build -- --piece category-outcrops`. The dock uses the existing
+family picture until the new category picture has been built.

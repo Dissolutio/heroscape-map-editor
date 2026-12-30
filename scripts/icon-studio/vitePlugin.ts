@@ -101,7 +101,7 @@ export function iconStudioPlugin(): Plugin {
             ])
           const { settings, problems } = parseIconSettings(
             body,
-            icons.pictureFamilies,
+            icons.studioPictureFamilies,
           )
           return { text: serializeIconSettings(settings), problems }
         },

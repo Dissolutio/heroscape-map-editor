@@ -19,16 +19,19 @@ const { values: only } = parseArgs({
   },
 })
 
-await withStudio(root, async (page, _server, { families, land, problems }) => {
+await withStudio(root, async (page, _server, { families, land, categories, problems }) => {
   if (problems.length) {
     throw new Error(`Fix the saved settings first: ${problems.join('. ')}`)
   }
 
-  const all = [...families.flatMap(({ ids }) => ids), ...land]
+  const all = [...families.flatMap(({ ids }) => ids), ...land, ...categories.map(({ id }) => id)]
   const wanted = only.piece
     ? all.filter((id) => id === only.piece)
     : only.family
-      ? (families.find(({ family }) => family === only.family)?.ids ?? [])
+      ? [
+          ...(families.find(({ family }) => family === only.family)?.ids ?? []),
+          ...categories.filter(({ family }) => family === only.family).map(({ id }) => id),
+        ]
       : only.land
         ? land
         : all

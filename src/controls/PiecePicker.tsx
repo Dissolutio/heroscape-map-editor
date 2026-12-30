@@ -1,3 +1,4 @@
+import { categoryLabel } from '../data/categoryIcons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useState } from 'react'
@@ -120,8 +121,10 @@ export function PiecePicker({
       )}
       <div className="grid gap-2">
         {sections.map(({ name, modes }) => (
-          <section key={name} aria-label={name}>
-            <h3 className="text-muted-foreground text-xs">{name}</h3>
+          <section key={name} aria-label={categoryLabel(name, includeVC)}>
+            <h3 className="text-muted-foreground text-xs">
+              {categoryLabel(name, includeVC)}
+            </h3>
             <div className="picker-tile-grid">{modes.map(tile)}</div>
           </section>
         ))}

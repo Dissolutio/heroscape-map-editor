@@ -158,7 +158,10 @@ export function BuildDock({
     (name) => stock.groupsForFamily(name).length > 0,
   )
   const [savedFamily, setFamily] = useDockMemory('dock-family', families[0])
-  const family = families.includes(savedFamily) ? savedFamily : families[0]
+  const rememberedFamily = savedFamily === 'Rocks' ? 'Outcrops' : savedFamily
+  const family = families.includes(rememberedFamily)
+    ? rememberedFamily
+    : families[0]
   const [markGroup, setMarkGroup] = useState('')
   const [foldedValue, setFolded] = useDockMemory('dock-folded', '')
   // A tight set of terrain needs no families. On desktop, it needs no search or

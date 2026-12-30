@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import savedSettings from '../data/pieceIconSettings.json'
-import { pictureFamilies } from '../data/pieceIcons'
+import { categoryScenes, studioPictureFamilies } from '../data/pieceIcons'
+import { categoryLabel } from '../data/categoryIcons'
 import {
   copyToFamily,
   defaultIconSettings,
@@ -166,11 +167,28 @@ describe('piece icon settings', () => {
   it('has a saved file that is valid and in the saved format', () => {
     const { settings, problems } = parseIconSettings(
       savedSettings,
-      pictureFamilies,
+      studioPictureFamilies,
     )
     expect(problems).toEqual([])
     expect(serializeIconSettings(settings)).toBe(
       serializeIconSettings(savedSettings),
     )
+  })
+})
+
+describe('category icon scenes', () => {
+  it('keeps independent settings for all seven category scenes', () => {
+    const settings = defaultIconSettings()
+    for (const scene of categoryScenes)
+      settings.pieces[scene.id] = { camera: { turn: 42 } }
+    const parsed = parseIconSettings(settings, studioPictureFamilies)
+    expect(parsed.problems).toEqual([])
+    expect(Object.keys(parsed.settings.pieces)).toHaveLength(7)
+  })
+
+  it('uses the Ship label when community content is off', () => {
+    expect(categoryLabel('Ship & Void', false)).toBe('Ship')
+    expect(categoryLabel('Ship & Void', true)).toBe('Ship & Void')
+    expect(categoryLabel('Outcrops', false)).toBe('Outcrops')
   })
 })

@@ -1,3 +1,5 @@
+import { categoryLabel } from '../../data/categoryIcons'
+import useBoundStore from '../../store/store'
 import { Button } from '@/components/ui/button'
 import { MdExpandLess, MdExpandMore } from 'react-icons/md'
 import { PiecePickerIcon } from '../PiecePickerIcon'
@@ -16,6 +18,7 @@ export function DockFamilies({
   onOpen: (name: string) => void
   onFold: () => void
 }) {
+  const includeVC = useBoundStore((s) => s.includeVCContent)
   return (
     <div className="dock-families">
       <nav aria-label="Dock families">
@@ -29,7 +32,7 @@ export function DockFamilies({
             onClick={() => onOpen(name)}
           >
             <PiecePickerIcon id="" family={name} />
-            <span>{name}</span>
+            <span>{categoryLabel(name, includeVC)}</span>
           </Button>
         ))}
       </nav>

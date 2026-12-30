@@ -1,3 +1,4 @@
+import { categoryLabel } from '../../data/categoryIcons'
 import { Button } from '@/components/ui/button'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { piecesSoFar } from '../../data/pieces'
@@ -91,7 +92,7 @@ export function DockPanel({
       // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
       <div
         role="group"
-        aria-label={`${family} pieces`}
+        aria-label={`${categoryLabel(family, includeVC)} pieces`}
         className="dock-terrain"
         onKeyDown={moveFocus}
       >
@@ -133,7 +134,7 @@ export function DockPanel({
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout */}
       <div
         role="group"
-        aria-label={`${family} pieces`}
+        aria-label={`${categoryLabel(family, includeVC)} pieces`}
         className="dock-tiles"
         onKeyDown={moveFocus}
       >
