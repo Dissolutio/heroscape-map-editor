@@ -78,9 +78,10 @@ export function aimBattlementEdge(
   outerEdges: number[],
   penRotation: number,
 ): FortressBannerAim {
-  const fits = outerEdges.length ? outerEdges : ALL_EDGES
+  const fits = outerEdges
   const rotation = ((penRotation % 6) + 6) % 6
-  if (!worldPoint) {
+  // With no outer edge it holds still, so it doesn't spin across the table.
+  if (!worldPoint || !fits.length) {
     return {
       hexID: pointerHex.id,
       fits,
@@ -148,7 +149,15 @@ export function getBattlementStrokeEdge(
       nearestDistance = distance
     }
   }
-  return nearestDistance <= BATTLEMENT_STROKE_MAX_EDGE_DISTANCE
+  if (nearest === undefined) return undefined
+  // How far in from the edge itself, so its whole length counts
+  const center = cubeToPixel(hex)
+  const midpoint = getHexEdgeMidpoint(hex, nearest)
+  const toEdge = { x: midpoint.x - center.x, z: midpoint.z - center.y }
+  const reached =
+    ((point.x - center.x) * toEdge.x + (point.z - center.y) * toEdge.z) /
+    HEXGRID_HEX_APOTHEM
+  return HEXGRID_HEX_APOTHEM - reached <= BATTLEMENT_STROKE_MAX_EDGE_DISTANCE
     ? nearest
     : undefined
 }

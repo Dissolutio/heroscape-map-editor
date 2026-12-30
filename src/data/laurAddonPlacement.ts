@@ -89,11 +89,21 @@ function isPortOccupied(
  */
 export function getLaurAddonOpenRotations(
   pieceID: string,
-  pillar: Pick<BoardHex, 'q' | 'r' | 's' | 'inventoryID' | 'pieceRotation'>,
-  altitude: number,
+  pillar: Pick<
+    BoardHex,
+    'q' | 'r' | 's' | 'inventoryID' | 'pieceRotation' | 'boardPieceUID'
+  >,
+  hexAltitude: number,
   boardPieces: BoardPieces,
   ignoreUID?: IgnoredPieceUIDs,
 ) {
+  // An add-on goes at its pillar's own altitude. The hovered hex can be the
+  // pillar's cell, one level up.
+  const altitude =
+    boardPieces.find(
+      ({ uid, inventoryID }) =>
+        uid === pillar.boardPieceUID && isPortPillarID(inventoryID),
+    )?.altitude ?? hexAltitude
   const ignoredUIDs = toIgnoredPieceUIDSet(ignoreUID)
   const open = getLaurAddonPortRotations(
     pieceID,

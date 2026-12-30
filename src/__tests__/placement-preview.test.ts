@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ROAD_WALL_INTERLOCK_OFFSETS } from '../data/attachedPieceSupport'
 import { piecesSoFar } from '../data/pieces'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
@@ -23,6 +24,7 @@ import {
   withGrassFloor,
 } from './helpers/board'
 import { createEmptyBoardHex } from '../utils/hex-gen'
+import { hexUtilsAdd, hexUtilsRotateAroundOrigin_000 } from '../utils/hex-utils'
 import { makeRectangleScenario } from '../utils/map-gen'
 
 const table = withGrassFloor(makeTable(9))
@@ -41,6 +43,21 @@ const attachedSupportTable = (() => {
   }
   return board
 })()
+
+/** The floor, one level higher in the 5 hexes a road wall holds on to. */
+const roadWallLedge = (rotation: number) => {
+  let board: Board = withGrassFloor(makeTable(9))
+  for (const offset of ROAD_WALL_INTERLOCK_OFFSETS) {
+    board = place({
+      board,
+      pieceID: Pieces.grass1,
+      at: hexUtilsAdd(center, hexUtilsRotateAroundOrigin_000(offset, rotation)),
+      altitude: 1,
+      permissive: true,
+    }).board
+  }
+  return board
+}
 
 function requiredHex(
   board: Board,
@@ -150,7 +167,11 @@ describe('placement preview state', () => {
       ),
     )
 
-    const supported = attachedSupportTable
+    // A road wall stands beside a ledge; the others hang on it.
+    const supported =
+      pieceID === Pieces.roadWall
+        ? roadWallLedge(rotation)
+        : attachedSupportTable
     const supportedPreview = preview(
       supported,
       pieceID,
@@ -178,10 +199,22 @@ describe('placement preview state', () => {
     if (!footprint) throw new Error('Missing attached-piece footprint')
     const conflictBoard = place({
       board: cloneBoard(supported),
-      pieceID: 'tr10',
-      at: footprint,
-      altitude: footprint.altitude,
       permissive: true,
+      // On top of a tree, a road wall would be lifted over it, like any piece
+      // that stands. Land one level higher beside it is always in its way.
+      ...(pieceID === Pieces.roadWall
+        ? {
+            pieceID: Pieces.grass1,
+            at: hexUtilsAdd(
+              center,
+              hexUtilsRotateAroundOrigin_000(
+                ROAD_WALL_INTERLOCK_OFFSETS[1],
+                rotation,
+              ),
+            ),
+            altitude: 2,
+          }
+        : { pieceID: 'tr10', at: footprint, altitude: footprint.altitude }),
     }).board
     const conflictedPreview = preview(
       conflictBoard,
