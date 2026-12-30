@@ -28,6 +28,7 @@ import {
   getObjectiveMarkerContentError,
   getObjectiveMarkerFootprint,
   getObjectiveMarkerHotkeyAction,
+  getNextObjectiveMarkerRotation,
   normalizeObjectiveMarkerName,
   normalizeObjectiveMarkers,
   objectiveMarkersOverlap,
@@ -82,6 +83,7 @@ describe('objective marker data', () => {
       draftUpdates: { size: 1 },
       selectPen: false,
     })
+
     expect(getObjectiveMarkerHotkeyAction('2', true)).toEqual({
       draftUpdates: { size: 2 },
       selectPen: false,
@@ -94,6 +96,11 @@ describe('objective marker data', () => {
       draftUpdates: { style: 'white' },
       selectPen: true,
     })
+  })
+
+  it('turns a marker one rotation step and wraps after the sixth', () => {
+    expect(getNextObjectiveMarkerRotation(2)).toBe(3)
+    expect(getNextObjectiveMarkerRotation(5)).toBe(0)
   })
 
   it('finds the next free number for the placed marker style', () => {

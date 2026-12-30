@@ -2,7 +2,8 @@ import { Button, IconButton } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/misc'
 import { SimpleTooltip } from '@/components/ui/tooltip'
 import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
-import { useEffect, useMemo } from 'react'
+import type { CameraControls } from '@react-three/drei'
+import { type RefObject, useEffect, useMemo } from 'react'
 import { enqueueSnackbar } from 'notistack'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import { rotateAllPieces } from '../data/rotateAllPieces'
@@ -23,6 +24,7 @@ import {
 import type { BoardPieces, HexMap } from '../types'
 import { HexDirectionPad } from './HexDirectionPad'
 import { MdRotateLeft, MdRotateRight } from 'react-icons/md'
+import { FollowCameraTurn } from './FollowCameraTurn'
 
 function MapSizeStepper({
   label,
@@ -117,8 +119,11 @@ function MapSizeStepper({
 
 export const ResizeShiftPanel = ({
   onMapLoad,
+  ringCamera,
 }: {
   onMapLoad: (frameMap?: boolean) => void
+  /** Makes the shift arrows a ring that turns with this camera. */
+  ringCamera?: RefObject<CameraControls>
 }) => {
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const isPhoneDock = useMediaQuery(PHONE_DOCK_QUERY)
@@ -435,11 +440,11 @@ export const ResizeShiftPanel = ({
 
       <Card className="rounded-sm border-0">
         <CardContent>
-          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1">
+          <div className="resize-shift-heading mb-1.5 flex flex-wrap items-center justify-between gap-1">
             <p className="m-0 text-muted-foreground text-sm">
               Shift all pieces
             </p>
-            <div className="flex gap-1">
+            <div className="resize-shift-turn flex gap-1">
               <Button
                 aria-label="Turn map left"
                 className="h-11 min-h-11 min-w-11 p-0"
@@ -467,13 +472,25 @@ export const ResizeShiftPanel = ({
             </div>
           </div>
           <div className="resize-shift-direction-pad">
-            <HexDirectionPad
-              label="Move all pieces"
-              onMove={movePieces}
-              onPreviewMove={previewAllPiecesMove}
-              onClearPreview={clearPreview}
-              compactPhone={isPhoneDock}
-            />
+            {ringCamera ? (
+              <FollowCameraTurn cameraControlsRef={ringCamera}>
+                <HexDirectionPad
+                  label="Move all pieces"
+                  onMove={movePieces}
+                  onPreviewMove={previewAllPiecesMove}
+                  onClearPreview={clearPreview}
+                  isRing
+                />
+              </FollowCameraTurn>
+            ) : (
+              <HexDirectionPad
+                label="Move all pieces"
+                onMove={movePieces}
+                onPreviewMove={previewAllPiecesMove}
+                onClearPreview={clearPreview}
+                compactPhone={isPhoneDock}
+              />
+            )}
           </div>
         </CardContent>
       </Card>

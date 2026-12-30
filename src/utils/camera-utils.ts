@@ -2,6 +2,8 @@ import type { CameraControls } from '@react-three/drei'
 import type { RefObject } from 'react'
 import { Box3, Vector3 } from 'three'
 import type { Group, InstancedMesh, Object3D, Object3DEventMap } from 'three'
+import { PHONE_LANDSCAPE_QUERY } from '../controls/buildDock/layout'
+import { getFitPadding } from '../controls/landscape/landscapeState'
 import type { ContentBounds } from '../data/contentBounds'
 import { getContentWorldBounds } from '../data/contentBounds'
 import { getLaurAddonFootprint } from '../data/laurAddonFootprints'
@@ -34,6 +36,19 @@ export const getMapBoundsSize = (group: Group<Object3DEventMap>) => {
   return box.isEmpty() ? null : box.getSize(new Vector3())
 }
 
+/** On a phone held sideways, controls float over the map's top and left. */
+const getOverlayPadding = (target: Box3 | Object3D) => {
+  if (!globalThis.window?.matchMedia?.(PHONE_LANDSCAPE_QUERY).matches) return
+  const canvas = document.querySelector('.editor-canvas')
+  if (!canvas) return
+  const box = target instanceof Box3 ? target : new Box3().setFromObject(target)
+  const size = box.getSize(new Vector3())
+  return getFitPadding(
+    { width: size.x, depth: size.z },
+    { viewWidth: canvas.clientWidth, viewHeight: canvas.clientHeight },
+  )
+}
+
 const fitCameraToBox = (
   controls: CameraControls | null,
   box: Box3 | Object3D,
@@ -41,7 +56,16 @@ const fitCameraToBox = (
   if (!controls) return
   // A locked camera gets no frame updates, so apply the fit now.
   const immediate = controls.enabled === false
-  controls.fitToBox(box, !immediate)
+  const padding = getOverlayPadding(box)
+  // Bird's eye looks with north up, and there the library moves the other way.
+  if (padding && controls.camera.up.y === 0) {
+    const { paddingTop, ...sides } = padding
+    controls.fitToBox(box, !immediate, {
+      ...sides,
+      paddingBottom: paddingTop,
+    })
+  } else if (padding) controls.fitToBox(box, !immediate, padding)
+  else controls.fitToBox(box, !immediate)
   if (immediate) controls.update(0)
 }
 

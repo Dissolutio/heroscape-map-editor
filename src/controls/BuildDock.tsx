@@ -1,6 +1,8 @@
 import type { CameraControls } from '@react-three/drei'
+import { createPortal } from 'react-dom'
 import {
   type RefObject,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -30,12 +32,15 @@ import { DockPanel } from './buildDock/DockPanel'
 import { useTapMemory } from './buildDock/DockTile'
 import { DockTools } from './buildDock/DockTools'
 import { MAP_MARKS } from './buildDock/familyNames'
-import { PHONE_DOCK_QUERY } from './buildDock/layout'
+import { PHONE_DOCK_QUERY, PHONE_LANDSCAPE_QUERY } from './buildDock/layout'
 import { PhonePieceRow } from './buildDock/PhonePieceRow'
 import { useDockHint } from './buildDock/useDockHint'
 import { useDockMemory } from './buildDock/useDockMemory'
 import { useDockReturn } from './buildDock/useDockReturn'
 import { useDockStock } from './buildDock/useDockStock'
+import { LandscapeDock } from './landscape/LandscapeDock'
+import { getStripState } from './landscape/landscapeState'
+import { SelectionPicture } from './landscape/SelectionPicture'
 import ObjectiveMarkerControls from './ObjectiveMarkerControls'
 import { PhoneMarkerBar } from './PhoneMarkerBar'
 import { PiecePicker } from './PiecePicker'
@@ -43,11 +48,14 @@ import { ResizeShiftDock } from './ResizeShiftDock'
 import { SelectedPieceToolbox } from './SelectedPieceToolbox'
 import { TouchBoxBar } from './TouchBoxBar'
 import UndoRedoButtonGroup from './UndoRedoButtonGroup'
+import { useBackButton } from '../hooks/useBackButton'
 import type { useApplyHotkeys } from './useApplyHotkeys'
 import { useDragProblem } from './useDragProblem'
 import { useRecentPieces } from './useRecentPieces'
 import ViewingLevelInput from './ViewingLevelInput'
 import './buildDock/buildDock.css'
+// After the dock's own, which it overrides.
+import './landscape/landscape.css'
 
 export function BuildDock({
   actions,
@@ -66,6 +74,7 @@ export function BuildDock({
   const selectedObjectiveMarkerUID = useBoundStore(
     (s) => s.selectedObjectiveMarkerUID,
   )
+  const objectiveMarkers = useBoundStore((s) => s.hexMap.objectiveMarkers)
   const penMode = useBoundStore((s) => s.penMode)
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
   const isTouchBoxing = useBoundStore((s) => s.touchBox !== null)
@@ -76,6 +85,52 @@ export function BuildDock({
   useEffect(() => () => useBoundStore.getState().setTouchBox(null), [])
 
   const phone = useMediaQuery(PHONE_DOCK_QUERY)
+  const [markerEditorTargetUID, setMarkerEditorTargetUID] = useState<
+    string | null | undefined
+  >(undefined)
+  const markerEditorOpen = markerEditorTargetUID !== undefined
+  const editingMarker =
+    markerEditorTargetUID === null
+      ? undefined
+      : objectiveMarkers?.find((marker) => marker.uid === markerEditorTargetUID)
+  const markerEditorCanRender =
+    markerEditorTargetUID === null ||
+    (markerEditorTargetUID === selectedObjectiveMarkerUID &&
+      editingMarker !== undefined)
+  const closeMarkerEditor = useCallback(
+    () => setMarkerEditorTargetUID(undefined),
+    [],
+  )
+  useBackButton(markerEditorOpen, closeMarkerEditor)
+  useEffect(() => {
+    if (!markerEditorOpen) return
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      closeMarkerEditor()
+    }
+    window.addEventListener('keydown', onEscape, true)
+    return () => window.removeEventListener('keydown', onEscape, true)
+  }, [closeMarkerEditor, markerEditorOpen])
+  useEffect(() => {
+    if (
+      markerEditorTargetUID !== undefined &&
+      markerEditorTargetUID !== null &&
+      (selectedObjectiveMarkerUID !== markerEditorTargetUID || !editingMarker)
+    ) {
+      closeMarkerEditor()
+    }
+  }, [
+    closeMarkerEditor,
+    editingMarker,
+    markerEditorTargetUID,
+    selectedObjectiveMarkerUID,
+  ])
+  useEffect(() => {
+    if (!phone) closeMarkerEditor()
+  }, [closeMarkerEditor, phone])
+  const landscape = useMediaQuery(PHONE_LANDSCAPE_QUERY)
   const isMarker = penMode === OBJECTIVE_MARKER_PEN_MODE
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const isShowingToolbox =
@@ -174,6 +229,25 @@ export function BuildDock({
     <SelectedPieceToolbox
       onDone={() => useBoundStore.getState().setSelectedPieceIDs([])}
       cameraControlsRef={cameraControlsRef}
+      phone={phone}
+      onEditMarker={(uid) => setMarkerEditorTargetUID(uid)}
+      moveCenter={landscape ? <SelectionPicture /> : undefined}
+    />
+  )
+  const stripState = getStripState({
+    dragging: turning,
+    boxing: isTouchBoxing,
+    resizing: isResizing,
+    selected: isShowingToolbox,
+    marker: isMarker,
+  })
+  const phoneRow = (
+    <PhonePieceRow
+      stock={stock}
+      flat={flat}
+      activeID={activeID}
+      painting={painting}
+      taps={taps}
     />
   )
   const showMarkerControls =
@@ -184,8 +258,9 @@ export function BuildDock({
       ref={dock}
       aria-label="Build dock"
       data-return-zone=""
-      data-layout={phone ? 'phone' : 'desktop'}
+      data-layout={landscape ? 'landscape' : phone ? 'phone' : 'desktop'}
       data-folded={!phone && folded}
+      data-state={landscape ? stripState : undefined}
       data-few={few}
       className="pull-dock bg-card border-t"
     >
@@ -194,14 +269,47 @@ export function BuildDock({
           actions={actions}
           onClose={() => setIsResizing(false)}
           onMapLoad={onResizeShiftMapLoad}
+          cameraControlsRef={cameraControlsRef}
         />
       )}
+      {phone &&
+        markerEditorOpen &&
+        markerEditorCanRender &&
+        createPortal(
+          <div
+            className="phone-marker-editor-panel"
+            role="dialog"
+            aria-label="Edit objective marker"
+          >
+            <ObjectiveMarkerControls
+              marker={editingMarker}
+              compact
+              onDone={closeMarkerEditor}
+            />
+          </div>,
+          document.body,
+        )}
       {isShowingToolbox && !phone && (
         <div className="build-picker-contents">{toolbox}</div>
       )}
-      {phone ? (
+      {landscape ? (
+        <LandscapeDock
+          state={stripState}
+          activeID={activeID}
+          painting={painting}
+          isMarker={isMarker}
+          isShowingToolbox={isShowingToolbox}
+          hint={hint}
+          pieces={phoneRow}
+          toolbox={toolbox}
+          active={active}
+          onEditMarker={() => setMarkerEditorTargetUID(null)}
+        />
+      ) : phone ? (
         <>
-          {showMarkerControls && <PhoneMarkerBar />}
+          {showMarkerControls && (
+            <PhoneMarkerBar onEdit={() => setMarkerEditorTargetUID(null)} />
+          )}
           {/* The toolbox stands where the dock is, at the dock's height, so
               the map doesn't move. The level control stays in its place. */}
           <div className="dock-phone" data-selected={isShowingToolbox}>
@@ -215,13 +323,7 @@ export function BuildDock({
                 {hint}
               </div>
             )}
-            <PhonePieceRow
-              stock={stock}
-              flat={flat}
-              activeID={activeID}
-              painting={painting}
-              taps={taps}
-            />
+            {phoneRow}
             {isShowingToolbox && toolbox}
           </div>
         </>
@@ -325,7 +427,7 @@ export function BuildDock({
           )}
         </>
       )}
-      {turning && <DockTurnOverlay />}
+      {turning && !landscape && <DockTurnOverlay />}
       {isTouchBoxing && <TouchBoxBar />}
     </section>
   )

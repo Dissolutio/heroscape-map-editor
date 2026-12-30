@@ -1,16 +1,13 @@
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { useState } from 'react'
 import { getObjectiveMarkerDraftContent } from '../data/objectiveMarkers'
 import useBoundStore from '../store/store'
-import ObjectiveMarkerControls from './ObjectiveMarkerControls'
 
 /** The marker pen's settings on a phone: one row, and the rest on demand. */
-export function PhoneMarkerBar() {
+export function PhoneMarkerBar({ onEdit }: { onEdit: () => void }) {
   const markers = useBoundStore((s) => s.hexMap.objectiveMarkers)
   const draft = useBoundStore((s) => s.objectiveMarkerDraft)
   const updateDraft = useBoundStore((s) => s.updateObjectiveMarkerDraft)
-  const [open, setOpen] = useState(false)
   const content = getObjectiveMarkerDraftContent(markers ?? [], draft)
 
   return (
@@ -38,27 +35,14 @@ export function PhoneMarkerBar() {
           <ToggleGroupItem value="black">Black</ToggleGroupItem>
           <ToggleGroupItem value="white">White</ToggleGroupItem>
         </ToggleGroup>
-        <Button
-          variant="outline"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
+        <Button variant="outline" onClick={onEdit}>
           <span className="truncate">
             {content.value}
             {draft.name ? ` ${draft.name}` : ''}
           </span>
-          {open ? 'Done' : 'More'}
+          Edit
         </Button>
       </div>
-      {/* At the top, so the on-screen keyboard doesn't cover it. */}
-      {open && (
-        <div className="dock-marker-sheet">
-          <Button variant="outline" onClick={() => setOpen(false)}>
-            Done
-          </Button>
-          <ObjectiveMarkerControls />
-        </div>
-      )}
     </>
   )
 }

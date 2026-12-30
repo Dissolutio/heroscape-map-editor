@@ -1,8 +1,9 @@
 import { Button } from '@/components/ui/button'
-import { useEffect } from 'react'
+import type { CameraControls } from '@react-three/drei'
+import { type RefObject, useEffect } from 'react'
 import { useBackButton } from '../hooks/useBackButton'
 import { useMediaQuery } from '../hooks/useMediaQuery'
-import { PHONE_DOCK_QUERY } from './buildDock/layout'
+import { PHONE_DOCK_QUERY, PHONE_LANDSCAPE_QUERY } from './buildDock/layout'
 import type { useApplyHotkeys } from './useApplyHotkeys'
 import UndoRedoButtonGroup from './UndoRedoButtonGroup'
 import ViewingLevelInput from './ViewingLevelInput'
@@ -12,12 +13,16 @@ export function ResizeShiftDock({
   actions,
   onClose,
   onMapLoad,
+  cameraControlsRef,
 }: {
   actions: ReturnType<typeof useApplyHotkeys>
   onClose: () => void
   onMapLoad: (frameMap?: boolean) => void
+  cameraControlsRef?: RefObject<CameraControls>
 }) {
   const isPhoneDock = useMediaQuery(PHONE_DOCK_QUERY)
+  // The level is in the rail there, and the shift arrows make a ring.
+  const landscape = useMediaQuery(PHONE_LANDSCAPE_QUERY)
   useBackButton(true, onClose)
 
   useEffect(() => {
@@ -36,9 +41,11 @@ export function ResizeShiftDock({
     <div className="dock-resize-shift" data-testid="resize-shift-dock">
       <div className="dock-resize-shift-header">
         {!isPhoneDock && <UndoRedoButtonGroup compact />}
-        <div className="dock-level">
-          <ViewingLevelInput actions={actions} />
-        </div>
+        {!landscape && (
+          <div className="dock-level">
+            <ViewingLevelInput actions={actions} />
+          </div>
+        )}
         <Button
           aria-label="Done"
           className="min-h-11 min-w-11"
@@ -49,7 +56,10 @@ export function ResizeShiftDock({
         </Button>
       </div>
       <div className="dock-resize-shift-body">
-        <ResizeShiftPanel onMapLoad={onMapLoad} />
+        <ResizeShiftPanel
+          onMapLoad={onMapLoad}
+          ringCamera={landscape ? cameraControlsRef : undefined}
+        />
       </div>
     </div>
   )

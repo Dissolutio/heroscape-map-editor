@@ -6,7 +6,11 @@ import React, { Suspense, useEffect, useRef, useState } from 'react'
 import type { Group, Object3DEventMap } from 'three'
 import { BuildDock } from '../controls/BuildDock'
 import { partitionResizeShiftMapLoads } from '../controls/resizeShiftMapLoads'
-import { PHONE_DOCK_QUERY } from '../controls/buildDock/layout'
+import {
+  PHONE_DOCK_QUERY,
+  PHONE_LANDSCAPE_QUERY,
+} from '../controls/buildDock/layout'
+import { LandscapeRail } from '../controls/landscape/LandscapeRail'
 import UndoRedoButtonGroup from '../controls/UndoRedoButtonGroup'
 import { type ReleaseNoteEntry, decideReleaseNotes } from '../data/releaseNotes'
 import { isE2E, isWhatsNewE2EOptIn } from '../e2e/isE2E'
@@ -137,6 +141,7 @@ export default function HomePage({
   // On a phone the settings take the dock's place, so Back closes them.
   const isPhone = useMediaQuery(PHONE_DOCK_QUERY)
   useBackButton(settingsOpen && isPhone, closeSettings)
+  const isLandscape = useMediaQuery(PHONE_LANDSCAPE_QUERY)
   const [unread, setUnread] = useState(0)
   const startupCheckHandled = useRef(false)
 
@@ -255,7 +260,7 @@ export default function HomePage({
         data-hotkey-hints={showHotkeyHints ? 'visible' : 'hidden'}
         style={{
           display: 'flex',
-          flexDirection: 'column',
+          flexDirection: isLandscape ? 'row' : 'column',
           width: '100%',
           height: '100dvh',
           padding: 0,
@@ -270,6 +275,7 @@ export default function HomePage({
           onSettings={() => setSettingsOpen(!settingsOpen)}
           isResizing={isResizing}
           setIsResizing={setIsResizing}
+          rail={isLandscape && <LandscapeRail actions={buildActions} />}
         />
         <div ref={setSnackbarRoot} className="snackbar-lane" />
         <div className="editor-workspace" data-settings-open={settingsOpen}>
@@ -298,7 +304,7 @@ export default function HomePage({
                   mapGroupRef={mapGroupRef}
                 />
               )}
-              {!isPdfOpen && (
+              {!isPdfOpen && !isLandscape && (
                 <div
                   role="toolbar"
                   aria-label="Mobile build actions"

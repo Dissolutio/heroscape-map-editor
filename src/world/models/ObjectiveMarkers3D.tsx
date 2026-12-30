@@ -15,6 +15,7 @@ import type { ObjectiveMarker } from '../../data/objectiveMarkers'
 import useBoundStore from '../../store/store'
 import { PICK_PEN_MODE, SELECT_PEN_MODE } from '../../types'
 import { HEXGRID_HEX_RADIUS } from '../../utils/constants'
+import { didLastPointerGestureMove } from '../../utils/pointerGesture'
 import { pressObjectiveMarkerForDrag } from '../drag/objectiveMarkerDragController'
 import {
   type ObjectiveMarker3DPosition,
@@ -271,7 +272,7 @@ export function ObjectiveMarkerToken({
   )
   const handlePointerUp = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation()
-    if (event.button !== 0) return
+    if (event.button !== 0 || didLastPointerGestureMove(event.button)) return
     const state = useBoundStore.getState()
     if (state.penMode === PICK_PEN_MODE) {
       state.pickObjectiveMarkerAsPen(marker.uid)

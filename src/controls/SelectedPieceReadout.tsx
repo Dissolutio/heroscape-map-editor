@@ -12,6 +12,7 @@ import { SelectedPieceControls } from './SelectedPieceControls'
 import { useMuiMediaQuery } from '../layout/useMuiMediaQuery'
 import SaveSelectionButton from './SaveSelectionButton'
 import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
+import { PHONE_DOCK_QUERY } from './buildDock/layout'
 import { HexDirectionPad } from './HexDirectionPad'
 import { useSelectedPieceMove } from './useSelectedPieceMove'
 import { FollowCameraTurn } from './FollowCameraTurn'
@@ -33,6 +34,7 @@ const SelectedPieceReadout = ({
   )
   const { isSmallScreenWidth, isShortScreen } = useMuiMediaQuery()
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
+  const isPhoneDock = useMediaQuery(PHONE_DOCK_QUERY)
   const [expandedSelectionKey, setExpandedSelectionKey] = useState<
     string | null
   >(null)
@@ -50,6 +52,7 @@ const SelectedPieceReadout = ({
   const selectedMove = useSelectedPieceMove(cameraControlsRef)
 
   if (selectedObjectiveMarker) {
+    if (isPhoneDock) return null
     if (isSmallScreenWidth || isShortScreen) {
       const markerValue = selectedObjectiveMarker.content.value
       const markerLabel =

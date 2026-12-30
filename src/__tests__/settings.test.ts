@@ -1089,6 +1089,7 @@ describe('settings persistence', () => {
       'isShowGlyphs',
       'isBirdsEyeOnionSkin',
       'isTouchFirst',
+      'isMovePiecesEnabled',
       'isPhoneMultiSelect',
       'touchBox',
       'isShowObjectiveMarkers',

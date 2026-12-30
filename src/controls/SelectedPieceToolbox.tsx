@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import {
   MdCheck,
   MdDeleteOutline,
+  MdEdit,
   MdKeyboardArrowDown,
   MdKeyboardArrowUp,
   MdOpenInFull,
@@ -22,8 +23,8 @@ import { PieceFootprintPreview } from './PieceFootprintPreview'
 import { PiecePickerIcon } from './PiecePickerIcon'
 import { pickerFamilyFor } from '../data/buildPickerFamilies'
 import useBoundStore from '../store/store'
-import { SELECT_PEN_MODE } from '../types'
 import { rotateSelectedPieces } from './rotateSelectedPieces'
+import { toggleMultiSelect } from './toggleMultiSelect'
 import {
   hasCastleBaseWallPair,
   includeCastleBaseWallPairs,
@@ -40,9 +41,16 @@ import { useDragProblem } from './useDragProblem'
 export function SelectedPieceToolbox({
   onDone,
   cameraControlsRef,
+  phone,
+  onEditMarker,
+  moveCenter,
 }: {
   onDone: () => void
   cameraControlsRef: React.RefObject<CameraControls>
+  phone: boolean
+  onEditMarker: (uid: string) => void
+  /** In the middle of the landscape move ring, in place of the check. */
+  moveCenter?: React.ReactNode
 }) {
   const multi = useBoundStore((s) => s.isPhoneMultiSelect)
   const boardPieces = useBoundStore((state) => state.boardPieces)
@@ -213,12 +221,7 @@ export function SelectedPieceToolbox({
             aria-pressed={multi}
             variant={multi ? 'default' : 'outline'}
             className="size-11 min-h-11 min-w-11 shrink-0 p-0"
-            onClick={() => {
-              const store = useBoundStore.getState()
-              store.togglePenMode(SELECT_PEN_MODE, { preserveSelection: true })
-              store.setIsPhoneMultiSelect(!multi)
-              if (multi) onDone()
-            }}
+            onClick={toggleMultiSelect}
           >
             {multi ? (
               <TbHexagonPlusFilled aria-hidden="true" />
@@ -301,10 +304,27 @@ export function SelectedPieceToolbox({
           <MdOpenInFull aria-hidden="true" />
           Move
         </Button>
+        {selectedMarker && phone && (
+          <Button
+            aria-label="Edit objective marker"
+            title="Edit the marker"
+            onClick={() => onEditMarker(selectedMarker.uid)}
+            variant="outline"
+          >
+            <MdEdit aria-hidden="true" />
+            Edit
+          </Button>
+        )}
         <Button
           aria-label="Delete"
           title="Delete what is selected"
-          onClick={deleteSelectedPieces}
+          onClick={() => {
+            if (selectedMarker) {
+              useBoundStore.getState().removeObjectiveMarker(selectedMarker.uid)
+              return
+            }
+            deleteSelectedPieces()
+          }}
           variant="destructive-outline"
         >
           <MdDeleteOutline aria-hidden="true" />
@@ -332,7 +352,7 @@ export function SelectedPieceToolbox({
                 variant="outline"
                 className="size-11 min-h-11 min-w-11 p-0"
               >
-                <MdCheck aria-hidden="true" />
+                {moveCenter ?? <MdCheck aria-hidden="true" />}
               </Button>
             </div>
             <FollowCameraTurn cameraControlsRef={cameraControlsRef}>

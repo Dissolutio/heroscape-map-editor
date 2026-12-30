@@ -949,13 +949,6 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   }
 }
 
-@media (orientation: landscape) and (width >= 600px) and (height <= 500px) and (
-    pointer: coarse
-  ) {
-  :root:has(.dock-resize-shift) {
-    --side-dock: calc(clamp(284px, 52vw, 328px) + env(safe-area-inset-right));
-  }
-}
 @media (width >= 600px) and (height <= 500px) {
   .build-picker-contents {
     grid-template-columns: auto minmax(100px, 1fr) auto auto;
