@@ -8,7 +8,7 @@ import {
   footprint,
   footprintPreviewScale,
 } from '../controls/PieceFootprintPreview'
-import { sectorCenters } from '../controls/rotationSectors'
+import { arrowBaseAngle, sectorCenters } from '../controls/rotationSectors'
 import { Pieces } from '../types'
 
 describe('build dock footprints', () => {
@@ -58,5 +58,14 @@ describe('build dock footprints', () => {
       0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330,
     ])
     expect(sectorCenters(30, 6, -90)).toEqual([300, 0, 60, 120, 180, 240])
+  })
+
+  it('points fortress wall ends the way they connect', () => {
+    // West at rotation 0; the arrow and the click areas both use this.
+    for (const id of [Pieces.castleWallEnd, Pieces.castleBaseEnd])
+      expect(sectorCenters(arrowBaseAngle(id), 6)).toEqual([
+        180, 240, 300, 0, 60, 120,
+      ])
+    expect(arrowBaseAngle(Pieces.castleWallStraight)).toBe(0)
   })
 })

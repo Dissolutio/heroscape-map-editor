@@ -175,6 +175,8 @@
   width: 80px;
   height: 80px;
   background: var(--card);
+  /* Not the painting card's text color, which doesn't show on this. */
+  color: var(--foreground);
 }
 .pull-dock:has(.dock-turn-overlay) .active-stock {
   opacity: 0;
