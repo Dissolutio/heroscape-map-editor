@@ -106,6 +106,7 @@ export default function PiecePreview() {
   const penMode = useBoundStore((s) => s.penMode)
   const penModeSize = useBoundStore((s) => s.pieceSize)
   const penModeRotation = useBoundStore((s) => s.penModeRotation)
+  const laurAddonAim = useBoundStore((s) => s.laurAddonAim)
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
   const isOverlayPiecesFollowLand = useBoundStore(
     (s) => s.isOverlayPiecesFollowLand,
@@ -125,6 +126,22 @@ export default function PiecePreview() {
     () => (hoveredAddon ? getLaurAddonHitHex(hoveredAddon) : hoveredHex),
     [hoveredAddon, hoveredHex],
   )
+  const previewRotation =
+    piece &&
+    laurAddonAim?.pieceID === piece.id &&
+    laurAddonAim.hexID === placementPointerHex?.id
+      ? laurAddonAim.rotation
+      : piece
+        ? placementPointerHex
+          ? getPaintRotation(piece.id, placementPointerHex, penModeRotation)
+          : penModeRotation
+        : penModeRotation
+  const placementWorldPoint =
+    piece && isPortAddonPieceID(piece.id)
+      ? undefined
+      : hoveredAddon
+        ? undefined
+        : hoveredWorldPoint
   const placementBoard = useMemo(
     () => ({ boardHexes, boardPieces, hexMap: { shape }, setsUsed }),
     [boardHexes, boardPieces, shape, setsUsed],
@@ -154,11 +171,15 @@ export default function PiecePreview() {
     return getPlacementPreviewState(
       piece,
       placementPointerHex,
-      getPaintRotation(piece.id, placementPointerHex, penModeRotation),
+      previewRotation,
       placementBoard,
-      hoveredAddon ? undefined : hoveredWorldPoint,
+      placementWorldPoint,
       isOverlayPiecesFollowLand,
       getPlacementPolicy(cameraMode, viewingLevel),
+      laurAddonAim?.pieceID === piece.id &&
+        laurAddonAim.hexID === placementPointerHex.id
+        ? laurAddonAim
+        : null,
     )
   }, [
     isResting,
@@ -169,12 +190,13 @@ export default function PiecePreview() {
     setsUsed,
     hoveredAddon,
     placementPointerHex,
-    hoveredWorldPoint,
+    placementWorldPoint,
     isTakingPicture,
     isOverlayPiecesFollowLand,
     dragPreview,
     penMode,
-    penModeRotation,
+    laurAddonAim,
+    previewRotation,
     piece,
     placementBoard,
   ])

@@ -17,7 +17,10 @@ import {
 import { getInfiniteMapContentBounds } from '../data/infiniteMap'
 import { getConvertTerrainAvailability } from './convertTerrainAvailability'
 import { PEN_MODE_ACTION_TARGETS } from '../data/hotkeys'
-import { getLaurAddonAllowedRotations } from '../data/laurAddonPlacement'
+import {
+  getLaurAddonRotationChoices,
+  turnLaurAddonAim,
+} from '../data/laurAddonPlacement'
 import { getBirdsEyeLevels } from '../data/birdsEyeLevelCommands'
 import {
   OBJECTIVE_MARKER_PEN_MODE,
@@ -276,6 +279,7 @@ export const useApplyHotkeys = ({
   const penModeRotation = useBoundStore((s) => s.penModeRotation)
   const togglePenModeRotation = useBoundStore((s) => s.togglePenModeRotation)
   const hoveredHex = useBoundStore((s) => s.hoveredHex)
+  const laurAddonAim = useBoundStore((s) => s.laurAddonAim)
   const pieceSize = useBoundStore((s) => s.pieceSize)
   const isOrthoCam = useBoundStore((s) => s.isOrthoCam)
   const toggleIsOrthoCam = useBoundStore((s) => s.toggleIsOrthoCam)
@@ -416,13 +420,30 @@ export const useApplyHotkeys = ({
   const redoWorld = redoWithSelectionRestore
   const rotatePenMode = (direction: 1 | -1) => {
     const pieceID = getPieceIDForPenMode(penMode, pieceSize)
+    const activeAim =
+      laurAddonAim?.pieceID === pieceID && laurAddonAim.hexID === hoveredHex?.id
+        ? laurAddonAim
+        : null
+    if (activeAim) {
+      useBoundStore
+        .getState()
+        .setLaurAddonAim(turnLaurAddonAim(activeAim, direction))
+      return
+    }
+    const currentRotation = penModeRotation
+    const state = useBoundStore.getState()
     const rotate =
       direction === 1 ? doPenModeRotation : doPenModeCounterRotation
     rotate(
       penMode,
-      penModeRotation,
+      currentRotation,
       togglePenModeRotation,
-      getLaurAddonAllowedRotations(pieceID, hoveredHex),
+      getLaurAddonRotationChoices(
+        pieceID,
+        hoveredHex,
+        state.boardPieces,
+        currentRotation,
+      ),
     )
   }
   const rotatePiece = (direction: 1 | -1) => {

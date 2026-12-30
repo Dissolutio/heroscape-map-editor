@@ -8,7 +8,11 @@ import {
   initialWheelRotationAccumulator,
   shouldRotatePlacementWithWheel,
 } from '../data/dragRotation'
-import { getLaurAddonAllowedRotations } from '../data/laurAddonPlacement'
+import {
+  getLaurAddonFeaturePoint,
+  getLaurAddonRotationChoices,
+  turnLaurAddonAim,
+} from '../data/laurAddonPlacement'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
 import {
   evaluatePlacementPlan,
@@ -17,7 +21,6 @@ import {
   resolvePlacementPlan,
 } from '../data/placement'
 import { piecesSoFar } from '../data/pieces'
-import { getPossibleRotationsForPenMode } from '../controls/getPossibleRotationsForPenMode'
 import { rotateSelectedPiecesWithWheel } from '../controls/rotateSelectedPieces'
 import useBoundStore, {
   discardTemporalHistoryEntry,
@@ -60,7 +63,12 @@ function hasWheelChanges(state: WheelHistoryState, current: AppState) {
   )
 }
 
-function isValidPlacement(state: AppState, pieceID: string, rotation: number) {
+function isValidPlacement(
+  state: AppState,
+  pieceID: string,
+  rotation: number,
+  aim?: NonNullable<AppState['laurAddonAim']>,
+) {
   const piece = piecesSoFar[pieceID]
   const pointerHex = state.hoveredHex
   if (!piece || !pointerHex) return false
@@ -72,7 +80,10 @@ function isValidPlacement(state: AppState, pieceID: string, rotation: number) {
     setsUsed: state.hexMap.setsUsed,
   }
   const plan = resolvePlacementPlan(piece, pointerHex, rotation, board, {
-    worldPoint: state.hoveredWorldPoint,
+    worldPoint:
+      (aim && getLaurAddonFeaturePoint(pointerHex, rotation)) ??
+      state.hoveredWorldPoint,
+    laurAddonAim: aim ? { ...aim, over: rotation, rotation } : undefined,
     policy,
   })
   if (isPlacementBlocked(plan.resolution)) return false
@@ -91,11 +102,21 @@ function hasValidPlacementRotation(
 ) {
   const pointerHex = state.hoveredHex
   if (!pointerHex) return false
+  const activeAim =
+    state.laurAddonAim?.pieceID === pieceID &&
+    state.laurAddonAim.hexID === pointerHex.id
+      ? state.laurAddonAim
+      : null
   const rotations =
-    getLaurAddonAllowedRotations(piece.id, pointerHex) ??
-    getPossibleRotationsForPenMode(piece.id)
+    activeAim?.candidates ??
+    getLaurAddonRotationChoices(
+      piece.id,
+      pointerHex,
+      state.boardPieces,
+      state.penModeRotation,
+    )
   return rotations.some((rotation) =>
-    isValidPlacement(state, pieceID, rotation),
+    isValidPlacement(state, pieceID, rotation, activeAim ?? undefined),
   )
 }
 
@@ -124,16 +145,30 @@ function rotatePlacementWithWheel(direction: 1 | -1) {
   if (!piece || !pointerHex || !shouldRotatePlacementWithWheel(piece)) {
     return false
   }
+  const activeAim =
+    state.laurAddonAim?.pieceID === pieceID &&
+    state.laurAddonAim.hexID === pointerHex.id
+      ? state.laurAddonAim
+      : null
   const rotations =
-    getLaurAddonAllowedRotations(piece.id, pointerHex) ??
-    getPossibleRotationsForPenMode(piece.id)
+    activeAim?.candidates ??
+    getLaurAddonRotationChoices(
+      piece.id,
+      pointerHex,
+      state.boardPieces,
+      state.penModeRotation,
+    )
   if (rotations.length < 2) return false
 
-  let candidate = state.penModeRotation
+  let candidate = activeAim?.rotation ?? state.penModeRotation
   for (let index = 0; index < rotations.length - 1; index += 1) {
     candidate = getNextAllowedRotation(rotations, candidate, direction)
-    if (isValidPlacement(state, pieceID, candidate)) {
-      state.togglePenModeRotation(candidate)
+    if (isValidPlacement(state, pieceID, candidate, activeAim ?? undefined)) {
+      if (activeAim) {
+        state.setLaurAddonAim({ ...activeAim, rotation: candidate })
+      } else {
+        state.togglePenModeRotation(candidate)
+      }
       return true
     }
   }
