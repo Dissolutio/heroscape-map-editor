@@ -12,7 +12,6 @@ import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
 import type { BoardPiece, BoardPieces, CubeCoordinate } from '../types'
 import { Pieces } from '../types'
 import { hexUtilsAdd, hexUtilsRotateAroundOrigin_000 } from '../utils/hex-utils'
-import { getRoadWallClickedHexCoords } from '../utils/map-utils'
 import { type Board, hexAt, makeTable, place } from './helpers/board'
 
 const wallFootprint = (origin: CubeCoordinate, rotation = 0) =>
@@ -75,20 +74,56 @@ function blockedConflicts(board: Board, wall: BoardPieces[number]) {
 }
 
 describe('road wall seating on fluid', () => {
+  it.each([0, 1, 2, 3, 4, 5])(
+    'uses the hovered Road Wall origin at rotation %i',
+    (rotation) => {
+      const table = makeTable()
+      const pointerHex = hexAt(table, table.center, 0)
+      if (!pointerHex) throw new Error('Expected the origin table hex')
+      expect(
+        resolvePlacement(
+          piecesSoFar[Pieces.roadWall],
+          pointerHex,
+          rotation,
+          table,
+        ),
+      ).toMatchObject({
+        coords: table.center,
+        altitude: 0,
+        rotation,
+        rule: 'roadWall',
+      })
+    },
+  )
+
+  it('uses the wall footprint over land and keeps its base on that level', () => {
+    const table = makeTable()
+    const board = add(table, Pieces.grass1, table.center, 0)
+    const pointerHex = hexAt(board, table.center, 1)
+    if (!pointerHex)
+      throw new Error('Expected the grass surface under the wall')
+    expect(
+      resolvePlacement(piecesSoFar[Pieces.roadWall], pointerHex, 0, board),
+    ).toMatchObject({
+      coords: table.center,
+      altitude: 0,
+      rotation: 0,
+      rule: 'roadWall',
+    })
+  })
+
   it('places a fluid-seated wall at level 2, supported by level-1 land beside it', () => {
     const table = makeTable()
     const clickedCoords = table.center
-    const clickedHex = hexAt(table, clickedCoords, 0)
-    if (!clickedHex) throw new Error('Expected the table hex under the pointer')
-    const wallCoords = getRoadWallClickedHexCoords(clickedHex, 0)
+    const wallCoords = clickedCoords
     const fluidCoords = wallFootprint(wallCoords)
     let board = addWaterFootprint(table, fluidCoords)
     for (const coords of wallInterlocks(wallCoords)) {
       board = add(board, Pieces.grass1, coords, 0)
     }
 
-    const pointerHex = hexAt(board, clickedCoords, 1)
-    if (!pointerHex) throw new Error('Expected the land cap under the pointer')
+    const pointerHex = hexAt(board, wallCoords, 1)
+    if (!pointerHex) throw new Error('Expected the fluid cap under the pointer')
     const preview = getPlacementPreviewState(
       piecesSoFar[Pieces.roadWall],
       pointerHex,
@@ -238,12 +273,13 @@ describe('road wall seating on fluid', () => {
 
   it('keeps a road wall over grass at its normal whole-level height', () => {
     const table = makeTable()
-    const clickedHex = hexAt(table, table.center, 0)
-    if (!clickedHex) throw new Error('Expected the table hex under the pointer')
-    const wallCoords = getRoadWallClickedHexCoords(clickedHex, 0)
-    const board = add(table, Pieces.grass1, table.center, 0)
-    const pointerHex = hexAt(board, table.center, 1)
-    if (!pointerHex) throw new Error('Expected the grass cap under the pointer')
+    const wallCoords = table.center
+    let board = table
+    for (const coords of wallInterlocks(wallCoords)) {
+      board = add(board, Pieces.grass1, coords, 0)
+    }
+    const pointerHex = hexAt(board, wallCoords, 0)
+    if (!pointerHex) throw new Error('Expected the table hex under the pointer')
     const resolution = resolvePlacement(
       piecesSoFar[Pieces.roadWall],
       pointerHex,
@@ -256,6 +292,9 @@ describe('road wall seating on fluid', () => {
       rule: 'roadWall',
     })
     const wall = wallCandidate(wallCoords, 0)
+    expect(getAttachedPieceSupport(board, wall)).toMatchObject({
+      supported: true,
+    })
     expect(
       isPieceSeatedOnFluid(wall, board.boardHexes, board.boardPieces),
     ).toBe(false)

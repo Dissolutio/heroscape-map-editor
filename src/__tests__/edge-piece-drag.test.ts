@@ -23,7 +23,7 @@ import { genBoardHexID } from '../utils/map-utils'
 import { edgeIdFromHex } from '../data/hexGrid/edgesAndNodes'
 import { type Board, hexAt, makeTable, place } from './helpers/board'
 
-const EDGE_PIECE_IDS = [Pieces.battlement, Pieces.roadWall, Pieces.ropeLadder]
+const EDGE_PIECE_IDS = [Pieces.battlement, Pieces.ropeLadder]
 
 const noOffset = { q: 0, r: 0, s: 0 }
 
@@ -202,7 +202,7 @@ describe('edge-piece drag eligibility and targeting', () => {
     },
   )
 
-  it('caches an edge target by the resolved hex and edge, not raw pointer', () => {
+  it('keeps Road Wall drag targeting on its hovered footprint hex', () => {
     const table = makeTable(8)
     const hex = hexAt(table, { q: 3, r: 3, s: -6 }, 0) as BoardHex
     const bp: BoardPiece = {
@@ -214,15 +214,19 @@ describe('edge-piece drag eligibility and targeting', () => {
     }
     const first = edgePoint(hex, 0)
     const second = { x: first.x + 0.05, z: first.z + 0.03 }
+    expect(
+      getEdgeDragTarget(piecesSoFar[Pieces.roadWall], bp, hex, first),
+    ).toBeNull()
     expect(getDragTargetKey(piecesSoFar[Pieces.roadWall], bp, hex, first)).toBe(
       getDragTargetKey(piecesSoFar[Pieces.roadWall], bp, hex, second),
     )
+    const nextHex = hexAt(table, { q: 4, r: 3, s: -7 }, 0) as BoardHex
     expect(
       getDragTargetKey(
         piecesSoFar[Pieces.roadWall],
         bp,
-        hex,
-        edgePoint(hex, 1),
+        nextHex,
+        edgePoint(nextHex, 1),
       ),
     ).not.toBe(getDragTargetKey(piecesSoFar[Pieces.roadWall], bp, hex, first))
   })
@@ -266,20 +270,60 @@ describe('edge-piece drag eligibility and targeting', () => {
     ).toBe(`${hex.id}:edge:${edgeIdFromHex(hex, 0)}`)
   })
 
-  it.each(EDGE_PIECE_IDS)(
-    '%s ignores footprint offsets and follows its attachment edge',
-    (pieceID) => {
-      const piece = piecesSoFar[pieceID]
-      const bp: BoardPiece = {
-        uid: 'EDGE',
-        inventoryID: pieceID,
-        altitude: -1,
-        rotation: 0,
-        pieceCoords: { q: 3, r: 3, s: -6 },
-      }
-      expect(getGrabOffset(piece, bp, { x: 100, z: -100 })).toEqual(noOffset)
-    },
-  )
+  it('keeps the grabbed Road Wall footprint hex under the pointer', () => {
+    const board = makeTable(12)
+    const source = { q: 2, r: 3, s: -5 }
+    const placed = placeEdgePiece(board, Pieces.roadWall, 'ROAD', source, 0)
+    const wall = placed.boardPieces.find((bp) => bp.uid === 'ROAD')
+    if (!wall) throw new Error('road wall is missing')
+    const grabbedCoords = { q: source.q + 2, r: source.r, s: source.s - 2 }
+    const grabbedPoint = cubeToPixel(grabbedCoords)
+    const grabOffset = getGrabOffset(piecesSoFar[Pieces.roadWall], wall, {
+      x: grabbedPoint.x,
+      z: grabbedPoint.y,
+    })
+    expect(grabOffset).toEqual({ q: 2, r: 0, s: -2 })
+
+    const destination = { q: 5, r: 4, s: -9 }
+    const pointerCoords = {
+      q: destination.q + grabOffset.q,
+      r: destination.r + grabOffset.r,
+      s: destination.s + grabOffset.s,
+    }
+    const pointerHex = hexAt(placed, pointerCoords, 0)
+    if (!pointerHex) throw new Error('drag pointer hex is missing')
+    const first = evaluateDragTarget(
+      placed,
+      piecesSoFar[Pieces.roadWall],
+      wall,
+      pointerHex,
+      grabOffset,
+      [wall],
+      edgePoint(pointerCoords, 0),
+    )
+    expect(first.resolution).toMatchObject({
+      coords: destination,
+      rotation: wall.rotation,
+    })
+    expect(first.grabbedHex).toMatchObject(pointerCoords)
+
+    const nextPointerHex = hexAt(
+      placed,
+      { q: pointerCoords.q + 1, r: pointerCoords.r, s: pointerCoords.s - 1 },
+      0,
+    )
+    if (!nextPointerHex) throw new Error('next drag pointer hex is missing')
+    const next = evaluateDragTarget(
+      placed,
+      piecesSoFar[Pieces.roadWall],
+      wall,
+      nextPointerHex,
+      grabOffset,
+      [wall],
+      edgePoint(pointerCoords, 4),
+    )
+    expect(next.resolution).toMatchObject({ rotation: wall.rotation })
+  })
 })
 
 describe('edge-piece drag placement', () => {
@@ -516,7 +560,6 @@ describe('edge-piece drag placement', () => {
       3,
       level,
     )
-    board = placeEdgePiece(board, Pieces.roadWall, 'ROAD', source, 2, level)
     board = placeEdgePiece(board, Pieces.ropeLadder, 'LADDER', source, 4, level)
     const normal = place({
       board,
@@ -533,7 +576,7 @@ describe('edge-piece drag placement', () => {
     const pointerHex = hexAt(board, { q: 4, r: 3, s: -7 }, level)
     if (!grabbed || !pointerHex) throw new Error('mixed group is incomplete')
     const group = getDraggableSelectionGroup(
-      ['BATTLEMENT', 'BATTLEMENT-2', 'ROAD', 'LADDER', 'NORMAL'],
+      ['BATTLEMENT', 'BATTLEMENT-2', 'LADDER', 'NORMAL'],
       'BATTLEMENT',
       board.boardPieces,
     )
@@ -574,7 +617,6 @@ describe('edge-piece drag placement', () => {
       expect(member.evaluation.status).toBe('ok')
       if (
         member.piece.id === Pieces.battlement ||
-        member.piece.id === Pieces.roadWall ||
         member.piece.id === Pieces.ropeLadder
       ) {
         expect(
@@ -606,7 +648,7 @@ describe('edge-piece drag placement', () => {
       target.members
         .filter((member) => member.edgeIndex !== undefined)
         .map((member) => member.edgeIndex),
-    ).toEqual([0, 3, 2, 4])
+    ).toEqual([0, 3, 4])
     expect(
       target.members
         .filter((member) => member.edgeIndex !== undefined)
@@ -746,17 +788,25 @@ describe('edge-piece drag placement', () => {
     },
   )
 
-  it('keeps two road walls on their shared support with their own edges', () => {
+  it('moves a Road Wall rigidly with its selected group', () => {
     let board: Board = makeTable(8)
     const source = { q: 1, r: 3, s: -4 }
-    board = placeEdgePiece(board, Pieces.roadWall, 'ROAD-1', source, 0)
-    board = placeEdgePiece(board, Pieces.roadWall, 'ROAD-2', source, 3)
-    const grabbed = board.boardPieces.find((bp) => bp.uid === 'ROAD-1')
+    board = placeEdgePiece(board, Pieces.roadWall, 'ROAD', source, 0)
+    const companionCoords = { q: source.q, r: source.r + 1, s: source.s - 1 }
+    board = place({
+      board,
+      pieceID: Pieces.grass1,
+      at: companionCoords,
+      altitude: 0,
+      uid: 'COMPANION',
+      permissive: true,
+    }).board
+    const grabbed = board.boardPieces.find((bp) => bp.uid === 'ROAD')
     const destination = { q: 4, r: 3, s: -7 }
     const pointerHex = hexAt(board, destination, 0)
     if (!grabbed || !pointerHex) throw new Error('road group is incomplete')
     const group = getDraggableSelectionGroup(
-      ['ROAD-1', 'ROAD-2'],
+      ['ROAD', 'COMPANION'],
       grabbed.uid,
       board.boardPieces,
     )
@@ -773,25 +823,73 @@ describe('edge-piece drag placement', () => {
     const resolvedTarget = requireResolved(target.resolution)
     for (const member of target.members) requireResolved(member.resolution)
 
+    const delta = {
+      q: resolvedTarget.coords.q - grabbed.pieceCoords.q,
+      r: resolvedTarget.coords.r - grabbed.pieceCoords.r,
+      s: resolvedTarget.coords.s - grabbed.pieceCoords.s,
+    }
     expect(resolvedTarget.rotation).toBe(grabbed.rotation)
+    expect(target.members.map((member) => member.edgeIndex)).toEqual([
+      undefined,
+      undefined,
+    ])
     expect(
-      target.members.map(
-        (member) => requireResolved(member.resolution).rotation,
-      ),
-    ).toEqual([0, 3])
-    expect(
-      target.members.map((member) =>
-        supportCoords(Pieces.roadWall, {
-          ...member.bp,
-          pieceCoords: requireResolved(member.resolution).coords,
-          rotation: requireResolved(member.resolution).rotation,
-        }),
-      ),
-    ).toEqual([destination, destination])
-    expect(target.members.map((member) => member.edgeIndex)).toEqual([0, 3])
-    expect(target.members.map((member) => member.previewHex)).toEqual(
-      target.members.map(() => ({ ...destination, altitude: 0 })),
+      target.members.map((member) => requireResolved(member.resolution).coords),
+    ).toEqual([
+      resolvedTarget.coords,
+      {
+        q: companionCoords.q + delta.q,
+        r: companionCoords.r + delta.r,
+        s: companionCoords.s + delta.s,
+      },
+    ])
+  })
+
+  it('moves a Road Wall as a rigid secondary group member', () => {
+    let board: Board = makeTable(12)
+    const source = { q: 2, r: 3, s: -5 }
+    board = place({
+      board,
+      pieceID: Pieces.grass1,
+      at: source,
+      altitude: 0,
+      uid: 'LEAD',
+    }).board
+    const roadSource = { q: 1, r: 1, s: -2 }
+    board = placeEdgePiece(board, Pieces.roadWall, 'ROAD', roadSource, 3)
+    const lead = board.boardPieces.find((piece) => piece.uid === 'LEAD')
+    const destination = { q: 4, r: 3, s: -7 }
+    const pointerHex = hexAt(board, destination, 0)
+    if (!lead || !pointerHex) throw new Error('road group is incomplete')
+    const group = getDraggableSelectionGroup(
+      ['LEAD', 'ROAD'],
+      lead.uid,
+      board.boardPieces,
     )
+    if (!group) throw new Error('expected draggable road group')
+
+    const target = evaluateDragTarget(
+      board,
+      piecesSoFar[Pieces.grass1],
+      lead,
+      pointerHex,
+      noOffset,
+      group,
+    )
+    const leadResolution = requireResolved(target.resolution)
+    const wall = target.members.find((member) => member.uid === 'ROAD')
+    if (!wall) throw new Error('road wall group member is missing')
+    const wallResolution = requireResolved(wall.resolution)
+    expect(leadResolution.coords).toEqual(destination)
+    expect(wallResolution).toMatchObject({
+      coords: {
+        q: roadSource.q + destination.q - source.q,
+        r: roadSource.r + destination.r - source.r,
+        s: roadSource.s + destination.s - source.s,
+      },
+      rotation: wall.bp.rotation,
+    })
+    expect(wall.edgeIndex).toBeUndefined()
   })
 
   it('keeps a rope ladder and battlement together when grabbing the ladder', () => {
@@ -853,14 +951,13 @@ describe('edge-piece drag placement', () => {
     board = normal.board
     // The edge pieces hold onto the tile's own level, not the one under it.
     board = placeEdgePiece(board, Pieces.battlement, 'BATTLEMENT', source, 1, 1)
-    board = placeEdgePiece(board, Pieces.roadWall, 'ROAD', source, 3, 1)
     const grabbed = board.boardPieces.find((bp) => bp.uid === 'NORMAL')
     const destination = { q: 4, r: 3, s: -7 }
     const pointerHex = hexAt(board, destination, 0)
     if (!grabbed || !pointerHex)
       throw new Error('normal-led group is incomplete')
     const group = getDraggableSelectionGroup(
-      ['NORMAL', 'BATTLEMENT', 'ROAD'],
+      ['NORMAL', 'BATTLEMENT'],
       grabbed.uid,
       board.boardPieces,
     )
@@ -879,7 +976,7 @@ describe('edge-piece drag placement', () => {
     expect(resolvedTarget.coords).toEqual(destination)
     expect(
       target.members
-        .filter((member) => member.uid !== 'NORMAL')
+        .filter((member) => member.piece.id === Pieces.battlement)
         .map((member) =>
           supportCoords(member.piece.id, {
             ...member.bp,
@@ -887,7 +984,7 @@ describe('edge-piece drag placement', () => {
             rotation: requireResolved(member.resolution).rotation,
           }),
         ),
-    ).toEqual([destination, destination])
+    ).toEqual([destination])
     expect(
       target.members.find((member) => member.uid === 'NORMAL')?.resolution,
     ).toMatchObject({ coords: destination })
@@ -895,7 +992,7 @@ describe('edge-piece drag placement', () => {
       target.members.map(
         (member) => requireResolved(member.resolution).rotation,
       ),
-    ).toEqual([0, 4, 3])
+    ).toEqual([0, 4])
   })
 
   it('blocks the whole group when a normal member moves off the map', () => {
@@ -982,7 +1079,7 @@ describe('edge-piece drag placement', () => {
       r: source.r + offset.r,
       s: source.s + offset.s,
     }
-    for (const coords of [source, memberSource, destination]) {
+    for (const coords of [source, destination]) {
       const support = place({
         board,
         pieceID: 'g1',
@@ -993,7 +1090,7 @@ describe('edge-piece drag placement', () => {
       board = support.board
     }
     board = placeEdgePiece(board, Pieces.battlement, 'GRABBED', source, 2, 1)
-    board = placeEdgePiece(board, Pieces.roadWall, 'MEMBER', memberSource, 1, 1)
+    board = placeEdgePiece(board, Pieces.roadWall, 'MEMBER', memberSource, 1)
     const wallAt = {
       q: destination.q + offset.q,
       r: destination.r + offset.r,

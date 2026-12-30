@@ -218,15 +218,6 @@ export const getBattlementClickedHexCoords = (
     hexUtilsGetNeighborForRotation(rotation),
   )
 }
-export const getRoadWallClickedHexCoords = (
-  hex: BoardHex,
-  rotation: number,
-): CubeCoordinate => {
-  return hexUtilsAdd(
-    { q: hex.q, r: hex.r, s: hex.s },
-    hexUtilsGetNeighborForRotation((rotation + 4) % 6),
-  )
-}
 const halfASideLength = HEXGRID_HEX_RADIUS / 2
 export const hexPoints3DFromCenter = {
   center: new Vector3(0, 0, 0), // top
