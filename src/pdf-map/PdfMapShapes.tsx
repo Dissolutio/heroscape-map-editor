@@ -1,4 +1,7 @@
-import { getTicallaOrientationLine } from '../pdf-svg-shared/ticallaOrientationLine'
+import {
+  getTicallaOrientationLine,
+  isTicallaJungle,
+} from '../pdf-svg-shared/ticallaOrientationLine'
 import {
   Circle,
   Ellipse,
@@ -706,12 +709,7 @@ export const PdfJungle = ({
   const pieceHeightText = getPieceGameHeight(hex.inventoryID)
   const pieceRotation = ((hex?.pieceRotation ?? 0) % 6) * 60
   const points = getJungleTriangleShape(SVG_HEX_RADIUS, PDF_BORDER_WIDTH).points
-  const isTicalla = [
-    Pieces.brush9,
-    Pieces.palm14,
-    Pieces.palm15,
-    Pieces.palm16,
-  ].some((id) => id === hex.inventoryID)
+  const isTicalla = isTicallaJungle(hex.inventoryID)
   const orientationLine = getTicallaOrientationLine(
     SVG_HEX_RADIUS,
     PDF_BORDER_WIDTH,

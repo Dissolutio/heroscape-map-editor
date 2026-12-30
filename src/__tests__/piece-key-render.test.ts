@@ -37,7 +37,7 @@ import useBoundStore, { type AppState } from '../store/store'
 import { SvgMapBoardPiece } from '../svg-map/SvgMapBoardPiece'
 import SvgMapDisplay from '../svg-map/SvgMapDisplay'
 import { SvgMapHex } from '../svg-map/SvgMapHex'
-import { SvgMapShapeSettingsContext } from '../svg-map/SvgMapShapes'
+import { SvgJungle, SvgMapShapeSettingsContext } from '../svg-map/SvgMapShapes'
 import {
   SvgPieceKey,
   SvgPieceKeyShape,
@@ -1741,4 +1741,36 @@ describe('piece key shape rendering', () => {
     expect(svgColors(keySvg)).toEqual(svgColors(mapSvg))
     expect(keySvg).toContain(`fill="${capColor}"`)
   })
+})
+
+describe('jungle orientation markers in the SVG', () => {
+  const draw = (inventoryID: string) =>
+    renderToStaticMarkup(
+      createElement(SvgJungle, {
+        hex: {
+          id: '0.0.0.1',
+          q: 0,
+          r: 0,
+          s: 0,
+          altitude: 1,
+          inventoryID,
+          terrain: piecesSoFar[inventoryID].terrain,
+          pieceRotation: 0,
+        } as BoardHex,
+      }),
+    )
+
+  it.each([Pieces.palm14, Pieces.palm15, Pieces.palm16, Pieces.brush9])(
+    'draws a line for Ticalla piece %s',
+    (id) => {
+      expect(draw(id)).toContain('<line')
+    },
+  )
+
+  it.each([Pieces.laurPalm13, Pieces.laurBrush10])(
+    'keeps the triangle for Laur piece %s',
+    (id) => {
+      expect(draw(id)).not.toContain('<line')
+    },
+  )
 })
