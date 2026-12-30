@@ -4,6 +4,7 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { closeSnackbar, enqueueSnackbar } from 'notistack'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes.ts'
 import { IDENTICAL_PIECE_MESSAGE } from '../data/duplicatePieces.ts'
+import { getBattlementPenAim } from '../data/battlementPlacement.ts'
 import { getPieceDisplayedLevel } from '../data/placementLevels.ts'
 import { LAUR_ADDON_STACK_INCREMENT } from '../data/laurAddonStacking.ts'
 import {
@@ -49,6 +50,7 @@ import {
   type Piece,
   type PieceInventory,
   SELECT_PEN_MODE,
+  Pieces,
 } from '../types.ts'
 import { isFluidTerrainHex } from '../utils/board-utils.ts'
 import { triggerHaptic } from '../utils/haptics.ts'
@@ -395,6 +397,7 @@ export function placeFromGesture(
     'paintTile' | 'boardHexes' | 'boardPieces' | 'toggleSelectedPieceID'
   > = useBoundStore.getState(),
   multi = false,
+  fixedBattlementRotation = false,
 ) {
   const piece = piecesSoFar[pieceMode]
   if (!piece) {
@@ -411,10 +414,15 @@ export function placeFromGesture(
     hexMap: currentState.hexMap,
     setsUsed: currentState.hexMap.setsUsed,
   }
+  const placementRotation =
+    piece.id === Pieces.battlement && !fixedBattlementRotation
+      ? getBattlementPenAim(hex, point, penModeRotation, placementBoard, policy)
+          .rotation
+      : penModeRotation
   const placementPlan = resolvePlacementPlan(
     piece,
     hex,
-    penModeRotation,
+    placementRotation,
     placementBoard,
     {
       worldPoint: point ? { x: point.x, z: point.z } : undefined,
@@ -424,7 +432,7 @@ export function placeFromGesture(
   const placement = placementPlan.resolution
   const placementRequest = {
     pointerHex: hex,
-    rotation: penModeRotation,
+    rotation: placementRotation,
     worldPoint: point ? { x: point.x, z: point.z } : undefined,
   }
   if (isPlacementBlocked(placement)) {
