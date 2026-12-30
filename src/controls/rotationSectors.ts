@@ -1,11 +1,19 @@
 import { Pieces } from '../types'
 
+const WEST_FACING: ReadonlySet<string> = new Set([
+  Pieces.castleWallEnd,
+  Pieces.castleBaseEnd,
+  Pieces.castleWallCorner,
+  Pieces.castleBaseCorner,
+])
+
 /**
  * Where a one-hex piece's arrow points at rotation 0, in degrees from east.
- * The fortress wall ends connect on their west side.
+ * Fortress wall ends connect on their west side, and corners on the two sides
+ * around it.
  */
 export const arrowBaseAngle = (pieceID: string) =>
-  pieceID === Pieces.castleWallEnd || pieceID === Pieces.castleBaseEnd ? 180 : 0
+  WEST_FACING.has(pieceID) ? 180 : 0
 
 export function sectorClip(center: number, count: number) {
   const half = 180 / count

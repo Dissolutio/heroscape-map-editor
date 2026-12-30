@@ -60,9 +60,14 @@ describe('build dock footprints', () => {
     expect(sectorCenters(30, 6, -90)).toEqual([300, 0, 60, 120, 180, 240])
   })
 
-  it('points fortress wall ends the way they connect', () => {
+  it('points fortress wall ends and corners the way they connect', () => {
     // West at rotation 0; the arrow and the click areas both use this.
-    for (const id of [Pieces.castleWallEnd, Pieces.castleBaseEnd])
+    for (const id of [
+      Pieces.castleWallEnd,
+      Pieces.castleBaseEnd,
+      Pieces.castleWallCorner,
+      Pieces.castleBaseCorner,
+    ])
       expect(sectorCenters(arrowBaseAngle(id), 6)).toEqual([
         180, 240, 300, 0, 60, 120,
       ])
