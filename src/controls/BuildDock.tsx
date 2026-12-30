@@ -30,12 +30,15 @@ import { DockPanel } from './buildDock/DockPanel'
 import { useTapMemory } from './buildDock/DockTile'
 import { DockTools } from './buildDock/DockTools'
 import { MAP_MARKS } from './buildDock/familyNames'
-import { PHONE_DOCK_QUERY } from './buildDock/layout'
+import { PHONE_DOCK_QUERY, PHONE_LANDSCAPE_QUERY } from './buildDock/layout'
 import { PhonePieceRow } from './buildDock/PhonePieceRow'
 import { useDockHint } from './buildDock/useDockHint'
 import { useDockMemory } from './buildDock/useDockMemory'
 import { useDockReturn } from './buildDock/useDockReturn'
 import { useDockStock } from './buildDock/useDockStock'
+import { LandscapeDock } from './landscape/LandscapeDock'
+import { getStripState } from './landscape/landscapeState'
+import { SelectionPicture } from './landscape/SelectionPicture'
 import ObjectiveMarkerControls from './ObjectiveMarkerControls'
 import { PhoneMarkerBar } from './PhoneMarkerBar'
 import { PiecePicker } from './PiecePicker'
@@ -48,6 +51,8 @@ import { useDragProblem } from './useDragProblem'
 import { useRecentPieces } from './useRecentPieces'
 import ViewingLevelInput from './ViewingLevelInput'
 import './buildDock/buildDock.css'
+// After the dock's own, which it overrides.
+import './landscape/landscape.css'
 
 export function BuildDock({
   actions,
@@ -76,6 +81,7 @@ export function BuildDock({
   useEffect(() => () => useBoundStore.getState().setTouchBox(null), [])
 
   const phone = useMediaQuery(PHONE_DOCK_QUERY)
+  const landscape = useMediaQuery(PHONE_LANDSCAPE_QUERY)
   const isMarker = penMode === OBJECTIVE_MARKER_PEN_MODE
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const isShowingToolbox =
@@ -174,6 +180,23 @@ export function BuildDock({
     <SelectedPieceToolbox
       onDone={() => useBoundStore.getState().setSelectedPieceIDs([])}
       cameraControlsRef={cameraControlsRef}
+      moveCenter={landscape ? <SelectionPicture /> : undefined}
+    />
+  )
+  const stripState = getStripState({
+    dragging: turning,
+    boxing: isTouchBoxing,
+    resizing: isResizing,
+    selected: isShowingToolbox,
+    marker: isMarker,
+  })
+  const phoneRow = (
+    <PhonePieceRow
+      stock={stock}
+      flat={flat}
+      activeID={activeID}
+      painting={painting}
+      taps={taps}
     />
   )
   const showMarkerControls =
@@ -184,8 +207,9 @@ export function BuildDock({
       ref={dock}
       aria-label="Build dock"
       data-return-zone=""
-      data-layout={phone ? 'phone' : 'desktop'}
+      data-layout={landscape ? 'landscape' : phone ? 'phone' : 'desktop'}
       data-folded={!phone && folded}
+      data-state={landscape ? stripState : undefined}
       data-few={few}
       className="pull-dock bg-card border-t"
     >
@@ -194,12 +218,25 @@ export function BuildDock({
           actions={actions}
           onClose={() => setIsResizing(false)}
           onMapLoad={onResizeShiftMapLoad}
+          cameraControlsRef={cameraControlsRef}
         />
       )}
       {isShowingToolbox && !phone && (
         <div className="build-picker-contents">{toolbox}</div>
       )}
-      {phone ? (
+      {landscape ? (
+        <LandscapeDock
+          state={stripState}
+          activeID={activeID}
+          painting={painting}
+          isMarker={isMarker}
+          isShowingToolbox={isShowingToolbox}
+          hint={hint}
+          pieces={phoneRow}
+          toolbox={toolbox}
+          active={active}
+        />
+      ) : phone ? (
         <>
           {showMarkerControls && <PhoneMarkerBar />}
           {/* The toolbox stands where the dock is, at the dock's height, so
@@ -215,13 +252,7 @@ export function BuildDock({
                 {hint}
               </div>
             )}
-            <PhonePieceRow
-              stock={stock}
-              flat={flat}
-              activeID={activeID}
-              painting={painting}
-              taps={taps}
-            />
+            {phoneRow}
             {isShowingToolbox && toolbox}
           </div>
         </>
@@ -325,7 +356,7 @@ export function BuildDock({
           )}
         </>
       )}
-      {turning && <DockTurnOverlay />}
+      {turning && !landscape && <DockTurnOverlay />}
       {isTouchBoxing && <TouchBoxBar />}
     </section>
   )
