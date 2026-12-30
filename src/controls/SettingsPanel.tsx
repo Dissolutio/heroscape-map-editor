@@ -16,6 +16,8 @@ import HotkeysDialog from '../layout/HotkeysDialog'
 import { isLookSettingsAvailable } from '../layout/lookSettingsVisibility'
 import type { GraphicsTier } from '../local-storage/settings'
 import useBoundStore from '../store/store'
+import { PHONE_DOCK_QUERY } from './buildDock/layout'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { EVENTS } from '../utils/constants'
 import {
   PDF_FORMAT_DESCRIPTIONS,
@@ -128,6 +130,9 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   )
   const vibrationEnabled = useBoundStore((s) => s.isVibrationEnabled)
   const setVibrationEnabled = useBoundStore((s) => s.toggleIsVibrationEnabled)
+  const leftHandedLayout = useBoundStore((s) => s.isLeftHandedLayout)
+  const setLeftHandedLayout = useBoundStore((s) => s.toggleIsLeftHandedLayout)
+  const isPhone = useMediaQuery(PHONE_DOCK_QUERY)
   const { enqueueSnackbar } = useSnackbar()
   const resetSettings = useBoundStore((s) => s.resetSettings)
   const [hotkeys, setHotkeys] = React.useState(false)
@@ -228,6 +233,20 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                     }
                   />
                 )}
+              {isPhone && (
+                <div>
+                  <ControlLabel
+                    label="Left-handed layout"
+                    control={
+                      <Switch
+                        size="sm"
+                        checked={leftHandedLayout}
+                        onChange={(e) => setLeftHandedLayout(e.target.checked)}
+                      />
+                    }
+                  />
+                </div>
+              )}
               <TouchHelp
                 label="Use Legacy Start Zones"
                 text={SETTINGS_HELP_TEXT.legacy}

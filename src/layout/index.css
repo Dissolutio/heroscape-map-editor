@@ -43,6 +43,10 @@ html {
   /* color: var(--white); */
 }
 
+#root > div[data-hotkey-hints] {
+  flex-direction: column;
+}
+
 @media (width < 900px), (height <= 500px) {
   #root {
     min-height: 100vh;
@@ -1077,5 +1081,22 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   .camera-dial-actions {
     top: calc(100% + 8px);
     bottom: auto;
+  }
+}
+
+@media (width < 600px), ((height <= 500px) and (pointer: coarse)) {
+  #root[data-hand="left"] .build-map-history {
+    top: max(8px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
+    left: auto;
+  }
+  #root[data-hand="left"] .editor-canvas .camera-controls-mobile {
+    top: max(12px, env(safe-area-inset-top));
+    right: auto;
+    left: max(12px, env(safe-area-inset-left));
+  }
+  #root[data-hand="left"] .editor-canvas .camera-dial-actions {
+    right: auto;
+    left: 0;
   }
 }
