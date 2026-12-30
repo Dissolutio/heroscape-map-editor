@@ -41,11 +41,7 @@ import {
 } from '../utils/constants'
 import { PieceGhost3D } from './PieceGhost3D'
 import { PieceRotationPresentation } from './PieceRotationPresentation'
-import {
-  genBoardHexID,
-  getBoardHex3DCoords,
-  getRoadWallClickedHexCoords,
-} from '../utils/map-utils'
+import { genBoardHexID, getBoardHex3DCoords } from '../utils/map-utils'
 import { LandPieceGhost } from './LandPieceGhost'
 import { getLandPieceGhostSupport } from './landPieceGhostSupport'
 import { LaurAddonPreview } from './LaurAddonPreview'
@@ -334,9 +330,7 @@ export default function PiecePreview() {
     cameraMode === 'birdsEye' && !('blocked' in resolution)
       ? (() => {
           const edge =
-            piece.id === Pieces.battlement ||
-            piece.id === Pieces.roadWall ||
-            piece.id === Pieces.ropeLadder
+            piece.id === Pieces.battlement || piece.id === Pieces.ropeLadder
           const coords = edge ? placementPointerHex : resolution.coords
           const altitude = edge ? viewingLevel : resolution.altitude
           const existing = boardHexes[genBoardHexID({ ...coords, altitude })]
@@ -1298,11 +1292,9 @@ function PiecePreviewModel({
     )
   }
   if (isRoadWall) {
-    const roadWallCoords =
-      roadWallPlacement?.coords ??
-      getRoadWallClickedHexCoords(hoveredHexForPreview, penModeRotation)
+    const roadWallCoords = roadWallPlacement?.coords ?? hoveredHexForPreview
     const roadWallAltitude =
-      roadWallPlacement?.altitude ?? hoveredHexForPreview.altitude - 1
+      roadWallPlacement?.altitude ?? hoveredHexForPreview.altitude
     const {
       x: xRoadWall,
       y: yRoadWall,

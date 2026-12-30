@@ -1117,8 +1117,30 @@ export function getDragPreview(
 const isEdgeDragPiece = (piece: Piece) =>
   piece.id === Pieces.battlement ||
   piece.id === Pieces.fortressBanner ||
-  piece.id === Pieces.roadWall ||
   piece.id === Pieces.ropeLadder
+
+function getRigidMemberTargetHex(
+  board: PlacementBoard,
+  coords: CubeCoordinate,
+  altitude: number,
+  ignoredUIDs: IgnoredPieceUIDs,
+): BoardHex | undefined {
+  const ignored = toIgnoredPieceUIDSet(ignoredUIDs)
+  for (
+    let candidateAltitude = altitude;
+    candidateAltitude >= 0;
+    candidateAltitude -= 0.5
+  ) {
+    const hex =
+      board.boardHexes[
+        genBoardHexID({ ...coords, altitude: candidateAltitude })
+      ] ??
+      (candidateAltitude === 0 && board.hexMap
+        ? getTableHex(board.hexMap, board.boardHexes, coords)
+        : undefined)
+    if (hex && !ignored.has(hex.boardPieceUID ?? '')) return hex
+  }
+}
 
 function resolveRigidMemberPlacement(
   board: PlacementBoard,
@@ -1136,6 +1158,29 @@ function resolveRigidMemberPlacement(
     toIgnoredPieceUIDSet(ignoredUIDs).has(pairedBattlementUID)
   ) {
     return { piece, coords, altitude, rotation, rule: 'fortressBanner' }
+  }
+  if (piece.id === Pieces.roadWall) {
+    const targetHex = getRigidMemberTargetHex(
+      board,
+      coords,
+      altitude + 1,
+      ignoredUIDs,
+    )
+    if (!targetHex)
+      return {
+        piece,
+        coords,
+        altitude: Math.max(0, altitude),
+        rotation,
+        rule: 'roadWall',
+      }
+    const resolution = resolvePlacement(piece, targetHex, rotation, board, {
+      ignoreUID: ignoredUIDs,
+      deferOffMapCheck: true,
+      policy,
+    })
+    if (isPlacementBlocked(resolution)) return resolution
+    return { ...resolution, coords, altitude: Math.max(0, altitude), rotation }
   }
   if (!isEdgeDragPiece(piece)) {
     return { piece, coords, altitude, rotation, rule: 'default' }

@@ -118,7 +118,8 @@ describe('rotatePiecesInPlace', () => {
       for (const direction of [1, -1] as const) {
         const start = piece('a', inventoryID, at(10, 10))
         const center = footprintCenter(start, start.pieceCoords, 0)
-        const isEdgePiece = getPieceEdgeId(start) !== null
+        const isEdgePiece =
+          inventoryID !== Pieces.roadWall && getPieceEdgeId(start) !== null
         let current = start
         for (let step = 0; step < 24; step++) {
           current = turn([current], direction)[0]

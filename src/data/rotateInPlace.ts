@@ -1,4 +1,5 @@
 import type { BoardPiece, CubeCoordinate } from '../types'
+import { Pieces } from '../types'
 import { cubeToPixel } from '../utils/hex-utils'
 import { worldToCube } from './dragMove'
 import { getPieceEdgeId } from './hexGrid/pieceFeatures'
@@ -150,10 +151,9 @@ export function rotatePiecesInPlace(
   return pieces.flatMap((piece) => {
     const newRotation = targetRotations.get(piece.uid)
     if (newRotation === undefined) return []
-    // Battlements, road walls and rope ladders sit on an edge of their
-    // anchor hex: they turn around that hex.
+    // Battlements and rope ladders sit on an edge of their anchor hex.
     const newPieceCoords =
-      getPieceEdgeId(piece) !== null
+      piece.inventoryID !== Pieces.roadWall && getPieceEdgeId(piece) !== null
         ? piece.pieceCoords
         : add(
             subtract(

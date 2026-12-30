@@ -201,13 +201,9 @@ describe('integer cube-coordinate edge and node prototype', () => {
     }
   })
 
-  it('agrees with battlement, road-wall, and rope-ladder drag edge targets', () => {
+  it('agrees with battlement and rope-ladder drag edge targets', () => {
     const hex = { q: 3, r: -2, s: -1 }
-    for (const pieceID of [
-      Pieces.battlement,
-      Pieces.roadWall,
-      Pieces.ropeLadder,
-    ]) {
+    for (const pieceID of [Pieces.battlement, Pieces.ropeLadder]) {
       for (let edge = 0; edge < 6; edge++) {
         const rotation = pieceID === Pieces.battlement ? (edge + 3) % 6 : edge
         const piece = piecesSoFar[pieceID]
@@ -229,6 +225,25 @@ describe('integer cube-coordinate edge and node prototype', () => {
           edgeIdFromHex(hex, edge),
         )
       }
+    }
+
+    const piece = piecesSoFar[Pieces.roadWall]
+    for (let edge = 0; edge < 6; edge++) {
+      const boardPiece = {
+        uid: `road-wall-${edge}`,
+        inventoryID: Pieces.roadWall,
+        pieceCoords: hex,
+        rotation: edge,
+        altitude: 0,
+      } as BoardPiece
+      expect(
+        getEdgeDragTarget(
+          piece,
+          boardPiece,
+          hex,
+          edgeToWorldPoint(edgeIdFromHex(hex, edge)),
+        ),
+      ).toBeNull()
     }
   })
 
