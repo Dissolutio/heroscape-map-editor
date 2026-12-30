@@ -2,12 +2,15 @@ import { Button } from '@/components/ui/button'
 import type { ReactNode, Ref } from 'react'
 import { MdBrush, MdColorize, MdSearch } from 'react-icons/md'
 import { LuSquareDashed } from 'react-icons/lu'
+import { TbHexagonPlus, TbHexagonPlusFilled } from 'react-icons/tb'
 import {
   TOUCH_FIRST_MEDIA_QUERY,
   useMediaQuery,
 } from '../../hooks/useMediaQuery'
 import useBoundStore from '../../store/store'
 import { PICK_PEN_MODE, SELECT_PEN_MODE } from '../../types'
+import { toolsForSelection } from '../landscape/landscapeState'
+import { toggleMultiSelect } from '../toggleMultiSelect'
 import { choosePiece, endPick } from './choosePiece'
 
 type Tool = {
@@ -26,10 +29,13 @@ export function DockTools({
   activeID,
   painting,
   search,
+  selecting = false,
   children,
 }: {
   activeID: string
   painting: boolean
+  /** Landscape, with something selected or a box being drawn. */
+  selecting?: boolean
   /** Desktop only. */
   search?: {
     open: boolean
@@ -43,6 +49,8 @@ export function DockTools({
   const picking = useBoundStore((s) => s.penMode === PICK_PEN_MODE)
   const toggle = useBoundStore((s) => s.togglePenMode)
   const touch = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
+  const multi = useBoundStore((s) => s.isPhoneMultiSelect)
+  const boxing = useBoundStore((s) => s.touchBox !== null)
   const tools: Tool[] = [
     {
       name: 'Paint',
@@ -71,7 +79,12 @@ export function DockTools({
       name: 'Box select',
       title: 'Draw a box to select pieces',
       icon: <LuSquareDashed />,
-      run: () => useBoundStore.getState().startTouchBox(),
+      pressed: boxing || undefined,
+      run: () => {
+        const store = useBoundStore.getState()
+        if (boxing) store.setTouchBox(null)
+        else store.startTouchBox()
+      },
     })
   if (search)
     tools.push({
@@ -83,10 +96,19 @@ export function DockTools({
       ref: search.ref,
       run: search.toggle,
     })
+  const shown = selecting
+    ? toolsForSelection(tools, {
+        name: 'Multi-select',
+        title: multi ? 'Stop selecting several' : 'Select several pieces',
+        icon: multi ? <TbHexagonPlusFilled /> : <TbHexagonPlus />,
+        pressed: multi,
+        run: toggleMultiSelect,
+      })
+    : tools
   return (
     <div className="dock-tools">
       {children}
-      {tools.map((tool) => (
+      {shown.map((tool) => (
         <Button
           key={tool.name}
           ref={tool.ref}
