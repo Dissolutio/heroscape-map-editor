@@ -307,7 +307,7 @@ describe('flat-tile converter', () => {
   })
 
   it('applies the border style to artwork decorations as well as footprints', () => {
-    const inventoryID = Pieces.palm14
+    const inventoryID = Pieces.laurPalm14
     const piece = piecesSoFar[inventoryID]
     const hex = {
       inventoryID,
@@ -385,6 +385,29 @@ describe('flat-tile converter', () => {
     expect(recipe?.fillGeometry).toBeDefined()
     expect(recipe?.borderGeometry).toBeDefined()
   })
+
+  it.each([
+    [Pieces.castleWallStraight, svgColors.castleWall],
+    [Pieces.castleBaseStraight, svgColors.castleBase],
+    [Pieces.laurWallSquarePillar, svgColors.outlineLaurWall],
+  ])('keeps the terrain border for %s in both border modes', (id, color) => {
+    expect(getFlatTileRecipe(id, true)?.borderColor).toBe(color)
+    expect(getFlatTileRecipe(id, false)?.borderColor).toBe(color)
+  })
+
+  it.each([Pieces.brush9, Pieces.palm14, Pieces.palm15, Pieces.palm16])(
+    'draws a gray orientation line for %s',
+    (id) => {
+      const line = getFlatTileRecipe(id)?.decorations[0]
+      expect(line?.color).toBe('#999999')
+      line?.geometry.computeBoundingBox()
+      const bounds = line?.geometry.boundingBox
+      expect(bounds).toBeDefined()
+      expect(bounds!.max.z - bounds!.min.z).toBeGreaterThan(
+        (bounds!.max.x - bounds!.min.x) * 3,
+      )
+    },
+  )
 
   it('keeps the pillar shape pink without color borders', () => {
     for (const id of [

@@ -1030,6 +1030,28 @@ const artworkDecorationsForPiece = (
     ]
   }
   if (
+    [Pieces.brush9, Pieces.palm14, Pieces.palm15, Pieces.palm16].some(
+      (id) => id === inventoryID,
+    )
+  ) {
+    const length =
+      SVG_HEX_RADIUS -
+      (SVG_BORDER_WIDTH * 2) / Math.sqrt(3) -
+      SHROUDSHROOM13_ORIGIN_LINE_WIDTH / 2
+    return polygonsToDecorations(
+      [
+        svgPointsToWorld(
+          capsulePoints(
+            { x: 0, y: 0 },
+            { x: 0, y: -length },
+            SHROUDSHROOM13_ORIGIN_LINE_WIDTH,
+          ),
+        ),
+      ],
+      SHROUDSHROOM13_ORIGIN_LINE_COLOR,
+    )
+  }
+  if (
     piecesSoFar[inventoryID].terrain === HexTerrain.palm ||
     piecesSoFar[inventoryID].terrain === HexTerrain.brush
   ) {

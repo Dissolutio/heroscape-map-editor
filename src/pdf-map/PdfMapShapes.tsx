@@ -2,12 +2,18 @@ import {
   Circle,
   Ellipse,
   G,
+  Line,
   Path,
   Polygon,
   Rect,
   Text,
 } from '@react-pdf/renderer'
 import { getPieceGameHeight, piecesSoFar } from '../data/pieces'
+import {
+  SHROUDSHROOM13_ORIGIN_LINE_COLOR,
+  SHROUDSHROOM13_ORIGIN_LINE_SUBLEVEL_COLOR,
+  SHROUDSHROOM13_ORIGIN_LINE_WIDTH,
+} from '../pdf-svg-shared/shroudshroom13OriginLine'
 import { blendColorWithWhite } from '../pdf-svg-shared/blendColorWithWhite'
 import { getExportBorderColor } from '../pdf-svg-shared/exportBorderColor'
 import {
@@ -699,6 +705,16 @@ export const PdfJungle = ({
   const pieceHeightText = getPieceGameHeight(hex.inventoryID)
   const pieceRotation = ((hex?.pieceRotation ?? 0) % 6) * 60
   const points = getJungleTriangleShape(SVG_HEX_RADIUS, PDF_BORDER_WIDTH).points
+  const isTicalla = [
+    Pieces.brush9,
+    Pieces.palm14,
+    Pieces.palm15,
+    Pieces.palm16,
+  ].some((id) => id === hex.inventoryID)
+  const lineLength =
+    SVG_HEX_RADIUS -
+    (PDF_BORDER_WIDTH * 2) / Math.sqrt(3) -
+    SHROUDSHROOM13_ORIGIN_LINE_WIDTH / 2
   const textColor = isSubLevel
     ? svgSubLevelColors.jungleText
     : svgColors.jungleText
@@ -710,18 +726,34 @@ export const PdfJungle = ({
           isSubLevel={isSubLevel}
           useTerrainBorderColor={useTerrainBorderColor}
         />
-        <Polygon
-          points={points}
-          fill={
-            useTerrainBorderColor === true
-              ? isSubLevel
-                ? svgSubLevelColors.outlineJungle
-                : svgColors.outlineJungle
-              : isSubLevel
-                ? svgSubLevelColors.glacierText
-                : svgColors.glacierText
-          }
-        />
+        {isTicalla ? (
+          <Line
+            x1={0}
+            y1={0}
+            x2={0}
+            y2={-lineLength}
+            stroke={
+              isSubLevel
+                ? SHROUDSHROOM13_ORIGIN_LINE_SUBLEVEL_COLOR
+                : SHROUDSHROOM13_ORIGIN_LINE_COLOR
+            }
+            strokeWidth={SHROUDSHROOM13_ORIGIN_LINE_WIDTH}
+            strokeLinecap="round"
+          />
+        ) : (
+          <Polygon
+            points={points}
+            fill={
+              useTerrainBorderColor === true
+                ? isSubLevel
+                  ? svgSubLevelColors.outlineJungle
+                  : svgColors.outlineJungle
+                : isSubLevel
+                  ? svgSubLevelColors.glacierText
+                  : svgColors.glacierText
+            }
+          />
+        )}
       </G>
       <Text fill={textColor} {...pdfTextProps()}>
         {pieceHeightText}
