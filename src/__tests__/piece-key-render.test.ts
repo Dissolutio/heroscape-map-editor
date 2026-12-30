@@ -1756,6 +1756,8 @@ describe('jungle orientation markers in the SVG', () => {
           inventoryID,
           terrain: piecesSoFar[inventoryID].terrain,
           pieceRotation: 0,
+          pieceID: `1~0~0~0~${inventoryID}`,
+          boardPieceUID: 'jungle',
         } as BoardHex,
       }),
     )
