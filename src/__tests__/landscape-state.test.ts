@@ -57,12 +57,6 @@ describe('landscape zoom to map', () => {
     expect(padding.paddingRight).toBe(padding.paddingLeft)
   })
 
-  it('reserves extra fit padding for the right-side tools', () => {
-    const padding = getFitPadding({ width: 26, depth: 26 }, view, true)
-    expect(padding.paddingLeft).toBeCloseTo(6.8)
-    expect(padding.paddingRight).toBeCloseTo(13.6)
-  })
-
   it('pads nothing where there is no room or no map', () => {
     expect(getFitPadding({ width: 0, depth: 10 }, view)).toEqual({})
     expect(

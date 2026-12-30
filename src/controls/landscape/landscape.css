@@ -1072,6 +1072,12 @@
     padding-right: 6px;
     padding-left: calc(var(--land-card) + 20px);
   }
+  :root:has(.selected-move-overlay[data-open="true"])
+    #root[data-hand="left"]
+    .pull-dock[data-layout="landscape"]
+    .build-toolbox {
+    padding-left: 186px;
+  }
   #root[data-hand="left"] .land-strip .build-toolbox-preview > div {
     order: 5;
   }

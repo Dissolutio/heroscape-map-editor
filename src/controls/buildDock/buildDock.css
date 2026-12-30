@@ -1182,23 +1182,22 @@ button[data-gap="true"] > .level-bar {
   }
 }
 
-@media (width < 600px), ((height <= 500px) and (pointer: coarse)) {
-  #root[data-hand="left"]
-    .pull-dock[data-layout="phone"]
-    .dock-topbar
-    .dock-tools {
-    justify-self: start;
-  }
-  #root[data-hand="left"]
-    .pull-dock[data-layout="phone"]
-    .dock-topbar
-    .dock-level {
+/* Left-handed: the level and the tools change sides, also with a piece
+   selected. */
+#root[data-hand="left"] .pull-dock[data-layout="phone"] {
+  .dock-topbar .dock-level {
+    order: -1;
     justify-self: end;
   }
-  #root[data-hand="left"]
-    .pull-dock[data-layout="phone"]
-    .dock-phone[data-selected="true"]
-    .build-toolbox {
-    right: 120px;
+  .dock-topbar .dock-tools {
+    justify-self: start;
+  }
+  .build-toolbox-preview {
+    justify-content: flex-end;
+  }
+  /* A marker has no picture before its name. */
+  .build-toolbox-preview > div:first-child {
+    max-width: 100%;
+    flex-basis: 100%;
   }
 }

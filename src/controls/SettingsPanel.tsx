@@ -234,16 +234,18 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                   />
                 )}
               {isPhone && (
-                <ControlLabel
-                  label="Left-handed layout"
-                  control={
-                    <Switch
-                      size="sm"
-                      checked={leftHandedLayout}
-                      onChange={(e) => setLeftHandedLayout(e.target.checked)}
-                    />
-                  }
-                />
+                <div>
+                  <ControlLabel
+                    label="Left-handed layout"
+                    control={
+                      <Switch
+                        size="sm"
+                        checked={leftHandedLayout}
+                        onChange={(e) => setLeftHandedLayout(e.target.checked)}
+                      />
+                    }
+                  />
+                </div>
               )}
               <TouchHelp
                 label="Use Legacy Start Zones"
