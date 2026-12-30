@@ -1,4 +1,7 @@
-import { getTicallaOrientationLine } from '../pdf-svg-shared/ticallaOrientationLine'
+import {
+  getTicallaOrientationLine,
+  isTicallaJungle,
+} from '../pdf-svg-shared/ticallaOrientationLine'
 import {
   BufferGeometry,
   Shape,
@@ -1032,11 +1035,7 @@ const artworkDecorationsForPiece = (
       ),
     ]
   }
-  if (
-    [Pieces.brush9, Pieces.palm14, Pieces.palm15, Pieces.palm16].some(
-      (id) => id === inventoryID,
-    )
-  ) {
+  if (isTicallaJungle(inventoryID)) {
     const line = getTicallaOrientationLine(
       SVG_HEX_RADIUS,
       SVG_TREE_JUNGLE_OUTCROP_BORDER_WIDTH,

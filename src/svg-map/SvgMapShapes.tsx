@@ -54,6 +54,15 @@ import {
   getShipWallSvgPolygonPoints,
 } from '../pdf-svg-shared/hexPolygonPoints'
 import {
+  SHROUDSHROOM13_ORIGIN_LINE_COLOR,
+  SHROUDSHROOM13_ORIGIN_LINE_SUBLEVEL_COLOR,
+  SHROUDSHROOM13_ORIGIN_LINE_WIDTH,
+} from '../pdf-svg-shared/shroudshroom13OriginLine'
+import {
+  getTicallaOrientationLine,
+  isTicallaJungle,
+} from '../pdf-svg-shared/ticallaOrientationLine'
+import {
   getOutcropTextColor,
   getSvgHexBorderColor,
   getSvgHexFillColor,
@@ -714,7 +723,23 @@ export const SvgJungle = ({
           useTerrainBorderColor={useTerrainBorderColor}
         />
         {/* JUNGLE ORIENTATION MARKER */}
-        <polygon points={points} fill={borderColor} />
+        {isTicallaJungle(hex.inventoryID) ? (
+          <line
+            {...getTicallaOrientationLine(
+              SVG_HEX_RADIUS,
+              SVG_TREE_JUNGLE_OUTCROP_BORDER_WIDTH,
+            )}
+            stroke={
+              isSubLevel
+                ? SHROUDSHROOM13_ORIGIN_LINE_SUBLEVEL_COLOR
+                : SHROUDSHROOM13_ORIGIN_LINE_COLOR
+            }
+            strokeWidth={SHROUDSHROOM13_ORIGIN_LINE_WIDTH}
+            strokeLinecap="round"
+          />
+        ) : (
+          <polygon points={points} fill={borderColor} />
+        )}
       </g>
       <text fill={textColor} {...singleHexObstacleHeightTextProps()}>
         {pieceHeightText}
