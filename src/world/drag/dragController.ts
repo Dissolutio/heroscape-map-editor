@@ -7,11 +7,12 @@ import {
   type Sample,
 } from '../../data/buildGestures'
 import { getPlacementPreviewState } from '../../data/placementPreview'
-import { placeFromGesture } from '../mapDisplayClickHandler'
+import { placeFromGesture, warnNoPiecesLeft } from '../mapDisplayClickHandler'
 import {
   aimBattlementEdge,
   getBattlementOuterEdges,
-  paintBattlementOuterEdges,
+  getBattlementStrokePath,
+  paintBattlementStrokeEdge,
 } from '../../data/battlementPlacement'
 import { getPieceIDForPenMode } from '../../data/flatPieceSizes'
 import { getShipDeckSectionAtPointer } from '../../data/shipDeck'
@@ -87,6 +88,7 @@ import {
 import useBoundStore from '../../store/store'
 import {
   type BoardHex,
+  type BoardHexes,
   type BoardPiece,
   type CubeCoordinate,
   type HexMap,
@@ -329,6 +331,7 @@ function startLongPress(event: PointerEvent, uid: string | undefined) {
 let stroke:
   | {
       first?: { hex: BoardHex; point: { x: number; z: number } }
+      lastPoint?: { x: number; z: number }
       start: PointerEvent
       seen: Set<string>
       id: string
@@ -336,6 +339,9 @@ let stroke:
       placed: boolean
       placedBattlementUIDs: Set<string>
       limitedMessageShown: boolean
+      surfaceBoardHexes?: BoardHexes
+      surfaceHexes?: Map<string, BoardHex>
+      surfacePolicy?: string
     }
   | undefined
 function beginStroke(event: PointerEvent) {
@@ -414,66 +420,118 @@ function finishStroke(event?: Event) {
 }
 function paintStroke(hex: BoardHex, worldPoint?: { x: number; z: number }) {
   if (!stroke?.moving) return false
-  const key = visitHex(stroke.seen, hex.q, hex.r)
-  if (!key) return true
-  stroke.seen.add(key)
   const store = useBoundStore.getState()
   if (getPieceIDForPenMode(store.penMode, store.pieceSize) !== stroke.id)
     return false
   if (stroke.id === Pieces.battlement) {
     const activeStroke = stroke
-    paintBattlementOuterEdges(
-      hex,
-      () => {
-        const current = useBoundStore.getState()
-        return {
-          boardHexes: current.boardHexes,
-          boardPieces: current.boardPieces,
-          hexMap: current.hexMap,
-          setsUsed: current.hexMap.setsUsed,
-        }
-      },
-      getPlacementPolicy(store.cameraMode, store.viewingLevel),
-      (rotation) => {
-        if (activeStroke.limitedMessageShown) return 'stop'
-        const before = useBoundStore.getState()
-        const history = useBoundStore.temporal.getState()
-        const batch = activeStroke.placed && history.isTracking
-        if (batch) history.pause()
-        try {
-          placeFromGesture(
-            activeStroke.id,
-            rotation,
-            hex,
-            worldPoint,
-            undefined,
-            false,
-            true,
-          )
-        } finally {
-          if (batch) history.resume()
-        }
-        const after = useBoundStore.getState()
-        if (before.boardPieces !== after.boardPieces) {
-          activeStroke.placed = true
-          for (const piece of after.boardPieces) {
-            if (
-              piece.inventoryID === Pieces.battlement &&
-              !before.boardPieces.some(({ uid }) => uid === piece.uid)
-            ) {
-              activeStroke.placedBattlementUIDs.add(piece.uid)
+    if (activeStroke.limitedMessageShown || !worldPoint) return true
+    const policy = getPlacementPolicy(store.cameraMode, store.viewingLevel)
+    const policyKey =
+      policy.mode === 'exact'
+        ? `${policy.mode}:${policy.displayedLevel}`
+        : policy.mode
+    for (const point of getBattlementStrokePath(
+      activeStroke.lastPoint,
+      worldPoint,
+    )) {
+      const current = useBoundStore.getState()
+      if (
+        activeStroke.surfaceBoardHexes !== current.boardHexes ||
+        activeStroke.surfacePolicy !== policyKey
+      ) {
+        activeStroke.surfaceBoardHexes = current.boardHexes
+        activeStroke.surfacePolicy = policyKey
+        activeStroke.surfaceHexes = new Map()
+        if (policy.mode === 'smart') {
+          for (const surface of Object.values(current.boardHexes)) {
+            if (surface.isVerticalClearanceHex) continue
+            const key = `${surface.q},${surface.r},${surface.s}`
+            const prior = activeStroke.surfaceHexes.get(key)
+            if (!prior || surface.altitude > prior.altitude) {
+              activeStroke.surfaceHexes.set(key, surface)
             }
           }
-          return 'placed'
         }
-        if (getPiecesLeft(after, Pieces.battlement) === 0) {
-          activeStroke.limitedMessageShown = true
-        }
-        return 'stop'
-      },
-    )
+      }
+      const coords = worldToCube(point.x, point.z)
+      const targetHex =
+        policy.mode === 'exact'
+          ? current.boardHexes[
+              genBoardHexID({
+                ...coords,
+                altitude: policy.displayedLevel,
+              })
+            ]
+          : activeStroke.surfaceHexes?.get(
+              `${coords.q},${coords.r},${coords.s}`,
+            )
+      if (!targetHex) continue
+      const result = paintBattlementStrokeEdge(
+        targetHex,
+        point,
+        () => {
+          const board = useBoundStore.getState()
+          return {
+            boardHexes: board.boardHexes,
+            boardPieces: board.boardPieces,
+            hexMap: board.hexMap,
+            setsUsed: board.hexMap.setsUsed,
+          }
+        },
+        policy,
+        (rotation) => {
+          if (activeStroke.limitedMessageShown) return 'stop'
+          const before = useBoundStore.getState()
+          const history = useBoundStore.temporal.getState()
+          const batch = activeStroke.placed && history.isTracking
+          if (batch) history.pause()
+          try {
+            placeFromGesture(
+              activeStroke.id,
+              rotation,
+              targetHex,
+              point,
+              undefined,
+              false,
+              true,
+            )
+          } finally {
+            if (batch) history.resume()
+          }
+          const after = useBoundStore.getState()
+          if (before.boardPieces !== after.boardPieces) {
+            activeStroke.placed = true
+            for (const piece of after.boardPieces) {
+              if (
+                piece.inventoryID === Pieces.battlement &&
+                !before.boardPieces.some(({ uid }) => uid === piece.uid)
+              ) {
+                activeStroke.placedBattlementUIDs.add(piece.uid)
+              }
+            }
+            if (getPiecesLeft(after, Pieces.battlement) === 0) {
+              activeStroke.limitedMessageShown = true
+              warnNoPiecesLeft(piecesSoFar[Pieces.battlement], after)
+              return 'stop'
+            }
+            return 'placed'
+          }
+          if (getPiecesLeft(after, Pieces.battlement) === 0) {
+            activeStroke.limitedMessageShown = true
+            return 'stop'
+          }
+          return 'skip'
+        },
+      )
+      if (result === 'stop') break
+    }
+    activeStroke.lastPoint = worldPoint
     return true
   }
+  const key = visitHex(stroke.seen, hex.q, hex.r)
+  if (!key) return true
+  stroke.seen.add(key)
   const history = useBoundStore.temporal.getState()
   const batch = stroke.placed && history.isTracking
   if (batch) history.pause()
@@ -1225,6 +1283,7 @@ export function reportDragTargetHex(
     ownerUID &&
     stroke.placedBattlementUIDs.has(ownerUID)
   ) {
+    if (worldPoint) stroke.lastPoint = worldPoint
     return true
   }
   if (hex && paintStroke(hex, worldPoint)) return true

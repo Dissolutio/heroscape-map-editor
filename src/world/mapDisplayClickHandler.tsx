@@ -381,6 +381,24 @@ export function createMapClickHandler({
   }
 }
 
+export function warnNoPiecesLeft(
+  piece: Piece,
+  currentState: ReturnType<
+    typeof useBoundStore.getState
+  > = useBoundStore.getState(),
+) {
+  if (getPiecesLeft(currentState, piece.id) !== 0) return
+  enqueueSnackbar({
+    message: `No ${piece.title} left. This map is limited to the terrain you chose.`,
+    variant: 'warning',
+    autoHideDuration: 5000,
+    // One message for a whole paint stroke
+    key: 'terrain-limit-reached',
+    preventDuplicate: true,
+  })
+  triggerHaptic('placementRefused', currentState.isVibrationEnabled)
+}
+
 /** Taps, strokes and stock drops share the same resolver and commit path. */
 export function placeFromGesture(
   pieceMode: string,
@@ -541,15 +559,7 @@ export function placeFromGesture(
   }
 
   if (getPiecesLeft(currentState, piece.id) === 0) {
-    enqueueSnackbar({
-      message: `No ${piece.title} left. This map is limited to the terrain you chose.`,
-      variant: 'warning',
-      autoHideDuration: 5000,
-      // One message for a whole paint stroke
-      key: 'terrain-limit-reached',
-      preventDuplicate: true,
-    })
-    triggerHaptic('placementRefused', currentState.isVibrationEnabled)
+    warnNoPiecesLeft(piece, currentState)
     return
   }
 

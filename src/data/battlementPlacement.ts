@@ -1,9 +1,10 @@
 import type { BoardHex } from '../types'
 import { Pieces } from '../types'
+import { HEXGRID_HEX_APOTHEM } from '../utils/constants'
 import { cubeToPixel } from '../utils/hex-utils'
 import { getAttachedPieceSupport } from './attachedPieceSupport'
 import type { FortressBannerAim } from './fortressBannerAim'
-import { aimFortressBanner } from './fortressBannerAim'
+import { aimFortressBanner, getHexEdgeMidpoint } from './fortressBannerAim'
 import { getPieceEdgeId } from './hexGrid/pieceFeatures'
 import type { IgnoredPieceUIDs } from './ignoredPieceUIDs'
 import { toIgnoredPieceUIDSet } from './ignoredPieceUIDs'
@@ -18,6 +19,7 @@ import { piecesSoFar } from './pieces'
 
 const ALL_EDGES = [0, 1, 2, 3, 4, 5]
 const CENTER_EPSILON = 1e-5
+export const BATTLEMENT_STROKE_MAX_EDGE_DISTANCE = HEXGRID_HEX_APOTHEM / 2
 
 export function getBattlementOuterEdges(
   pointerHex: BoardHex,
@@ -132,22 +134,54 @@ export function getBattlementPenAim(
 
 export type BattlementStrokePlacement = 'placed' | 'skip' | 'stop'
 
-export function paintBattlementOuterEdges(
+export function getBattlementStrokeEdge(
+  hex: BoardHex,
+  point: { x: number; z: number },
+) {
+  let nearest: number | undefined
+  let nearestDistance = Number.POSITIVE_INFINITY
+  for (const edge of ALL_EDGES) {
+    const midpoint = getHexEdgeMidpoint(hex, edge)
+    const distance = Math.hypot(point.x - midpoint.x, point.z - midpoint.z)
+    if (distance < nearestDistance) {
+      nearest = edge
+      nearestDistance = distance
+    }
+  }
+  return nearestDistance <= BATTLEMENT_STROKE_MAX_EDGE_DISTANCE
+    ? nearest
+    : undefined
+}
+
+export function getBattlementStrokePath(
+  from: { x: number; z: number } | undefined,
+  to: { x: number; z: number },
+) {
+  if (!from) return [to]
+  const distance = Math.hypot(to.x - from.x, to.z - from.z)
+  const step = BATTLEMENT_STROKE_MAX_EDGE_DISTANCE / 2
+  const steps = Math.max(1, Math.ceil(distance / step))
+  return Array.from({ length: steps }, (_, index) => {
+    const fraction = (index + 1) / steps
+    return {
+      x: from.x + (to.x - from.x) * fraction,
+      z: from.z + (to.z - from.z) * fraction,
+    }
+  })
+}
+
+export function paintBattlementStrokeEdge(
   pointerHex: BoardHex,
+  point: { x: number; z: number },
   getBoard: () => PlacementBoard,
   policy: PlacementPolicy | undefined,
   placeEdge: (rotation: number) => BattlementStrokePlacement,
-) {
-  const attempted = new Set<number>()
-  let placed = 0
-  while (true) {
-    const edge = getBattlementOuterEdges(pointerHex, getBoard(), policy).find(
-      (rotation) => !attempted.has(rotation),
-    )
-    if (edge === undefined) return placed
-    attempted.add(edge)
-    const result = placeEdge(edge)
-    if (result === 'stop') return placed
-    if (result === 'placed') placed += 1
-  }
+): BattlementStrokePlacement {
+  const edge = getBattlementStrokeEdge(pointerHex, point)
+  if (
+    edge === undefined ||
+    !getBattlementOuterEdges(pointerHex, getBoard(), policy).includes(edge)
+  )
+    return 'skip'
+  return placeEdge(edge)
 }
