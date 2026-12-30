@@ -1167,14 +1167,20 @@ function resolveRigidMemberPlacement(
       ignoredUIDs,
     )
     if (!targetHex)
-      return { piece, coords, altitude, rotation, rule: 'roadWall' }
+      return {
+        piece,
+        coords,
+        altitude: Math.max(0, altitude),
+        rotation,
+        rule: 'roadWall',
+      }
     const resolution = resolvePlacement(piece, targetHex, rotation, board, {
       ignoreUID: ignoredUIDs,
       deferOffMapCheck: true,
       policy,
     })
     if (isPlacementBlocked(resolution)) return resolution
-    return { ...resolution, coords, altitude, rotation }
+    return { ...resolution, coords, altitude: Math.max(0, altitude), rotation }
   }
   if (!isEdgeDragPiece(piece)) {
     return { piece, coords, altitude, rotation, rule: 'default' }

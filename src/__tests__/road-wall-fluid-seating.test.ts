@@ -274,7 +274,7 @@ describe('road wall seating on fluid', () => {
   it('keeps a road wall over grass at its normal whole-level height', () => {
     const table = makeTable()
     const wallCoords = table.center
-    let board = table
+    let board: Board = table
     for (const coords of wallInterlocks(wallCoords)) {
       board = add(board, Pieces.grass1, coords, 0)
     }

@@ -856,7 +856,15 @@ describe('edge-piece drag placement', () => {
       uid: 'LEAD',
     }).board
     const roadSource = { q: 1, r: 1, s: -2 }
-    board = placeEdgePiece(board, Pieces.roadWall, 'ROAD', roadSource, 3)
+    board = place({
+      board,
+      pieceID: Pieces.roadWall,
+      at: roadSource,
+      altitude: -1,
+      rotation: 3,
+      uid: 'ROAD',
+      permissive: true,
+    }).board
     const lead = board.boardPieces.find((piece) => piece.uid === 'LEAD')
     const destination = { q: 4, r: 3, s: -7 }
     const pointerHex = hexAt(board, destination, 0)
@@ -887,6 +895,7 @@ describe('edge-piece drag placement', () => {
         r: roadSource.r + destination.r - source.r,
         s: roadSource.s + destination.s - source.s,
       },
+      altitude: 0,
       rotation: wall.bp.rotation,
     })
     expect(wall.edgeIndex).toBeUndefined()

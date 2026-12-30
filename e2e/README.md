@@ -207,9 +207,10 @@ To drag a piece, press at `screenPosOfPiece`, move in several steps past the
 Dragging a ladder moves the grabbed ladder and every contiguous ladder above
 it; ladders below it stay in place.
 While a drag is active, the mouse wheel and configured rotate hotkeys rotate
-the piece or dragged group. Ladders, Laur add-ons, and lone edge pieces ignore
-both inputs; for ladders, the pointer's sector on the hovered hex sets
-orientation instead.
+the piece or dragged group. Stackable ladders, Laur add-ons, and lone
+battlements or rope ladders ignore both inputs. Road Walls rotate with the
+wheel and configured turn hotkeys while placing or dragging. For rope ladders,
+the pointer's sector on the hovered hex sets orientation instead.
 
 Things that decide what a click does:
 
