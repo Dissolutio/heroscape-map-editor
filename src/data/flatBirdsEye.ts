@@ -9,6 +9,8 @@ import type { BoardPiece } from '../types'
 import { shouldRenderPlacedPiece } from './startZoneVisibility'
 import { isVoidMatPieceID } from './voidMat'
 
+export const FLAT_TILE_DECORATION_Y_OFFSET = 0.01
+
 export type FlatBirdsEyeColorSpan = {
   start: number
   end: number

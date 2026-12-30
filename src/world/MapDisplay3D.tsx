@@ -484,6 +484,7 @@ export default function MapDisplay3D({
         {isBirdsEye && displayedLevelsByUID && (
           <BirdsEyeGridLines
             boardHexes={boardHexes}
+            flatPieces={isFlatBirdsEye ? boardPieces : undefined}
             displayedLevels={displayedLevelsByUID}
             viewingLevel={viewingLevel}
             includeEmptyTable={hexMap.shape !== 'infinite' && !isHideTableTop}

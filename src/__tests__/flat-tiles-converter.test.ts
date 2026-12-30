@@ -348,8 +348,6 @@ describe('flat-tile converter', () => {
     Pieces.ruins3,
     Pieces.ladder,
     Pieces.battlement,
-    Pieces.castleArch,
-    Pieces.castleArchNoDoor,
     Pieces.shipWall,
     Pieces.shipBow,
     Pieces.cannon,
@@ -590,6 +588,17 @@ describe('flat-tile converter', () => {
         )
         expect(actual.sort()).toEqual(expected.sort())
       }
+    },
+  )
+
+  it.each([Pieces.castleArch, Pieces.castleArchNoDoor])(
+    'separates the %s backing from its overlapping silhouette',
+    (id) => {
+      const recipe = getFlatTileRecipe(id)
+      expect(recipe?.fillGeometry).toBeDefined()
+      expect(recipe?.borderGeometry).toBeUndefined()
+      expect(recipe?.decorations).toHaveLength(1)
+      expect(recipe?.decorations[0].color).not.toBe(recipe?.fillColor)
     },
   )
 

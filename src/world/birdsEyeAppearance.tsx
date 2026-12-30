@@ -100,9 +100,10 @@ function fadeMaterial(
   faded.transparent =
     hitTestOnly || keepsAlpha ? source.transparent : !fadeToColor
   faded.colorWrite = hitTestOnly ? false : source.colorWrite
+  // Invisible touch padding must not occlude artwork in the lower group.
   faded.depthWrite = hitTestOnly
     ? false
-    : keepsAlpha
+    : keepsAlpha || !source.colorWrite
       ? source.depthWrite
       : !!fadeToColor
   faded.visible = hitTestOnly ? false : source.visible

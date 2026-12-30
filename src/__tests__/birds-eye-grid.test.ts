@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { getBirdsEyeDisplayedLevels } from '../data/birdsEyeVisibility'
 import { getBirdsEyeGridHexes } from '../data/birdsEyeGrid'
 import { HexTerrain, Pieces } from '../types'
+import { getFlatTileTransform } from '../flat-tiles/converter'
+import { FLAT_TILE_DECORATION_Y_OFFSET } from '../data/flatBirdsEye'
+import { makeBirdsEyeGridGeometry } from '../world/BirdsEyeGridLines'
 import { genBoardHexID } from '../utils/map-utils'
 import { makeTable, place } from './helpers/board'
 
@@ -54,14 +57,61 @@ describe("Bird's eye grid lines", () => {
     }).board
     const levels = getBirdsEyeDisplayedLevels(board)
 
-    expect(getBirdsEyeGridHexes(board.boardHexes, levels, 3.49, false)).toEqual(
+    expect(getBirdsEyeGridHexes(board.boardHexes, levels, 2.5, false)).toEqual(
       [],
     )
     expect(
-      getBirdsEyeGridHexes(board.boardHexes, levels, 3.5, false).map(
+      getBirdsEyeGridHexes(board.boardHexes, levels, 3, false).map(
         (hex) => hex.boardPieceUID,
       ),
     ).toEqual(['upper-fluid'])
+  })
+
+  it.each([
+    [Pieces.swampWater3, 3],
+    [Pieces.swampWater6, 6],
+    [Pieces.water3, 3],
+    [Pieces.lava3, 3],
+    [Pieces.roadWall, 4],
+  ])('draws the grid above the flat %s artwork', (pieceID, cellCount) => {
+    const table = makeTable(9)
+    const board = place({
+      board: table,
+      pieceID,
+      at: table.center,
+      altitude: 0,
+      uid: 'piece',
+    }).board
+    const piece = board.boardPieces[0]
+    const levels = getBirdsEyeDisplayedLevels(board)
+    const gridAt = (viewingLevel: number) =>
+      getBirdsEyeGridHexes(
+        board.boardHexes,
+        levels,
+        viewingLevel,
+        false,
+        board.boardPieces,
+      )
+
+    const displayedLevel = levels.get(piece.uid)
+    if (displayedLevel === undefined) throw new Error('Missing displayed level')
+    expect(gridAt(displayedLevel + 1)).toHaveLength(0)
+    const cells = gridAt(8)
+    expect(cells).toHaveLength(cellCount)
+    expect(cells.every((hex) => hex.boardPieceUID === piece.uid)).toBe(true)
+
+    const geometry = makeBirdsEyeGridGeometry(cells, board.boardPieces)
+    const artworkY =
+      getFlatTileTransform({
+        ...piece,
+        boardHexes: board.boardHexes,
+      }).position[1] + FLAT_TILE_DECORATION_Y_OFFSET
+    const vertices = geometry.getAttribute('position')
+    expect(vertices.count).toBeGreaterThan(0)
+    for (let index = 0; index < vertices.count; index++) {
+      expect(vertices.getY(index)).toBeGreaterThan(artworkY)
+    }
+    geometry.dispose()
   })
 
   it('ignores vertical clearances while retaining an overhang base', () => {

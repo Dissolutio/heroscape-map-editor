@@ -10,6 +10,7 @@ import {
   Vector3,
 } from 'three'
 import {
+  FLAT_TILE_DECORATION_Y_OFFSET,
   partitionFlatBirdsEyePieces,
   type FlatBirdsEyeInstanceState,
 } from '../data/flatBirdsEye'
@@ -50,24 +51,11 @@ const FLAT_TOUCH_TARGET_WIDTH = HEXGRID_HEX_RADIUS * 1.35
 const touchShapeCache = new WeakMap<BufferGeometry, number>()
 const placementPlane = new Plane(new Vector3(0, 1, 0), 0)
 const placementPlanePoint = new Vector3()
-const materials: Record<BirdsEyeVisibility, MeshBasicMaterial> = {
-  current: new MeshBasicMaterial({
-    side: DoubleSide,
-    toneMapped: false,
-    vertexColors: true,
-  }),
-  lower: makeLowerMaterial(),
-  ghost: new MeshBasicMaterial({
-    side: DoubleSide,
-    toneMapped: false,
-    vertexColors: true,
-  }),
-  hidden: new MeshBasicMaterial({
-    side: DoubleSide,
-    toneMapped: false,
-    vertexColors: true,
-  }),
-}
+const flatTileMaterial = new MeshBasicMaterial({
+  side: DoubleSide,
+  toneMapped: false,
+  vertexColors: true,
+})
 const touchMaterial = new MeshBasicMaterial({
   side: DoubleSide,
   colorWrite: false,
@@ -139,46 +127,6 @@ function getPickIndex(boardHexes: BoardHexes) {
     pickIndexCache.set(boardHexes, index)
   }
   return index
-}
-
-function makeLowerMaterial() {
-  const material = new MeshBasicMaterial({
-    side: DoubleSide,
-    toneMapped: false,
-    vertexColors: true,
-  })
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        '#include <common>\nvarying vec3 vFlatWorldPosition;',
-      )
-      .replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nvFlatWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;',
-      )
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        '#include <common>\nvarying vec3 vFlatWorldPosition;',
-      )
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-        float flatHatch = 1.0 - smoothstep(
-          0.04,
-          0.12,
-          abs(fract((vFlatWorldPosition.x + vFlatWorldPosition.z) * 5.0) - 0.5)
-        );
-        diffuseColor.rgb = mix(
-          diffuseColor.rgb,
-          diffuseColor.rgb * 0.48,
-          flatHatch * 0.55
-        );`,
-      )
-  }
-  material.customProgramCacheKey = () => 'flat-birds-eye-lower-hatch'
-  return material
 }
 
 function buildInstanceStates(
@@ -279,7 +227,7 @@ function buildChunkGeometry(
       appendGeometry(
         decoration.geometry,
         decoration.color,
-        0.01,
+        FLAT_TILE_DECORATION_Y_OFFSET,
         decoration.rotatesWithPiece !== false,
         true,
       )
@@ -489,7 +437,7 @@ function FlatTileChunk({
     <>
       <mesh
         geometry={renderData.geometry}
-        material={materials[visibility]}
+        material={flatTileMaterial}
         frustumCulled={false}
         dispose={null}
         {...pointerHandlers}

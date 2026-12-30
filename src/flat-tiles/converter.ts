@@ -1135,17 +1135,12 @@ const artworkDecorationsForPiece = (
     inventoryID === Pieces.castleArch ||
     inventoryID === Pieces.castleArchNoDoor
   ) {
-    const underlay =
-      get3HexStraightSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS).corners
     const arch = getCastleArchSvgFilledSilhouettePoints(
       HEXGRID_HEX_RADIUS,
       width,
       width / 4,
     ).corners
-    return [
-      ...polygonsToDecorations([underlay], fillColor),
-      ...polygonsToDecorations([arch], castleColor),
-    ]
+    return polygonsToDecorations([arch], castleColor)
   }
   return []
 }
@@ -1673,9 +1668,14 @@ const makeRecipe = (
         outlineWidth,
       )
     : undefined
-  const fillGeometry = source
-    ? geometryForPoints(source.fill.corners)
-    : undefined
+  const isCastleArch =
+    inventoryID === Pieces.castleArch || inventoryID === Pieces.castleArchNoDoor
+  // The door silhouette overlaps its backing. Use the lower fill layer for
+  // the backing so the two surfaces do not compete for the same depth.
+  const fillPoints = isCastleArch
+    ? get3HexStraightSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS).corners
+    : source?.fill.corners
+  const fillGeometry = fillPoints ? geometryForPoints(fillPoints) : undefined
   const borderGeometry =
     source && piece.terrain !== HexTerrain.startZone
       ? geometryForPoints(source.outline.corners, true)
