@@ -13,7 +13,7 @@ import {
   useState,
 } from 'react'
 import { type Group, PerspectiveCamera, Vector3 } from 'three'
-import { shouldUseTexturedPieceModel } from '../data/pieceMinis'
+import { shouldUseTexturedPieceModel } from '../data/pieceIcons'
 import { piecesSoFar } from '../data/pieces'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import useBoundStore from '../store/store'

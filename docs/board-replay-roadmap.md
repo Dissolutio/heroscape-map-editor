@@ -168,7 +168,7 @@ other cells or p95. Repeat noisy results on an idle machine. Report misses
 honestly and revisit 8. Require zero unexplained state or history differences.
 
 Run the checks below. Browser tests run on CI only. Compare any failure on the
-same machine with the baseline, especially piece-mini, texture-pack and
+same machine with the baseline, especially texture-pack and
 Laur/Void PDF recovery. Record isolated reruns and timeouts. Preserve all
 expected failures and test limits. The supplied older run had 6,640 passes
 and seven expected failures.

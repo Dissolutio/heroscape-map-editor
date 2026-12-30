@@ -106,3 +106,13 @@ export const studioPictureFamilies = pictureFamilies.map(({ family, ids }) => ({
     ...ids,
   ],
 }))
+
+/** Medium and High show the textured model for pictured pieces and land. */
+const texturedPieces = new Set([
+  ...pictureFamilies.flatMap(({ ids }) => ids),
+  ...landPictures,
+])
+
+export function shouldUseTexturedPieceModel(id: string, tier: GraphicsTier) {
+  return tier !== 'low' && texturedPieces.has(id)
+}

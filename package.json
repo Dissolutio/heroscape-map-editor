@@ -24,7 +24,6 @@
     "bench:unsupported": "UNSUPPORTED_BENCH=1 vitest run src/__tests__/unsupported-land.bench.test.ts",
     "icons:build": "node scripts/icon-studio/build.mjs",
     "icons:build:land": "node scripts/icon-studio/build.mjs --land",
-    "minis:build": "node scripts/icon-studio/minis.mjs",
     "textures:pack": "node scripts/pack-textures.mjs",
     "textures:check": "node scripts/pack-textures.mjs --check",
     "textures:contact-sheet": "node scripts/pack-textures.mjs --contact-sheet",
