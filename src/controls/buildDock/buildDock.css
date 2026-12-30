@@ -1181,3 +1181,24 @@ button[data-gap="true"] > .level-bar {
     height: min(calc(100% + 110px), calc(100dvh - 3.5rem));
   }
 }
+
+@media (width < 600px), ((height <= 500px) and (pointer: coarse)) {
+  #root[data-hand="left"]
+    .pull-dock[data-layout="phone"]
+    .dock-topbar
+    .dock-tools {
+    justify-self: start;
+  }
+  #root[data-hand="left"]
+    .pull-dock[data-layout="phone"]
+    .dock-topbar
+    .dock-level {
+    justify-self: end;
+  }
+  #root[data-hand="left"]
+    .pull-dock[data-layout="phone"]
+    .dock-phone[data-selected="true"]
+    .build-toolbox {
+    right: 120px;
+  }
+}

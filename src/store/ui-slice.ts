@@ -118,6 +118,8 @@ export interface UISlice {
   toggleIsScrollWheelRotatesPieces: (enabled: boolean) => void
   isVibrationEnabled: boolean
   toggleIsVibrationEnabled: (enabled: boolean) => void
+  isLeftHandedLayout: boolean
+  toggleIsLeftHandedLayout: (enabled: boolean) => void
   hasDismissedScrollWheelRotationHint: boolean
   dismissScrollWheelRotationHint: () => void
   resetSettings: () => void
@@ -457,6 +459,7 @@ const createUISlice: StateCreator<
   toggleIsScrollWheelRotatesPieces: (enabled) =>
     set({ isScrollWheelRotatesPieces: enabled }),
   toggleIsVibrationEnabled: (enabled) => set({ isVibrationEnabled: enabled }),
+  toggleIsLeftHandedLayout: (enabled) => set({ isLeftHandedLayout: enabled }),
   dismissScrollWheelRotationHint: () =>
     set({ hasDismissedScrollWheelRotationHint: true }),
   selectedPieceIDs: [],

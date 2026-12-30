@@ -56,6 +56,8 @@ eligibility, overhang clearances, and empty fixed-table cells.
 `piece-wheel-rotation.test.ts` covers wheel routing and placement rotation
 eligibility, including port add-ons; `settings.test.ts` covers wheel preference
 persistence and reset.
+`settings.test.ts` also covers the left-handed phone-layout preference, and
+`landscape-state.test.ts` covers zoom framing for either tool-column side.
 `rotation-hotkey.test.ts` covers selected-piece wheel rotation skipping blocked
 angles.
 `world/birdsEyeAppearance.test.ts` covers private faded materials, fixed

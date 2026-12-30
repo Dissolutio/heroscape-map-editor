@@ -43,9 +43,11 @@ const COVERED = { top: 52, left: 68 }
 export function getFitPadding(
   { width, depth }: { width: number; depth: number },
   { viewWidth, viewHeight }: { viewWidth: number; viewHeight: number },
+  leftHanded = false,
 ) {
+  const sideCount = leftHanded ? 3 : 2
   const free = {
-    x: viewWidth - 2 * COVERED.left,
+    x: viewWidth - sideCount * COVERED.left,
     y: viewHeight - COVERED.top,
   }
   if (free.x <= 0 || free.y <= 0 || width <= 0 || depth <= 0) return {}
@@ -54,6 +56,6 @@ export function getFitPadding(
   return {
     paddingTop: COVERED.top * scale,
     paddingLeft: side,
-    paddingRight: side,
+    paddingRight: leftHanded ? side * 2 : side,
   }
 }

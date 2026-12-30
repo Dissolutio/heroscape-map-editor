@@ -46,6 +46,7 @@ const getOverlayPadding = (target: Box3 | Object3D) => {
   return getFitPadding(
     { width: size.x, depth: size.z },
     { viewWidth: canvas.clientWidth, viewHeight: canvas.clientHeight },
+    document.getElementById('root')?.dataset.hand === 'left',
   )
 }
 

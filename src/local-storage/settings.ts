@@ -52,6 +52,7 @@ export type SettingsValues = {
   isShowActionLog: boolean
   isScrollWheelRotatesPieces: boolean
   isVibrationEnabled: boolean
+  isLeftHandedLayout: boolean
   hasDismissedScrollWheelRotationHint: boolean
   pdfRenderFormat: PdfRenderFormat
   isShowPDFInventory: boolean
@@ -107,6 +108,7 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   isShowActionLog: true,
   isScrollWheelRotatesPieces: true,
   isVibrationEnabled: true,
+  isLeftHandedLayout: false,
   hasDismissedScrollWheelRotationHint: false,
   pdfRenderFormat: 'coversheet',
   isShowPDFInventory: true,
@@ -222,6 +224,7 @@ const validSettingValue = (
       'isShowActionLog',
       'isScrollWheelRotatesPieces',
       'isVibrationEnabled',
+      'isLeftHandedLayout',
       'hasDismissedScrollWheelRotationHint',
       'isShowPDFInventory',
       'isPdfColorBorders',

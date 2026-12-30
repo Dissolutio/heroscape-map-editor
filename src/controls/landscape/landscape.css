@@ -1009,3 +1009,198 @@
     visibility: hidden;
   }
 }
+
+@media (orientation: landscape) and (width >= 480px) and (height <= 500px) and (
+    pointer: coarse
+  ) {
+  :root:has(#root[data-hand="left"]) {
+    --land-rail: calc(64px + env(safe-area-inset-right));
+  }
+  #root > div[data-hotkey-hints] {
+    flex-direction: row;
+  }
+  #root[data-hand="left"] > div[data-hotkey-hints] {
+    flex-direction: row-reverse;
+  }
+  #root[data-hand="left"] .editor-workspace {
+    flex-direction: row-reverse;
+  }
+  #root[data-hand="left"] .land-rail {
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-right: env(safe-area-inset-right);
+    padding-left: 0;
+    border-right: 0;
+    border-left: 1px solid var(--border);
+  }
+  #root[data-hand="left"] .settings-panel {
+    padding-left: env(safe-area-inset-left);
+    border-right: 1px solid var(--border);
+    border-left: 0;
+  }
+  #root[data-hand="left"] .land-views {
+    top: max(8px, env(safe-area-inset-top));
+    right: auto;
+    left: calc((100vw + var(--land-side) - var(--land-rail)) / 2);
+  }
+  #root[data-hand="left"] .land-fullscreen {
+    top: calc(12px + env(safe-area-inset-top));
+    right: auto;
+    left: calc(68px + env(safe-area-inset-left) + var(--land-side));
+  }
+  #root[data-hand="left"] .editor-canvas .camera-controls-mobile {
+    top: calc(10px + env(safe-area-inset-top));
+    right: auto;
+    left: calc(12px + env(safe-area-inset-left));
+  }
+  #root[data-hand="left"] .editor-canvas .camera-dial-actions {
+    right: auto;
+    left: 0;
+  }
+  #root[data-hand="left"] .land-tools {
+    right: calc(var(--land-rail) + 10px);
+    left: auto;
+  }
+  #root[data-hand="left"] .land-card {
+    right: auto;
+    left: calc(12px + env(safe-area-inset-left));
+  }
+  #root[data-hand="left"] .land-pieces {
+    margin-right: 0;
+    margin-left: calc(var(--land-card) + 20px);
+  }
+  #root[data-hand="left"] .pull-dock[data-layout="landscape"] .build-toolbox {
+    padding-right: 6px;
+    padding-left: calc(var(--land-card) + 20px);
+  }
+  #root[data-hand="left"] .land-strip .build-toolbox-preview > div {
+    order: 5;
+  }
+  #root[data-hand="left"]
+    .land-strip
+    .build-toolbox-preview
+    [title="Edit the marker"] {
+    order: 6;
+  }
+  #root[data-hand="left"] .land-strip .build-toolbox-done {
+    order: 7;
+  }
+  #root[data-hand="left"]
+    .land-strip
+    .build-toolbox-actions
+    [aria-label="Rotate piece"] {
+    order: 1;
+  }
+  #root[data-hand="left"]
+    .land-strip
+    .build-toolbox-actions
+    [aria-label="Level Up"] {
+    order: 2;
+  }
+  #root[data-hand="left"]
+    .land-strip
+    .build-toolbox-actions
+    [aria-label="Level Down"] {
+    order: 3;
+  }
+  #root[data-hand="left"]
+    .land-strip
+    .build-toolbox-actions
+    [aria-label="Move"] {
+    order: 4;
+  }
+  #root[data-hand="left"]
+    .land-strip
+    .build-toolbox-actions
+    [aria-label="Delete"] {
+    order: 8;
+  }
+  #root[data-hand="left"] .selected-move-overlay,
+  :root:has(#root[data-hand="left"]) .selected-move-overlay[data-open="true"],
+  #root[data-hand="left"]
+    .pull-dock[data-layout="landscape"]
+    .dock-resize-shift
+    [data-slot="card"]
+    + [data-slot="card"] {
+    right: auto;
+    left: calc(10px + env(safe-area-inset-left) + var(--land-side));
+  }
+  #root[data-hand="left"]
+    .pull-dock[data-layout="landscape"]
+    .dock-resize-shift {
+    padding-right: max(8px, env(safe-area-inset-right));
+    padding-left: 186px;
+  }
+  #root[data-hand="left"] .dock-resize-shift .dock-resize-shift-header {
+    position: fixed;
+    z-index: 11;
+    right: auto;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    left: calc(184px + env(safe-area-inset-left) + var(--land-side));
+  }
+  #root[data-hand="left"] .pull-dock[data-layout="landscape"] .dock-box-bar {
+    padding-right: max(8px, env(safe-area-inset-right));
+    padding-left: calc(var(--land-card) + 20px);
+  }
+  #root[data-hand="left"] .dock-box-bar > div > button:last-child {
+    right: auto;
+    left: calc(12px + env(safe-area-inset-left));
+  }
+  #root[data-hand="left"] .land-turn {
+    right: calc(var(--land-rail) + 10px);
+    left: auto;
+  }
+  #root[data-hand="left"] .land-marker {
+    right: 0;
+    left: calc(var(--land-card) + 20px);
+  }
+  :root:has(#root[data-hand="left"]) .phone-marker-editor-panel {
+    top: calc(8px + env(safe-area-inset-top));
+    right: calc(var(--land-rail) + 10px + env(safe-area-inset-right));
+    left: calc(var(--land-side) + max(12px, env(safe-area-inset-left)));
+  }
+  #root[data-hand="left"] .land-hint {
+    right: calc(var(--land-rail) + 72px + env(safe-area-inset-right));
+    left: calc(var(--land-card) + 20px + env(safe-area-inset-left));
+  }
+  #root[data-hand="left"] .land-drop {
+    padding-right: max(8px, env(safe-area-inset-right));
+    padding-left: max(8px, env(safe-area-inset-left));
+  }
+  #root[data-hand="left"] .snackbar-lane {
+    right: calc(var(--land-rail) + 72px + env(safe-area-inset-right));
+    left: calc(
+      var(--land-card) +
+      20px +
+      var(--land-side) +
+      env(safe-area-inset-left)
+    );
+  }
+  #root[data-hand="left"]:has(.land-hint) .snackbar-lane {
+    bottom: calc(var(--land-strip) + 36px);
+  }
+  #root[data-hand="left"]:has(.land-turn) .snackbar-lane {
+    right: calc(var(--land-rail) + 130px + env(safe-area-inset-right));
+  }
+  :root:has(#root[data-hand="left"]):has(
+      .selected-move-overlay[data-open="true"],
+      .dock-resize-shift
+    )
+    .snackbar-lane {
+    left: calc(184px + env(safe-area-inset-left) + var(--land-side));
+  }
+  #root[data-hand="left"] .selected-piece-mobile-readout {
+    right: 72px;
+    left: calc(var(--land-card) + 20px);
+  }
+  :root:has(#root[data-hand="left"]) .action-log {
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    right: auto;
+    left: calc(120px + env(safe-area-inset-left));
+    max-width: calc(100% - 132px);
+  }
+  :root:has(#root[data-hand="left"])
+    :has(.selected-move-overlay[data-open="true"])
+    .action-log {
+    left: calc(184px + env(safe-area-inset-left) + var(--land-side));
+  }
+}
