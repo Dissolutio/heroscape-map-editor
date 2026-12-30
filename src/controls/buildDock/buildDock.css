@@ -657,10 +657,10 @@
 .phone-marker-editor-panel {
   position: fixed;
   z-index: 50;
-  top: env(safe-area-inset-top);
+  top: calc(48px + env(safe-area-inset-top));
   right: 0;
   left: 0;
-  max-height: calc(100dvh - env(safe-area-inset-top));
+  max-height: calc(100dvh - 48px - env(safe-area-inset-top));
   overflow-y: auto;
   overscroll-behavior: contain;
   border-bottom: 1px solid var(--border);
@@ -699,12 +699,10 @@
 .phone-marker-editor-grid .objective-marker-content {
   grid-area: content;
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 6px;
   margin: 0;
-}
-.phone-marker-editor-content > p {
-  display: none;
 }
 .phone-marker-editor-grid .objective-marker-content > p {
   display: none;
@@ -741,6 +739,9 @@
 .phone-marker-editor-grid [data-slot="toggle-group-item"] {
   min-height: 44px;
 }
+.phone-marker-editor-grid [data-slot="control-label"] {
+  min-height: 44px;
+}
 .phone-marker-editor-grid [data-slot="input"] {
   min-height: 44px;
   font-size: 16px;
@@ -760,6 +761,9 @@
       "extra extra extra"
       "error error error";
     grid-template-columns: 76px minmax(0, 1fr) auto;
+  }
+  .phone-marker-editor-grid .objective-marker-content {
+    flex-direction: column;
   }
   .phone-marker-editor-grid .objective-marker-name > label {
     font-size: 0.75rem;

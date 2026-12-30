@@ -322,7 +322,13 @@ export function SelectedPieceToolbox({
         <Button
           aria-label="Delete"
           title="Delete what is selected"
-          onClick={deleteSelectedPieces}
+          onClick={() => {
+            if (selectedMarker) {
+              useBoundStore.getState().removeObjectiveMarker(selectedMarker.uid)
+              return
+            }
+            deleteSelectedPieces()
+          }}
           variant="destructive-outline"
         >
           <MdDeleteOutline aria-hidden="true" />

@@ -88,6 +88,10 @@ export function BuildDock({
     markerEditorTargetUID === null
       ? undefined
       : objectiveMarkers?.find((marker) => marker.uid === markerEditorTargetUID)
+  const markerEditorCanRender =
+    markerEditorTargetUID === null ||
+    (markerEditorTargetUID === selectedObjectiveMarkerUID &&
+      editingMarker !== undefined)
   const closeMarkerEditor = useCallback(
     () => setMarkerEditorTargetUID(undefined),
     [],
@@ -245,6 +249,7 @@ export function BuildDock({
       )}
       {phone &&
         markerEditorOpen &&
+        markerEditorCanRender &&
         createPortal(
           <div
             className="phone-marker-editor-panel"
