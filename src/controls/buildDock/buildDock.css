@@ -273,17 +273,19 @@
   .dock-topbar {
     gap: calc(var(--active-width) + 8px);
   }
-  /* Three tools need to be a little narrower on a small phone. */
+  /* Keep the Active Piece clear of the 44px controls on small phones. */
   @media (width < 390px) and (orientation: portrait) {
     .dock-topbar {
+      min-height: 100px;
       gap: var(--active-width);
+      padding-top: 48px;
     }
-    .dock-tools {
-      margin-right: -4px;
+    .dock-topbar .dock-tools {
+      justify-self: start;
     }
     .dock-tools > button {
-      width: 40px;
-      min-width: 40px;
+      width: 44px;
+      min-width: 44px;
     }
   }
   .dock-level .viewing-level-control {

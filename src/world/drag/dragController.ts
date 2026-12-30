@@ -111,6 +111,7 @@ import { CLICK_DRAG_TOLERANCE_PX } from '../../utils/constants'
 import { triggerHaptic } from '../../utils/haptics'
 import { genBoardHexID, getBoardHex3DCoords } from '../../utils/map-utils'
 import { TOUCH_DRAG_PIECE_OFFSET_PX } from './touchDragPan'
+import { shouldDragPlacedPieces } from '../../utils/touchMovePieces'
 
 /**
  * Drag-to-move wiring: turns pointer events into the pure state machine in
@@ -1166,6 +1167,8 @@ export function pressPieceForDrag(
     event.ctrlKey ||
     event.metaKey
   )
+    return
+  if (!shouldDragPlacedPieces(useBoundStore.getState().isMovePiecesEnabled))
     return
   const selectedMembers = getDraggableSelectionGroup(
     selectedPieceIDs.includes(uid) ? selectedPieceIDs : [uid],

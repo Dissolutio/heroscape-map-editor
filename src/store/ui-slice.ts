@@ -139,6 +139,8 @@ export interface UISlice {
   resetGenericTerrainColors: () => void
 
   // unpersisted state below
+  isMovePiecesEnabled: boolean
+  setIsMovePiecesEnabled: (enabled: boolean) => void
   lastPenMode: string
   lastPenSize: number
   toggleLastPenMode: () => void
@@ -349,6 +351,8 @@ const createUISlice: StateCreator<
   UISlice
 > = (set, get) => ({
   ...loadSettings(),
+  isMovePiecesEnabled: true,
+  setIsMovePiecesEnabled: (enabled) => set({ isMovePiecesEnabled: enabled }),
   setTheme: (theme) => set({ theme }),
   isLookSettingsDialogOpen: false,
   effectiveGraphicsTier: 'low',
