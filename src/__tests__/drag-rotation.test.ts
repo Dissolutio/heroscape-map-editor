@@ -316,6 +316,12 @@ describe('drag rotation transforms', () => {
     expect(shouldRotateDragWithWheel(piecesSoFar.bt, 2)).toBe(true)
   })
 
+  it('allows a wheel step for a Road Wall drag', () => {
+    expect(shouldRotateDragWithWheel(piecesSoFar[Pieces.roadWall], 1)).toBe(
+      true,
+    )
+  })
+
   it('allows wheel rotation for Void Mats and Markers', () => {
     expect(shouldRotateDragWithWheel(piecesSoFar[Pieces.voidMat], 1)).toBe(true)
     expect(shouldRotateDragWithWheel(piecesSoFar[Pieces.voidMarker], 1)).toBe(
@@ -330,6 +336,7 @@ describe('drag rotation transforms', () => {
     ['glyph', piecesSoFar[Pieces.glyphPower], 1],
     ['start zone', piecesSoFar[Pieces.startZone1], 1],
     ['Laur pillar', piecesSoFar.lwp, 1],
+    ['Road Wall', piecesSoFar[Pieces.roadWall], 1],
     ['group led by an edge piece', piecesSoFar.bt, 2],
   ])('shows the wheel hint for a %s drag', (_name, piece, memberCount) => {
     expect(shouldShowWheelHint(piece, memberCount, false)).toBe(true)
@@ -340,7 +347,6 @@ describe('drag rotation transforms', () => {
     ['ladder stack', piecesSoFar.ld, 2],
     ['Laur add-on', piecesSoFar.lws, 1],
     ['lone battlement', piecesSoFar.bt, 1],
-    ['lone road wall', piecesSoFar.rw, 1],
     ['lone rope ladder', piecesSoFar.rl, 1],
   ])(
     'does not show or consume the wheel hint for a %s drag',

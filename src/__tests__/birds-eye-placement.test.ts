@@ -341,6 +341,9 @@ describe("Bird's eye placement policy", () => {
         expect(resolution, `${id}, rotation ${rotation}`).toMatchObject({
           altitude: 3,
         })
+        if (id === Pieces.roadWall) {
+          expect(resolution).toMatchObject({ coords: board.center })
+        }
       }
     }
     expect(
