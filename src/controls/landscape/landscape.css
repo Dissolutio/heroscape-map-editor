@@ -676,6 +676,30 @@
     line-height: 13px;
     text-align: center;
   }
+  .dock-resize-shift .resize-shift-heading {
+    display: contents;
+  }
+  /* The turn buttons stand on the ring of arrows. */
+  .dock-resize-shift .resize-shift-turn {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    gap: 12px;
+  }
+  .dock-resize-shift .resize-shift-turn button {
+    width: 46px;
+    height: 46px;
+    border: 1px solid var(--primary);
+    border-radius: 23px;
+    background: var(--card);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 16%, transparent);
+  }
+  .dock-resize-shift .resize-shift-turn svg {
+    width: 22px;
+    height: 22px;
+  }
+  .dock-resize-shift .resize-shift-heading > p {
+    grid-area: 1 / 1;
+  }
 
   /* Box select */
   .pull-dock[data-layout="landscape"] .dock-box-bar {

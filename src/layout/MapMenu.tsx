@@ -45,7 +45,6 @@ export function MapMenu({
   const [feedback, setFeedback] = useState(false)
   const [adapt, setAdapt] = useState(false)
   const mapName = useBoundStore((s) => s.hexMap.name)
-  const mapShape = useBoundStore((s) => s.hexMap.shape)
   const inventory = useBoundStore((s) => s.userPieceInventory)
   const hasInventory = useMemo(
     () => getCollectionLandSupply(inventory).hasAnyPieces,
@@ -123,17 +122,13 @@ export function MapMenu({
               <h3>File</h3>
               <FileControlsTab onAction={leave} />
               <h3>Map</h3>
-              {mapShape !== 'infinite' && (
-                <>
-                  <Row
-                    primary="Resize / Shift"
-                    icon={<MdOpenWith />}
-                    ariaExpanded={isResizing}
-                    ariaControls="resize-shift-panel"
-                    onClick={() => launch(() => setIsResizing(!isResizing))}
-                  />
-                </>
-              )}
+              <Row
+                primary="Resize / Shift"
+                icon={<MdOpenWith />}
+                ariaExpanded={isResizing}
+                ariaControls="resize-shift-panel"
+                onClick={() => launch(() => setIsResizing(!isResizing))}
+              />
               <MapShapeControls />
               <Row
                 primary="Edit Map Details"

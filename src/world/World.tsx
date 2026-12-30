@@ -341,12 +341,14 @@ function PausePiecePicking() {
 
 const World = ({
   isResizing,
+  mapFrameRevision,
   cameraControlsRef,
   mapGroupRef,
 }: {
   cameraControlsRef: React.RefObject<CameraControls>
   mapGroupRef: React.RefObject<Group<Object3DEventMap>>
   isResizing: boolean
+  mapFrameRevision: number
 }) => {
   useConflictInspectionInput()
   const inspection = useConflictInspection()
@@ -710,6 +712,7 @@ const World = ({
         <AutoZoomToMap
           cameraControlsRef={cameraControlsRef}
           mapGroupRef={mapGroupRef}
+          frameRevision={mapFrameRevision}
         />
         <TakeAPictureBox />
         {/* Readiness is shared with startup UI; browser hooks stay e2e-only. */}

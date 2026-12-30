@@ -6,6 +6,7 @@ import type { CameraControls } from '@react-three/drei'
 import { type RefObject, useEffect, useMemo } from 'react'
 import { enqueueSnackbar } from 'notistack'
 import { buildupJsonFileMap } from '../data/buildupMap'
+import { rotateAllPieces } from '../data/rotateAllPieces'
 import { shiftAllPieces } from '../data/shiftAllPieces'
 import { canShrinkMapWithoutDroppingPieces, resizeMap } from '../data/resizeMap'
 import { trimAndNormalizeMap } from '../data/convertMapShape'
@@ -22,6 +23,7 @@ import {
 } from '../utils/mapPhysicalSize'
 import type { BoardPieces, HexMap } from '../types'
 import { HexDirectionPad } from './HexDirectionPad'
+import { MdRotateLeft, MdRotateRight } from 'react-icons/md'
 import { FollowCameraTurn } from './FollowCameraTurn'
 
 function MapSizeStepper({
@@ -119,7 +121,7 @@ export const ResizeShiftPanel = ({
   onMapLoad,
   ringCamera,
 }: {
-  onMapLoad: () => void
+  onMapLoad: (frameMap?: boolean) => void
   /** Makes the shift arrows a ring that turns with this camera. */
   ringCamera?: RefObject<CameraControls>
 }) => {
@@ -135,9 +137,16 @@ export const ResizeShiftPanel = ({
 
   useEffect(() => () => setPiecePreviews(null), [setPiecePreviews])
 
-  const loadEditedMap = (boardPieces: BoardPieces, hexMap: HexMap) => {
-    const map = buildupJsonFileMap(boardPieces, hexMap)
-    onMapLoad()
+  const loadEditedMap = (
+    boardPieces: BoardPieces,
+    hexMap: HexMap,
+    savedSelections?: ReturnType<
+      typeof useBoundStore.getState
+    >['savedSelections'],
+    frameMap = false,
+  ) => {
+    const map = buildupJsonFileMap(boardPieces, hexMap, [], savedSelections)
+    onMapLoad(frameMap)
     loadMap(map)
   }
 
@@ -190,6 +199,44 @@ export const ResizeShiftPanel = ({
   const resizeAndLoad = (dimension: 'length' | 'width', delta: 1 | -1) => {
     const resized = resizeMap(hexMap, boardPieces, dimension, delta)
     loadEditedMap(resized.boardPieces, resized.hexMap)
+  }
+  const turnMap = (direction: 1 | -1) => {
+    const turned = rotateAllPieces(direction, boardPieces, hexMap)
+    if (!turned.ok) {
+      if (turned.reason === 'too-large') {
+        enqueueSnackbar({
+          message:
+            'This rectangle is too large to turn. An infinite map can always be turned.',
+          variant: 'warning',
+          preventDuplicate: true,
+        })
+      } else if (turned.reason === 'coordinate-limit') {
+        enqueueSnackbar({
+          message: 'This map is too close to the coordinate limit to turn.',
+          variant: 'warning',
+          preventDuplicate: true,
+        })
+      }
+      return
+    }
+    const state = useBoundStore.getState()
+    const selectedObjectiveMarkerUID = state.selectedObjectiveMarkerUID
+    loadEditedMap(
+      turned.boardPieces,
+      turned.hexMap,
+      state.savedSelections,
+      true,
+    )
+    if (
+      selectedObjectiveMarkerUID &&
+      turned.hexMap.objectiveMarkers?.some(
+        (marker) => marker.uid === selectedObjectiveMarkerUID,
+      )
+    ) {
+      useBoundStore
+        .getState()
+        .setSelectedObjectiveMarkerUID(selectedObjectiveMarkerUID)
+    }
   }
   // Memoized: the fit walks every piece, and this tab re-renders often.
   const trimResult = useMemo(
@@ -258,7 +305,10 @@ export const ResizeShiftPanel = ({
       aria-label="Resize / Shift"
       className="resize-shift-panel overflow-y-auto rounded-lg border bg-card p-1 text-card-foreground shadow-lg"
     >
-      <Card className="rounded-sm border-0">
+      <Card
+        className="rounded-sm border-0"
+        hidden={hexMap.shape === 'infinite'}
+      >
         <CardContent className="resize-shift-size-content">
           <div className="mb-1.5 flex justify-between">
             <p className="m-0 text-muted-foreground text-sm">Map size</p>
@@ -390,9 +440,37 @@ export const ResizeShiftPanel = ({
 
       <Card className="rounded-sm border-0">
         <CardContent>
-          <p className="m-0 mb-1.5 text-muted-foreground text-sm">
-            Shift all pieces
-          </p>
+          <div className="resize-shift-heading mb-1.5 flex flex-wrap items-center justify-between gap-1">
+            <p className="m-0 text-muted-foreground text-sm">
+              Shift all pieces
+            </p>
+            <div className="resize-shift-turn flex gap-1">
+              <Button
+                aria-label="Turn map left"
+                className="h-11 min-h-11 min-w-11 p-0"
+                disabled={
+                  boardPieces.length === 0 &&
+                  (hexMap.objectiveMarkers?.length ?? 0) === 0
+                }
+                onClick={() => turnMap(-1)}
+                title="Turn map left"
+              >
+                <MdRotateLeft aria-hidden="true" />
+              </Button>
+              <Button
+                aria-label="Turn map right"
+                className="h-11 min-h-11 min-w-11 p-0"
+                disabled={
+                  boardPieces.length === 0 &&
+                  (hexMap.objectiveMarkers?.length ?? 0) === 0
+                }
+                onClick={() => turnMap(1)}
+                title="Turn map right"
+              >
+                <MdRotateRight aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
           <div className="resize-shift-direction-pad">
             {ringCamera ? (
               <FollowCameraTurn cameraControlsRef={ringCamera}>

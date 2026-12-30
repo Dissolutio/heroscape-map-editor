@@ -44,6 +44,9 @@ export-border test also renders minimal SVG and PDF output.
 Infinite-map regressions extend the existing `table-hex`, `placement`,
 `drag-move`, `shift-all-pieces`, `objective-markers`, `unsupported-land`, and
 `map-load-growth-cap` tests.
+`rotate-all-pieces.test.ts` covers rigid whole-map turns, map-shape fitting,
+edge attachments, objective markers, coordinate and dimension limits, and
+preserved conflicts on a sample map.
 
 `birds-eye-visibility.test.ts` covers level visibility classes, half-level
 fluid surfaces, distance-based ghost opacity and grouping, overlays, and

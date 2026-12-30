@@ -68,7 +68,7 @@ export function BuildDock({
   actions: ReturnType<typeof useApplyHotkeys>
   isResizing: boolean
   setIsResizing: (value: boolean) => void
-  onResizeShiftMapLoad: () => void
+  onResizeShiftMapLoad: (frameMap?: boolean) => void
 }) {
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const selectedObjectiveMarkerUID = useBoundStore(
