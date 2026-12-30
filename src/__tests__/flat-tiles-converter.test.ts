@@ -403,6 +403,8 @@ describe('flat-tile converter', () => {
       line?.geometry.computeBoundingBox()
       const bounds = line?.geometry.boundingBox
       expect(bounds).toBeDefined()
+      expect(bounds!.max.z).toBeLessThan(-0.45 * HEXGRID_HEX_RADIUS)
+      expect(bounds!.min.z).toBeLessThan(-0.8 * HEXGRID_HEX_RADIUS)
       expect(bounds!.max.z - bounds!.min.z).toBeGreaterThan(
         (bounds!.max.x - bounds!.min.x) * 3,
       )

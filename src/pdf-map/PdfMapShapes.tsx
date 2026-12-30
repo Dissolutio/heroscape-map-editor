@@ -1,3 +1,4 @@
+import { getTicallaOrientationLine } from '../pdf-svg-shared/ticallaOrientationLine'
 import {
   Circle,
   Ellipse,
@@ -711,10 +712,10 @@ export const PdfJungle = ({
     Pieces.palm15,
     Pieces.palm16,
   ].some((id) => id === hex.inventoryID)
-  const lineLength =
-    SVG_HEX_RADIUS -
-    (PDF_BORDER_WIDTH * 2) / Math.sqrt(3) -
-    SHROUDSHROOM13_ORIGIN_LINE_WIDTH / 2
+  const orientationLine = getTicallaOrientationLine(
+    SVG_HEX_RADIUS,
+    PDF_BORDER_WIDTH,
+  )
   const textColor = isSubLevel
     ? svgSubLevelColors.jungleText
     : svgColors.jungleText
@@ -728,10 +729,7 @@ export const PdfJungle = ({
         />
         {isTicalla ? (
           <Line
-            x1={0}
-            y1={0}
-            x2={0}
-            y2={-lineLength}
+            {...orientationLine}
             stroke={
               isSubLevel
                 ? SHROUDSHROOM13_ORIGIN_LINE_SUBLEVEL_COLOR

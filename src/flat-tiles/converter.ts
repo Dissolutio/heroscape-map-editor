@@ -1,3 +1,4 @@
+import { getTicallaOrientationLine } from '../pdf-svg-shared/ticallaOrientationLine'
 import {
   BufferGeometry,
   Shape,
@@ -1036,16 +1037,16 @@ const artworkDecorationsForPiece = (
       (id) => id === inventoryID,
     )
   ) {
-    const length =
-      SVG_HEX_RADIUS -
-      (SVG_BORDER_WIDTH * 2) / Math.sqrt(3) -
-      SHROUDSHROOM13_ORIGIN_LINE_WIDTH / 2
+    const line = getTicallaOrientationLine(
+      SVG_HEX_RADIUS,
+      SVG_TREE_JUNGLE_OUTCROP_BORDER_WIDTH,
+    )
     return polygonsToDecorations(
       [
         svgPointsToWorld(
           capsulePoints(
-            { x: 0, y: 0 },
-            { x: 0, y: -length },
+            { x: line.x1, y: line.y1 },
+            { x: line.x2, y: line.y2 },
             SHROUDSHROOM13_ORIGIN_LINE_WIDTH,
           ),
         ),
