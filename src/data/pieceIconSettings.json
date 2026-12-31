@@ -71,42 +71,56 @@
   "pieces": {
     "category-trees-plants": {
       "camera": {
-        "familyScale": 0
+        "turn": 95,
+        "zoom": 0.88
+      },
+      "light": {
+        "direction": -81
       }
     },
     "tr10": {
       "camera": {
-        "zoom": 1.5
+        "tilt": 24,
+        "zoom": 1.42,
+        "vertical": -9
       }
     },
     "tr11": {
       "camera": {
-        "zoom": 1.5
+        "tilt": 21,
+        "zoom": 1.35
       }
     },
     "tr12": {
       "camera": {
-        "zoom": 1.5
+        "turn": 5,
+        "tilt": 26,
+        "zoom": 1.52,
+        "vertical": -5
       }
     },
     "tr15": {
       "camera": {
-        "zoom": 1,
+        "turn": -9,
+        "tilt": 5,
+        "zoom": 1.08,
         "familyScale": 0
       }
     },
     "str10": {
       "camera": {
         "turn": 167,
-        "tilt": 29,
-        "zoom": 1.5
+        "tilt": 18,
+        "zoom": 1.5,
+        "vertical": -2
       }
     },
     "str12": {
       "camera": {
         "turn": 61,
-        "tilt": 30,
-        "zoom": 1.5
+        "tilt": 20,
+        "zoom": 1.5,
+        "vertical": -2
       }
     },
     "lp13": {
@@ -182,6 +196,7 @@
     },
     "category-outcrops": {
       "camera": {
+        "turn": 47,
         "familyScale": 0
       }
     },
@@ -294,6 +309,9 @@
     },
     "category-fortress": {
       "camera": {
+        "turn": 29,
+        "tilt": 24,
+        "vertical": -1,
         "familyScale": 0
       }
     },
@@ -420,8 +438,8 @@
     },
     "vc2": {
       "camera": {
-        "turn": 135,
-        "tilt": 31,
+        "turn": 156,
+        "tilt": 19,
         "perspective": false
       },
       "light": {
@@ -430,7 +448,9 @@
     },
     "vc3": {
       "camera": {
-        "turn": -28
+        "turn": -47,
+        "tilt": 26,
+        "zoom": 1.04
       },
       "light": {
         "direction": 25
