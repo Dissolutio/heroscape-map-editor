@@ -1524,6 +1524,8 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.selectedObjectiveMarkerUID = null
         draft.rotationPivot = null
         draft.isPickingSymmetryCenter = false
+        draft.symmetryGuidePreviewCenter = null
+        draft.symmetryGuideCenterBeforePick = null
         draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
           mapState.boardPieces,
           draft.isOverlayPiecesFollowLand,

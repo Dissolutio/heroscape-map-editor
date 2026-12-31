@@ -4,12 +4,15 @@ import {
   getAllowedSymmetryCentersNear,
   getLandHexesAtSurface,
   getLandHexesBySurface,
+  getMissingSymmetryHexCount,
   getSymmetryGuideLineLength,
+  getSymmetryGuideTransition,
   getMissingSymmetryGroups,
   getMissingSymmetryHexes,
   getSymmetryImages,
   isAllowedSymmetryCenter,
   nearestAllowedSymmetryCenter,
+  rememberSymmetryGuideTransition,
   transformSymmetryGuideCenter,
   getDefaultSymmetryGuideSettings,
   getSymmetryGuideSettingsForMap,
@@ -20,6 +23,7 @@ import {
 import {
   HexTerrain,
   type BoardHex,
+  type BoardPiece,
   type CubeCoordinate,
   type HexMap,
 } from '../types'
@@ -252,6 +256,13 @@ describe('symmetry guide geometry', () => {
       [1.5, ['1~0']],
       [2, ['2~0']],
     ])
+    expect(
+      getMissingSymmetryHexCount(
+        getLandHexesBySurface(boardHexes, 2, true),
+        'halfTurn',
+        { q: 0.5, r: 0 },
+      ),
+    ).toBe(3)
   })
 
   it('extends infinite-map lines beyond land and outlined hexes', () => {
@@ -278,6 +289,53 @@ describe('symmetry guide geometry', () => {
         direction: 1,
       }),
     ).toEqual({ q: 0, r: 0.5 })
+  })
+
+  it('keeps forward and reverse transform metadata for undo and redo', () => {
+    const before: BoardPiece[] = []
+    const after: BoardPiece[] = []
+    const beforeMap: HexMap = {
+      id: 'transition-before',
+      name: '',
+      author: '',
+      shape: 'infinite',
+      length: 0,
+      width: 0,
+    }
+    const afterMap = { ...beforeMap }
+    const transform = {
+      kind: 'rotate',
+      pivot: { q: 0, r: 0 },
+      direction: 1,
+    } as const
+    rememberSymmetryGuideTransition(
+      before,
+      beforeMap,
+      after,
+      afterMap,
+      transform,
+    )
+
+    expect(
+      getSymmetryGuideTransition(before, beforeMap, after, afterMap),
+    ).toEqual(transform)
+    const reverse = getSymmetryGuideTransition(
+      after,
+      afterMap,
+      before,
+      beforeMap,
+    )
+    expect(reverse).toEqual({ ...transform, direction: -1 })
+    const turned = transformSymmetryGuideCenter(
+      { q: 0.5, r: 0 },
+      'halfTurn',
+      transform,
+    )
+    if (!reverse) throw new Error('Expected a reverse symmetry transform')
+    expect(transformSymmetryGuideCenter(turned, 'halfTurn', reverse)).toEqual({
+      q: 0.5,
+      r: 0,
+    })
   })
 
   it.each([

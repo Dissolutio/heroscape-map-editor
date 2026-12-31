@@ -19,34 +19,47 @@ export type MapShape = 'hexagon' | 'rectangle' | 'infinite'
 type BoundedMapShape = Exclude<MapShape, 'infinite'>
 
 export type ConvertMapShapeResult =
-  | { ok: true; hexMap: HexMap; boardPieces: BoardPiece[] }
+  | {
+      ok: true
+      hexMap: HexMap
+      boardPieces: BoardPiece[]
+      offset?: Pick<CubeCoordinate, 'q' | 'r'>
+    }
   | { ok: false; error: 'invalid-margin' | 'too-large' }
 
 export function convertMapShape(
   hexMap: HexMap,
   boardPieces: readonly BoardPiece[],
   targetShape: MapShape,
-  options: { margin?: number } = {},
+  options: { margin?: number; includeOffset?: boolean } = {},
 ): ConvertMapShapeResult {
   const margin = options.margin ?? (hexMap.shape === 'infinite' ? 0 : 1)
+  const withOffset = (
+    nextHexMap: HexMap,
+    nextBoardPieces: BoardPiece[],
+    offset: Pick<CubeCoordinate, 'q' | 'r'> = { q: 0, r: 0 },
+  ): ConvertMapShapeResult => ({
+    ok: true,
+    hexMap: nextHexMap,
+    boardPieces: nextBoardPieces,
+    ...(options.includeOffset ? { offset } : {}),
+  })
   if (!Number.isInteger(margin) || margin < 0) {
     return { ok: false, error: 'invalid-margin' }
   }
 
   if (targetShape === 'infinite') {
-    return {
-      ok: true,
-      hexMap: { ...hexMap, shape: 'infinite' },
-      boardPieces: boardPieces.map((piece) => ({ ...piece })),
-    }
+    return withOffset(
+      { ...hexMap, shape: 'infinite' },
+      boardPieces.map((piece) => ({ ...piece })),
+    )
   }
 
   if (hexMap.shape === 'infinite') {
     const footprintCoords = getMapTableFootprintCoords(hexMap, boardPieces)
     if (!footprintCoords.length) {
-      return {
-        ok: true,
-        hexMap: {
+      return withOffset(
+        {
           ...hexMap,
           shape: targetShape,
           length: 1,
@@ -55,8 +68,8 @@ export function convertMapShape(
           originR: 0,
           version: 1,
         },
-        boardPieces: boardPieces.map((piece) => ({ ...piece })),
-      }
+        boardPieces.map((piece) => ({ ...piece })),
+      )
     }
 
     if (targetShape === 'rectangle') {
@@ -68,9 +81,8 @@ export function convertMapShape(
       ) {
         return { ok: false, error: 'too-large' }
       }
-      return {
-        ok: true,
-        hexMap: {
+      return withOffset(
+        {
           ...hexMap,
           shape: targetShape,
           length: fit.length,
@@ -79,8 +91,8 @@ export function convertMapShape(
           originR: fit.originR,
           version: 1,
         },
-        boardPieces: boardPieces.map((piece) => ({ ...piece })),
-      }
+        boardPieces.map((piece) => ({ ...piece })),
+      )
     }
 
     const fit = getHexagonTableFit(
@@ -90,9 +102,8 @@ export function convertMapShape(
       MAX_HEXAGON_MAP_DIMENSION - 1,
     )
     if (!fit) return { ok: false, error: 'too-large' }
-    return {
-      ok: true,
-      hexMap: {
+    return withOffset(
+      {
         ...hexMap,
         shape: targetShape,
         length: fit.radius + 1,
@@ -101,15 +112,14 @@ export function convertMapShape(
         originR: fit.originR,
         version: 1,
       },
-      boardPieces: boardPieces.map((piece) => ({ ...piece })),
-    }
+      boardPieces.map((piece) => ({ ...piece })),
+    )
   }
 
   const footprintCoords = getMapTableFootprintCoords(hexMap, boardPieces)
   if (!footprintCoords.length) {
-    return {
-      ok: true,
-      hexMap: withoutOrigin({
+    return withOffset(
+      withoutOrigin({
         ...hexMap,
         shape: targetShape,
         length:
@@ -124,8 +134,8 @@ export function convertMapShape(
         originR: 0,
         version: 1,
       }),
-      boardPieces: boardPieces.map((piece) => ({ ...piece })),
-    }
+      boardPieces.map((piece) => ({ ...piece })),
+    )
   }
 
   const normalized = normalizeMapContent(
@@ -133,6 +143,7 @@ export function convertMapShape(
     boardPieces,
     targetShape,
     margin,
+    options.includeOffset,
   )
   if (!normalized) return { ok: false, error: 'too-large' }
   if (
@@ -142,7 +153,11 @@ export function convertMapShape(
   ) {
     return { ok: false, error: 'too-large' }
   }
-  return { ok: true, ...normalized }
+  return withOffset(
+    normalized.hexMap,
+    normalized.boardPieces,
+    normalized.offset,
+  )
 }
 
 type TrimMapResult =
@@ -164,6 +179,7 @@ export type TrimAndNormalizeResult =
       ok: true
       hexMap: HexMap
       boardPieces: BoardPiece[]
+      offset?: Pick<CubeCoordinate, 'q' | 'r'>
       note?: 'empty' | 'already-trimmed' | 'too-wide' | 'too-long'
     }
   | { ok: false; error: 'too-large' }
@@ -274,7 +290,12 @@ function normalizeMapContent(
   boardPieces: readonly BoardPiece[],
   targetShape: BoundedMapShape,
   margin: number,
-): { hexMap: HexMap; boardPieces: BoardPiece[] } | null {
+  includeOffset = false,
+): {
+  hexMap: HexMap
+  boardPieces: BoardPiece[]
+  offset?: Pick<CubeCoordinate, 'q' | 'r'>
+} | null {
   const originalMarkers = hexMap.objectiveMarkers ?? []
   const footprintCoords = getMapTableFootprintCoords(hexMap, boardPieces)
   if (!footprintCoords.length) return null
@@ -351,6 +372,7 @@ function normalizeMapContent(
         version: 1,
       }),
       boardPieces: normalizedPieces,
+      ...(includeOffset ? { offset: { q: columnOffset, r: rowOffset } } : {}),
     }
   }
 
@@ -391,13 +413,16 @@ function normalizeMapContent(
       version: 1,
     }),
     boardPieces: normalizedPieces,
+    ...(includeOffset ? { offset: { q: offset.q, r: offset.r } } : {}),
   }
 }
 
 export function trimAndNormalizeMap(
   hexMap: HexMap,
   boardPieces: readonly BoardPiece[],
+  includeOffset = false,
 ): TrimAndNormalizeResult {
+  const unchangedOffset = includeOffset ? { offset: { q: 0, r: 0 } } : {}
   const footprintCoords = getMapTableFootprintCoords(hexMap, boardPieces)
   if (!footprintCoords.length) {
     return {
@@ -407,6 +432,7 @@ export function trimAndNormalizeMap(
           ? hexMap
           : withoutOrigin(hexMap),
       boardPieces: boardPieces.map((piece) => ({ ...piece })),
+      ...unchangedOffset,
       note: boardPieces.length === 0 ? 'empty' : 'already-trimmed',
     }
   }
@@ -416,6 +442,7 @@ export function trimAndNormalizeMap(
     boardPieces,
     hexMap.shape === 'hexagon' ? 'hexagon' : 'rectangle',
     0,
+    includeOffset,
   )
   if (!normalized) return { ok: false, error: 'too-large' }
   const { hexMap: normalizedHexMap, boardPieces: normalizedPieces } = normalized
@@ -425,6 +452,7 @@ export function trimAndNormalizeMap(
       ok: true,
       hexMap,
       boardPieces: boardPieces.map((piece) => ({ ...piece })),
+      ...unchangedOffset,
       note: 'too-long',
     }
   }
@@ -436,6 +464,7 @@ export function trimAndNormalizeMap(
       ok: true,
       hexMap,
       boardPieces: boardPieces.map((piece) => ({ ...piece })),
+      ...unchangedOffset,
       note: 'too-wide',
     }
   }
@@ -467,6 +496,7 @@ export function trimAndNormalizeMap(
       ok: true,
       hexMap,
       boardPieces: boardPieces.map((piece) => ({ ...piece })),
+      ...unchangedOffset,
       note: boardPieces.length === 0 ? 'empty' : 'already-trimmed',
     }
   }
@@ -474,6 +504,7 @@ export function trimAndNormalizeMap(
     ok: true,
     hexMap: normalizedHexMap,
     boardPieces: normalizedPieces,
+    ...(includeOffset ? { offset: normalized.offset ?? { q: 0, r: 0 } } : {}),
     ...(boardPieces.length === 0 ? { note: 'empty' as const } : {}),
   }
 }

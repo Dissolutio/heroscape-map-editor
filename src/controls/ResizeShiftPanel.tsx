@@ -6,9 +6,16 @@ import type { CameraControls } from '@react-three/drei'
 import { type RefObject, useEffect, useMemo } from 'react'
 import { enqueueSnackbar } from 'notistack'
 import { buildupJsonFileMap } from '../data/buildupMap'
-import { rotateAllPieces } from '../data/rotateAllPieces'
+import {
+  getRotateAllPiecesPivot,
+  rotateAllPieces,
+} from '../data/rotateAllPieces'
 import { shiftAllPieces } from '../data/shiftAllPieces'
-import { canShrinkMapWithoutDroppingPieces, resizeMap } from '../data/resizeMap'
+import {
+  canShrinkMapWithoutDroppingPieces,
+  getResizeMapOffset,
+  resizeMap,
+} from '../data/resizeMap'
 import { trimAndNormalizeMap } from '../data/convertMapShape'
 import useBoundStore from '../store/store'
 import {
@@ -21,6 +28,8 @@ import {
   getMapPhysicalSize,
 } from '../utils/mapPhysicalSize'
 import type { BoardPieces, HexMap } from '../types'
+import { HEX_DIRECTIONS } from '../utils/hex-utils'
+import type { SymmetryGuideTransform } from '../data/symmetryGuide'
 import { HexDirectionPad } from './HexDirectionPad'
 import { MdRotateLeft, MdRotateRight } from 'react-icons/md'
 import { FollowCameraTurn } from './FollowCameraTurn'
@@ -142,10 +151,25 @@ export const ResizeShiftPanel = ({
       typeof useBoundStore.getState
     >['savedSelections'],
     frameMap = false,
+    symmetryTransform?: SymmetryGuideTransform,
   ) => {
+    const previousState = useBoundStore.getState()
+    const previousPieces = previousState.boardPieces
+    const previousMap = previousState.hexMap
     const map = buildupJsonFileMap(boardPieces, hexMap, [], savedSelections)
     onMapLoad(frameMap)
     loadMap(map)
+    if (symmetryTransform) {
+      const state = useBoundStore.getState()
+      state.trackSymmetryGuideTransition(
+        previousPieces,
+        previousMap,
+        state.boardPieces,
+        state.hexMap,
+        symmetryTransform,
+      )
+      state.applySymmetryGuideTransform(symmetryTransform)
+    }
   }
 
   const previewAllPiecesMove = (direction: number) => {
@@ -182,7 +206,10 @@ export const ResizeShiftPanel = ({
     const newHexMap = shifted.objectiveMarkers.length
       ? { ...hexMap, objectiveMarkers: shifted.objectiveMarkers }
       : hexMap
-    loadEditedMap(shifted.boardPieces, newHexMap)
+    loadEditedMap(shifted.boardPieces, newHexMap, undefined, false, {
+      kind: 'translate',
+      offset: HEX_DIRECTIONS[direction],
+    })
     // Refresh the preview from the new positions so hovering while clicking
     // always shows the next step (or none, if the next step is refused).
     const next = shiftAllPieces(
@@ -196,9 +223,13 @@ export const ResizeShiftPanel = ({
   }
   const resizeAndLoad = (dimension: 'length' | 'width', delta: 1 | -1) => {
     const resized = resizeMap(hexMap, boardPieces, dimension, delta)
-    loadEditedMap(resized.boardPieces, resized.hexMap)
+    loadEditedMap(resized.boardPieces, resized.hexMap, undefined, false, {
+      kind: 'translate',
+      offset: getResizeMapOffset(hexMap, delta),
+    })
   }
   const turnMap = (direction: 1 | -1) => {
+    const pivot = getRotateAllPiecesPivot(hexMap, boardPieces)
     const turned = rotateAllPieces(direction, boardPieces, hexMap)
     if (!turned.ok) {
       if (turned.reason === 'too-large') {
@@ -224,6 +255,7 @@ export const ResizeShiftPanel = ({
       turned.hexMap,
       state.savedSelections,
       true,
+      { kind: 'rotate', pivot, direction },
     )
     if (
       selectedObjectiveMarkerUID &&
@@ -238,7 +270,7 @@ export const ResizeShiftPanel = ({
   }
   // Memoized: the fit walks every piece, and this tab re-renders often.
   const trimResult = useMemo(
-    () => trimAndNormalizeMap(hexMap, boardPieces),
+    () => trimAndNormalizeMap(hexMap, boardPieces, true),
     [hexMap, boardPieces],
   )
   const trimDisabled = trimResult.ok && trimResult.note !== undefined
@@ -254,7 +286,11 @@ export const ResizeShiftPanel = ({
             : 'This will remove all extra hexes from the edges of a map, potentially reducing its size.'
   const trimMapAction = () => {
     if (trimDisabled || !trimResult.ok) return
-    loadEditedMap(trimResult.boardPieces, trimResult.hexMap)
+    const offset = trimResult.offset ?? { q: 0, r: 0 }
+    loadEditedMap(trimResult.boardPieces, trimResult.hexMap, undefined, false, {
+      kind: 'translate',
+      offset,
+    })
     useBoundStore.getState().recordActionLog({
       type: 'trim',
       length: trimResult.hexMap.length,

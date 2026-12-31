@@ -1,6 +1,7 @@
 import { enqueueSnackbar } from 'notistack'
 import { temporal } from 'zundo'
 import { create } from 'zustand'
+import { getSymmetryGuideTransition } from '../data/symmetryGuide'
 import { LS_KEYS } from '../local-storage/keys'
 import { createMapAutosave } from '../local-storage/mapAutosave'
 import { safeRemove, safeSetItem } from '../local-storage/safeStorage'
@@ -90,6 +91,22 @@ useBoundStore.temporal.subscribe((state) => {
 const mapAutosave = createMapAutosave(useBoundStore)
 /** Saves an edit now that would otherwise wait for a quiet moment. */
 export const flushMapAutosave = () => mapAutosave.flush()
+
+useBoundStore.subscribe((state, previous) => {
+  if (
+    state.boardPieces === previous.boardPieces &&
+    state.hexMap === previous.hexMap
+  ) {
+    return
+  }
+  const transform = getSymmetryGuideTransition(
+    previous.boardPieces,
+    previous.hexMap,
+    state.boardPieces,
+    state.hexMap,
+  )
+  if (transform) state.applySymmetryGuideTransform(transform)
+})
 
 const settingsWriter = createSettingsWriter(
   {

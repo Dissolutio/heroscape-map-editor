@@ -12,6 +12,7 @@ import { piecesSoFar } from '../data/pieces'
 import { includeCastleBaseWallPairs } from '../data/castleBaseWallPairing'
 import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
 import { getVoidMatHexes } from '../data/voidMat'
+import { getResizeMapOffset, resizeMap } from '../data/resizeMap'
 import { LS_KEYS } from '../local-storage/keys'
 import {
   type BoardPiece,
@@ -478,6 +479,152 @@ describe('real store undo and redo', () => {
     expect(snapshot()).toEqual(before)
     store.temporal.getState().redo()
     expect(snapshot()).toEqual(afterPaint)
+  })
+
+  it('moves the symmetry center with whole-map undo/redo, not ordinary undo', () => {
+    const piece: BoardPiece = {
+      uid: 'symmetry-center-history-piece',
+      inventoryID: Pieces.grass1,
+      altitude: 0,
+      rotation: 0,
+      pieceCoords: { q: 3, r: 4, s: -7 },
+    }
+    loadWithoutHistory(loadedMap([piece]))
+    store.getState().setSymmetryGuide({
+      mapId: hexMap.id,
+      isOn: false,
+      layout: 'halfTurn',
+      center: { q: 0.5, r: 0 },
+    })
+    const beforePieces = store.getState().boardPieces
+    const beforeMap = store.getState().hexMap
+    const shiftedPieces = beforePieces.map((boardPiece) => ({
+      ...boardPiece,
+      pieceCoords: {
+        q: boardPiece.pieceCoords.q + 1,
+        r: boardPiece.pieceCoords.r,
+        s: boardPiece.pieceCoords.s - 1,
+      },
+    }))
+    store.getState().loadMap(loadedMap(shiftedPieces))
+    const afterPieces = store.getState().boardPieces
+    const transform = {
+      kind: 'translate' as const,
+      offset: { q: 1, r: 0 },
+    }
+    store
+      .getState()
+      .trackSymmetryGuideTransition(
+        beforePieces,
+        beforeMap,
+        afterPieces,
+        store.getState().hexMap,
+        transform,
+      )
+    store.getState().applySymmetryGuideTransform(transform)
+    expect(store.getState().symmetryGuide.center).toEqual({ q: 1.5, r: 0 })
+
+    undoWithSelectionRestore()
+    expect(store.getState().symmetryGuide.center).toEqual({ q: 0.5, r: 0 })
+    redoWithSelectionRestore()
+    expect(store.getState().symmetryGuide.center).toEqual({ q: 1.5, r: 0 })
+
+    expect(
+      store.getState().paintTile({
+        piece: piecesSoFar[Pieces.grass1],
+        clickedHexCoords: { q: 6, r: 4, s: -10 },
+        altitude: 0,
+        rotation: 0,
+      }),
+    ).toBeUndefined()
+    undoWithSelectionRestore()
+    expect(store.getState().symmetryGuide.center).toEqual({ q: 1.5, r: 0 })
+  })
+
+  it('previews center picks outside history and Escape restores the original', () => {
+    store.getState().setSymmetryGuide({
+      mapId: hexMap.id,
+      isOn: true,
+      layout: 'halfTurn',
+      center: { q: 0.5, r: 0 },
+    })
+    store.getState().startSymmetryCenterPick()
+    store.getState().setSymmetryGuidePreviewCenter({ q: 2.5, r: 0 })
+    expect(store.getState().symmetryGuide.center).toEqual({ q: 0.5, r: 0 })
+    expect(store.getState().symmetryGuidePreviewCenter).toEqual({
+      q: 2.5,
+      r: 0,
+    })
+    expect(historyLength()).toBe(0)
+
+    store.getState().setSymmetryGuideCenter({ q: 2.5, r: 0 }, true)
+    expect(store.getState().symmetryGuide.center).toEqual({ q: 2.5, r: 0 })
+    expect(store.getState().isPickingSymmetryCenter).toBe(true)
+    store.getState().cancelSymmetryCenterPick()
+    expect(store.getState().symmetryGuide.center).toEqual({ q: 0.5, r: 0 })
+    expect(store.getState().isPickingSymmetryCenter).toBe(false)
+    expect(historyLength()).toBe(0)
+
+    store.getState().startSymmetryCenterPick()
+    store.getState().setSymmetryGuidePreviewCenter({ q: 3.5, r: 0 })
+    store.getState().finishSymmetryCenterPick()
+    expect(store.getState().symmetryGuide.center).toEqual({ q: 3.5, r: 0 })
+    expect(store.getState().isPickingSymmetryCenter).toBe(false)
+    expect(historyLength()).toBe(0)
+  })
+
+  it('moves an empty hexagon map center with ring resize undo and redo', () => {
+    const hexagonMap: HexMap = {
+      ...hexMap,
+      shape: 'hexagon',
+      length: 4,
+      width: 4,
+    }
+    loadWithoutHistory(buildupJsonFileMap([], hexagonMap))
+    store.getState().setSymmetryGuide({
+      mapId: hexagonMap.id,
+      isOn: false,
+      layout: 'halfTurn',
+      center: { q: 0.5, r: 0 },
+    })
+
+    const resize = (delta: 1 | -1) => {
+      const before = store.getState()
+      const resized = resizeMap(
+        before.hexMap,
+        before.boardPieces,
+        'length',
+        delta,
+      )
+      before.loadMap(buildupJsonFileMap(resized.boardPieces, resized.hexMap))
+      const after = store.getState()
+      const transform = {
+        kind: 'translate' as const,
+        offset: getResizeMapOffset(before.hexMap, delta),
+      }
+      after.trackSymmetryGuideTransition(
+        before.boardPieces,
+        before.hexMap,
+        after.boardPieces,
+        after.hexMap,
+        transform,
+      )
+      after.applySymmetryGuideTransform(transform)
+    }
+
+    resize(1)
+    expect(store.getState().symmetryGuide.center).toEqual({ q: 1.5, r: 1 })
+    undoWithSelectionRestore()
+    expect(store.getState().symmetryGuide.center).toEqual({ q: 0.5, r: 0 })
+    redoWithSelectionRestore()
+    expect(store.getState().symmetryGuide.center).toEqual({ q: 1.5, r: 1 })
+
+    resize(-1)
+    expect(store.getState().symmetryGuide.center).toEqual({ q: 0.5, r: 0 })
+    undoWithSelectionRestore()
+    expect(store.getState().symmetryGuide.center).toEqual({ q: 1.5, r: 1 })
+    redoWithSelectionRestore()
+    expect(store.getState().symmetryGuide.center).toEqual({ q: 0.5, r: 0 })
   })
 
   it('keeps logged placement, undo, and redo outside of undo history', async () => {

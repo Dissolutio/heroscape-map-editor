@@ -9,10 +9,13 @@ import {
   getPieceIDForPenMode,
 } from '../data/flatPieceSizes'
 import {
+  rememberSymmetryGuideTransition,
   getSymmetryGuideSettingsForMap,
   nearestAllowedSymmetryCenter,
+  transformSymmetryGuideCenter,
   type SymmetryCenter,
   type SymmetryGuideSettings,
+  type SymmetryGuideTransform,
 } from '../data/symmetryGuide'
 import { rememberPieceCategorySize } from '../data/pieceCategoryCycle'
 import { getSeatedGroupUIDs } from '../data/seatedObstacles'
@@ -60,6 +63,7 @@ import {
 import {
   type BoardHex,
   type BoardPiece,
+  type HexMap,
   PICK_PEN_MODE,
   PiecePrefixes,
   type PieceInventory,
@@ -129,9 +133,24 @@ export interface UISlice {
   toggleIsLeftHandedLayout: (enabled: boolean) => void
   setSymmetryGuide: (settings: SymmetryGuideSettings) => void
   isPickingSymmetryCenter: boolean
+  symmetryGuidePreviewCenter: SymmetryCenter | null
+  symmetryGuideCenterBeforePick: SymmetryCenter | null
   startSymmetryCenterPick: () => void
+  finishSymmetryCenterPick: () => void
   cancelSymmetryCenterPick: () => void
-  setSymmetryGuideCenter: (center: SymmetryCenter) => void
+  setSymmetryGuidePreviewCenter: (center: SymmetryCenter) => void
+  setSymmetryGuideCenter: (
+    center: SymmetryCenter,
+    keepPicking?: boolean,
+  ) => void
+  trackSymmetryGuideTransition: (
+    from: BoardPiece[],
+    fromMap: HexMap,
+    to: BoardPiece[],
+    toMap: HexMap,
+    transform: SymmetryGuideTransform,
+  ) => void
+  applySymmetryGuideTransform: (transform: SymmetryGuideTransform) => void
   hasDismissedScrollWheelRotationHint: boolean
   dismissScrollWheelRotationHint: () => void
   resetSettings: () => void
@@ -369,11 +388,28 @@ const createUISlice: StateCreator<
   setIsMovePiecesEnabled: (enabled) => set({ isMovePiecesEnabled: enabled }),
   setTheme: (theme) => set({ theme }),
   isPickingSymmetryCenter: false,
+  symmetryGuidePreviewCenter: null,
+  symmetryGuideCenterBeforePick: null,
   setSymmetryGuide: (symmetryGuide) =>
-    set({ symmetryGuide, isPickingSymmetryCenter: false }),
-  startSymmetryCenterPick: () => set({ isPickingSymmetryCenter: true }),
-  cancelSymmetryCenterPick: () => set({ isPickingSymmetryCenter: false }),
-  setSymmetryGuideCenter: (center) => {
+    set({
+      symmetryGuide,
+      isPickingSymmetryCenter: false,
+      symmetryGuidePreviewCenter: null,
+      symmetryGuideCenterBeforePick: null,
+    }),
+  startSymmetryCenterPick: () => {
+    const state = get()
+    const settings = getSymmetryGuideSettingsForMap(
+      state.symmetryGuide,
+      state.hexMap,
+    )
+    set({
+      isPickingSymmetryCenter: true,
+      symmetryGuidePreviewCenter: null,
+      symmetryGuideCenterBeforePick: { ...settings.center },
+    })
+  },
+  finishSymmetryCenterPick: () => {
     const state = get()
     const settings = getSymmetryGuideSettingsForMap(
       state.symmetryGuide,
@@ -382,9 +418,81 @@ const createUISlice: StateCreator<
     set({
       symmetryGuide: {
         ...settings,
-        center: nearestAllowedSymmetryCenter(center, settings.layout),
+        center: state.symmetryGuidePreviewCenter ?? settings.center,
       },
       isPickingSymmetryCenter: false,
+      symmetryGuidePreviewCenter: null,
+      symmetryGuideCenterBeforePick: null,
+    })
+  },
+  cancelSymmetryCenterPick: () => {
+    const state = get()
+    const settings = getSymmetryGuideSettingsForMap(
+      state.symmetryGuide,
+      state.hexMap,
+    )
+    const center = state.symmetryGuideCenterBeforePick
+    set({
+      ...(center
+        ? {
+            symmetryGuide: {
+              ...settings,
+              center: nearestAllowedSymmetryCenter(center, settings.layout),
+            },
+          }
+        : {}),
+      isPickingSymmetryCenter: false,
+      symmetryGuidePreviewCenter: null,
+      symmetryGuideCenterBeforePick: null,
+    })
+  },
+  setSymmetryGuidePreviewCenter: (center) => {
+    const state = get()
+    const settings = getSymmetryGuideSettingsForMap(
+      state.symmetryGuide,
+      state.hexMap,
+    )
+    const snapped = nearestAllowedSymmetryCenter(center, settings.layout)
+    const current = state.symmetryGuidePreviewCenter ?? settings.center
+    if (snapped.q === current.q && snapped.r === current.r) return
+    set({ symmetryGuidePreviewCenter: snapped })
+  },
+  setSymmetryGuideCenter: (center, keepPicking = false) => {
+    const state = get()
+    const settings = getSymmetryGuideSettingsForMap(
+      state.symmetryGuide,
+      state.hexMap,
+    )
+    const snapped = nearestAllowedSymmetryCenter(center, settings.layout)
+    set({
+      symmetryGuide: {
+        ...settings,
+        center: snapped,
+      },
+      isPickingSymmetryCenter: keepPicking,
+      symmetryGuidePreviewCenter: keepPicking ? snapped : null,
+      symmetryGuideCenterBeforePick: keepPicking
+        ? state.symmetryGuideCenterBeforePick
+        : null,
+    })
+  },
+  trackSymmetryGuideTransition: (from, fromMap, to, toMap, transform) =>
+    rememberSymmetryGuideTransition(from, fromMap, to, toMap, transform),
+  applySymmetryGuideTransform: (transform) => {
+    const state = get()
+    const settings = getSymmetryGuideSettingsForMap(
+      state.symmetryGuide,
+      state.hexMap,
+    )
+    set({
+      symmetryGuide: {
+        ...settings,
+        center: transformSymmetryGuideCenter(
+          settings.center,
+          settings.layout,
+          transform,
+        ),
+      },
     })
   },
   isLookSettingsDialogOpen: false,

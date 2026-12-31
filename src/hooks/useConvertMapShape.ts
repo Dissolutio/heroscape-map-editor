@@ -20,7 +20,9 @@ export function useConvertMapShape() {
           : hexMap.shape === 'hexagon'
             ? 'rectangle'
             : 'hexagon')
-      const result = convertMapShape(hexMap, boardPieces, targetShape)
+      const result = convertMapShape(hexMap, boardPieces, targetShape, {
+        includeOffset: true,
+      })
       if (!result.ok) {
         enqueueSnackbar({
           message:
@@ -50,7 +52,23 @@ export function useConvertMapShape() {
         return
       }
 
+      const previousState = useBoundStore.getState()
+      const previousPieces = previousState.boardPieces
+      const previousMap = previousState.hexMap
       loadMap(convertedMap)
+      const state = useBoundStore.getState()
+      const transform = {
+        kind: 'translate' as const,
+        offset: result.offset ?? { q: 0, r: 0 },
+      }
+      state.trackSymmetryGuideTransition(
+        previousPieces,
+        previousMap,
+        state.boardPieces,
+        state.hexMap,
+        transform,
+      )
+      state.applySymmetryGuideTransform(transform)
       enqueueSnackbar({
         message:
           targetShape === 'infinite'
