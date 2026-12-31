@@ -15,7 +15,6 @@ import {
   MAX_HEXAGON_MAP_DIMENSION,
   MAX_RECTANGLE_MAP_DIMENSION,
 } from '../utils/constants'
-import { PHONE_DOCK_QUERY } from './buildDock/layout'
 import {
   formatMapPhysicalDimension,
   formatMapPhysicalInches,
@@ -119,14 +118,13 @@ function MapSizeStepper({
 
 export const ResizeShiftPanel = ({
   onMapLoad,
-  ringCamera,
+  cameraControlsRef,
 }: {
   onMapLoad: (frameMap?: boolean) => void
-  /** Makes the shift arrows a ring that turns with this camera. */
-  ringCamera?: RefObject<CameraControls>
+  /** The shift arrows turn with this camera. */
+  cameraControlsRef?: RefObject<CameraControls>
 }) => {
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
-  const isPhoneDock = useMediaQuery(PHONE_DOCK_QUERY)
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const hexMap = useBoundStore((s) => s.hexMap)
@@ -472,25 +470,15 @@ export const ResizeShiftPanel = ({
             </div>
           </div>
           <div className="resize-shift-direction-pad">
-            {ringCamera ? (
-              <FollowCameraTurn cameraControlsRef={ringCamera}>
-                <HexDirectionPad
-                  label="Move all pieces"
-                  onMove={movePieces}
-                  onPreviewMove={previewAllPiecesMove}
-                  onClearPreview={clearPreview}
-                  isRing
-                />
-              </FollowCameraTurn>
-            ) : (
+            <FollowCameraTurn cameraControlsRef={cameraControlsRef}>
               <HexDirectionPad
                 label="Move all pieces"
                 onMove={movePieces}
                 onPreviewMove={previewAllPiecesMove}
                 onClearPreview={clearPreview}
-                compactPhone={isPhoneDock}
+                isRing
               />
-            )}
+            </FollowCameraTurn>
           </div>
         </CardContent>
       </Card>

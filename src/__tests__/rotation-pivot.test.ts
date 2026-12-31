@@ -6,6 +6,7 @@ import {
 } from '../controls/getPossibleRotationsForPenMode'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import {
+  getLastSelectedPieceCoords,
   createRotationPivot,
   getClosestOwnedPieceHex,
   isRotationPivotAtPieceOrigin,
@@ -49,6 +50,19 @@ afterEach(() => {
 })
 
 describe('group rotation pivot resolution', () => {
+  it('falls back to the last selected piece that still exists', () => {
+    const coords = { q: 2, r: 1, s: -3 }
+    const kept = {
+      uid: 'kept',
+      inventoryID: Pieces.grass1,
+      altitude: 0,
+      rotation: 0,
+      pieceCoords: coords,
+    } as BoardPiece
+    expect(getLastSelectedPieceCoords(['kept', 'deleted'], [kept])).toBe(coords)
+    expect(getLastSelectedPieceCoords(['deleted'], [kept])).toBeUndefined()
+  })
+
   const table = makeTable(12)
   const tileBoard = place({
     board: table,

@@ -21,7 +21,7 @@ export function ResizeShiftDock({
   cameraControlsRef?: RefObject<CameraControls>
 }) {
   const isPhoneDock = useMediaQuery(PHONE_DOCK_QUERY)
-  // The level is in the rail there, and the shift arrows make a ring.
+  // The level is in the rail there.
   const landscape = useMediaQuery(PHONE_LANDSCAPE_QUERY)
   useBackButton(true, onClose)
 
@@ -58,7 +58,7 @@ export function ResizeShiftDock({
       <div className="dock-resize-shift-body">
         <ResizeShiftPanel
           onMapLoad={onMapLoad}
-          ringCamera={landscape ? cameraControlsRef : undefined}
+          cameraControlsRef={cameraControlsRef}
         />
       </div>
     </div>
