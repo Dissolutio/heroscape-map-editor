@@ -1,10 +1,37 @@
 import * as Sentry from '@sentry/react'
+import { isDesktop } from './platform'
+import {
+  getSentryEnvironment,
+  isAutomatedVisit,
+} from './utils/sentryEnvironment'
 
 const isProduction = import.meta.env.PROD
+const automatedVisit =
+  typeof navigator !== 'undefined' &&
+  isAutomatedVisit({
+    webdriver: navigator.webdriver,
+    userAgent: navigator.userAgent,
+  })
 
 Sentry.init({
   dsn: 'https://abf54ce42681460cbea61d773becd43d@o374574.ingest.us.sentry.io/5192792',
   enabled: isProduction,
+  environment: getSentryEnvironment({
+    hostname: typeof window === 'undefined' ? '' : window.location.hostname,
+    isDesktop,
+  }),
+  // Drop automated visits at the transport boundary, covering every envelope
+  // type including feedback, without changing how real reports are sent.
+  transport: (options) => {
+    const transport = Sentry.makeFetchTransport(options)
+    return {
+      send: (envelope) =>
+        automatedVisit
+          ? Promise.resolve({ statusCode: 200 })
+          : transport.send(envelope),
+      flush: (timeout) => transport.flush(timeout),
+    }
+  },
   // Whitelist Tauri v2 production environment protocols
   allowUrls: [
     /tauri\.localhost/, // Windows & Linux Desktop
