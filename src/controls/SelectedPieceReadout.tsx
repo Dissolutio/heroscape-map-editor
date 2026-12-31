@@ -174,7 +174,7 @@ const SelectedPieceReadout = ({
       style={{
         position: 'absolute',
         bottom: 52,
-        right: 0,
+        right: 'var(--camera-controls-clearance, 0px)',
         maxHeight: 'calc(100% - 72px)',
         overflowY: 'auto',
         padding: isSmallScreenWidth ? 4 : 10,
