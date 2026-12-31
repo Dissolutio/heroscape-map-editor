@@ -8,6 +8,12 @@ import {
   getNewPieceSizeForPenMode,
   getPieceIDForPenMode,
 } from '../data/flatPieceSizes'
+import {
+  getSymmetryGuideSettingsForMap,
+  nearestAllowedSymmetryCenter,
+  type SymmetryCenter,
+  type SymmetryGuideSettings,
+} from '../data/symmetryGuide'
 import { rememberPieceCategorySize } from '../data/pieceCategoryCycle'
 import { getSeatedGroupUIDs } from '../data/seatedObstacles'
 import { type LookSettings, sanitizeLookSettings } from '../data/lookSettings'
@@ -93,6 +99,7 @@ export const EMPTY_UNDO_SELECTION_RESTORE: UndoSelectionRestoreRecord = {
 }
 
 export interface UISlice {
+  symmetryGuide: SymmetryGuideSettings
   theme: Theme
   setTheme: (theme: Theme) => void
   graphicsTier: GraphicsTier
@@ -120,6 +127,11 @@ export interface UISlice {
   toggleIsVibrationEnabled: (enabled: boolean) => void
   isLeftHandedLayout: boolean
   toggleIsLeftHandedLayout: (enabled: boolean) => void
+  setSymmetryGuide: (settings: SymmetryGuideSettings) => void
+  isPickingSymmetryCenter: boolean
+  startSymmetryCenterPick: () => void
+  cancelSymmetryCenterPick: () => void
+  setSymmetryGuideCenter: (center: SymmetryCenter) => void
   hasDismissedScrollWheelRotationHint: boolean
   dismissScrollWheelRotationHint: () => void
   resetSettings: () => void
@@ -356,6 +368,25 @@ const createUISlice: StateCreator<
   isMovePiecesEnabled: true,
   setIsMovePiecesEnabled: (enabled) => set({ isMovePiecesEnabled: enabled }),
   setTheme: (theme) => set({ theme }),
+  isPickingSymmetryCenter: false,
+  setSymmetryGuide: (symmetryGuide) =>
+    set({ symmetryGuide, isPickingSymmetryCenter: false }),
+  startSymmetryCenterPick: () => set({ isPickingSymmetryCenter: true }),
+  cancelSymmetryCenterPick: () => set({ isPickingSymmetryCenter: false }),
+  setSymmetryGuideCenter: (center) => {
+    const state = get()
+    const settings = getSymmetryGuideSettingsForMap(
+      state.symmetryGuide,
+      state.hexMap,
+    )
+    set({
+      symmetryGuide: {
+        ...settings,
+        center: nearestAllowedSymmetryCenter(center, settings.layout),
+      },
+      isPickingSymmetryCenter: false,
+    })
+  },
   isLookSettingsDialogOpen: false,
   effectiveGraphicsTier: 'low',
   textureLoadStatus: 'idle',
@@ -1130,6 +1161,8 @@ const createUISlice: StateCreator<
       ...(cameraMode === 'birdsEye'
         ? {
             rotationPivot: null,
+            // An empty map is at level 0 in 3D, where nothing can be placed in 2D
+            viewingLevel: Math.max(1, get().viewingLevel),
           }
         : {}),
     }))
@@ -1425,6 +1458,7 @@ const createUISlice: StateCreator<
     resetStoredSettings()
     set({
       ...SETTINGS_DEFAULTS,
+      isPickingSymmetryCenter: false,
       effectiveGraphicsTier: 'low',
       textureLoadStatus: 'idle',
       textureLoadProgress: { loaded: 0, total: 0 },

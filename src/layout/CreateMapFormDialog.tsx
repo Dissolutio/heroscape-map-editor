@@ -35,6 +35,11 @@ import {
   makeInfiniteScenario,
   makeRectangleScenario,
 } from '../utils/map-gen'
+import {
+  getDefaultSymmetryGuideSettings,
+  SYMMETRY_LAYOUTS,
+  type SymmetryLayout,
+} from '../data/symmetryGuide'
 import type { MapPhysicalSizeInput } from '../utils/mapPhysicalSize'
 import { DIALOGS } from './dialogNames'
 import { InfiniteMapDiagram } from './InfiniteMapDiagram'
@@ -100,6 +105,9 @@ export default function CreateMapFormDialog() {
     DEFAULT_NEW_RECTANGLE_MAP_LENGTH,
   )
   const [mapSize, setMapSize] = React.useState(DEFAULT_NEW_HEXAGON_MAP_SIZE)
+  const [symmetryLayout, setSymmetryLayout] = React.useState<
+    'off' | SymmetryLayout
+  >('off')
   const rememberedMapAuthor = useBoundStore(
     (state) => state.rememberedMapAuthor,
   )
@@ -138,6 +146,7 @@ export default function CreateMapFormDialog() {
     setMapAuthor(author)
     setMapNotes('')
     setRememberAuthor(author.length > 0)
+    setSymmetryLayout('off')
   }, [isNewMapDialogOpen])
   const handleAuthorChange = (author: string) => {
     setMapAuthor(author)
@@ -200,6 +209,15 @@ export default function CreateMapFormDialog() {
     }
     terrainDraft.commitSettings()
     loadMap(editedMapState)
+    useBoundStore
+      .getState()
+      .setSymmetryGuide(
+        getDefaultSymmetryGuideSettings(
+          editedMapState.hexMap,
+          symmetryLayout === 'off' ? 'halfTurn' : symmetryLayout,
+          symmetryLayout !== 'off',
+        ),
+      )
     prepareNewMapPenMode()
     changeMapNotes(newMapNotes)
     addMapPortraitBase64('')
@@ -346,6 +364,52 @@ export default function CreateMapFormDialog() {
                   <MapSizeDisplay hexMap={physicalSizeMap} showDiagram />
                 </>
               )}
+            </div>
+          </FormSection>
+          <FormSection title="Symmetry">
+            <div
+              role="radiogroup"
+              aria-label="Symmetry"
+              className="grid grid-cols-2 gap-2 md:grid-cols-3"
+            >
+              {[
+                ['off', 'Off', 'Free building'],
+                ['halfTurn', 'Half turn', '2 players'],
+                ['leftRight', 'Left and right', 'Mirror, 2 players'],
+                ['topBottom', 'Top and bottom', 'Mirror, 2 players'],
+                ['bothMirrors', 'Both mirrors', '2 or 4 players'],
+                ['thirdTurns', 'Third turns', '3 players'],
+                ['sixthTurns', 'Sixth turns', '6 players'],
+              ].map(([value, label, description]) => (
+                <ControlLabel
+                  key={value}
+                  control={
+                    <Radio
+                      name="symmetry-layout"
+                      size="sm"
+                      value={value}
+                      checked={symmetryLayout === value}
+                      onChange={() => {
+                        if (
+                          value === 'off' ||
+                          SYMMETRY_LAYOUTS.includes(value as SymmetryLayout)
+                        ) {
+                          setSymmetryLayout(value as 'off' | SymmetryLayout)
+                        }
+                      }}
+                    />
+                  }
+                  label={
+                    <span className="flex flex-col">
+                      <span>{label}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {description}
+                      </span>
+                    </span>
+                  }
+                  className="min-h-16 items-start rounded border border-border p-2"
+                />
+              ))}
             </div>
           </FormSection>
           <FormSection title="Author and notes">
