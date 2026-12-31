@@ -103,6 +103,20 @@ export function createRotationPivot(
   }
 }
 
+/** The last selected piece still on the map: a deleted one can stay selected
+ * for a moment, and nothing can turn around it. */
+export const getLastSelectedPieceCoords = (
+  selectedPieceIDs: readonly string[],
+  boardPieces: readonly BoardPiece[],
+): CubeCoordinate | undefined => {
+  const byUID = new Map(boardPieces.map((piece) => [piece.uid, piece]))
+  for (let i = selectedPieceIDs.length - 1; i >= 0; i -= 1) {
+    const piece = byUID.get(selectedPieceIDs[i])
+    if (piece) return piece.pieceCoords
+  }
+  return undefined
+}
+
 export function resolveRotationPivot(
   selectedPieceIDs: readonly string[],
   boardPieces: readonly BoardPiece[],

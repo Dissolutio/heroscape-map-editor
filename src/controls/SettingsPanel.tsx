@@ -161,15 +161,20 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
       }),
     )
   }, [hexMap])
+  const symmetryLandHexes = React.useMemo(
+    () =>
+      symmetryGuide.isOn ? getLandHexesAtSurface(boardHexes, viewingLevel) : [],
+    [boardHexes, symmetryGuide.isOn, viewingLevel],
+  )
   const missingSymmetryHexes = React.useMemo(() => {
     if (!symmetryGuide.isOn) return []
     return getMissingSymmetryHexes(
-      getLandHexesAtSurface(boardHexes, viewingLevel),
+      symmetryLandHexes,
       symmetryGuide.layout,
       symmetryGuide.center,
       symmetryBoardBounds,
     )
-  }, [boardHexes, symmetryBoardBounds, symmetryGuide, viewingLevel])
+  }, [symmetryBoardBounds, symmetryGuide, symmetryLandHexes])
   const isPhone = useMediaQuery(PHONE_DOCK_QUERY)
   const { enqueueSnackbar } = useSnackbar()
   const resetSettings = useBoundStore((s) => s.resetSettings)
@@ -273,13 +278,15 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-sm text-muted-foreground">
-                        {missingSymmetryHexes.length > 0
-                          ? `${missingSymmetryHexes.length} ${missingSymmetryHexes.length === 1 ? 'hex' : 'hexes'} left to match`
-                          : symmetryGuide.layout === 'thirdTurns' ||
-                              symmetryGuide.layout === 'sixthTurns' ||
-                              symmetryGuide.layout === 'bothMirrors'
-                            ? 'All sides match'
-                            : 'Both sides match'}
+                        {symmetryLandHexes.length === 0
+                          ? 'No land on this level yet'
+                          : missingSymmetryHexes.length > 0
+                            ? `${missingSymmetryHexes.length} ${missingSymmetryHexes.length === 1 ? 'hex' : 'hexes'} left to match`
+                            : symmetryGuide.layout === 'thirdTurns' ||
+                                symmetryGuide.layout === 'sixthTurns' ||
+                                symmetryGuide.layout === 'bothMirrors'
+                              ? 'All sides match'
+                              : 'Both sides match'}
                       </span>
                       <Button
                         variant="outline"

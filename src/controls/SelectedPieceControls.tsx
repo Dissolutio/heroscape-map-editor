@@ -20,6 +20,7 @@ import { rotatePiecesInPlace } from '../data/rotateInPlace'
 import {
   isRotationPivotAtPieceOrigin,
   isRotationPivotEnabled,
+  getLastSelectedPieceCoords,
   resolveRotationPivot,
 } from '../data/rotationPivot'
 import {
@@ -534,7 +535,8 @@ export function SelectedPieceControls({
       const moves = rotateGroupAroundPivot(
         selectedTransformPieces,
         groupRotationPivot?.coords ??
-          selectedPieceIDs[selectedPieceIDs.length - 1],
+          getLastSelectedPieceCoords(selectedPieceIDs, boardPieces) ??
+          firstBp.pieceCoords,
         direction,
       )
       const movesByUID = new Map(moves.map((move) => [move.uid, move]))

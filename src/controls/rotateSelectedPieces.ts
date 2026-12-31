@@ -15,6 +15,7 @@ import { rotateGroupAroundPivot } from '../data/rotateGroup'
 import {
   isRotationPivotAtPieceOrigin,
   isRotationPivotEnabled,
+  getLastSelectedPieceCoords,
   resolveRotationPivot,
 } from '../data/rotationPivot'
 import useBoundStore from '../store/store'
@@ -190,7 +191,8 @@ export function rotateSelectedPieces(
     const moves = rotateGroupBySteps(
       selectedBoardPieces,
       groupRotationPivot?.coords ??
-        selectedPieceIDs[selectedPieceIDs.length - 1],
+        getLastSelectedPieceCoords(selectedPieceIDs, boardPieces) ??
+        firstBp.pieceCoords,
       direction,
       steps,
     )
