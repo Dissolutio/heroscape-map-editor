@@ -8,7 +8,6 @@ export const LOOK_SETTINGS_TOOLTIP_COPY = {
   backgroundColor:
     'Changes the color behind the map, in the empty parts of the scene.',
   tableColor: 'Changes the color of the table surface under the map.',
-  fov: 'Controls how wide the perspective camera sees. Low is more zoomed-in and flatter, like a telephoto lens; high is wide-angle and more dramatic.',
   reset: 'Returns all controls in this panel to their default values.',
   copy: 'Copies the current look settings and saved picture background preference as JSON.',
 } as const
@@ -20,7 +19,6 @@ export const LOOK_SETTINGS_CONTROL_IDS = [
   'shine',
   'backgroundColor',
   'tableColor',
-  'fov',
   'reset',
   'copy',
 ] as const satisfies readonly (keyof typeof LOOK_SETTINGS_TOOLTIP_COPY)[]

@@ -131,6 +131,7 @@ Three.js through a CommonJS entry point, not from an application `require`.
 ## What is here
 
 `world/camera/birdsEyePose.test.ts` checks the north-up top-down camera at signed coordinates; `settings.test.ts` also checks Bird's eye preference migration, validation and independent Free-camera settings. `world/pointerGesture.test.ts` covers multi-touch release suppression.
+`camera-lens.test.ts` checks automatic field-of-view selection for viewport aspect ratios and perspective distance scaling.
 
 `virtualscape-pdf-import.test.ts` also covers named terrain and fluid palettes in six footprint rotations, stable named identities independent of numeric catalog indices, Start-page glyph separation, numbered objective markers, overlapping Start-page overlays, table/24-hex/stacked Start-zone altitude, shadow-three fills and borders, unsupported named sizes, and toxic-gray/faded-border separation.
 

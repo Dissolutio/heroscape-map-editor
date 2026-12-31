@@ -4,6 +4,8 @@ import {
   sanitizeLookSettings,
   type LookSettings,
 } from '../data/lookSettings'
+import { sanitizeCameraFov } from '../data/cameraLens'
+import { CAMERA_FOV } from '../utils/constants'
 import {
   sanitizeSymmetryGuideSettings,
   type SymmetryGuideSettings,
@@ -42,6 +44,8 @@ export type SettingsValues = {
   isBirdsEyeLookExplicit: boolean
   isShowBirdsEyeColorBorders: boolean
   isOrthoCam: boolean
+  isAutomaticCameraFov: boolean
+  cameraFov: number
   isLightsAndShadowsRender: boolean
   isShowLightControls: boolean
   isTopOutlinedInterlockHexes: boolean
@@ -98,7 +102,9 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   birdsEyeLook: 'flatTiles',
   isBirdsEyeLookExplicit: false,
   isShowBirdsEyeColorBorders: false,
-  isOrthoCam: true,
+  isOrthoCam: false,
+  isAutomaticCameraFov: true,
+  cameraFov: CAMERA_FOV,
   isLightsAndShadowsRender: true,
   isShowLightControls: true,
   isTopOutlinedInterlockHexes: true,
@@ -223,6 +229,7 @@ const validSettingValue = (
   if (
     [
       'isOrthoCam',
+      'isAutomaticCameraFov',
       'isLightsAndShadowsRender',
       'isShowLightControls',
       'isTopOutlinedInterlockHexes',
@@ -262,6 +269,10 @@ const validSettingValue = (
   }
 
   switch (key) {
+    case 'cameraFov':
+      return typeof value === 'number' && Number.isFinite(value)
+        ? sanitizeCameraFov(value)
+        : undefined
     case 'exportPaddingHexes':
       return typeof value === 'number' &&
         Number.isInteger(value) &&
@@ -319,7 +330,42 @@ const validSettingValue = (
 }
 
 export function migrateSettings(blob: unknown): unknown {
-  return blob
+  if (!isRecord(blob) || blob.v !== 1 || !isRecord(blob.values)) {
+    return blob
+  }
+
+  const values = { ...blob.values }
+  const needsOrthoMigration = !Object.prototype.hasOwnProperty.call(
+    values,
+    'isOrthoCam',
+  )
+  if (needsOrthoMigration) {
+    values.isOrthoCam = true
+  }
+  const oldLookSettings = isRecord(values.lookSettings)
+    ? { ...values.lookSettings }
+    : undefined
+  const oldFov = oldLookSettings?.fov
+  if (
+    !oldLookSettings ||
+    !Object.prototype.hasOwnProperty.call(oldLookSettings, 'fov')
+  ) {
+    return needsOrthoMigration ? { ...blob, values } : blob
+  }
+
+  delete oldLookSettings.fov
+  values.lookSettings = oldLookSettings
+
+  if (typeof oldFov === 'number' && Number.isFinite(oldFov)) {
+    if (!Object.prototype.hasOwnProperty.call(values, 'cameraFov')) {
+      values.cameraFov = sanitizeCameraFov(oldFov)
+    }
+    if (!Object.prototype.hasOwnProperty.call(values, 'isAutomaticCameraFov')) {
+      values.isAutomaticCameraFov = oldFov === CAMERA_FOV
+    }
+  }
+
+  return { ...blob, values }
 }
 
 function validatedSettings(
@@ -375,6 +421,9 @@ export function serializeSettings(values: SettingsValues): SettingsBlob | null {
   }
   if (values.isBirdsEyeLookExplicit) {
     differences.birdsEyeLook = values.birdsEyeLook
+  }
+  if (Object.keys(differences).length > 0) {
+    differences.isOrthoCam = values.isOrthoCam
   }
   return Object.keys(differences).length ? { v: 1, values: differences } : null
 }

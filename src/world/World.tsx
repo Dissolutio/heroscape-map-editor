@@ -374,7 +374,6 @@ const World = ({
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
-  const fov = useBoundStore((s) => s.lookSettings.fov)
   const isFrameloopDemand = useBoundStore((s) => s.isFrameloopDemand)
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
   const isShowActionLog = useBoundStore((s) => s.isShowActionLog)
@@ -670,7 +669,7 @@ const World = ({
         <PerspectiveCamera
           ref={perspectiveCameraRef}
           position={[10, 10, 10]}
-          fov={fov}
+          fov={45} // only to start with: PerspectiveFovApplier sets the lens
           makeDefault={!isOrthoCam && !isBirdsEye}
         />
         <PerspectiveFovApplier

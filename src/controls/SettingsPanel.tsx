@@ -5,6 +5,7 @@ import { Button, IconButton } from '@/components/ui/button'
 import { Checkbox, ControlLabel, Switch } from '@/components/ui/checkbox'
 import { Collapse, Spinner } from '@/components/ui/misc'
 import { SelectField } from '@/components/ui/select'
+import { Slider } from '@/components/ui/slider'
 import { TouchHelp } from '@/components/ui/touch-help'
 import { SimpleTooltip } from '@/components/ui/tooltip'
 import { useSnackbar } from 'notistack'
@@ -39,6 +40,7 @@ import {
   nearestAllowedSymmetryCenter,
   type SymmetryLayout,
 } from '../data/symmetryGuide'
+import { CAMERA_FOV_RANGE } from '../data/cameraLens'
 import { mapTableHexes } from '../data/fitMapToPieces'
 
 const GENERIC_PIECE_COLORS_TOOLTIP =
@@ -424,7 +426,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                 Reset settings
               </Button>
             </TabsContent>
-            <TabsContent value="3D View">
+            <TabsContent value="3D View" className="space-y-4">
+              <CameraSettingsForm />
               <ViewPreferencesSwitchForm />
               {is3D && <PictureControls />}
             </TabsContent>
@@ -784,6 +787,70 @@ const GenericTerrainColorsForm = () => {
         </Button>
       </fieldset>
     </TouchHelp>
+  )
+}
+
+const CameraSettingsForm = () => {
+  const isOrthoCam = useBoundStore((state) => state.isOrthoCam)
+  const toggleIsOrthoCam = useBoundStore((state) => state.toggleIsOrthoCam)
+  const cameraFov = useBoundStore((state) => state.cameraFov)
+  const currentCameraFov = useBoundStore((state) => state.currentCameraFov)
+  const isAutomaticCameraFov = useBoundStore(
+    (state) => state.isAutomaticCameraFov,
+  )
+  const setCameraFov = useBoundStore((state) => state.setCameraFov)
+  const setAutomaticCameraFov = useBoundStore(
+    (state) => state.setAutomaticCameraFov,
+  )
+  const resetCameraSettings = useBoundStore(
+    (state) => state.resetCameraSettings,
+  )
+  const fov = isAutomaticCameraFov ? currentCameraFov : cameraFov
+
+  return (
+    <fieldset className="space-y-3 rounded-lg border border-border px-3 pb-3">
+      <legend className="px-1 font-semibold text-sm">Camera</legend>
+      <ControlLabel
+        label="Perspective"
+        control={
+          <Switch
+            size="sm"
+            checked={!isOrthoCam}
+            onChange={(event) => toggleIsOrthoCam(!event.target.checked)}
+          />
+        }
+      />
+      {!isOrthoCam && (
+        <>
+          <ControlLabel
+            label="Automatic lens"
+            control={
+              <Switch
+                size="sm"
+                checked={isAutomaticCameraFov}
+                onChange={(event) =>
+                  setAutomaticCameraFov(event.target.checked)
+                }
+              />
+            }
+          />
+          <div>
+            <p className="m-0 text-sm">Lens: {Math.round(fov)}°</p>
+            <Slider
+              aria-label="Lens"
+              value={fov}
+              min={CAMERA_FOV_RANGE.min}
+              max={CAMERA_FOV_RANGE.max}
+              step={CAMERA_FOV_RANGE.step}
+              onValueChange={setCameraFov}
+            />
+          </div>
+        </>
+      )}
+      <Button size="sm" variant="outline" onClick={resetCameraSettings}>
+        Reset camera settings
+      </Button>
+    </fieldset>
   )
 }
 

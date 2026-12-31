@@ -26,7 +26,6 @@ import { isLookSettingsAvailable } from './lookSettingsVisibility'
 const numericSettings = [
   ['exposure', 'Exposure'],
   ['shine', 'Shine'],
-  ['fov', 'Field of view'],
 ] as const satisfies readonly (readonly [LookSettingsTooltipId, string])[]
 
 const colorSettings = [
@@ -59,7 +58,6 @@ export default function LookSettingsDialog() {
     effectiveGraphicsTier,
   )
   const lookSettings = useBoundStore((state) => state.lookSettings)
-  const isOrthoCam = useBoundStore((state) => state.isOrthoCam)
   const setLookSettings = useBoundStore((state) => state.setLookSettings)
   const { enqueueSnackbar } = useSnackbar()
 
@@ -207,8 +205,7 @@ export default function LookSettingsDialog() {
           return (
             <div key={key}>
               <p id={`look-${key}-label`} className="m-0 text-sm">
-                {label}:{' '}
-                {key === 'fov' ? Math.round(value) : Number(value.toFixed(2))}
+                {label}: {Number(value.toFixed(2))}
               </p>
               <SimpleTooltip
                 title={LOOK_SETTINGS_TOOLTIP_COPY[key]}
@@ -221,18 +218,12 @@ export default function LookSettingsDialog() {
                     min={range.min}
                     max={range.max}
                     step={range.step}
-                    disabled={key === 'fov' && isOrthoCam}
                     onValueChange={(nextValue) =>
                       setLookSettings({ [key]: nextValue })
                     }
                   />
                 </div>
               </SimpleTooltip>
-              {key === 'fov' && isOrthoCam && (
-                <p className="m-0 text-muted-foreground text-xs">
-                  Field of view is only used by the perspective camera.
-                </p>
-              )}
             </div>
           )
         })}

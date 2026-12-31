@@ -103,6 +103,7 @@ describe('settings persistence', () => {
     expect(SETTINGS_DEFAULTS.lastPenMode).toBe('g')
     expect(SETTINGS_DEFAULTS.lastPenSize).toBe(1)
     expect(SETTINGS_DEFAULTS.isLightsAndShadowsRender).toBe(true)
+    expect(SETTINGS_DEFAULTS.isOrthoCam).toBe(false)
     expect(SETTINGS_DEFAULTS.isShowInfiniteGrid).toBe(false)
     expect(SETTINGS_DEFAULTS).toMatchObject({
       isShow2DExportLevelLogoLiveText: false,
@@ -126,8 +127,9 @@ describe('settings persistence', () => {
       backgroundColor: '#ffffff',
       tableColor: '#ffffff',
       transparentPictureBackground: false,
-      fov: CAMERA_FOV,
     })
+    expect(SETTINGS_DEFAULTS.cameraFov).toBe(CAMERA_FOV)
+    expect(SETTINGS_DEFAULTS.isAutomaticCameraFov).toBe(true)
     expect(getAmbientIntensity(DEFAULT_LOOK_SETTINGS, true)).toBe(0.5)
     expect(getAmbientIntensity(DEFAULT_LOOK_SETTINGS, false)).toBe(2)
   })
@@ -182,7 +184,10 @@ describe('settings persistence', () => {
     expect(loadSettings().isShowInfiniteGrid).toBe(true)
     expect(
       serializeSettings({ ...SETTINGS_DEFAULTS, isShowInfiniteGrid: true }),
-    ).toEqual({ v: 1, values: { isShowInfiniteGrid: true } })
+    ).toEqual({
+      v: 1,
+      values: { isShowInfiniteGrid: true, isOrthoCam: false },
+    })
   })
 
   it('defaults the Bird’s eye look to Flat tiles and preserves saved choices', () => {
@@ -199,6 +204,7 @@ describe('settings persistence', () => {
       values: {
         isBirdsEyeLookExplicit: true,
         birdsEyeLook: 'flatTiles',
+        isOrthoCam: false,
       },
     })
     storage.setItem(
@@ -368,7 +374,7 @@ describe('settings persistence', () => {
     const serialized = serializeSettings(changed)
     expect(serialized).toEqual({
       v: 1,
-      values: { isShowBirdsEyeColorBorders: true },
+      values: { isShowBirdsEyeColorBorders: true, isOrthoCam: false },
     })
 
     storage.setItem(LS_KEYS.settings, JSON.stringify(serialized))
@@ -393,6 +399,7 @@ describe('settings persistence', () => {
       values: {
         isScrollWheelRotatesPieces: false,
         hasDismissedScrollWheelRotationHint: true,
+        isOrthoCam: false,
       },
     })
 
@@ -414,7 +421,7 @@ describe('settings persistence', () => {
     const changed = { ...SETTINGS_DEFAULTS, isVibrationEnabled: false }
     expect(serializeSettings(changed)).toEqual({
       v: 1,
-      values: { isVibrationEnabled: false },
+      values: { isVibrationEnabled: false, isOrthoCam: false },
     })
     storage.setItem(
       LS_KEYS.settings,
@@ -431,7 +438,7 @@ describe('settings persistence', () => {
     const changed = { ...SETTINGS_DEFAULTS, isLeftHandedLayout: true }
     expect(serializeSettings(changed)).toEqual({
       v: 1,
-      values: { isLeftHandedLayout: true },
+      values: { isLeftHandedLayout: true, isOrthoCam: false },
     })
     storage.setItem(
       LS_KEYS.settings,
@@ -570,11 +577,14 @@ describe('settings persistence', () => {
       shine: 1.4,
       backgroundColor: '#234567',
       tableColor: '#345678',
-      fov: 72,
       ambientIntensity: 0.7,
       hemisphereIntensity: 1.1,
       pointLightIntensity: 200,
       lightColor: '#123456',
+    })
+    expect(loadSettings()).toMatchObject({
+      cameraFov: 72,
+      isAutomaticCameraFov: false,
     })
   })
 
@@ -583,6 +593,8 @@ describe('settings persistence', () => {
       ...SETTINGS_DEFAULTS,
       graphicsTier: 'high' as const,
       isOrthoCam: false,
+      cameraFov: 74,
+      isAutomaticCameraFov: false,
       isShowActionLog: false,
       useHighQualityForPicture: true,
       isShowPdfBuriedMarks: true,
@@ -608,7 +620,6 @@ describe('settings persistence', () => {
         fillIntensity: 1.1,
         shine: 1.4,
         transparentPictureBackground: true,
-        fov: 74,
       },
       hotkeyOverrides: { cycleNextPieceRotation: ['shift+q'] },
     }
@@ -617,6 +628,8 @@ describe('settings persistence', () => {
       v: 1,
       values: {
         isOrthoCam: false,
+        cameraFov: 74,
+        isAutomaticCameraFov: false,
         useHighQualityForPicture: true,
         graphicsTier: 'high' as const,
         isShowActionLog: false,
@@ -638,6 +651,15 @@ describe('settings persistence', () => {
     expect(loadSettings()).toEqual(changed)
   })
 
+  it('persists the perspective default with newly saved settings', () => {
+    expect(
+      serializeSettings({ ...SETTINGS_DEFAULTS, graphicsTier: 'high' }),
+    ).toEqual({
+      v: 1,
+      values: { graphicsTier: 'high', isOrthoCam: false },
+    })
+  })
+
   it('ignores a stale start-zone visibility setting without rewriting it', () => {
     const staleSettings = JSON.stringify({
       v: 1,
@@ -645,7 +667,10 @@ describe('settings persistence', () => {
     })
     storage.setItem(LS_KEYS.settings, staleSettings)
 
-    expect(loadSettings()).toEqual(SETTINGS_DEFAULTS)
+    expect(loadSettings()).toEqual({
+      ...SETTINGS_DEFAULTS,
+      isOrthoCam: true,
+    })
     expect(values.get(LS_KEYS.settings)).toBe(staleSettings)
   })
 
@@ -664,7 +689,10 @@ describe('settings persistence', () => {
     })
     storage.setItem(LS_KEYS.settings, staleSettings)
 
-    expect(loadSettings()).toEqual(SETTINGS_DEFAULTS)
+    expect(loadSettings()).toEqual({
+      ...SETTINGS_DEFAULTS,
+      isOrthoCam: true,
+    })
     expect(loadSettings()).not.toHaveProperty('isTransparentGlyphSpaces')
   })
 
@@ -727,10 +755,9 @@ describe('settings persistence', () => {
       shine: 0.5,
       tableColor: '#123456',
       transparentPictureBackground: true,
-      fov: 90,
     })
-    expect(sanitizeLookSettings({ toneMapping: 'neutral' }).fov).toBe(
-      CAMERA_FOV,
+    expect(sanitizeLookSettings({ toneMapping: 'neutral' })).not.toHaveProperty(
+      'fov',
     )
   })
 
@@ -799,7 +826,7 @@ describe('settings persistence', () => {
     const serialized = serializeSettings(changed)
     expect(serialized).toEqual({
       v: 1,
-      values: { isShowPdfLadderOverlay: true },
+      values: { isShowPdfLadderOverlay: true, isOrthoCam: false },
     })
 
     storage.setItem(LS_KEYS.settings, JSON.stringify(serialized))
@@ -835,7 +862,7 @@ describe('settings persistence', () => {
     const serialized = serializeSettings(changed)
     expect(serialized).toEqual({
       v: 1,
-      values: { isObjectiveMarkerNumbersFaceCamera: true },
+      values: { isObjectiveMarkerNumbersFaceCamera: true, isOrthoCam: false },
     })
     storage.setItem(LS_KEYS.settings, JSON.stringify(serialized))
     expect(loadSettings().isObjectiveMarkerNumbersFaceCamera).toBe(true)
@@ -855,7 +882,7 @@ describe('settings persistence', () => {
     const serialized = serializeSettings(changed)
     expect(serialized).toEqual({
       v: 1,
-      values: { isOverlayPiecesFollowLand: false },
+      values: { isOverlayPiecesFollowLand: false, isOrthoCam: false },
     })
 
     storage.setItem(LS_KEYS.settings, JSON.stringify(serialized))
@@ -875,7 +902,7 @@ describe('settings persistence', () => {
     const serialized = serializeSettings(changed)
     expect(serialized).toEqual({
       v: 1,
-      values: { includeVCContent: true },
+      values: { includeVCContent: true, isOrthoCam: false },
     })
     storage.setItem(LS_KEYS.settings, JSON.stringify(serialized))
     expect(loadSettings().includeVCContent).toBe(true)
@@ -987,9 +1014,85 @@ describe('settings persistence', () => {
     expect(loadSettings()).toEqual(SETTINGS_DEFAULTS)
   })
 
-  it('keeps the v1 migration as an identity function', () => {
-    const blob = { v: 1, values: { isOrthoCam: false } }
-    expect(migrateSettings(blob)).toBe(blob)
+  it('migrates the old default FOV to automatic and custom FOVs to manual', () => {
+    expect(
+      migrateSettings({
+        v: 1,
+        values: { lookSettings: { fov: CAMERA_FOV } },
+      }),
+    ).toEqual({
+      v: 1,
+      values: {
+        isOrthoCam: true,
+        lookSettings: {},
+        cameraFov: CAMERA_FOV,
+        isAutomaticCameraFov: true,
+      },
+    })
+    expect(
+      migrateSettings({
+        v: 1,
+        values: { lookSettings: { fov: 72 } },
+      }),
+    ).toEqual({
+      v: 1,
+      values: {
+        isOrthoCam: true,
+        lookSettings: {},
+        cameraFov: 72,
+        isAutomaticCameraFov: false,
+      },
+    })
+  })
+
+  it('preserves saved orthographic and perspective camera choices', () => {
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({ v: 1, values: { graphicsTier: 'high' } }),
+    )
+    expect(loadSettings()).toMatchObject({
+      isOrthoCam: true,
+      graphicsTier: 'high',
+    })
+
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({
+        v: 1,
+        values: { graphicsTier: 'high', isOrthoCam: false },
+      }),
+    )
+    expect(loadSettings()).toMatchObject({
+      isOrthoCam: false,
+      graphicsTier: 'high',
+    })
+  })
+
+  it('resets only camera settings', async () => {
+    vi.resetModules()
+    const { default: store } = await import('../store/store')
+    store.setState({
+      isOrthoCam: false,
+      cameraFov: 34,
+      isAutomaticCameraFov: false,
+      graphicsTier: 'high',
+      isShowActionLog: false,
+      lookSettings: {
+        ...store.getState().lookSettings,
+        exposure: 2,
+      },
+    })
+
+    store.getState().resetCameraSettings()
+
+    expect(store.getState()).toMatchObject({
+      isOrthoCam: false,
+      cameraFov: CAMERA_FOV,
+      isAutomaticCameraFov: true,
+      graphicsTier: 'high',
+      isShowActionLog: false,
+      lookSettings: { exposure: 2 },
+    })
   })
 
   it.each([false, true])(
@@ -1057,7 +1160,7 @@ describe('settings persistence', () => {
     vi.advanceTimersByTime(500)
     expect(writes).toEqual([])
 
-    const firstChange = { ...initial, isOrthoCam: false }
+    const firstChange = { ...initial, isOrthoCam: true }
     if (settingsChanged(initial, firstChange)) {
       writer.schedule(firstChange)
     }
@@ -1077,7 +1180,7 @@ describe('settings persistence', () => {
     expect(writes).toHaveLength(2)
     expect(JSON.parse(writes[1] ?? '')).toEqual({
       v: 1,
-      values: { isOrthoCam: false },
+      values: { isOrthoCam: true },
     })
   })
 
@@ -1174,6 +1277,7 @@ describe('settings persistence', () => {
       'textureLoadStatus',
       'textureLoadProgress',
       'isLookSettingsDialogOpen',
+      'currentCameraFov',
       'isPickingSymmetryCenter',
       'symmetryGuidePreviewCenter',
       'symmetryGuideCenterBeforePick',
@@ -1232,14 +1336,14 @@ describe('settings persistence', () => {
 
     vi.resetModules()
     const { default: store } = await import('../store/store')
-    store.getState().toggleIsOrthoCam(false)
+    store.getState().toggleIsOrthoCam(true)
     vi.advanceTimersByTime(299)
     expect(values.has(LS_KEYS.settings)).toBe(false)
 
     handlers.get('pagehide')?.()
     expect(safeGetJSON(LS_KEYS.settings)).toEqual({
       v: 1,
-      values: { isOrthoCam: false },
+      values: { isOrthoCam: true },
     })
   })
 
@@ -1369,6 +1473,7 @@ describe('settings persistence', () => {
     expect(store.getState().isShowPdfLadderOverlay).toBe(true)
     store.getState().resetSettings()
     expect(store.getState().isShowPdfLadderOverlay).toBe(false)
+    expect(store.getState().isOrthoCam).toBe(false)
     expect(pickSettings(store.getState())).toEqual(SETTINGS_DEFAULTS)
     expect(store.getState().isShowObjectiveMarkers).toBe(false)
     expect(values.has(LS_KEYS.settings)).toBe(false)
