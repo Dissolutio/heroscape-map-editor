@@ -48,6 +48,7 @@ export function CategoryScene({ id }: { id: string }) {
         <MapBoardPiece3D
           key={piece.uid}
           bp={piece}
+          sceneBoard={board}
           forceVisible
           presentationOnly
           onPointerUpPaintPiece={noop}

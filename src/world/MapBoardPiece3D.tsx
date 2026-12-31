@@ -113,6 +113,7 @@ type MapBoardPiece3DProps = {
   forceVisible?: boolean
   hitTestOnly?: boolean
   presentationOnly?: boolean
+  sceneBoard?: { boardHexes: BoardHexes; boardPieces: BoardPiece[] }
   onPointerUpPaintPiece: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
 }
 
@@ -300,6 +301,7 @@ const MapBoardPiece3DModel = ({
   bp,
   onPointerUpPaintPiece,
   forceVisible,
+  sceneBoard,
 }: MapBoardPiece3DProps) => {
   const { inventoryID, altitude, rotation, pieceCoords, uid } = bp
   const piece = piecesSoFar[inventoryID]
@@ -307,22 +309,27 @@ const MapBoardPiece3DModel = ({
   // Only what this model reads from the board, so that a change elsewhere
   // does not redraw it.
   const board = useBoardValue(
-    (boardHexes, boardPieces) => ({
-      underHexTerrain: boardHexes?.[underHexID]?.terrain ?? HexTerrain.grass,
-      isRoadWallSeatedOnFluid:
-        inventoryID === Pieces.roadWall &&
-        isPieceSeatedOnFluid(bp, boardHexes, boardPieces),
-      hasSupportingPillar:
-        isLaurPillarID(inventoryID) && hasSupportingLaurPillar(boardPieces, bp),
-      shipBowRestOffset:
-        inventoryID === Pieces.shipBow
-          ? getShipBowRestOffset(bp, boardHexes)
-          : 0,
-      isLadderChainOnFluid:
-        inventoryID === Pieces.ladder &&
-        isLadderChainOnFluid(boardHexes, pieceCoords, altitude),
-    }),
-    [bp],
+    (storeHexes, storePieces) => {
+      const boardHexes = sceneBoard?.boardHexes ?? storeHexes
+      const boardPieces = sceneBoard?.boardPieces ?? storePieces
+      return {
+        underHexTerrain: boardHexes?.[underHexID]?.terrain ?? HexTerrain.grass,
+        isRoadWallSeatedOnFluid:
+          inventoryID === Pieces.roadWall &&
+          isPieceSeatedOnFluid(bp, boardHexes, boardPieces),
+        hasSupportingPillar:
+          isLaurPillarID(inventoryID) &&
+          hasSupportingLaurPillar(boardPieces, bp),
+        shipBowRestOffset:
+          inventoryID === Pieces.shipBow
+            ? getShipBowRestOffset(bp, boardHexes)
+            : 0,
+        isLadderChainOnFluid:
+          inventoryID === Pieces.ladder &&
+          isLadderChainOnFluid(boardHexes, pieceCoords, altitude),
+      }
+    },
+    [bp, sceneBoard],
   )
   const { underHexTerrain, isRoadWallSeatedOnFluid, hasSupportingPillar } =
     board
@@ -721,7 +728,11 @@ const MapBoardPiece3DModel = ({
         rotation={[0, pieceRotation, 0]}
       >
         <Suspense fallback={<ModelLoader />}>
-          <LaurPillar bp={bp} onPointerUp={onPointerUpPaintPiece} />
+          <LaurPillar
+            bp={bp}
+            hasSupportingPillar={hasSupportingPillar}
+            onPointerUp={onPointerUpPaintPiece}
+          />
         </Suspense>
       </group>
     )
@@ -736,6 +747,7 @@ const MapBoardPiece3DModel = ({
         <Suspense fallback={<ModelLoader />}>
           <LaurWallTrianglePillar
             bp={bp}
+            hasSupportingPillar={hasSupportingPillar}
             onPointerUp={onPointerUpPaintPiece}
             pieceRotation={pieceRotation}
           />

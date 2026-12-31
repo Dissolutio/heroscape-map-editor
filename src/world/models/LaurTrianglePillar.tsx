@@ -1,6 +1,5 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { DoubleSide, FrontSide } from 'three'
-import { hasSupportingLaurPillar } from '../../data/laurPillarStacking'
 import usePieceHoverState from '../../hooks/usePieceHoverState'
 import useBoundStore from '../../store/store'
 import { type BoardHex, type BoardPiece, HexTerrain, Pieces } from '../../types'
@@ -15,14 +14,15 @@ import { useDisposableGLTF } from './useDisposableGLTF'
 
 export default function LaurWallTrianglePillar({
   bp,
+  hasSupportingPillar,
   onPointerUp,
   pieceRotation,
 }: {
   bp: BoardPiece
+  hasSupportingPillar: boolean
   pieceRotation: number
   onPointerUp?: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
 }) {
-  const boardPieces = useBoundStore((s) => s.boardPieces)
   const { nodes } = useDisposableGLTF(
     '/laur-triangle-pillar-from-hs-blendfile.glb',
     // biome-ignore lint/suspicious/noExplicitAny: <mesh names from Blender>
@@ -43,7 +43,6 @@ export default function LaurWallTrianglePillar({
   } as BoardHex
   const color = hexTerrainColor[HexTerrain.laurWall]
   const interiorColor = hexTerrainColor.laurModelColor2
-  const hasSupportingPillar = hasSupportingLaurPillar(boardPieces, bp)
   const isShowBaseMesh = !hasSupportingPillar
   const helpMaterialNeedsBlenderWork = isLightsAndShadowsRender ? (
     <meshStandardMaterial
