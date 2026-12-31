@@ -41,6 +41,8 @@ npm run test:watch # re-run on save
 Most tests are **pure-logic tests** (hex math, placement rules, serialization,
 load). They run in Node with no browser or three.js rendering. The focused
 export-border test also renders minimal SVG and PDF output.
+`camera-controls-layout.test.ts` pins the map-container width switch between
+the full and collapsed camera controls.
 `symmetry-guide.test.ts` covers allowed centers and nearby spots,
 mirror/rotation matching, bounded boards, connected missing groups,
 multi-level land surfaces, and infinite-map line extents.
