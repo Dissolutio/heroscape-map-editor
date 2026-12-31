@@ -492,7 +492,7 @@
     place-content: center;
     pointer-events: none;
   }
-  .selected-move-overlay-header strong {
+  .selected-move-overlay-header .selected-move-status {
     display: none;
   }
   .selected-move-overlay-header button {
@@ -737,19 +737,39 @@
     position: absolute;
     z-index: 10;
     inset: 0;
-    padding: 6px 8px max(6px, env(safe-area-inset-bottom));
-    background: var(--card);
-  }
-  .land-drop > div {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
-    height: 100%;
+    padding: 6px calc(var(--land-card) + 20px)
+      max(6px, env(safe-area-inset-bottom)) 8px;
+    background: var(--card);
+  }
+  /* The Active Piece's place, out to the screen's corner. */
+  .land-drop-back {
+    position: absolute;
+    z-index: 11;
+    right: 0;
+    bottom: 0;
+    padding: 0 calc(12px + env(safe-area-inset-right))
+      calc(10px + env(safe-area-inset-bottom)) 0;
+  }
+  .land-drop-back > div {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 4px;
+    width: var(--land-card);
+    height: 104px;
     border: 2px dashed var(--primary);
-    border-radius: 14px;
-    background: var(--accent);
+    border-radius: 18px;
+    background: linear-gradient(var(--accent) 0 0), var(--card);
+    font-size: 13px;
     font-weight: 600;
+  }
+  .land-drop-back svg {
+    width: 34px;
+    height: 34px;
+    color: var(--primary);
   }
   .land-drop .dock-turn-problem {
     margin: 0;
@@ -1165,8 +1185,14 @@
     left: calc(var(--land-card) + 20px + env(safe-area-inset-left));
   }
   #root[data-hand="left"] .land-drop {
-    padding-right: max(8px, env(safe-area-inset-right));
-    padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: 8px;
+    padding-left: calc(var(--land-card) + 20px);
+  }
+  #root[data-hand="left"] .land-drop-back {
+    right: auto;
+    left: 0;
+    padding-right: 0;
+    padding-left: calc(12px + env(safe-area-inset-left));
   }
   #root[data-hand="left"] .snackbar-lane {
     right: calc(var(--land-rail) + 72px + env(safe-area-inset-right));

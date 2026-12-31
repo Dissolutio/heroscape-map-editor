@@ -495,8 +495,61 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   align-items: flex-start;
   justify-content: space-between;
 }
-.selected-move-overlay-header strong {
-  max-width: 5.5rem;
+.selected-move-status {
+  width: calc(50% - 84px);
+  font-size: 11px;
+  line-height: 13px;
+}
+.selected-move-status > * {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.selected-move-status strong {
+  margin-bottom: 2px;
+  font-size: 13px;
+  line-height: 15px;
+}
+.selected-move-status .build-toolbox-conflicted {
+  color: var(--destructive);
+  font-weight: 700;
+}
+.selected-move-status .build-toolbox-unsupported {
+  color: var(--warning);
+  font-weight: 700;
+}
+/* The pad has these buttons too, over the dock. */
+.pull-dock[data-layout="phone"]
+  .build-toolbox:has([aria-label="Move"][aria-pressed="true"]) {
+  visibility: hidden;
+}
+/* Turning at the left thumb, levels at the right one. */
+.selected-move-turn,
+.selected-move-levels {
+  position: absolute;
+  z-index: 1;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.selected-move-turn {
+  left: 12px;
+}
+.selected-move-levels {
+  right: 12px;
+}
+.selected-move-overlay :is(.selected-move-turn, .selected-move-levels) button {
+  flex-direction: column;
+  gap: 0;
+  width: 64px;
+  height: 64px;
+  padding: 2px;
+  font-size: 12px;
+  line-height: 14px;
+}
+.selected-move-overlay :is(.selected-move-turn, .selected-move-levels) svg {
+  width: 26px;
+  height: 26px;
 }
 .hex-direction-ring {
   --ring-radius: 74px;

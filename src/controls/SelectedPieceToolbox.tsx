@@ -86,7 +86,6 @@ export function SelectedPieceToolbox({
   useBackButton(moveOpen, () => setMoveOpen(false))
   useEffect(() => {
     if (!moveOpen) return
-    useBoundStore.getState().setSelectedMovePadOpen(true)
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       event.preventDefault()
@@ -97,7 +96,6 @@ export function SelectedPieceToolbox({
     requestAnimationFrame(moveActions.ensureVisible)
     return () => {
       window.removeEventListener('keydown', closeOnEscape)
-      useBoundStore.getState().setSelectedMovePadOpen(false)
       moveActions.endHold()
       moveActions.clearPreview()
     }
@@ -164,6 +162,41 @@ export function SelectedPieceToolbox({
         })),
     })
   }
+
+  const rotateButton = !selectedMarker && (
+    <Button
+      aria-label="Rotate piece"
+      title="Turn the piece"
+      onClick={() => rotateSelectedPieces(1)}
+      variant="outline"
+    >
+      <MdRotateRight aria-hidden="true" />
+      Rotate
+    </Button>
+  )
+  const upButton = !selectedMarker && (
+    <Button
+      aria-label="Level Up"
+      title="Move up one level"
+      onClick={() => moveLevel(1)}
+      variant="outline"
+    >
+      <MdKeyboardArrowUp aria-hidden="true" />
+      Up
+    </Button>
+  )
+  const downButton = !selectedMarker && (
+    <Button
+      aria-label="Level Down"
+      title="Move down one level"
+      disabled={!canMoveDown}
+      onClick={() => moveLevel(-1)}
+      variant="outline"
+    >
+      <MdKeyboardArrowDown aria-hidden="true" />
+      Down
+    </Button>
+  )
 
   return (
     <div
@@ -256,40 +289,9 @@ export function SelectedPieceToolbox({
         </Button>
       </div>
       <div className="build-toolbox-actions">
-        {!selectedMarker && (
-          <Button
-            aria-label="Rotate piece"
-            title="Turn the piece"
-            onClick={() => rotateSelectedPieces(1)}
-            variant="outline"
-          >
-            <MdRotateRight aria-hidden="true" />
-            Rotate
-          </Button>
-        )}
-        {!selectedMarker && (
-          <Button
-            aria-label="Level Up"
-            title="Move up one level"
-            onClick={() => moveLevel(1)}
-            variant="outline"
-          >
-            <MdKeyboardArrowUp aria-hidden="true" />
-            Up
-          </Button>
-        )}
-        {!selectedMarker && (
-          <Button
-            aria-label="Level Down"
-            title="Move down one level"
-            disabled={!canMoveDown}
-            onClick={() => moveLevel(-1)}
-            variant="outline"
-          >
-            <MdKeyboardArrowDown aria-hidden="true" />
-            Down
-          </Button>
-        )}
+        {rotateButton}
+        {upButton}
+        {downButton}
         <Button
           aria-label="Move"
           title="Step it one hex at a time"
@@ -342,9 +344,22 @@ export function SelectedPieceToolbox({
             style={{ minHeight: moveDockHeight }}
           >
             <div className="selected-move-overlay-header">
-              <strong>
-                Move {selectedMarker ? 'objective marker' : 'selection'}
-              </strong>
+              <div className="selected-move-status">
+                <strong>{title}</strong>
+                {visibleProblem ? (
+                  <span
+                    className={
+                      visibleProblem.kind === 'unsupported'
+                        ? 'build-toolbox-unsupported'
+                        : 'build-toolbox-conflicted'
+                    }
+                  >
+                    {visibleProblem.text}
+                  </span>
+                ) : (
+                  firstPiece && <span>Alt {firstPiece.altitude}</span>
+                )}
+              </div>
               <Button
                 aria-label="Close move pad"
                 title="Close move pad"
@@ -355,6 +370,16 @@ export function SelectedPieceToolbox({
                 {moveCenter ?? <MdCheck aria-hidden="true" />}
               </Button>
             </div>
+            {/* In landscape these stay in the strip, beside the ring. */}
+            {moveOpen && !moveCenter && (
+              <>
+                <div className="selected-move-turn">{rotateButton}</div>
+                <div className="selected-move-levels">
+                  {upButton}
+                  {downButton}
+                </div>
+              </>
+            )}
             <FollowCameraTurn cameraControlsRef={cameraControlsRef}>
               <HexDirectionPad
                 label={`Move selected ${selectedMarker ? 'objective marker' : selectedPieces.length > 1 ? 'pieces' : 'piece'}`}

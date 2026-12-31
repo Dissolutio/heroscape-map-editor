@@ -59,19 +59,17 @@ describe('settings persistence', () => {
     vi.unstubAllGlobals()
   })
 
-  it('defaults camera lock to touch devices and remembers an explicit choice', () => {
+  it('starts with the camera unlocked on touch devices and remembers a choice', () => {
     vi.stubGlobal('window', {
       matchMedia: (query: string) => ({
         matches: query === '(pointer: coarse) and (hover: none)',
       }),
     })
-    expect(loadCameraLockPreference()).toBe(true)
-    expect(saveCameraLockPreference(false).ok).toBe(true)
     expect(loadCameraLockPreference()).toBe(false)
     expect(saveCameraLockPreference(true).ok).toBe(true)
     expect(loadCameraLockPreference()).toBe(true)
     expect(resetSettings()).toBe(true)
-    expect(loadCameraLockPreference()).toBe(true)
+    expect(loadCameraLockPreference()).toBe(false)
   })
 
   it('defaults camera lock to unlocked on desktop', () => {
@@ -1152,7 +1150,6 @@ describe('settings persistence', () => {
       'actionLogRedoStack',
       'pictureCaptureOptions',
       'isCameraDisabled',
-      'isSelectedMovePadOpen',
       'isShowStartZones',
       'isShowGlyphs',
       'isBirdsEyeOnionSkin',

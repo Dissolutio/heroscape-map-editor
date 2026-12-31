@@ -23,7 +23,12 @@ import useBoundStore from '../../store/store'
 import type { BoardHex } from '../../types'
 import { SELECT_PEN_MODE } from '../../types'
 import { shouldDragPlacedPieces } from '../../utils/touchMovePieces'
-import { getPointerWorldPoint, isDragging, isDockDrop } from './dragController'
+import {
+  getPointerWorldPoint,
+  isDragging,
+  isDockDrop,
+  isSecondFinger,
+} from './dragController'
 import {
   startTouchDragPan,
   stopTouchDragPan,
@@ -78,6 +83,7 @@ export function pressObjectiveMarkerForDrag(
     event.button !== 0 ||
     press ||
     isDragging() ||
+    isSecondFinger(event.nativeEvent) ||
     markerState.penMode !== SELECT_PEN_MODE ||
     !canSelectObjectiveMarker(
       uid,
@@ -469,16 +475,11 @@ function onCanvasLostPointerCapture(event: PointerEvent) {
 }
 
 function restoreCamera() {
-  const {
-    isCameraDisabled,
-    isSelectedMovePadOpen,
-    isTakingPicture,
-    isDraggingPiece,
-  } = useBoundStore.getState()
+  const { isCameraDisabled, isTakingPicture, isDraggingPiece } =
+    useBoundStore.getState()
   if (cameraControlsRef?.current) {
     cameraControlsRef.current.enabled = !(
       isCameraDisabled ||
-      isSelectedMovePadOpen ||
       isTakingPicture ||
       isDraggingPiece
     )

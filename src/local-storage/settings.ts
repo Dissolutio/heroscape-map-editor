@@ -384,13 +384,7 @@ export function saveCameraModePreference(cameraMode: CameraMode) {
 }
 
 export function loadCameraLockPreference() {
-  const saved = safeGetJSON(LS_KEYS.cameraLockPreference)
-  if (typeof saved === 'boolean') return saved
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(pointer: coarse) and (hover: none)').matches
-  )
+  return safeGetJSON(LS_KEYS.cameraLockPreference) === true
 }
 
 export function saveCameraLockPreference(isLocked: boolean) {

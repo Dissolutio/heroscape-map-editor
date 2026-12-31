@@ -256,7 +256,7 @@ export function BuildDock({
     <section
       ref={dock}
       aria-label="Build dock"
-      data-return-zone=""
+      data-return-zone={landscape ? 'start' : ''}
       data-layout={landscape ? 'landscape' : phone ? 'phone' : 'desktop'}
       data-folded={!phone && folded}
       data-state={landscape ? stripState : undefined}
