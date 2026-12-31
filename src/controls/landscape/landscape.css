@@ -97,8 +97,8 @@
   .land-views {
     position: fixed;
     top: 8px;
-    left: calc((var(--land-rail) + 100vw - var(--land-side)) / 2);
-    transform: translateX(-50%);
+    /* Over the tools, so the middle of the map stays free. */
+    left: calc(var(--land-rail) + 10px);
   }
   .land-views > [role="group"] {
     height: 40px;
@@ -1000,10 +1000,7 @@
 @media (orientation: landscape) and (width >= 480px) and (width < 700px) and (
     height <= 500px
   ) and (pointer: coarse) {
-  /* No room beside the camera button with the settings open. */
-  :root:has(.editor-workspace[data-settings-open="true"]) .land-views {
-    top: 64px;
-  }
+  /* No room between the view switch and the camera button. */
   :root:has(.editor-workspace[data-settings-open="true"]) .land-fullscreen {
     visibility: hidden;
   }
@@ -1038,8 +1035,8 @@
   }
   #root[data-hand="left"] .land-views {
     top: max(8px, env(safe-area-inset-top));
-    right: auto;
-    left: calc((100vw + var(--land-side) - var(--land-rail)) / 2);
+    right: calc(var(--land-rail) + 10px);
+    left: auto;
   }
   #root[data-hand="left"] .land-fullscreen {
     top: calc(12px + env(safe-area-inset-top));
