@@ -1,3 +1,4 @@
+import { isConnectedShipPair } from '../shipConnections'
 /**
  * Unified cells: the coordinate-only conflict rule.
  *
@@ -1141,6 +1142,7 @@ export function findCellConflicts(
             isShipPieceID(wall.piece.inventoryID) ||
             isLaurWallAddonPieceID(wall.piece.inventoryID)) &&
           wall.uid !== uid &&
+          !isConnectedShipPair(piece, wall.piece) &&
           !preservesLaurAddonRules(piece, wall.piece) &&
           !(
             (cell.isBlocking && isHexCenterPieceID(wall.piece.inventoryID)) ||
