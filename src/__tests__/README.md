@@ -76,7 +76,6 @@ camera-aligned layout, repeat-hold callbacks, and 48px touch targets.
 `objective-marker-controls.test.ts` covers the compact phone editor's preview,
 fields, pin value, and size-specific rotation control.
 
-
 `terrain-set-picker.test.ts` covers pick counts, effective constraint source,
 and grouping every registered terrain set exactly once. `settings.test.ts`
 covers Grass defaults for new maps, constraint-aware fallback and the one-time

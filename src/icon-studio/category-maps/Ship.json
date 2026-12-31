@@ -1,1 +1,45 @@
-{"hexMap":{"id":"JDGbdBPN8R4Vzp2SYv-OH","name":"Ship","author":"","mapNotes":"","version":1,"shape":"infinite","width":0,"length":0,"setsUsed":[],"mapPortraitBase64":""},"boardPieces":[{"uid":"s7pJUNpinq","inventoryID":"sl","altitude":0,"rotation":2,"pieceCoords":{"q":4,"r":-3,"s":-1}},{"uid":"P6lGiW5ik5","inventoryID":"cn","altitude":0,"rotation":0.5,"pieceCoords":{"q":0,"r":1,"s":-1}},{"uid":"DOqOzdfXTf","inventoryID":"sb","altitude":1,"rotation":5,"pieceCoords":{"q":0,"r":0,"s":0}},{"uid":"Vaa9vWciMl","inventoryID":"rl","altitude":6,"rotation":0,"pieceCoords":{"q":1,"r":1,"s":-2}}],"savedSelections":[]}
+{
+  "hexMap": {
+    "id": "JDGbdBPN8R4Vzp2SYv-OH",
+    "name": "Ship",
+    "author": "",
+    "mapNotes": "",
+    "version": 1,
+    "shape": "infinite",
+    "width": 0,
+    "length": 0,
+    "setsUsed": [],
+    "mapPortraitBase64": ""
+  },
+  "boardPieces": [
+    {
+      "uid": "s7pJUNpinq",
+      "inventoryID": "sl",
+      "altitude": 0,
+      "rotation": 2,
+      "pieceCoords": { "q": 4, "r": -3, "s": -1 }
+    },
+    {
+      "uid": "P6lGiW5ik5",
+      "inventoryID": "cn",
+      "altitude": 0,
+      "rotation": 0.5,
+      "pieceCoords": { "q": 0, "r": 1, "s": -1 }
+    },
+    {
+      "uid": "DOqOzdfXTf",
+      "inventoryID": "sb",
+      "altitude": 1,
+      "rotation": 5,
+      "pieceCoords": { "q": 0, "r": 0, "s": 0 }
+    },
+    {
+      "uid": "Vaa9vWciMl",
+      "inventoryID": "rl",
+      "altitude": 6,
+      "rotation": 0,
+      "pieceCoords": { "q": 1, "r": 1, "s": -2 }
+    }
+  ],
+  "savedSelections": []
+}

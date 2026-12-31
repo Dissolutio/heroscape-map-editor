@@ -1,1 +1,59 @@
-{"hexMap":{"id":"pyxJzjgBjDryD","name":"Ship & Void","author":"","mapNotes":"","version":1,"shape":"infinite","width":0,"length":0,"setsUsed":[],"mapPortraitBase64":""},"boardPieces":[{"uid":"wabCjgZLpl","inventoryID":"sb","altitude":0,"rotation":5,"pieceCoords":{"q":1,"r":2,"s":-3}},{"uid":"tmRHFOpDXU","inventoryID":"sl","altitude":0,"rotation":5,"pieceCoords":{"q":4,"r":-1,"s":-3}},{"uid":"JBYmRg94I0","inventoryID":"vc1","altitude":0,"rotation":0,"pieceCoords":{"q":4,"r":0,"s":-4}},{"uid":"3l9Aodmoi8","inventoryID":"vc2","altitude":0,"rotation":4,"pieceCoords":{"q":3,"r":2,"s":-5}},{"uid":"cRBrUZymva","inventoryID":"vc3","altitude":0,"rotation":0,"pieceCoords":{"q":5,"r":1,"s":-6}},{"uid":"leLAQ7iTav","inventoryID":"vc4","altitude":0,"rotation":5.5,"pieceCoords":{"q":3,"r":2,"s":-5}}],"savedSelections":[]}
+{
+  "hexMap": {
+    "id": "pyxJzjgBjDryD",
+    "name": "Ship & Void",
+    "author": "",
+    "mapNotes": "",
+    "version": 1,
+    "shape": "infinite",
+    "width": 0,
+    "length": 0,
+    "setsUsed": [],
+    "mapPortraitBase64": ""
+  },
+  "boardPieces": [
+    {
+      "uid": "wabCjgZLpl",
+      "inventoryID": "sb",
+      "altitude": 0,
+      "rotation": 5,
+      "pieceCoords": { "q": 1, "r": 2, "s": -3 }
+    },
+    {
+      "uid": "tmRHFOpDXU",
+      "inventoryID": "sl",
+      "altitude": 0,
+      "rotation": 5,
+      "pieceCoords": { "q": 4, "r": -1, "s": -3 }
+    },
+    {
+      "uid": "JBYmRg94I0",
+      "inventoryID": "vc1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": 4, "r": 0, "s": -4 }
+    },
+    {
+      "uid": "3l9Aodmoi8",
+      "inventoryID": "vc2",
+      "altitude": 0,
+      "rotation": 4,
+      "pieceCoords": { "q": 3, "r": 2, "s": -5 }
+    },
+    {
+      "uid": "cRBrUZymva",
+      "inventoryID": "vc3",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": 5, "r": 1, "s": -6 }
+    },
+    {
+      "uid": "leLAQ7iTav",
+      "inventoryID": "vc4",
+      "altitude": 0,
+      "rotation": 5.5,
+      "pieceCoords": { "q": 3, "r": 2, "s": -5 }
+    }
+  ],
+  "savedSelections": []
+}

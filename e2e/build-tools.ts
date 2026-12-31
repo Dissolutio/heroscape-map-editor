@@ -16,6 +16,15 @@ export async function openBuildPicker(page: Page) {
   return dock
 }
 
+/** Turns the dock's Paint button on for the Active Piece. */
+export async function startPainting(page: Page) {
+  const paint = buildDock(page).getByRole('button', {
+    name: 'Paint',
+    exact: true,
+  })
+  if ((await paint.getAttribute('aria-pressed')) !== 'true') await paint.click()
+}
+
 function isPhoneDock(page: Page) {
   return page.evaluate((query) => matchMedia(query).matches, PHONE_DOCK_QUERY)
 }
@@ -29,7 +38,10 @@ export async function pickPieceByName(page: Page, name: string) {
       Object.values(piecesSoFar).find((piece) => piece.title === name)?.id
     if (!id) throw new Error(`Piece or terrain type ${name} is not in the dock`)
     const stock = await stockPiece(page, id)
-    if (name !== 'Objective Marker') await stock.dblclick()
+    if (name !== 'Objective Marker') {
+      await stock.click()
+      await startPainting(page)
+    }
     return buildDock(page)
   }
   const stock = buildDock(page)
@@ -40,23 +52,16 @@ export async function pickPieceByName(page: Page, name: string) {
     (await stock.isEnabled()) &&
     (await stock.getAttribute('data-stock'))
   ) {
-    const paint = buildDock(page).getByRole('button', {
-      name: 'Paint',
-      exact: true,
-    })
-    if (
-      (await stock.getAttribute('aria-pressed')) !== 'true' ||
-      (await paint.getAttribute('aria-pressed')) !== 'true'
-    )
-      await stock.dblclick()
+    if ((await stock.getAttribute('aria-pressed')) !== 'true')
+      await stock.click()
+    await startPainting(page)
     return buildDock(page)
   }
   const dock = await openBuildPicker(page)
   const picker = dock.getByRole('region', { name: 'Piece picker' })
   await picker.getByRole('textbox', { name: 'Search pieces' }).fill(name)
   await picker.getByRole('button', { name, exact: true }).click()
-  if (name !== 'Objective Marker')
-    await dock.getByRole('button', { name: /^Active Piece / }).dblclick()
+  if (name !== 'Objective Marker') await startPainting(page)
   return dock
 }
 

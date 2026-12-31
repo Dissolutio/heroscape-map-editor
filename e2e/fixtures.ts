@@ -361,7 +361,7 @@ export async function setPen(
     const tile = page.locator(`[data-stock="${id}"]`)
     if ((await tile.isVisible()) && (await tile.isEnabled())) {
       if ((await tile.getAttribute('aria-pressed')) !== 'true')
-        await tile.dblclick()
+        await tile.click()
       const paint = page.getByRole('button', { name: 'Paint', exact: true })
       if ((await paint.getAttribute('aria-pressed')) !== 'true')
         await paint.click()

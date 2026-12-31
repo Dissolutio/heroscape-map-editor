@@ -1,1 +1,38 @@
-{"hexMap":{"id":"Vmr31fD6fra-Y","name":"Trees & plants","author":"","mapNotes":"","version":1,"shape":"infinite","width":0,"length":0,"setsUsed":[],"mapPortraitBase64":""},"boardPieces":[{"uid":"TnxQyazO49","inventoryID":"tr12","altitude":0,"rotation":0,"pieceCoords":{"q":-3,"r":1,"s":2}},{"uid":"M-LZO7gQw4","inventoryID":"m10","altitude":0,"rotation":0,"pieceCoords":{"q":-1,"r":0,"s":1}},{"uid":"M27O509DNJ","inventoryID":"lp15","altitude":0,"rotation":0,"pieceCoords":{"q":-2,"r":-1,"s":3}}],"savedSelections":[]}
+{
+  "hexMap": {
+    "id": "Vmr31fD6fra-Y",
+    "name": "Trees & plants",
+    "author": "",
+    "mapNotes": "",
+    "version": 1,
+    "shape": "infinite",
+    "width": 0,
+    "length": 0,
+    "setsUsed": [],
+    "mapPortraitBase64": ""
+  },
+  "boardPieces": [
+    {
+      "uid": "TnxQyazO49",
+      "inventoryID": "tr12",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": -3, "r": 1, "s": 2 }
+    },
+    {
+      "uid": "M-LZO7gQw4",
+      "inventoryID": "m10",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": -1, "r": 0, "s": 1 }
+    },
+    {
+      "uid": "M27O509DNJ",
+      "inventoryID": "lp15",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": -2, "r": -1, "s": 3 }
+    }
+  ],
+  "savedSelections": []
+}

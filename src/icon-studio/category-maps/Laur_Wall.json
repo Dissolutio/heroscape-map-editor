@@ -1,1 +1,59 @@
-{"hexMap":{"id":"_oCNrnU65v1HF","name":"Laur Wall","author":"","mapNotes":"","version":1,"shape":"infinite","width":0,"length":0,"setsUsed":[],"mapPortraitBase64":""},"boardPieces":[{"uid":"iUxslm49PV","inventoryID":"lwp","altitude":0,"rotation":5,"pieceCoords":{"q":0,"r":-2,"s":2}},{"uid":"OgfkBhbEUY","inventoryID":"lwp2","altitude":8,"rotation":5,"pieceCoords":{"q":0,"r":-2,"s":2}},{"uid":"VDyBMYT9rd","inventoryID":"lwp2","altitude":0,"rotation":2,"pieceCoords":{"q":1,"r":-1,"s":0}},{"uid":"LtzfXIM8v4","inventoryID":"lwp2","altitude":8,"rotation":2,"pieceCoords":{"q":1,"r":-1,"s":0}},{"uid":"KhxNPyX9YN","inventoryID":"lwa","altitude":0,"rotation":0.5,"pieceCoords":{"q":0,"r":-2,"s":2}},{"uid":"t_3UBW51Nr","inventoryID":"lwl2","altitude":8,"rotation":0.5,"pieceCoords":{"q":0,"r":-2,"s":2}}],"savedSelections":[]}
+{
+  "hexMap": {
+    "id": "_oCNrnU65v1HF",
+    "name": "Laur Wall",
+    "author": "",
+    "mapNotes": "",
+    "version": 1,
+    "shape": "infinite",
+    "width": 0,
+    "length": 0,
+    "setsUsed": [],
+    "mapPortraitBase64": ""
+  },
+  "boardPieces": [
+    {
+      "uid": "iUxslm49PV",
+      "inventoryID": "lwp",
+      "altitude": 0,
+      "rotation": 5,
+      "pieceCoords": { "q": 0, "r": -2, "s": 2 }
+    },
+    {
+      "uid": "OgfkBhbEUY",
+      "inventoryID": "lwp2",
+      "altitude": 8,
+      "rotation": 5,
+      "pieceCoords": { "q": 0, "r": -2, "s": 2 }
+    },
+    {
+      "uid": "VDyBMYT9rd",
+      "inventoryID": "lwp2",
+      "altitude": 0,
+      "rotation": 2,
+      "pieceCoords": { "q": 1, "r": -1, "s": 0 }
+    },
+    {
+      "uid": "LtzfXIM8v4",
+      "inventoryID": "lwp2",
+      "altitude": 8,
+      "rotation": 2,
+      "pieceCoords": { "q": 1, "r": -1, "s": 0 }
+    },
+    {
+      "uid": "KhxNPyX9YN",
+      "inventoryID": "lwa",
+      "altitude": 0,
+      "rotation": 0.5,
+      "pieceCoords": { "q": 0, "r": -2, "s": 2 }
+    },
+    {
+      "uid": "t_3UBW51Nr",
+      "inventoryID": "lwl2",
+      "altitude": 8,
+      "rotation": 0.5,
+      "pieceCoords": { "q": 0, "r": -2, "s": 2 }
+    }
+  ],
+  "savedSelections": []
+}

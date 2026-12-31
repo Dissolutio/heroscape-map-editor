@@ -98,7 +98,11 @@ export function CastleWall({
   return (
     <>
       {hasBase && (
-        <group onPointerUp={onPointerUpBody}>
+        <group
+          onPointerUp={onPointerUpBody}
+          onPointerEnter={(e) => onPointerEnter(e, boardHex)}
+          onPointerOut={(e) => onPointerOut(e)}
+        >
           <CastleBasePreview
             isTopCovered
             opacity={1}
