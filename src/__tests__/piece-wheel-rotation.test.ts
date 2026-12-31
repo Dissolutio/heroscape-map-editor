@@ -15,6 +15,7 @@ const getPiece = (id: string) => {
 const route = (overrides: Partial<Parameters<typeof getPieceWheelAction>[0]>) =>
   getPieceWheelAction({
     isEnabled: true,
+    isMovePiecesEnabled: true,
     ctrlOrMeta: false,
     isDragging: false,
     isPlacing: false,
@@ -82,6 +83,15 @@ describe('piece wheel rotation routing', () => {
   it('rotates selection anywhere in select mode', () => {
     expect(route({ selectedPieceCount: 1 })).toBe('selection')
     expect(route({ hasSelectedObjectiveMarker: true })).toBe('selection')
+  })
+
+  it('zooms instead of rotating a selection when Move pieces is off', () => {
+    expect(route({ isMovePiecesEnabled: false, selectedPieceCount: 1 })).toBe(
+      'zoom',
+    )
+    expect(
+      route({ isMovePiecesEnabled: false, hasSelectedObjectiveMarker: true }),
+    ).toBe('zoom')
   })
 
   it('zooms for invalid placements and without a selection', () => {

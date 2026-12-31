@@ -60,9 +60,11 @@ fluid surfaces, distance-based ghost opacity and grouping, overlays, and
 attachments.
 `birds-eye-grid.test.ts` covers the exposed stack surface, half-level grid
 eligibility, overhang clearances, and empty fixed-table cells.
-`piece-wheel-rotation.test.ts` covers wheel routing and placement rotation
+`piece-wheel-rotation.test.ts` covers wheel routing, including zooming instead
+of rotating a selection when Move pieces is off, and placement rotation
 eligibility, including port add-ons; `settings.test.ts` covers wheel preference
-persistence and reset.
+persistence and reset. `drag-rotation.test.ts` covers placed-piece drag
+rejection when Move pieces is off.
 `settings.test.ts` also covers the left-handed phone-layout preference.
 `rotation-hotkey.test.ts` covers selected-piece wheel rotation skipping blocked
 angles.

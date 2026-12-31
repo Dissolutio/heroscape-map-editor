@@ -49,21 +49,21 @@ export function DockTools({
   const picking = useBoundStore((s) => s.penMode === PICK_PEN_MODE)
   const toggle = useBoundStore((s) => s.togglePenMode)
   const touch = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
+  const pointerIsFine = useMediaQuery('(pointer: fine)')
   const movePieces = useBoundStore((s) => s.isMovePiecesEnabled)
   const setMovePieces = useBoundStore((s) => s.setIsMovePiecesEnabled)
   const multi = useBoundStore((s) => s.isPhoneMultiSelect)
   const boxing = useBoundStore((s) => s.touchBox !== null)
   const tools: Tool[] = []
-  if (touch)
-    tools.push({
-      name: 'Move pieces',
-      title: movePieces
-        ? 'Dragging moves pieces. Tap to only move the camera.'
-        : 'Dragging only moves the camera. Tap to move pieces again.',
-      icon: <LuHand />,
-      pressed: movePieces,
-      run: () => setMovePieces(!movePieces),
-    })
+  tools.push({
+    name: 'Move pieces',
+    title: movePieces
+      ? `Dragging moves pieces. ${pointerIsFine ? 'Click' : 'Tap'} to only move the camera.`
+      : `Dragging only moves the camera. ${pointerIsFine ? 'Click' : 'Tap'} to move pieces again.`,
+    icon: <LuHand />,
+    pressed: movePieces,
+    run: () => setMovePieces(!movePieces),
+  })
   tools.push(
     {
       name: 'Paint',
