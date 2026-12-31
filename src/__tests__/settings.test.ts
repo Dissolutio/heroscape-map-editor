@@ -1119,6 +1119,10 @@ describe('settings persistence', () => {
       isOrthoCam: false,
       isLightsAndShadowsRender: false,
     })
+    // An empty map has level 0 in 3D; 2D can't place anything there
+    store.setState({ viewingLevel: 0 })
+    store.getState().setCameraMode('birdsEye')
+    expect(store.getState().viewingLevel).toBe(1)
   })
 
   it('classifies every store data key exactly once', async () => {

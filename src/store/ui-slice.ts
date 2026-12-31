@@ -1161,6 +1161,8 @@ const createUISlice: StateCreator<
       ...(cameraMode === 'birdsEye'
         ? {
             rotationPivot: null,
+            // An empty map is at level 0 in 3D, where nothing can be placed in 2D
+            viewingLevel: Math.max(1, get().viewingLevel),
           }
         : {}),
     }))
