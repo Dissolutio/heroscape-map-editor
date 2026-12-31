@@ -41,6 +41,8 @@ npm run test:watch # re-run on save
 Most tests are **pure-logic tests** (hex math, placement rules, serialization,
 load). They run in Node with no browser or three.js rendering. The focused
 export-border test also renders minimal SVG and PDF output.
+`map-file-compression.test.ts` covers gzip compression and fallback when
+compression support is unavailable or fails.
 Infinite-map regressions extend the existing `table-hex`, `placement`,
 `drag-move`, `shift-all-pieces`, `objective-markers`, `unsupported-land`, and
 `map-load-growth-cap` tests.

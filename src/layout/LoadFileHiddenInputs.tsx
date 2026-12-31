@@ -83,6 +83,16 @@ export const LoadFileHiddenInputs = () => {
 
       try {
         if (loader === 'json' || loader === 'gzip') {
+          if (loader === 'gzip' && typeof DecompressionStream === 'undefined') {
+            notifyMustRead(
+              enqueueSnackbar,
+              'This browser cannot open .gz map files because decompression is not supported.',
+              'error',
+              'map-load-error',
+            )
+            return
+          }
+
           const data =
             loader === 'gzip'
               ? await readGzipMapFile(file)
