@@ -241,3 +241,55 @@ describe('fit targets: the classic bottoms and tops', () => {
     expect(Pieces.castleWallEnd).toBeTruthy()
   })
 })
+
+describe('saved fortress category scene', () => {
+  it('hides receivers on the supplied wallwalk-covered walls', async () => {
+    const { default: scene } = await import(
+      '../icon-studio/category-maps/Fortress.json'
+    )
+    const { rebuildBoardStateFromPieces } = await import(
+      '../data/rebuildBoardState'
+    )
+    const board = rebuildBoardStateFromPieces(scene.boardPieces)
+    const covered = computeCoveredFortressTops(board.boardHexes, Infinity)
+    for (const piece of scene.boardPieces.filter(
+      (piece) =>
+        ['cwe', 'cwc', 'cws'].includes(piece.inventoryID) &&
+        piece.altitude === 10 &&
+        ['S6Vc8LdNyP', 'OlFNttLGvq', 'Qw25v8GPhn'].includes(piece.uid),
+    )) {
+      expect(covered.has(piece.uid)).toBe(true)
+    }
+  })
+})
+
+describe('walls and arches on terrain', () => {
+  it('provides the same wallwalk level and represents the base without adding a piece', async () => {
+    const { makeTable, place, withGrassFloor } = await import('./helpers/board')
+    const floor = withGrassFloor(makeTable(7))
+    for (const id of [
+      Pieces.castleWallEnd,
+      Pieces.castleWallStraight,
+      Pieces.castleWallCorner,
+      Pieces.castleArch,
+    ]) {
+      const result = place({
+        board: floor,
+        pieceID: id,
+        at: floor.center,
+        altitude: 1,
+        uid: 'castle',
+      })
+      expect(result.error, id).toBeUndefined()
+      expect(
+        result.board.boardPieces.filter(({ uid }) => uid === 'castle'),
+      ).toHaveLength(1)
+      const column = Object.values(result.board.boardHexes).filter(
+        (hex) => hex.boardPieceUID === 'castle',
+      )
+      const origin = column.find((hex) => hex.isObstacleOrigin)
+      expect(origin?.obstacleHeight, id).toBe(9)
+      expect(Math.max(...column.map(({ altitude }) => altitude)), id).toBe(11)
+    }
+  })
+})

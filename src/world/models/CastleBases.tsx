@@ -30,21 +30,27 @@ const baseShape = (pieceID: string): CastleShape =>
 type Props = {
   boardHex: BoardHex
   onPointerUp: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
+  topCoveredOverride?: boolean
 }
 
 // These were made after the castle walls and are VERY SIMILAR. TODO: DRY
-export default function CastleBase({ boardHex, onPointerUp }: Props) {
+export default function CastleBase({
+  boardHex,
+  onPointerUp,
+  topCoveredOverride,
+}: Props) {
   // Loaded only for the invisible cap click targets used to paint on base tops.
   // biome-ignore lint/suspicious/noExplicitAny: <mesh names from Blender>
   const { nodes } = useDisposableGLTF('/adjustable-castle-walls.glb') as any
   // A piece on top hides the receiver (one shared board lookup)
-  const isTopCovered = useBoundStore((s) =>
+  const storeTopCovered = useBoundStore((s) =>
     isFortressTopCovered(
       s.boardHexes,
       s.viewingLevel,
       boardHex.boardPieceUID ?? '',
     ),
   )
+  const isTopCovered = topCoveredOverride ?? storeTopCovered
   const capUserData = fortressCapUserData(boardHex.boardPieceUID ?? '')
   const pieceID = boardHex.pieceID
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
@@ -125,10 +131,12 @@ export function CastleBasePreview({
   opacity,
   isCastleEnd,
   isCastleStraight,
+  isTopCovered = false,
 }: {
   opacity?: number
   isCastleEnd?: boolean
   isCastleStraight?: boolean
+  isTopCovered?: boolean
 }) {
   const color = hexTerrainColor[HexTerrain.castleBase]
   const opacityLevel = opacity ?? PIECE_PREVIEW_OPACITY
@@ -139,7 +147,7 @@ export function CastleBasePreview({
         'Base',
         isCastleEnd ? 'End' : isCastleStraight ? 'Straight' : 'Corner',
       )}
-      target={vsFitTarget('castleBase')}
+      target={vsFitTarget('castleBase', { isTopCovered })}
       color={color}
       isHighlighted={false}
       opacity={opacityLevel}

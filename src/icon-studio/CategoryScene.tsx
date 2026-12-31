@@ -4,6 +4,7 @@ import { SETTINGS_DEFAULTS } from '../local-storage/settings'
 import type { BoardPiece } from '../types'
 import { MapBoardPiece3D } from '../world/MapBoardPiece3D'
 import { MapHex3D } from '../world/maphex/MapHex3D'
+import { computeCoveredFortressTops } from '../world/models/fortressCover'
 import LandHexInstanced from '../world/models/LandHexInstanced'
 import ship from './category-maps/Ship.json'
 import shipVoid from './category-maps/Ship_Void.json'
@@ -29,6 +30,10 @@ export function CategoryScene({ id }: { id: string }) {
     () => rebuildBoardStateFromPieces(maps[id].boardPieces),
     [id],
   )
+  const coveredTops = useMemo(
+    () => computeCoveredFortressTops(board.boardHexes, Infinity),
+    [board.boardHexes],
+  )
   return (
     <>
       <LandHexInstanced
@@ -52,6 +57,7 @@ export function CategoryScene({ id }: { id: string }) {
         <MapHex3D
           key={hex.id}
           boardHex={hex}
+          fortressTopCovered={coveredTops.has(hex.boardPieceUID ?? '')}
           forceVisible
           presentationOnly
           onPointerUpPaintPiece={noop}
