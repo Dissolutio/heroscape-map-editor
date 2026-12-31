@@ -128,6 +128,23 @@ describe('Virtualscape binary export', () => {
     expect(pieceValues(loaded.boardPieces)).toEqual(pieceValues([piece]))
   })
 
+  it('round-trips missing map name and author as empty strings', () => {
+    const mapWithoutMetadata = {
+      ...map,
+      name: undefined,
+      author: undefined,
+    } as unknown as HexMap
+    const { parsed, loaded, skipped } = importWrittenMap(mapWithoutMetadata, [])
+
+    expect(skipped).toEqual([])
+    expect(parsed).toMatchObject({
+      name: '',
+      author: '',
+      tileCount: 0,
+    })
+    expect(loaded.boardPieces).toEqual([])
+  })
+
   it('shifts negative rows and columns while preserving the four-hex layout', () => {
     const positions = [
       { inventoryID: Pieces.grass1, x: 2, y: 2 },
