@@ -173,6 +173,9 @@ export function PieceOutlineLayer({
       geometry={batch.geometry}
       raycast={ignoreRaycast}
       frustumCulled={false}
+      // It writes no depth, so land drawn later would cover it. Without this,
+      // land mounted after it does: on every switch from 2D to 3D.
+      renderOrder={1}
       userData={{
         pieceOutlineUIDs: batch.outlinedUIDs,
         boxSelectionIgnore: true,
