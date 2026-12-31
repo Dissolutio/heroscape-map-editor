@@ -283,8 +283,8 @@ export function writeVirtualscapeMap(
 
   const writer = new BinaryWriter()
   writer.setFloat64(0.0007)
-  writer.writeCString(hexMap.name)
-  writer.writeCString(hexMap.author)
+  writer.writeCString(hexMap.name ?? '')
+  writer.writeCString(hexMap.author ?? '')
   writer.writeCString('')
   writer.writeScenario(hexMap.mapNotes ?? '')
   writer.setInt32(6)

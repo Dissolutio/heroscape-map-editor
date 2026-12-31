@@ -195,7 +195,7 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
   const levelsToExport = getCycleableLevels(boardPieces, boardHexes).filter(
     (level) => level >= 1 && level <= highestDrawnLevel,
   )
-  const sanitizedMapName = [...hexMap.name.trim()]
+  const sanitizedMapName = [...(hexMap.name ?? '').trim()]
     .map((character) => {
       const code = character.charCodeAt(0)
       return /[\\/:*?"<>|]/.test(character) || code < 32 ? '-' : character

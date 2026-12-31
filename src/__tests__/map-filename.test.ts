@@ -37,4 +37,9 @@ describe('getMapFilename', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0)
     expect(getMapFilename('')).toBe('Cliffs of Aasgard')
   })
+
+  it('uses the existing generated map name when the name is missing', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    expect(getMapFilename(undefined)).toBe('Cliffs of Aasgard')
+  })
 })
