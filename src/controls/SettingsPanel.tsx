@@ -274,7 +274,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-sm text-muted-foreground">
                         {missingSymmetryHexes.length > 0
-                          ? `${missingSymmetryHexes.length} hexes left to match`
+                          ? `${missingSymmetryHexes.length} ${missingSymmetryHexes.length === 1 ? 'hex' : 'hexes'} left to match`
                           : symmetryGuide.layout === 'thirdTurns' ||
                               symmetryGuide.layout === 'sixthTurns' ||
                               symmetryGuide.layout === 'bothMirrors'

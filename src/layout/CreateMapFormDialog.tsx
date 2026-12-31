@@ -370,7 +370,7 @@ export default function CreateMapFormDialog() {
             <div
               role="radiogroup"
               aria-label="Symmetry"
-              className="grid grid-cols-2 gap-2 md:grid-cols-4"
+              className="grid grid-cols-2 gap-2 md:grid-cols-3"
             >
               {[
                 ['off', 'Off', 'Free building'],

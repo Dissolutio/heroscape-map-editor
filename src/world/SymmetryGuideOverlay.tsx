@@ -25,6 +25,7 @@ import {
   HEXGRID_HEX_RADIUS,
   HEXGRID_SPACING,
 } from '../utils/constants'
+import { useResolvedTheme } from '../hooks/useResolvedTheme'
 import useBoundStore from '../store/store'
 import type { CubeCoordinate, HexMap } from '../types'
 
@@ -60,6 +61,7 @@ function addDashedStrip(
   start: Point3,
   end: Point3,
   width: number,
+  dashScale = 1,
 ) {
   const dx = end.x - start.x
   const dz = end.z - start.z
@@ -67,7 +69,7 @@ function addDashedStrip(
   if (length === 0) return
   const normalX = (-dz / length) * width * 0.5
   const normalZ = (dx / length) * width * 0.5
-  const dashLength = HEXGRID_HEX_RADIUS * HEXGRID_SPACING * 0.25
+  const dashLength = HEXGRID_HEX_RADIUS * HEXGRID_SPACING * 0.25 * dashScale
   const gapLength = dashLength * 0.55
   for (
     let distance = 0;
@@ -139,13 +141,7 @@ function createFillGeometry(hexes: CubeCoordinate[], y: number) {
   return finishGeometry(data)
 }
 
-function createOutlineGeometry(
-  groups: CubeCoordinate[][],
-  y: number,
-  axisRadius: number,
-  center: SymmetryCenter,
-  layout: string,
-) {
+function createOutlineGeometry(groups: CubeCoordinate[][], y: number) {
   const data: TriangleGeometryData = { vertices: [], indices: [] }
   const radius = HEXGRID_HEX_RADIUS * HEXGRID_SPACING
   const edgeWidth = radius * 0.1
@@ -184,6 +180,18 @@ function createOutlineGeometry(
       }
     }
   }
+  return finishGeometry(data)
+}
+
+/** The mirror lines, dotted, through the center. */
+function createAxisGeometry(
+  y: number,
+  axisRadius: number,
+  center: SymmetryCenter,
+  layout: SymmetryGuideSettings['layout'],
+) {
+  const data: TriangleGeometryData = { vertices: [], indices: [] }
+  const width = HEXGRID_HEX_RADIUS * HEXGRID_SPACING * 0.09
   const centerWorld = getWorldCenter(center)
   const axes =
     layout === 'leftRight'
@@ -218,7 +226,8 @@ function createOutlineGeometry(
             y,
             z: centerWorld.z,
           },
-      edgeWidth * 0.7,
+      width,
+      0.55,
     )
   }
   return finishGeometry(data)
@@ -253,7 +262,7 @@ function SymmetryGuideOverlayScene({
   const isPickingCenter = useBoundStore(
     (state) => state.isPickingSymmetryCenter,
   )
-  const theme = useBoundStore((state) => state.theme)
+  const theme = useResolvedTheme()
   const cancelCenterPick = useBoundStore(
     (state) => state.cancelSymmetryCenterPick,
   )
@@ -314,25 +323,19 @@ function SymmetryGuideOverlayScene({
     [groups, y],
   )
   const outlineGeometry = useMemo(
-    () =>
-      createOutlineGeometry(
-        groups,
-        y + 0.008,
-        axisRadius,
-        guide.center,
-        guide.layout,
-      ),
-    [axisRadius, groups, guide.center, guide.layout, y],
+    () => createOutlineGeometry(groups, y + 0.008),
+    [groups, y],
   )
-  const guideColor = useMemo(() => {
-    const fallback = theme === 'light' ? '#32683f' : '#16a34a'
-    if (typeof getComputedStyle === 'undefined') return fallback
-    return (
-      getComputedStyle(document.documentElement)
-        .getPropertyValue('--placement-ok')
-        .trim() || fallback
-    )
-  }, [theme])
+  const axisGeometry = useMemo(
+    () => createAxisGeometry(y + 0.02, axisRadius, guide.center, guide.layout),
+    [axisRadius, guide.center, guide.layout, y],
+  )
+  // The mirror lines and the center cross land of any color, so they are
+  // neutral. The outline is lighter in the dark theme, whose table is green.
+  const isDark = theme === 'dark'
+  const guideColor = isDark ? '#6ee7a0' : '#15803d'
+  const lineColor = isDark ? '#ffffff' : '#20342c'
+  const markFill = isDark ? '#20342c' : '#ffffff'
 
   useEffect(() => {
     if (isPickingCenter && !isTakingPicture) return
@@ -403,8 +406,9 @@ function SymmetryGuideOverlayScene({
     () => () => {
       fillGeometry.dispose()
       outlineGeometry.dispose()
+      axisGeometry.dispose()
     },
-    [fillGeometry, outlineGeometry],
+    [axisGeometry, fillGeometry, outlineGeometry],
   )
 
   if (!guide.isOn || isTakingPicture) return null
@@ -431,28 +435,34 @@ function SymmetryGuideOverlayScene({
           toneMapped={false}
         />
       </mesh>
-      <mesh
-        position={[centerWorld.x, y + 0.03, centerWorld.z]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        raycast={() => null}
-        renderOrder={102}
-      >
-        <ringGeometry args={[hexRadius * 0.13, hexRadius * 0.21, 24]} />
+      <mesh geometry={axisGeometry} raycast={() => null} renderOrder={102}>
         <meshBasicMaterial
-          color={guideColor}
+          color={lineColor}
+          transparent
+          opacity={0.75}
+          depthWrite={false}
           side={DoubleSide}
           toneMapped={false}
         />
       </mesh>
-      <mesh
-        position={[centerWorld.x, y + 0.031, centerWorld.z]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        raycast={() => null}
-        renderOrder={103}
-      >
-        <circleGeometry args={[hexRadius * 0.06, 16]} />
-        <meshBasicMaterial color={guideColor} toneMapped={false} />
-      </mesh>
+      {(
+        [
+          [0.34, lineColor],
+          [0.25, markFill],
+          [0.1, lineColor],
+        ] as const
+      ).map(([radius, color], index) => (
+        <mesh
+          key={radius}
+          position={[centerWorld.x, y + 0.03 + index * 0.002, centerWorld.z]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          raycast={() => null}
+          renderOrder={103 + index}
+        >
+          <circleGeometry args={[hexRadius * radius, 24]} />
+          <meshBasicMaterial color={color} transparent toneMapped={false} />
+        </mesh>
+      ))}
     </group>
   )
 }
