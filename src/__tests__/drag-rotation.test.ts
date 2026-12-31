@@ -679,6 +679,29 @@ describe('drag wheel listener lifecycle', () => {
     },
   )
 
+  it('does not start a placed-piece drag when Move pieces is off', () => {
+    windowTarget.dispatchEvent(
+      Object.assign(new Event('pointerup'), { button: 0 }),
+    )
+    const wasEnabled = useBoundStore.getState().isMovePiecesEnabled
+    useBoundStore.setState({ isMovePiecesEnabled: false })
+    try {
+      pressPieceForDrag(
+        {
+          button: 0,
+          nativeEvent: { clientX: 0, clientY: 0 },
+          point: { x: 0, y: 0, z: 0 },
+          stopPropagation: vi.fn(),
+        } as unknown as ThreeEvent<PointerEvent>,
+        'DRAG',
+      )
+
+      expect(getDragState().phase).toBe('idle')
+    } finally {
+      useBoundStore.setState({ isMovePiecesEnabled: wasEnabled })
+    }
+  })
+
   it('combines hotkey and wheel steps through the same drag rotation path', () => {
     const now = vi.spyOn(performance, 'now')
     now.mockReturnValueOnce(0).mockReturnValueOnce(WHEEL_ROTATION_COOLDOWN_MS)
