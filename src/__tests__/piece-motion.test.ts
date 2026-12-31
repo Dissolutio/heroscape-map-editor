@@ -5,6 +5,7 @@ import {
   getPieceMotionPose,
   getPieceMotionProgress,
   getRetargetedRotationTarget,
+  getRunningMotion,
   getShortestRotationDelta,
 } from '../data/pieceMotion'
 import { rotateGroupAroundPivot } from '../data/rotateGroup'
@@ -81,6 +82,17 @@ describe('piece motion', () => {
     )[0]
     if (!first || !reverse) throw new Error('Expected motions')
     expect(getRetargetedRotationTarget(first, reverse)).toBe(5)
+  })
+
+  it('does not carry a finished turn into the next one', () => {
+    const [first] = createPieceMotions(
+      [piece({ rotation: 5 })],
+      [piece({ rotation: 0 })],
+      0,
+    )
+    expect(getRunningMotion(first, PIECE_MOTION_DURATION_MS - 1)).toBe(first)
+    // Its pose is back at 0 while its target is 6: continuing adds a full spin
+    expect(getRunningMotion(first, PIECE_MOTION_DURATION_MS)).toBeUndefined()
   })
 
   it('uses one shared pivot for every member of a rigid group turn', () => {

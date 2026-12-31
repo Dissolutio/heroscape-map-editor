@@ -60,6 +60,17 @@ export function getPieceMotionPose(motion: PieceMotion, time: number) {
   }
 }
 
+/**
+ * The motion a new one should continue from. A finished motion can wait a frame
+ * to be cleared, and its unwrapped target would add a full spin.
+ */
+export function getRunningMotion<T extends PieceMotion>(
+  motion: T | undefined,
+  time: number,
+) {
+  return motion && getPieceMotionProgress(motion, time) < 1 ? motion : undefined
+}
+
 export function getRetargetedRotationTarget(
   active: PieceMotion,
   next: PieceMotion,

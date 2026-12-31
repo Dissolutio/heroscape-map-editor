@@ -17,6 +17,7 @@ import {
   getPieceMotionPose,
   getPieceMotionProgress,
   getRetargetedRotationTarget,
+  getRunningMotion,
 } from '../data/pieceMotion'
 import { piecesSoFar } from '../data/pieces'
 import useBoundStore from '../store/store'
@@ -308,14 +309,14 @@ export function PieceMotionLayer(props: PieceMotionLayerProps) {
           }
         }
         for (const motion of nextMotions) {
-          const previousMotion = activeMotions.get(motion.uid)
+          const active = activeMotions.get(motion.uid)
+          const activeTime =
+            active && !active.hasStarted && !active.useExistingVisuals
+              ? active.startedAt
+              : now
+          const previousMotion = getRunningMotion(active, activeTime)
           const from = previousMotion
-            ? getPieceMotionPose(
-                previousMotion,
-                previousMotion.hasStarted || previousMotion.useExistingVisuals
-                  ? now
-                  : previousMotion.startedAt,
-              )
+            ? getPieceMotionPose(previousMotion, activeTime)
             : motion.from
           const rotationTarget = previousMotion
             ? getRetargetedRotationTarget(previousMotion, motion)

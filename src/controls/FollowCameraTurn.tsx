@@ -11,7 +11,7 @@ export function FollowCameraTurn({
   cameraControlsRef,
   children,
 }: {
-  cameraControlsRef: RefObject<CameraControls>
+  cameraControlsRef?: RefObject<CameraControls>
   children: ReactNode
 }) {
   const wrapper = useRef<HTMLDivElement>(null)
@@ -23,7 +23,7 @@ export function FollowCameraTurn({
     const update = () => {
       const angle = isBirdsEye
         ? 0
-        : (cameraControlsRef.current?.azimuthAngle ?? 0)
+        : (cameraControlsRef?.current?.azimuthAngle ?? 0)
       if (angle !== last) {
         wrapper.current?.style.setProperty('--camera-turn', `${angle}rad`)
         last = angle
