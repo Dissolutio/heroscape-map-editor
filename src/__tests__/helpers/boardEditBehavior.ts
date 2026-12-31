@@ -121,8 +121,12 @@ export function captureBoardEditTrace(
       current,
       markerFootprints,
       contacts,
-      pastStates: [...pastStates],
-      futureStates: [...futureStates],
+      pastStates: pastStates.map(
+        ({ symmetryGuide: _symmetryGuide, ...snapshot }) => snapshot,
+      ),
+      futureStates: futureStates.map(
+        ({ symmetryGuide: _symmetryGuide, ...snapshot }) => snapshot,
+      ),
     }
   })
 }

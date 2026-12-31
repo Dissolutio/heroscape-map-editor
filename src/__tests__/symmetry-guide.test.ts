@@ -6,13 +6,11 @@ import {
   getLandHexesBySurface,
   getMissingSymmetryHexCount,
   getSymmetryGuideLineLength,
-  getSymmetryGuideTransition,
   getMissingSymmetryGroups,
   getMissingSymmetryHexes,
   getSymmetryImages,
   isAllowedSymmetryCenter,
   nearestAllowedSymmetryCenter,
-  rememberSymmetryGuideTransition,
   transformSymmetryGuideCenter,
   getDefaultSymmetryGuideSettings,
   getSymmetryGuideSettingsForMap,
@@ -23,7 +21,6 @@ import {
 import {
   HexTerrain,
   type BoardHex,
-  type BoardPiece,
   type CubeCoordinate,
   type HexMap,
 } from '../types'
@@ -258,6 +255,13 @@ describe('symmetry guide geometry', () => {
     ])
     expect(
       getMissingSymmetryHexCount(
+        getLandHexesBySurface(boardHexes, 2),
+        'halfTurn',
+        { q: 0.5, r: 0 },
+      ),
+    ).toBe(1)
+    expect(
+      getMissingSymmetryHexCount(
         getLandHexesBySurface(boardHexes, 2, true),
         'halfTurn',
         { q: 0.5, r: 0 },
@@ -275,6 +279,37 @@ describe('symmetry guide geometry', () => {
     ).toBe(15)
   })
 
+  it('sizes infinite-map lines using land above the viewing level', () => {
+    const makeHex = (q: number, altitude: number) =>
+      ({
+        q,
+        r: 0,
+        s: -q,
+        altitude,
+        terrain: HexTerrain.grass,
+        boardPieceUID: `piece-${altitude}`,
+      }) as BoardHex
+    const boardHexes = [makeHex(0, 1), makeHex(3, 3)].reduce<
+      Record<string, BoardHex>
+    >((hexes, hex) => {
+      hexes[`${hex.altitude}~${hex.q}~${hex.r}`] = hex
+      return hexes
+    }, {})
+    const allLand = getLandHexesBySurface(
+      boardHexes,
+      Number.POSITIVE_INFINITY,
+      true,
+    )
+
+    expect(allLand.map(({ level }) => level)).toEqual([1, 3])
+    expect(
+      getSymmetryGuideLineLength(
+        { q: 0, r: 0 },
+        allLand.flatMap(({ hexes }) => hexes),
+      ),
+    ).toBe(6)
+  })
+
   it('moves and turns the center with whole-map transforms', () => {
     expect(
       transformSymmetryGuideCenter({ q: 0.5, r: 0 }, 'halfTurn', {
@@ -289,53 +324,6 @@ describe('symmetry guide geometry', () => {
         direction: 1,
       }),
     ).toEqual({ q: 0, r: 0.5 })
-  })
-
-  it('keeps forward and reverse transform metadata for undo and redo', () => {
-    const before: BoardPiece[] = []
-    const after: BoardPiece[] = []
-    const beforeMap: HexMap = {
-      id: 'transition-before',
-      name: '',
-      author: '',
-      shape: 'infinite',
-      length: 0,
-      width: 0,
-    }
-    const afterMap = { ...beforeMap }
-    const transform = {
-      kind: 'rotate',
-      pivot: { q: 0, r: 0 },
-      direction: 1,
-    } as const
-    rememberSymmetryGuideTransition(
-      before,
-      beforeMap,
-      after,
-      afterMap,
-      transform,
-    )
-
-    expect(
-      getSymmetryGuideTransition(before, beforeMap, after, afterMap),
-    ).toEqual(transform)
-    const reverse = getSymmetryGuideTransition(
-      after,
-      afterMap,
-      before,
-      beforeMap,
-    )
-    expect(reverse).toEqual({ ...transform, direction: -1 })
-    const turned = transformSymmetryGuideCenter(
-      { q: 0.5, r: 0 },
-      'halfTurn',
-      transform,
-    )
-    if (!reverse) throw new Error('Expected a reverse symmetry transform')
-    expect(transformSymmetryGuideCenter(turned, 'halfTurn', reverse)).toEqual({
-      q: 0.5,
-      r: 0,
-    })
   })
 
   it.each([

@@ -1,5 +1,5 @@
 import { mapTableHexes } from './fitMapToPieces'
-import type { BoardHexes, BoardPieces, CubeCoordinate, HexMap } from '../types'
+import type { BoardHexes, CubeCoordinate, HexMap } from '../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
 import { getSurfaceAltitudeByPieceUID } from '../utils/map-utils'
 
@@ -26,80 +26,6 @@ export type SymmetryGuideSettings = {
   isOn: boolean
   layout: SymmetryLayout
   center: SymmetryCenter
-}
-
-type SymmetryGuideTransition = {
-  forward: SymmetryGuideTransform
-  reverse: SymmetryGuideTransform
-}
-
-const symmetryGuideTransitions = new WeakMap<
-  BoardPieces,
-  WeakMap<
-    HexMap,
-    WeakMap<BoardPieces, WeakMap<HexMap, SymmetryGuideTransition>>
-  >
->()
-
-function reverseSymmetryGuideTransform(
-  transform: SymmetryGuideTransform,
-): SymmetryGuideTransform {
-  return transform.kind === 'translate'
-    ? {
-        kind: 'translate',
-        offset: { q: -transform.offset.q, r: -transform.offset.r },
-      }
-    : {
-        ...transform,
-        direction: transform.direction === 1 ? -1 : 1,
-      }
-}
-
-export function rememberSymmetryGuideTransition(
-  fromPieces: BoardPieces,
-  fromMap: HexMap,
-  toPieces: BoardPieces,
-  toMap: HexMap,
-  transform: SymmetryGuideTransform,
-) {
-  if (fromPieces === toPieces && fromMap === toMap) return
-  const fromMaps =
-    symmetryGuideTransitions.get(fromPieces) ??
-    new WeakMap<
-      HexMap,
-      WeakMap<BoardPieces, WeakMap<HexMap, SymmetryGuideTransition>>
-    >()
-  const toPiecesMap =
-    fromMaps.get(fromMap) ??
-    new WeakMap<BoardPieces, WeakMap<HexMap, SymmetryGuideTransition>>()
-  const toMaps =
-    toPiecesMap.get(toPieces) ?? new WeakMap<HexMap, SymmetryGuideTransition>()
-  toMaps.set(toMap, {
-    forward: transform,
-    reverse: reverseSymmetryGuideTransform(transform),
-  })
-  toPiecesMap.set(toPieces, toMaps)
-  fromMaps.set(fromMap, toPiecesMap)
-  symmetryGuideTransitions.set(fromPieces, fromMaps)
-}
-
-export function getSymmetryGuideTransition(
-  fromPieces: BoardPieces,
-  fromMap: HexMap,
-  toPieces: BoardPieces,
-  toMap: HexMap,
-): SymmetryGuideTransform | undefined {
-  const direct = symmetryGuideTransitions
-    .get(fromPieces)
-    ?.get(fromMap)
-    ?.get(toPieces)
-    ?.get(toMap)
-  if (direct) return direct.forward
-  return symmetryGuideTransitions
-    .get(toPieces)
-    ?.get(toMap)
-    ?.get(fromPieces)
-    ?.get(fromMap)?.reverse
 }
 
 export function sanitizeSymmetryGuideSettings(

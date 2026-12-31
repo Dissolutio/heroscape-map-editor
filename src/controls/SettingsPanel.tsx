@@ -15,7 +15,7 @@ import useEvent from '../hooks/useEvent'
 import HotkeysDialog from '../layout/HotkeysDialog'
 import { isLookSettingsAvailable } from '../layout/lookSettingsVisibility'
 import type { GraphicsTier } from '../local-storage/settings'
-import useBoundStore from '../store/store'
+import useBoundStore, { setSymmetryGuideWithoutUndo } from '../store/store'
 import { PHONE_DOCK_QUERY } from './buildDock/layout'
 import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { EVENTS } from '../utils/constants'
@@ -141,7 +141,6 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const leftHandedLayout = useBoundStore((s) => s.isLeftHandedLayout)
   const setLeftHandedLayout = useBoundStore((s) => s.toggleIsLeftHandedLayout)
   const savedSymmetryGuide = useBoundStore((s) => s.symmetryGuide)
-  const setSymmetryGuide = useBoundStore((s) => s.setSymmetryGuide)
   const startSymmetryCenterPick = useBoundStore(
     (s) => s.startSymmetryCenterPick,
   )
@@ -151,7 +150,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const hexMap = useBoundStore((s) => s.hexMap)
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
-  const is3D = useBoundStore((s) => !s.isPdfOpen)
+  const cameraMode = useBoundStore((s) => s.cameraMode)
+  const is3D = cameraMode !== 'birdsEye'
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const symmetryGuide = React.useMemo(
     () => getSymmetryGuideSettingsForMap(savedSymmetryGuide, hexMap),
@@ -244,7 +244,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                       size="sm"
                       checked={symmetryGuide.isOn}
                       onChange={(event) =>
-                        setSymmetryGuide({
+                        setSymmetryGuideWithoutUndo({
                           ...symmetryGuide,
                           isOn: event.target.checked,
                         })
@@ -258,7 +258,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                       label="Layout"
                       value={symmetryGuide.layout}
                       onValueChange={(layout: SymmetryLayout) =>
-                        setSymmetryGuide({
+                        setSymmetryGuideWithoutUndo({
                           ...symmetryGuide,
                           layout,
                           center: nearestAllowedSymmetryCenter(

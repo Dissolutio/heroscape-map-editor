@@ -202,23 +202,12 @@ export const ResizeShiftPanel = ({
     frameMap = false,
     symmetryTransform?: SymmetryGuideTransform,
   ) => {
-    const previousState = useBoundStore.getState()
-    const previousPieces = previousState.boardPieces
-    const previousMap = previousState.hexMap
     const map = buildupJsonFileMap(boardPieces, hexMap, [], savedSelections)
     onMapLoad(frameMap)
-    loadMap(map)
-    if (symmetryTransform) {
-      const state = useBoundStore.getState()
-      state.trackSymmetryGuideTransition(
-        previousPieces,
-        previousMap,
-        state.boardPieces,
-        state.hexMap,
-        symmetryTransform,
-      )
-      state.applySymmetryGuideTransform(symmetryTransform)
-    }
+    loadMap(
+      map,
+      symmetryTransform ? { symmetryGuideTransform: symmetryTransform } : {},
+    )
   }
 
   const previewAllPiecesMove = (direction: number) => {

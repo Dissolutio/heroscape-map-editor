@@ -53,6 +53,7 @@ export function redoWithSelectionRestore() {
 }
 
 function restoreTouchedSelection(record: UndoSelectionRestoreRecord) {
+  if (record.skipSelectionRestore) return
   const state = useBoundStore.getState()
   const markerExists =
     record.objectiveMarkerUID &&

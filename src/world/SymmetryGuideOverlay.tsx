@@ -28,7 +28,9 @@ import {
   HEXGRID_SPACING,
 } from '../utils/constants'
 import { useResolvedTheme } from '../hooks/useResolvedTheme'
-import useBoundStore from '../store/store'
+import useBoundStore, {
+  cancelSymmetryCenterPick as cancelCenterPick,
+} from '../store/store'
 import type { CubeCoordinate, HexMap } from '../types'
 
 type Point3 = { x: number; y: number; z: number }
@@ -260,15 +262,13 @@ function SymmetryGuideOverlayScene({
   const camera = useThree((state) => state.camera)
   const boardHexes = useBoundStore((state) => state.boardHexes)
   const viewingLevel = useBoundStore((state) => state.viewingLevel)
-  const isPdfOpen = useBoundStore((state) => state.isPdfOpen)
+  const cameraMode = useBoundStore((state) => state.cameraMode)
+  const is3D = cameraMode !== 'birdsEye'
   const isTakingPicture = useBoundStore((state) => state.isTakingPicture)
   const isPickingCenter = useBoundStore(
     (state) => state.isPickingSymmetryCenter,
   )
   const theme = useResolvedTheme()
-  const cancelCenterPick = useBoundStore(
-    (state) => state.cancelSymmetryCenterPick,
-  )
   const setCenter = useBoundStore((state) => state.setSymmetryGuideCenter)
   const setPreviewCenter = useBoundStore(
     (state) => state.setSymmetryGuidePreviewCenter,
@@ -293,9 +293,16 @@ function SymmetryGuideOverlayScene({
   const landSurfaces = useMemo(
     () =>
       guide.isOn && !isTakingPicture
-        ? getLandHexesBySurface(boardHexes, viewingLevel, !isPdfOpen)
+        ? getLandHexesBySurface(boardHexes, viewingLevel, is3D)
         : [],
-    [boardHexes, guide.isOn, isPdfOpen, isTakingPicture, viewingLevel],
+    [boardHexes, guide.isOn, is3D, isTakingPicture, viewingLevel],
+  )
+  const allLandSurfaces = useMemo(
+    () =>
+      guide.isOn && !isTakingPicture
+        ? getLandHexesBySurface(boardHexes, Number.POSITIVE_INFINITY, true)
+        : [],
+    [boardHexes, guide.isOn, isTakingPicture],
   )
   const effectiveGuide = useMemo(
     () => (previewCenter ? { ...guide, center: previewCenter } : guide),
@@ -327,7 +334,7 @@ function SymmetryGuideOverlayScene({
       return Math.max(
         8,
         getSymmetryGuideLineLength(effectiveGuide.center, [
-          ...landSurfaces.flatMap(({ hexes }) => hexes),
+          ...allLandSurfaces.flatMap(({ hexes }) => hexes),
           ...outlinedHexes,
         ]) *
           Math.sqrt(3) *
@@ -351,7 +358,7 @@ function SymmetryGuideOverlayScene({
     centerWorld.z,
     effectiveGuide.center,
     hexMap,
-    landSurfaces,
+    allLandSurfaces,
     outlinedHexes,
   ])
   const surfaceGeometries = useMemo(
@@ -405,7 +412,7 @@ function SymmetryGuideOverlayScene({
     if (isPickingCenter && !isTakingPicture) return
     if (isPickingCenter) cancelCenterPick()
     closeSnackbar('symmetry-guide-center')
-  }, [cancelCenterPick, closeSnackbar, isPickingCenter, isTakingPicture])
+  }, [closeSnackbar, isPickingCenter, isTakingPicture])
 
   useEffect(() => {
     if (!isPickingCenter || isTakingPicture) return
@@ -546,7 +553,6 @@ function SymmetryGuideOverlayScene({
     }
   }, [
     camera,
-    cancelCenterPick,
     canvas,
     closeSnackbar,
     isPickingCenter,
@@ -641,11 +647,11 @@ function SymmetryGuideOverlayScene({
             raycast={() => null}
             renderOrder={103}
           >
-            <circleGeometry args={[hexRadius * 0.035, 12]} />
+            <circleGeometry args={[hexRadius * 0.09, 12]} />
             <meshBasicMaterial
-              color={guideColor}
+              color={lineColor}
               transparent
-              opacity={isDark ? 0.65 : 0.5}
+              opacity={0.45}
               toneMapped={false}
             />
           </mesh>

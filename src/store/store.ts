@@ -1,7 +1,7 @@
 import { enqueueSnackbar } from 'notistack'
 import { temporal } from 'zundo'
 import { create } from 'zustand'
-import { getSymmetryGuideTransition } from '../data/symmetryGuide'
+import { nearestAllowedSymmetryCenter } from '../data/symmetryGuide'
 import { LS_KEYS } from '../local-storage/keys'
 import { createMapAutosave } from '../local-storage/mapAutosave'
 import { safeRemove, safeSetItem } from '../local-storage/safeStorage'
@@ -16,10 +16,15 @@ import createMapSlice, { type MapSlice } from './map-slice'
 import createUISlice, {
   EMPTY_UNDO_SELECTION_RESTORE,
   type UISlice,
+  type UndoSelectionRestoreRecord,
 } from './ui-slice'
+import type { SymmetryGuideSettings } from '../data/symmetryGuide'
 import { UNDO_LIMIT } from './undoLimit'
 
 export type AppState = MapSlice & UISlice & ActionLogSlice
+export type AppTemporalSnapshot = Partial<Omit<AppState, 'symmetryGuide'>> & {
+  symmetryGuide?: Pick<SymmetryGuideSettings, 'mapId' | 'center'>
+}
 
 let temporalHistoryWasSaved = false
 let temporalHistoryWasDiscarded = false
@@ -42,6 +47,10 @@ const useBoundStore = create<AppState>()(
             boardPieces: state.boardPieces,
             hexMap: state.hexMap,
             objectiveMarkers: state.hexMap.objectiveMarkers,
+            symmetryGuide: {
+              mapId: state.symmetryGuide.mapId,
+              center: state.symmetryGuide.center,
+            },
             viewingLevel: state.viewingLevel,
           }
         },
@@ -49,7 +58,12 @@ const useBoundStore = create<AppState>()(
           pastState.boardHexes === currentState.boardHexes &&
           pastState.boardPieces === currentState.boardPieces &&
           pastState.hexMap === currentState.hexMap &&
-          pastState.objectiveMarkers === currentState.objectiveMarkers,
+          pastState.objectiveMarkers === currentState.objectiveMarkers &&
+          pastState.symmetryGuide.mapId === currentState.symmetryGuide.mapId &&
+          pastState.symmetryGuide.center.q ===
+            currentState.symmetryGuide.center.q &&
+          pastState.symmetryGuide.center.r ===
+            currentState.symmetryGuide.center.r,
         onSave: () => {
           const actions = useBoundStore.getState()
           const record =
@@ -65,6 +79,16 @@ const useBoundStore = create<AppState>()(
 
 let knownPastCount = useBoundStore.temporal.getState().pastStates.length
 let knownFutureCount = useBoundStore.temporal.getState().futureStates.length
+let symmetryGuidePickHistoryCheckpoint:
+  | {
+      pastStates: AppTemporalSnapshot[]
+      futureStates: AppTemporalSnapshot[]
+      pendingUndoSelectionRestore: UndoSelectionRestoreRecord | null
+      pendingUndoSelectionRestoreStack: UndoSelectionRestoreRecord[]
+      pendingRedoSelectionRestoreStack: UndoSelectionRestoreRecord[]
+    }
+  | undefined
+
 useBoundStore.temporal.subscribe((state) => {
   const pastCount = state.pastStates.length
   const futureCount = state.futureStates.length
@@ -93,19 +117,54 @@ const mapAutosave = createMapAutosave(useBoundStore)
 export const flushMapAutosave = () => mapAutosave.flush()
 
 useBoundStore.subscribe((state, previous) => {
-  if (
-    state.boardPieces === previous.boardPieces &&
-    state.hexMap === previous.hexMap
-  ) {
-    return
+  if (!previous.isPickingSymmetryCenter && state.isPickingSymmetryCenter) {
+    const temporal = useBoundStore.temporal.getState()
+    const selectionState = useBoundStore.getState()
+    const copyRecord = (
+      record: UndoSelectionRestoreRecord | null,
+    ): UndoSelectionRestoreRecord | null =>
+      record ? { ...record, pieceUIDs: [...record.pieceUIDs] } : null
+    const copyRecords = (records: UndoSelectionRestoreRecord[]) =>
+      records.map((record) => ({
+        ...record,
+        pieceUIDs: [...record.pieceUIDs],
+      }))
+    symmetryGuidePickHistoryCheckpoint = {
+      pastStates: [...temporal.pastStates],
+      futureStates: [...temporal.futureStates],
+      pendingUndoSelectionRestore: copyRecord(
+        selectionState.pendingUndoSelectionRestore,
+      ),
+      pendingUndoSelectionRestoreStack: copyRecords(
+        selectionState.pendingUndoSelectionRestoreStack,
+      ),
+      pendingRedoSelectionRestoreStack: copyRecords(
+        selectionState.pendingRedoSelectionRestoreStack,
+      ),
+    }
   }
-  const transform = getSymmetryGuideTransition(
-    previous.boardPieces,
-    previous.hexMap,
-    state.boardPieces,
-    state.hexMap,
-  )
-  if (transform) state.applySymmetryGuideTransform(transform)
+
+  if (previous.isPickingSymmetryCenter && !state.isPickingSymmetryCenter) {
+    symmetryGuidePickHistoryCheckpoint = undefined
+  }
+
+  const restoredGuide = state.symmetryGuide
+  if (
+    typeof restoredGuide.isOn !== 'boolean' ||
+    typeof restoredGuide.layout !== 'string'
+  ) {
+    const previousGuide = previous.symmetryGuide
+    useBoundStore.setState({
+      symmetryGuide: {
+        ...previousGuide,
+        mapId: restoredGuide.mapId,
+        center: nearestAllowedSymmetryCenter(
+          restoredGuide.center,
+          previousGuide.layout,
+        ),
+      },
+    })
+  }
 })
 
 const settingsWriter = createSettingsWriter(
@@ -141,6 +200,12 @@ const settingsWriter = createSettingsWriter(
 )
 
 useBoundStore.subscribe((state, previous) => {
+  if (
+    typeof state.symmetryGuide.isOn !== 'boolean' ||
+    typeof state.symmetryGuide.layout !== 'string'
+  ) {
+    return
+  }
   const currentSettings = pickSettings(state)
   const previousSettings = pickSettings(previous)
   if (settingsChanged(previousSettings, currentSettings)) {
@@ -161,7 +226,7 @@ if (typeof window !== 'undefined') {
 export default useBoundStore
 
 export function discardTemporalHistoryEntry(
-  snapshot: Partial<AppState> | undefined,
+  snapshot: AppTemporalSnapshot | undefined,
 ) {
   if (!snapshot) return
   const temporalState = useBoundStore.temporal.getState()
@@ -174,6 +239,42 @@ export function discardTemporalHistoryEntry(
     ),
   })
   useBoundStore.getState().discardUndoSelectionRestoreAt(index)
+}
+
+export function setSymmetryGuideWithoutUndo(settings: SymmetryGuideSettings) {
+  const temporal = useBoundStore.temporal.getState()
+  temporal.pause()
+  try {
+    useBoundStore.getState().setSymmetryGuide(settings)
+  } finally {
+    temporal.resume()
+  }
+}
+
+export function cancelSymmetryCenterPick() {
+  const checkpoint = symmetryGuidePickHistoryCheckpoint
+  const temporal = useBoundStore.temporal.getState()
+  temporal.pause()
+  try {
+    useBoundStore.getState().cancelSymmetryCenterPick()
+    if (checkpoint) {
+      temporalHistoryWasDiscarded = true
+      useBoundStore.temporal.setState({
+        pastStates: checkpoint.pastStates,
+        futureStates: checkpoint.futureStates,
+      })
+      useBoundStore.setState({
+        pendingUndoSelectionRestore: checkpoint.pendingUndoSelectionRestore,
+        pendingUndoSelectionRestoreStack:
+          checkpoint.pendingUndoSelectionRestoreStack,
+        pendingRedoSelectionRestoreStack:
+          checkpoint.pendingRedoSelectionRestoreStack,
+      })
+    }
+  } finally {
+    temporal.resume()
+  }
+  symmetryGuidePickHistoryCheckpoint = undefined
 }
 
 export function saveMapPortraitWithoutUndo(portrait: string) {

@@ -52,23 +52,11 @@ export function useConvertMapShape() {
         return
       }
 
-      const previousState = useBoundStore.getState()
-      const previousPieces = previousState.boardPieces
-      const previousMap = previousState.hexMap
-      loadMap(convertedMap)
-      const state = useBoundStore.getState()
       const transform = {
         kind: 'translate' as const,
         offset: result.offset ?? { q: 0, r: 0 },
       }
-      state.trackSymmetryGuideTransition(
-        previousPieces,
-        previousMap,
-        state.boardPieces,
-        state.hexMap,
-        transform,
-      )
-      state.applySymmetryGuideTransform(transform)
+      loadMap(convertedMap, { symmetryGuideTransform: transform })
       enqueueSnackbar({
         message:
           targetShape === 'infinite'

@@ -21,7 +21,7 @@ import { useSnackbar } from 'notistack'
 import * as React from 'react'
 import { useLocation } from 'wouter'
 import { ROUTES } from '../ROUTES'
-import useBoundStore from '../store/store'
+import useBoundStore, { setSymmetryGuideWithoutUndo } from '../store/store'
 import {
   DEFAULT_NEW_HEXAGON_MAP_SIZE,
   DEFAULT_NEW_RECTANGLE_MAP_LENGTH,
@@ -210,15 +210,13 @@ export default function CreateMapFormDialog() {
     }
     terrainDraft.commitSettings()
     loadMap(editedMapState)
-    useBoundStore
-      .getState()
-      .setSymmetryGuide(
-        getDefaultSymmetryGuideSettings(
-          editedMapState.hexMap,
-          symmetryLayout === 'off' ? 'halfTurn' : symmetryLayout,
-          symmetryLayout !== 'off',
-        ),
-      )
+    setSymmetryGuideWithoutUndo(
+      getDefaultSymmetryGuideSettings(
+        editedMapState.hexMap,
+        symmetryLayout === 'off' ? 'halfTurn' : symmetryLayout,
+        symmetryLayout !== 'off',
+      ),
+    )
     prepareNewMapPenMode()
     changeMapNotes(newMapNotes)
     addMapPortraitBase64('')
