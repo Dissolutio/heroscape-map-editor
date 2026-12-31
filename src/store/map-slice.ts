@@ -1491,13 +1491,11 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
     const hexMap = isEqual(current.hexMap, mapState.hexMap)
       ? current.hexMap
       : mapState.hexMap
+    // Only a move of this same map moves the center. A page load also comes
+    // through here, before the map is set: the guide saved for it must stay.
     const currentSymmetryGuide = getSymmetryGuideSettingsForMap(
       current.symmetryGuide,
       current.hexMap,
-    )
-    const targetSymmetryGuide = getSymmetryGuideSettingsForMap(
-      currentSymmetryGuide,
-      mapState.hexMap,
     )
     const symmetryGuide =
       options.symmetryGuideTransform && current.hexMap.id === mapState.hexMap.id
@@ -1509,7 +1507,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
               options.symmetryGuideTransform,
             ),
           }
-        : targetSymmetryGuide
+        : getSymmetryGuideSettingsForMap(current.symmetryGuide, mapState.hexMap)
     // A map with community custom (VC) pieces turns Include VC unit/terrain
     // data on. It is a setting, not map state: no undo step, no autosave.
     const turnsOnVC =

@@ -60,7 +60,6 @@ import {
 import {
   type BoardHex,
   type BoardPiece,
-  type HexMap,
   PICK_PEN_MODE,
   PiecePrefixes,
   type PieceInventory,

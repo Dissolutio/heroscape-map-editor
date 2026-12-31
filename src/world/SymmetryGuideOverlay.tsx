@@ -519,6 +519,17 @@ function SymmetryGuideOverlayScene({
       const point = getMapCoords(event)
       if (!point) return
       setCenter(point, event.pointerType === 'touch')
+      // The click after this release would clear the selection
+      const swallowClick = (click: MouseEvent) =>
+        click.stopImmediatePropagation()
+      window.addEventListener('click', swallowClick, {
+        capture: true,
+        once: true,
+      })
+      window.setTimeout(
+        () => window.removeEventListener('click', swallowClick, true),
+        50,
+      )
     }
     const onPointerCancel = (event: PointerEvent) => {
       activeTouches.delete(event.pointerId)

@@ -844,6 +844,22 @@ describe('real store undo and redo', () => {
     expect(store.getState().symmetryGuide.center).toEqual(otherCenter)
   })
 
+  it('keeps the saved guide when its own map loads after a page reload', () => {
+    const savedGuide = {
+      mapId: hexMap.id,
+      isOn: true,
+      layout: 'halfTurn' as const,
+      center: { q: 2.5, r: 3 },
+    }
+    loadWithoutHistory(
+      buildupJsonFileMap([], { ...hexMap, id: 'store-history-start-map' }),
+    )
+    setSymmetryGuideWithoutHistory(savedGuide)
+
+    store.getState().loadMap(loadedMap())
+    expect(store.getState().symmetryGuide).toEqual(savedGuide)
+  })
+
   it('does not add history for a guide layout change and center snap', () => {
     const snappedCenter = nearestAllowedSymmetryCenter(
       { q: 0.5, r: 0 },

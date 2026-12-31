@@ -309,7 +309,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                               action: (
                                 <Button
                                   size="sm"
-                                  variant="ghost"
+                                  variant="plain-outline"
                                   onClick={() => {
                                     finishSymmetryCenterPick()
                                     closeSnackbar('symmetry-guide-center')
