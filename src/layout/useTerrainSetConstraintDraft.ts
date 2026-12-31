@@ -39,7 +39,7 @@ export function useTerrainSetConstraintDraft({ open, initialSetsUsed }: Args) {
   )
   const [draft, setDraft] = React.useState<TerrainSetConstraintDraft>({
     setsUsed: [],
-    source: 'none',
+    source: 'setsUsed',
     includeVCContent: false,
     customConstraintInventory: {},
     customConstraintInventoryFileName: '',
@@ -57,10 +57,7 @@ export function useTerrainSetConstraintDraft({ open, initialSetsUsed }: Args) {
     const setsUsed = [...initialSetsUsed]
     setDraft({
       setsUsed,
-      source: getTerrainConstraintSourceForPicker(
-        terrainConstraintSource,
-        setsUsed,
-      ),
+      source: getTerrainConstraintSourceForPicker(terrainConstraintSource),
       includeVCContent,
       customConstraintInventory,
       customConstraintInventoryFileName,
@@ -79,14 +76,14 @@ export function useTerrainSetConstraintDraft({ open, initialSetsUsed }: Args) {
     setDraft((current) => ({
       ...current,
       setsUsed,
-      source: getTerrainConstraintSourceForPicker(current.source, setsUsed),
+      source: getTerrainConstraintSourceForPicker(current.source),
     }))
   }, [])
 
   const setSource = React.useCallback((source: TerrainConstraintSource) => {
     setDraft((current) => ({
       ...current,
-      source: getTerrainConstraintSourceForPicker(source, current.setsUsed),
+      source: getTerrainConstraintSourceForPicker(source),
     }))
   }, [])
 

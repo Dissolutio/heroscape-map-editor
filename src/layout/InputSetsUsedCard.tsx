@@ -89,7 +89,7 @@ export function InputSetsUsedCard({
             className="min-h-11"
             onClick={() => {
               setImportResult(undefined)
-              onSourceChange(draft.setsUsed.length > 0 ? 'setsUsed' : 'none')
+              onSourceChange('setsUsed')
             }}
           >
             Use terrain sets instead

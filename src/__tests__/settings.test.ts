@@ -612,6 +612,14 @@ describe('settings persistence', () => {
     expect(values.get(LS_KEYS.settings)).toBe(staleSettings)
   })
 
+  it("reads a saved constraint source of 'none' as the map's own sets", () => {
+    localStorage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({ v: 1, values: { terrainConstraintSource: 'none' } }),
+    )
+    expect(loadSettings().terrainConstraintSource).toBe('setsUsed')
+  })
+
   it('ignores the retired transparent-glyph-spaces setting', () => {
     const staleSettings = JSON.stringify({
       v: 1,
