@@ -231,10 +231,16 @@ canvas {
   color: var(--card-foreground);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
 }
+.camera-dial-trigger svg {
+  width: 24px;
+  height: 24px;
+  /* clear of the two small buttons on the lower edge */
+  transform: translateY(-4px);
+}
 .camera-dial-arrow {
   position: absolute;
-  right: -2px;
-  bottom: -2px;
+  right: -6px;
+  bottom: -10px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -249,8 +255,8 @@ canvas {
 }
 .camera-dial-status {
   position: absolute;
-  left: -2px;
-  bottom: -2px;
+  left: -6px;
+  bottom: -10px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1079,7 +1085,7 @@ html[data-camera-resistance-edge] .camera-dial-lock {
     bottom: auto;
   }
   .camera-dial-actions {
-    top: calc(100% + 8px);
+    top: calc(100% + 16px);
     bottom: auto;
   }
 }

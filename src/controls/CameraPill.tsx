@@ -167,29 +167,17 @@ export function CameraPill({
           className="camera-dial-actions"
           aria-hidden={!dialOpen}
         >
-          {isBirdsEye ? (
-            <IconButton
-              ref={firstActionRef}
-              aria-label="Zoom to map"
-              tabIndex={dialOpen ? 0 : -1}
-              title={title('Zoom to map', hotkeyLookup.zoomToMap)}
-              onClick={() => runDialAction(zoom)}
-            >
-              <MdCenterFocusStrong />
-            </IconButton>
-          ) : (
-            <IconButton
-              ref={firstActionRef}
-              aria-label={lockLabel}
-              tabIndex={dialOpen ? 0 : -1}
-              data-active={locked || undefined}
-              className="camera-dial-lock"
-              title={lockLabel}
-              onClick={() => runDialAction(() => lockCamera(!locked))}
-            >
-              {locked ? <MdLock /> : <MdLockOpen />}
-            </IconButton>
-          )}
+          <IconButton
+            ref={firstActionRef}
+            aria-label={lockLabel}
+            tabIndex={dialOpen ? 0 : -1}
+            data-active={locked || undefined}
+            className="camera-dial-lock"
+            title={title(lockLabel, hotkeyLookup.handleToggleIsCameraDisabled)}
+            onClick={() => runDialAction(() => lockCamera(!locked))}
+          >
+            {locked ? <MdLock /> : <MdLockOpen />}
+          </IconButton>
           <IconButton
             aria-label="Reset camera"
             tabIndex={dialOpen ? 0 : -1}
@@ -215,20 +203,14 @@ export function CameraPill({
         </div>
         <IconButton
           ref={triggerRef}
-          aria-label={isBirdsEye ? lockLabel : 'Zoom to map'}
-          aria-expanded={isBirdsEye ? undefined : dialOpen}
-          aria-controls={isBirdsEye ? undefined : 'camera-dial-actions'}
+          aria-label="Zoom to map"
+          aria-expanded={dialOpen}
+          aria-controls="camera-dial-actions"
           // its hold fans out the actions
-          data-no-touch-tip={isBirdsEye ? undefined : ''}
-          data-active={isBirdsEye && locked ? '' : undefined}
-          title={
-            isBirdsEye
-              ? title(lockLabel, hotkeyLookup.handleToggleIsCameraDisabled)
-              : title('Zoom to map', hotkeyLookup.zoomToMap)
-          }
-          className={`camera-dial-trigger${isBirdsEye ? ' camera-dial-lock' : ''}`}
+          data-no-touch-tip=""
+          title={title('Zoom to map', hotkeyLookup.zoomToMap)}
+          className="camera-dial-trigger"
           onPointerDown={(event) => {
-            if (isBirdsEye) return
             if (event.button !== 0) return
             longPressTriggered.current = false
             clearHoldTimer()
@@ -241,24 +223,18 @@ export function CameraPill({
               )
             }, 400)
           }}
-          onPointerUp={isBirdsEye ? undefined : clearHoldTimer}
-          onPointerLeave={isBirdsEye ? undefined : clearHoldTimer}
+          onPointerUp={clearHoldTimer}
+          onPointerLeave={clearHoldTimer}
           onPointerCancel={() => {
-            if (isBirdsEye) return
             clearHoldTimer()
             longPressTriggered.current = false
           }}
           onContextMenu={(event) => {
-            if (isBirdsEye) return
             event.preventDefault()
             clearHoldTimer()
             openDial(true)
           }}
           onClick={() => {
-            if (isBirdsEye) {
-              lockCamera(!locked)
-              return
-            }
             if (longPressTriggered.current) {
               longPressTriggered.current = false
               return
@@ -266,17 +242,9 @@ export function CameraPill({
             zoom()
           }}
         >
-          {isBirdsEye ? (
-            locked ? (
-              <MdLock />
-            ) : (
-              <MdLockOpen />
-            )
-          ) : (
-            <MdCenterFocusStrong />
-          )}
+          <MdCenterFocusStrong />
         </IconButton>
-        {locked && !isBirdsEye && (
+        {locked && (
           <IconButton
             aria-label="Unlock camera"
             className="camera-dial-lock camera-dial-status"
