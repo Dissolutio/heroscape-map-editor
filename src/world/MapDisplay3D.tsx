@@ -72,6 +72,7 @@ import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode.tsx'
 import { isGlyphBoardPiece } from '../data/startZoneVisibility.ts'
 import { isVoidMatPieceID } from '../data/voidMat.ts'
 import { PICK_PEN_MODE } from '../types.ts'
+import { SymmetryGuideOverlay } from './SymmetryGuideOverlay.tsx'
 
 // `?cells=1` only: the module is never loaded otherwise.
 const WallCellsOverlay = isCellsOverlay
@@ -104,6 +105,7 @@ function RightClickPieceCapture({
     const raycaster = new Raycaster()
     const pointer = new Vector2()
     const captureRightClickPiece = (event: PointerEvent) => {
+      if (useBoundStore.getState().isPickingSymmetryCenter) return
       const isPickGesture =
         event.button === 0 && useBoundStore.getState().penMode === PICK_PEN_MODE
       if ((event.button !== 2 && !isPickGesture) || isPointerReleaseMoved())
@@ -466,6 +468,7 @@ export default function MapDisplay3D({
         !isHideTableTop &&
         !hideGridForTransparentCapture && <InfiniteGrid />}
       <group ref={mapGroupRef}>
+        <SymmetryGuideOverlay />
         <PiecePreview />
         <ObjectiveMarkerPlacementPreview />
         <OperationPiecePreviews />

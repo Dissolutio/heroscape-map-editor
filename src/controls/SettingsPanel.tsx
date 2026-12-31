@@ -32,6 +32,14 @@ import { captureWithOptionalHighQuality } from '../world/camera/pictureQuality'
 import { ControlTabsListItemButton } from './ControlTabsListItemButton'
 import { VCContentSetting } from '../layout/VCContentSetting'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
+import {
+  getLandHexesAtSurface,
+  getMissingSymmetryHexes,
+  getSymmetryGuideSettingsForMap,
+  nearestAllowedSymmetryCenter,
+  type SymmetryLayout,
+} from '../data/symmetryGuide'
+import { mapTableHexes } from '../data/fitMapToPieces'
 
 const GENERIC_PIECE_COLORS_TOOLTIP =
   'Cap colors also drive SVG/PDF; 2D sub-level shades are derived automatically. Side colors affect only 3D.'
@@ -132,6 +140,36 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const setVibrationEnabled = useBoundStore((s) => s.toggleIsVibrationEnabled)
   const leftHandedLayout = useBoundStore((s) => s.isLeftHandedLayout)
   const setLeftHandedLayout = useBoundStore((s) => s.toggleIsLeftHandedLayout)
+  const savedSymmetryGuide = useBoundStore((s) => s.symmetryGuide)
+  const setSymmetryGuide = useBoundStore((s) => s.setSymmetryGuide)
+  const startSymmetryCenterPick = useBoundStore(
+    (s) => s.startSymmetryCenterPick,
+  )
+  const hexMap = useBoundStore((s) => s.hexMap)
+  const boardHexes = useBoundStore((s) => s.boardHexes)
+  const viewingLevel = useBoundStore((s) => s.viewingLevel)
+  const symmetryGuide = React.useMemo(
+    () => getSymmetryGuideSettingsForMap(savedSymmetryGuide, hexMap),
+    [savedSymmetryGuide, hexMap],
+  )
+  const symmetryBoardBounds = React.useMemo(() => {
+    if (hexMap.shape === 'infinite') return undefined
+    return new Set(
+      [...mapTableHexes(hexMap)].map((id) => {
+        const [, q, r] = id.split('~')
+        return `${Number(q)}~${Number(r)}`
+      }),
+    )
+  }, [hexMap])
+  const missingSymmetryHexes = React.useMemo(() => {
+    if (!symmetryGuide.isOn) return []
+    return getMissingSymmetryHexes(
+      getLandHexesAtSurface(boardHexes, viewingLevel),
+      symmetryGuide.layout,
+      symmetryGuide.center,
+      symmetryBoardBounds,
+    )
+  }, [boardHexes, symmetryBoardBounds, symmetryGuide, viewingLevel])
   const isPhone = useMediaQuery(PHONE_DOCK_QUERY)
   const { enqueueSnackbar } = useSnackbar()
   const resetSettings = useBoundStore((s) => s.resetSettings)
@@ -187,6 +225,79 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
             key={tab}
           >
             <TabsContent value="General" className="space-y-4">
+              <div className="space-y-3">
+                <ControlLabel
+                  label="Symmetry guide"
+                  control={
+                    <Switch
+                      size="sm"
+                      checked={symmetryGuide.isOn}
+                      onChange={(event) =>
+                        setSymmetryGuide({
+                          ...symmetryGuide,
+                          isOn: event.target.checked,
+                        })
+                      }
+                    />
+                  }
+                />
+                {symmetryGuide.isOn && (
+                  <>
+                    <SelectField
+                      label="Layout"
+                      value={symmetryGuide.layout}
+                      onValueChange={(layout: SymmetryLayout) =>
+                        setSymmetryGuide({
+                          ...symmetryGuide,
+                          layout,
+                          center: nearestAllowedSymmetryCenter(
+                            symmetryGuide.center,
+                            layout,
+                          ),
+                        })
+                      }
+                      options={[
+                        { value: 'halfTurn', label: 'Half turn' },
+                        {
+                          value: 'leftRight',
+                          label: 'Mirror, left and right',
+                        },
+                        {
+                          value: 'topBottom',
+                          label: 'Mirror, top and bottom',
+                        },
+                        { value: 'bothMirrors', label: 'Both mirrors' },
+                        { value: 'thirdTurns', label: 'Third turns' },
+                        { value: 'sixthTurns', label: 'Sixth turns' },
+                      ]}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm text-muted-foreground">
+                        {missingSymmetryHexes.length > 0
+                          ? `${missingSymmetryHexes.length} hexes left to match`
+                          : symmetryGuide.layout === 'thirdTurns' ||
+                              symmetryGuide.layout === 'sixthTurns' ||
+                              symmetryGuide.layout === 'bothMirrors'
+                            ? 'All sides match'
+                            : 'Both sides match'}
+                      </span>
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          onClose()
+                          startSymmetryCenterPick()
+                          enqueueSnackbar('Tap the map to set the center', {
+                            key: 'symmetry-guide-center',
+                            persist: true,
+                          })
+                        }}
+                      >
+                        Move center
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </div>
               <SelectField
                 label="Theme"
                 value={theme}

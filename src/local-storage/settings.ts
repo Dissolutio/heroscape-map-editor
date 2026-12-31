@@ -4,6 +4,10 @@ import {
   sanitizeLookSettings,
   type LookSettings,
 } from '../data/lookSettings'
+import {
+  sanitizeSymmetryGuideSettings,
+  type SymmetryGuideSettings,
+} from '../data/symmetryGuide'
 import { sanitizeHotkeyOverrides, type HotkeyOverrides } from '../data/hotkeys'
 import { blankPieceInventory } from '../inventory/blankInventory'
 import {
@@ -84,6 +88,7 @@ export type SettingsValues = {
   rememberedMapAuthor: string
   lookSettings: LookSettings
   hotkeyOverrides: HotkeyOverrides
+  symmetryGuide: SymmetryGuideSettings
 }
 
 export const SETTINGS_DEFAULTS: SettingsValues = {
@@ -140,6 +145,12 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   rememberedMapAuthor: '',
   lookSettings: DEFAULT_LOOK_SETTINGS,
   hotkeyOverrides: {},
+  symmetryGuide: {
+    mapId: '',
+    isOn: false,
+    layout: 'halfTurn',
+    center: { q: 0, r: 0 },
+  },
 }
 
 export const SETTINGS_KEYS = Object.keys(
@@ -172,6 +183,10 @@ const defaultSettings = (): SettingsValues => ({
   ...SETTINGS_DEFAULTS,
   lightPositions: {},
   customConstraintInventory: { ...blankPieceInventory },
+  symmetryGuide: {
+    ...SETTINGS_DEFAULTS.symmetryGuide,
+    center: { ...SETTINGS_DEFAULTS.symmetryGuide.center },
+  },
 })
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -296,6 +311,8 @@ const validSettingValue = (
       return sanitizeLookSettings(value)
     case 'hotkeyOverrides':
       return sanitizeHotkeyOverrides(value).overrides
+    case 'symmetryGuide':
+      return sanitizeSymmetryGuideSettings(value)
     default:
       return undefined
   }

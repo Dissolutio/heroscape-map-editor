@@ -382,6 +382,9 @@ const World = ({
     (s) => s.selectedObjectiveMarkerUID,
   )
   const isTouchBoxing = useBoundStore((s) => s.touchBox !== null)
+  const isPickingSymmetryCenter = useBoundStore(
+    (s) => s.isPickingSymmetryCenter,
+  )
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
   const { isSmallScreenWidth } = useMuiMediaQuery()
   const worldContainerRef = useRef<HTMLDivElement>(null)
@@ -652,11 +655,17 @@ const World = ({
         {!isResizing && <PieceWheelRotation />}
         <BoxSelectionController
           enabled={
-            !isResizing && !isTakingPicture && !isPdfOpen && !isTouchBoxing
+            !isResizing &&
+            !isTakingPicture &&
+            !isPdfOpen &&
+            !isTouchBoxing &&
+            !isPickingSymmetryCenter
           }
         />
         {isTouchBoxing && <TouchBoxSelection />}
-        {(isResizing || isTouchBoxing) && <PausePiecePicking />}
+        {(isResizing || isTouchBoxing || isPickingSymmetryCenter) && (
+          <PausePiecePicking />
+        )}
         <LookSettingsApplier />
         <PerspectiveCamera
           ref={perspectiveCameraRef}

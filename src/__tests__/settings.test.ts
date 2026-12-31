@@ -134,6 +134,44 @@ describe('settings persistence', () => {
     expect(getAmbientIntensity(DEFAULT_LOOK_SETTINGS, false)).toBe(2)
   })
 
+  it('persists and sanitizes the map-scoped symmetry guide setting', () => {
+    const changed = {
+      ...SETTINGS_DEFAULTS,
+      symmetryGuide: {
+        mapId: 'map-a',
+        isOn: true,
+        layout: 'halfTurn' as const,
+        center: { q: 0.51, r: 4.49 },
+      },
+    }
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify(serializeSettings(changed)),
+    )
+    expect(loadSettings().symmetryGuide).toEqual({
+      ...changed.symmetryGuide,
+      center: { q: 0.5, r: 4.5 },
+    })
+
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({
+        v: 1,
+        values: {
+          symmetryGuide: {
+            mapId: 'map-a',
+            isOn: true,
+            layout: 'invalid',
+            center: { q: 0, r: 0 },
+          },
+        },
+      }),
+    )
+    expect(loadSettings().symmetryGuide).toEqual(
+      SETTINGS_DEFAULTS.symmetryGuide,
+    )
+  })
+
   it('loads and persists the infinite-grid preview preference', () => {
     expect(loadSettings().isShowInfiniteGrid).toBe(false)
     storage.setItem(
@@ -1134,6 +1172,7 @@ describe('settings persistence', () => {
       'textureLoadStatus',
       'textureLoadProgress',
       'isLookSettingsDialogOpen',
+      'isPickingSymmetryCenter',
     ]
     const mapStateKeys = [
       'boardHexes',

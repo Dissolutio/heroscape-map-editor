@@ -1,4 +1,5 @@
-import type { BoardHexes, CubeCoordinate } from '../types'
+import { mapTableHexes } from './fitMapToPieces'
+import type { BoardHexes, CubeCoordinate, HexMap } from '../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
 import { getSurfaceAltitudeByPieceUID } from '../utils/map-utils'
 
@@ -20,13 +21,60 @@ export type SymmetryGuideSettings = {
   center: SymmetryCenter
 }
 
+export function sanitizeSymmetryGuideSettings(
+  value: unknown,
+): SymmetryGuideSettings | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return undefined
+  }
+  const record = value as Record<string, unknown>
+  const center =
+    typeof record.center === 'object' &&
+    record.center !== null &&
+    !Array.isArray(record.center)
+      ? (record.center as Record<string, unknown>)
+      : undefined
+  if (
+    typeof record.mapId !== 'string' ||
+    typeof record.isOn !== 'boolean' ||
+    !SYMMETRY_LAYOUTS.includes(record.layout as SymmetryLayout) ||
+    typeof center?.q !== 'number' ||
+    !Number.isFinite(center.q) ||
+    typeof center.r !== 'number' ||
+    !Number.isFinite(center.r)
+  ) {
+    return undefined
+  }
+  const layout = record.layout as SymmetryLayout
+  return {
+    mapId: record.mapId,
+    isOn: record.isOn,
+    layout,
+    center: nearestAllowedSymmetryCenter({ q: center.q, r: center.r }, layout),
+  }
+}
+
 type SymmetryOperation =
   | { kind: 'rotation'; steps: number }
   | { kind: 'leftRight' }
   | { kind: 'topBottom' }
 
 const CENTER_EPSILON = 1e-6
-const CENTER_STEPS = 6
+const CENTER_OFFSETS = [
+  [0, 0],
+  [0.5, 0],
+  [0, 0.5],
+  [-0.5, 0.5],
+  [-0.5, 0],
+  [0, -0.5],
+  [0.5, -0.5],
+  [1 / 3, 1 / 3],
+  [-1 / 3, 2 / 3],
+  [-2 / 3, 1 / 3],
+  [-1 / 3, -1 / 3],
+  [1 / 3, -2 / 3],
+  [2 / 3, -1 / 3],
+] as const
 const HEX_NEIGHBORS = [
   [1, 0],
   [0, 1],
@@ -114,6 +162,12 @@ export function isAllowedSymmetryCenter(
   layout: SymmetryLayout,
 ): boolean {
   if (![center.q, center.r].every(Number.isFinite)) return false
+  const isHexCenterSideOrCorner = CENTER_OFFSETS.some(
+    ([offsetQ, offsetR]) =>
+      roundHexCoordinate(center.q - offsetQ) !== undefined &&
+      roundHexCoordinate(center.r - offsetR) !== undefined,
+  )
+  if (!isHexCenterSideOrCorner) return false
   const basis = [
     { q: 0, r: 0 },
     { q: 1, r: 0 },
@@ -140,9 +194,7 @@ export function getSymmetryImages(
   layout: SymmetryLayout,
 ): CubeCoordinate[] {
   return operationsFor(layout)
-    .map((operation) =>
-      transformSymmetryHex(hex, center, layout, operation),
-    )
+    .map((operation) => transformSymmetryHex(hex, center, layout, operation))
     .filter((target): target is CubeCoordinate => target !== undefined)
 }
 
@@ -153,23 +205,33 @@ export function nearestAllowedSymmetryCenter(
   if (![center.q, center.r].every(Number.isFinite)) {
     return { q: 0, r: 0 }
   }
-  const baseQ = Math.round(center.q * CENTER_STEPS)
-  const baseR = Math.round(center.r * CENTER_STEPS)
+  const baseQ = Math.floor(center.q)
+  const baseR = Math.floor(center.r)
   let nearest: SymmetryCenter | undefined
   let nearestDistance = Number.POSITIVE_INFINITY
-  for (let qStep = baseQ - 6; qStep <= baseQ + 6; qStep++) {
-    for (let rStep = baseR - 6; rStep <= baseR + 6; rStep++) {
-      const candidate = {
-        q: qStep / CENTER_STEPS,
-        r: rStep / CENTER_STEPS,
-      }
-      if (!isAllowedSymmetryCenter(candidate, layout)) continue
-      const dq = candidate.q - center.q
-      const dr = candidate.r - center.r
-      const distance = dq * dq + dq * dr + dr * dr
-      if (distance < nearestDistance) {
-        nearest = candidate
-        nearestDistance = distance
+  for (
+    let baseCandidateQ = baseQ - 2;
+    baseCandidateQ <= baseQ + 2;
+    baseCandidateQ++
+  ) {
+    for (
+      let baseCandidateR = baseR - 2;
+      baseCandidateR <= baseR + 2;
+      baseCandidateR++
+    ) {
+      for (const [offsetQ, offsetR] of CENTER_OFFSETS) {
+        const candidate = {
+          q: baseCandidateQ + offsetQ,
+          r: baseCandidateR + offsetR,
+        }
+        if (!isAllowedSymmetryCenter(candidate, layout)) continue
+        const dq = candidate.q - center.q
+        const dr = candidate.r - center.r
+        const distance = dq * dq + dq * dr + dr * dr
+        if (distance < nearestDistance) {
+          nearest = candidate
+          nearestDistance = distance
+        }
       }
     }
   }
@@ -182,24 +244,55 @@ export function getDefaultSymmetryCenter(
   isInfinite: boolean,
 ): SymmetryCenter {
   if (isInfinite) return { q: 0, r: 0 }
-  let minQ = Number.POSITIVE_INFINITY
-  let maxQ = Number.NEGATIVE_INFINITY
-  let minR = Number.POSITIVE_INFINITY
-  let maxR = Number.NEGATIVE_INFINITY
+  let totalQ = 0
+  let totalR = 0
+  let count = 0
   for (const hex of boardHexes) {
-    minQ = Math.min(minQ, hex.q)
-    maxQ = Math.max(maxQ, hex.q)
-    minR = Math.min(minR, hex.r)
-    maxR = Math.max(maxR, hex.r)
+    totalQ += hex.q
+    totalR += hex.r
+    count++
   }
-  if (!Number.isFinite(minQ)) return { q: 0, r: 0 }
+  if (!count) return { q: 0, r: 0 }
   return nearestAllowedSymmetryCenter(
-    { q: (minQ + maxQ) / 2, r: (minR + maxR) / 2 },
+    { q: totalQ / count, r: totalR / count },
     layout,
   )
 }
 
 const keyOf = ({ q, r }: SymmetryCenter) => `${q}~${r}`
+
+export function getDefaultSymmetryGuideSettings(
+  hexMap: HexMap,
+  layout: SymmetryLayout = 'halfTurn',
+  isOn = false,
+): SymmetryGuideSettings {
+  const tableHexes =
+    hexMap.shape === 'infinite'
+      ? []
+      : [...mapTableHexes(hexMap)].map((id) => {
+          const [, q, r] = id.split('~').map(Number)
+          return { q, r }
+        })
+  return {
+    mapId: hexMap.id,
+    isOn,
+    layout,
+    center: getDefaultSymmetryCenter(
+      layout,
+      tableHexes,
+      hexMap.shape === 'infinite',
+    ),
+  }
+}
+
+export function getSymmetryGuideSettingsForMap(
+  saved: SymmetryGuideSettings,
+  hexMap: HexMap,
+): SymmetryGuideSettings {
+  return saved.mapId === hexMap.id
+    ? saved
+    : getDefaultSymmetryGuideSettings(hexMap)
+}
 
 function connectedGroups(hexes: Map<string, CubeCoordinate>) {
   const groups: CubeCoordinate[][] = []
@@ -243,9 +336,7 @@ export function getMissingSymmetryHexes(
       targets.set(key, target)
     }
   }
-  return [...targets]
-    .filter(([key]) => !land.has(key))
-    .map(([, hex]) => hex)
+  return [...targets].filter(([key]) => !land.has(key)).map(([, hex]) => hex)
 }
 
 export function getMissingSymmetryGroups(

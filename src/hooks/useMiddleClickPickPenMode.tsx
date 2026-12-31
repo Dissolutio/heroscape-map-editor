@@ -96,7 +96,7 @@ export function useMiddleClickPickPenMode() {
       if (!isPickButton(event)) return
       const start = downPoint
       downPoint = null
-      if (!start) return
+      if (!start || useBoundStore.getState().isPickingSymmetryCenter) return
       const dragDistance = Math.hypot(
         event.clientX - start.x,
         event.clientY - start.y,
