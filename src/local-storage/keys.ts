@@ -9,5 +9,6 @@ export const LS_KEYS = {
   cameraLockPreference: 'cameraLockPreference',
   lightingStep1Migration: 'lightingStep1Migration',
   genericPenModeMigration: 'genericPenModeMigration',
+  mapStorageRiskSeen: 'mapStorageRiskSeen',
   whatsNewLastSeen: 'whatsNewLastSeen',
 }

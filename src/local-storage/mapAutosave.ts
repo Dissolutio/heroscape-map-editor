@@ -3,6 +3,10 @@ import type { StoreApi } from 'zustand/vanilla'
 import type { AppState } from '../store/store'
 import type { BoardPiece, HexMap, MapFileState } from '../types'
 import { getMapPortraitStorageFallback } from '../utils/mapPortrait'
+import {
+  MAP_STORAGE_RISK_TEXT,
+  currentMapStorageRisk,
+} from '../utils/mapStorageRisk'
 import { notifyMustRead } from '../utils/notifyMustRead'
 import { readMapFromLocalStorage } from './get-local-item'
 import { LS_KEYS } from './keys'
@@ -12,7 +16,7 @@ import {
   saveMapPortrait,
   withoutMapPortrait,
 } from './mapStorage'
-import { safeSetItem } from './safeStorage'
+import { safeHasItem, safeSetItem } from './safeStorage'
 
 export type MapSnapshot = Pick<
   MapFileState,
@@ -180,6 +184,26 @@ function notifyMapStorageError({ quota }: MapAutosaveFailure) {
   )
 }
 
+/** Says once that this browser may delete the maps, when it first keeps one. */
+function notifyMapStorageRisk() {
+  if (typeof enqueueSnackbar !== 'function') return
+  const risk = currentMapStorageRisk()
+  if (!risk || safeHasItem(LS_KEYS.mapStorageRiskSeen) !== false) return
+  safeSetItem(LS_KEYS.mapStorageRiskSeen, '1')
+  notifyMustRead(
+    enqueueSnackbar,
+    `${MAP_STORAGE_RISK_TEXT[risk]} Download the ones you want to keep.`,
+    'warning',
+    'map-storage-risk',
+  )
+}
+
+function keepInMyMaps(map: MapSnapshot): MapStorageResult {
+  const result = saveToMyMaps(map)
+  if (result.ok && map.boardPieces.length > 0) notifyMapStorageRisk()
+  return result
+}
+
 function snapshot(
   hexMap: HexMap,
   boardPieces: BoardPiece[],
@@ -195,7 +219,7 @@ export function createMapAutosave<T extends AutosaveState>(
   const storage = options.storage ?? createLocalMapAutosaveStorage()
   const onError = options.onError ?? notifyMapStorageError
   const keepMap =
-    options.keepMap ?? (options.storage ? undefined : saveToMyMaps)
+    options.keepMap ?? (options.storage ? undefined : keepInMyMaps)
   // Only maps made or changed here are kept, not ones that were just opened.
   const editedMapIDs = new Set<string>()
   const writer = createMapAutosaveWriter(
