@@ -262,9 +262,7 @@ export function transformSymmetryGuideCenter(
   const q = center.q - transform.pivot.q
   const r = center.r - transform.pivot.r
   const rotated =
-    transform.direction === 1
-      ? { q: -r, r: q + r }
-      : { q: q + r, r: -q }
+    transform.direction === 1 ? { q: -r, r: q + r } : { q: q + r, r: -q }
   return nearestAllowedSymmetryCenter(
     {
       q: transform.pivot.q + rotated.q,
@@ -289,10 +287,7 @@ export function getAllowedSymmetryCentersNear(
         const dq = candidate.q - center.q
         const dr = candidate.r - center.r
         const distance = Math.sqrt(dq * dq + dq * dr + dr * dr)
-        if (
-          distance <= radius &&
-          isAllowedSymmetryCenter(candidate, layout)
-        ) {
+        if (distance <= radius && isAllowedSymmetryCenter(candidate, layout)) {
           candidates.set(keyOf(candidate), candidate)
         }
       }
@@ -309,10 +304,7 @@ export function getSymmetryGuideLineLength(
   for (const hex of hexes) {
     const dq = hex.q - center.q
     const dr = hex.r - center.r
-    maxDistance = Math.max(
-      maxDistance,
-      Math.sqrt(dq * dq + dq * dr + dr * dr),
-    )
+    maxDistance = Math.max(maxDistance, Math.sqrt(dq * dq + dq * dr + dr * dr))
   }
   return maxDistance + 3
 }

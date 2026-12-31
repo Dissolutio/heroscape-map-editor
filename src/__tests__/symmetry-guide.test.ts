@@ -239,9 +239,9 @@ describe('symmetry guide geometry', () => {
       return hexes
     }, {})
 
-    expect(getLandHexesBySurface(boardHexes, 2).map(({ level }) => level)).toEqual([
-      2,
-    ])
+    expect(
+      getLandHexesBySurface(boardHexes, 2).map(({ level }) => level),
+    ).toEqual([2])
     expect(
       getLandHexesBySurface(boardHexes, 2, true).map(({ level, hexes }) => [
         level,
@@ -256,31 +256,27 @@ describe('symmetry guide geometry', () => {
 
   it('extends infinite-map lines beyond land and outlined hexes', () => {
     expect(
-      getSymmetryGuideLineLength(
+      getSymmetryGuideLineLength({ q: 0, r: 0 }, [
         { q: 0, r: 0 },
-        [
-          { q: 0, r: 0 },
-          { q: 0, r: 12 },
-          { q: -8, r: 5 },
-        ],
-      ),
+        { q: 0, r: 12 },
+        { q: -8, r: 5 },
+      ]),
     ).toBe(15)
   })
 
   it('moves and turns the center with whole-map transforms', () => {
     expect(
-      transformSymmetryGuideCenter(
-        { q: 0.5, r: 0 },
-        'halfTurn',
-        { kind: 'translate', offset: { q: 3, r: -2 } },
-      ),
+      transformSymmetryGuideCenter({ q: 0.5, r: 0 }, 'halfTurn', {
+        kind: 'translate',
+        offset: { q: 3, r: -2 },
+      }),
     ).toEqual({ q: 3.5, r: -2 })
     expect(
-      transformSymmetryGuideCenter(
-        { q: 0.5, r: 0 },
-        'halfTurn',
-        { kind: 'rotate', pivot: { q: 0, r: 0 }, direction: 1 },
-      ),
+      transformSymmetryGuideCenter({ q: 0.5, r: 0 }, 'halfTurn', {
+        kind: 'rotate',
+        pivot: { q: 0, r: 0 },
+        direction: 1,
+      }),
     ).toEqual({ q: 0, r: 0.5 })
   })
 
