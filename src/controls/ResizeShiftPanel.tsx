@@ -33,6 +33,70 @@ import type { SymmetryGuideTransform } from '../data/symmetryGuide'
 import { HexDirectionPad } from './HexDirectionPad'
 import { MdRotateLeft, MdRotateRight } from 'react-icons/md'
 import { FollowCameraTurn } from './FollowCameraTurn'
+import { PHONE_LANDSCAPE_QUERY } from './buildDock/layout'
+
+type MapSizeControl = {
+  label: string
+  value: number
+  measurement: string
+  valueTestId: string
+  addLabel: string
+  removeLabel: string
+  addTitle: string
+  removeTitle: string
+  removeBlocked: boolean
+  removeBlockedTitle: string
+  removeBlockedReason: string
+  hidePhoneMeasurement?: boolean
+  addDisabled: boolean
+  removeDisabled: boolean
+  onAdd: () => void
+  onRemove: () => void
+}
+
+/** One size: its name, minus and plus around the number, and the real size. */
+function MapSizeRow(control: MapSizeControl) {
+  const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
+  return (
+    <div className="map-tools-size-row">
+      <span>{control.label}</span>
+      <div className="map-tools-stepper">
+        <SimpleTooltip
+          title={control.removeBlocked ? control.removeBlockedTitle : ''}
+          disabled={!control.removeBlocked}
+        >
+          <span>
+            <IconButton
+              aria-label={control.removeLabel}
+              disabled={control.removeDisabled}
+              onClick={control.onRemove}
+              title={control.removeTitle}
+            >
+              <span aria-hidden="true">−</span>
+            </IconButton>
+          </span>
+        </SimpleTooltip>
+        <span data-testid={control.valueTestId}>{control.value}</span>
+        <IconButton
+          aria-label={control.addLabel}
+          disabled={control.addDisabled}
+          onClick={control.onAdd}
+          title={control.addTitle}
+        >
+          <span aria-hidden="true">+</span>
+        </IconButton>
+      </div>
+      <span
+        className="map-tools-measurement"
+        data-blocked={isTouchFirst && control.removeBlocked}
+      >
+        {isTouchFirst && control.removeBlocked
+          ? control.removeBlockedReason
+          : control.measurement}
+      </span>
+    </div>
+  )
+}
 
 function MapSizeStepper({
   label,
@@ -51,24 +115,7 @@ function MapSizeStepper({
   removeDisabled,
   onAdd,
   onRemove,
-}: {
-  label: string
-  value: number
-  measurement: string
-  valueTestId: string
-  addLabel: string
-  removeLabel: string
-  addTitle: string
-  removeTitle: string
-  removeBlocked: boolean
-  removeBlockedTitle: string
-  removeBlockedReason: string
-  hidePhoneMeasurement?: boolean
-  addDisabled: boolean
-  removeDisabled: boolean
-  onAdd: () => void
-  onRemove: () => void
-}) {
+}: MapSizeControl) {
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
 
   return (
@@ -134,6 +181,8 @@ export const ResizeShiftPanel = ({
   cameraControlsRef?: RefObject<CameraControls>
 }) => {
   const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
+  // A phone held sideways has its own arrangement, in landscape.css
+  const isLandscape = useMediaQuery(PHONE_LANDSCAPE_QUERY)
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const hexMap = useBoundStore((s) => s.hexMap)
@@ -333,6 +382,169 @@ export const ResizeShiftPanel = ({
         : trimResult.ok && trimResult.note === 'too-long'
           ? 'Trim would exceed max length.'
           : 'Already trimmed.'
+  const sizeControls: (MapSizeControl & { key: string })[] =
+    hexMap.shape === 'infinite'
+      ? []
+      : hexMap.shape === 'hexagon'
+        ? [
+            {
+              key: 'size',
+              label: 'Size',
+              value: hexMap.length,
+              measurement: `${formatMapPhysicalInches(
+                physicalSize.lengthIn,
+              )} × ${formatMapPhysicalInches(
+                physicalSize.widthIn,
+              )} in (${Math.round(physicalSize.lengthCm)} × ${Math.round(
+                physicalSize.widthCm,
+              )} cm)`,
+              hidePhoneMeasurement: true,
+              valueTestId: 'map-size-length-value',
+              addLabel: 'Add an outer ring',
+              removeLabel: 'Remove the outer ring',
+              addTitle: 'Add one outer ring of hexes',
+              removeTitle: lengthShrinkTitle,
+              removeBlocked: lengthShrinkBlockedByPieces,
+              removeBlockedTitle: lengthShrinkTitle,
+              removeBlockedReason: lengthShrinkReason,
+              addDisabled: hexMap.length >= MAX_HEXAGON_MAP_DIMENSION,
+              removeDisabled: hexMap.length <= 1 || lengthShrinkBlockedByPieces,
+              onAdd: () => resizeAndLoad('length', 1),
+              onRemove: () => resizeAndLoad('length', -1),
+            },
+          ]
+        : [
+            {
+              key: 'length',
+              label: 'Length',
+              value: hexMap.length,
+              measurement: formatMapPhysicalDimension(
+                physicalSize.lengthIn,
+                physicalSize.lengthCm,
+              ),
+              hidePhoneMeasurement: true,
+              valueTestId: 'map-size-length-value',
+              addLabel: 'Add a row on the south side',
+              removeLabel: 'Remove the south row',
+              addTitle: 'Add one row of hexes to the south side',
+              removeTitle: lengthShrinkTitle,
+              removeBlocked: lengthShrinkBlockedByPieces,
+              removeBlockedTitle: lengthShrinkTitle,
+              removeBlockedReason: lengthShrinkReason,
+              addDisabled: hexMap.length >= MAX_RECTANGLE_MAP_DIMENSION,
+              removeDisabled: hexMap.length <= 1 || lengthShrinkBlockedByPieces,
+              onAdd: () => resizeAndLoad('length', 1),
+              onRemove: () => resizeAndLoad('length', -1),
+            },
+            {
+              key: 'width',
+              label: 'Width',
+              value: hexMap.width,
+              measurement: formatMapPhysicalDimension(
+                physicalSize.widthIn,
+                physicalSize.widthCm,
+              ),
+              hidePhoneMeasurement: true,
+              valueTestId: 'map-size-width-value',
+              addLabel: 'Add a column on the east side',
+              removeLabel: 'Remove the east column',
+              addTitle: 'Add one column of hexes to the east side',
+              removeTitle: widthShrinkTitle,
+              removeBlocked: widthShrinkBlockedByPieces,
+              removeBlockedTitle: widthShrinkTitle,
+              removeBlockedReason: widthShrinkReason,
+              addDisabled: hexMap.width >= MAX_RECTANGLE_MAP_DIMENSION,
+              removeDisabled: hexMap.width <= 1 || widthShrinkBlockedByPieces,
+              onAdd: () => resizeAndLoad('width', 1),
+              onRemove: () => resizeAndLoad('width', -1),
+            },
+          ]
+  const turnDisabled =
+    boardPieces.length === 0 && (hexMap.objectiveMarkers?.length ?? 0) === 0
+  const turnButtons = (
+    [
+      [-1, 'Turn map left', MdRotateLeft],
+      [1, 'Turn map right', MdRotateRight],
+    ] as const
+  ).map(([direction, label, Icon]) => (
+    <Button
+      key={label}
+      aria-label={label}
+      className="h-11 min-h-11 min-w-11 p-0"
+      disabled={turnDisabled}
+      onClick={() => turnMap(direction)}
+      title={label}
+      variant={isLandscape ? 'ghost' : 'outline'}
+    >
+      <Icon aria-hidden="true" className={isLandscape ? undefined : 'size-6'} />
+    </Button>
+  ))
+  const shiftArrows = (
+    <FollowCameraTurn cameraControlsRef={cameraControlsRef}>
+      <HexDirectionPad
+        label="Move all pieces"
+        onMove={movePieces}
+        onPreviewMove={previewAllPiecesMove}
+        onClearPreview={clearPreview}
+        isRing
+      />
+    </FollowCameraTurn>
+  )
+  const trimButton = (
+    <SimpleTooltip title={trimTooltip} disabled={!trimDisabled}>
+      <span>
+        <Button
+          aria-label="Trim map"
+          disabled={trimDisabled}
+          onClick={trimMapAction}
+          size="sm"
+          title={trimTooltip}
+          variant={isLandscape ? 'ghost' : 'outline'}
+        >
+          Trim map
+        </Button>
+      </span>
+    </SimpleTooltip>
+  )
+
+  if (!isLandscape) {
+    return (
+      <div className="map-tools">
+        {hexMap.shape !== 'infinite' && (
+          <section className="map-tools-size" aria-labelledby="map-tools-size">
+            <h3 id="map-tools-size">Map size</h3>
+            {sizeControls.map(({ key, ...control }) => (
+              <MapSizeRow key={key} {...control} />
+            ))}
+            <p className="map-tools-physical">
+              {formatMapPhysicalInches(physicalSize.lengthIn)} ×{' '}
+              {formatMapPhysicalInches(physicalSize.widthIn)} in (
+              {Math.round(physicalSize.lengthCm)} ×{' '}
+              {Math.round(physicalSize.widthCm)} cm)
+            </p>
+            <div className="map-tools-trim">
+              {trimButton}
+              <span>
+                {isTouchFirst && trimDisabled
+                  ? trimDisabledReason
+                  : hexMap.shape === 'rectangle' &&
+                    `${formatMapPhysicalDimension(physicalSize.diagonalIn, physicalSize.diagonalCm)} corner to corner`}
+              </span>
+            </div>
+          </section>
+        )}
+        <section aria-labelledby="map-tools-turn">
+          <h3 id="map-tools-turn">Turn map</h3>
+          <div className="map-tools-turn">{turnButtons}</div>
+        </section>
+        <section aria-labelledby="map-tools-shift">
+          <h3 id="map-tools-shift">Shift all pieces</h3>
+          {shiftArrows}
+        </section>
+      </div>
+    )
+  }
+
   return (
     <section
       id="resize-shift-panel"
@@ -351,85 +563,9 @@ export const ResizeShiftPanel = ({
             </p>
           </div>
           <div className="resize-shift-size-grid grid grid-cols-[52px_82px_minmax(0,1fr)] items-center gap-x-1 gap-y-0.5">
-            {hexMap.shape === 'hexagon' ? (
-              <>
-                <MapSizeStepper
-                  label="Size"
-                  value={hexMap.length}
-                  measurement={`${formatMapPhysicalInches(
-                    physicalSize.lengthIn,
-                  )} × ${formatMapPhysicalInches(
-                    physicalSize.widthIn,
-                  )} in (${Math.round(physicalSize.lengthCm)} × ${Math.round(
-                    physicalSize.widthCm,
-                  )} cm)`}
-                  hidePhoneMeasurement
-                  valueTestId="map-size-length-value"
-                  addLabel="Add an outer ring"
-                  removeLabel="Remove the outer ring"
-                  addTitle="Add one outer ring of hexes"
-                  removeTitle={lengthShrinkTitle}
-                  removeBlocked={lengthShrinkBlockedByPieces}
-                  removeBlockedTitle={lengthShrinkTitle}
-                  removeBlockedReason={lengthShrinkReason}
-                  addDisabled={hexMap.length >= MAX_HEXAGON_MAP_DIMENSION}
-                  removeDisabled={
-                    hexMap.length <= 1 || lengthShrinkBlockedByPieces
-                  }
-                  onAdd={() => resizeAndLoad('length', 1)}
-                  onRemove={() => resizeAndLoad('length', -1)}
-                />
-              </>
-            ) : (
-              <>
-                <MapSizeStepper
-                  label="Length"
-                  value={hexMap.length}
-                  measurement={formatMapPhysicalDimension(
-                    physicalSize.lengthIn,
-                    physicalSize.lengthCm,
-                  )}
-                  hidePhoneMeasurement
-                  valueTestId="map-size-length-value"
-                  addLabel="Add a row on the south side"
-                  removeLabel="Remove the south row"
-                  addTitle="Add one row of hexes to the south side"
-                  removeTitle={lengthShrinkTitle}
-                  removeBlocked={lengthShrinkBlockedByPieces}
-                  removeBlockedTitle={lengthShrinkTitle}
-                  removeBlockedReason={lengthShrinkReason}
-                  addDisabled={hexMap.length >= MAX_RECTANGLE_MAP_DIMENSION}
-                  removeDisabled={
-                    hexMap.length <= 1 || lengthShrinkBlockedByPieces
-                  }
-                  onAdd={() => resizeAndLoad('length', 1)}
-                  onRemove={() => resizeAndLoad('length', -1)}
-                />
-                <MapSizeStepper
-                  label="Width"
-                  value={hexMap.width}
-                  measurement={formatMapPhysicalDimension(
-                    physicalSize.widthIn,
-                    physicalSize.widthCm,
-                  )}
-                  hidePhoneMeasurement
-                  valueTestId="map-size-width-value"
-                  addLabel="Add a column on the east side"
-                  removeLabel="Remove the east column"
-                  addTitle="Add one column of hexes to the east side"
-                  removeTitle={widthShrinkTitle}
-                  removeBlocked={widthShrinkBlockedByPieces}
-                  removeBlockedTitle={widthShrinkTitle}
-                  removeBlockedReason={widthShrinkReason}
-                  addDisabled={hexMap.width >= MAX_RECTANGLE_MAP_DIMENSION}
-                  removeDisabled={
-                    hexMap.width <= 1 || widthShrinkBlockedByPieces
-                  }
-                  onAdd={() => resizeAndLoad('width', 1)}
-                  onRemove={() => resizeAndLoad('width', -1)}
-                />
-              </>
-            )}
+            {sizeControls.map(({ key, ...control }) => (
+              <MapSizeStepper key={key} {...control} />
+            ))}
             {hexMap.shape === 'rectangle' && (
               <div className="resize-map-size-stepper resize-map-size-diagonal">
                 <p className="resize-map-size-label m-0 text-sm">Diagonal</p>
@@ -450,19 +586,7 @@ export const ResizeShiftPanel = ({
             {Math.round(physicalSize.widthCm)} cm)
           </div>
           <div className="resize-shift-trim">
-            <SimpleTooltip title={trimTooltip} disabled={!trimDisabled}>
-              <span>
-                <Button
-                  aria-label="Trim map"
-                  disabled={trimDisabled}
-                  onClick={trimMapAction}
-                  size="sm"
-                  title={trimTooltip}
-                >
-                  Trim map
-                </Button>
-              </span>
-            </SimpleTooltip>
+            {trimButton}
             {isTouchFirst && trimDisabled && (
               <p className="resize-shift-trim-reason m-0 text-muted-foreground text-xs">
                 {trimDisabledReason}
@@ -478,44 +602,9 @@ export const ResizeShiftPanel = ({
             <p className="m-0 text-muted-foreground text-sm">
               Shift all pieces
             </p>
-            <div className="resize-shift-turn flex gap-1">
-              <Button
-                aria-label="Turn map left"
-                className="h-11 min-h-11 min-w-11 p-0"
-                disabled={
-                  boardPieces.length === 0 &&
-                  (hexMap.objectiveMarkers?.length ?? 0) === 0
-                }
-                onClick={() => turnMap(-1)}
-                title="Turn map left"
-              >
-                <MdRotateLeft aria-hidden="true" />
-              </Button>
-              <Button
-                aria-label="Turn map right"
-                className="h-11 min-h-11 min-w-11 p-0"
-                disabled={
-                  boardPieces.length === 0 &&
-                  (hexMap.objectiveMarkers?.length ?? 0) === 0
-                }
-                onClick={() => turnMap(1)}
-                title="Turn map right"
-              >
-                <MdRotateRight aria-hidden="true" />
-              </Button>
-            </div>
+            <div className="resize-shift-turn flex gap-1">{turnButtons}</div>
           </div>
-          <div className="resize-shift-direction-pad">
-            <FollowCameraTurn cameraControlsRef={cameraControlsRef}>
-              <HexDirectionPad
-                label="Move all pieces"
-                onMove={movePieces}
-                onPreviewMove={previewAllPiecesMove}
-                onClearPreview={clearPreview}
-                isRing
-              />
-            </FollowCameraTurn>
-          </div>
+          <div className="resize-shift-direction-pad">{shiftArrows}</div>
         </CardContent>
       </Card>
     </section>

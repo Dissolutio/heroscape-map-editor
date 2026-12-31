@@ -45,6 +45,7 @@ import { DIALOGS } from './dialogNames'
 import { InfiniteMapDiagram } from './InfiniteMapDiagram'
 import { MapSizeDisplay } from './MapSizeDisplay'
 import { FormSection } from './FormSection'
+import { SymmetryDiagram } from './SymmetryDiagram'
 import { TerrainConstraintsSection } from './TerrainConstraintsSection'
 import { useTerrainSetConstraintDraft } from './useTerrainSetConstraintDraft'
 import {
@@ -381,34 +382,39 @@ export default function CreateMapFormDialog() {
                 ['thirdTurns', 'Third turns', '3 players'],
                 ['sixthTurns', 'Sixth turns', '6 players'],
               ].map(([value, label, description]) => (
-                <ControlLabel
+                <div
                   key={value}
-                  control={
-                    <Radio
-                      name="symmetry-layout"
-                      size="sm"
-                      value={value}
-                      checked={symmetryLayout === value}
-                      onChange={() => {
-                        if (
-                          value === 'off' ||
-                          SYMMETRY_LAYOUTS.includes(value as SymmetryLayout)
-                        ) {
-                          setSymmetryLayout(value as 'off' | SymmetryLayout)
-                        }
-                      }}
-                    />
-                  }
-                  label={
-                    <span className="flex flex-col">
-                      <span>{label}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {description}
+                  className="relative flex flex-col items-center rounded border border-border pb-2 has-checked:border-primary has-checked:bg-accent/60"
+                >
+                  <ControlLabel
+                    control={
+                      <Radio
+                        name="symmetry-layout"
+                        size="sm"
+                        value={value}
+                        checked={symmetryLayout === value}
+                        onChange={() => {
+                          if (
+                            value === 'off' ||
+                            SYMMETRY_LAYOUTS.includes(value as SymmetryLayout)
+                          ) {
+                            setSymmetryLayout(value as 'off' | SymmetryLayout)
+                          }
+                        }}
+                      />
+                    }
+                    label={
+                      <span className="flex flex-col">
+                        <span>{label}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {description}
+                        </span>
                       </span>
-                    </span>
-                  }
-                  className="min-h-16 items-start rounded border border-border p-2"
-                />
+                    }
+                    className="w-full items-start p-2 after:absolute after:inset-0"
+                  />
+                  <SymmetryDiagram layout={value as 'off' | SymmetryLayout} />
+                </div>
               ))}
             </div>
           </FormSection>

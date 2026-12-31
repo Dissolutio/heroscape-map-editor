@@ -1073,88 +1073,129 @@ button[data-gap="true"] > .level-bar {
   color: var(--warning);
 }
 
-@media (width < 600px) and (orientation: portrait) {
-  .dock-resize-shift #resize-shift-panel {
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-    max-height: none;
-    gap: 2px;
-    padding-block: 3px 0;
-  }
-  .dock-resize-shift .resize-shift-size-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-  }
-  .dock-resize-shift .resize-map-size-stepper {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: 2px;
-  }
-  .dock-resize-shift .resize-map-size-label {
-    overflow: hidden;
-    font-size: 11px;
-    white-space: nowrap;
-  }
-  .dock-resize-shift .resize-map-size-measurement,
-  .dock-resize-shift .resize-map-size-warning {
-    grid-column: 1 / -1;
-  }
-  .dock-resize-shift .resize-map-size-measurement {
-    overflow: hidden;
-    font-size: 11px;
-    line-height: 12px;
-    text-align: left;
-    white-space: nowrap;
-  }
-  .dock-resize-shift
-    .resize-map-size-stepper--hide-phone-measurement
-    .resize-map-size-measurement {
-    display: none;
-  }
-  .dock-resize-shift .resize-map-size-warning {
-    font-size: 10px;
-    line-height: 12px;
-  }
-  .dock-resize-shift .resize-shift-phone-physical-size {
-    display: block;
-    overflow: hidden;
-    font-size: 10px;
-    line-height: 12px;
-    white-space: nowrap;
-  }
-  .dock-resize-shift .resize-shift-size-content > div:first-child {
-    margin-bottom: 0;
-    font-size: 12px;
-  }
-  .dock-resize-shift .resize-shift-size-content > div:first-child p {
-    font-size: 12px;
-  }
-  .dock-resize-shift .resize-shift-size-content {
-    padding-block: 0;
-  }
-  .dock-resize-shift
-    #resize-shift-panel
-    > [data-slot="card"]
-    + [data-slot="card"]
-    > [data-slot="card-content"] {
-    padding: 8px;
-  }
-  .dock-resize-shift .resize-map-size-diagonal > div {
-    display: none;
-  }
-  .dock-resize-shift .resize-map-size-diagonal .resize-map-size-label {
-    grid-column: 1;
-  }
-  .dock-resize-shift .resize-map-size-diagonal .resize-map-size-measurement {
-    grid-column: 2;
-    text-align: right;
-  }
+/* Size, turn and shift, side by side. Everything is in view. */
+.map-tools {
+  display: flex;
+  justify-content: center;
+  height: 100%;
+  border-top: 1px solid var(--border);
+}
+.map-tools > section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 32px 0;
+}
+.map-tools > section + section {
+  border-left: 1px solid var(--border);
+}
+.map-tools h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.map-tools > .map-tools-size {
+  align-items: stretch;
+}
+.map-tools-size-row {
+  display: grid;
+  grid-template-columns: 52px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.map-tools-stepper {
+  display: grid;
+  grid-template-columns: 44px 32px 44px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.map-tools-measurement,
+.map-tools-trim > span:last-child {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.map-tools-physical {
+  display: none;
+}
+.map-tools-trim {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.map-tools-turn {
+  display: flex;
+  gap: 8px;
+  margin-block: auto;
 }
 @media (width < 600px) and (orientation: portrait) {
   .dock-resize-shift {
     top: auto;
     height: min(calc(100% + 110px), calc(100dvh - 3.5rem));
+  }
+  /* The arrows on the right, for the thumb, with turning under them. */
+  .map-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 154px;
+    grid-template-rows: auto 1fr;
+  }
+  .map-tools:not(:has(.map-tools-size)) {
+    grid-template-rows: 1fr;
+  }
+  .map-tools > section {
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 8px 0;
+  }
+  .map-tools > .map-tools-size {
+    grid-row: 1 / -1;
+    justify-content: flex-start;
+  }
+  .map-tools > section:last-child {
+    grid-column: 2;
+    grid-row: 1;
+    border-left: 1px solid var(--border);
+  }
+  .map-tools > .map-tools-size + section {
+    grid-column: 2;
+    grid-row: 2;
+    justify-content: flex-start;
+    padding-top: 0;
+  }
+  .map-tools > .map-tools-size + section h3 {
+    display: none;
+  }
+  .map-tools-turn {
+    margin-block: 0;
+  }
+  .map-tools-size-row {
+    grid-template-columns: minmax(44px, 1fr) auto;
+    gap: 0 4px;
+    font-size: 13px;
+  }
+  .map-tools-physical {
+    display: block;
+    margin: 0;
+  }
+  .map-tools-physical,
+  .map-tools-measurement,
+  .map-tools-trim > span:last-child {
+    color: var(--muted-foreground);
+    font-size: 11px;
+    line-height: 14px;
+  }
+  .map-tools-measurement {
+    display: none;
+  }
+  .map-tools-measurement[data-blocked="true"] {
+    display: block;
+    grid-column: 1 / -1;
   }
 }
 
