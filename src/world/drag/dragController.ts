@@ -110,6 +110,7 @@ import {
 import { CLICK_DRAG_TOLERANCE_PX } from '../../utils/constants'
 import { triggerHaptic } from '../../utils/haptics'
 import { genBoardHexID, getBoardHex3DCoords } from '../../utils/map-utils'
+import { adoptTouch } from '../camera/adoptTouch'
 import { TOUCH_DRAG_PIECE_OFFSET_PX } from './touchDragPan'
 import { shouldDragPlacedPieces } from '../../utils/touchMovePieces'
 
@@ -147,6 +148,7 @@ let cameraControlsRef: React.RefObject<CameraControls> | null = null
 let getR3F: (() => RootState) | null = null
 /** Set by reportDragTargetHex; cleared at the start of each pointermove. */
 let hitThisMove = false
+let hasLeftDock = false
 let atMapBoundary = false
 let edgeBumpKey = 0
 let cachedBoundaryMap: HexMap | null = null
@@ -675,16 +677,11 @@ function lockCamera() {
   if (cameraControlsRef?.current) cameraControlsRef.current.enabled = false
 }
 function restoreCamera() {
-  const {
-    isCameraDisabled,
-    isSelectedMovePadOpen,
-    isTakingPicture,
-    isDraggingPiece,
-  } = useBoundStore.getState()
+  const { isCameraDisabled, isTakingPicture, isDraggingPiece } =
+    useBoundStore.getState()
   if (cameraControlsRef?.current) {
     cameraControlsRef.current.enabled = !(
       isCameraDisabled ||
-      isSelectedMovePadOpen ||
       isTakingPicture ||
       isDraggingPiece
     )
@@ -730,6 +727,7 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
     trail = trail.filter((p) => event.timeStamp - p.t <= 110)
     trail.push(sample(event))
     hitThisMove = false
+    hasLeftDock ||= !isDockDrop(event, false)
     dragPointerScreen = getGhostScreenPoint(event)
     const origin =
       state.phase === 'pressed'
@@ -822,10 +820,17 @@ function onWindowPointerMove(event: PointerEvent) {
   }
 }
 
-export function isDockDrop(event: PointerEvent) {
+/**
+ * Whether letting go here puts the piece back. A zone marked "start" only counts
+ * for a pull that has not left the dock yet: in landscape the finger may be over
+ * the strip while the piece, drawn above it, is on the map.
+ */
+export function isDockDrop(event: PointerEvent, hasLeftDock = true) {
   const zones =
     globalThis.document?.querySelectorAll('[data-return-zone]') ?? []
   return [...zones].some((zone) => {
+    if (hasLeftDock && zone.getAttribute('data-return-zone') === 'start')
+      return false
     const rect = zone.getBoundingClientRect()
     return (
       event.clientY >= rect.top &&
@@ -851,7 +856,7 @@ function onWindowPointerUpCapture(event: PointerEvent) {
   if (outcome.type === 'drop' && dragged) {
     taps = undefined
     // Touch edge pan temporarily disables pointer events outside the canvas.
-    const overDock = isDockDrop(event)
+    const overDock = isDockDrop(event, hasLeftDock)
     if (
       overDock ||
       (dragged.bp.uid !== NEW_UID && flickDown(trail[0], sample(event)))
@@ -1032,7 +1037,16 @@ function onWindowPointerDownCapture(event: PointerEvent) {
       return
     }
     cancelledForSecondPointer = true
+    const firstFinger = trail[trail.length - 1]
+    const firstPointerId = activePointerId
+    const wasPressed = state.phase === 'pressed'
     cancel('secondpointer')
+    if (wasPressed && firstFinger && cameraControlsRef?.current)
+      adoptTouch(cameraControlsRef.current, {
+        pointerId: firstPointerId,
+        x: firstFinger.x,
+        y: firstFinger.y,
+      })
   }
   // the release of a cancelled drag never came (e.g. it happened in another
   // window): a new press must not have its release swallowed
@@ -1122,6 +1136,11 @@ function unlisten() {
 
 // --- Press, target, drop ---
 
+/** Two fingers move the camera; the second one never picks a piece up. */
+export function isSecondFinger(event: PointerEvent) {
+  return event.pointerType === 'touch' && event.isPrimary === false
+}
+
 /**
  * onPointerDown on any rendering of a placed piece. Starts a press only
  * for the hit piece or its selection group. Stops propagation so only
@@ -1151,6 +1170,7 @@ export function pressPieceForDrag(
     return
   }
   if (event.button !== 0 || state.phase !== 'idle') return
+  if (isSecondFinger(event.nativeEvent)) return
   const {
     selectedPieceIDs,
     boardPieces,
@@ -1211,6 +1231,7 @@ function beginPress(
   activePointerId = event.pointerId
   activePointerType = event.pointerType
   dragged = { bp, members, target: null }
+  hasLeftDock = false
   atMapBoundary = false
   edgeBumpKey = 0
   lastCancelReason = null
@@ -2017,8 +2038,9 @@ function cancel(reason: DragCancelReason) {
   battlementAim = null
   wheelAccumulator = initialWheelRotationAccumulator
   unlistenWheel()
-  restoreCamera()
+  // In this order: the camera stays off while the store has a drag
   useBoundStore.getState().setDragState(false, null)
+  restoreCamera()
   if (!shouldSwallowRelease(state)) unlisten()
 }
 

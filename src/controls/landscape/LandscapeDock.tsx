@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import type { ReactNode } from 'react'
-import { MdRotateRight } from 'react-icons/md'
+import { MdKeyboardReturn, MdRotateRight } from 'react-icons/md'
 import { DockTools } from '../buildDock/DockTools'
 import { useDragProblem } from '../useDragProblem'
 import { DraftMarker, LandscapeMarkerStrip } from './LandscapeMarkerStrip'
@@ -60,8 +60,7 @@ export function LandscapeDock({
         {isShowingToolbox && toolbox}
       </div>
       {state !== 'box' && state !== 'resize' && (
-        // Dropping a piece here puts it back, also while it can't be seen.
-        <div className="land-card" data-return-zone="">
+        <div className="land-card">
           {isShowingToolbox ? (
             <SelectionCard />
           ) : (
@@ -92,13 +91,18 @@ function DropBack() {
         Turn
       </Button>
       <div className="land-drop">
+        {problem && (
+          <span className="dock-turn-problem" data-kind={problem.kind}>
+            {problem.text}
+          </span>
+        )}
+      </div>
+      {/* Small, in the Active Piece's place: a finger over the rest of the strip
+          is still placing on the map's lower rows. */}
+      <div className="land-drop-back" data-return-zone="">
         <div>
-          {problem && (
-            <span className="dock-turn-problem" data-kind={problem.kind}>
-              {problem.text}
-            </span>
-          )}
-          Drop here to put it back
+          <MdKeyboardReturn aria-hidden="true" />
+          Put back
         </div>
       </div>
     </>

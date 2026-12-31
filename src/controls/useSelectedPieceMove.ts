@@ -171,7 +171,6 @@ function keepMoveTargetVisible(
       const latest = useBoundStore.getState()
       controls.enabled =
         !latest.isCameraDisabled &&
-        !latest.isSelectedMovePadOpen &&
         !latest.isTakingPicture &&
         !latest.isDraggingPiece
     })

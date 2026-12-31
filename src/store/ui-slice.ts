@@ -260,8 +260,6 @@ export interface UISlice {
   setPictureCaptureOptions: (options: PictureCaptureOptions | null) => void
   isCameraDisabled: boolean
   toggleIsCameraDisabled: (b: boolean) => void
-  isSelectedMovePadOpen: boolean
-  setSelectedMovePadOpen: (open: boolean) => void
   cameraMode: CameraMode
   setCameraMode: (mode: CameraMode) => void
   birdsEyeLook: BirdsEyeLook
@@ -1243,8 +1241,6 @@ const createUISlice: StateCreator<
   setPictureCaptureOptions: (options) =>
     set({ pictureCaptureOptions: options }),
   isCameraDisabled: loadCameraLockPreference(),
-  isSelectedMovePadOpen: false,
-  setSelectedMovePadOpen: (open) => set({ isSelectedMovePadOpen: open }),
   setCameraMode: (cameraMode) => {
     const saved = saveCameraModePreference(cameraMode)
     if (!saved.ok) {

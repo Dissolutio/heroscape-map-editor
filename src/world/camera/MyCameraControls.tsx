@@ -253,16 +253,11 @@ export default function MyCameraControls({
   // A piece drag also locks it (see world/drag/dragController.ts, which
   // locks it imperatively first: this prop alone comes too late)
   const isCameraDisabled = useBoundStore(
-    (s) =>
-      s.isCameraDisabled ||
-      s.isSelectedMovePadOpen ||
-      s.isTakingPicture ||
-      s.isDraggingPiece,
+    (s) => s.isCameraDisabled || s.isTakingPicture || s.isDraggingPiece,
   )
   const { hotkeyConfig } = useHotkeyConfig()
-  const isSelectedMovePadOpen = useBoundStore((s) => s.isSelectedMovePadOpen)
   const cameraHotkeyOptions = {
-    enabled: !isSelectionMenuOpen && !isSelectedMovePadOpen,
+    enabled: !isSelectionMenuOpen,
   }
   const cameraActions: Partial<Record<HotkeyAction, () => void>> = {
     cameraPanUp: () => cameraControlsRef?.current?.truck(0, -1, true),
@@ -303,7 +298,7 @@ export default function MyCameraControls({
       if (action) cameraActions[action]?.()
     },
     cameraHotkeyOptions,
-    [hotkeyConfig, isOrthoCam, isBirdsEye, isSelectedMovePadOpen],
+    [hotkeyConfig, isOrthoCam, isBirdsEye],
   )
 
   return (

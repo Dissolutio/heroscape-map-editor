@@ -236,9 +236,10 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
             key={tab}
           >
             <TabsContent value="General" className="space-y-4">
-              <div className="space-y-3">
+              <fieldset className="space-y-3 rounded-lg border border-border px-3 pb-3">
+                <legend className="px-1 font-semibold text-sm">Symmetry</legend>
                 <ControlLabel
-                  label="Symmetry guide"
+                  label="Show the guide"
                   control={
                     <Switch
                       size="sm"
@@ -327,7 +328,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                     </div>
                   </>
                 )}
-              </div>
+              </fieldset>
               <SelectField
                 label="Theme"
                 value={theme}

@@ -1218,3 +1218,74 @@ button[data-gap="true"] > .level-bar {
     flex-basis: 100%;
   }
 }
+
+/* A large screen with a mouse: everything a little tighter, for more map. Two
+   rows of terrain still fit without scrolling. */
+@media (width >= 1280px) and (pointer: fine) {
+  .pull-dock[data-layout="desktop"] {
+    gap: 2px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+    --active-width: 116px;
+    .dock-topbar {
+      min-height: 44px;
+    }
+    .dock-tools > button,
+    .dock-history button {
+      width: 38px;
+      min-width: 38px;
+      height: 38px;
+      min-height: 38px;
+    }
+    .active-stock .stock {
+      height: 86px;
+    }
+    .dock-family,
+    .dock-fold {
+      min-height: 34px;
+    }
+    .dock-terrain {
+      row-gap: 2px;
+    }
+    .dock-terrain h3 {
+      line-height: 13px;
+    }
+    .dock-terrain .stock {
+      height: 38px;
+      line-height: 11px;
+      gap: 0;
+    }
+    .dock-terrain .stock svg {
+      height: 24px;
+      max-width: 26px;
+    }
+    .dock-terrain .stock > .piece-picture {
+      height: 25px;
+      max-width: 26px;
+    }
+    .dock-tiles .stock {
+      height: 72px;
+      padding-top: 3px;
+      gap: 2px;
+      line-height: 12px;
+    }
+    .dock-tiles .stock > .piece-picture {
+      width: 38px;
+      height: 38px;
+    }
+    .dock-marks button {
+      height: 26px;
+      min-height: 26px;
+    }
+    .dock-hint {
+      min-height: 16px;
+      line-height: 16px;
+    }
+  }
+  .pull-dock[data-layout="desktop"]:not([data-folded="true"]) {
+    height: 218px;
+  }
+  .pull-dock[data-layout="desktop"][data-few="true"] {
+    height: 156px;
+  }
+}
