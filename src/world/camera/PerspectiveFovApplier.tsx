@@ -3,6 +3,10 @@ import { useThree } from '@react-three/fiber'
 import type React from 'react'
 import { useEffect, useRef } from 'react'
 import { Vector3, type PerspectiveCamera } from 'three'
+import {
+  getAutomaticCameraFov,
+  scaleCameraDistanceForFov,
+} from '../../data/cameraLens'
 import useBoundStore from '../../store/store'
 
 export default function PerspectiveFovApplier({
@@ -12,7 +16,17 @@ export default function PerspectiveFovApplier({
   cameraControlsRef: React.RefObject<CameraControls>
   perspectiveCameraRef: React.RefObject<PerspectiveCamera>
 }) {
-  const fov = useBoundStore((state) => state.lookSettings.fov)
+  const cameraFov = useBoundStore((state) => state.cameraFov)
+  const isAutomaticCameraFov = useBoundStore(
+    (state) => state.isAutomaticCameraFov,
+  )
+  const setCurrentCameraFov = useBoundStore(
+    (state) => state.setCurrentCameraFov,
+  )
+  const size = useThree((state) => state.size)
+  const fov = isAutomaticCameraFov
+    ? getAutomaticCameraFov(size.width, size.height)
+    : cameraFov
   const isOrthoCam = useBoundStore((state) => state.isOrthoCam)
   const invalidate = useThree((state) => state.invalidate)
   const previousFov = useRef(fov)
@@ -36,9 +50,7 @@ export default function PerspectiveFovApplier({
         const target = controls.getTarget(new Vector3())
         const distance = position.distanceTo(target)
         if (distance > 0) {
-          const fovScale =
-            Math.tan((oldFov * Math.PI) / 360) / Math.tan((fov * Math.PI) / 360)
-          const nextDistance = Math.min(100, Math.max(1, distance * fovScale))
+          const nextDistance = scaleCameraDistanceForFov(distance, oldFov, fov)
           position
             .sub(target)
             .multiplyScalar(nextDistance / distance)
@@ -49,8 +61,16 @@ export default function PerspectiveFovApplier({
     }
 
     previousFov.current = fov
+    setCurrentCameraFov(fov)
     invalidate()
-  }, [cameraControlsRef, fov, invalidate, isOrthoCam, perspectiveCameraRef])
+  }, [
+    cameraControlsRef,
+    fov,
+    invalidate,
+    isOrthoCam,
+    perspectiveCameraRef,
+    setCurrentCameraFov,
+  ])
 
   return null
 }

@@ -15,6 +15,7 @@ import {
   type SymmetryGuideSettings,
 } from '../data/symmetryGuide'
 import { rememberPieceCategorySize } from '../data/pieceCategoryCycle'
+import { sanitizeCameraFov } from '../data/cameraLens'
 import { getSeatedGroupUIDs } from '../data/seatedObstacles'
 import { type LookSettings, sanitizeLookSettings } from '../data/lookSettings'
 import { canSelectObjectiveMarker } from '../data/objectiveMarkerVisibility'
@@ -267,6 +268,13 @@ export interface UISlice {
   setBirdsEyeLook: (look: BirdsEyeLook) => void
   isOrthoCam: boolean
   toggleIsOrthoCam: (b: boolean) => void
+  cameraFov: number
+  isAutomaticCameraFov: boolean
+  setCameraFov: (fov: number) => void
+  setAutomaticCameraFov: (automatic: boolean) => void
+  resetCameraSettings: () => void
+  currentCameraFov: number
+  setCurrentCameraFov: (fov: number) => void
   userPieceInventory: PieceInventory
   updateUserPieceInventory: (n: PieceInventory) => void
   terrainConstraintSource: TerrainConstraintSource
@@ -371,6 +379,7 @@ const createUISlice: StateCreator<
   UISlice
 > = (set, get) => ({
   ...loadSettings(),
+  currentCameraFov: 45,
   isMovePiecesEnabled: true,
   setIsMovePiecesEnabled: (enabled) => set({ isMovePiecesEnabled: enabled }),
   setTheme: (theme) => set({ theme }),
@@ -1286,6 +1295,22 @@ const createUISlice: StateCreator<
       produce((s) => {
         s.isOrthoCam = b
       }),
+    ),
+  setCameraFov: (fov) => {
+    const cameraFov = sanitizeCameraFov(fov)
+    set({ cameraFov, isAutomaticCameraFov: false, currentCameraFov: cameraFov })
+  },
+  setAutomaticCameraFov: (automatic) =>
+    set({ isAutomaticCameraFov: automatic }),
+  resetCameraSettings: () =>
+    set({
+      isOrthoCam: SETTINGS_DEFAULTS.isOrthoCam,
+      isAutomaticCameraFov: SETTINGS_DEFAULTS.isAutomaticCameraFov,
+      cameraFov: SETTINGS_DEFAULTS.cameraFov,
+    }),
+  setCurrentCameraFov: (fov) =>
+    set((state) =>
+      state.currentCameraFov === fov ? state : { currentCameraFov: fov },
     ),
   toggleIsShowPDFInventory: (b: boolean) =>
     set(

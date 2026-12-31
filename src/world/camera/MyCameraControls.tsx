@@ -10,6 +10,11 @@ import { useHotkeys } from 'react-hotkeys-hook'
 import { useHotkeyConfig } from '../../controls/useHotkeyConfig'
 import type { HotkeyAction } from '../../data/hotkeys'
 import { applyCameraPose, BIRDS_EYE_UP, birdsEyePosition } from './birdsEyePose'
+import {
+  getAutomaticCameraFov,
+  getCameraMaxDistance,
+  scaleCameraDistanceForFov,
+} from '../../data/cameraLens'
 
 let hasShownCameraLockHint = false
 let cameraLockWiggleTimer: number | null = null
@@ -45,20 +50,28 @@ export default function MyCameraControls({
 }) {
   const isOrthoCam = useBoundStore((s) => s.isOrthoCam)
   const isBirdsEye = useBoundStore((s) => s.cameraMode === 'birdsEye')
+  const cameraFov = useBoundStore((s) => s.cameraFov)
+  const isAutomaticCameraFov = useBoundStore((s) => s.isAutomaticCameraFov)
   const camera = useThree((s) => s.camera)
+  const size = useThree((s) => s.size)
   const invalidate = useThree((s) => s.invalidate)
   const domElement = useThree((s) => s.gl.domElement)
   const poses = useRef<
     Partial<
       Record<
         'free' | 'birdsEye',
-        { position: Vector3; target: Vector3; zoom: number }
+        { position: Vector3; target: Vector3; zoom: number; fov: number }
       >
     >
   >({})
   const appliedMode = useRef<'free' | 'birdsEye' | null>(null)
 
   const isTouchBoxing = useBoundStore((s) => s.touchBox !== null)
+  const fov = isAutomaticCameraFov
+    ? getAutomaticCameraFov(size.width, size.height)
+    : cameraFov
+  const currentFov = useRef(fov)
+  currentFov.current = fov
 
   useEffect(() => {
     const controls = cameraControlsRef.current
@@ -194,6 +207,7 @@ export default function MyCameraControls({
           position: controls.getPosition(new Vector3()),
           target: controls.getTarget(new Vector3()),
           zoom: controls.camera.zoom,
+          fov: currentFov.current,
         }
         if (previous.cameraMode === 'birdsEye') {
           controls.camera.up.set(0, 1, 0)
@@ -230,10 +244,20 @@ export default function MyCameraControls({
     controls.maxZoom = isBirdsEye ? 200 : Number.POSITIVE_INFINITY
     const pose = poses.current[mode]
     if (pose) {
+      const position = pose.position.clone()
+      const target = pose.target.clone()
+      const distance = position.distanceTo(target)
+      if (mode === 'free' && !isOrthoCam && distance > 0) {
+        const nextDistance = scaleCameraDistanceForFov(distance, pose.fov, fov)
+        position
+          .sub(target)
+          .multiplyScalar(nextDistance / distance)
+          .add(target)
+      }
       applyCameraPose(
         controls,
-        pose.position,
-        pose.target,
+        position,
+        target,
         'isOrthographicCamera' in camera ? pose.zoom : undefined,
       )
     } else if (isBirdsEye) {
@@ -247,6 +271,7 @@ export default function MyCameraControls({
     cameraControlsRef,
     invalidate,
     isBirdsEye,
+    fov,
     isOrthoCam,
     isTouchBoxing,
   ])
@@ -309,7 +334,7 @@ export default function MyCameraControls({
       onChange={onCameraMove}
       maxPolarAngle={Math.PI / 2} // this keeps the camera on a half-sphere around the map, rather than allowing camera to go under the map
       minDistance={1} // this keeps the camera above ground and out of the board hexes nether region
-      maxDistance={100} // this prevents camera from dollying out too far
+      maxDistance={getCameraMaxDistance(fov)}
       smoothTime={0.3}
       dollySpeed={1}
       // mouseButtons={{

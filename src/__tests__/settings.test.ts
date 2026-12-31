@@ -126,8 +126,9 @@ describe('settings persistence', () => {
       backgroundColor: '#ffffff',
       tableColor: '#ffffff',
       transparentPictureBackground: false,
-      fov: CAMERA_FOV,
     })
+    expect(SETTINGS_DEFAULTS.cameraFov).toBe(CAMERA_FOV)
+    expect(SETTINGS_DEFAULTS.isAutomaticCameraFov).toBe(true)
     expect(getAmbientIntensity(DEFAULT_LOOK_SETTINGS, true)).toBe(0.5)
     expect(getAmbientIntensity(DEFAULT_LOOK_SETTINGS, false)).toBe(2)
   })
@@ -570,11 +571,14 @@ describe('settings persistence', () => {
       shine: 1.4,
       backgroundColor: '#234567',
       tableColor: '#345678',
-      fov: 72,
       ambientIntensity: 0.7,
       hemisphereIntensity: 1.1,
       pointLightIntensity: 200,
       lightColor: '#123456',
+    })
+    expect(loadSettings()).toMatchObject({
+      cameraFov: 72,
+      isAutomaticCameraFov: false,
     })
   })
 
@@ -583,6 +587,8 @@ describe('settings persistence', () => {
       ...SETTINGS_DEFAULTS,
       graphicsTier: 'high' as const,
       isOrthoCam: false,
+      cameraFov: 74,
+      isAutomaticCameraFov: false,
       isShowActionLog: false,
       useHighQualityForPicture: true,
       isShowPdfBuriedMarks: true,
@@ -608,7 +614,6 @@ describe('settings persistence', () => {
         fillIntensity: 1.1,
         shine: 1.4,
         transparentPictureBackground: true,
-        fov: 74,
       },
       hotkeyOverrides: { cycleNextPieceRotation: ['shift+q'] },
     }
@@ -617,6 +622,8 @@ describe('settings persistence', () => {
       v: 1,
       values: {
         isOrthoCam: false,
+        cameraFov: 74,
+        isAutomaticCameraFov: false,
         useHighQualityForPicture: true,
         graphicsTier: 'high' as const,
         isShowActionLog: false,
@@ -727,10 +734,9 @@ describe('settings persistence', () => {
       shine: 0.5,
       tableColor: '#123456',
       transparentPictureBackground: true,
-      fov: 90,
     })
-    expect(sanitizeLookSettings({ toneMapping: 'neutral' }).fov).toBe(
-      CAMERA_FOV,
+    expect(sanitizeLookSettings({ toneMapping: 'neutral' })).not.toHaveProperty(
+      'fov',
     )
   })
 
@@ -987,9 +993,56 @@ describe('settings persistence', () => {
     expect(loadSettings()).toEqual(SETTINGS_DEFAULTS)
   })
 
-  it('keeps the v1 migration as an identity function', () => {
-    const blob = { v: 1, values: { isOrthoCam: false } }
-    expect(migrateSettings(blob)).toBe(blob)
+  it('migrates the old default FOV to automatic and custom FOVs to manual', () => {
+    expect(
+      migrateSettings({
+        v: 1,
+        values: { lookSettings: { fov: CAMERA_FOV } },
+      }),
+    ).toEqual({
+      v: 1,
+      values: {
+        lookSettings: {},
+        cameraFov: CAMERA_FOV,
+        isAutomaticCameraFov: true,
+      },
+    })
+    expect(
+      migrateSettings({
+        v: 1,
+        values: { lookSettings: { fov: 72 } },
+      }),
+    ).toEqual({
+      v: 1,
+      values: { lookSettings: {}, cameraFov: 72, isAutomaticCameraFov: false },
+    })
+  })
+
+  it('resets only camera settings', async () => {
+    vi.resetModules()
+    const { default: store } = await import('../store/store')
+    store.setState({
+      isOrthoCam: false,
+      cameraFov: 34,
+      isAutomaticCameraFov: false,
+      graphicsTier: 'high',
+      isShowActionLog: false,
+      lookSettings: {
+        ...store.getState().lookSettings,
+        exposure: 2,
+      },
+    })
+
+    store.getState().resetCameraSettings()
+
+    expect(store.getState()).toMatchObject({
+      isOrthoCam: SETTINGS_DEFAULTS.isOrthoCam,
+      cameraFov: CAMERA_FOV,
+      isAutomaticCameraFov: true,
+      graphicsTier: 'high',
+      isShowActionLog: false,
+      lookSettings: { exposure: 2 },
+    })
   })
 
   it.each([false, true])(
@@ -1174,6 +1227,7 @@ describe('settings persistence', () => {
       'textureLoadStatus',
       'textureLoadProgress',
       'isLookSettingsDialogOpen',
+      'currentCameraFov',
       'isPickingSymmetryCenter',
       'symmetryGuidePreviewCenter',
       'symmetryGuideCenterBeforePick',
