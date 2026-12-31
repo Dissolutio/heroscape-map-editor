@@ -1300,8 +1300,14 @@ const createUISlice: StateCreator<
     const cameraFov = sanitizeCameraFov(fov)
     set({ cameraFov, isAutomaticCameraFov: false, currentCameraFov: cameraFov })
   },
+  // Off keeps the lens in use, so the view doesn't jump
   setAutomaticCameraFov: (automatic) =>
-    set({ isAutomaticCameraFov: automatic }),
+    set((state) => ({
+      isAutomaticCameraFov: automatic,
+      cameraFov: automatic
+        ? state.cameraFov
+        : sanitizeCameraFov(Math.round(state.currentCameraFov)),
+    })),
   resetCameraSettings: () =>
     set({
       isOrthoCam: SETTINGS_DEFAULTS.isOrthoCam,

@@ -823,7 +823,7 @@ const CameraSettingsForm = () => {
       {!isOrthoCam && (
         <>
           <ControlLabel
-            label="Automatic"
+            label="Automatic lens"
             control={
               <Switch
                 size="sm"
@@ -842,7 +842,6 @@ const CameraSettingsForm = () => {
               min={CAMERA_FOV_RANGE.min}
               max={CAMERA_FOV_RANGE.max}
               step={CAMERA_FOV_RANGE.step}
-              disabled={isAutomaticCameraFov}
               onValueChange={setCameraFov}
             />
           </div>
@@ -891,7 +890,6 @@ const ViewPreferencesSwitchForm = () => {
   ) => {
     toggleIsLightsAndShadowsRender(event.target.checked)
   }
-
   const isTopOutlinedInterlockHexes = useBoundStore(
     (s) => s.isTopOutlinedInterlockHexes,
   )
