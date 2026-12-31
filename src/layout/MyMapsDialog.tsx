@@ -14,6 +14,7 @@ import {
   MdContentCopy,
   MdDeleteOutline,
   MdDriveFileRenameOutline,
+  MdWarningAmber,
 } from 'react-icons/md'
 import { useLocation } from 'wouter'
 import { ROUTES } from '../ROUTES'
@@ -29,6 +30,10 @@ import {
   renameMyMap,
 } from '../local-storage/myMaps'
 import useBoundStore, { flushMapAutosave } from '../store/store'
+import {
+  MAP_STORAGE_RISK_TEXT,
+  currentMapStorageRisk,
+} from '../utils/mapStorageRisk'
 import { warnAboutLoadedMap } from '../utils/warnAboutLoadedMap'
 import { DIALOGS } from './dialogNames'
 
@@ -68,6 +73,7 @@ function MyMapsContent({ onClose }: { onClose: () => void }) {
   const [, navigate] = useLocation()
   const [maps, setMaps] = React.useState<MyMapSummary[]>([])
   const [error, setError] = React.useState('')
+  const risk = currentMapStorageRisk()
 
   const refresh = React.useCallback(() => setMaps(listMyMaps()), [])
   React.useEffect(() => {
@@ -133,8 +139,22 @@ function MyMapsContent({ onClose }: { onClose: () => void }) {
       <DialogBody>
         <DialogDescription className="mb-3">
           Maps you make or change are kept here, in this browser on this device.
-          Download a map file for a backup.
+          {!risk && ' Download a map file for a backup.'}
         </DialogDescription>
+        {risk && (
+          <div
+            role="note"
+            className="mb-3 flex items-start gap-2 rounded-md border border-warning p-3 text-sm"
+          >
+            <MdWarningAmber
+              aria-hidden="true"
+              className="mt-0.5 size-5 shrink-0 text-warning"
+            />
+            <div className="flex-1">
+              {MAP_STORAGE_RISK_TEXT[risk]} Download the ones you want to keep.
+            </div>
+          </div>
+        )}
         {error && (
           <p role="alert" className="mb-3 text-destructive text-sm">
             {error}
