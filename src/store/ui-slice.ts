@@ -974,6 +974,8 @@ const createUISlice: StateCreator<
     get().syncTerrainConstraintPenMode()
     const { lastPenMode, lastPenSize } = get()
     get().togglePenMode(lastPenMode, { preferredSize: lastPenSize })
+    // It's the Active Piece now, but painting starts with Paint only
+    get().togglePenMode(SELECT_PEN_MODE)
   },
   flatPieceSizes: getNewPieceSizeForPenMode(initialPenMode, 'select', 0)
     .newSizes,

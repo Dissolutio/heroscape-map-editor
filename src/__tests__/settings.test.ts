@@ -313,9 +313,10 @@ describe('settings persistence', () => {
       })
       store.getState().prepareNewMapPenMode()
       expect(store.getState()).toMatchObject({
-        penMode: 'g',
+        // Grass is the Active Piece, but a new map doesn't start painting
+        penMode: 'select',
         lastPenMode: 'g',
-        pieceSize: 1,
+        lastPenSize: 1,
       })
 
       store.getState().loadMap({
@@ -334,7 +335,7 @@ describe('settings persistence', () => {
       store.getState().prepareNewMapPenMode()
       const allowed = getAvailableLandPrefixesForSets([grasslessSet])
       expect(allowed.has(store.getState().lastPenMode)).toBe(true)
-      expect(store.getState().penMode).toBe(store.getState().lastPenMode)
+      expect(store.getState().penMode).toBe('select')
       expect(store.getState().lastPenMode).not.toBe('g')
     }
   })
