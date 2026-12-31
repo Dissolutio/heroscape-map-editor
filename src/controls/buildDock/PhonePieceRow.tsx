@@ -5,7 +5,7 @@ import { useRef, useState } from 'react'
 import { pickerFamilyNames } from '../../data/buildPickerFamilies'
 import { PiecePickerIcon } from '../PiecePickerIcon'
 import { dockPieces } from './DockFewPieces'
-import { DockTile, type TileProps, type useTapMemory } from './DockTile'
+import { DockTile, type TileProps } from './DockTile'
 import { MAP_MARKS } from './familyNames'
 import type { DockStock } from './useDockStock'
 
@@ -18,13 +18,11 @@ export function PhonePieceRow({
   flat,
   activeID,
   painting,
-  taps,
 }: {
   stock: DockStock
   flat: boolean
   activeID: string
   painting: boolean
-  taps: ReturnType<typeof useTapMemory>
 }) {
   const includeVC = useBoundStore((s) => s.includeVCContent)
   const [openedFamily, setFamily] = useState('')
@@ -87,7 +85,6 @@ export function PhonePieceRow({
       stock={stock}
       activeID={activeID}
       painting={painting}
-      taps={taps}
       scroller={() => strip.current}
     />
   )

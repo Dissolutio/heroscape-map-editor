@@ -5,7 +5,7 @@ import { piecesSoFar } from '../../data/pieces'
 import { CommunityContentSwitch } from '../../layout/CommunityContentSwitch'
 import useBoundStore from '../../store/store'
 import { shortDockLabel } from './dockLabels'
-import { DockTile, type useTapMemory } from './DockTile'
+import { DockTile } from './DockTile'
 import { MAP_MARKS, TERRAIN_FAMILIES } from './familyNames'
 import type { DockStock } from './useDockStock'
 
@@ -50,7 +50,6 @@ export function DockPanel({
   stock,
   activeID,
   painting,
-  taps,
   markGroup,
   onMarkGroup,
   onBack,
@@ -60,7 +59,6 @@ export function DockPanel({
   stock: DockStock
   activeID: string
   painting: boolean
-  taps: ReturnType<typeof useTapMemory>
   /** Map marks show one group at a time. */
   markGroup: string
   onMarkGroup: (heading: string) => void
@@ -84,7 +82,6 @@ export function DockPanel({
       stock={stock}
       activeID={activeID}
       painting={painting}
-      taps={taps}
     />
   )
   if (TERRAIN_FAMILIES.has(family))

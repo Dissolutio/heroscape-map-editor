@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button'
 import { pickerFamilyFor } from '../../data/buildPickerFamilies'
 import { PiecePickerIcon } from '../PiecePickerIcon'
 import { shortDockLabel } from './dockLabels'
-import { DockTile, type useTapMemory } from './DockTile'
+import { DockTile } from './DockTile'
 import { MAP_MARKS } from './familyNames'
 import type { DockStock } from './useDockStock'
 
@@ -21,13 +21,11 @@ export function DockFewPieces({
   stock,
   activeID,
   painting,
-  taps,
   onMarks,
 }: {
   stock: DockStock
   activeID: string
   painting: boolean
-  taps: ReturnType<typeof useTapMemory>
   onMarks: () => void
 }) {
   return (
@@ -40,7 +38,6 @@ export function DockFewPieces({
           stock={stock}
           activeID={activeID}
           painting={painting}
-          taps={taps}
         />
       ))}
       <Button
