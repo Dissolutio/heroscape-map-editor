@@ -14,6 +14,13 @@ export const SYMMETRY_LAYOUTS = [
 
 export type SymmetryLayout = (typeof SYMMETRY_LAYOUTS)[number]
 export type SymmetryCenter = Pick<CubeCoordinate, 'q' | 'r'>
+export type SymmetryGuideTransform =
+  | { kind: 'translate'; offset: SymmetryCenter }
+  | {
+      kind: 'rotate'
+      pivot: SymmetryCenter
+      direction: 1 | -1
+    }
 export type SymmetryGuideSettings = {
   mapId: string
   isOn: boolean
@@ -238,6 +245,78 @@ export function nearestAllowedSymmetryCenter(
   return nearest ?? { q: Math.round(center.q), r: Math.round(center.r) }
 }
 
+export function transformSymmetryGuideCenter(
+  center: SymmetryCenter,
+  layout: SymmetryLayout,
+  transform: SymmetryGuideTransform,
+): SymmetryCenter {
+  if (transform.kind === 'translate') {
+    return nearestAllowedSymmetryCenter(
+      {
+        q: center.q + transform.offset.q,
+        r: center.r + transform.offset.r,
+      },
+      layout,
+    )
+  }
+  const q = center.q - transform.pivot.q
+  const r = center.r - transform.pivot.r
+  const rotated =
+    transform.direction === 1
+      ? { q: -r, r: q + r }
+      : { q: q + r, r: -q }
+  return nearestAllowedSymmetryCenter(
+    {
+      q: transform.pivot.q + rotated.q,
+      r: transform.pivot.r + rotated.r,
+    },
+    layout,
+  )
+}
+
+export function getAllowedSymmetryCentersNear(
+  center: SymmetryCenter,
+  layout: SymmetryLayout,
+  radius = 3,
+): SymmetryCenter[] {
+  const baseQ = Math.floor(center.q)
+  const baseR = Math.floor(center.r)
+  const candidates = new Map<string, SymmetryCenter>()
+  for (let q = baseQ - radius - 1; q <= baseQ + radius + 1; q++) {
+    for (let r = baseR - radius - 1; r <= baseR + radius + 1; r++) {
+      for (const [offsetQ, offsetR] of CENTER_OFFSETS) {
+        const candidate = { q: q + offsetQ, r: r + offsetR }
+        const dq = candidate.q - center.q
+        const dr = candidate.r - center.r
+        const distance = Math.sqrt(dq * dq + dq * dr + dr * dr)
+        if (
+          distance <= radius &&
+          isAllowedSymmetryCenter(candidate, layout)
+        ) {
+          candidates.set(keyOf(candidate), candidate)
+        }
+      }
+    }
+  }
+  return [...candidates.values()]
+}
+
+export function getSymmetryGuideLineLength(
+  center: SymmetryCenter,
+  hexes: Iterable<SymmetryCenter>,
+): number {
+  let maxDistance = 0
+  for (const hex of hexes) {
+    const dq = hex.q - center.q
+    const dr = hex.r - center.r
+    maxDistance = Math.max(
+      maxDistance,
+      Math.sqrt(dq * dq + dq * dr + dr * dr),
+    )
+  }
+  return maxDistance + 3
+}
+
 export function getDefaultSymmetryCenter(
   layout: SymmetryLayout,
   boardHexes: Iterable<SymmetryCenter>,
@@ -358,18 +437,39 @@ export function getLandHexesAtSurface(
   boardHexes: BoardHexes,
   viewingLevel: number,
 ): CubeCoordinate[] {
+  return getLandHexesBySurface(boardHexes, viewingLevel).flatMap(
+    ({ hexes }) => hexes,
+  )
+}
+
+export function getLandHexesBySurface(
+  boardHexes: BoardHexes,
+  viewingLevel: number,
+  includeLowerLevels = false,
+): { level: number; hexes: CubeCoordinate[] }[] {
   const surfaceByUID = getSurfaceAltitudeByPieceUID(boardHexes)
-  const land = new Map<string, CubeCoordinate>()
+  const landByLevel = new Map<number, Map<string, CubeCoordinate>>()
   for (const hex of Object.values(boardHexes)) {
     if (
       !hex.boardPieceUID ||
-      surfaceByUID.get(hex.boardPieceUID) !== viewingLevel ||
       (!isSolidTerrainHex(hex.terrain) && !isFluidTerrainHex(hex.terrain))
     ) {
       continue
     }
+    const level = surfaceByUID.get(hex.boardPieceUID)
+    if (
+      level === undefined ||
+      level > viewingLevel ||
+      (!includeLowerLevels && level !== viewingLevel)
+    ) {
+      continue
+    }
     const coords = { q: hex.q, r: hex.r, s: -hex.q - hex.r }
+    const land = landByLevel.get(level) ?? new Map()
     land.set(keyOf(coords), coords)
+    landByLevel.set(level, land)
   }
-  return [...land.values()]
+  return [...landByLevel]
+    .sort(([first], [second]) => first - second)
+    .map(([level, land]) => ({ level, hexes: [...land.values()] }))
 }

@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
   getDefaultSymmetryCenter,
+  getAllowedSymmetryCentersNear,
   getLandHexesAtSurface,
+  getLandHexesBySurface,
+  getSymmetryGuideLineLength,
   getMissingSymmetryGroups,
   getMissingSymmetryHexes,
   getSymmetryImages,
   isAllowedSymmetryCenter,
   nearestAllowedSymmetryCenter,
+  transformSymmetryGuideCenter,
   getDefaultSymmetryGuideSettings,
   getSymmetryGuideSettingsForMap,
   sanitizeSymmetryGuideSettings,
@@ -209,6 +213,104 @@ describe('symmetry guide geometry', () => {
       ),
     ).toEqual([])
   })
+
+  it('groups matching land by every visible surface, including half levels', () => {
+    const makeHex = (
+      uid: string,
+      q: number,
+      altitude: number,
+      terrain = HexTerrain.grass,
+    ) =>
+      ({
+        q,
+        r: 0,
+        s: -q,
+        altitude,
+        terrain,
+        boardPieceUID: uid,
+      }) as BoardHex
+    const boardHexes = [
+      makeHex('lower', 0, 1),
+      makeHex('half', 1, 1.5, HexTerrain.water),
+      makeHex('viewed', 2, 2),
+      makeHex('higher', 3, 2.5),
+    ].reduce<Record<string, BoardHex>>((hexes, hex) => {
+      hexes[`${hex.altitude}~${hex.q}~${hex.r}`] = hex
+      return hexes
+    }, {})
+
+    expect(getLandHexesBySurface(boardHexes, 2).map(({ level }) => level)).toEqual([
+      2,
+    ])
+    expect(
+      getLandHexesBySurface(boardHexes, 2, true).map(({ level, hexes }) => [
+        level,
+        hexes.map(key),
+      ]),
+    ).toEqual([
+      [1, ['0~0']],
+      [1.5, ['1~0']],
+      [2, ['2~0']],
+    ])
+  })
+
+  it('extends infinite-map lines beyond land and outlined hexes', () => {
+    expect(
+      getSymmetryGuideLineLength(
+        { q: 0, r: 0 },
+        [
+          { q: 0, r: 0 },
+          { q: 0, r: 12 },
+          { q: -8, r: 5 },
+        ],
+      ),
+    ).toBe(15)
+  })
+
+  it('moves and turns the center with whole-map transforms', () => {
+    expect(
+      transformSymmetryGuideCenter(
+        { q: 0.5, r: 0 },
+        'halfTurn',
+        { kind: 'translate', offset: { q: 3, r: -2 } },
+      ),
+    ).toEqual({ q: 3.5, r: -2 })
+    expect(
+      transformSymmetryGuideCenter(
+        { q: 0.5, r: 0 },
+        'halfTurn',
+        { kind: 'rotate', pivot: { q: 0, r: 0 }, direction: 1 },
+      ),
+    ).toEqual({ q: 0, r: 0.5 })
+  })
+
+  it.each([
+    'halfTurn',
+    'leftRight',
+    'topBottom',
+    'bothMirrors',
+    'thirdTurns',
+    'sixthTurns',
+  ] satisfies SymmetryLayout[])(
+    'finds nearby allowed center spots for %s',
+    (layout) => {
+      const spots = getAllowedSymmetryCentersNear(
+        { q: 1 / 3, r: 1 / 3 },
+        layout,
+      )
+      expect(spots.length).toBeGreaterThan(0)
+      expect(spots.every((spot) => isAllowedSymmetryCenter(spot, layout))).toBe(
+        true,
+      )
+      expect(
+        spots.every((spot) => {
+          const dq = spot.q - 1 / 3
+          const dr = spot.r - 1 / 3
+          return Math.sqrt(dq * dq + dq * dr + dr * dr) <= 3
+        }),
+      ).toBe(true)
+    },
+  )
 
   it('filters generated cells outside the bounded board', () => {
     const land = [{ q: 0, r: 0 }]
