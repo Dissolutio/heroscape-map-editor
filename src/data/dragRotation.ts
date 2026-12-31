@@ -89,6 +89,7 @@ export type PieceWheelAction = 'drag' | 'place' | 'selection' | 'zoom'
 
 export function getPieceWheelAction({
   isEnabled,
+  isMovePiecesEnabled,
   ctrlOrMeta,
   isDragging,
   isPlacing,
@@ -99,6 +100,7 @@ export function getPieceWheelAction({
   hasSelectedObjectiveMarker,
 }: {
   isEnabled: boolean
+  isMovePiecesEnabled: boolean
   ctrlOrMeta: boolean
   isDragging: boolean
   isPlacing: boolean
@@ -112,7 +114,11 @@ export function getPieceWheelAction({
   if (ctrlOrMeta) return 'zoom'
   if (isDragging) return 'drag'
   if (isPlacing && isValidPlacement && isRotatablePlacement) return 'place'
-  if (isSelectMode && (selectedPieceCount > 0 || hasSelectedObjectiveMarker)) {
+  if (
+    isMovePiecesEnabled &&
+    isSelectMode &&
+    (selectedPieceCount > 0 || hasSelectedObjectiveMarker)
+  ) {
     return 'selection'
   }
   return 'zoom'

@@ -269,6 +269,7 @@ export function installPieceWheelRotation(canvas: HTMLCanvasElement) {
       piece !== undefined && shouldRotatePlacementWithWheel(piece)
     const action = getPieceWheelAction({
       isEnabled: state.isScrollWheelRotatesPieces,
+      isMovePiecesEnabled: state.isMovePiecesEnabled,
       ctrlOrMeta,
       isDragging: dragging,
       isPlacing,

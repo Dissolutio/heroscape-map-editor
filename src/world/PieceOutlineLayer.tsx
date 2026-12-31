@@ -34,6 +34,7 @@ export function PieceOutlineLayer({
   const hexes = useBoundStore((s) => s.boardHexes)
   const selected = useBoundStore((s) => s.selectedPieceIDs)
   const hovered = useBoundStore((s) => s.hoveredPieceID)
+  const isMovePiecesEnabled = useBoundStore((s) => s.isMovePiecesEnabled)
   const level = useBoundStore((s) => s.viewingLevel)
   const cameraMode = useBoundStore((s) => s.cameraMode)
   const showGlyphs = useBoundStore((s) => s.isShowGlyphs)
@@ -76,7 +77,8 @@ export function PieceOutlineLayer({
     }
     const dragging = new Set(drag?.members?.map(({ uid }) => uid))
     if (drag) dragging.add(drag.uid)
-    for (const uid of new Set([...selected, hovered])) {
+    const outlined = isMovePiecesEnabled ? [...selected, hovered] : selected
+    for (const uid of new Set(outlined)) {
       const piece = piecesByUID.get(uid)
       if (
         !piece ||
@@ -140,6 +142,7 @@ export function PieceOutlineLayer({
     surfaces,
     selected,
     hovered,
+    isMovePiecesEnabled,
     level,
     cameraMode,
     showGlyphs,

@@ -22,7 +22,6 @@ import { getOverlayTargetLevel, getPlacementPolicy } from '../../data/placement'
 import useBoundStore from '../../store/store'
 import type { BoardHex } from '../../types'
 import { SELECT_PEN_MODE } from '../../types'
-import { shouldDragPlacedPieces } from '../../utils/touchMovePieces'
 import {
   getPointerWorldPoint,
   isDragging,
@@ -94,7 +93,7 @@ export function pressObjectiveMarkerForDrag(
   ) {
     return
   }
-  if (!shouldDragPlacedPieces(markerState.isMovePiecesEnabled)) return
+  if (!markerState.isMovePiecesEnabled) return
 
   trail = [sample(event.nativeEvent)]
   press = {
