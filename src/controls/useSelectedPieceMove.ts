@@ -12,6 +12,7 @@ import {
 import { canShiftPieces } from '../data/shiftAllPieces'
 import useBoundStore, {
   discardTemporalHistoryEntry,
+  type AppTemporalSnapshot,
   type AppState,
 } from '../store/store'
 import type { CubeCoordinate } from '../types'
@@ -20,7 +21,7 @@ import { getBoardHex3DCoords } from '../utils/map-utils'
 
 type Hold = {
   direction: number
-  historySnapshot: Partial<AppState> | undefined
+  historySnapshot: AppTemporalSnapshot | undefined
   timer: ReturnType<typeof setTimeout> | undefined
 }
 

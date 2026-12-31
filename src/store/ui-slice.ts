@@ -85,6 +85,7 @@ export type UndoSelectionRestoreRecord = {
   pieceUIDs: string[]
   objectiveMarkerUID: string | null
   restoreObjectiveMarkerSelection?: boolean
+  skipSelectionRestore?: boolean
 }
 
 export type TogglePenModeOptions = {
@@ -129,9 +130,16 @@ export interface UISlice {
   toggleIsLeftHandedLayout: (enabled: boolean) => void
   setSymmetryGuide: (settings: SymmetryGuideSettings) => void
   isPickingSymmetryCenter: boolean
+  symmetryGuidePreviewCenter: SymmetryCenter | null
+  symmetryGuideCenterBeforePick: SymmetryCenter | null
   startSymmetryCenterPick: () => void
+  finishSymmetryCenterPick: () => void
   cancelSymmetryCenterPick: () => void
-  setSymmetryGuideCenter: (center: SymmetryCenter) => void
+  setSymmetryGuidePreviewCenter: (center: SymmetryCenter) => void
+  setSymmetryGuideCenter: (
+    center: SymmetryCenter,
+    keepPicking?: boolean,
+  ) => void
   hasDismissedScrollWheelRotationHint: boolean
   dismissScrollWheelRotationHint: () => void
   resetSettings: () => void
@@ -369,22 +377,91 @@ const createUISlice: StateCreator<
   setIsMovePiecesEnabled: (enabled) => set({ isMovePiecesEnabled: enabled }),
   setTheme: (theme) => set({ theme }),
   isPickingSymmetryCenter: false,
+  symmetryGuidePreviewCenter: null,
+  symmetryGuideCenterBeforePick: null,
   setSymmetryGuide: (symmetryGuide) =>
-    set({ symmetryGuide, isPickingSymmetryCenter: false }),
-  startSymmetryCenterPick: () => set({ isPickingSymmetryCenter: true }),
-  cancelSymmetryCenterPick: () => set({ isPickingSymmetryCenter: false }),
-  setSymmetryGuideCenter: (center) => {
+    set({
+      symmetryGuide,
+      isPickingSymmetryCenter: false,
+      symmetryGuidePreviewCenter: null,
+      symmetryGuideCenterBeforePick: null,
+    }),
+  startSymmetryCenterPick: () => {
     const state = get()
     const settings = getSymmetryGuideSettingsForMap(
       state.symmetryGuide,
       state.hexMap,
     )
     set({
+      isPickingSymmetryCenter: true,
+      symmetryGuidePreviewCenter: null,
+      symmetryGuideCenterBeforePick: { ...settings.center },
+    })
+  },
+  finishSymmetryCenterPick: () => {
+    const state = get()
+    get().setSymmetryGuideCenter(
+      state.symmetryGuidePreviewCenter ??
+        getSymmetryGuideSettingsForMap(state.symmetryGuide, state.hexMap)
+          .center,
+    )
+  },
+  cancelSymmetryCenterPick: () => {
+    const state = get()
+    const settings = getSymmetryGuideSettingsForMap(
+      state.symmetryGuide,
+      state.hexMap,
+    )
+    const center = state.symmetryGuideCenterBeforePick
+    set({
+      ...(center
+        ? {
+            symmetryGuide: {
+              ...settings,
+              center: nearestAllowedSymmetryCenter(center, settings.layout),
+            },
+          }
+        : {}),
+      isPickingSymmetryCenter: false,
+      symmetryGuidePreviewCenter: null,
+      symmetryGuideCenterBeforePick: null,
+    })
+  },
+  setSymmetryGuidePreviewCenter: (center) => {
+    const state = get()
+    const settings = getSymmetryGuideSettingsForMap(
+      state.symmetryGuide,
+      state.hexMap,
+    )
+    const snapped = nearestAllowedSymmetryCenter(center, settings.layout)
+    const current = state.symmetryGuidePreviewCenter ?? settings.center
+    if (snapped.q === current.q && snapped.r === current.r) return
+    set({ symmetryGuidePreviewCenter: snapped })
+  },
+  setSymmetryGuideCenter: (center, keepPicking = false) => {
+    const state = get()
+    const settings = getSymmetryGuideSettingsForMap(
+      state.symmetryGuide,
+      state.hexMap,
+    )
+    const snapped = nearestAllowedSymmetryCenter(center, settings.layout)
+    if (snapped.q !== settings.center.q || snapped.r !== settings.center.r) {
+      get().pushPendingUndoSelectionRestore({
+        pieceUIDs: [],
+        objectiveMarkerUID: null,
+        skipSelectionRestore: true,
+      })
+    }
+    set({
       symmetryGuide: {
         ...settings,
-        center: nearestAllowedSymmetryCenter(center, settings.layout),
+        center: snapped,
       },
-      isPickingSymmetryCenter: false,
+      isPickingSymmetryCenter: keepPicking,
+      symmetryGuidePreviewCenter: keepPicking ? snapped : null,
+      symmetryGuideCenterBeforePick: keepPicking
+        ? state.symmetryGuideCenterBeforePick
+        : null,
     })
   },
   isLookSettingsDialogOpen: false,
@@ -949,6 +1026,9 @@ const createUISlice: StateCreator<
           objectiveMarkerUID: record.objectiveMarkerUID,
           restoreObjectiveMarkerSelection:
             record.restoreObjectiveMarkerSelection,
+          ...(record.skipSelectionRestore
+            ? { skipSelectionRestore: true }
+            : {}),
         }
     set({ pendingUndoSelectionRestore: normalized })
   },
@@ -971,6 +1051,9 @@ const createUISlice: StateCreator<
           objectiveMarkerUID: record.objectiveMarkerUID,
           restoreObjectiveMarkerSelection:
             record.restoreObjectiveMarkerSelection,
+          ...(record.skipSelectionRestore
+            ? { skipSelectionRestore: true }
+            : {}),
         })
         if (s.pendingUndoSelectionRestoreStack.length > UNDO_LIMIT) {
           s.pendingUndoSelectionRestoreStack.shift()
@@ -995,6 +1078,9 @@ const createUISlice: StateCreator<
               objectiveMarkerUID: record.objectiveMarkerUID,
               restoreObjectiveMarkerSelection:
                 record.restoreObjectiveMarkerSelection,
+              ...(record.skipSelectionRestore
+                ? { skipSelectionRestore: true }
+                : {}),
             }
           : null
         if (stack.length) {
@@ -1013,6 +1099,9 @@ const createUISlice: StateCreator<
           objectiveMarkerUID: record.objectiveMarkerUID,
           restoreObjectiveMarkerSelection:
             record.restoreObjectiveMarkerSelection,
+          ...(record.skipSelectionRestore
+            ? { skipSelectionRestore: true }
+            : {}),
         }
       : null
   },
@@ -1027,6 +1116,9 @@ const createUISlice: StateCreator<
           objectiveMarkerUID: record.objectiveMarkerUID,
           restoreObjectiveMarkerSelection:
             record.restoreObjectiveMarkerSelection,
+          ...(record.skipSelectionRestore
+            ? { skipSelectionRestore: true }
+            : {}),
         })
         if (s.pendingRedoSelectionRestoreStack.length > UNDO_LIMIT) {
           s.pendingRedoSelectionRestoreStack.shift()
@@ -1045,6 +1137,9 @@ const createUISlice: StateCreator<
               objectiveMarkerUID: record.objectiveMarkerUID,
               restoreObjectiveMarkerSelection:
                 record.restoreObjectiveMarkerSelection,
+              ...(record.skipSelectionRestore
+                ? { skipSelectionRestore: true }
+                : {}),
             }
           : null
         if (stack.length) {
@@ -1063,6 +1158,9 @@ const createUISlice: StateCreator<
           objectiveMarkerUID: record.objectiveMarkerUID,
           restoreObjectiveMarkerSelection:
             record.restoreObjectiveMarkerSelection,
+          ...(record.skipSelectionRestore
+            ? { skipSelectionRestore: true }
+            : {}),
         }
       : null
   },

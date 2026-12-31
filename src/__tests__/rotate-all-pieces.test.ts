@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
-import { rotateAllPieces } from '../data/rotateAllPieces'
+import {
+  getRotateAllPiecesPivot,
+  rotateAllPieces,
+} from '../data/rotateAllPieces'
+import { transformSymmetryGuideCenter } from '../data/symmetryGuide'
 import { getPieceEdgeId } from '../data/hexGrid/pieceFeatures'
 import { Pieces } from '../types'
 import type { BoardPiece, CubeCoordinate, HexMap } from '../types'
@@ -54,6 +58,25 @@ function translatedPosition(
 }
 
 describe('rotateAllPieces', () => {
+  it('exposes the pivot used to turn the symmetry center with the map', () => {
+    const hexMap = map('hexagon')
+    const pieces = [piece('grass', Pieces.grass1, 2, 3)]
+    const pivot = getRotateAllPiecesPivot(hexMap, pieces)
+    const center = { q: 0.5, r: 0 }
+
+    expect(rotateAllPieces(1, pieces, hexMap).ok).toBe(true)
+    expect(
+      transformSymmetryGuideCenter(center, 'halfTurn', {
+        kind: 'rotate',
+        pivot,
+        direction: 1,
+      }),
+    ).toEqual({
+      q: pivot.q - (center.r - pivot.r),
+      r: pivot.r + center.q - pivot.q + center.r - pivot.r,
+    })
+  })
+
   it.each(['hexagon', 'rectangle', 'infinite'] as const)(
     'six turns return every piece and marker for a %s map',
     (shape) => {

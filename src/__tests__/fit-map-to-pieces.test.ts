@@ -5,7 +5,11 @@ import {
   fitMapToPieces,
   mapTableHexes,
 } from '../data/fitMapToPieces'
-import { canShrinkMapWithoutDroppingPieces, resizeMap } from '../data/resizeMap'
+import {
+  canShrinkMapWithoutDroppingPieces,
+  getResizeMapOffset,
+  resizeMap,
+} from '../data/resizeMap'
 import type { BoardPiece, HexMap } from '../types'
 import {
   hexUtilsGenHexagonGrid,
@@ -293,6 +297,7 @@ describe('resizeMap control behavior', () => {
 
     expect(resized.hexMap).toMatchObject({ length: 4, width: 5 })
     expect(resized.boardPieces).toEqual(pieces)
+    expect(getResizeMapOffset(map, 1)).toEqual({ q: 0, r: 0 })
   })
 
   it('adds rectangle width without moving pieces', () => {
@@ -319,6 +324,9 @@ describe('resizeMap control behavior', () => {
       expect(resized.hexMap.length).toBe(4 + delta)
       expect(resized.hexMap.width).toBe(4 + delta)
       expect(resized.boardPieces[0]?.pieceCoords).toEqual(expectedCoords)
+      expect(getResizeMapOffset(map, delta)).toEqual(
+        delta === 1 ? { q: 1, r: 1 } : { q: -1, r: -1 },
+      )
     },
   )
 })

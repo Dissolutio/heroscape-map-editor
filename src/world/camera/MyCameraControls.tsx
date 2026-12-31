@@ -127,6 +127,7 @@ export default function MyCameraControls({
           !store.isDraggingPiece &&
           !store.objectiveMarkerDragPreview &&
           !store.touchBox &&
+          !store.isPickingSymmetryCenter &&
           origin &&
           Math.hypot(event.clientX - origin.x, event.clientY - origin.y) >= 8
         ) {

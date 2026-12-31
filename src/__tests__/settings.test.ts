@@ -1178,6 +1178,8 @@ describe('settings persistence', () => {
       'textureLoadProgress',
       'isLookSettingsDialogOpen',
       'isPickingSymmetryCenter',
+      'symmetryGuidePreviewCenter',
+      'symmetryGuideCenterBeforePick',
     ]
     const mapStateKeys = [
       'boardHexes',

@@ -6,6 +6,7 @@ import {
   trimAndNormalizeMap,
   trimMap,
 } from '../data/convertMapShape'
+import { transformSymmetryGuideCenter } from '../data/symmetryGuide'
 import {
   getHexagonTableFit,
   doesPieceFitOnMap,
@@ -197,7 +198,11 @@ describe('convertMapShape', () => {
       originQ: 0,
       originR: 0,
     }
-    const result = trimAndNormalizeMap(padded, [piece(Pieces.grass1, 7, 7)])
+    const result = trimAndNormalizeMap(
+      padded,
+      [piece(Pieces.grass1, 7, 7)],
+      true,
+    )
     expect(result.ok).toBe(true)
     if (!result.ok) throw new Error(result.error)
     expect(result.hexMap.originQ).toBeUndefined()
@@ -205,8 +210,42 @@ describe('convertMapShape', () => {
     expect(result.hexMap.length).toBe(1)
     expect(result.hexMap.width).toBe(1)
     expect(result.boardPieces[0].pieceCoords).toMatchObject({ q: 0, r: 0 })
+    expect(result.offset).toEqual({ q: -7, r: -7 })
     expect(Math.abs(result.boardPieces[0].pieceCoords.s)).toBe(0)
     expectNoEmptyRectangleRowsOrColumns(result.hexMap, result.boardPieces)
+  })
+
+  it('returns the coordinate shift used when Map details changes shape', () => {
+    const padded = {
+      ...rectangleFixture,
+      shape: 'rectangle' as const,
+      length: 20,
+      width: 20,
+      originQ: 0,
+      originR: 0,
+    }
+    const sourcePiece = piece(Pieces.grass1, 7, 7)
+    const result = convertMapShape(padded, [sourcePiece], 'hexagon', {
+      includeOffset: true,
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error(result.error)
+    if (!result.offset) throw new Error('Expected the conversion offset')
+    const convertedPiece = result.boardPieces[0]
+    if (!convertedPiece) throw new Error('Expected the converted piece')
+    expect(result.offset).toEqual({
+      q: convertedPiece.pieceCoords.q - sourcePiece.pieceCoords.q,
+      r: convertedPiece.pieceCoords.r - sourcePiece.pieceCoords.r,
+    })
+    expect(
+      transformSymmetryGuideCenter({ q: 0.5, r: 0 }, 'halfTurn', {
+        kind: 'translate',
+        offset: result.offset,
+      }),
+    ).toEqual({
+      q: 0.5 + result.offset.q,
+      r: result.offset.r,
+    })
   })
 
   it('trims an odd-shifted full-width rectangle to every occupied edge', () => {

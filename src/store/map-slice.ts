@@ -35,6 +35,11 @@ import { filterVisibleObjectiveMarkerUIDs } from '../data/objectiveMarkerVisibil
 import { floatOverlaysWithChangedLand } from '../data/floatingOverlays'
 import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement'
 import { mapTableHexes } from '../data/fitMapToPieces'
+import {
+  getSymmetryGuideSettingsForMap,
+  transformSymmetryGuideCenter,
+  type SymmetryGuideTransform,
+} from '../data/symmetryGuide'
 import { findVoidMatLayoutForMarkers, getVoidMatHexes } from '../data/voidMat'
 import {
   type NewObjectiveMarker,
@@ -216,6 +221,7 @@ export interface MapSlice extends MapState {
 
 export type LoadMapOptions = {
   holdAutosave?: boolean
+  symmetryGuideTransform?: SymmetryGuideTransform
 }
 
 type PaintTileArgs = {
@@ -1485,6 +1491,23 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
     const hexMap = isEqual(current.hexMap, mapState.hexMap)
       ? current.hexMap
       : mapState.hexMap
+    // Only a move of this same map moves the center. A page load also comes
+    // through here, before the map is set: the guide saved for it must stay.
+    const currentSymmetryGuide = getSymmetryGuideSettingsForMap(
+      current.symmetryGuide,
+      current.hexMap,
+    )
+    const symmetryGuide =
+      options.symmetryGuideTransform && current.hexMap.id === mapState.hexMap.id
+        ? {
+            ...currentSymmetryGuide,
+            center: transformSymmetryGuideCenter(
+              currentSymmetryGuide.center,
+              currentSymmetryGuide.layout,
+              options.symmetryGuideTransform,
+            ),
+          }
+        : getSymmetryGuideSettingsForMap(current.symmetryGuide, mapState.hexMap)
     // A map with community custom (VC) pieces turns Include VC unit/terrain
     // data on. It is a setting, not map state: no undo step, no autosave.
     const turnsOnVC =
@@ -1512,6 +1535,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.boardHexes = boardHexes
         draft.hexMap = hexMap
         draft.boardPieces = boardPieces
+        draft.symmetryGuide = symmetryGuide
         draft.savedSelections = pruneSavedSelections(
           normalizeSavedSelections(mapState.savedSelections),
           new Set(mapState.boardPieces.map((piece) => piece.uid)),
@@ -1524,6 +1548,8 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.selectedObjectiveMarkerUID = null
         draft.rotationPivot = null
         draft.isPickingSymmetryCenter = false
+        draft.symmetryGuidePreviewCenter = null
+        draft.symmetryGuideCenterBeforePick = null
         draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
           mapState.boardPieces,
           draft.isOverlayPiecesFollowLand,

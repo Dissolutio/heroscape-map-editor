@@ -71,7 +71,20 @@ function getContentCoordinates(hexMap: HexMap, boardPieces: BoardPiece[]) {
   ]
 }
 
+export function getRotateAllPiecesPivot(
+  hexMap: HexMap,
+  boardPieces: readonly BoardPiece[],
+): CubeCoordinate {
+  const contentCoordinates = getContentCoordinates(hexMap, [...boardPieces])
+  return hexMap.shape === 'hexagon'
+    ? getHexagonCenter(hexMap)
+    : hexMap.shape === 'infinite'
+      ? getInfiniteMapCenter(contentCoordinates)
+      : getRectangleCenter(hexMap)
+}
+
 function getInfiniteMapCenter(coords: readonly CubeCoordinate[]) {
+  if (!coords.length) return { q: 0, r: 0, s: 0 }
   const average = coords.reduce(
     (sum, coord) => ({
       q: sum.q + coord.q / coords.length,
@@ -156,12 +169,7 @@ export function rotateAllPieces(
   }
 
   const contentCoordinates = getContentCoordinates(hexMap, [...boardPieces])
-  const pivot =
-    hexMap.shape === 'hexagon'
-      ? getHexagonCenter(hexMap)
-      : hexMap.shape === 'infinite'
-        ? getInfiniteMapCenter(contentCoordinates)
-        : getRectangleCenter(hexMap)
+  const pivot = getRotateAllPiecesPivot(hexMap, boardPieces)
   const moves = rotateGroupAroundPivot(boardPieces, pivot, direction)
   const movesByUID = new Map(moves.map((move) => [move.uid, move]))
   const rotatedBoardPieces = boardPieces.map((piece) => {

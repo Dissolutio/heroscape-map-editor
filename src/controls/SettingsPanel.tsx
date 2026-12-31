@@ -15,9 +15,9 @@ import useEvent from '../hooks/useEvent'
 import HotkeysDialog from '../layout/HotkeysDialog'
 import { isLookSettingsAvailable } from '../layout/lookSettingsVisibility'
 import type { GraphicsTier } from '../local-storage/settings'
-import useBoundStore from '../store/store'
+import useBoundStore, { setSymmetryGuideWithoutUndo } from '../store/store'
 import { PHONE_DOCK_QUERY } from './buildDock/layout'
-import { useMediaQuery } from '../hooks/useMediaQuery'
+import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { EVENTS } from '../utils/constants'
 import {
   PDF_FORMAT_DESCRIPTIONS,
@@ -33,8 +33,8 @@ import { ControlTabsListItemButton } from './ControlTabsListItemButton'
 import { VCContentSetting } from '../layout/VCContentSetting'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import {
-  getLandHexesAtSurface,
-  getMissingSymmetryHexes,
+  getLandHexesBySurface,
+  getMissingSymmetryHexCount,
   getSymmetryGuideSettingsForMap,
   nearestAllowedSymmetryCenter,
   type SymmetryLayout,
@@ -141,13 +141,18 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const leftHandedLayout = useBoundStore((s) => s.isLeftHandedLayout)
   const setLeftHandedLayout = useBoundStore((s) => s.toggleIsLeftHandedLayout)
   const savedSymmetryGuide = useBoundStore((s) => s.symmetryGuide)
-  const setSymmetryGuide = useBoundStore((s) => s.setSymmetryGuide)
   const startSymmetryCenterPick = useBoundStore(
     (s) => s.startSymmetryCenterPick,
+  )
+  const finishSymmetryCenterPick = useBoundStore(
+    (s) => s.finishSymmetryCenterPick,
   )
   const hexMap = useBoundStore((s) => s.hexMap)
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
+  const cameraMode = useBoundStore((s) => s.cameraMode)
+  const is3D = cameraMode !== 'birdsEye'
+  const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const symmetryGuide = React.useMemo(
     () => getSymmetryGuideSettingsForMap(savedSymmetryGuide, hexMap),
     [savedSymmetryGuide, hexMap],
@@ -161,26 +166,27 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
       }),
     )
   }, [hexMap])
-  const symmetryLandHexes = React.useMemo(
+  const symmetryLandSurfaces = React.useMemo(
     () =>
-      symmetryGuide.isOn ? getLandHexesAtSurface(boardHexes, viewingLevel) : [],
-    [boardHexes, symmetryGuide.isOn, viewingLevel],
+      symmetryGuide.isOn
+        ? getLandHexesBySurface(boardHexes, viewingLevel, is3D)
+        : [],
+    [boardHexes, is3D, symmetryGuide.isOn, viewingLevel],
   )
-  const missingSymmetryHexes = React.useMemo(() => {
-    if (!symmetryGuide.isOn) return []
-    return getMissingSymmetryHexes(
-      symmetryLandHexes,
+  const missingSymmetryHexCount = React.useMemo(() => {
+    if (!symmetryGuide.isOn) return 0
+    return getMissingSymmetryHexCount(
+      symmetryLandSurfaces,
       symmetryGuide.layout,
       symmetryGuide.center,
       symmetryBoardBounds,
     )
-  }, [symmetryBoardBounds, symmetryGuide, symmetryLandHexes])
+  }, [symmetryBoardBounds, symmetryGuide, symmetryLandSurfaces])
   const isPhone = useMediaQuery(PHONE_DOCK_QUERY)
-  const { enqueueSnackbar } = useSnackbar()
+  const { enqueueSnackbar, closeSnackbar } = useSnackbar()
   const resetSettings = useBoundStore((s) => s.resetSettings)
   const [hotkeys, setHotkeys] = React.useState(false)
   const showHotkeyHints = useHotkeyHintVisibility()
-  const is3D = useBoundStore((s) => !s.isPdfOpen)
   return (
     <section
       ref={panelRef}
@@ -238,7 +244,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                       size="sm"
                       checked={symmetryGuide.isOn}
                       onChange={(event) =>
-                        setSymmetryGuide({
+                        setSymmetryGuideWithoutUndo({
                           ...symmetryGuide,
                           isOn: event.target.checked,
                         })
@@ -252,7 +258,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                       label="Layout"
                       value={symmetryGuide.layout}
                       onValueChange={(layout: SymmetryLayout) =>
-                        setSymmetryGuide({
+                        setSymmetryGuideWithoutUndo({
                           ...symmetryGuide,
                           layout,
                           center: nearestAllowedSymmetryCenter(
@@ -278,10 +284,10 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-sm text-muted-foreground">
-                        {symmetryLandHexes.length === 0
-                          ? 'No land on this level yet'
-                          : missingSymmetryHexes.length > 0
-                            ? `${missingSymmetryHexes.length} ${missingSymmetryHexes.length === 1 ? 'hex' : 'hexes'} left to match`
+                        {symmetryLandSurfaces.length === 0
+                          ? 'No land on the visible levels yet'
+                          : missingSymmetryHexCount > 0
+                            ? `${missingSymmetryHexCount} ${missingSymmetryHexCount === 1 ? 'hex' : 'hexes'} left to match`
                             : symmetryGuide.layout === 'thirdTurns' ||
                                 symmetryGuide.layout === 'sixthTurns' ||
                                 symmetryGuide.layout === 'bothMirrors'
@@ -293,10 +299,27 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                         onClick={() => {
                           onClose()
                           startSymmetryCenterPick()
-                          enqueueSnackbar('Tap the map to set the center', {
-                            key: 'symmetry-guide-center',
-                            persist: true,
-                          })
+                          enqueueSnackbar(
+                            isTouchFirst
+                              ? 'Drag the center mark'
+                              : 'Click to set the center',
+                            {
+                              key: 'symmetry-guide-center',
+                              persist: true,
+                              action: (
+                                <Button
+                                  size="sm"
+                                  variant="plain-outline"
+                                  onClick={() => {
+                                    finishSymmetryCenterPick()
+                                    closeSnackbar('symmetry-guide-center')
+                                  }}
+                                >
+                                  Done
+                                </Button>
+                              ),
+                            },
+                          )
                         }}
                       >
                         Move center

@@ -24,6 +24,7 @@ import { piecesSoFar } from '../data/pieces'
 import { rotateSelectedPiecesWithWheel } from '../controls/rotateSelectedPieces'
 import useBoundStore, {
   discardTemporalHistoryEntry,
+  type AppTemporalSnapshot,
   type AppState,
 } from '../store/store'
 import { SELECT_PEN_MODE } from '../types'
@@ -34,7 +35,7 @@ type WheelHistoryState = Pick<AppState, 'boardPieces' | 'hexMap'>
 
 type WheelUndoGroup = {
   initialState: WheelHistoryState
-  historySnapshot: Partial<AppState> | undefined
+  historySnapshot: AppTemporalSnapshot | undefined
   timeout: ReturnType<typeof setTimeout>
 }
 
