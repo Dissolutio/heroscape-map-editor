@@ -186,6 +186,17 @@ canvas {
   right: 12px;
   bottom: 12px;
 }
+@container (width < 1000px) {
+  .camera-controls-desktop {
+    display: none;
+  }
+  .camera-controls-mobile {
+    display: flex;
+  }
+  .selected-piece-readout {
+    --camera-controls-clearance: 60px;
+  }
+}
 .camera-dial-actions {
   position: absolute;
   right: 0;
@@ -714,12 +725,6 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   }
 }
 @media (width > 600px) and (height <= 500px) {
-  .camera-controls-desktop {
-    display: none;
-  }
-  .camera-controls-mobile {
-    display: flex;
-  }
   .camera-dial-actions button,
   .camera-dial-trigger {
     width: 36px;
@@ -1133,6 +1138,9 @@ html[data-camera-resistance-edge] .camera-dial-lock {
     box-shadow: 0 -4px 12px
       color-mix(in srgb, var(--foreground) 20%, transparent);
   }
+}
+
+@media (width < 600px), ((height <= 500px) and (pointer: coarse)) {
   .camera-controls-mobile {
     top: 12px;
     bottom: auto;

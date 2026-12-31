@@ -41,6 +41,10 @@ npm run test:watch # re-run on save
 Most tests are **pure-logic tests** (hex math, placement rules, serialization,
 load). They run in Node with no browser or three.js rendering. The focused
 export-border test also renders minimal SVG and PDF output.
+`camera-controls-layout.test.ts` pins the map-container width switch between
+the full and collapsed camera controls.
+`virtualscape-export.test.ts` covers binary export/readback, including maps
+without a name or author.
 `symmetry-guide.test.ts` covers allowed centers and nearby spots,
 mirror/rotation matching, bounded boards, connected missing groups,
 multi-level land surfaces, and infinite-map line extents.
@@ -58,9 +62,11 @@ fluid surfaces, distance-based ghost opacity and grouping, overlays, and
 attachments.
 `birds-eye-grid.test.ts` covers the exposed stack surface, half-level grid
 eligibility, overhang clearances, and empty fixed-table cells.
-`piece-wheel-rotation.test.ts` covers wheel routing and placement rotation
+`piece-wheel-rotation.test.ts` covers wheel routing, including zooming instead
+of rotating a selection when Move pieces is off, and placement rotation
 eligibility, including port add-ons; `settings.test.ts` covers wheel preference
-persistence and reset.
+persistence and reset. `drag-rotation.test.ts` covers placed-piece drag
+rejection when Move pieces is off.
 `settings.test.ts` also covers the left-handed phone-layout preference.
 `rotation-hotkey.test.ts` covers selected-piece wheel rotation skipping blocked
 angles.
