@@ -2,12 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Alert } from '@/components/ui/misc'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { landPictures, pictureFamilies } from '../data/pieceIcons'
+import {
+  categoryScenes,
+  landPictures,
+  pictureFamilies,
+  studioPictureFamilies,
+} from '../data/pieceIcons'
 import { piecesSoFar } from '../data/pieces'
 import { IconControls } from './IconControls'
 import { MAX_ICON_SIZE, type IconRenderer } from './IconRenderer'
 import { IconScene } from './IconScene'
-import { buildMini } from './miniBuild'
 import { blobToBase64, encodeIcon, ICON_SIZE } from './iconFile'
 import {
   copyToFamily,
@@ -27,8 +31,15 @@ const ENDPOINT = '/__icon-studio/settings'
 const docks = { dark: '#1e1e1e', light: '#fffef9' }
 const REAL_SIZES = [28, 40, 64]
 
-const allPieces = pictureFamilies.flatMap(({ family, ids }) =>
-  ids.map((id) => ({ family, id, title: piecesSoFar[id].title })),
+const allPieces = studioPictureFamilies.flatMap(({ family, ids }) =>
+  ids.map((id) => ({
+    family,
+    id,
+    title:
+      categoryScenes.find((scene) => scene.id === id)?.title ??
+      piecesSoFar[id]?.title ??
+      id,
+  })),
 )
 
 declare global {
@@ -37,12 +48,11 @@ declare global {
     __ICON_STUDIO__?: {
       families: typeof pictureFamilies
       /** Land tiles, which have one fixed look and no settings. */
+      categories: typeof categoryScenes
       land: string[]
       problems: string[]
       /** The saved settings' picture of a piece: a WebP file in base64. */
       build: (id: string) => Promise<string>
-      /** A piece's mini model, for `npm run minis:build`. */
-      mini: (id: string) => ReturnType<typeof buildMini>
     }
   }
 }
@@ -51,7 +61,9 @@ type Icon = { signature: string; url: string; bytes: number }
 
 /** The text Save would write, in the order the server writes it. */
 const savedText = (settings: IconSettings) =>
-  serializeIconSettings(parseIconSettings(settings, pictureFamilies).settings)
+  serializeIconSettings(
+    parseIconSettings(settings, studioPictureFamilies).settings,
+  )
 
 async function request(init?: RequestInit) {
   const response = await fetch(ENDPOINT, init)
@@ -59,7 +71,7 @@ async function request(init?: RequestInit) {
   if (!response.ok) {
     throw new Error(body.problems?.join('. ') ?? response.statusText)
   }
-  return parseIconSettings(body, pictureFamilies)
+  return parseIconSettings(body, studioPictureFamilies)
 }
 
 export default function IconStudioPage() {
@@ -103,9 +115,9 @@ export default function IconStudioPage() {
         if (!isCurrent) return
         window.__ICON_STUDIO__ = {
           families: pictureFamilies,
+          categories: categoryScenes,
           land: landPictures,
           problems,
-          mini: (id) => buildMini(renderer.root(id)),
           build: async (id) => {
             if (landPictures.includes(id)) {
               return blobToBase64(
@@ -433,7 +445,7 @@ export default function IconStudioPage() {
                   color: name === 'dark' ? '#fff' : '#20342c',
                 }}
               >
-                {pictureFamilies.map(({ family, ids }) => (
+                {studioPictureFamilies.map(({ family, ids }) => (
                   <div key={family} className="mb-3">
                     <button
                       type="button"
@@ -453,7 +465,12 @@ export default function IconStudioPage() {
                           key={id}
                           type="button"
                           aria-pressed={id === piece.id}
-                          aria-label={piecesSoFar[id].title}
+                          aria-label={
+                            categoryScenes.find((scene) => scene.id === id)
+                              ?.title ??
+                            piecesSoFar[id]?.title ??
+                            id
+                          }
                           className="relative flex flex-col items-center rounded p-1 text-center text-[10px] leading-tight aria-pressed:outline-2 aria-pressed:outline-info"
                           onClick={() => select(id, 'piece')}
                         >
@@ -466,7 +483,10 @@ export default function IconStudioPage() {
                               />
                             )}
                           </span>
-                          {piecesSoFar[id].title}
+                          {categoryScenes.find((scene) => scene.id === id)
+                            ?.title ??
+                            piecesSoFar[id]?.title ??
+                            id}
                           {differs(family, id) && (
                             <span
                               className="absolute top-0 right-1"

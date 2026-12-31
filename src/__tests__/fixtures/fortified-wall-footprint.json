@@ -1,0 +1,108 @@
+{
+  "hexMap": {
+    "id": "qkBSXQzOHnCEI",
+    "name": "Fortified Wall Footprint",
+    "author": "",
+    "mapNotes": "",
+    "version": 1,
+    "shape": "infinite",
+    "width": 0,
+    "length": 0,
+    "setsUsed": [],
+    "mapPortraitBase64": ""
+  },
+  "boardPieces": [
+    {
+      "uid": "ygh3Z1jM1n",
+      "inventoryID": "g24",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": 2, "r": -2, "s": 0 }
+    },
+    {
+      "uid": "dYKs6B4GQE",
+      "inventoryID": "fw",
+      "altitude": 1,
+      "rotation": 4,
+      "pieceCoords": { "q": 0, "r": 0, "s": 0 }
+    },
+    {
+      "uid": "yvJIcf6jSy",
+      "inventoryID": "l1",
+      "altitude": 1,
+      "rotation": 5,
+      "pieceCoords": { "q": 0, "r": 1, "s": -1 }
+    },
+    {
+      "uid": "RwqLEmSS2v",
+      "inventoryID": "l1",
+      "altitude": 1,
+      "rotation": 5,
+      "pieceCoords": { "q": 0, "r": 0, "s": 0 }
+    },
+    {
+      "uid": "kOYiEnB5eg",
+      "inventoryID": "l1",
+      "altitude": 1,
+      "rotation": 5,
+      "pieceCoords": { "q": -1, "r": 0, "s": 1 }
+    },
+    {
+      "uid": "MgP5Qdd_kN",
+      "inventoryID": "l1",
+      "altitude": 1,
+      "rotation": 5,
+      "pieceCoords": { "q": 1, "r": 1, "s": -2 }
+    },
+    {
+      "uid": "Ly89YkYcNt",
+      "inventoryID": "l1",
+      "altitude": 1,
+      "rotation": 5,
+      "pieceCoords": { "q": 1, "r": 0, "s": -1 }
+    },
+    {
+      "uid": "-0YMggK3j_",
+      "inventoryID": "l1",
+      "altitude": 1,
+      "rotation": 5,
+      "pieceCoords": { "q": 1, "r": -1, "s": 0 }
+    },
+    {
+      "uid": "s4Q6H4Rsgf",
+      "inventoryID": "l1",
+      "altitude": 1,
+      "rotation": 5,
+      "pieceCoords": { "q": 0, "r": -1, "s": 1 }
+    },
+    {
+      "uid": "Z2WgKHY7QU",
+      "inventoryID": "g24",
+      "altitude": 0,
+      "rotation": 3,
+      "pieceCoords": { "q": -2, "r": 3, "s": -1 }
+    },
+    {
+      "uid": "1wXu1_-4q0",
+      "inventoryID": "l1",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": -1, "r": -1, "s": 2 }
+    },
+    {
+      "uid": "qAcpcBR7M4",
+      "inventoryID": "r1",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": -2, "r": 0, "s": 2 }
+    },
+    {
+      "uid": "i8vKTkcaUe",
+      "inventoryID": "r1",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": { "q": 0, "r": 2, "s": -2 }
+    }
+  ],
+  "savedSelections": []
+}

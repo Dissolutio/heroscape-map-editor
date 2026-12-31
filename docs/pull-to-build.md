@@ -13,7 +13,7 @@ browser). It replaces pen modes and the Select mode.
 | Drag empty space | Moves the camera |
 | Double-tap a piece on the map | It flies back into the dock |
 | Flick a dragged piece down, or drop it on the dock | Same |
-| Double-tap a piece in the dock | Paint mode, until you double-tap again |
+| Tap a piece in the dock | Makes it the Active Piece; the Paint button paints with it |
 
 - **Paint mode:** 1-hex pieces paint while dragging; larger ones place one
   per tap.
@@ -60,8 +60,7 @@ middle level.
 On a phone, scroll sideways to find a piece and use the leftmost `‹` button to
 go back; returning to a level restores its scroll position. Pull up from the
 row, up from the desktop panel, or down from the Active Piece. Paint toggles
-painting with the Active Piece; double-tapping the Active Piece or a stock tile
-does the same. Pick from map uses the tapped piece itself on touch screens and
+painting with the Active Piece. Pick from map uses the tapped piece itself on touch screens and
 returns to normal editing after the pick. With a terrain limit, a zero count
 means that stock is exhausted.
 

@@ -163,10 +163,6 @@ authoritative when behavior changes.
       dock picture:
       `npm run icons:build -- --piece <id>`. See
       [icon-studio.md](icon-studio.md).
-- [ ] For the same pieces except land, make the mini model that turns on the Active Piece:
-      `npm run minis:build -- --piece <id>`, and commit
-      `public/piece-minis/<id>.bin`. Look at it turn in the app.
-      `piece-minis.test.ts` fails while it is missing. Land needs none.
 - [ ] Compare placement, hover, selection and drag in Low and per-hex modes.
       Preserve `usePieceHoverState()` and hit-hex behavior where applicable.
 

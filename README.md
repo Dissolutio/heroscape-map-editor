@@ -95,7 +95,6 @@ These write files to commit, unless noted.
   `--piece <id>`, `--family <name>` or `--land` ([guide](./docs/icon-studio.md)).
 - `icons:build:land`: Renders only the land tile pictures. Run it after changing
   a terrain texture.
-- `minis:build`: Bakes the legacy mini models. Takes `--piece <id>`.
 - `textures:pack`: Packs the terrain textures
   ([guide](./docs/textures-pipeline.md)).
 - `textures:check`: Checks that the packed textures are up to date. Writes

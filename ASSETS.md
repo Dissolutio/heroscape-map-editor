@@ -143,11 +143,8 @@ not CC0, except where the table says so.** File names are piece IDs (`src/types.
 | `lws`, `lws2`, `lwr`, `lwr2`, `lwr3` | Hexoscape's own work: CC0 |
 | Land tiles (`g1`, `w3` and the like) | [Land textures](#land-textures-virtualscape-superfrog-and-john): VirtualScape, superfrog and John, not CC0 |
 
-The mini models in `public/piece-minis/*.bin`, which turn on the Build dock's
-Active Piece, are simplified copies of the same models, made by
-`npm run minis:build`. **Each keeps its model's terms**, as in the table above
-(file names are the same piece IDs), and so do the pictures of them in
-`docs/examples/piece-minis/`.
+The historical pictures in `docs/examples/piece-minis/` depict simplified
+versions of these models and retain the same terms.
 
 ## Official scenario maps
 

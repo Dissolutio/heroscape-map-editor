@@ -1,3 +1,4 @@
+import { isConnectedShipPair } from './shipConnections'
 import { clone } from 'lodash'
 import { nanoid } from 'nanoid'
 import {
@@ -139,8 +140,26 @@ export function addPiece({
   // Conflicts with it come from the cell rule (hexGrid/pieceCells.ts).
   const isEdgeNodeHex = (hexID: string) =>
     isEdgeNodePieceID(newBoardHexes[hexID]?.inventoryID)
+  const isConnectedShipHex = (hexID: string) => {
+    if (!isShipPieceID(piece.id)) return false
+    const owner = newBoardHexes[hexID]?.boardPieceUID
+    const other =
+      owner && boardPieces.find((existing) => existing.uid === owner)
+    return (
+      !!other &&
+      isConnectedShipPair(
+        {
+          inventoryID: piece.id,
+          pieceCoords: originOfTile,
+          rotation,
+          altitude: placementAltitude,
+        },
+        other,
+      )
+    )
+  }
   const isHexFree = (hexID: string) =>
-    !newBoardHexes[hexID] || isEdgeNodeHex(hexID)
+    !newBoardHexes[hexID] || isEdgeNodeHex(hexID) || isConnectedShipHex(hexID)
   const trackDisplaced = (hexID: string) => {
     claimedHexIDs.push(hexID)
     const existing = newBoardHexes[hexID]
@@ -148,6 +167,7 @@ export function addPiece({
     if (
       existing?.boardPieceUID &&
       existing.boardPieceUID !== uid &&
+      !isConnectedShipHex(hexID) &&
       !isEdgeNodePieceID(existing.inventoryID) &&
       isShipPieceID(piece.id) === isShipPieceID(existing.inventoryID) &&
       !(

@@ -1,3 +1,4 @@
+import { isConnectedShipPair } from '../shipConnections'
 /**
  * Unified cells: the coordinate-only conflict rule.
  *
@@ -46,7 +47,7 @@ import type {
   BoardPieces,
   CubeCoordinate,
 } from '../../types'
-import { HexTerrain } from '../../types'
+import { HexTerrain, Pieces } from '../../types'
 import {
   getShipPlacementAltitude,
   isFluidTerrainHex,
@@ -1141,6 +1142,7 @@ export function findCellConflicts(
             isShipPieceID(wall.piece.inventoryID) ||
             isLaurWallAddonPieceID(wall.piece.inventoryID)) &&
           wall.uid !== uid &&
+          !isConnectedShipPair(piece, wall.piece) &&
           !preservesLaurAddonRules(piece, wall.piece) &&
           !(
             (cell.isBlocking && isHexCenterPieceID(wall.piece.inventoryID)) ||
@@ -1238,7 +1240,18 @@ export function findCellConflicts(
         if (!hex?.boardPieceUID || hex.boardPieceUID === uid) continue
         for (const hexCell of getBoardHexCells(hex, piece, boardPieces)) {
           const cell = cellsByID.get(hexCell)
-          if (cell && overlaps(altitude - 1, altitude, cell)) {
+          // A terrain hex touching only a Fortified Wall vertex fits beside
+          // the wall. Its edge cells still block both adjoining hexes.
+          const terrain = piecesSoFar[hex.inventoryID]?.terrain ?? ''
+          const touchesWallVertexOnly =
+            piece.inventoryID === Pieces.fortifiedWall &&
+            hexCell.startsWith('node:') &&
+            (isSolidTerrainHex(terrain) || isFluidTerrainHex(terrain))
+          if (
+            cell &&
+            !touchesWallVertexOnly &&
+            overlaps(altitude - 1, altitude, cell)
+          ) {
             conflicts.add(hex.boardPieceUID)
             reportConflict?.(
               uid,
@@ -1296,6 +1309,16 @@ export function findCellConflicts(
         for (const wall of walls.byCell.get(cell) ?? []) {
           if (
             wall.isWall &&
+            !(
+              wall.piece.inventoryID === Pieces.fortifiedWall &&
+              cell.startsWith('node:') &&
+              (isSolidTerrainHex(
+                piecesSoFar[piece.inventoryID]?.terrain ?? '',
+              ) ||
+                isFluidTerrainHex(
+                  piecesSoFar[piece.inventoryID]?.terrain ?? '',
+                ))
+            ) &&
             wall.uid !== uid &&
             !preservesLaurAddonRules(piece, wall.piece) &&
             !isSupportedLaurAddonEndGround(

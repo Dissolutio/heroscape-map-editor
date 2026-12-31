@@ -34,12 +34,14 @@ export const MapHex3D = memo(function MapHex3D({
   forceVisible,
   hitTestOnly,
   presentationOnly = false,
+  fortressTopCovered,
 }: {
   boardHex: BoardHex
   onPointerUpPaintPiece: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
   forceVisible?: boolean
   hitTestOnly?: boolean
   presentationOnly?: boolean
+  fortressTopCovered?: boolean
 }) {
   const isTopOutlinedInterlockHexes = useBoundStore(
     (s) => s.isTopOutlinedInterlockHexes,
@@ -169,6 +171,7 @@ export const MapHex3D = memo(function MapHex3D({
                 <CastleBase
                   boardHex={boardHex}
                   onPointerUp={onPointerUpPaintPiece}
+                  topCoveredOverride={fortressTopCovered}
                 />
               </Suspense>
             </ModelErrorBoundary>
@@ -195,18 +198,11 @@ export const MapHex3D = memo(function MapHex3D({
                 <CastleWall
                   onPointerUp={onPointerUpPaintPiece}
                   boardHex={boardHex}
+                  topCoveredOverride={fortressTopCovered}
                 />
               </Suspense>
             </ModelErrorBoundary>
           </group>
-          {boardHex.obstacleHeight === 9 && (
-            <ObstacleBase
-              x={x}
-              y={yBaseCap}
-              z={z}
-              color={hexTerrainColor[HexTerrain.castleWall]}
-            />
-          )}
         </>
       )}
 

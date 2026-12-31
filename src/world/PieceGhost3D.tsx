@@ -165,7 +165,16 @@ export function PieceGhost3D({
     } else if (piece.id.includes(PiecePrefixes.castleWall)) {
       content = (
         <group
-          position={[x, yBase - 0.005 + HEXGRID_HEX_HEIGHT, z]}
+          position={[
+            x,
+            yBase -
+              0.005 +
+              HEXGRID_HEX_HEIGHT -
+              (underHex.terrain === HexTerrain.castleBase
+                ? HEXGRID_HEX_HEIGHT
+                : 0),
+            z,
+          ]}
           rotation={[0, rotation, 0]}
         >
           <CastleWallPreview

@@ -192,7 +192,7 @@
   width: 52px;
   height: 52px;
 }
-/* The mini model: the picture's place, and wider, as the tile has room. */
+/* The model preview takes the picture's place, with room to turn. */
 .active-stock .stock > .active-piece-model {
   flex: none;
   width: 108px;

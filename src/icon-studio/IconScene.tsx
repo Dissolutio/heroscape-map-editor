@@ -2,11 +2,16 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { useProgress } from '@react-three/drei'
 import { memo, useEffect, useRef, useState } from 'react'
 import type { Group } from 'three'
-import { landPictures, pictureFamilies } from '../data/pieceIcons'
+import {
+  categoryScenes,
+  landPictures,
+  pictureFamilies,
+} from '../data/pieceIcons'
 import useBoundStore from '../store/store'
 import { PiecePreviewModel } from '../world/PiecePreviewModel'
 import { createWebGLRenderer } from '../world/webglContext'
 import { loadTerrainTextureArrays } from '../world/textures/terrainTextureArrays'
+import { CategoryScene } from './CategoryScene'
 import { DRAWING_SIZE, IconRenderer } from './IconRenderer'
 
 // The models read these from the app's store: lights on, and the textures of
@@ -23,12 +28,13 @@ Object.assign(useBoundStore.getState(), {
 const ids = [
   ...pictureFamilies.flatMap((family) => family.ids),
   ...landPictures,
+  ...categoryScenes.map(({ id }) => id),
 ]
 
 const hasMesh = (group: Group) => {
   let found = false
   group.traverse((object) => {
-    if (object.type === 'Mesh') found = true
+    if ((object as import('three').Mesh).isMesh) found = true
   })
   return found
 }
@@ -64,7 +70,11 @@ function Pieces({ onReady }: { onReady: (renderer: IconRenderer) => void }) {
         else groups.current.delete(id)
       }}
     >
-      <PiecePreviewModel id={id} />
+      {categoryScenes.some((scene) => scene.id === id) ? (
+        <CategoryScene id={id} />
+      ) : (
+        <PiecePreviewModel id={id} />
+      )}
     </group>
   ))
 }

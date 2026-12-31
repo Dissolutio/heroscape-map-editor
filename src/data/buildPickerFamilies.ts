@@ -158,7 +158,7 @@ const basePickerGroups: Group[] = [
     ],
   },
   {
-    family: 'Rocks',
+    family: 'Outcrops',
     ids: [
       Pieces.outcrop1,
       Pieces.outcrop3,

@@ -23,7 +23,7 @@ import { LandTileIcon } from './LandTileIcon'
 
 const icons = {
   'Trees & plants': GiPineTree,
-  Rocks: GiMountainCave,
+  Outcrops: GiMountainCave,
   'Laur Wall': GiStoneWall,
   Structures: GiAncientRuins,
   Fortress: GiCastle,
@@ -75,6 +75,7 @@ export function PiecePickerIcon({
   family?: string
 }) {
   const graphicsTier = useBoundStore((s) => s.effectiveGraphicsTier)
+  const includeVC = useBoundStore((s) => s.includeVCContent)
   const mark = useMapMark(id)
   if (mark) {
     return (
@@ -137,7 +138,7 @@ export function PiecePickerIcon({
     return <PiecePicture key={landUrl} url={landUrl} fallback={lowIcon} />
   }
   const Icon = icons[family as keyof typeof icons] ?? MdPlace
-  const url = pieceIconUrl(id, family)
+  const url = pieceIconUrl(id, family, includeVC)
   if (!url) return <Icon aria-hidden="true" className="size-6 shrink-0" />
   return (
     <PiecePicture

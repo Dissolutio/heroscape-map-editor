@@ -29,7 +29,6 @@ import {
   FEW_PIECES,
 } from './buildDock/DockFewPieces'
 import { DockPanel } from './buildDock/DockPanel'
-import { useTapMemory } from './buildDock/DockTile'
 import { DockTools } from './buildDock/DockTools'
 import { MAP_MARKS } from './buildDock/familyNames'
 import { PHONE_DOCK_QUERY, PHONE_LANDSCAPE_QUERY } from './buildDock/layout'
@@ -149,7 +148,6 @@ export function BuildDock({
     isTouchFirst
 
   const stock = useDockStock()
-  const taps = useTapMemory()
   const hint = useDockHint(painting)
   const dock = useRef<HTMLElement>(null)
   useDockReturn(dock)
@@ -158,7 +156,10 @@ export function BuildDock({
     (name) => stock.groupsForFamily(name).length > 0,
   )
   const [savedFamily, setFamily] = useDockMemory('dock-family', families[0])
-  const family = families.includes(savedFamily) ? savedFamily : families[0]
+  const rememberedFamily = savedFamily === 'Rocks' ? 'Outcrops' : savedFamily
+  const family = families.includes(rememberedFamily)
+    ? rememberedFamily
+    : families[0]
   const [markGroup, setMarkGroup] = useState('')
   const [foldedValue, setFolded] = useDockMemory('dock-folded', '')
   // A tight set of terrain needs no families. On desktop, it needs no search or
@@ -215,7 +216,6 @@ export function BuildDock({
       activeID={activeID}
       painting={painting}
       stock={stock}
-      taps={taps}
       compact={phone}
       cameraControlsRef={cameraControlsRef}
     />
@@ -247,7 +247,6 @@ export function BuildDock({
       flat={flat}
       activeID={activeID}
       painting={painting}
-      taps={taps}
     />
   )
   const showMarkerControls =
@@ -377,7 +376,6 @@ export function BuildDock({
                   stock={stock}
                   activeID={activeID}
                   painting={painting}
-                  taps={taps}
                   onMarks={() => setFamily(MAP_MARKS)}
                 />
               ) : searchOpen ? (
@@ -404,7 +402,6 @@ export function BuildDock({
                   stock={stock}
                   activeID={activeID}
                   painting={painting}
-                  taps={taps}
                   markGroup={markGroup}
                   onBack={few ? () => setFamily(families[0]) : undefined}
                   onMarkGroup={setMarkGroup}

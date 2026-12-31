@@ -141,5 +141,12 @@
   "ws3": "ws3.webp",
   "ws6": "ws6.webp",
   "sh1": "sh1.webp",
-  "sh3": "sh3.webp"
+  "sh3": "sh3.webp",
+  "category-trees-plants": "category-trees-plants.webp",
+  "category-outcrops": "category-outcrops.webp",
+  "category-laur-wall": "category-laur-wall.webp",
+  "category-structures": "category-structures.webp",
+  "category-fortress": "category-fortress.webp",
+  "category-ship": "category-ship.webp",
+  "category-ship-void": "category-ship-void.webp"
 }

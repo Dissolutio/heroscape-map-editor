@@ -2,7 +2,7 @@
 export const ICON_SIZE = 192
 const MAX_BYTES = 8 * 1024
 /** Finely detailed plants need a lower quality to stay under the limit. */
-const QUALITIES = [0.75, 0.65, 0.55, 0.45]
+const QUALITIES = [0.75, 0.65, 0.55, 0.45, 0.35, 0.25, 0.15, 0.05]
 
 /** The exact file the build writes for this picture. */
 export async function encodeIcon(image: ImageData): Promise<Blob> {
@@ -18,6 +18,8 @@ export async function encodeIcon(image: ImageData): Promise<Blob> {
     if (blob && blob.size <= MAX_BYTES) break
   }
   if (!blob) throw new Error('The browser could not encode the picture')
+  if (blob.size > MAX_BYTES)
+    throw new Error('The picture could not be encoded within 8 KB')
   return blob
 }
 

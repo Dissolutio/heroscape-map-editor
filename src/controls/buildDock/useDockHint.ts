@@ -4,7 +4,7 @@ import useBoundStore from '../../store/store'
 const placementHintKey = 'dock-placement-hint-seen'
 const paintHintKey = 'dock-paint-hint-seen'
 const placementHint = 'Pull a piece onto the map'
-const paintHint = 'Double-tap a piece to paint with it.'
+const paintHint = 'Use Paint to paint with the Active Piece.'
 
 function hasSeenDockHint(key: string) {
   try {

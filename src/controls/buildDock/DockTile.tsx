@@ -1,12 +1,6 @@
 import { Button } from '@/components/ui/button'
-import { useRef } from 'react'
-import { doubleTap, sample, type Tap } from '../../data/buildGestures'
 import { isPaintOn } from '../../data/penMode'
 import { piecesSoFar } from '../../data/pieces'
-import {
-  TOUCH_FIRST_MEDIA_QUERY,
-  useMediaQuery,
-} from '../../hooks/useMediaQuery'
 import useBoundStore from '../../store/store'
 import { SELECT_PEN_MODE } from '../../types'
 import { pullPiece } from '../../world/drag/dragController'
@@ -54,11 +48,6 @@ function pausePaintingForPull(id: string) {
   window.addEventListener('pointercancel', release)
 }
 
-/** One gesture history for all tiles, so a remounted tile still double-taps. */
-export function useTapMemory() {
-  return useRef<Tap & { switched: boolean }>()
-}
-
 export function DockTile({
   id,
   stock,
@@ -68,10 +57,8 @@ export function DockTile({
   label = dockLabel(id),
   caption,
   scroller,
-  taps,
-}: TileProps & { taps: ReturnType<typeof useTapMemory> }) {
+}: TileProps) {
   const piece = piecesSoFar[id]
-  const touch = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const activeLabel = top && painting ? `Painting ${label}` : label
   const left = stock.left(id)
   const count = left === undefined ? '' : ` · ${left} left`
@@ -82,7 +69,7 @@ export function DockTile({
       data-stock={top ? undefined : id}
       disabled={left === 0 || !stock.ids.has(id)}
       aria-label={top ? `Active Piece ${activeLabel}` : label}
-      title={`${label}${count} · Double-${touch ? 'tap' : 'click'} to ${top && painting ? 'stop painting' : 'paint'}`}
+      title={`${label}${count}`}
       aria-pressed={activeID === id}
       onPointerDown={(e) => {
         if (e.button !== 0 || !e.isPrimary) return
@@ -101,7 +88,6 @@ export function DockTile({
             dy = event.clientY - start.clientY
           if (Math.max(dx, Math.abs(dy)) < 8) return
           cleanup()
-          taps.current = undefined
           const row = scroller?.()
           if (row && dx > Math.abs(dy) && start.pointerType === 'mouse') {
             const offset = row.scrollLeft
@@ -123,24 +109,14 @@ export function DockTile({
         }
         button.onpointerup = () => {
           cleanup()
-          const tap = { ...sample(start), id: top ? `active:${id}` : id }
-          if (doubleTap(taps.current, tap)) {
-            // A double-tap that also changes piece never stops painting.
-            const stop = !taps.current?.switched && painting && activeID === id
-            taps.current = undefined
-            choosePiece(id, !stop)
-          } else {
-            taps.current = { ...tap, switched: id !== activeID }
-            if (id !== activeID) switchPiece(id)
-          }
+          if (id !== activeID) switchPiece(id)
         }
       }}
       onClick={(e) => {
         if (e.detail !== 0) return
-        // Enter on a phone's tile is its double-tap. On desktop it only picks
-        // the piece; the Paint button paints.
-        if (scroller || top) choosePiece(id, !(painting && activeID === id))
-        else if (id !== activeID) switchPiece(id)
+        // Keyboard activation selects the piece; Paint quick action controls
+        // whether the selected piece is painted.
+        if (id !== activeID) switchPiece(id)
       }}
     >
       <ActivePieceModel id={top ? id : undefined}>

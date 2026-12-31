@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { pickerFamilyNames } from '../data/buildPickerFamilies'
 import manifest from '../data/pieceIconManifest.json'
 import {
+  categoryScenes,
   landIconUrl,
   landPictures,
   pictureFamilies,
@@ -30,7 +31,15 @@ describe('piece pictures', () => {
   })
 
   it('has a picture for every piece in those families and every land tile', () => {
-    expect(Object.keys(manifest)).toEqual(pieces)
+    expect(
+      Object.keys(manifest).filter(
+        (id) => !categoryScenes.some((scene) => scene.id === id),
+      ),
+    ).toEqual(pieces)
+    for (const { id } of categoryScenes) {
+      if (id in manifest)
+        expect(manifest[id as keyof typeof manifest]).toBe(`${id}.webp`)
+    }
   })
 
   it('has every file in the manifest, and no file left over', () => {

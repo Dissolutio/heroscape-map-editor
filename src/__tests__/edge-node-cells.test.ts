@@ -55,6 +55,7 @@ import {
   verticalObstructionTemplates,
 } from '../data/vertical-obstruction-templates'
 import fortifiedWallsAndRuins from './fixtures/fortified-walls-and-ruins.json'
+import wallFootprint from './fixtures/fortified-wall-footprint.json'
 import twinIronsDockyard from './fixtures/twin-irons-dockyard.json'
 import {
   type Board,
@@ -114,6 +115,43 @@ describe('fixture maps built physically', () => {
   })
 })
 
+describe('the supplied Fortified Wall footprint', () => {
+  it('keeps the two rock tiles clear and reports each lava tile at every rotation', () => {
+    for (let rotation = 0; rotation < 6; rotation++) {
+      const pieces = wallFootprint.boardPieces.map((piece) => ({
+        ...piece,
+        rotation: (piece.rotation + rotation) % 6,
+        pieceCoords: hexUtilsRotateAroundOrigin_000(
+          piece.pieceCoords,
+          rotation,
+        ),
+      }))
+      for (const ordered of [pieces, [...pieces].reverse()]) {
+        const conflicts = replayWithConflictContacts(
+          ordered,
+          {},
+        ).conflictedPieceUIDs
+        for (const piece of pieces.filter(
+          ({ inventoryID }) => inventoryID === 'r1',
+        )) {
+          expect(
+            conflicts,
+            `rock ${piece.uid}, rotation ${rotation}`,
+          ).not.toContain(piece.uid)
+        }
+        for (const piece of pieces.filter(
+          ({ inventoryID }) => inventoryID === 'l1',
+        )) {
+          expect(
+            conflicts,
+            `lava ${piece.uid}, rotation ${rotation}`,
+          ).toContain(piece.uid)
+        }
+      }
+    }
+  })
+})
+
 describe('the cell rule', () => {
   it('two Fortified Walls sharing an edge at overlapping levels conflict', () => {
     expect(
@@ -163,13 +201,13 @@ describe('the cell rule', () => {
     expect(
       conflictsOn(bp('land', 'g1', SE), bp('wall', Pieces.fortifiedWall, O)),
     ).toEqual(['land', 'wall'])
-    // a hex outside the template that only shares the wall's end node
+    // A hex touching only the end node has room for land.
     expect(
       conflictsOn(
         bp('wall', Pieces.fortifiedWall, O),
         bp('land', 'g1', at(-2, 0)),
       ),
-    ).toEqual(['land', 'wall'])
+    ).toEqual([])
   })
 
   it('land at the wall top or above does not conflict', () => {
@@ -958,7 +996,7 @@ describe('replay', () => {
     }
     const replayed = rebuildBoardStateFromPieces(pieces, makeTable().boardHexes)
     expect(replayed.boardHexes).toEqual(board.boardHexes)
-    expect(replayed.conflictedPieceUIDs.sort()).toEqual(['land', 'wall'])
+    expect(replayed.conflictedPieceUIDs).toEqual([])
   })
 })
 

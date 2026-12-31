@@ -1,9 +1,11 @@
+import { categoryLabel } from '../../data/categoryIcons'
+import useBoundStore from '../../store/store'
 import { Button } from '@/components/ui/button'
 import { useRef, useState } from 'react'
 import { pickerFamilyNames } from '../../data/buildPickerFamilies'
 import { PiecePickerIcon } from '../PiecePickerIcon'
 import { dockPieces } from './DockFewPieces'
-import { DockTile, type TileProps, type useTapMemory } from './DockTile'
+import { DockTile, type TileProps } from './DockTile'
 import { MAP_MARKS } from './familyNames'
 import type { DockStock } from './useDockStock'
 
@@ -16,14 +18,13 @@ export function PhonePieceRow({
   flat,
   activeID,
   painting,
-  taps,
 }: {
   stock: DockStock
   flat: boolean
   activeID: string
   painting: boolean
-  taps: ReturnType<typeof useTapMemory>
 }) {
+  const includeVC = useBoundStore((s) => s.includeVCContent)
   const [openedFamily, setFamily] = useState('')
   const family = flat && openedFamily !== MAP_MARKS ? '' : openedFamily
   const [heading, setHeading] = useState('')
@@ -84,7 +85,6 @@ export function PhonePieceRow({
       stock={stock}
       activeID={activeID}
       painting={painting}
-      taps={taps}
       scroller={() => strip.current}
     />
   )
@@ -121,7 +121,7 @@ export function PhonePieceRow({
                 onClick={() => openFamily(name)}
               >
                 <PiecePickerIcon id="" family={name} />
-                {name}
+                {categoryLabel(name, includeVC)}
               </Button>
             </div>
           )
@@ -136,7 +136,8 @@ export function PhonePieceRow({
               heading ? changeLocation(family, '') : changeLocation('', '')
             }
           >
-            <PiecePickerIcon id="" family={family} />‹ {heading || family}
+            <PiecePickerIcon id="" family={family} />‹{' '}
+            {heading || categoryLabel(family, includeVC)}
           </Button>
           {!heading &&
             (visibleGroups.some((group) => group.heading)
