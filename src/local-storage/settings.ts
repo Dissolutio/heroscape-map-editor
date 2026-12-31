@@ -102,7 +102,7 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   birdsEyeLook: 'flatTiles',
   isBirdsEyeLookExplicit: false,
   isShowBirdsEyeColorBorders: false,
-  isOrthoCam: true,
+  isOrthoCam: false,
   isAutomaticCameraFov: true,
   cameraFov: CAMERA_FOV,
   isLightsAndShadowsRender: true,
@@ -335,6 +335,13 @@ export function migrateSettings(blob: unknown): unknown {
   }
 
   const values = { ...blob.values }
+  const needsOrthoMigration = !Object.prototype.hasOwnProperty.call(
+    values,
+    'isOrthoCam',
+  )
+  if (needsOrthoMigration) {
+    values.isOrthoCam = true
+  }
   const oldLookSettings = isRecord(values.lookSettings)
     ? { ...values.lookSettings }
     : undefined
@@ -343,7 +350,7 @@ export function migrateSettings(blob: unknown): unknown {
     !oldLookSettings ||
     !Object.prototype.hasOwnProperty.call(oldLookSettings, 'fov')
   ) {
-    return blob
+    return needsOrthoMigration ? { ...blob, values } : blob
   }
 
   delete oldLookSettings.fov
@@ -414,6 +421,9 @@ export function serializeSettings(values: SettingsValues): SettingsBlob | null {
   }
   if (values.isBirdsEyeLookExplicit) {
     differences.birdsEyeLook = values.birdsEyeLook
+  }
+  if (Object.keys(differences).length > 0) {
+    differences.isOrthoCam = values.isOrthoCam
   }
   return Object.keys(differences).length ? { v: 1, values: differences } : null
 }

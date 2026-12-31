@@ -103,6 +103,7 @@ describe('settings persistence', () => {
     expect(SETTINGS_DEFAULTS.lastPenMode).toBe('g')
     expect(SETTINGS_DEFAULTS.lastPenSize).toBe(1)
     expect(SETTINGS_DEFAULTS.isLightsAndShadowsRender).toBe(true)
+    expect(SETTINGS_DEFAULTS.isOrthoCam).toBe(false)
     expect(SETTINGS_DEFAULTS.isShowInfiniteGrid).toBe(false)
     expect(SETTINGS_DEFAULTS).toMatchObject({
       isShow2DExportLevelLogoLiveText: false,
@@ -183,7 +184,10 @@ describe('settings persistence', () => {
     expect(loadSettings().isShowInfiniteGrid).toBe(true)
     expect(
       serializeSettings({ ...SETTINGS_DEFAULTS, isShowInfiniteGrid: true }),
-    ).toEqual({ v: 1, values: { isShowInfiniteGrid: true } })
+    ).toEqual({
+      v: 1,
+      values: { isShowInfiniteGrid: true, isOrthoCam: false },
+    })
   })
 
   it('defaults the Bird’s eye look to Flat tiles and preserves saved choices', () => {
@@ -200,6 +204,7 @@ describe('settings persistence', () => {
       values: {
         isBirdsEyeLookExplicit: true,
         birdsEyeLook: 'flatTiles',
+        isOrthoCam: false,
       },
     })
     storage.setItem(
@@ -369,7 +374,7 @@ describe('settings persistence', () => {
     const serialized = serializeSettings(changed)
     expect(serialized).toEqual({
       v: 1,
-      values: { isShowBirdsEyeColorBorders: true },
+      values: { isShowBirdsEyeColorBorders: true, isOrthoCam: false },
     })
 
     storage.setItem(LS_KEYS.settings, JSON.stringify(serialized))
@@ -394,6 +399,7 @@ describe('settings persistence', () => {
       values: {
         isScrollWheelRotatesPieces: false,
         hasDismissedScrollWheelRotationHint: true,
+        isOrthoCam: false,
       },
     })
 
@@ -415,7 +421,7 @@ describe('settings persistence', () => {
     const changed = { ...SETTINGS_DEFAULTS, isVibrationEnabled: false }
     expect(serializeSettings(changed)).toEqual({
       v: 1,
-      values: { isVibrationEnabled: false },
+      values: { isVibrationEnabled: false, isOrthoCam: false },
     })
     storage.setItem(
       LS_KEYS.settings,
@@ -432,7 +438,7 @@ describe('settings persistence', () => {
     const changed = { ...SETTINGS_DEFAULTS, isLeftHandedLayout: true }
     expect(serializeSettings(changed)).toEqual({
       v: 1,
-      values: { isLeftHandedLayout: true },
+      values: { isLeftHandedLayout: true, isOrthoCam: false },
     })
     storage.setItem(
       LS_KEYS.settings,
@@ -645,6 +651,15 @@ describe('settings persistence', () => {
     expect(loadSettings()).toEqual(changed)
   })
 
+  it('persists the perspective default with newly saved settings', () => {
+    expect(
+      serializeSettings({ ...SETTINGS_DEFAULTS, graphicsTier: 'high' }),
+    ).toEqual({
+      v: 1,
+      values: { graphicsTier: 'high', isOrthoCam: false },
+    })
+  })
+
   it('ignores a stale start-zone visibility setting without rewriting it', () => {
     const staleSettings = JSON.stringify({
       v: 1,
@@ -652,7 +667,10 @@ describe('settings persistence', () => {
     })
     storage.setItem(LS_KEYS.settings, staleSettings)
 
-    expect(loadSettings()).toEqual(SETTINGS_DEFAULTS)
+    expect(loadSettings()).toEqual({
+      ...SETTINGS_DEFAULTS,
+      isOrthoCam: true,
+    })
     expect(values.get(LS_KEYS.settings)).toBe(staleSettings)
   })
 
@@ -671,7 +689,10 @@ describe('settings persistence', () => {
     })
     storage.setItem(LS_KEYS.settings, staleSettings)
 
-    expect(loadSettings()).toEqual(SETTINGS_DEFAULTS)
+    expect(loadSettings()).toEqual({
+      ...SETTINGS_DEFAULTS,
+      isOrthoCam: true,
+    })
     expect(loadSettings()).not.toHaveProperty('isTransparentGlyphSpaces')
   })
 
@@ -805,7 +826,7 @@ describe('settings persistence', () => {
     const serialized = serializeSettings(changed)
     expect(serialized).toEqual({
       v: 1,
-      values: { isShowPdfLadderOverlay: true },
+      values: { isShowPdfLadderOverlay: true, isOrthoCam: false },
     })
 
     storage.setItem(LS_KEYS.settings, JSON.stringify(serialized))
@@ -841,7 +862,7 @@ describe('settings persistence', () => {
     const serialized = serializeSettings(changed)
     expect(serialized).toEqual({
       v: 1,
-      values: { isObjectiveMarkerNumbersFaceCamera: true },
+      values: { isObjectiveMarkerNumbersFaceCamera: true, isOrthoCam: false },
     })
     storage.setItem(LS_KEYS.settings, JSON.stringify(serialized))
     expect(loadSettings().isObjectiveMarkerNumbersFaceCamera).toBe(true)
@@ -861,7 +882,7 @@ describe('settings persistence', () => {
     const serialized = serializeSettings(changed)
     expect(serialized).toEqual({
       v: 1,
-      values: { isOverlayPiecesFollowLand: false },
+      values: { isOverlayPiecesFollowLand: false, isOrthoCam: false },
     })
 
     storage.setItem(LS_KEYS.settings, JSON.stringify(serialized))
@@ -881,7 +902,7 @@ describe('settings persistence', () => {
     const serialized = serializeSettings(changed)
     expect(serialized).toEqual({
       v: 1,
-      values: { includeVCContent: true },
+      values: { includeVCContent: true, isOrthoCam: false },
     })
     storage.setItem(LS_KEYS.settings, JSON.stringify(serialized))
     expect(loadSettings().includeVCContent).toBe(true)
@@ -1002,6 +1023,7 @@ describe('settings persistence', () => {
     ).toEqual({
       v: 1,
       values: {
+        isOrthoCam: true,
         lookSettings: {},
         cameraFov: CAMERA_FOV,
         isAutomaticCameraFov: true,
@@ -1014,7 +1036,35 @@ describe('settings persistence', () => {
       }),
     ).toEqual({
       v: 1,
-      values: { lookSettings: {}, cameraFov: 72, isAutomaticCameraFov: false },
+      values: {
+        isOrthoCam: true,
+        lookSettings: {},
+        cameraFov: 72,
+        isAutomaticCameraFov: false,
+      },
+    })
+  })
+
+  it('preserves saved orthographic and perspective camera choices', () => {
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({ v: 1, values: { graphicsTier: 'high' } }),
+    )
+    expect(loadSettings()).toMatchObject({
+      isOrthoCam: true,
+      graphicsTier: 'high',
+    })
+
+    storage.setItem(
+      LS_KEYS.settings,
+      JSON.stringify({
+        v: 1,
+        values: { graphicsTier: 'high', isOrthoCam: false },
+      }),
+    )
+    expect(loadSettings()).toMatchObject({
+      isOrthoCam: false,
+      graphicsTier: 'high',
     })
   })
 
@@ -1036,7 +1086,7 @@ describe('settings persistence', () => {
     store.getState().resetCameraSettings()
 
     expect(store.getState()).toMatchObject({
-      isOrthoCam: SETTINGS_DEFAULTS.isOrthoCam,
+      isOrthoCam: false,
       cameraFov: CAMERA_FOV,
       isAutomaticCameraFov: true,
       graphicsTier: 'high',
@@ -1110,7 +1160,7 @@ describe('settings persistence', () => {
     vi.advanceTimersByTime(500)
     expect(writes).toEqual([])
 
-    const firstChange = { ...initial, isOrthoCam: false }
+    const firstChange = { ...initial, isOrthoCam: true }
     if (settingsChanged(initial, firstChange)) {
       writer.schedule(firstChange)
     }
@@ -1130,7 +1180,7 @@ describe('settings persistence', () => {
     expect(writes).toHaveLength(2)
     expect(JSON.parse(writes[1] ?? '')).toEqual({
       v: 1,
-      values: { isOrthoCam: false },
+      values: { isOrthoCam: true },
     })
   })
 
@@ -1286,14 +1336,14 @@ describe('settings persistence', () => {
 
     vi.resetModules()
     const { default: store } = await import('../store/store')
-    store.getState().toggleIsOrthoCam(false)
+    store.getState().toggleIsOrthoCam(true)
     vi.advanceTimersByTime(299)
     expect(values.has(LS_KEYS.settings)).toBe(false)
 
     handlers.get('pagehide')?.()
     expect(safeGetJSON(LS_KEYS.settings)).toEqual({
       v: 1,
-      values: { isOrthoCam: false },
+      values: { isOrthoCam: true },
     })
   })
 
@@ -1423,6 +1473,7 @@ describe('settings persistence', () => {
     expect(store.getState().isShowPdfLadderOverlay).toBe(true)
     store.getState().resetSettings()
     expect(store.getState().isShowPdfLadderOverlay).toBe(false)
+    expect(store.getState().isOrthoCam).toBe(false)
     expect(pickSettings(store.getState())).toEqual(SETTINGS_DEFAULTS)
     expect(store.getState().isShowObjectiveMarkers).toBe(false)
     expect(values.has(LS_KEYS.settings)).toBe(false)
