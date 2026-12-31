@@ -41,6 +41,8 @@ npm run test:watch # re-run on save
 Most tests are **pure-logic tests** (hex math, placement rules, serialization,
 load). They run in Node with no browser or three.js rendering. The focused
 export-border test also renders minimal SVG and PDF output.
+`virtualscape-export.test.ts` covers binary export/readback, including maps
+without a name or author.
 `symmetry-guide.test.ts` covers allowed centers and nearby spots,
 mirror/rotation matching, bounded boards, connected missing groups,
 multi-level land surfaces, and infinite-map line extents.
