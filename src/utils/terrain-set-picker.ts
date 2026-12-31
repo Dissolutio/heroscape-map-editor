@@ -31,15 +31,14 @@ export const getTerrainSetPickerGroup = (
   return 'terrainExpansions'
 }
 
+/**
+ * Without an inventory chosen, a map's own sets set the limits. That also goes
+ * for a map without sets, which has none: the choice is saved for every map, so
+ * 'none' would switch off the limits of the next one.
+ */
 export const getTerrainConstraintSourceForPicker = (
   source: TerrainConstraintSource,
-  setsUsed: readonly string[],
-): TerrainConstraintSource => {
-  if (source === 'personalInventory' || source === 'inventoryFile') {
-    return source
-  }
-  return setsUsed.length > 0 ? 'setsUsed' : 'none'
-}
+): TerrainConstraintSource => (source === 'none' ? 'setsUsed' : source)
 
 /** The picked sets as one line, such as "Lands of Valhalla × 2, Forests". */
 export const describeTerrainSets = (setsUsed: readonly string[]): string =>

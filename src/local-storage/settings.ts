@@ -269,7 +269,10 @@ const validSettingValue = (
     case 'pdfRenderFormat':
       return isPdfRenderFormat(value) ? value : undefined
     case 'terrainConstraintSource':
-      return isTerrainConstraintSource(value) ? value : undefined
+      // Older versions saved 'none' after editing a map without sets.
+      return isTerrainConstraintSource(value) && value !== 'none'
+        ? value
+        : undefined
     case 'customConstraintInventory':
       return isRecord(value) ? normalizePieceInventory(value) : undefined
     case 'customConstraintInventoryFileName':

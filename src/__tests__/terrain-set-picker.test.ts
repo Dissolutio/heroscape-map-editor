@@ -15,13 +15,13 @@ describe('terrain set picker data', () => {
     expect(getTerrainSetCounts(getTerrainSetsUsed(counts))).toEqual(counts)
   })
 
-  it('uses the correct constraint source for the current picks', () => {
-    expect(getTerrainConstraintSourceForPicker('setsUsed', [])).toBe('none')
-    expect(getTerrainConstraintSourceForPicker('none', ['C'])).toBe('setsUsed')
-    expect(
-      getTerrainConstraintSourceForPicker('personalInventory', ['C']),
-    ).toBe('personalInventory')
-    expect(getTerrainConstraintSourceForPicker('inventoryFile', ['C'])).toBe(
+  it('never picks a source that would ignore the sets of the next map', () => {
+    expect(getTerrainConstraintSourceForPicker('none')).toBe('setsUsed')
+    expect(getTerrainConstraintSourceForPicker('setsUsed')).toBe('setsUsed')
+    expect(getTerrainConstraintSourceForPicker('personalInventory')).toBe(
+      'personalInventory',
+    )
+    expect(getTerrainConstraintSourceForPicker('inventoryFile')).toBe(
       'inventoryFile',
     )
   })
