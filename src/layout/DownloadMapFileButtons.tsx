@@ -3,6 +3,7 @@ import { useSnackbar } from 'notistack'
 import useBoundStore from '../store/store'
 import type { MapFileState } from '../types'
 import { getMapFilename } from '../utils/mapFilename'
+import { compressMapData } from '../utils/compressMapData'
 import { ControlTabsListItemButton } from '../controls/ControlTabsListItemButton'
 import { writeVirtualscapeMap } from '../data/writeVirtualscapeMapFile'
 
@@ -12,7 +13,6 @@ const DownloadMapFileButtons = () => {
   const { enqueueSnackbar } = useSnackbar()
   const fileName = getMapFilename(hexMap.name, hexMap.author)
   const handleClickExportGzip = async () => {
-    const filename = `${fileName}.gz`
     const hexMapToUse = { ...hexMap, mapPortraitBase64: '' }
     const data: MapFileState = {
       hexMap: hexMapToUse,
@@ -20,17 +20,19 @@ const DownloadMapFileButtons = () => {
       savedSelections: useBoundStore.getState().savedSelections,
     }
     const jsonDataString = JSON.stringify(data)
-    const encoder = new TextEncoder()
-    const encodedData = encoder.encode(jsonDataString)
-    const stream = new Blob([encodedData]).stream()
-    const compressedReadableStream = stream.pipeThrough(
-      new CompressionStream('gzip'),
-    )
-    const compressedResponse = new Response(compressedReadableStream)
-    const blob = await compressedResponse.blob()
+    const blob = await compressMapData(jsonDataString)
+    if (!blob) {
+      await handleClickExportJson(true)
+      enqueueSnackbar(
+        "This browser can't compress files, so the map was saved as .json.",
+        { variant: 'warning' },
+      )
+      return
+    }
+
     const element = document.createElement('a')
     element.href = window.URL.createObjectURL(blob)
-    element.setAttribute('download', filename)
+    element.setAttribute('download', `${fileName}.gz`)
     element.style.display = 'none'
     // document.body.append(element)
     element.click()
