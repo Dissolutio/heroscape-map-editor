@@ -18,6 +18,12 @@ import { isLookSettingsAvailable } from '../layout/lookSettingsVisibility'
 import type { GraphicsTier } from '../local-storage/settings'
 import useBoundStore, { setSymmetryGuideWithoutUndo } from '../store/store'
 import { PHONE_DOCK_QUERY } from './buildDock/layout'
+import {
+  type DockLayout,
+  resetDockLayouts,
+  useDockLayout,
+} from './buildDock/useDockLayout'
+import { useIsTerrainLimited } from './buildDock/useDockStock'
 import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import {
   PDF_FORMAT_DESCRIPTIONS,
@@ -120,6 +126,24 @@ function SettingGroup({
       <legend className="px-1 font-semibold text-sm">{title}</legend>
       {children}
     </fieldset>
+  )
+}
+
+/** A phone's dock has no room for the switch that the desktop dock has. */
+function PhoneDockLayoutSetting() {
+  const limited = useIsTerrainLimited()
+  const { layout, setLayout } = useDockLayout(limited)
+  return (
+    <SelectField
+      label={limited ? 'Dock, on maps limited to terrain sets' : 'Dock'}
+      value={layout}
+      onValueChange={(next: DockLayout) => setLayout(next)}
+      options={[
+        { value: 'categories', label: 'Categories' },
+        { value: 'all', label: 'All pieces' },
+        { value: 'condensed', label: 'All pieces, condensed' },
+      ]}
+    />
   )
 }
 
@@ -365,6 +389,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                     onChange={setVibrationEnabled}
                   />
                 )}
+              {isPhone && <PhoneDockLayoutSetting />}
               {isPhone && (
                 <SettingSwitch
                   label="Left-handed layout"
@@ -401,6 +426,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                   variant="outline"
                   onClick={() => {
                     resetSettings()
+                    resetDockLayouts()
                     enqueueSnackbar('Settings reset to defaults', {
                       variant: 'success',
                     })

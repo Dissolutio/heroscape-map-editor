@@ -1,32 +1,45 @@
 import { categoryLabel } from '../../data/categoryIcons'
 import useBoundStore from '../../store/store'
 import { Button } from '@/components/ui/button'
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { LuGrid3X3 } from 'react-icons/lu'
 import { pickerFamilyNames } from '../../data/buildPickerFamilies'
+import { piecesSoFar } from '../../data/pieces'
 import { PiecePickerIcon } from '../PiecePickerIcon'
+import { AllPiecesSheet } from './AllPiecesSheet'
+import { allPieceGroups } from './allPieceGroups'
 import { dockPieces } from './DockFewPieces'
 import { DockTile, type TileProps } from './DockTile'
-import { MAP_MARKS } from './familyNames'
+import { MAP_MARKS, TERRAIN_FAMILIES } from './familyNames'
+import type { DockLayout } from './useDockLayout'
 import type { DockStock } from './useDockStock'
 
 /**
  * One row: families, then a terrain type or mark group, then its pieces. A
- * tight set of terrain has its pieces beside Map marks instead of in families.
+ * tight set of terrain has its pieces beside Map marks instead of in families,
+ * and so do the All and Condensed layouts, in two or three rows that scroll
+ * together. A button opens the sheet with every piece.
  */
 export function PhonePieceRow({
   stock,
   flat,
+  layout,
   activeID,
   painting,
 }: {
   stock: DockStock
   flat: boolean
+  layout: DockLayout
   activeID: string
   painting: boolean
 }) {
   const includeVC = useBoundStore((s) => s.includeVCContent)
   const [openedFamily, setFamily] = useState('')
-  const family = flat && openedFamily !== MAP_MARKS ? '' : openedFamily
+  const showsAll = !flat && layout !== 'categories'
+  const family =
+    (flat || showsAll) && openedFamily !== MAP_MARKS ? '' : openedFamily
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const closeSheet = useCallback(() => setSheetOpen(false), [])
   const [heading, setHeading] = useState('')
   const strip = useRef<HTMLDivElement>(null)
   const familyScrollLeft = useRef(0)
@@ -77,11 +90,16 @@ export function PhonePieceRow({
     if (reduced || (!nextFamily && !family)) update()
     else window.setTimeout(update, 95)
   }
-  const tile = (id: string, label?: TileProps['label']) => (
+  const tile = (
+    id: string,
+    label?: TileProps['label'],
+    caption?: TileProps['caption'],
+  ) => (
     <DockTile
       key={id}
       id={id}
       label={label}
+      caption={caption}
       stock={stock}
       activeID={activeID}
       painting={painting}
@@ -102,6 +120,9 @@ export function PhonePieceRow({
   return (
     <div
       className="stock-row"
+      data-all={showsAll && !family}
+      data-tall={showsAll}
+      data-condensed={layout === 'condensed'}
       ref={strip}
       onWheel={(e) => {
         if (Math.abs(e.deltaY) > Math.abs(e.deltaX))
@@ -109,8 +130,41 @@ export function PhonePieceRow({
       }}
     >
       {!family && flat && dockPieces(stock).map((id) => tile(id))}
+      {!family && !flat && (
+        <Button
+          variant="ghost"
+          className="stock-sheet-button"
+          aria-label="All pieces"
+          aria-haspopup="dialog"
+          onClick={() => setSheetOpen(true)}
+        >
+          <LuGrid3X3 aria-hidden="true" />
+          <span>All</span>
+        </Button>
+      )}
+      {sheetOpen && (
+        <AllPiecesSheet
+          stock={stock}
+          activeID={activeID}
+          onMarks={() => changeLocation(MAP_MARKS)}
+          onClose={closeSheet}
+        />
+      )}
       {!family &&
-        (flat ? [MAP_MARKS] : pickerFamilyNames).map((name) => {
+        showsAll &&
+        allPieceGroups(stock).flatMap((group) =>
+          group.ids.map((id) =>
+            tile(
+              id,
+              undefined,
+              layout === 'all' && TERRAIN_FAMILIES.has(group.family)
+                ? String(piecesSoFar[id]?.size ?? '')
+                : '',
+            ),
+          ),
+        )}
+      {!family &&
+        (flat || showsAll ? [MAP_MARKS] : pickerFamilyNames).map((name) => {
           if (!stock.groupsForFamily(name).length) return null
           return (
             <div key={name} className="stock-family">

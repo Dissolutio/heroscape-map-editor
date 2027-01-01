@@ -1478,3 +1478,220 @@ button[data-gap="true"] > .level-bar {
     height: 156px;
   }
 }
+
+/* A phone's row with every piece in it: two or three rows that scroll sideways
+   together, on larger phones with larger tiles. */
+.pull-dock .stock-sheet-button {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: none;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 2px;
+  width: 44px;
+  min-width: 44px;
+  height: auto;
+  border-radius: 0;
+  border-right: 1px solid var(--border);
+  padding: 0;
+  background: var(--card);
+  font-size: 11px;
+  line-height: 13px;
+}
+.pull-dock .stock-sheet-button svg {
+  width: 24px;
+  height: 24px;
+}
+.stock-row[data-all="true"] {
+  --rows: 2;
+  --tile: clamp(48px, 12.2vw, 56px);
+  --tile-height: var(--tile);
+  --icon: calc(var(--tile) - 12px);
+  display: grid;
+  grid-template-rows: repeat(var(--rows), var(--tile-height));
+  grid-auto-flow: column;
+  justify-content: start;
+  gap: 0;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+/* Map marks, opened from that row, keep its height: the map stays still. */
+.pull-dock[data-layout="phone"] .stock-row[data-tall="true"] {
+  min-height: 97px;
+}
+.stock-row[data-all="true"][data-condensed="true"] {
+  --rows: 3;
+  --tile: clamp(32px, 8.3vw, 40px);
+  --icon: calc(var(--tile) - 6px);
+}
+.stock-row[data-all="true"] .stock-sheet-button {
+  grid-row: 1 / -1;
+}
+.stock-row[data-all="true"] .stock-family {
+  display: contents;
+}
+.pull-dock[data-layout] .stock-row[data-all="true"] .stock.stock {
+  position: relative;
+  justify-content: flex-start;
+  width: var(--tile);
+  min-width: 0;
+  max-width: none;
+  height: var(--tile-height);
+  min-height: 0;
+  padding: 1px;
+  gap: 0;
+  border-radius: 8px;
+  outline-offset: -2px;
+  background-color: transparent;
+  font-size: 0;
+  animation: none;
+}
+.pull-dock[data-layout]
+  .stock-row[data-all="true"]
+  .stock[aria-pressed="true"] {
+  background-color: var(--accent);
+}
+.pull-dock[data-layout]
+  .stock-row[data-all="true"]
+  .stock.stock
+  :is(svg, .piece-picture) {
+  width: var(--icon);
+  height: var(--icon);
+}
+.stock-row[data-all="true"] .stock > span:not(.piece-picture) {
+  position: absolute;
+  bottom: 0;
+  left: 4px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 13px;
+}
+.stock-row[data-all="true"] .stock b {
+  position: absolute;
+  top: auto;
+  right: 0;
+  bottom: 0;
+  min-width: 15px;
+  border-radius: 7px;
+  padding: 0 3px;
+  background: var(--foreground);
+  color: var(--card);
+  font-size: 10px;
+  line-height: 13px;
+}
+/* Sideways, the strip is 72 px high: two rows for both. */
+.pull-dock[data-layout="landscape"] .stock-row[data-all="true"] {
+  --rows: 2;
+  --tile: 46px;
+  --tile-height: 36px;
+  --icon: 30px;
+  height: 72px;
+  padding-inline: 0;
+}
+.pull-dock[data-layout="landscape"]
+  .stock-row[data-all="true"][data-condensed="true"] {
+  --tile: 34px;
+  --icon: 28px;
+}
+/* No room beside a picture this small */
+.pull-dock[data-layout="landscape"]
+  .stock-row[data-all="true"]
+  .stock
+  > span:not(.piece-picture) {
+  display: none;
+}
+/* Every piece over the map, to tap: see AllPiecesSheet. */
+.all-pieces-sheet {
+  position: fixed;
+  z-index: 50;
+  inset: calc(48px + env(safe-area-inset-top)) 0 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--foreground);
+  background: var(--card);
+  color: var(--card-foreground);
+}
+.all-pieces-sheet header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 0 max(12px, env(safe-area-inset-left));
+}
+.all-pieces-sheet h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.all-pieces-sheet header button {
+  height: 44px;
+  padding-inline: 14px;
+}
+.all-pieces-grid {
+  --cell: 36px;
+  --icon: 30px;
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(calc(var(--icon) + 4px), 1fr)
+    );
+  grid-auto-rows: var(--cell);
+  align-content: start;
+  min-height: 0;
+  padding: 0 max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.all-pieces-grid[data-counts="true"] {
+  --cell: 43px;
+}
+.all-pieces-grid > button {
+  position: relative;
+  flex-direction: column;
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+  height: var(--cell);
+  min-height: 0;
+  padding: 1px 0;
+  touch-action: pan-y;
+}
+.all-pieces-grid > button[aria-pressed="true"] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  background: var(--accent);
+}
+.all-pieces-grid > button :is(svg, .piece-picture) {
+  flex: none;
+  width: var(--icon);
+  height: var(--icon);
+}
+.all-pieces-grid > button b {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 13px;
+  text-align: center;
+}
+/* A large phone fits them all at a larger size. */
+@media (orientation: portrait) and (height >= 800px) {
+  .all-pieces-grid {
+    --cell: 41px;
+    --icon: 36px;
+  }
+  .all-pieces-grid[data-counts="true"] {
+    --cell: 46px;
+    --icon: 34px;
+  }
+}
+@media (orientation: landscape) and (height <= 500px) {
+  .all-pieces-sheet {
+    top: 0;
+  }
+}
