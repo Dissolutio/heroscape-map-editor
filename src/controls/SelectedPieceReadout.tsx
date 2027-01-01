@@ -146,7 +146,6 @@ const SelectedPieceReadout = ({
             <Card className="p-0">
               <div className="p-2">
                 <SelectedPieceControls cameraControlsRef={cameraControlsRef} />
-                <SaveSelectionButton />
               </div>
             </Card>
           </div>
@@ -168,8 +167,6 @@ const SelectedPieceReadout = ({
     )
   }
 
-  const cardWidth = isSmallScreenWidth ? 160 : 185
-
   return (
     <div
       className="selected-piece-readout"
@@ -183,10 +180,9 @@ const SelectedPieceReadout = ({
         margin: isSmallScreenWidth ? 4 : 10,
       }}
     >
-      <Card className="p-0" style={{ width: cardWidth }}>
+      <Card className="p-0" style={{ width: 242 }}>
         <div className="p-2">
           <SelectedPieceControls cameraControlsRef={cameraControlsRef} />
-          <SaveSelectionButton />
         </div>
       </Card>
     </div>

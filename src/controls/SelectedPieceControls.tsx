@@ -1,8 +1,13 @@
-import { Button, ButtonGroup } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { SimpleTooltip } from '@/components/ui/tooltip'
-import { cn } from '@/lib/utils'
 import type { CameraControls } from '@react-three/drei'
-import type { ReactNode, RefObject } from 'react'
+import type { RefObject } from 'react'
+import {
+  MdBookmarkBorder,
+  MdDeleteOutline,
+  MdEdit,
+  MdZoomIn,
+} from 'react-icons/md'
 import { getGroupRotationBlockedReason } from '../data/evaluateGroupRotation'
 import {
   hasCastleBaseWallPair,
@@ -43,7 +48,10 @@ import {
   getBoardHexesRectangularMapDimensions,
 } from '../utils/map-utils'
 import { ConvertTerrainQuickSelect } from './ConvertTerrainQuickSelect'
-import DeletePieceButton from './DeletePieceButton'
+import { deleteSelectedPieces } from './deleteSelectedPieces'
+import { promptToSaveSelection } from './SaveSelectionButton'
+import { useHotkeyConfig } from './useHotkeyConfig'
+import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import { HexDirectionPad } from './HexDirectionPad'
 import {
   getRotationByListStep,
@@ -51,81 +59,60 @@ import {
 } from './getPossibleRotationsForPenMode'
 import { rotateSelectedPieces } from './rotateSelectedPieces'
 
-const SMALL_BUTTON = 'min-h-7 px-1 text-[11px]'
-
+/** One line: what is selected, and where. */
 function PieceInfo({
   title,
   tooltip,
-  isMulti,
   altitude,
   rotation,
-  hasStatus,
 }: {
   title: string
   tooltip: string
-  isMulti: boolean
   altitude: string
   rotation: string
-  hasStatus: boolean
 }) {
   return (
-    <>
+    <div className="flex h-5 items-baseline justify-between gap-2">
       <SimpleTooltip
-        title={
-          isMulti ? (
-            <span style={{ whiteSpace: 'pre-line' }}>{tooltip}</span>
-          ) : (
-            ''
-          )
-        }
+        title={<span style={{ whiteSpace: 'pre-line' }}>{tooltip}</span>}
         side="left"
       >
-        <p
-          className={cn(
-            'm-0 mb-1 font-semibold text-[13px]',
-            isMulti ? 'cursor-help' : 'cursor-default',
-          )}
-        >
+        <p className="m-0 min-w-0 cursor-help truncate font-semibold text-[13px]">
           {title}
         </p>
       </SimpleTooltip>
-      <p
-        className={cn(
-          'm-0 text-[11px] text-muted-foreground',
-          hasStatus ? 'mb-0.5' : 'mb-2',
-        )}
-      >
-        Alt: {altitude} &nbsp; Rot: {rotation}
+      <p className="m-0 flex-none text-[11px] text-muted-foreground">
+        Level {altitude} · Rot {rotation}
       </p>
-    </>
+    </div>
   )
 }
 
+type StatusNote = { text: string; title: string }
+
+/**
+ * One line of a fixed height, with or without a problem: the buttons below it
+ * must not move under the pointer when a move makes or solves one.
+ */
 function PieceStatusIndicators({
   isMulti,
   conflicted,
   conflictedReason,
   unsupported,
   unsupportedReason,
-  buried,
-  partiallyBuried,
-  subBuried,
+  notes,
 }: {
   isMulti: boolean
   conflicted: number
   conflictedReason?: string
   unsupported: number
   unsupportedReason?: string
-  buried: number
-  partiallyBuried: number
-  subBuried: number
+  /** What else there is to know, without being a problem. */
+  notes: StatusNote[]
 }) {
   const { conflictedUID, dropFix } = useSelectionFix()
-  if (!conflicted && !unsupported && !buried && !partiallyBuried && !subBuried)
-    return null
-
   return (
-    <div className="selected-piece-status mb-1.5">
+    <div className="selected-piece-status">
       {conflicted > 0 && (
         <SelectionProblem
           problem={{
@@ -151,44 +138,27 @@ function PieceStatusIndicators({
           dropFix={dropFix}
         />
       )}
-      {buried > 0 && (
-        <p
-          title="No hexes from this piece show to the surface"
-          className="m-0 text-[11px] text-muted-foreground leading-snug"
+      {notes.length > 0 && (
+        <span
+          className="selected-piece-note"
+          title={notes.map(({ title }) => title).join('\n')}
         >
-          {isMulti ? `${buried} buried` : 'Buried'}
-        </p>
+          {notes.map(({ text }) => text).join(' · ')}
+        </span>
       )}
-      {partiallyBuried > 0 && (isMulti || buried === 0) && (
-        <p
-          title="At least one hex from this piece is covered by land above it"
-          className="m-0 text-[11px] text-muted-foreground leading-snug"
-        >
-          {isMulti
-            ? `${partiallyBuried - buried} partially buried`
-            : 'Partially buried'}
-        </p>
-      )}
-      {subBuried > 0 && (
-        <p
-          title="All sides of this piece are connected to other pieces"
-          className="m-0 text-[11px] text-muted-foreground leading-snug"
-        >
-          {isMulti ? `${subBuried} subterrain-buried` : 'Subterrain-buried'}
-        </p>
+      {!conflicted && !unsupported && !notes.length && (
+        <span className="selected-piece-note">No problems</span>
       )}
     </div>
   )
 }
 
 function PieceTransformControls({
-  usePenButton,
   selectedPieceIDs,
   pivotEnabled,
   disabledMoveDirections,
   canMoveDown,
   allHalfLevelFluid,
-  onZoom,
   onMove,
   onRotate,
   onAltitude,
@@ -200,13 +170,11 @@ function PieceTransformControls({
   onHoldStart,
   onHoldEnd,
 }: {
-  usePenButton: ReactNode
   selectedPieceIDs: string[]
   pivotEnabled: boolean
   disabledMoveDirections: number[]
   canMoveDown: boolean
   allHalfLevelFluid: boolean
-  onZoom: () => void
   onMove: (direction: number) => void
   onRotate: (direction: 1 | -1) => void
   onAltitude: (delta: number) => void
@@ -219,48 +187,36 @@ function PieceTransformControls({
   onHoldEnd: () => void
 }) {
   const isMulti = selectedPieceIDs.length > 1
-  const rotateButton = (direction: 1 | -1, title: string, label: string) => (
+  const rotateTarget =
+    isMulti && pivotEnabled
+      ? 'selected pieces around the pivot hex'
+      : 'selected piece'
+  const rotateButton = (direction: 1 | -1, way: string, label: string) => (
     <Button
-      key={direction}
-      title={title}
+      title={`Rotate ${rotateTarget} ${way}`}
       onClick={() => onRotate(direction)}
       {...previewHandlers(() => onPreviewRotate(direction), onClearPreview)}
       variant="outline"
       size="sm"
-      className={SMALL_BUTTON}
     >
       {label}
     </Button>
   )
   const altitudeButton = (delta: number, title: string, label: string) => (
     <Button
-      key={delta}
       title={title}
       disabled={delta < 0 && !canMoveDown}
       onClick={() => onAltitude(delta)}
       {...previewHandlers(() => onPreviewAltitude(delta), onClearPreview)}
       variant="outline"
       size="sm"
-      className={SMALL_BUTTON}
     >
       {label}
     </Button>
   )
 
   return (
-    <>
-      <div className="mt-0.5 flex gap-1 *:flex-1">
-        {usePenButton}
-        <Button
-          variant="outline"
-          size="sm"
-          title={`Zoom to selected terrain${isMulti ? 's' : ''}`}
-          onClick={onZoom}
-          className={SMALL_BUTTON}
-        >
-          Zoom to
-        </Button>
-      </div>
+    <div className="mt-0.5 flex gap-2.5">
       <FollowCameraTurn cameraControlsRef={cameraControlsRef}>
         <HexDirectionPad
           label={`Move selected ${isMulti ? 'pieces' : 'piece'}`}
@@ -274,64 +230,106 @@ function PieceTransformControls({
           onHoldEnd={onHoldEnd}
         />
       </FollowCameraTurn>
-      <ButtonGroup
-        aria-label={
-          isMulti && pivotEnabled
-            ? 'Rotate selected pieces around the pivot hex'
-            : 'Rotate selected piece'
-        }
-        className="mt-1 flex w-full *:flex-1"
-      >
-        {rotateButton(
-          -1,
-          isMulti && pivotEnabled
-            ? 'Rotate selected pieces around the pivot hex counter-clockwise'
-            : 'Rotate selected piece counter-clockwise',
-          '↺ CCW',
-        )}
-        {rotateButton(
-          1,
-          isMulti && pivotEnabled
-            ? 'Rotate selected pieces around the pivot hex clockwise'
-            : 'Rotate selected piece clockwise',
-          'CW ↻',
-        )}
-      </ButtonGroup>
-      <ButtonGroup
-        aria-label="Move selected piece altitude"
-        className="mt-1 flex w-full *:flex-1"
-      >
+      {/* A half-level step sits beside its whole one, so it moves no button. */}
+      <div className="selected-piece-steps" data-half={allHalfLevelFluid}>
         {altitudeButton(1, 'Move selected piece up one level', '↑ Up')}
+        {allHalfLevelFluid &&
+          altitudeButton(0.5, 'Move selected piece up half a level', '+½')}
         {altitudeButton(-1, 'Move selected piece down one level', '↓ Down')}
-      </ButtonGroup>
-      {allHalfLevelFluid && (
-        <ButtonGroup
-          aria-label="Move selected piece half-level"
-          className="mt-1 flex w-full *:flex-1"
+        {allHalfLevelFluid &&
+          altitudeButton(-0.5, 'Move selected piece down half a level', '−½')}
+        {rotateButton(-1, 'counter-clockwise', '↺ CCW')}
+        {rotateButton(1, 'clockwise', 'CW ↻')}
+      </div>
+    </div>
+  )
+}
+
+/** Everything that isn't a move: one row of icons, always the same five. */
+function PieceActions({
+  selectedPieceIDs,
+  onZoom,
+}: {
+  selectedPieceIDs: string[]
+  onZoom: () => void
+}) {
+  const setPiecePreviews = useBoundStore((s) => s.setPiecePreviews)
+  const { hotkeyLookup } = useHotkeyConfig()
+  const showHotkeyHints = useHotkeyHintVisibility()
+  const isMulti = selectedPieceIDs.length > 1
+  const withKey = (text: string, key?: string | null) =>
+    showHotkeyHints && key ? `${text} (${key.toUpperCase()})` : text
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border and legend layout
+    <div role="group" aria-label="More" className="selected-piece-actions">
+      <SimpleTooltip
+        title={isMulti ? 'Select one piece to use as pen' : 'Use as pen'}
+        side="top"
+      >
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label="Use selected piece as pen"
+          aria-disabled={isMulti}
+          onClick={() => {
+            if (!isMulti)
+              pickPieceAsPenMode(selectedPieceIDs[0], {
+                preserveSelection: true,
+              })
+          }}
         >
-          {altitudeButton(0.5, 'Move selected piece up half a level', '↑ Up ½')}
-          {altitudeButton(
-            -0.5,
-            'Move selected piece down half a level',
-            '↓ Down ½',
+          <MdEdit aria-hidden="true" />
+        </Button>
+      </SimpleTooltip>
+      <SimpleTooltip title="Zoom to" side="top">
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`Zoom to selected ${isMulti ? 'pieces' : 'piece'}`}
+          onClick={onZoom}
+        >
+          <MdZoomIn aria-hidden="true" />
+        </Button>
+      </SimpleTooltip>
+      <ConvertTerrainQuickSelect pieceUIDs={selectedPieceIDs} iconOnly />
+      <SimpleTooltip
+        title={withKey('Save selection', hotkeyLookup.saveSelection)}
+        side="top"
+      >
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label="Save selection"
+          onClick={promptToSaveSelection}
+        >
+          <MdBookmarkBorder aria-hidden="true" />
+        </Button>
+      </SimpleTooltip>
+      <SimpleTooltip
+        title={withKey(`Delete piece${isMulti ? 's' : ''}`, 'delete')}
+        side="top"
+      >
+        <Button
+          variant="destructive-outline"
+          size="sm"
+          aria-label={`Delete piece${isMulti ? 's' : ''}`}
+          onClick={deleteSelectedPieces}
+          {...previewHandlers(
+            () => setPiecePreviews([]),
+            () => setPiecePreviews(null),
           )}
-        </ButtonGroup>
-      )}
-      <ButtonGroup className="mt-1 flex w-full *:flex-1">
-        <DeletePieceButton />
-      </ButtonGroup>
-      <ConvertTerrainQuickSelect pieceUIDs={selectedPieceIDs} />
-    </>
+        >
+          <MdDeleteOutline aria-hidden="true" />
+        </Button>
+      </SimpleTooltip>
+    </div>
   )
 }
 
 /**
- * All controls for manipulating the currently selected piece(s):
- * - title / alt / rot readout
- * - translate (6 directions)
- * - rotate (CW / CCW)
- * - raise / lower altitude
- * - delete
+ * All controls for the selected piece(s): what it is, its problems, moving it,
+ * and a row of other actions. Its height and its buttons' places are the same
+ * for every selection, so rapid clicks land on the same button.
  *
  * Designed to live inside SelectedPieceReadout so it floats over the 3D view.
  */
@@ -635,21 +633,41 @@ export function SelectedPieceControls({
     })
   }
 
+  const notes: StatusNote[] = []
+  if (hiddenSelectionMessage)
+    notes.push({
+      text: isMulti ? `${hiddenSelectionPieces.length} hidden` : 'Hidden',
+      title: hiddenSelectionMessage,
+    })
+  if (buriedCount)
+    notes.push({
+      text: isMulti ? `${buriedCount} buried` : 'Buried',
+      title: 'Buried: no hexes from this piece show to the surface',
+    })
+  if (partiallyBuriedCount > buriedCount)
+    notes.push({
+      text: isMulti
+        ? `${partiallyBuriedCount - buriedCount} partially buried`
+        : 'Partially buried',
+      title:
+        'Partially buried: at least one hex from this piece is covered by land above it',
+    })
+  if (subBuriedCount)
+    notes.push({
+      text: isMulti
+        ? `${subBuriedCount} subterrain-buried`
+        : 'Subterrain-buried',
+      title:
+        'Subterrain-buried: all sides of this piece are connected to other pieces',
+    })
+
   return (
     <>
       <PieceInfo
         title={titleLabel}
-        tooltip={tooltipLines}
-        isMulti={isMulti}
+        tooltip={isMulti ? tooltipLines : titleLabel}
         altitude={altLabel}
         rotation={rotLabel}
-        hasStatus={Boolean(
-          conflictedCount ||
-            unsupportedCount ||
-            buriedCount ||
-            partiallyBuriedCount ||
-            subBuriedCount,
-        )}
       />
       <PieceStatusIndicators
         isMulti={isMulti}
@@ -657,34 +675,9 @@ export function SelectedPieceControls({
         conflictedReason={conflictedReason}
         unsupported={unsupportedCount}
         unsupportedReason={unsupportedReason}
-        buried={buriedCount}
-        partiallyBuried={partiallyBuriedCount}
-        subBuried={subBuriedCount}
+        notes={notes}
       />
-      {hiddenSelectionMessage && (
-        <p className="m-0 mb-1 text-[11px] text-muted-foreground">
-          {hiddenSelectionMessage}
-        </p>
-      )}
       <PieceTransformControls
-        usePenButton={
-          selectedPieceIDs.length === 1 &&
-          selectedBoardPieces.length === 1 && (
-            <SimpleTooltip title="Use this piece as the pen">
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label="Use selected piece as pen"
-                onClick={() =>
-                  pickPieceAsPenMode(firstBp.uid, { preserveSelection: true })
-                }
-                className={SMALL_BUTTON}
-              >
-                Use as pen
-              </Button>
-            </SimpleTooltip>
-          )
-        }
         selectedPieceIDs={selectedPieceIDs}
         pivotEnabled={pivotEnabled}
         disabledMoveDirections={selectedMove.disabledDirections}
@@ -694,7 +687,6 @@ export function SelectedPieceControls({
             : selectedBoardPieces.some((bp) => bp.altitude > 0)
         }
         allHalfLevelFluid={allHalfLevelFluid}
-        onZoom={handleZoomToSelected}
         onMove={selectedMove.move}
         onRotate={rotateSelectedPiece}
         onAltitude={moveSelectedPieceAltitude}
@@ -705,6 +697,10 @@ export function SelectedPieceControls({
         cameraControlsRef={cameraControlsRef}
         onHoldStart={selectedMove.startHold}
         onHoldEnd={selectedMove.endHold}
+      />
+      <PieceActions
+        selectedPieceIDs={selectedPieceIDs}
+        onZoom={handleZoomToSelected}
       />
     </>
   )
