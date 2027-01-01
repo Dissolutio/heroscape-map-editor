@@ -7,7 +7,12 @@ import {
   rotateAllPieces,
 } from '../data/rotateAllPieces'
 import { transformSymmetryGuideCenter } from '../data/symmetryGuide'
-import { getPieceEdgeId } from '../data/hexGrid/pieceFeatures'
+import {
+  getPieceEdgeId,
+  getPieceFeatureIds,
+  pieceTopologyDeclarations,
+} from '../data/hexGrid/pieceFeatures'
+import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import { Pieces } from '../types'
 import type { BoardPiece, CubeCoordinate, HexMap } from '../types'
 import { normalizeBoardPieces } from '../utils/map-utils'
@@ -295,4 +300,43 @@ describe('rotateAllPieces', () => {
       computeConflictedPieceUIDs(boardPieces).sort(),
     )
   })
+
+  // Every kind of edge or corner piece, at all its rotations. Short walls and
+  // ruins stand on an edge, but only some other pieces carry an edge id.
+  it.each(Object.keys(pieceTopologyDeclarations))(
+    'turns %s with the map',
+    (inventoryID) => {
+      for (let step = 0; step < 12; step += 1) {
+        const added = piece('added', inventoryID, 5, 4, step / 2, 1)
+        if (!getPieceFeatureIds(added)) continue
+        const before = [
+          piece('land', Pieces.grass7, 5, 4),
+          piece('pillar', Pieces.laurWallSquarePillar, 5, 4, 0, 1),
+          ...(inventoryID === Pieces.laurWallSquarePillar ? [] : [added]),
+        ]
+        let hexMap = map('infinite')
+        let boardPieces = before
+        const problems = (pieces: BoardPiece[]) => {
+          const built = buildupJsonFileMap(pieces, hexMap)
+          return {
+            conflicted: computeConflictedPieceUIDs(built.boardPieces).sort(),
+            unsupported: getUnsupportedPieceUIDs(built).sort(),
+          }
+        }
+        const problemsBefore = problems(before)
+        for (let turn = 0; turn < 6; turn += 1) {
+          const result = rotateAllPieces(1, boardPieces, hexMap)
+          if (!result.ok) throw new Error(result.reason)
+          ;({ boardPieces, hexMap } = result)
+          expect(problems(boardPieces)).toEqual(problemsBefore)
+        }
+        const features = (pieces: BoardPiece[]) =>
+          getPieceFeatureIds(pieces[pieces.length - 1])?.featureIds.length
+        expect(features(boardPieces)).toEqual(features(before))
+        expect(boardPieces.map(({ rotation }) => rotation)).toEqual(
+          before.map(({ rotation }) => rotation),
+        )
+      }
+    },
+  )
 })
