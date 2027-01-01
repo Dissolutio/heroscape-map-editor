@@ -8,7 +8,8 @@ import { buildupJsonFileMap } from '../data/buildupMap'
 import { parseMapDataArrayFromCrushed } from '../data/jsonCrush'
 import { readMapFromLocalStorage } from '../local-storage/get-local-item'
 import { LS_KEYS } from '../local-storage/keys'
-import { withOwnMapID } from '../local-storage/myMaps'
+import { keepInMyMaps } from '../local-storage/mapAutosave'
+import { findMyMapFromLink, withOwnMapID } from '../local-storage/myMaps'
 import { safeRemove } from '../local-storage/safeStorage'
 import useBoundStore from '../store/store'
 import { genRandomMapName } from '../utils/genRandomMapName'
@@ -17,6 +18,7 @@ import { notifyMustRead } from '../utils/notifyMustRead'
 import {
   getMapShareUrlParams,
   getViewModeFromQueryParam,
+  isKeepShareUrl,
 } from '../utils/mapShareUrl'
 import { warnAboutLoadedMap } from '../utils/warnAboutLoadedMap'
 
@@ -91,6 +93,39 @@ const useAutoLoadMapFile = () => {
         )
         if (!jsonMap.hexMap.name) {
           jsonMap.hexMap.name = genRandomMapName()
+        }
+        if (isKeepShareUrl(searchString)) {
+          // Scanned from a QR code: no need to ask, it goes into My maps.
+          const kept = findMyMapFromLink(jsonMap)
+          const map = kept
+            ? buildupJsonFileMap(
+                kept.map.boardPieces,
+                kept.map.hexMap,
+                kept.droppedPieces,
+                kept.map.savedSelections,
+              )
+            : withOwnMapID(jsonMap, 'link')
+          loadMapWithoutUndo(map, false)
+          const result = kept ? { ok: true } : keepInMyMaps(map)
+          // A reload opens the map as it is by then, not the link again
+          navigate(ROUTES.heroscapeHome, { replace: true })
+          if (result.ok) {
+            enqueueSnackbar({
+              message: kept
+                ? `Already in My maps: ${map.hexMap.name}`
+                : `Saved in My maps: ${map.hexMap.name}`,
+              variant: 'success',
+            })
+          } else {
+            notifyMustRead(
+              enqueueSnackbar,
+              'This map could not be saved in My maps. Download it to keep a copy.',
+              'warning',
+              'map-save-error',
+            )
+          }
+          warnAboutLoadedMap(enqueueSnackbar, map, closeSnackbar)
+          return
         }
         // Skip the snackbar notification for DEV env
         if (!import.meta.env.DEV) {

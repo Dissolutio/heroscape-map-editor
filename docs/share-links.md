@@ -16,6 +16,9 @@ value. Use the exact JSONCrush version named by `jsoncrushVersion` in
 manifest is the source of truth for the route, parameter names, and view
 values. An absent `v` opens 3D.
 
+Hexoscape's own QR codes add `&k=1`, which keeps the map in the My maps of the
+browser that opens it. Leave it out of links for other people to look at.
+
 ## Payload
 
 The JSON payload is an array: `[hexMap, ...pieceStrings]`. The first item is

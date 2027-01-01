@@ -13,9 +13,15 @@ import {
   FcLink,
   FcUpload,
 } from 'react-icons/fc'
-import { MdExpandLess, MdExpandMore, MdFolderZip } from 'react-icons/md'
+import {
+  MdExpandLess,
+  MdExpandMore,
+  MdFolderZip,
+  MdQrCode2,
+} from 'react-icons/md'
 import {
   buildShareUrlWithFallback,
+  describeShareUrlRemoved,
   type ShareUrlRemoved,
 } from '../data/shareUrl'
 import { getObjectiveMarkerExportWarning } from '../data/objectiveMarkerExportWarning'
@@ -402,22 +408,10 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
       return
     }
 
-    const labelsByRemoved: Record<ShareUrlRemoved, string> = {
-      startZones: 'start zones',
-      objectiveMarkers: 'objective markers',
-      glyphs: 'glyphs',
-    }
-    const labels = removed.map((item) => labelsByRemoved[item])
-    const omitted =
-      labels.length === 1
-        ? labels[0]
-        : labels.length === 2
-          ? `${labels[0]} and ${labels[1]}`
-          : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`
     notifyMustRead(
       enqueueSnackbar,
       [
-        `Your map was too big for a link, so this link leaves out ${omitted}.`,
+        `Your map was too big for a link, so this link leaves out ${describeShareUrlRemoved(removed)}.`,
         'Download the map file to share everything.',
       ].join(' '),
       'warning',
@@ -553,6 +547,12 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
         />
         <Collapse open={isShareOpen}>
           <div>
+            <ControlTabsListItemButton
+              primary="Show QR Code"
+              title="Scan it with a phone to open this map there and keep it in its My maps."
+              onClick={() => toggleCurrentDialog(DIALOGS.mapQrCode)}
+              icon={<MdQrCode2 />}
+            />
             <ControlTabsListItemButton
               primary="Copy URL"
               title="Copies a plain link to this map that you can paste anywhere — in a browser, chat, or email."

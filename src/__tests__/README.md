@@ -44,6 +44,8 @@ export-border test also renders minimal SVG and PDF output.
 `camera-controls-layout.test.ts` pins the map-container width switch between
 the full and collapsed camera controls.
 `map-picture-file.test.ts` covers transparent PNG downloads and safe filenames.
+`qr-code.test.ts` covers the QR code of a map: the longest link fits, and scanning
+the same map twice doesn't add it to My maps twice.
 `thanks.test.ts` checks that the app shows everyone in `THANKS.md`.
 `drop-fix.test.ts` covers the one-tap "Drop to level" fix for a floating piece,
 and the cases where there is no simple fix.
