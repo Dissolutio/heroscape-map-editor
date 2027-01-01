@@ -44,6 +44,8 @@ export-border test also renders minimal SVG and PDF output.
 `camera-controls-layout.test.ts` pins the map-container width switch between
 the full and collapsed camera controls.
 `map-picture-file.test.ts` covers transparent PNG downloads and safe filenames.
+`drop-fix.test.ts` covers the one-tap "Drop to level" fix for a floating piece,
+and the cases where there is no simple fix.
 `fit-points-at-angle.test.ts` checks that Fit map in picture mode keeps every
 point in the free part of the view.
 `virtualscape-export.test.ts` covers binary export/readback, including maps
