@@ -21,6 +21,7 @@ import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import useBoundStore from '../store/store'
 import { SELECT_PEN_MODE } from '../types'
 import { ActiveStock } from './buildDock/ActiveStock'
+import { DockAllPieces } from './buildDock/DockAllPieces'
 import { DockFamilies } from './buildDock/DockFamilies'
 import {
   countDockPieces,
@@ -28,12 +29,14 @@ import {
   dockPieces,
   FEW_PIECES,
 } from './buildDock/DockFewPieces'
+import { DockLayoutSwitch } from './buildDock/DockLayoutSwitch'
 import { DockPanel } from './buildDock/DockPanel'
 import { DockTools } from './buildDock/DockTools'
 import { MAP_MARKS } from './buildDock/familyNames'
 import { PHONE_DOCK_QUERY, PHONE_LANDSCAPE_QUERY } from './buildDock/layout'
 import { PhonePieceRow } from './buildDock/PhonePieceRow'
 import { useDockHint } from './buildDock/useDockHint'
+import { useDockLayout } from './buildDock/useDockLayout'
 import { useDockMemory } from './buildDock/useDockMemory'
 import { useDockReturn } from './buildDock/useDockReturn'
 import { useDockStock } from './buildDock/useDockStock'
@@ -157,7 +160,7 @@ export function BuildDock({
   )
   const [savedFamily, setFamily] = useDockMemory('dock-family', families[0])
   const rememberedFamily = savedFamily === 'Rocks' ? 'Outcrops' : savedFamily
-  const family = families.includes(rememberedFamily)
+  const openedFamily = families.includes(rememberedFamily)
     ? rememberedFamily
     : families[0]
   const [markGroup, setMarkGroup] = useState('')
@@ -168,14 +171,19 @@ export function BuildDock({
     families.some((name) => name !== MAP_MARKS) &&
     countDockPieces(stock) < FEW_PIECES
   const few = flat && !phone
+  const { layout, setLayout, hasRoom } = useDockLayout(stock.constrained)
+  const showsAll = !phone && !few && layout !== 'categories'
+  const [allMarksOpen, setAllMarksOpen] = useState(false)
+  const family = showsAll ? (allMarksOpen ? MAP_MARKS : '') : openedFamily
   const dockGroups = stock.groupsForFamily(family ?? '')
   const shownMarkGroup =
     dockGroups.find((group) => group.heading === markGroup) ?? dockGroups[0]
-  const cycleIDs = flat
-    ? dockPieces(stock)
-    : family === MAP_MARKS
-      ? (shownMarkGroup?.ids ?? [])
-      : dockGroups.flatMap((group) => group.ids)
+  const cycleIDs =
+    flat || (showsAll && !allMarksOpen)
+      ? dockPieces(stock)
+      : family === MAP_MARKS
+        ? (shownMarkGroup?.ids ?? [])
+        : dockGroups.flatMap((group) => group.ids)
   const cycleOptions = cycleIDs.map((id) => ({
     id,
     enabled: stock.left(id) !== 0,
@@ -189,6 +197,7 @@ export function BuildDock({
   useEffect(() => {
     if (!isMarker) return
     setFamily(MAP_MARKS)
+    setAllMarksOpen(true)
     setMarkGroup('Objective markers')
     setFolded('')
   }, [isMarker])
@@ -261,6 +270,7 @@ export function BuildDock({
       data-folded={!phone && folded}
       data-state={landscape ? stripState : undefined}
       data-few={few}
+      data-all={showsAll}
       className="pull-dock bg-card border-t"
     >
       {isResizing && (
@@ -352,8 +362,30 @@ export function BuildDock({
             </DockTools>
             {level}
           </div>
+          {!few && hasRoom && (
+            <DockLayoutSwitch
+              layout={layout}
+              onChange={(next) => {
+                setLayout(next)
+                setAllMarksOpen(false)
+                setSearchOpen(false)
+                setFolded('')
+              }}
+              fold={
+                showsAll
+                  ? {
+                      folded,
+                      toggle: () => {
+                        setSearchOpen(false)
+                        setFolded(folded ? '' : '1')
+                      },
+                    }
+                  : undefined
+              }
+            />
+          )}
           {active}
-          {!few && (
+          {!few && !showsAll && (
             <DockFamilies
               names={families}
               open={searchOpen ? '' : (family ?? '')}
@@ -396,6 +428,15 @@ export function BuildDock({
                     recent={recent}
                   />
                 </section>
+              ) : showsAll && !allMarksOpen ? (
+                <DockAllPieces
+                  stock={stock}
+                  activeID={activeID}
+                  painting={painting}
+                  condensed={layout === 'condensed'}
+                  hint={hint}
+                  onMarks={() => setAllMarksOpen(true)}
+                />
               ) : (
                 <DockPanel
                   family={family ?? ''}
@@ -403,7 +444,13 @@ export function BuildDock({
                   activeID={activeID}
                   painting={painting}
                   markGroup={markGroup}
-                  onBack={few ? () => setFamily(families[0]) : undefined}
+                  onBack={
+                    showsAll
+                      ? () => setAllMarksOpen(false)
+                      : few
+                        ? () => setFamily(families[0])
+                        : undefined
+                  }
                   onMarkGroup={setMarkGroup}
                   settings={
                     showMarkerControls &&
@@ -415,7 +462,7 @@ export function BuildDock({
                   }
                 />
               )}
-              {hint && (
+              {hint && !showsAll && (
                 <div className="dock-hint" aria-live="polite">
                   {hint}
                 </div>

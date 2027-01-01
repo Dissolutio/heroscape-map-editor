@@ -130,6 +130,11 @@ async function desktopStockPiece(
   const dock = buildDock(page)
   const stock = dock.locator(`.dock-panel [data-stock="${id}"]`)
   if (await stock.isVisible()) return stock
+  // A map with terrain sets starts with all its pieces, without families.
+  if ((await dock.getAttribute('data-all')) === 'true')
+    await dock
+      .getByRole('button', { name: 'Categories', exact: true })
+      .dispatchEvent('click')
   const family = dock.locator(`.dock-family[data-family="${group.family}"]`)
   if ((await family.getAttribute('aria-pressed')) !== 'true')
     await family.dispatchEvent('click')

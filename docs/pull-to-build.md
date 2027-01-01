@@ -42,6 +42,13 @@ middle level.
 - **The open family's pieces** wrap in a panel that only scrolls up and down.
   Terrain shows every type as a group with its sizes side by side. Other
   families show icon tiles. Map marks show one group at a time.
+- **Categories, All, Condensed:** a switch beside the level. All shows every
+  piece at once, scrolling up and down. Condensed shows them as small as they
+  go; from 1280 px wide they all fit. Both name the piece under the pointer at
+  the left. Glyphs and objective markers open from the last tile. A map starts
+  with Categories, a map limited to terrain sets with All, and the choice is
+  remembered for each. A window under 840 px has no room for the switch and
+  shows Categories. Under a finger, All and Condensed scroll sideways.
 - **Height:** about a third of the window, the same for every family, so the
   map stays still. The fold button leaves one row of families, the Active
   Piece, tools and level (two rows where one is too narrow). The choice is
