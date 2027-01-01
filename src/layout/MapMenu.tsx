@@ -9,6 +9,7 @@ import { SimpleTooltip } from '@/components/ui/tooltip'
 import { useMemo, useRef, useState } from 'react'
 import {
   MdMenu,
+  MdFavorite,
   MdFeedback,
   MdNewReleases,
   MdEdit,
@@ -24,6 +25,7 @@ import useBoundStore from '../store/store'
 import type { MapFileState } from '../types'
 import { getCollectionLandSupply } from '../utils/adaptToCollection'
 import { FeedbackDialog } from './FeedbackDialog'
+import { ThanksDialog } from './ThanksDialog'
 import { DIALOGS } from './dialogNames'
 import { MdGridView, MdChecklist, MdOpenWith } from 'react-icons/md'
 import { MapShapeControls } from './MapShapeControls'
@@ -43,6 +45,7 @@ export function MapMenu({
 }: Props) {
   const [open, setOpen] = useState(false)
   const [feedback, setFeedback] = useState(false)
+  const [thanks, setThanks] = useState(false)
   const [adapt, setAdapt] = useState(false)
   const mapName = useBoundStore((s) => s.hexMap.name)
   const inventory = useBoundStore((s) => s.userPieceInventory)
@@ -174,11 +177,16 @@ export function MapMenu({
                 icon={<MdNewReleases />}
                 onClick={() => launch(onOpenWhatsNew)}
               />
-              <h3>Feedback</h3>
+              <h3>About</h3>
               <Row
                 primary="Feedback"
                 icon={<MdFeedback />}
                 onClick={() => launch(() => setFeedback(true))}
+              />
+              <Row
+                primary="Thank you"
+                icon={<MdFavorite />}
+                onClick={() => launch(() => setThanks(true))}
               />
               {import.meta.env.DEV && (
                 <Row
@@ -192,6 +200,7 @@ export function MapMenu({
         </DialogContent>
       </Dialog>
       <FeedbackDialog open={feedback} onClose={() => setFeedback(false)} />
+      <ThanksDialog open={thanks} onClose={() => setThanks(false)} />
       {adapt && (
         <AdaptToCollectionDialog open onClose={() => setAdapt(false)} />
       )}

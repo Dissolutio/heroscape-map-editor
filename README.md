@@ -221,5 +221,8 @@ Renegade Game Studios, VirtualScape, Thingiverse creators, HeroScape community
 members and others keep their own terms, listed in [ASSETS.md](./ASSETS.md).
 Check it before reusing any file from `public/` or `assets-src/`.
 
+[THANKS.md](./THANKS.md) thanks the people whose work made Hexoscape possible.
+The app shows it in the map menu, under Thank you.
+
 HeroScape is a trademark of Hasbro, licensed to Renegade Game Studios.
 Hexoscape is a fan-made map editor, not affiliated with or endorsed by Hasbro.
