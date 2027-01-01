@@ -319,7 +319,7 @@
   }
 
   .action-log:has(~ .selected-piece-readout) {
-    max-width: calc(100% - 220px);
+    max-width: calc(100% - 276px);
   }
 }
 
