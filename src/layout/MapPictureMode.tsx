@@ -6,10 +6,12 @@ import type { CameraControls } from '@react-three/drei'
 import { useEffect, useState } from 'react'
 import type { RefObject } from 'react'
 import {
+  MdAdd,
   MdClose,
   MdCrop,
   MdDownload,
   MdFitScreen,
+  MdRemove,
   MdShare,
   MdTune,
 } from 'react-icons/md'
@@ -20,7 +22,9 @@ import {
   LIGHTING_PRESETS,
 } from '../data/lightingPresets'
 import { CAMERA_FOV_RANGE } from '../data/cameraLens'
+import type { useApplyHotkeys } from '../controls/useApplyHotkeys'
 import useBoundStore from '../store/store'
+import { getBoardPiecesMaxLevel } from '../utils/map-utils'
 import {
   getMapPictureFilename,
   resolveMapPictureFormat,
@@ -83,6 +87,42 @@ function downloadPicture(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+function PictureLevel({
+  actions,
+}: {
+  actions: ReturnType<typeof useApplyHotkeys>
+}) {
+  const level = useBoundStore((s) => s.viewingLevel)
+  const maxLevel = useBoundStore((s) =>
+    getBoardPiecesMaxLevel(s.boardPieces, s.boardHexes),
+  )
+  if (maxLevel === 0) return null
+  return (
+    <fieldset className="picture-mode-level" data-below-top={level < maxLevel}>
+      <legend className="sr-only">Viewing level</legend>
+      <IconButton
+        aria-label="Level Down"
+        title="View one level down"
+        disabled={!actions.canDecrementViewingLevel}
+        onClick={actions.decrementViewingLevel}
+      >
+        <MdRemove />
+      </IconButton>
+      <output aria-label="Viewing level">
+        Level {level} of {maxLevel}
+      </output>
+      <IconButton
+        aria-label="Level Up"
+        title="View one level up"
+        disabled={!actions.canIncrementViewingLevel}
+        onClick={actions.incrementViewingLevel}
+      >
+        <MdAdd />
+      </IconButton>
+    </fieldset>
+  )
+}
+
 export default function MapPictureMode({
   step,
   picture,
@@ -94,6 +134,7 @@ export default function MapPictureMode({
   cameraControlsRef,
   onTakePicture,
   onFitMap,
+  levelActions,
   onClose,
   onRetake,
   onDone,
@@ -110,6 +151,7 @@ export default function MapPictureMode({
   cameraControlsRef: RefObject<CameraControls>
   onTakePicture: () => void
   onFitMap: () => void
+  levelActions: ReturnType<typeof useApplyHotkeys>
   onClose: () => void
   onRetake: () => void
   onDone: () => void
@@ -403,6 +445,7 @@ export default function MapPictureMode({
       >
         <MdClose />
       </IconButton>
+      <PictureLevel actions={levelActions} />
       <div className="picture-mode-toolbar">
         <div className="picture-mode-angle-desktop">
           <ButtonGroup aria-label="Picture angle">
