@@ -247,10 +247,8 @@ export interface UISlice {
   updateLightPosition: (id: string, position: LightPosition) => void
   isDisplayCapHeights: boolean
   toggleIsDisplayCapHeights: (b: boolean) => void
-  isHideTableTop: boolean
-  toggleIsHideTableTop: (b: boolean) => void
-  isShowInfiniteGrid: boolean
-  toggleIsShowInfiniteGrid: (show: boolean) => void
+  isShowGridLines: boolean
+  toggleIsShowGridLines: (show: boolean) => void
   isTopOutlinedInterlockHexes: boolean
   toggleIsTopOutlinedInterlockHexes: (b: boolean) => void
   isFrameloopDemand: boolean
@@ -1535,13 +1533,7 @@ const createUISlice: StateCreator<
         s.isDisplayCapHeights = b
       }),
     ),
-  toggleIsHideTableTop: (b: boolean) =>
-    set(
-      produce((s) => {
-        s.isHideTableTop = b
-      }),
-    ),
-  toggleIsShowInfiniteGrid: (show) => set({ isShowInfiniteGrid: show }),
+  toggleIsShowGridLines: (show) => set({ isShowGridLines: show }),
   toggleIsTopOutlinedInterlockHexes: (b: boolean) =>
     set(
       produce((s) => {

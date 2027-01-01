@@ -17,7 +17,7 @@ describe('height ring visibility', () => {
     )
   })
 
-  it('shows empty hexes at level zero except while taking a picture', () => {
+  it('shows empty hexes at level zero except in a picture or without grid lines', () => {
     const hex = {
       altitude: 0,
       terrain: HexTerrain.empty,
@@ -25,6 +25,7 @@ describe('height ring visibility', () => {
 
     expect(shouldShowHeightRing(hex, 0, false, false)).toBe(true)
     expect(shouldShowHeightRing(hex, 0, false, true)).toBe(false)
+    expect(shouldShowHeightRing(hex, 0, false, false, false, false)).toBe(false)
   })
 
   it('leaves empty hexes on an infinite map to the infinite grid', () => {

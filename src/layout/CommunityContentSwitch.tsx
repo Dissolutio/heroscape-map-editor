@@ -1,4 +1,5 @@
 import { ControlLabel, Switch } from '@/components/ui/checkbox'
+import { VC_CONTENT_LABEL } from '../data/vcContent'
 
 type Props = {
   checked: boolean
@@ -23,11 +24,11 @@ export function CommunityContentSwitch({
           <Switch
             checked={checked}
             onChange={(event) => onCheckedChange(event.target.checked)}
-            aria-label="Include VC unit/terrain data"
+            aria-label={VC_CONTENT_LABEL}
             size="sm"
           />
         }
-        label="Include VC unit/terrain data"
+        label={VC_CONTENT_LABEL}
         title={compact ? DESCRIPTION : undefined}
         className={
           compact

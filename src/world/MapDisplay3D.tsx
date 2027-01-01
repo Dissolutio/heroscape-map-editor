@@ -335,8 +335,7 @@ export default function MapDisplay3D({
     [hexMap],
   )
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
-  const isShowInfiniteGrid = useBoundStore((s) => s.isShowInfiniteGrid)
-  const isHideTableTop = useBoundStore((s) => s.isHideTableTop)
+  const isShowGridLines = useBoundStore((s) => s.isShowGridLines)
   const dragPreviewUID = useBoundStore((s) => s.dragPreview?.uid)
   const ghostOtherPieces = isVoidMatDragging() && !!dragPreviewUID
   const landRendererMode = getLandRendererMode(
@@ -456,9 +455,9 @@ export default function MapDisplay3D({
           visibilityByUID={visibilityByUID}
         />
       )}
-      {!isTakingPicture &&
-        (hexMap.shape === 'infinite' || isShowInfiniteGrid) &&
-        !isHideTableTop && <InfiniteGrid />}
+      {!isTakingPicture && hexMap.shape === 'infinite' && isShowGridLines && (
+        <InfiniteGrid />
+      )}
       <group ref={mapGroupRef}>
         <SymmetryGuideOverlay />
         <PiecePreview />
@@ -483,7 +482,7 @@ export default function MapDisplay3D({
             displayedLevels={displayedLevelsByUID}
             viewingLevel={viewingLevel}
             includeEmptyTable={
-              hexMap.shape !== 'infinite' && !isHideTableTop && !isTakingPicture
+              hexMap.shape !== 'infinite' && isShowGridLines && !isTakingPicture
             }
             enabled={!isTakingPicture}
           />

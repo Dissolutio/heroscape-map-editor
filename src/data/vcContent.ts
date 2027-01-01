@@ -30,6 +30,8 @@ const vcPieceIDs: ReadonlySet<string> = new Set(
 export const isVCPieceID = (inventoryID: string) =>
   vcPieceIDs.has(inventoryID) || inventoryID === Pieces.voidMarker
 
+export const VC_CONTENT_LABEL = 'Community pieces (VC)'
+
 /** Whether a piece may be offered, given the Include VC setting. */
 export const isPieceOfferedForVC = (
   inventoryID: string,
@@ -46,4 +48,4 @@ export const boardPiecesUseVC = (boardPieces: readonly BoardPiece[]) =>
   boardPieces.some((piece) => isVCPieceID(piece.inventoryID))
 
 export const VC_MAP_LOADED_MESSAGE =
-  'This map uses community custom (VC) terrain, so Include VC unit/terrain data is now on.'
+  'This map uses community pieces, so "Community pieces (VC)" is now on in Settings.'

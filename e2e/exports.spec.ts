@@ -33,13 +33,11 @@ test('whole-map ZIP and combined SVG each trigger one download', async ({
 }) => {
   await page.goto(pieceKeyURL)
   await waitForAppReady(page)
-  await openSettingsTab(page, 'PDF Export')
+  await openSettingsTab(page, 'PDF')
   await page
     .getByRole('button', { name: 'View pdf build instructions' })
     .click()
-  await page
-    .getByRole('checkbox', { name: 'Include piece key in SVG and PDF' })
-    .check()
+  await page.getByRole('checkbox', { name: /^Piece key/ }).check()
   await setEditorView(page, '2d')
   await page.waitForFunction(
     () => typeof window.__TEST__?.snapshot().viewingLevel === 'number',
@@ -108,15 +106,13 @@ test('PDF downloads include the piece key with both border modes', async ({
   await page.setViewportSize({ width: 700, height: 900 })
   await page.goto(pieceKeyURL)
   await waitForAppReady(page)
-  await openSettingsTab(page, 'PDF Export')
+  await openSettingsTab(page, 'PDF')
   await page
     .getByRole('button', { name: 'View pdf build instructions' })
     .click()
-  await page
-    .getByRole('checkbox', { name: 'Include piece key in SVG and PDF' })
-    .check()
+  await page.getByRole('checkbox', { name: /^Piece key/ }).check()
   const colorBorders = page.getByRole('checkbox', {
-    name: 'PDF Color Borders',
+    name: 'Color borders by piece size',
   })
 
   const downloadPdf = async (name: string) => {

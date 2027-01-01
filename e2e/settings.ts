@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 
 export async function openSettingsTab(
   page: Page,
-  name: 'General' | '3D View' | '2D / SVG' | 'PDF Export',
+  name: 'General' | '2D / 3D' | 'PDF' | 'SVG',
 ) {
   const panel = page.getByRole('region', { name: 'Settings', exact: true })
   if (!(await panel.isVisible()))

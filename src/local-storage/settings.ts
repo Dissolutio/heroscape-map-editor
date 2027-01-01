@@ -53,8 +53,7 @@ export type SettingsValues = {
   includeVCContent: boolean
   useHighQualityForPicture: boolean
   isDisplayCapHeights: boolean
-  isHideTableTop: boolean
-  isShowInfiniteGrid: boolean
+  isShowGridLines: boolean
   useLegacyStartZones: boolean
   isOverlayPiecesFollowLand: boolean
   isShowActionLog: boolean
@@ -112,8 +111,7 @@ export const SETTINGS_DEFAULTS: SettingsValues = {
   includeVCContent: false,
   useHighQualityForPicture: false,
   isDisplayCapHeights: false,
-  isHideTableTop: false,
-  isShowInfiniteGrid: false,
+  isShowGridLines: true,
   useLegacyStartZones: false,
   isOverlayPiecesFollowLand: true,
   isShowActionLog: true,
@@ -239,8 +237,7 @@ const validSettingValue = (
       'includeVCContent',
       'useHighQualityForPicture',
       'isDisplayCapHeights',
-      'isHideTableTop',
-      'isShowInfiniteGrid',
+      'isShowGridLines',
       'useLegacyStartZones',
       'isOverlayPiecesFollowLand',
       'isShowActionLog',
