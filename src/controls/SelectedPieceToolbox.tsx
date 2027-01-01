@@ -25,7 +25,6 @@ import {
   hasCastleBaseWallPair,
   includeCastleBaseWallPairs,
 } from '../data/castleBaseWallPairing'
-import { includeFortressBannerPairs } from '../data/fortressBanner'
 import { moveSelectedBirdsEyeLevel } from './birdsEyeLevelCommands'
 import { getSelectedPieceProblem } from '../data/selectedPieceProblem'
 import { HexDirectionPad } from './HexDirectionPad'
@@ -58,8 +57,8 @@ export function SelectedPieceToolbox({
   const selectedPieces = boardPieces.filter((piece) =>
     selectedPieceIDs.includes(piece.uid),
   )
-  const transformPieces = includeFortressBannerPairs(
-    includeCastleBaseWallPairs(selectedPieces, boardPieces),
+  const transformPieces = includeCastleBaseWallPairs(
+    selectedPieces,
     boardPieces,
   )
   const hasCastlePair = hasCastleBaseWallPair(transformPieces, boardPieces)

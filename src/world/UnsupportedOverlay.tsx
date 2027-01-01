@@ -13,6 +13,7 @@ import {
   shouldRenderPlacedPiece,
 } from '../data/startZoneVisibility'
 import useBoundStore from '../store/store'
+import { SELECT_PEN_MODE } from '../types'
 import {
   getBoardHex3DCoords,
   getSurfaceAltitudeByPieceUID,
@@ -256,6 +257,7 @@ function PlacedPieceProblem({
   const pieces = useBoundStore((s) => s.boardPieces)
   const hexes = useBoundStore((s) => s.boardHexes)
   const conflicted = useBoundStore((s) => s.conflictedPieceUIDs)
+  const penMode = useBoundStore((s) => s.penMode)
   useEffect(() => {
     const pointer = (event: PointerEvent) =>
       setMouse(event.pointerType === 'mouse')
@@ -290,7 +292,9 @@ function PlacedPieceProblem({
   if (!problem || !fallbackHex) return null
   const isConflict = problem.kind === 'conflicted'
   const peers = isConflict ? getConflictPeerNames(uid) : []
-  const canInspect = isConflict && selected.includes(uid)
+  // With a piece in hand the notice lets the pointer through to the map
+  const canInspect =
+    isConflict && penMode === SELECT_PEN_MODE && selected.includes(uid)
   const contacts = isConflict
     ? getPlacedPieceConflicts(uid).flatMap(({ contacts }) => contacts)
     : []

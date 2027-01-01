@@ -110,7 +110,6 @@ export type PlacementRule =
 
 export type PlacementBlockedReason =
   | 'notOnCastleWallTop' // only a castle wall or wall walk fits on one
-  | 'notOnFortressBannerBattlement'
   | 'fortressBannerAlreadyPlaced'
   | 'castleArchNeedsLand' // an arch's bases are attached: not on a wall top
   | 'pillarShapesDiffer' // square and triangle pillars do not stack
@@ -131,8 +130,6 @@ export const placementBlockedMessages: Partial<
   Record<PlacementBlockedReason, string>
 > = {
   notOnCastleWallTop: 'Only a castle wall or wall walk fits on a castle wall.',
-  notOnFortressBannerBattlement:
-    'Fortress Banner can only be placed on a battlement.',
   fortressBannerAlreadyPlaced:
     'Only one Fortress Banner can be attached to a battlement.',
   castleArchNeedsLand: 'A castle arch has its own bases; place it on land.',
@@ -777,7 +774,8 @@ function resolveByRule(
         candidate.altitude === clickedAltitude - 1 &&
         getPieceEdgeId(candidate) === edgeId,
     )
-    if (!battlement) return { blocked: 'notOnFortressBannerBattlement' }
+    // Without one it stands on that edge of the hex, unsupported
+    if (!battlement) return at('fortressBanner', clickedAltitude)
     const ignoredUIDs = toIgnoredPieceUIDSet(ignoreUID)
     const alreadyHasBanner = boardPieces.some(
       (candidate) =>

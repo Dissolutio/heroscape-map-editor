@@ -37,10 +37,6 @@ import { getTableHex } from './tableHex'
 import { getUnsupportedReasonText } from './supportReasonText'
 import { isAttachedPieceID } from './attachedPieceSupport'
 import {
-  getFortressBannerBattlement,
-  includeFortressBannerPairs,
-} from './fortressBanner'
-import {
   hasCastleBaseWallPair,
   includeCastleBaseWallPairs,
 } from './castleBaseWallPairing'
@@ -128,10 +124,7 @@ export function getDraggableSelectionGroup(
       group.push(above)
     }
   }
-  return includeFortressBannerPairs(
-    includeCastleBaseWallPairs(group, boardPieces),
-    boardPieces,
-  )
+  return includeCastleBaseWallPairs(group, boardPieces)
 }
 
 /** Include automatically coupled seated bases in exact previews and drops. */
@@ -476,10 +469,6 @@ export function evaluateDragTarget(
     const memberPiece =
       member.uid === bp.uid ? piece : piecesSoFar[member.inventoryID]
     if (!memberPiece) continue
-    const pairedBattlement =
-      member.inventoryID === Pieces.fortressBanner
-        ? getFortressBannerBattlement(member, board.boardPieces)
-        : undefined
     const rigidCoords = {
       q: member.pieceCoords.q + delta.q,
       r: member.pieceCoords.r + delta.r,
@@ -496,7 +485,6 @@ export function evaluateDragTarget(
             member.rotation,
             ignoredUIDs,
             policy,
-            pairedBattlement?.uid,
           )
     const memberEvaluation =
       member.uid === bp.uid
@@ -1157,13 +1145,8 @@ function resolveRigidMemberPlacement(
   rotation: number,
   ignoredUIDs: IgnoredPieceUIDs,
   policy?: PlacementPolicy,
-  pairedBattlementUID?: string,
 ): PlacementResolution {
-  if (
-    piece.id === Pieces.fortressBanner &&
-    pairedBattlementUID &&
-    toIgnoredPieceUIDSet(ignoredUIDs).has(pairedBattlementUID)
-  ) {
+  if (piece.id === Pieces.fortressBanner) {
     return { piece, coords, altitude, rotation, rule: 'fortressBanner' }
   }
   if (piece.id === Pieces.roadWall) {

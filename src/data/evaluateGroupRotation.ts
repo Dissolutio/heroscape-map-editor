@@ -80,8 +80,8 @@ function getResolverTarget(
 }
 
 /**
- * A banner clips onto a battlement, not onto land, so it needs one where the
- * moving pieces will be, and no banner that stays may be on it.
+ * A banner stands anywhere, unsupported without a battlement, but no banner
+ * that stays may be on its battlement.
  */
 function getBannerBlockedReason(
   banner: BoardPiece,
@@ -89,7 +89,7 @@ function getBannerBlockedReason(
   movingUIDs: Set<string>,
 ): PlacementBlockedReason | undefined {
   const battlement = getFortressBannerBattlement(banner, movedPieces)
-  if (!battlement) return 'notOnFortressBannerBattlement'
+  if (!battlement) return
   const hasOtherBanner = movedPieces.some(
     (other) =>
       !movingUIDs.has(other.uid) &&

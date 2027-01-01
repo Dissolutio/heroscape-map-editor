@@ -3,20 +3,17 @@ import { resolve } from 'node:path'
 import { Box3, Euler, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { getPieceEdgeId } from '../data/hexGrid/pieceFeatures'
-import {
-  getFortressBannerPair,
-  includeFortressBannerPairs,
-} from '../data/fortressBanner'
 import { resolvePlacement } from '../data/placement'
-import { rotateGroupAroundPivot } from '../data/rotateGroup'
+import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import { piecesSoFar } from '../data/pieces'
+import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
 import { Pieces } from '../types'
 import { FORTRESS_BANNER_ON_EDGE } from '../world/models/FortressBanner'
 import { getFortressBannerStripePolygons } from '../pdf-svg-shared/hexPolygonPoints'
 import { hexAt, makeTable, place, withGrassFloor } from './helpers/board'
 
 describe('Fortress Banner placement', () => {
-  it('only resolves on the battlement edge and prevents a second banner', () => {
+  it('takes the battlement on its edge and prevents a second banner', () => {
     for (let rotation = 0; rotation < 6; rotation += 1) {
       const table = withGrassFloor(makeTable(9))
       const pointerHex = hexAt(table, table.center, 1)
@@ -83,35 +80,36 @@ describe('Fortress Banner placement', () => {
     }
   })
 
-  it('pairs only a banner on the same battlement pose', () => {
-    const battlement = {
-      uid: 'battlement',
-      inventoryID: Pieces.battlement,
-      altitude: 2,
-      rotation: 4,
-      pieceCoords: { q: -2, r: 5, s: -3 },
+  it('stands on any hex at the rotation it has, unsupported', () => {
+    const table = withGrassFloor(makeTable(9))
+    const pointerHex = hexAt(table, table.center, 1)
+    if (!pointerHex) throw new Error('no floor hex')
+    for (let rotation = 0; rotation < 6; rotation += 1) {
+      const placement = resolvePlacement(
+        piecesSoFar[Pieces.fortressBanner],
+        pointerHex,
+        rotation,
+        table,
+      )
+      if ('blocked' in placement) throw new Error(placement.blocked)
+      const { q, r, s } = table.center
+      expect(placement).toMatchObject({
+        coords: { q, r, s },
+        altitude: 1,
+        rotation,
+      })
+      const { board } = place({
+        board: table,
+        pieceID: Pieces.fortressBanner,
+        at: placement.coords,
+        altitude: placement.altitude,
+        rotation: placement.rotation,
+        uid: 'banner',
+        permissive: true,
+      })
+      expect(getUnsupportedPieceUIDs(board)).toEqual(['banner'])
+      expect(computeConflictedPieceUIDs(board.boardPieces)).toEqual([])
     }
-    const banner = {
-      ...battlement,
-      uid: 'banner',
-      inventoryID: Pieces.fortressBanner,
-    }
-    expect(getFortressBannerPair(banner, [battlement, banner])).toEqual([
-      banner,
-      battlement,
-    ])
-    expect(
-      getFortressBannerPair({ ...banner, rotation: 3 }, [
-        battlement,
-        { ...banner, rotation: 3 },
-      ]),
-    ).toHaveLength(1)
-    const pair = includeFortressBannerPairs([battlement], [battlement, banner])
-    expect(pair).toEqual([battlement, banner])
-    expect(rotateGroupAroundPivot(pair, battlement.uid, 1)).toMatchObject([
-      { uid: 'battlement', newRotation: 5 },
-      { uid: 'banner', newRotation: 5 },
-    ])
   })
 })
 

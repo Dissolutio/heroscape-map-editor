@@ -4,6 +4,7 @@ import type { Group } from 'three'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
 import { getLaurAddonHitHex } from '../data/laurAddonStacking'
 import { getBattlementPenAim } from '../data/battlementPlacement'
+import { getFortressBannerEdge } from '../data/fortressBannerAim'
 import {
   areMatchingLaurPillarShapes,
   getLaurPillarStackAltitude,
@@ -179,7 +180,15 @@ export default function PiecePreview() {
             placementBoard,
             policy,
           ).rotation
-        : previewRotation
+        : piece.id === Pieces.fortressBanner
+          ? getFortressBannerEdge(
+              placementPointerHex,
+              hoveredWorldPoint,
+              penModeRotation,
+              placementBoard,
+              policy,
+            )
+          : previewRotation
     return getPlacementPreviewState(
       piece,
       placementPointerHex,

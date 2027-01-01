@@ -9,6 +9,7 @@ import {
   getLaurAddonOpenRotations,
 } from '../data/laurAddonPlacement.ts'
 import { getBattlementPenAim } from '../data/battlementPlacement.ts'
+import { getFortressBannerEdge } from '../data/fortressBannerAim.ts'
 import { getPieceDisplayedLevel } from '../data/placementLevels.ts'
 import { LAUR_ADDON_STACK_INCREMENT } from '../data/laurAddonStacking.ts'
 import {
@@ -287,6 +288,11 @@ export function createMapClickHandler({
         state.penMode === Pieces.battlement &&
         clickedPiece?.inventoryID !== Pieces.battlement
       ) &&
+      // And a banner, on a battlement or any hex.
+      !(
+        state.penMode === Pieces.fortressBanner &&
+        clickedPiece?.inventoryID !== Pieces.fortressBanner
+      ) &&
       clickedPiece &&
       clickedPieceDefinition &&
       getPieceDisplayedLevel(clickedPieceDefinition, clickedPiece, {
@@ -471,7 +477,15 @@ export function placeFromGesture(
     piece.id === Pieces.battlement && !fixedBattlementRotation
       ? getBattlementPenAim(hex, point, penModeRotation, placementBoard, policy)
           .rotation
-      : (aim?.rotation ?? penModeRotation)
+      : piece.id === Pieces.fortressBanner
+        ? getFortressBannerEdge(
+            hex,
+            point,
+            penModeRotation,
+            placementBoard,
+            policy,
+          )
+        : (aim?.rotation ?? penModeRotation)
   const placementPlan = resolvePlacementPlan(
     piece,
     hex,

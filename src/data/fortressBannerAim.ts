@@ -1,105 +1,62 @@
-import type { BoardHex } from '../types'
+import type { BoardHex, BoardPiece } from '../types'
 import { Pieces } from '../types'
-import { HEXGRID_HEX_APOTHEM } from '../utils/constants'
-import { cubeToPixel, hexUtilsGetNeighborForRotation } from '../utils/hex-utils'
-import { LADDER_SECTOR_HYSTERESIS_FRACTION } from './dragRotation'
-import type { IgnoredPieceUIDs } from './ignoredPieceUIDs'
-import {
-  isPlacementBlocked,
-  type PlacementBoard,
-  type PlacementPolicy,
-  resolvePlacement,
-} from './placement'
-import { piecesSoFar } from './pieces'
-
-type Point = { x: number; z: number }
+import { createEmptyBoardHex } from '../utils/hex-gen'
+import { genBoardHexID } from '../utils/map-utils'
+import { getBattlementStrokeEdge } from './battlementPlacement'
+import { getHexEdgeMidpoint } from './edgeAim'
+import { edgeIdFromHex } from './hexGrid/edgesAndNodes'
+import { getPieceEdgeAnchor, getPieceEdgeId } from './hexGrid/pieceFeatures'
+import type { PlacementBoard, PlacementPolicy } from './placement'
 
 /**
- * Which battlement a dragged Fortress Banner points at. `over` is the edge the
- * pointer picks; `rotation` is the one used, which differs after turning by
- * hand and until the pointer picks another edge.
+ * The edge of the pointed hex a Fortress Banner goes on. Pointing at an edge
+ * with a battlement takes that edge; anywhere else the banner keeps the
+ * rotation it has, like any other piece.
  */
-export type FortressBannerAim = {
-  hexID: string
-  fits: number[]
-  over: number
-  rotation: number
-}
-
-/** The rotations at which a banner mounts when the pointer is on this hex. */
-export function getFortressBannerFits(
+export function getFortressBannerEdge(
   pointerHex: BoardHex,
-  board: PlacementBoard,
-  ignoreUID?: IgnoredPieceUIDs,
+  point: { x: number; z: number } | undefined,
+  rotation: number,
+  { boardPieces }: Pick<PlacementBoard, 'boardPieces'>,
   policy?: PlacementPolicy,
 ) {
-  const banner = piecesSoFar[Pieces.fortressBanner]
-  return [0, 1, 2, 3, 4, 5].filter(
-    (rotation) =>
-      !isPlacementBlocked(
-        resolvePlacement(banner, pointerHex, rotation, board, {
-          ignoreUID,
-          policy,
-        }),
-      ),
+  const kept = ((Math.round(rotation) % 6) + 6) % 6
+  const edge = point && getBattlementStrokeEdge(pointerHex, point)
+  if (edge === undefined) return kept
+  const level =
+    policy?.mode === 'exact' ? policy.displayedLevel : pointerHex.altitude
+  const edgeId = edgeIdFromHex(pointerHex, edge)
+  return boardPieces.some(
+    (piece) =>
+      piece.inventoryID === Pieces.battlement &&
+      piece.altitude === level - 1 &&
+      getPieceEdgeId(piece) === edgeId,
   )
+    ? edge
+    : kept
 }
 
-export function getHexEdgeMidpoint(hex: BoardHex, edge: number): Point {
-  const step = hexUtilsGetNeighborForRotation(edge)
-  const center = cubeToPixel(hex)
-  const neighbor = cubeToPixel({
-    q: hex.q + step.q,
-    r: hex.r + step.r,
-    s: hex.s + step.s,
-  })
-  return {
-    x: (center.x + neighbor.x) / 2,
-    z: (center.y + neighbor.y) / 2,
-  }
-}
-
-/** The nearest edge with a battlement to mount on; null when there is none. */
-export function aimFortressBanner(
-  previous: FortressBannerAim | null,
-  pointerHex: BoardHex,
-  worldPoint: Point,
-  fits: number[],
-  currentRotation: number,
-): FortressBannerAim | null {
-  if (!fits.length) return null
-  const same = previous?.hexID === pointerHex.id ? previous : null
-  const distance = (edge: number) => {
-    const { x, z } = getHexEdgeMidpoint(pointerHex, edge)
-    return Math.hypot(worldPoint.x - x, worldPoint.z - z)
-  }
-  const nearest = fits.reduce((best, edge) =>
-    distance(edge) < distance(best) ? edge : best,
+/**
+ * Where to aim for this battlement itself: the land hex that holds it, and the
+ * middle of its edge.
+ */
+export function getBattlementAim(
+  battlement: BoardPiece,
+  boardHexes: PlacementBoard['boardHexes'],
+) {
+  const anchor = getPieceEdgeAnchor(battlement)
+  const edgeId = getPieceEdgeId(battlement)
+  if (!anchor || !edgeId) return
+  const edge = [0, 1, 2, 3, 4, 5].find(
+    (index) => edgeIdFromHex(anchor, index) === edgeId,
   )
-  // Hold on to the last pick near the line between two edges.
-  const held = same?.over ?? currentRotation
-  const over =
-    fits.includes(held) &&
-    distance(held) <=
-      distance(nearest) +
-        HEXGRID_HEX_APOTHEM * LADDER_SECTOR_HYSTERESIS_FRACTION +
-        1e-5
-      ? held
-      : nearest
-  const rotation =
-    same && same.over === over && fits.includes(same.rotation)
-      ? same.rotation
-      : over
-  return { hexID: pointerHex.id, fits, over, rotation }
-}
-
-/** The next battlement round the hex; null when there is only one. */
-export function turnFortressBannerAim(
-  aim: FortressBannerAim,
-  step: -1 | 1,
-): FortressBannerAim | null {
-  if (aim.fits.length < 2) return null
-  const index = aim.fits.indexOf(aim.rotation)
-  const rotation = aim.fits[(index + step + aim.fits.length) % aim.fits.length]
-  return { ...aim, rotation }
+  if (edge === undefined) return
+  const altitude = battlement.altitude + 1
+  const id = genBoardHexID({ ...anchor, altitude })
+  const hex: BoardHex = boardHexes[id] ?? {
+    ...createEmptyBoardHex(anchor),
+    id,
+    altitude,
+  }
+  return { hex, point: getHexEdgeMidpoint(hex, edge) }
 }
