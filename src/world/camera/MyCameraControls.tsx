@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react'
 import { enqueueSnackbar } from 'notistack'
 import { Vector3 } from 'three'
 import useBoundStore from '../../store/store'
+import { installCtrlWheelZoom } from './ctrlWheelZoom'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { useHotkeyConfig } from '../../controls/useHotkeyConfig'
 import type { HotkeyAction } from '../../data/hotkeys'
@@ -187,11 +188,13 @@ export default function MyCameraControls({
       else if (points.size < 2) pinch = undefined
     }
     controls.touches.two = CameraControlsImpl.ACTION.TOUCH_TRUCK
+    const removeCtrlWheelZoom = installCtrlWheelZoom(domElement)
     domElement.addEventListener('pointerdown', pointerDown, true)
     ownerDocument.addEventListener('pointermove', pointerMove, true)
     ownerDocument.addEventListener('pointerup', pointerEnd, true)
     ownerDocument.addEventListener('pointercancel', pointerEnd, true)
     return () => {
+      removeCtrlWheelZoom()
       domElement.removeEventListener('pointerdown', pointerDown, true)
       ownerDocument.removeEventListener('pointermove', pointerMove, true)
       ownerDocument.removeEventListener('pointerup', pointerEnd, true)
