@@ -115,12 +115,14 @@
     flex-direction: column;
     transform: translateY(-50%);
   }
+  :is(.picture-framing, .picture-review)[data-left-handed="true"]
+    .picture-mode-close {
+    right: max(12px, env(safe-area-inset-right));
+    left: auto;
+  }
   .picture-framing[data-left-handed="true"] .picture-mode-toolbar {
     right: auto;
     left: max(12px, env(safe-area-inset-left));
-  }
-  .picture-framing .picture-mode-toolbar > button {
-    width: 100%;
   }
   .picture-mode-angle-desktop {
     display: none;
@@ -128,19 +130,53 @@
   .picture-mode-angle-phone {
     display: inline-flex;
   }
-  .picture-mode-shutter {
-    width: 52px;
+  /* Like a camera: a round shutter in the middle, icons beside it. */
+  .picture-mode-toolbar > button:not(.picture-mode-shutter) {
+    flex-direction: column;
+    gap: 2px;
+    width: 64px;
     height: 52px;
-    min-width: 52px;
+    min-height: 52px;
+    padding: 2px;
+    border-color: transparent;
+    font-size: 0.75rem;
+  }
+  .picture-mode-toolbar > button:not(.picture-mode-shutter) svg {
+    width: 24px;
+    height: 24px;
+  }
+  .picture-mode-toolbar > .picture-mode-options {
+    order: 2;
+  }
+  .picture-framing[data-options-open="true"] .picture-mode-options {
+    background: var(--accent);
+    font-weight: 700;
+  }
+  .picture-mode-toolbar > .picture-mode-shutter {
+    order: 1;
+    width: 60px;
+    min-width: 60px;
+    height: 60px;
+    border: 3px solid var(--card);
+    border-radius: 50%;
+    outline: 3px solid var(--primary);
+    padding: 0;
+  }
+  .picture-mode-shutter svg {
+    width: 28px;
+    height: 28px;
+  }
+  .picture-mode-shutter span {
+    display: none;
   }
   .picture-mode-settings {
     display: none;
   }
   .picture-framing[data-options-open="true"] .picture-mode-settings {
-    position: fixed;
+    position: absolute;
     display: flex;
     top: 50%;
-    right: calc(12px + 72px);
+    right: calc(100% + 8px);
     bottom: auto;
     left: auto;
     flex-direction: column;
@@ -174,7 +210,7 @@
   .picture-framing[data-options-open="true"][data-left-handed="true"]
     .picture-mode-settings {
     right: auto;
-    left: calc(12px + 72px);
+    left: calc(100% + 8px);
   }
   .picture-review {
     flex-direction: row;

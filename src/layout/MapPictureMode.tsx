@@ -5,8 +5,15 @@ import { Slider } from '@/components/ui/slider'
 import type { CameraControls } from '@react-three/drei'
 import { useEffect, useState } from 'react'
 import type { RefObject } from 'react'
-import { MdClose, MdCrop, MdDownload, MdShare } from 'react-icons/md'
-import { TbCameraBolt, TbCopy } from 'react-icons/tb'
+import {
+  MdClose,
+  MdCrop,
+  MdDownload,
+  MdFitScreen,
+  MdShare,
+  MdTune,
+} from 'react-icons/md'
+import { TbAngle, TbCameraBolt, TbCopy } from 'react-icons/tb'
 import { useSnackbar } from 'notistack'
 import {
   LIGHTING_PRESET_OPTIONS,
@@ -267,7 +274,9 @@ export default function MapPictureMode({
       if (!navigator.canShare?.({ files: [file] })) {
         throw new Error('File sharing is unavailable')
       }
-      void navigator.share({ files: [file] }).catch(() => {
+      void navigator.share({ files: [file] }).catch((error: unknown) => {
+        // Closing the share menu is no failure
+        if (error instanceof DOMException && error.name === 'AbortError') return
         enqueueSnackbar('Could not share the map picture', { variant: 'error' })
       })
     } catch {
@@ -315,7 +324,7 @@ export default function MapPictureMode({
           <img src={picture} alt="Rendered map" />
         </div>
         <aside className="picture-review-panel">
-          <h1>Keep this picture?</h1>
+          <h1>Your picture</h1>
           <div className="picture-download-row">
             <Button variant="default" size="lg" onClick={savePicture}>
               <MdDownload />
@@ -346,14 +355,16 @@ export default function MapPictureMode({
               Share
             </Button>
           )}
-          <Button variant="outline" onClick={onCrop}>
-            <MdCrop />
-            Crop
-          </Button>
-          <Button variant="outline" onClick={onRetake}>
-            <TbCameraBolt />
-            Retake
-          </Button>
+          <div className="picture-review-pair">
+            <Button variant="outline" onClick={onCrop}>
+              <MdCrop />
+              Crop
+            </Button>
+            <Button variant="outline" onClick={onRetake}>
+              <TbCameraBolt />
+              Retake
+            </Button>
+          </div>
           <ControlLabel
             className="picture-save-checkbox"
             label="Use as this map's picture"
@@ -366,7 +377,7 @@ export default function MapPictureMode({
               />
             }
           />
-          <Button variant="default" size="lg" onClick={onDone}>
+          <Button variant="outline" size="lg" onClick={onDone}>
             Done
           </Button>
           <p className="picture-copy-message" aria-live="polite">
@@ -411,13 +422,20 @@ export default function MapPictureMode({
         <Button
           className="picture-mode-angle-phone"
           variant="plain-outline"
+          aria-label={
+            selectedAngle === null
+              ? 'Angle'
+              : `Angle: ${PICTURE_ANGLES[selectedAngle].name}`
+          }
           onClick={stepAngle}
         >
+          <TbAngle aria-hidden="true" />
           {selectedAngle === null
             ? 'Angle'
-            : `Angle: ${PICTURE_ANGLES[selectedAngle].name}`}
+            : PICTURE_ANGLES[selectedAngle].name}
         </Button>
         <Button variant="plain-outline" onClick={onFitMap}>
+          <MdFitScreen aria-hidden="true" />
           Fit map
         </Button>
         <div className="picture-mode-settings">
@@ -442,7 +460,7 @@ export default function MapPictureMode({
                 min={CAMERA_FOV_RANGE.min}
                 max={CAMERA_FOV_RANGE.max}
                 step={CAMERA_FOV_RANGE.step}
-                disabled={isOrthoCam || isAutomaticCameraFov}
+                disabled={isOrthoCam}
                 onValueChange={setCameraFov}
               />
             </div>
@@ -517,6 +535,7 @@ export default function MapPictureMode({
           aria-expanded={optionsOpen}
           onClick={() => setOptionsOpen(!optionsOpen)}
         >
+          <MdTune aria-hidden="true" />
           Options
         </Button>
         <Button

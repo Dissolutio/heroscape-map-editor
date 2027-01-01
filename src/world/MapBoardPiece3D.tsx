@@ -170,8 +170,10 @@ export const MapBoardPiece3D = memo(function MapBoardPiece3D(
   }
   const pivotCoords = pivot ?? pieceCoords
   const pivotAltitude = pivot?.altitude ?? altitude + 1
+  const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
   const isPivot =
     !isDragShown &&
+    !isTakingPicture &&
     isRotationPivotEnabled({ cameraMode, isTouchFirst }) &&
     Boolean(pivot?.isShown)
   const isVisible =

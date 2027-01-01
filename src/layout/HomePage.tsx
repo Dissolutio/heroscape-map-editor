@@ -34,12 +34,14 @@ import { getStartingViewingLevel } from '../data/birdsEyeLevelCommands'
 import useBoundStore, { type AppState } from '../store/store'
 import { saveMapPortraitWithoutUndo } from '../store/store'
 import { lazyWithRetry } from '../utils/lazyWithRetry'
-import { getBoardPiecesMaxLevel } from '../utils/map-utils'
+import { getBoardHex3DCoords, getBoardPiecesMaxLevel } from '../utils/map-utils'
 import { canvasToMapPortrait } from '../utils/mapPortrait'
-import { getContentBounds } from '../data/contentBounds'
-import { getContentBoundsBox } from '../utils/camera-utils'
-import { HEXGRID_HEX_RADIUS } from '../utils/constants'
-import { EVENTS } from '../utils/constants'
+import { fitPointsAtAngle } from '../utils/fitPointsAtAngle'
+import {
+  EVENTS,
+  HEXGRID_HEX_APOTHEM,
+  HEXGRID_HEX_RADIUS,
+} from '../utils/constants'
 import { Vector3 } from 'three'
 import { useSnackbar } from 'notistack'
 import ThreeDLoadingFallback from '../world/ThreeDLoadingFallback'
@@ -75,12 +77,21 @@ type PictureSession = {
   position: [number, number, number] | null
   target: [number, number, number] | null
   zoom: number
+  canvasSize: string
   cameraFov: number
   isAutomaticCameraFov: boolean
   isOrthoCam: boolean
   graphicsTier: AppState['graphicsTier']
   lights: boolean
   lookSettings: AppState['lookSettings']
+}
+
+const nextFrame = () =>
+  new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()))
+
+const getCanvasSize = () => {
+  const canvas = document.querySelector('.editor-canvas canvas')
+  return canvas ? `${canvas.clientWidth}x${canvas.clientHeight}` : ''
 }
 
 // Selectors run on every store change, hover included: only walk a new board.
@@ -205,6 +216,7 @@ export default function HomePage({
       position: position ? [position.x, position.y, position.z] : null,
       target: target ? [target.x, target.y, target.z] : null,
       zoom: controls?.camera.zoom ?? 1,
+      canvasSize: getCanvasSize(),
       cameraFov: state.cameraFov,
       isAutomaticCameraFov: state.isAutomaticCameraFov,
       isOrthoCam: state.isOrthoCam,
@@ -259,8 +271,10 @@ export default function HomePage({
         ...session.lookSettings,
         transparentPictureBackground: transparentPreference,
       })
-      state.setCameraFov(session.cameraFov)
-      state.setAutomaticCameraFov(session.isAutomaticCameraFov)
+      useBoundStore.setState({
+        cameraFov: session.cameraFov,
+        isAutomaticCameraFov: session.isAutomaticCameraFov,
+      })
       state.toggleIsOrthoCam(session.isOrthoCam)
       try {
         await state.setGraphicsTier(session.graphicsTier)
@@ -272,16 +286,6 @@ export default function HomePage({
       }
       state.toggleIsLightsAndShadowsRender(session.lights)
       state.setCameraMode(session.cameraMode)
-      await new Promise<void>((resolve) =>
-        window.requestAnimationFrame(() => resolve()),
-      )
-      const controls = cameraControlsRef.current
-      if (controls && session.position && session.target) {
-        controls.setLookAt(...session.position, ...session.target, false)
-        if (session.isOrthoCam || session.cameraMode === 'birdsEye') {
-          controls.zoomTo(session.zoom, false)
-        }
-      }
     } catch (error) {
       console.error('Could not fully restore picture mode state', error)
     } finally {
@@ -292,6 +296,19 @@ export default function HomePage({
       setCapturedPicture('')
       setPictureStep('off')
     }
+    // The dock takes its room back first. That changes the automatic lens, and
+    // with it the camera's distance.
+    for (let frame = 0; frame < 30; frame += 1) {
+      await nextFrame()
+      if (getCanvasSize() === session.canvasSize) break
+    }
+    await nextFrame()
+    await nextFrame()
+    const controls = cameraControlsRef.current
+    if (!controls || !session.position || !session.target) return
+    void controls.setLookAt(...session.position, ...session.target, false)
+    if (session.isOrthoCam || session.cameraMode === 'birdsEye')
+      void controls.zoomTo(session.zoom, false)
   }, [])
 
   const handlePictureCaptured = React.useCallback((picture: string) => {
@@ -300,11 +317,7 @@ export default function HomePage({
   }, [])
 
   async function takePicture() {
-    for (let frame = 0; frame < 3; frame += 1) {
-      await new Promise<void>((resolve) =>
-        window.requestAnimationFrame(() => resolve()),
-      )
-    }
+    for (let frame = 0; frame < 3; frame += 1) await nextFrame()
     if (!publish(EVENTS.savePng)) {
       enqueueSnackbar('Could not capture the map picture', {
         variant: 'error',
@@ -315,18 +328,34 @@ export default function HomePage({
   function fitPictureMap() {
     const state = useBoundStore.getState()
     const controls = cameraControlsRef.current
-    if (!controls) return
-    const box = getContentBoundsBox(
-      getContentBounds(state.boardPieces, state.hexMap.objectiveMarkers ?? []),
-    )
-    box.expandByScalar(HEXGRID_HEX_RADIUS * 1.5)
-    const sidePadding =
-      isTouchFirst && isLandscape ? (leftHandedLayout ? 92 : 16) : 16
-    controls.fitToBox(box, true, {
-      paddingLeft: sidePadding,
-      paddingRight: isTouchFirst && isLandscape && !leftHandedLayout ? 92 : 16,
-      paddingTop: 16,
-      paddingBottom: isTouchFirst && !isLandscape ? 96 : 24,
+    const canvas = document.querySelector('.editor-canvas canvas')
+    const toolbar = document.querySelector('.picture-mode-toolbar')
+    if (!controls || !canvas || !toolbar) return
+    const points = Object.values(state.boardHexes)
+      .filter((hex) => hex.boardPieceUID)
+      .flatMap((hex) => {
+        const { x, y, z } = getBoardHex3DCoords(hex)
+        return [-1, 1].flatMap((side) => [
+          new Vector3(x + side * HEXGRID_HEX_APOTHEM, y, z),
+          new Vector3(x, y, z + side * HEXGRID_HEX_RADIUS),
+        ])
+      })
+    // Clear of the bar, which is below the map or beside it
+    const view = canvas.getBoundingClientRect()
+    const bar = toolbar.getBoundingClientRect()
+    const isBeside = bar.width < view.width / 2 && bar.height > view.height / 2
+    const isLeft = isBeside && bar.left < view.width / 2
+    const margin = 24
+    const inset = {
+      left: margin + (isLeft ? bar.right - view.left : 0),
+      right: margin + (isBeside && !isLeft ? view.right - bar.left : 0),
+      bottom: margin + (isBeside ? 0 : view.bottom - bar.top),
+    }
+    fitPointsAtAngle(controls, points, {
+      left: -1 + (2 * inset.left) / view.width,
+      right: 1 - (2 * inset.right) / view.width,
+      bottom: -1 + (2 * inset.bottom) / view.height,
+      top: 1 - (2 * margin) / view.height,
     })
   }
 

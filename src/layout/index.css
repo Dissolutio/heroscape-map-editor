@@ -240,9 +240,9 @@ canvas {
   display: none;
 }
 .picture-framing[data-options-open="true"] .picture-mode-light-settings {
-  position: fixed;
-  right: 12px;
-  bottom: calc(12px + env(safe-area-inset-bottom) + 68px);
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
   display: flex;
   min-width: 250px;
   flex-direction: column;
@@ -308,8 +308,9 @@ canvas {
   justify-content: center;
   gap: 10px;
   overflow-y: auto;
-  border-left: 1px solid rgb(255 255 255 / 14%);
-  background: #18181c;
+  border-left: 1px solid var(--border);
+  background: var(--card);
+  color: var(--card-foreground);
   padding: 24px;
 }
 .picture-review-panel h1 {
@@ -327,8 +328,12 @@ canvas {
   width: 104px;
   align-self: center;
 }
-.picture-format [data-slot="select-trigger"] {
-  color: white;
+.picture-review-pair {
+  display: flex;
+  gap: 8px;
+}
+.picture-review-pair > button {
+  flex: 1;
 }
 .picture-save-checkbox {
   display: flex;
@@ -346,10 +351,10 @@ canvas {
   .picture-mode-toolbar {
     width: auto;
     flex-wrap: nowrap;
-    justify-content: space-between;
+    justify-content: space-around;
     gap: 4px;
-    border-radius: 9999px;
-    padding: 6px;
+    border-radius: 24px;
+    padding: 8px;
   }
   .picture-mode-angle-desktop {
     display: none;
@@ -357,16 +362,41 @@ canvas {
   .picture-mode-angle-phone {
     display: inline-flex;
   }
-  .picture-mode-options {
-    min-height: 44px;
-    padding-inline: 10px;
-  }
-  .picture-mode-shutter {
-    width: 52px;
+  /* Like a camera: a round shutter in the middle, icons beside it. */
+  .picture-mode-toolbar > button:not(.picture-mode-shutter) {
+    flex-direction: column;
+    gap: 2px;
+    width: 64px;
     height: 52px;
-    min-width: 52px;
+    min-height: 52px;
+    padding: 2px;
+    border-color: transparent;
+    font-size: 0.75rem;
+  }
+  .picture-mode-toolbar > button:not(.picture-mode-shutter) svg {
+    width: 24px;
+    height: 24px;
+  }
+  .picture-mode-toolbar > .picture-mode-options {
+    order: 2;
+  }
+  .picture-framing[data-options-open="true"] .picture-mode-options {
+    background: var(--accent);
+    font-weight: 700;
+  }
+  .picture-mode-toolbar > .picture-mode-shutter {
+    order: 1;
+    width: 60px;
+    min-width: 60px;
+    height: 60px;
+    border: 3px solid var(--card);
     border-radius: 50%;
+    outline: 3px solid var(--primary);
     padding: 0;
+  }
+  .picture-mode-shutter svg {
+    width: 28px;
+    height: 28px;
   }
   .picture-mode-shutter span {
     display: none;
@@ -419,7 +449,7 @@ canvas {
   .picture-review-panel {
     width: 100%;
     gap: 6px;
-    border-top: 1px solid rgb(255 255 255 / 14%);
+    border-top: 1px solid var(--border);
     border-left: 0;
     padding: 10px 14px max(10px, env(safe-area-inset-bottom));
   }
