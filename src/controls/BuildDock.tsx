@@ -171,15 +171,16 @@ export function BuildDock({
     families.some((name) => name !== MAP_MARKS) &&
     countDockPieces(stock) < FEW_PIECES
   const few = flat && !phone
-  const { layout, setLayout, hasRoom } = useDockLayout(stock.constrained)
+  const { layout, setLayout, hasSwitch } = useDockLayout(stock.constrained)
   const showsAll = !phone && !few && layout !== 'categories'
+  const phoneShowsAll = phone && !flat && layout !== 'categories'
   const [allMarksOpen, setAllMarksOpen] = useState(false)
   const family = showsAll ? (allMarksOpen ? MAP_MARKS : '') : openedFamily
   const dockGroups = stock.groupsForFamily(family ?? '')
   const shownMarkGroup =
     dockGroups.find((group) => group.heading === markGroup) ?? dockGroups[0]
   const cycleIDs =
-    flat || (showsAll && !allMarksOpen)
+    flat || phoneShowsAll || (showsAll && !allMarksOpen)
       ? dockPieces(stock)
       : family === MAP_MARKS
         ? (shownMarkGroup?.ids ?? [])
@@ -254,6 +255,7 @@ export function BuildDock({
     <PhonePieceRow
       stock={stock}
       flat={flat}
+      layout={layout}
       activeID={activeID}
       painting={painting}
     />
@@ -327,7 +329,7 @@ export function BuildDock({
               {level}
               {active}
             </div>
-            {hint && (
+            {hint && !phoneShowsAll && (
               <div className="dock-hint" aria-live="polite">
                 {hint}
               </div>
@@ -362,7 +364,7 @@ export function BuildDock({
             </DockTools>
             {level}
           </div>
-          {!few && hasRoom && (
+          {!few && hasSwitch && (
             <DockLayoutSwitch
               layout={layout}
               onChange={(next) => {

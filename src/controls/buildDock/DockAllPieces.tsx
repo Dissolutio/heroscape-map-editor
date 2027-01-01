@@ -1,12 +1,12 @@
 import { Button } from '@/components/ui/button'
 import { useRef, useState } from 'react'
-import { pickerFamilyNames } from '../../data/buildPickerFamilies'
 import { piecesSoFar } from '../../data/pieces'
 import {
   TOUCH_FIRST_MEDIA_QUERY,
   useMediaQuery,
 } from '../../hooks/useMediaQuery'
 import { PiecePickerIcon } from '../PiecePickerIcon'
+import { allPieceGroups } from './allPieceGroups'
 import { dockLabel } from './dockLabels'
 import { moveFocus } from './DockPanel'
 import { DockTile } from './DockTile'
@@ -47,13 +47,7 @@ export function DockAllPieces({
         '',
     )
   const left = pointed ? stock.left(pointed) : undefined
-  const groups = pickerFamilyNames.flatMap((family) =>
-    stock
-      .groupsForFamily(family)
-      .filter(
-        (group) => family !== MAP_MARKS || group.heading === 'Start zones',
-      ),
-  )
+  const groups = allPieceGroups(stock)
   return (
     <>
       <p className="dock-all-name">

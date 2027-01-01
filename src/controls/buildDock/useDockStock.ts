@@ -13,6 +13,16 @@ import {
 } from '../../utils/terrain-constraints'
 import { isPickerModeAvailable } from '../piecePickerOptions'
 
+/** Whether the map is limited to terrain sets, or to someone's own pieces. */
+export const useIsTerrainLimited = () =>
+  useBoundStore((s) =>
+    hasActiveTerrainConstraints({
+      setsUsed: s.hexMap.setsUsed,
+      terrainConstraintSource: s.terrainConstraintSource,
+      customConstraintInventoryFileName: s.customConstraintInventoryFileName,
+    }),
+  )
+
 /** What the map's terrain sets allow, the same for every dock layout. */
 export function useDockStock() {
   const setsUsed = useBoundStore((s) => s.hexMap.setsUsed)
@@ -22,9 +32,6 @@ export function useDockStock() {
   const customConstraintInventory = useBoundStore(
     (s) => s.customConstraintInventory,
   )
-  const customConstraintInventoryFileName = useBoundStore(
-    (s) => s.customConstraintInventoryFileName,
-  )
   const userPieceInventory = useBoundStore((s) => s.userPieceInventory)
   const includeVC = useBoundStore((s) => s.includeVCContent)
   const inventory = getEffectiveTerrainConstraintInventory({
@@ -33,11 +40,7 @@ export function useDockStock() {
     customConstraintInventory,
     userPieceInventory,
   })
-  const constrained = hasActiveTerrainConstraints({
-    setsUsed,
-    terrainConstraintSource,
-    customConstraintInventoryFileName,
-  })
+  const constrained = useIsTerrainLimited()
   // Selected as counts, so that moving a piece does not redraw the dock.
   const usedOnMap = useBoundStore(
     useShallow(

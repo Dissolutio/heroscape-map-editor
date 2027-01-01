@@ -35,6 +35,15 @@ One row: families, then terrain type or map-mark group, then size or piece.
 Types with one size go straight to that piece. The other families have no
 middle level.
 
+- **The All button** at the left opens a sheet with every piece, over the map.
+  There a tap makes a piece active and closes the sheet. Nothing is pulled from
+  it, so it can scroll up and down where it doesn't fit.
+- **All and All, condensed** (Settings, General) replace the families with two
+  or three rows of every piece. They scroll sideways together and a pull upwards
+  takes a piece out, as in the one row. A phone held sideways has two rows for
+  both. As on desktop, a map limited to terrain sets starts with All, and the
+  choice is remembered for each kind of map.
+
 ## The dock on desktop
 
 - **Families** are always in view, with icon and name. The open one is marked
