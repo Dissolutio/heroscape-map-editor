@@ -180,7 +180,11 @@ export function rotateAllPieces(
       pieceCoords: move.newPieceCoords,
       rotation: move.newRotation ?? piece.rotation,
     }
-    if ((move.newEdgeId ?? null) !== getPieceEdgeId(rotatedPiece)) {
+    // Laur Wall add-ons stand on an edge too, but have no edge id of their own.
+    if (
+      move.newEdgeId !== undefined &&
+      move.newEdgeId !== getPieceEdgeId(rotatedPiece)
+    ) {
       throw new Error(`Rotation changed the edge of piece ${piece.uid}`)
     }
     return rotatedPiece
