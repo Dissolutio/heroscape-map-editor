@@ -744,6 +744,25 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   cursor: pointer;
   text-align: left;
 }
+/* One line, always as high: see PieceStatusIndicators. */
+.selected-piece-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  overflow: hidden;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.selected-piece-status > * {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.selected-piece-note {
+  color: var(--muted-foreground);
+}
 .selected-piece-status
   :is(.build-toolbox-conflicted, .build-toolbox-unsupported) {
   color: var(--destructive);
@@ -754,16 +773,60 @@ html[data-camera-resistance-edge] .camera-dial-lock {
 .selected-piece-status .build-toolbox-unsupported {
   color: var(--warning);
 }
-/* With a mouse there is no need for a finger's height. */
-@media (pointer: fine) {
-  .selected-piece-status > button {
-    min-height: 0;
-  }
-  .selected-piece-status > .build-toolbox-conflict-button {
-    text-decoration: underline;
-    text-decoration-style: dotted;
-    text-underline-offset: 3px;
-  }
+.selected-piece-status > .build-toolbox-conflict-button {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+.selected-piece-status > .build-toolbox-drop-fix {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.selected-piece-status .build-toolbox-drop-label {
+  font-size: 11px;
+}
+.selected-piece-steps {
+  display: grid;
+  flex: 1;
+  grid-template-rows: repeat(4, 1fr);
+  gap: 4px;
+  min-width: 0;
+}
+.selected-piece-steps[data-half="true"] {
+  grid-template-columns: minmax(0, 1fr) 30px;
+}
+.selected-piece-steps[data-half="true"] > :nth-last-child(-n + 2) {
+  grid-column: 1 / -1;
+}
+.selected-piece-steps > button {
+  min-height: 0;
+  padding: 0 2px;
+  font-size: 12px;
+}
+.selected-piece-actions {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.selected-piece-actions button {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+.selected-piece-actions button[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.4;
+}
+.selected-piece-actions svg {
+  width: 18px;
+  height: 18px;
 }
 .build-toolbox-drop-fix {
   display: flex;
@@ -945,9 +1008,10 @@ html[data-camera-resistance-edge] .camera-dial-lock {
 .hex-direction-ring--small {
   --ring-radius: 45px;
   --ring-button: 36px;
-  width: 128px;
-  height: 128px;
-  margin: 4px auto;
+  flex: none;
+  width: 126px;
+  height: 126px;
+  margin: 0;
 }
 .hex-direction-ring--small > button {
   font-size: 16px;
