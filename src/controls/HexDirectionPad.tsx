@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { previewHandlers } from './previewHandlers'
 
 export const HEX_DIRECTION_BUTTONS = [
   { direction: 4, name: 'north-west', glyph: '↖', column: 2, offset: -0.75 },
@@ -29,7 +30,7 @@ export function HexDirectionPad({
   isRing?: boolean
   /** The same circle for a mouse, in the selected piece panel. */
   isSmall?: boolean
-  onHoldStart?: (direction: number) => void
+  onHoldStart?: (direction: number, isTouch: boolean) => void
   onHoldEnd?: () => void
 }) {
   return (
@@ -60,15 +61,15 @@ export function HexDirectionPad({
                 // A press already moved it; this is for the keyboard.
                 if (!onHoldStart || event.detail === 0) onMove(direction)
               }}
-              onMouseEnter={() => onPreviewMove(direction)}
-              onMouseLeave={onClearPreview}
-              onFocus={() => onPreviewMove(direction)}
-              onBlur={onClearPreview}
+              {...previewHandlers(
+                () => onPreviewMove(direction),
+                onClearPreview,
+              )}
               onPointerDown={(event) => {
                 if (!onHoldStart) return
                 event.preventDefault()
                 event.currentTarget.setPointerCapture(event.pointerId)
-                onHoldStart(direction)
+                onHoldStart(direction, event.pointerType === 'touch')
               }}
               onPointerUp={() => onHoldEnd?.()}
               onPointerCancel={() => onHoldEnd?.()}

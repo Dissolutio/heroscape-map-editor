@@ -21,6 +21,7 @@ import { getBoardHex3DCoords } from '../utils/map-utils'
 
 type Hold = {
   direction: number
+  isTouch: boolean
   historySnapshot: AppTemporalSnapshot | undefined
   timer: ReturnType<typeof setTimeout> | undefined
 }
@@ -291,8 +292,11 @@ export function useSelectedPieceMove(
         }
       }
 
+      // The next step, for a mouse or key still on the button. Not for a finger.
       const latest = useBoundStore.getState()
-      if (marker) {
+      if (hold.current?.isTouch) {
+        // nothing to show
+      } else if (marker) {
         const latestMarker = latest.hexMap.objectiveMarkers?.find(
           (item) => item.uid === marker.uid,
         )
@@ -388,9 +392,14 @@ export function useSelectedPieceMove(
   }, [])
 
   const startHold = useCallback(
-    (direction: number) => {
+    (direction: number, isTouch: boolean) => {
       endHold()
-      hold.current = { direction, historySnapshot: undefined, timer: undefined }
+      hold.current = {
+        direction,
+        isTouch,
+        historySnapshot: undefined,
+        timer: undefined,
+      }
       move(direction)
       const repeat = () => {
         const active = hold.current

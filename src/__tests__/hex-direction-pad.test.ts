@@ -99,13 +99,14 @@ describe('HexDirectionPad', () => {
     first.props.onPointerDown({
       currentTarget: { setPointerCapture },
       pointerId: 12,
+      pointerType: 'touch',
       preventDefault,
     } as unknown as PointerEvent<HTMLButtonElement>)
     first.props.onPointerUp()
 
     expect(preventDefault).toHaveBeenCalled()
     expect(setPointerCapture).toHaveBeenCalledWith(12)
-    expect(onHoldStart).toHaveBeenCalledWith(4)
+    expect(onHoldStart).toHaveBeenCalledWith(4, true)
     expect(onHoldEnd).toHaveBeenCalledOnce()
 
     // The click after a press must not move it a second time.
@@ -114,5 +115,31 @@ describe('HexDirectionPad', () => {
     // The keyboard has no press.
     first.props.onClick({ detail: 0 } as MouseEvent<HTMLButtonElement>)
     expect(onMove).toHaveBeenCalledExactlyOnceWith(4)
+  })
+
+  it('previews a step for a mouse, not for a finger', () => {
+    const onPreviewMove = vi.fn()
+    const pad = HexDirectionPad({
+      label: 'Move selected piece',
+      onMove: vi.fn(),
+      onPreviewMove,
+      onClearPreview: vi.fn(),
+    })
+    const first = Children.toArray(pad.props.children)[0]
+    if (
+      !isValidElement<{
+        onPointerEnter: (event: PointerEvent<HTMLButtonElement>) => void
+      }>(first)
+    ) {
+      throw new Error('test setup: expected a direction button')
+    }
+    const enter = (pointerType: string) =>
+      first.props.onPointerEnter({
+        pointerType,
+      } as PointerEvent<HTMLButtonElement>)
+    enter('touch')
+    expect(onPreviewMove).not.toHaveBeenCalled()
+    enter('mouse')
+    expect(onPreviewMove).toHaveBeenCalledExactlyOnceWith(4)
   })
 })

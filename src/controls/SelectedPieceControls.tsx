@@ -16,6 +16,7 @@ import {
 import { piecesSoFar } from '../data/pieces'
 import { getUnsupportedReasonText } from '../data/supportReasonText'
 import { SelectionProblem, useSelectionFix } from './SelectionProblem'
+import { previewHandlers } from './previewHandlers'
 import { rotateGroupAroundPivot } from '../data/rotateGroup'
 import { rotatePiecesInPlace } from '../data/rotateInPlace'
 import {
@@ -215,7 +216,7 @@ function PieceTransformControls({
   onPreviewAltitude: (delta: number) => void
   onClearPreview: () => void
   cameraControlsRef: RefObject<CameraControls>
-  onHoldStart: (direction: number) => void
+  onHoldStart: (direction: number, isTouch: boolean) => void
   onHoldEnd: () => void
 }) {
   const isMulti = selectedPieceIDs.length > 1
@@ -224,10 +225,7 @@ function PieceTransformControls({
       key={direction}
       title={title}
       onClick={() => onRotate(direction)}
-      onMouseEnter={() => onPreviewRotate(direction)}
-      onMouseLeave={onClearPreview}
-      onFocus={() => onPreviewRotate(direction)}
-      onBlur={onClearPreview}
+      {...previewHandlers(() => onPreviewRotate(direction), onClearPreview)}
       variant="outline"
       size="sm"
       className={SMALL_BUTTON}
@@ -241,10 +239,7 @@ function PieceTransformControls({
       title={title}
       disabled={delta < 0 && !canMoveDown}
       onClick={() => onAltitude(delta)}
-      onMouseEnter={() => onPreviewAltitude(delta)}
-      onMouseLeave={onClearPreview}
-      onFocus={() => onPreviewAltitude(delta)}
-      onBlur={onClearPreview}
+      {...previewHandlers(() => onPreviewAltitude(delta), onClearPreview)}
       variant="outline"
       size="sm"
       className={SMALL_BUTTON}

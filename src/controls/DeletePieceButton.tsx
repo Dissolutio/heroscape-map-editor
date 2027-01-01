@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import useBoundStore from '../store/store'
 import { deleteSelectedPieces } from './deleteSelectedPieces'
+import { previewHandlers } from './previewHandlers'
 
 const DeletePieceButton = () => {
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
@@ -12,10 +13,10 @@ const DeletePieceButton = () => {
     <Button
       size="sm"
       onClick={deleteSelectedPieces}
-      onMouseEnter={() => setPiecePreviews([])}
-      onMouseLeave={() => setPiecePreviews(null)}
-      onFocus={() => setPiecePreviews([])}
-      onBlur={() => setPiecePreviews(null)}
+      {...previewHandlers(
+        () => setPiecePreviews([]),
+        () => setPiecePreviews(null),
+      )}
       title={showHotkeyHints ? 'Hotkey: delete' : undefined}
       variant="destructive-outline"
       className="min-h-7 px-1 text-[11px]"
