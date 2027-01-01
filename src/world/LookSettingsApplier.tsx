@@ -26,9 +26,7 @@ export default function LookSettingsApplier() {
   const isInfiniteMap = useBoundStore(
     (state) => state.hexMap.shape === 'infinite',
   )
-  const isHideTableTop = useBoundStore((state) => state.isHideTableTop)
-  const sceneBackgroundColor =
-    isInfiniteMap && !isHideTableTop ? tableColor : backgroundColor
+  const sceneBackgroundColor = isInfiniteMap ? tableColor : backgroundColor
   const lookSettings = useBoundStore((state) => state.lookSettings)
   const isTakingTransparentPicture = useBoundStore(
     (state) =>

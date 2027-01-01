@@ -3,9 +3,9 @@ import { piecesSoFar } from './pieces'
 import { isVoidMatPieceID } from './voidMat'
 
 export const START_ZONES_HIDDEN_MESSAGE =
-  'Start zones are hidden in 3D. Turn them on in Settings → 3D View.'
+  'Start zones are hidden. Turn them on in Settings, 2D / 3D.'
 export const GLYPHS_HIDDEN_MESSAGE =
-  'Glyphs are hidden in 3D. Turn them on in Settings → 3D View.'
+  'Glyphs are hidden. Turn them on in Settings, 2D / 3D.'
 
 export function isStartZoneBoardPiece(
   piece: Pick<BoardPiece, 'inventoryID'> | null | undefined,

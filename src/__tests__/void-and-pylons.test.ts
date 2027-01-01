@@ -426,7 +426,7 @@ describe('VC gating (Include VC unit/terrain data off)', () => {
     expect(boardPiecesUseVC([bp('marker', Pieces.voidMarker, A)])).toBe(true)
     expect(boardPiecesUseVC([bp('grass', Pieces.grass1, A)])).toBe(false)
     expect(VC_MAP_LOADED_MESSAGE).toBe(
-      'This map uses community custom (VC) terrain, so Include VC unit/terrain data is now on.',
+      'This map uses community pieces, so "Community pieces (VC)" is now on in Settings.',
     )
   })
 })

@@ -104,7 +104,7 @@ describe('settings persistence', () => {
     expect(SETTINGS_DEFAULTS.lastPenSize).toBe(1)
     expect(SETTINGS_DEFAULTS.isLightsAndShadowsRender).toBe(true)
     expect(SETTINGS_DEFAULTS.isOrthoCam).toBe(false)
-    expect(SETTINGS_DEFAULTS.isShowInfiniteGrid).toBe(false)
+    expect(SETTINGS_DEFAULTS.isShowGridLines).toBe(true)
     expect(SETTINGS_DEFAULTS).toMatchObject({
       isShow2DExportLevelLogoLiveText: false,
       genericSolidCapColor: '#e63cc8',
@@ -172,21 +172,29 @@ describe('settings persistence', () => {
     )
   })
 
-  it('loads and persists the infinite-grid preview preference', () => {
-    expect(loadSettings().isShowInfiniteGrid).toBe(false)
+  it('loads and persists hidden grid lines, and drops the older switches', () => {
+    expect(loadSettings().isShowGridLines).toBe(true)
     storage.setItem(
       LS_KEYS.settings,
       JSON.stringify({
         v: 1,
-        values: { isShowInfiniteGrid: true },
+        values: {
+          isShowGridLines: false,
+          isHideTableTop: true,
+          isShowInfiniteGrid: true,
+        },
       }),
     )
-    expect(loadSettings().isShowInfiniteGrid).toBe(true)
+    expect(loadSettings()).toEqual({
+      ...SETTINGS_DEFAULTS,
+      isShowGridLines: false,
+      isOrthoCam: true,
+    })
     expect(
-      serializeSettings({ ...SETTINGS_DEFAULTS, isShowInfiniteGrid: true }),
+      serializeSettings({ ...SETTINGS_DEFAULTS, isShowGridLines: false }),
     ).toEqual({
       v: 1,
-      values: { isShowInfiniteGrid: true, isOrthoCam: false },
+      values: { isShowGridLines: false, isOrthoCam: false },
     })
   })
 

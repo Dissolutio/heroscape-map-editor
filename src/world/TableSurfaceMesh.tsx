@@ -28,7 +28,6 @@ export function TableSurfaceMesh({
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
-  const isHideTableTop = useBoundStore((s) => s.isHideTableTop)
   const isTakingTransparentPicture = useBoundStore(
     (s) =>
       s.isTakingPicture &&
@@ -38,10 +37,10 @@ export function TableSurfaceMesh({
   const { tableColor } = useSceneColors()
   const grainTexture = useMemo(
     () =>
-      isLightsAndShadowsRender && !isHideTableTop && !contentBounds
+      isLightsAndShadowsRender && !contentBounds
         ? createTableSurfaceGrainTexture()
         : null,
-    [contentBounds, isHideTableTop, isLightsAndShadowsRender],
+    [contentBounds, isLightsAndShadowsRender],
   )
   const compileGrainShader = useCallback(
     (shader: Parameters<typeof applyTableSurfaceGrain>[0]) => {
@@ -50,11 +49,7 @@ export function TableSurfaceMesh({
     [grainTexture],
   )
   useEffect(() => () => grainTexture?.dispose(), [grainTexture])
-  if (
-    !isLightsAndShadowsRender ||
-    isHideTableTop ||
-    isTakingTransparentPicture
-  ) {
+  if (!isLightsAndShadowsRender || isTakingTransparentPicture) {
     return null
   }
   const content = contentBounds && getContentWorldBounds(contentBounds)

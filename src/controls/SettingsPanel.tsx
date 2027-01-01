@@ -10,6 +10,7 @@ import { TouchHelp } from '@/components/ui/touch-help'
 import { SimpleTooltip } from '@/components/ui/tooltip'
 import { useSnackbar } from 'notistack'
 import React from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { FcSettings } from 'react-icons/fc'
 import { MdClose } from 'react-icons/md'
 import HotkeysDialog from '../layout/HotkeysDialog'
@@ -37,67 +38,90 @@ import { CAMERA_FOV_RANGE } from '../data/cameraLens'
 import { mapTableHexes } from '../data/fitMapToPieces'
 
 const GENERIC_PIECE_COLORS_TOOLTIP =
-  'Cap colors also drive SVG/PDF; 2D sub-level shades are derived automatically. Side colors affect only 3D.'
-const BURIED_MARKS_TOOLTIP =
+  'The cap colors are also used in 2D, PDF and SVG. The side colors show only in 3D.'
+const COVERED_MARKS_HELP =
   '* = the top of this tile will be covered. † = its sides will be covered. Both = fully hidden, so any piece of the same size and kind (solid for solid, fluid for fluid) works.'
+const HIDDEN_WHILE_BUILDING_HELP =
+  'Only for 2D and 3D. PDF and SVG always have them. Turns back on every time you open the app.'
+const LEVEL_LOGOS_HELP = 'The picture with the level number above each level.'
+const TILE_LETTERS_HELP =
+  'Letters on the tiles of each level, to tell the terrain without color.'
+const PIECE_KEY_HELP =
+  'A list of the pieces used, drawn like in the official map books. This switch is for PDF and SVG.'
 const SETTINGS_HELP_TEXT = {
-  legacy:
-    'Enable/disable rendering start zones as circles and with classic colors',
+  legacy: 'Draws start zones as circles in the classic colors.',
   scrollWheelRotation:
     'While placing a piece or with pieces selected, the wheel rotates them. Hold Ctrl (Cmd on Mac) to zoom.',
-  birdsEyeColorBorders:
-    'Enable showing a different colored border around different sized terrain pieces',
-  graphicsTier:
-    'Low uses the classic look with no textures. Medium uses diffuse textures. High adds PBR normal and ORM maps, enables lights and shadows, and uses alternate cap images.',
-  look: 'Adjust scene lighting, tone mapping, shine, and colors',
-  outlines:
-    'Enable/disable black borders around land pieces and seams between neighboring pieces',
-  lights: 'Enable/disable lights and shadows in the 3D view',
-  tableTop:
-    'Show/hide the table plane in 3D view, only available when lights and shadows are enabled',
-  infiniteGrid: 'Preview the world-aligned infinite hex grid in the 3D view',
-  hexHeights: "Show/hide each hex's height, if a unit can be on that hex",
-  startZones:
-    'Hides start zones in the 3D view only. 2D and PDF exports are not affected. Turns back on every time you open the app.',
-  glyphs:
-    'Hides glyphs in the 3D view only. 2D and PDF exports are not affected. Turns back on every time you open the app.',
-  objectiveMarkers:
-    'Hides objective markers in the 3D view only. 2D and PDF exports are not affected. Turns back on every time you open the app.',
   followLand:
-    'Move glyphs, objective markers and start zones with the land below them after land changes.',
-  objectiveText:
-    'Turns objective marker numbers to face the camera in 3D. 2D and PDF exports are not affected.',
-  pdfInventory:
-    'Enable/disable a piece inventory on the PDF build instructions',
-  pdfColorBorders:
-    'Enable/disable hex-count based color borders for land tiles in PDF output',
-  pdfOverlay: 'Enable/disable a final level for start zones and glyphs',
-  pdfLadderOverlay:
-    'Add level(s) to the PDF showing how many ladders are in each ladder stack',
+    'When land changes, the glyphs, objective markers and start zones on it move up or down with it.',
+  graphicsTier:
+    'Low is the fastest and has no textures. Medium adds textures. High adds surface detail, and turns on lights and shadows.',
+  look: 'Lighting, shine and colors of the 3D view.',
+  outlines: 'Dark lines around land pieces.',
+  hexHeights: 'The height of each hex where a unit can stand.',
+  objectiveText: 'Turns the numbers on objective markers to face you.',
+  higherLevels: 'Levels above the one you are viewing show faintly.',
+  colorBorders: 'The border of a land tile shows its number of hexes.',
+  pdfInventory: 'A page that lists all the pieces.',
+  pdfOverlay: 'A last level that shows only start zones and glyphs.',
   pdfPlacedOverlay:
-    'Enable/disable rendering start zones and glyphs on their placed map levels in PDF',
-  pdfGridLines:
-    'Enable/disable rendering the grid lines on top of sublevel pieces in PDF',
-  pdfLevelLogo:
-    'Enable/disable the illustrated level plaque above each level in PDF, when disabled a plain text label is used instead',
-  pdfTileLetters:
-    'Enable/disable terrain tile letters on current-level land in PDF output',
-  pdfBuriedMarks:
-    'Mark land tiles whose tops or sides will be covered in PDF output',
-  pieceKey:
-    'Add an official-style key of the pieces used in the map to SVG and PDF exports',
+    'Draws start zones and glyphs on the levels where they stand.',
+  pdfLadderOverlay: 'Shows how many ladders are in each stack.',
+  pdfGridLines: 'Draws hex lines on the pieces below the current level.',
+  pdfLevelLogo: `${LEVEL_LOGOS_HELP} When off, the level is plain text.`,
   svgOverlay:
-    'Enable/disable an overlay level of the map with startzones, objectives, and glyphs (they will not be shown on their placed levels)',
-  svgLevelLogo:
-    'Enable/disable the illustrated level plaque added above the map when downloading SVGs',
+    'A last level with start zones, glyphs and objective markers. They are then left out of the other levels.',
   svgLiveText:
-    'For designers with Proxima Nova installed. In Illustrator, select all, then Type > Create Outlines and Object > Expand Appearance, so the logo scales cleanly.',
-  svgTileLetters:
-    'Enable/disable terrain tile letters on current-level land in SVG output',
-  svgBuriedMarks:
-    'Mark land tiles whose tops or sides will be covered in SVG output',
+    'For designers who have the Proxima Nova font. In Illustrator, select all, then Type > Create Outlines and Object > Expand Appearance, so the logo scales cleanly.',
 } as const
-const tabs = ['General', '3D View', '2D / SVG', 'PDF Export'] as const
+const tabs = ['General', '2D / 3D', 'PDF', 'SVG'] as const
+
+/** One on/off setting. The help is a tooltip, and a "?" button on touch. */
+function SettingSwitch({
+  label,
+  help,
+  checked,
+  onChange,
+}: {
+  label: string
+  help?: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    // Its own line, however short
+    <div>
+      <TouchHelp label={label} text={help}>
+        <ControlLabel
+          label={label}
+          title={help}
+          control={
+            <Switch
+              size="sm"
+              checked={checked}
+              onChange={(event) => onChange(event.target.checked)}
+            />
+          }
+        />
+      </TouchHelp>
+    </div>
+  )
+}
+
+function SettingGroup({
+  title,
+  children,
+}: {
+  title: string
+  children: React.ReactNode
+}) {
+  return (
+    <fieldset className="space-y-3 rounded-lg border border-border px-3 pb-3">
+      <legend className="px-1 font-semibold text-sm">{title}</legend>
+      {children}
+    </fieldset>
+  )
+}
 
 export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const panelRef = React.useRef(null)
@@ -120,6 +144,14 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const setVibrationEnabled = useBoundStore((s) => s.toggleIsVibrationEnabled)
   const leftHandedLayout = useBoundStore((s) => s.isLeftHandedLayout)
   const setLeftHandedLayout = useBoundStore((s) => s.toggleIsLeftHandedLayout)
+  const isOverlayPiecesFollowLand = useBoundStore(
+    (s) => s.isOverlayPiecesFollowLand,
+  )
+  const toggleIsOverlayPiecesFollowLand = useBoundStore(
+    (s) => s.toggleIsOverlayPiecesFollowLand,
+  )
+  const isShowActionLog = useBoundStore((s) => s.isShowActionLog)
+  const toggleIsShowActionLog = useBoundStore((s) => s.toggleIsShowActionLog)
   const savedSymmetryGuide = useBoundStore((s) => s.symmetryGuide)
   const startSymmetryCenterPick = useBoundStore(
     (s) => s.startSymmetryCenterPick,
@@ -319,100 +351,73 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                   { value: 'dark', label: 'Dark' },
                 ]}
               />
-              <TouchHelp
+              <SettingSwitch
                 label="Scroll wheel rotates pieces"
-                text={SETTINGS_HELP_TEXT.scrollWheelRotation}
-              >
-                <SimpleTooltip
-                  title={SETTINGS_HELP_TEXT.scrollWheelRotation}
-                  describeChild
-                >
-                  <ControlLabel
-                    label="Scroll wheel rotates pieces"
-                    title={SETTINGS_HELP_TEXT.scrollWheelRotation}
-                    control={
-                      <Switch
-                        size="sm"
-                        checked={scrollWheelRotatesPieces}
-                        onChange={(e) =>
-                          setScrollWheelRotatesPieces(e.target.checked)
-                        }
-                      />
-                    }
-                  />
-                </SimpleTooltip>
-              </TouchHelp>
+                help={SETTINGS_HELP_TEXT.scrollWheelRotation}
+                checked={scrollWheelRotatesPieces}
+                onChange={setScrollWheelRotatesPieces}
+              />
               {typeof navigator !== 'undefined' &&
                 typeof navigator.vibrate === 'function' && (
-                  <ControlLabel
+                  <SettingSwitch
                     label="Vibration"
-                    control={
-                      <Switch
-                        size="sm"
-                        checked={vibrationEnabled}
-                        onChange={(e) => setVibrationEnabled(e.target.checked)}
-                      />
-                    }
+                    checked={vibrationEnabled}
+                    onChange={setVibrationEnabled}
                   />
                 )}
               {isPhone && (
-                <div>
-                  <ControlLabel
-                    label="Left-handed layout"
-                    control={
-                      <Switch
-                        size="sm"
-                        checked={leftHandedLayout}
-                        onChange={(e) => setLeftHandedLayout(e.target.checked)}
-                      />
-                    }
-                  />
-                </div>
-              )}
-              <TouchHelp
-                label="Use Legacy Start Zones"
-                text={SETTINGS_HELP_TEXT.legacy}
-              >
-                <ControlLabel
-                  label="Use Legacy Start Zones"
-                  title={SETTINGS_HELP_TEXT.legacy}
-                  control={
-                    <Switch
-                      size="sm"
-                      checked={legacy}
-                      onChange={(e) => setLegacy(e.target.checked)}
-                    />
-                  }
+                <SettingSwitch
+                  label="Left-handed layout"
+                  checked={leftHandedLayout}
+                  onChange={setLeftHandedLayout}
                 />
-              </TouchHelp>
+              )}
+              <SettingSwitch
+                label="Glyphs, markers and start zones follow land"
+                help={SETTINGS_HELP_TEXT.followLand}
+                checked={isOverlayPiecesFollowLand}
+                onChange={toggleIsOverlayPiecesFollowLand}
+              />
+              <SettingSwitch
+                label="Classic start zones"
+                help={SETTINGS_HELP_TEXT.legacy}
+                checked={legacy}
+                onChange={setLegacy}
+              />
+              <SettingSwitch
+                label="Action log"
+                checked={isShowActionLog}
+                onChange={toggleIsShowActionLog}
+              />
               <VCContentSetting />
               <GenericTerrainColorsForm />
-              {showHotkeyHints && (
-                <Button variant="outline" onClick={() => setHotkeys(true)}>
-                  Hotkeys
+              <div className="flex flex-wrap gap-2">
+                {showHotkeyHints && (
+                  <Button variant="outline" onClick={() => setHotkeys(true)}>
+                    Hotkeys
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    resetSettings()
+                    enqueueSnackbar('Settings reset to defaults', {
+                      variant: 'success',
+                    })
+                  }}
+                >
+                  Reset all settings
                 </Button>
-              )}
-              <Button
-                variant="outline"
-                onClick={() => {
-                  resetSettings()
-                  enqueueSnackbar('Settings reset to defaults', {
-                    variant: 'success',
-                  })
-                }}
-              >
-                Reset settings
-              </Button>
+              </div>
             </TabsContent>
-            <TabsContent value="3D View" className="space-y-4">
-              <CameraSettingsForm />
-              <ViewPreferencesSwitchForm />
+            <TabsContent value="2D / 3D" className="space-y-4">
+              <MapViewSettings />
             </TabsContent>
-            <TabsContent value="2D / SVG">
-              <SVGPreferencesSwitchForm />
+            <TabsContent value="PDF">
+              <PdfSettings />
             </TabsContent>
-            <TabsContent value="PDF Export">
-              <PdfPreferencesSwitchForm />
+            <TabsContent value="SVG">
+              <SvgSettings />
             </TabsContent>
           </div>
         </Tabs>
@@ -442,9 +447,9 @@ const GenericTerrainColorsForm = () => {
 
   return (
     <TouchHelp label="Generic piece colors" text={GENERIC_PIECE_COLORS_TOOLTIP}>
-      <fieldset className="m-0 grid grid-cols-2 gap-1 border border-border px-2 pb-2">
+      <fieldset className="grid grid-cols-2 gap-1 rounded-lg border border-border px-3 pb-3">
         <SimpleTooltip title={GENERIC_PIECE_COLORS_TOOLTIP} describeChild>
-          <legend className="px-1 text-muted-foreground">
+          <legend className="px-1 font-semibold text-sm">
             Generic piece colors
           </legend>
         </SimpleTooltip>
@@ -498,30 +503,18 @@ const CameraSettingsForm = () => {
 
   return (
     <fieldset className="space-y-3 rounded-lg border border-border px-3 pb-3">
-      <legend className="px-1 font-semibold text-sm">Camera</legend>
-      <ControlLabel
+      <legend className="px-1 font-semibold text-sm">3D camera</legend>
+      <SettingSwitch
         label="Perspective"
-        control={
-          <Switch
-            size="sm"
-            checked={!isOrthoCam}
-            onChange={(event) => toggleIsOrthoCam(!event.target.checked)}
-          />
-        }
+        checked={!isOrthoCam}
+        onChange={(checked) => toggleIsOrthoCam(!checked)}
       />
       {!isOrthoCam && (
         <>
-          <ControlLabel
+          <SettingSwitch
             label="Automatic lens"
-            control={
-              <Switch
-                size="sm"
-                checked={isAutomaticCameraFov}
-                onChange={(event) =>
-                  setAutomaticCameraFov(event.target.checked)
-                }
-              />
-            }
+            checked={isAutomaticCameraFov}
+            onChange={setAutomaticCameraFov}
           />
           <div>
             <p className="m-0 text-sm">Lens: {Math.round(fov)}°</p>
@@ -543,895 +536,389 @@ const CameraSettingsForm = () => {
   )
 }
 
-const ViewPreferencesSwitchForm = () => {
-  const cameraMode = useBoundStore((s) => s.cameraMode)
-  const setCameraMode = useBoundStore((s) => s.setCameraMode)
-  const birdsEyeLook = useBoundStore((s) => s.birdsEyeLook)
-  const setBirdsEyeLook = useBoundStore((s) => s.setBirdsEyeLook)
-  const isShowBirdsEyeColorBorders = useBoundStore(
-    (s) => s.isShowBirdsEyeColorBorders,
+const MapViewSettings = () => {
+  const s = useBoundStore(
+    useShallow((state) => ({
+      isShowGridLines: state.isShowGridLines,
+      toggleIsShowGridLines: state.toggleIsShowGridLines,
+      isShowStartZones: state.isShowStartZones,
+      toggleIsShowStartZones: state.toggleIsShowStartZones,
+      isShowGlyphs: state.isShowGlyphs,
+      toggleIsShowGlyphs: state.toggleIsShowGlyphs,
+      isShowObjectiveMarkers: state.isShowObjectiveMarkers,
+      toggleIsShowObjectiveMarkers: state.toggleIsShowObjectiveMarkers,
+      birdsEyeLook: state.birdsEyeLook,
+      setBirdsEyeLook: state.setBirdsEyeLook,
+      isShowBirdsEyeColorBorders: state.isShowBirdsEyeColorBorders,
+      toggleIsShowBirdsEyeColorBorders: state.toggleIsShowBirdsEyeColorBorders,
+      isBirdsEyeOnionSkin: state.isBirdsEyeOnionSkin,
+      setBirdsEyeOnionSkin: state.setBirdsEyeOnionSkin,
+      isTopOutlinedInterlockHexes: state.isTopOutlinedInterlockHexes,
+      toggleIsTopOutlinedInterlockHexes:
+        state.toggleIsTopOutlinedInterlockHexes,
+      isLightsAndShadowsRender: state.isLightsAndShadowsRender,
+      toggleIsLightsAndShadowsRender: state.toggleIsLightsAndShadowsRender,
+      isDisplayCapHeights: state.isDisplayCapHeights,
+      toggleIsDisplayCapHeights: state.toggleIsDisplayCapHeights,
+      isObjectiveMarkerNumbersFaceCamera:
+        state.isObjectiveMarkerNumbersFaceCamera,
+      toggleIsObjectiveMarkerNumbersFaceCamera:
+        state.toggleIsObjectiveMarkerNumbersFaceCamera,
+    })),
   )
-  const toggleIsShowBirdsEyeColorBorders = useBoundStore(
-    (s) => s.toggleIsShowBirdsEyeColorBorders,
+  return (
+    <>
+      <SettingGroup title="Show on the map">
+        <SettingSwitch
+          label="Grid lines"
+          checked={s.isShowGridLines}
+          onChange={s.toggleIsShowGridLines}
+        />
+        <SettingSwitch
+          label="Start zones"
+          help={HIDDEN_WHILE_BUILDING_HELP}
+          checked={s.isShowStartZones}
+          onChange={s.toggleIsShowStartZones}
+        />
+        <SettingSwitch
+          label="Glyphs"
+          help={HIDDEN_WHILE_BUILDING_HELP}
+          checked={s.isShowGlyphs}
+          onChange={s.toggleIsShowGlyphs}
+        />
+        <SettingSwitch
+          label="Objective markers"
+          help={HIDDEN_WHILE_BUILDING_HELP}
+          checked={s.isShowObjectiveMarkers}
+          onChange={s.toggleIsShowObjectiveMarkers}
+        />
+      </SettingGroup>
+      <SettingGroup title="2D">
+        <SelectField
+          label="Pieces"
+          value={s.birdsEyeLook}
+          onValueChange={s.setBirdsEyeLook}
+          options={[
+            { value: 'flatTiles', label: 'Flat tiles' },
+            { value: 'models', label: '3D models from above' },
+          ]}
+        />
+        {s.birdsEyeLook === 'flatTiles' && (
+          <SettingSwitch
+            label="Color borders by piece size"
+            help={SETTINGS_HELP_TEXT.colorBorders}
+            checked={s.isShowBirdsEyeColorBorders}
+            onChange={s.toggleIsShowBirdsEyeColorBorders}
+          />
+        )}
+        <SettingSwitch
+          label="Higher levels"
+          help={SETTINGS_HELP_TEXT.higherLevels}
+          checked={s.isBirdsEyeOnionSkin}
+          onChange={s.setBirdsEyeOnionSkin}
+        />
+      </SettingGroup>
+      <SettingGroup title="3D">
+        <GraphicsSettings />
+        <SettingSwitch
+          label="Lights and shadows"
+          checked={s.isLightsAndShadowsRender}
+          onChange={s.toggleIsLightsAndShadowsRender}
+        />
+        <SettingSwitch
+          label="Piece outlines"
+          help={SETTINGS_HELP_TEXT.outlines}
+          checked={s.isTopOutlinedInterlockHexes}
+          onChange={s.toggleIsTopOutlinedInterlockHexes}
+        />
+        <SettingSwitch
+          label="Hex heights"
+          help={SETTINGS_HELP_TEXT.hexHeights}
+          checked={s.isDisplayCapHeights}
+          onChange={s.toggleIsDisplayCapHeights}
+        />
+        <SettingSwitch
+          label="Marker numbers face the camera"
+          help={SETTINGS_HELP_TEXT.objectiveText}
+          checked={s.isObjectiveMarkerNumbersFaceCamera}
+          onChange={s.toggleIsObjectiveMarkerNumbersFaceCamera}
+        />
+      </SettingGroup>
+      <CameraSettingsForm />
+    </>
   )
-  const isBirdsEyeOnionSkin = useBoundStore((s) => s.isBirdsEyeOnionSkin)
-  const setBirdsEyeOnionSkin = useBoundStore((s) => s.setBirdsEyeOnionSkin)
+}
+
+const GraphicsSettings = () => {
   const graphicsTier = useBoundStore((s) => s.graphicsTier)
   const effectiveGraphicsTier = useBoundStore((s) => s.effectiveGraphicsTier)
   const setGraphicsTier = useBoundStore((s) => s.setGraphicsTier)
   const setIsLookSettingsDialogOpen = useBoundStore(
     (s) => s.setIsLookSettingsDialogOpen,
   )
-  const showLookSettings = isLookSettingsAvailable(
-    graphicsTier,
-    effectiveGraphicsTier,
-  )
   const textureLoadStatus = useBoundStore((s) => s.textureLoadStatus)
   const textureLoadProgress = useBoundStore((s) => s.textureLoadProgress)
-  const isLightsAndShadowsRender = useBoundStore(
-    (s) => s.isLightsAndShadowsRender,
-  )
-  const toggleIsLightsAndShadowsRender = useBoundStore(
-    (s) => s.toggleIsLightsAndShadowsRender,
-  )
-  const handleChangeLightsAndRender = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsLightsAndShadowsRender(event.target.checked)
-  }
-  const isTopOutlinedInterlockHexes = useBoundStore(
-    (s) => s.isTopOutlinedInterlockHexes,
-  )
-  const toggleIsTopOutlinedInterlockHexes = useBoundStore(
-    (s) => s.toggleIsTopOutlinedInterlockHexes,
-  )
-  const handleChangeShowOutlinedInterlockHexes = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsTopOutlinedInterlockHexes(event.target.checked)
-  }
-  const isDisplayCapHeights = useBoundStore((s) => s.isDisplayCapHeights)
-  const toggleIsDisplayCapHeights = useBoundStore(
-    (s) => s.toggleIsDisplayCapHeights,
-  )
-  const handleChangeDisplayCapHeights = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsDisplayCapHeights(event.target.checked)
-  }
-  const isHideTableTop = useBoundStore((s) => s.isHideTableTop)
-  const toggleIsHideTableTop = useBoundStore((s) => s.toggleIsHideTableTop)
-  const isShowInfiniteGrid = useBoundStore((s) => s.isShowInfiniteGrid)
-  const toggleIsShowInfiniteGrid = useBoundStore(
-    (s) => s.toggleIsShowInfiniteGrid,
-  )
-  const handleChangeHideTableTop = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsHideTableTop(event.target.checked)
-  }
-  const isShowStartZones = useBoundStore((s) => s.isShowStartZones)
-  const toggleIsShowStartZones = useBoundStore((s) => s.toggleIsShowStartZones)
-  const isShowGlyphs = useBoundStore((s) => s.isShowGlyphs)
-  const toggleIsShowGlyphs = useBoundStore((s) => s.toggleIsShowGlyphs)
-  const isShowObjectiveMarkers = useBoundStore((s) => s.isShowObjectiveMarkers)
-  const toggleIsShowObjectiveMarkers = useBoundStore(
-    (s) => s.toggleIsShowObjectiveMarkers,
-  )
-  const isOverlayPiecesFollowLand = useBoundStore(
-    (s) => s.isOverlayPiecesFollowLand,
-  )
-  const toggleIsOverlayPiecesFollowLand = useBoundStore(
-    (s) => s.toggleIsOverlayPiecesFollowLand,
-  )
-  const isObjectiveMarkerNumbersFaceCamera = useBoundStore(
-    (s) => s.isObjectiveMarkerNumbersFaceCamera,
-  )
-  const toggleIsObjectiveMarkerNumbersFaceCamera = useBoundStore(
-    (s) => s.toggleIsObjectiveMarkerNumbersFaceCamera,
-  )
-  const isShowActionLog = useBoundStore((s) => s.isShowActionLog)
-  const toggleIsShowActionLog = useBoundStore((s) => s.toggleIsShowActionLog)
-  const handleChangeShowStartZones = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsShowStartZones(event.target.checked)
-  }
-  // const isFrameloopDemand = useBoundStore((s) => s.isFrameloopDemand)
-  // const toggleIsFrameloopDemand = useBoundStore((s) => s.toggleIsFrameloopDemand)
-  // const handleChangeFrameloopDemand = (event: React.ChangeEvent<HTMLInputElement>) => {
-  //   toggleIsFrameloopDemand(event.target.checked)
-  // }
-
   return (
-    <fieldset className="m-0 border-0 p-0">
-      <legend className="sr-only">3D View options:</legend>
-      <div className="flex flex-col">
-        <SelectField
-          label="Camera mode"
-          value={cameraMode}
-          onValueChange={setCameraMode}
-          options={[
-            { value: 'free', label: 'Free camera' },
-            { value: 'birdsEye', label: "Bird's eye" },
-          ]}
-        />
-        {cameraMode === 'birdsEye' && (
+    <div className="flex flex-col gap-2">
+      <TouchHelp label="Graphics" text={SETTINGS_HELP_TEXT.graphicsTier}>
+        <div title={SETTINGS_HELP_TEXT.graphicsTier}>
           <SelectField
-            label="Bird's eye look"
-            value={birdsEyeLook}
-            onValueChange={setBirdsEyeLook}
+            label="Graphics"
+            data-testid="graphics-tier-select"
+            value={graphicsTier}
+            onValueChange={(value: GraphicsTier) => {
+              void setGraphicsTier(value)
+            }}
             options={[
-              { value: 'models', label: 'Models' },
-              { value: 'flatTiles', label: 'Flat tiles' },
+              { value: 'low', label: 'Low' },
+              { value: 'medium', label: 'Medium' },
+              { value: 'high', label: 'High' },
             ]}
           />
-        )}
-        {cameraMode === 'birdsEye' && birdsEyeLook === 'flatTiles' && (
-          <TouchHelp
-            label="Show Birds Eye Color Borders"
-            text={SETTINGS_HELP_TEXT.birdsEyeColorBorders}
-          >
-            <SimpleTooltip
-              title={SETTINGS_HELP_TEXT.birdsEyeColorBorders}
-              describeChild
-            >
-              <ControlLabel
-                control={
-                  <Switch
-                    size="sm"
-                    checked={isShowBirdsEyeColorBorders}
-                    onChange={(event) =>
-                      toggleIsShowBirdsEyeColorBorders(event.target.checked)
-                    }
-                  />
-                }
-                label="Show Birds Eye Color Borders"
-              />
-            </SimpleTooltip>
-          </TouchHelp>
-        )}
-        {cameraMode === 'birdsEye' && (
-          <>
-            <p className="mb-2 text-muted-foreground text-xs">
-              Bird's eye places pieces on the viewing level.
-            </p>
-            <ControlLabel
-              control={
-                <Switch
-                  size="sm"
-                  checked={isBirdsEyeOnionSkin}
-                  onChange={(event) =>
-                    setBirdsEyeOnionSkin(event.target.checked)
-                  }
-                />
-              }
-              label="Show higher levels (onion skin)"
-            />
-          </>
-        )}
-        <TouchHelp label="Graphics" text={SETTINGS_HELP_TEXT.graphicsTier}>
-          <div className="flex flex-col gap-1">
-            <SimpleTooltip title={SETTINGS_HELP_TEXT.graphicsTier}>
-              <label
-                id="graphics-tier-label"
-                htmlFor="graphics-tier-select"
-                className="text-muted-foreground"
-              >
-                Graphics
-              </label>
-            </SimpleTooltip>
-            <SelectField
-              id="graphics-tier-select"
-              aria-label="Graphics"
-              data-testid="graphics-tier-select"
-              size="sm"
-              value={graphicsTier}
-              onValueChange={(value: GraphicsTier) => {
-                void setGraphicsTier(value)
-              }}
-              options={[
-                { value: 'low', label: 'Low (classic look)' },
-                { value: 'medium', label: 'Medium (diffuse textures)' },
-                { value: 'high', label: 'High (PBR textures)' },
-              ]}
-            />
-          </div>
-        </TouchHelp>
-        <div className="flex flex-col gap-1">
-          {showLookSettings && (
-            <TouchHelp
-              label="3D look"
-              text={SETTINGS_HELP_TEXT.look}
-              className="mt-1"
-            >
-              <Button
-                onClick={() => setIsLookSettingsDialogOpen(true)}
-                size="sm"
-                className="uppercase"
-                title={SETTINGS_HELP_TEXT.look}
-              >
-                <FcSettings />
-                3D look...
-              </Button>
-            </TouchHelp>
-          )}
-          <LookSettingsDialog />
-          {textureLoadStatus === 'loading' && (
-            <div
-              aria-live="polite"
-              data-testid="graphics-texture-status"
-              className="flex items-center gap-2"
-            >
-              <Spinner aria-label="Loading textures" size={16} />
-              <span>
-                Loading textures ({textureLoadProgress.loaded}/
-                {textureLoadProgress.total})
-              </span>
-            </div>
-          )}
-          {textureLoadStatus === 'ready' && (
-            <span
-              aria-live="polite"
-              data-testid="graphics-texture-status"
-              style={{ fontSize: '0.75rem' }}
-            >
-              Textures ready
-            </span>
-          )}
-          {textureLoadStatus === 'fallback' && (
-            <span
-              aria-live="polite"
-              data-testid="graphics-texture-status"
-              style={{ fontSize: '0.75rem' }}
-            >
-              High PBR unavailable; using Medium textures
-            </span>
-          )}
         </div>
-        <TouchHelp
-          label="Show piece outlines"
-          text={SETTINGS_HELP_TEXT.outlines}
+      </TouchHelp>
+      {textureLoadStatus === 'loading' && (
+        <div
+          aria-live="polite"
+          data-testid="graphics-texture-status"
+          className="flex items-center gap-2"
         >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isTopOutlinedInterlockHexes}
-                onChange={handleChangeShowOutlinedInterlockHexes}
-                title={SETTINGS_HELP_TEXT.outlines}
-              />
-            }
-            title={SETTINGS_HELP_TEXT.outlines}
-            label="Show piece outlines"
-          />
-        </TouchHelp>
-        <TouchHelp
-          label="Render Lights and Shadows"
-          text={SETTINGS_HELP_TEXT.lights}
+          <Spinner aria-label="Loading textures" size={16} />
+          <span>
+            Loading textures ({textureLoadProgress.loaded}/
+            {textureLoadProgress.total})
+          </span>
+        </div>
+      )}
+      {textureLoadStatus === 'ready' && (
+        <span
+          aria-live="polite"
+          data-testid="graphics-texture-status"
+          className="text-xs"
         >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isLightsAndShadowsRender}
-                onChange={handleChangeLightsAndRender}
-              />
-            }
-            title={SETTINGS_HELP_TEXT.lights}
-            label="Render Lights and Shadows"
-          />
-        </TouchHelp>
-
-        {isLightsAndShadowsRender && (
-          <TouchHelp label="Hide TableTop" text={SETTINGS_HELP_TEXT.tableTop}>
-            <ControlLabel
-              control={
-                <Switch
-                  size="sm"
-                  checked={isHideTableTop}
-                  onChange={handleChangeHideTableTop}
-                />
-              }
-              title={SETTINGS_HELP_TEXT.tableTop}
-              label="Hide TableTop"
-            />
-          </TouchHelp>
-        )}
-        <TouchHelp
-          label="Show infinite grid"
-          text={SETTINGS_HELP_TEXT.infiniteGrid}
+          Textures ready
+        </span>
+      )}
+      {textureLoadStatus === 'fallback' && (
+        <span
+          aria-live="polite"
+          data-testid="graphics-texture-status"
+          className="text-xs"
         >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isShowInfiniteGrid}
-                onChange={(event) =>
-                  toggleIsShowInfiniteGrid(event.target.checked)
-                }
-              />
-            }
-            title={SETTINGS_HELP_TEXT.infiniteGrid}
-            label="Show infinite grid"
-          />
-        </TouchHelp>
-        <TouchHelp
-          label="Display Hex Heights"
-          text={SETTINGS_HELP_TEXT.hexHeights}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isDisplayCapHeights}
-                onChange={handleChangeDisplayCapHeights}
-              />
-            }
-            title={SETTINGS_HELP_TEXT.hexHeights}
-            label="Display Hex Heights"
-          />
-        </TouchHelp>
-        {/* <ControlLabel
-          control={<Switch checked={isFrameloopDemand} onChange={handleChangeFrameloopDemand} />}
-          label="Frameloop Demand"
-        /> */}
-        <TouchHelp
-          label="Show Start Zones"
-          text={SETTINGS_HELP_TEXT.startZones}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isShowStartZones}
-                onChange={handleChangeShowStartZones}
-                title={SETTINGS_HELP_TEXT.startZones}
-              />
-            }
-            label="Show Start Zones"
-            title={SETTINGS_HELP_TEXT.startZones}
-          />
-        </TouchHelp>
-        <TouchHelp label="Show Glyphs" text={SETTINGS_HELP_TEXT.glyphs}>
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isShowGlyphs}
-                onChange={(event) => toggleIsShowGlyphs(event.target.checked)}
-                title={SETTINGS_HELP_TEXT.glyphs}
-              />
-            }
-            label="Show Glyphs"
-            title={SETTINGS_HELP_TEXT.glyphs}
-          />
-        </TouchHelp>
-        <TouchHelp
-          label="Show Objective Markers"
-          text={SETTINGS_HELP_TEXT.objectiveMarkers}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isShowObjectiveMarkers}
-                onChange={(event) =>
-                  toggleIsShowObjectiveMarkers(event.target.checked)
-                }
-                title={SETTINGS_HELP_TEXT.objectiveMarkers}
-              />
-            }
-            label="Show Objective Markers"
-            title={SETTINGS_HELP_TEXT.objectiveMarkers}
-          />
-        </TouchHelp>
-        <TouchHelp
-          label="Glyphs, markers and start zones follow land"
-          text={SETTINGS_HELP_TEXT.followLand}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isOverlayPiecesFollowLand}
-                onChange={(event) =>
-                  toggleIsOverlayPiecesFollowLand(event.target.checked)
-                }
-              />
-            }
-            label="Glyphs, markers and start zones follow land"
-            title={SETTINGS_HELP_TEXT.followLand}
-          />
-        </TouchHelp>
-        <TouchHelp
-          label="Objective text follow camera"
-          text={SETTINGS_HELP_TEXT.objectiveText}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isObjectiveMarkerNumbersFaceCamera}
-                onChange={(event) =>
-                  toggleIsObjectiveMarkerNumbersFaceCamera(event.target.checked)
-                }
-              />
-            }
-            label="Objective text follow camera"
-            title={SETTINGS_HELP_TEXT.objectiveText}
-          />
-        </TouchHelp>
-        <ControlLabel
-          control={
-            <Switch
-              size="sm"
-              checked={isShowActionLog}
-              onChange={(event) => toggleIsShowActionLog(event.target.checked)}
-            />
-          }
-          label="Show action log"
-        />
-      </div>
-    </fieldset>
-  )
-}
-const PdfPreferencesSwitchForm = () => {
-  const isShowPDFInventory = useBoundStore((s) => s.isShowPDFInventory)
-  const toggleIsShowPDFInventory = useBoundStore(
-    (s) => s.toggleIsShowPDFInventory,
-  )
-  const isPdfColorBorders = useBoundStore((s) => s.isPdfColorBorders)
-  const toggleIsPdfColorBorders = useBoundStore(
-    (s) => s.toggleIsPdfColorBorders,
-  )
-  const isShowPdfOverlayLayer = useBoundStore((s) => s.isShowPdfOverlayLayer)
-  const toggleIsShowPdfOverlayLayer = useBoundStore(
-    (s) => s.toggleIsShowPdfOverlayLayer,
-  )
-  const isShowPdfOverlayOnPlacedLevel = useBoundStore(
-    (s) => s.isShowPdfOverlayOnPlacedLevel,
-  )
-  const toggleIsShowPdfOverlayOnPlacedLevel = useBoundStore(
-    (s) => s.toggleIsShowPdfOverlayOnPlacedLevel,
-  )
-  const isShowPdfGridLinesOverSublevels = useBoundStore(
-    (s) => s.isShowPdfGridLinesOverSublevels,
-  )
-  const toggleIsShowPdfGridLinesOverSublevels = useBoundStore(
-    (s) => s.toggleIsShowPdfGridLinesOverSublevels,
-  )
-  const isShowPdfLevelLogo = useBoundStore((s) => s.isShowPdfLevelLogo)
-  const toggleIsShowPdfLevelLogo = useBoundStore(
-    (s) => s.toggleIsShowPdfLevelLogo,
-  )
-  const isShowPdfTileLetters = useBoundStore((s) => s.isShowPdfTileLetters)
-  const toggleIsShowPdfTileLetters = useBoundStore(
-    (s) => s.toggleIsShowPdfTileLetters,
-  )
-  const isShowPdfBuriedMarks = useBoundStore((s) => s.isShowPdfBuriedMarks)
-  const toggleIsShowPdfBuriedMarks = useBoundStore(
-    (s) => s.toggleIsShowPdfBuriedMarks,
-  )
-  const isShowPdfPieceLegend = useBoundStore((s) => s.isShowPdfPieceLegend)
-  const isShowPdfLadderOverlay = useBoundStore((s) => s.isShowPdfLadderOverlay)
-  const toggleIsShowPdfLadderOverlay = useBoundStore(
-    (s) => s.toggleIsShowPdfLadderOverlay,
-  )
-  const toggleIsShowPdfPieceLegend = useBoundStore(
-    (s) => s.toggleIsShowPdfPieceLegend,
-  )
-  const pdfRenderFormat = useBoundStore((s) => s.pdfRenderFormat)
-  const setPdfRenderFormat = useBoundStore((s) => s.setPdfRenderFormat)
-  const handleChangeShowPDFInventory = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsShowPDFInventory(event.target.checked)
-  }
-  const handleChangePdfColorBorders = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsPdfColorBorders(event.target.checked)
-  }
-  const handleChangeShowPdfOverlayLayer = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsShowPdfOverlayLayer(event.target.checked)
-  }
-  const handleChangeShowPdfOverlayOnPlacedLevel = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsShowPdfOverlayOnPlacedLevel(event.target.checked)
-  }
-  const handleChangeShowPdfGridLinesOverSublevels = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsShowPdfGridLinesOverSublevels(event.target.checked)
-  }
-  const handleChangeShowPdfLevelLogo = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsShowPdfLevelLogo(event.target.checked)
-  }
-  const handleChangeShowPdfTileLetters = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsShowPdfTileLetters(event.target.checked)
-  }
-  const handleChangeShowPdfBuriedMarks = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsShowPdfBuriedMarks(event.target.checked)
-  }
-  const handleChangePdfRenderFormat = (
-    format: 'coversheet' | 'shortHeader' | 'condensedCoversheet',
-  ) => {
-    setPdfRenderFormat(format)
-  }
-
-  return (
-    <fieldset className="m-0 border-0 p-0">
-      <legend className="sr-only">PDF options:</legend>
-      <div className="flex flex-col">
-        <ExportPaddingSetting />
-        <TouchHelp
-          label="PDF Layout Format"
-          text={PDF_FORMAT_DESCRIPTIONS[pdfRenderFormat]}
-        >
-          <div
-            title={PDF_FORMAT_DESCRIPTIONS[pdfRenderFormat]}
-            className="mb-2"
+          High could not load, so you see Medium
+        </span>
+      )}
+      {isLookSettingsAvailable(graphicsTier, effectiveGraphicsTier) && (
+        <TouchHelp label="3D look" text={SETTINGS_HELP_TEXT.look}>
+          <Button
+            variant="outline"
+            onClick={() => setIsLookSettingsDialogOpen(true)}
+            size="sm"
+            className="justify-self-start"
+            title={SETTINGS_HELP_TEXT.look}
           >
-            <SelectField
-              label="PDF Layout Format"
-              size="sm"
-              value={pdfRenderFormat}
-              onValueChange={handleChangePdfRenderFormat}
-              options={[
-                PDF_RENDER_FORMATS.COVERSHEET,
-                PDF_RENDER_FORMATS.SHORT_HEADER,
-                PDF_RENDER_FORMATS.CONDENSED_COVERSHEET,
-              ].map((format) => ({
-                value: format,
-                label: PDF_FORMAT_LABELS[format],
-              }))}
-            />
-          </div>
+            <FcSettings />
+            3D look
+          </Button>
         </TouchHelp>
-        <TouchHelp
-          label="PDF piece inventory"
-          text={SETTINGS_HELP_TEXT.pdfInventory}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isShowPDFInventory}
-                onChange={handleChangeShowPDFInventory}
-              />
-            }
-            label="PDF piece inventory"
-            title={SETTINGS_HELP_TEXT.pdfInventory}
-          />
-        </TouchHelp>
-        <TouchHelp
-          label="PDF Color Borders"
-          text={SETTINGS_HELP_TEXT.pdfColorBorders}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isPdfColorBorders}
-                onChange={handleChangePdfColorBorders}
-              />
-            }
-            label="PDF Color Borders"
-            title={SETTINGS_HELP_TEXT.pdfColorBorders}
-          />
-        </TouchHelp>
-        <TouchHelp
-          label="Show StartZones/Glyphs on last level"
-          text={SETTINGS_HELP_TEXT.pdfOverlay}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isShowPdfOverlayLayer}
-                onChange={handleChangeShowPdfOverlayLayer}
-              />
-            }
-            label="Show StartZones/Glyphs on last level"
-            title={SETTINGS_HELP_TEXT.pdfOverlay}
-          />
-        </TouchHelp>
-        <TouchHelp
-          label="Show ladder overlay"
-          text={SETTINGS_HELP_TEXT.pdfLadderOverlay}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isShowPdfLadderOverlay}
-                onChange={(event) =>
-                  toggleIsShowPdfLadderOverlay(event.target.checked)
-                }
-              />
-            }
-            label="Show ladder overlay"
-            title={SETTINGS_HELP_TEXT.pdfLadderOverlay}
-          />
-        </TouchHelp>
-        <TouchHelp
-          label="Show StartZones/Glyphs on placed level"
-          text={SETTINGS_HELP_TEXT.pdfPlacedOverlay}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isShowPdfOverlayOnPlacedLevel}
-                onChange={handleChangeShowPdfOverlayOnPlacedLevel}
-              />
-            }
-            label="Show StartZones/Glyphs on placed level"
-            title={SETTINGS_HELP_TEXT.pdfPlacedOverlay}
-          />
-        </TouchHelp>
-        <TouchHelp
-          label="Show Grid Lines over Sublevels"
-          text={SETTINGS_HELP_TEXT.pdfGridLines}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isShowPdfGridLinesOverSublevels}
-                onChange={handleChangeShowPdfGridLinesOverSublevels}
-              />
-            }
-            label="Show Grid Lines over Sublevels"
-            title={SETTINGS_HELP_TEXT.pdfGridLines}
-          />
-        </TouchHelp>
-        <TouchHelp
-          label="Show Level Logo"
-          text={SETTINGS_HELP_TEXT.pdfLevelLogo}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isShowPdfLevelLogo}
-                onChange={handleChangeShowPdfLevelLogo}
-              />
-            }
-            label="Show Level Logo"
-            title={SETTINGS_HELP_TEXT.pdfLevelLogo}
-          />
-        </TouchHelp>
-        <TouchHelp
-          label="Show Tile Letters"
-          text={SETTINGS_HELP_TEXT.pdfTileLetters}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isShowPdfTileLetters}
-                onChange={handleChangeShowPdfTileLetters}
-              />
-            }
-            label="Show Tile Letters"
-            title={SETTINGS_HELP_TEXT.pdfTileLetters}
-          />
-        </TouchHelp>
-        <TouchHelp label="Show Buried-Tile Marks" text={BURIED_MARKS_TOOLTIP}>
-          <SimpleTooltip title={BURIED_MARKS_TOOLTIP} describeChild>
-            <ControlLabel
-              control={
-                <Switch
-                  size="sm"
-                  checked={isShowPdfBuriedMarks}
-                  onChange={handleChangeShowPdfBuriedMarks}
-                  aria-label={`Show Buried-Tile Marks. ${BURIED_MARKS_TOOLTIP}`}
-                />
-              }
-              label="Show Buried-Tile Marks"
-              title={SETTINGS_HELP_TEXT.pdfBuriedMarks}
-            />
-          </SimpleTooltip>
-        </TouchHelp>
-        <TouchHelp
-          label="Include piece key in SVG and PDF"
-          text={SETTINGS_HELP_TEXT.pieceKey}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isShowPdfPieceLegend}
-                onChange={(event) =>
-                  toggleIsShowPdfPieceLegend(event.target.checked)
-                }
-              />
-            }
-            label="Include piece key in SVG and PDF"
-            title={SETTINGS_HELP_TEXT.pieceKey}
-          />
-        </TouchHelp>
-      </div>
-    </fieldset>
+      )}
+      <LookSettingsDialog />
+    </div>
   )
 }
 
+const PdfSettings = () => {
+  const s = useBoundStore(
+    useShallow((state) => ({
+      pdfRenderFormat: state.pdfRenderFormat,
+      setPdfRenderFormat: state.setPdfRenderFormat,
+      isShowPDFInventory: state.isShowPDFInventory,
+      toggleIsShowPDFInventory: state.toggleIsShowPDFInventory,
+      isPdfColorBorders: state.isPdfColorBorders,
+      toggleIsPdfColorBorders: state.toggleIsPdfColorBorders,
+      isShowPdfOverlayLayer: state.isShowPdfOverlayLayer,
+      toggleIsShowPdfOverlayLayer: state.toggleIsShowPdfOverlayLayer,
+      isShowPdfOverlayOnPlacedLevel: state.isShowPdfOverlayOnPlacedLevel,
+      toggleIsShowPdfOverlayOnPlacedLevel:
+        state.toggleIsShowPdfOverlayOnPlacedLevel,
+      isShowPdfLadderOverlay: state.isShowPdfLadderOverlay,
+      toggleIsShowPdfLadderOverlay: state.toggleIsShowPdfLadderOverlay,
+      isShowPdfGridLinesOverSublevels: state.isShowPdfGridLinesOverSublevels,
+      toggleIsShowPdfGridLinesOverSublevels:
+        state.toggleIsShowPdfGridLinesOverSublevels,
+      isShowPdfLevelLogo: state.isShowPdfLevelLogo,
+      toggleIsShowPdfLevelLogo: state.toggleIsShowPdfLevelLogo,
+      isShowPdfTileLetters: state.isShowPdfTileLetters,
+      toggleIsShowPdfTileLetters: state.toggleIsShowPdfTileLetters,
+      isShowPdfBuriedMarks: state.isShowPdfBuriedMarks,
+      toggleIsShowPdfBuriedMarks: state.toggleIsShowPdfBuriedMarks,
+    })),
+  )
+  return (
+    <div className="space-y-3">
+      <TouchHelp
+        label="Layout"
+        text={PDF_FORMAT_DESCRIPTIONS[s.pdfRenderFormat]}
+      >
+        <div title={PDF_FORMAT_DESCRIPTIONS[s.pdfRenderFormat]}>
+          <SelectField
+            label="Layout"
+            value={s.pdfRenderFormat}
+            onValueChange={s.setPdfRenderFormat}
+            options={[
+              PDF_RENDER_FORMATS.COVERSHEET,
+              PDF_RENDER_FORMATS.CONDENSED_COVERSHEET,
+              PDF_RENDER_FORMATS.SHORT_HEADER,
+            ].map((format) => ({
+              value: format,
+              label: PDF_FORMAT_LABELS[format],
+            }))}
+          />
+        </div>
+      </TouchHelp>
+      <ExportPaddingSetting />
+      <SettingSwitch
+        label="Print inventory page"
+        help={SETTINGS_HELP_TEXT.pdfInventory}
+        checked={s.isShowPDFInventory}
+        onChange={s.toggleIsShowPDFInventory}
+      />
+      <PieceKeySetting />
+      <SettingSwitch
+        label="Level logos"
+        help={SETTINGS_HELP_TEXT.pdfLevelLogo}
+        checked={s.isShowPdfLevelLogo}
+        onChange={s.toggleIsShowPdfLevelLogo}
+      />
+      <SettingSwitch
+        label="Start zones and glyphs on each level"
+        help={SETTINGS_HELP_TEXT.pdfPlacedOverlay}
+        checked={s.isShowPdfOverlayOnPlacedLevel}
+        onChange={s.toggleIsShowPdfOverlayOnPlacedLevel}
+      />
+      <SettingSwitch
+        label="Extra level for start zones and glyphs"
+        help={SETTINGS_HELP_TEXT.pdfOverlay}
+        checked={s.isShowPdfOverlayLayer}
+        onChange={s.toggleIsShowPdfOverlayLayer}
+      />
+      <SettingSwitch
+        label="Extra levels for ladders"
+        help={SETTINGS_HELP_TEXT.pdfLadderOverlay}
+        checked={s.isShowPdfLadderOverlay}
+        onChange={s.toggleIsShowPdfLadderOverlay}
+      />
+      <SettingSwitch
+        label="Grid lines on lower levels"
+        help={SETTINGS_HELP_TEXT.pdfGridLines}
+        checked={s.isShowPdfGridLinesOverSublevels}
+        onChange={s.toggleIsShowPdfGridLinesOverSublevels}
+      />
+      <SettingSwitch
+        label="Color borders by piece size"
+        help={SETTINGS_HELP_TEXT.colorBorders}
+        checked={s.isPdfColorBorders}
+        onChange={s.toggleIsPdfColorBorders}
+      />
+      <SettingSwitch
+        label="Tile letters"
+        help={TILE_LETTERS_HELP}
+        checked={s.isShowPdfTileLetters}
+        onChange={s.toggleIsShowPdfTileLetters}
+      />
+      <SettingSwitch
+        label="Covered tile marks (* †)"
+        help={COVERED_MARKS_HELP}
+        checked={s.isShowPdfBuriedMarks}
+        onChange={s.toggleIsShowPdfBuriedMarks}
+      />
+    </div>
+  )
+}
+
+/** One setting for PDF and SVG, so it stands in both tabs. */
 const ExportPaddingSetting = () => {
   const padding = useBoundStore((s) => s.exportPaddingHexes)
   const setPadding = useBoundStore((s) => s.setExportPaddingHexes)
   return (
     <SelectField
-      label="Padding (hexes)"
-      size="sm"
+      label="Space around the map (PDF and SVG)"
       value={String(padding)}
       onValueChange={(value) => setPadding(Number(value))}
       options={[0, 1, 2, 3].map((value) => ({
         value: String(value),
-        label: String(value),
+        label: value === 0 ? 'None' : value === 1 ? '1 hex' : `${value} hexes`,
       }))}
     />
   )
 }
 
-const SVGPreferencesSwitchForm = () => {
-  const is2DOverlayLevelEnabled = useBoundStore(
-    (s) => s.is2DOverlayLevelEnabled,
-  )
-  const toggleIs2DOverlayLevelEnabled = useBoundStore(
-    (s) => s.toggleIs2DOverlayLevelEnabled,
-  )
-  const isShow2DExportLevelLogo = useBoundStore(
-    (s) => s.isShow2DExportLevelLogo,
-  )
-  const toggleIsShow2DExportLevelLogo = useBoundStore(
-    (s) => s.toggleIsShow2DExportLevelLogo,
-  )
-  const isShow2DExportLevelLogoLiveText = useBoundStore(
-    (s) => s.isShow2DExportLevelLogoLiveText,
-  )
-  const toggleIsShow2DExportLevelLogoLiveText = useBoundStore(
-    (s) => s.toggleIsShow2DExportLevelLogoLiveText,
-  )
-  const isShow2DExportTileLetters = useBoundStore(
-    (s) => s.isShow2DExportTileLetters,
-  )
-  const toggleIsShow2DExportTileLetters = useBoundStore(
-    (s) => s.toggleIsShow2DExportTileLetters,
-  )
-  const isShow2DExportBuriedMarks = useBoundStore(
-    (s) => s.isShow2DExportBuriedMarks,
-  )
-  const toggleIsShow2DExportBuriedMarks = useBoundStore(
-    (s) => s.toggleIsShow2DExportBuriedMarks,
-  )
-  const handleChangeis2DOverlayLevelEnabled = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIs2DOverlayLevelEnabled(event.target.checked)
-  }
-  const handleChangeShow2DExportLevelLogo = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsShow2DExportLevelLogo(event.target.checked)
-  }
-  const handleChangeShow2DExportLevelLogoLiveText = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsShow2DExportLevelLogoLiveText(event.target.checked)
-  }
-  const handleChangeShow2DExportTileLetters = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsShow2DExportTileLetters(event.target.checked)
-  }
-  const handleChangeShow2DExportBuriedMarks = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    toggleIsShow2DExportBuriedMarks(event.target.checked)
-  }
-
+/** One setting for PDF and SVG, so it stands in both tabs. */
+const PieceKeySetting = () => {
+  const checked = useBoundStore((s) => s.isShowPdfPieceLegend)
+  const onChange = useBoundStore((s) => s.toggleIsShowPdfPieceLegend)
   return (
-    <fieldset className="m-0 border-0 p-0">
-      <legend className="sr-only">2D/SVG options:</legend>
-      <div className="flex flex-col">
-        <ExportPaddingSetting />
-        <TouchHelp
-          label="Show Overlay Level"
-          text={SETTINGS_HELP_TEXT.svgOverlay}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={is2DOverlayLevelEnabled}
-                onChange={handleChangeis2DOverlayLevelEnabled}
-              />
-            }
-            label="Show Overlay Level"
-            title={SETTINGS_HELP_TEXT.svgOverlay}
-          />
-        </TouchHelp>
-        <TouchHelp
-          label="Add Level Logo to SVG Exports"
-          text={SETTINGS_HELP_TEXT.svgLevelLogo}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isShow2DExportLevelLogo}
-                onChange={handleChangeShow2DExportLevelLogo}
-              />
-            }
-            label="Add Level Logo to SVG Exports"
-            title={SETTINGS_HELP_TEXT.svgLevelLogo}
-          />
-        </TouchHelp>
-        <TouchHelp
-          label="Level logo as live Proxima Nova text (for designers who have the font)"
-          text={SETTINGS_HELP_TEXT.svgLiveText}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isShow2DExportLevelLogoLiveText}
-                onChange={handleChangeShow2DExportLevelLogoLiveText}
-              />
-            }
-            label="Level logo as live Proxima Nova text (for designers who have the font)"
-            title={SETTINGS_HELP_TEXT.svgLiveText}
-          />
-        </TouchHelp>
-        <TouchHelp
-          label="Show Tile Letters"
-          text={SETTINGS_HELP_TEXT.svgTileLetters}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isShow2DExportTileLetters}
-                onChange={handleChangeShow2DExportTileLetters}
-              />
-            }
-            label="Show Tile Letters"
-            title={SETTINGS_HELP_TEXT.svgTileLetters}
-          />
-        </TouchHelp>
-        <TouchHelp
-          label="Show Buried-Tile Marks"
-          text={SETTINGS_HELP_TEXT.svgBuriedMarks}
-        >
-          <ControlLabel
-            control={
-              <Switch
-                size="sm"
-                checked={isShow2DExportBuriedMarks}
-                onChange={handleChangeShow2DExportBuriedMarks}
-              />
-            }
-            label="Show Buried-Tile Marks"
-            title={SETTINGS_HELP_TEXT.svgBuriedMarks}
-          />
-        </TouchHelp>
-        <p className="-mt-1 mb-2 ml-10 text-muted-foreground text-xs">
-          * = the top of this tile will be covered. † = its sides will be
-          covered. Both = fully hidden, so any piece of the same size and kind
-          (solid for solid, fluid for fluid) works.
-        </p>
-      </div>
-    </fieldset>
+    <SettingSwitch
+      label="Piece key (PDF and SVG)"
+      help={PIECE_KEY_HELP}
+      checked={checked}
+      onChange={onChange}
+    />
+  )
+}
+
+const SvgSettings = () => {
+  const s = useBoundStore(
+    useShallow((state) => ({
+      is2DOverlayLevelEnabled: state.is2DOverlayLevelEnabled,
+      toggleIs2DOverlayLevelEnabled: state.toggleIs2DOverlayLevelEnabled,
+      isShow2DExportLevelLogo: state.isShow2DExportLevelLogo,
+      toggleIsShow2DExportLevelLogo: state.toggleIsShow2DExportLevelLogo,
+      isShow2DExportLevelLogoLiveText: state.isShow2DExportLevelLogoLiveText,
+      toggleIsShow2DExportLevelLogoLiveText:
+        state.toggleIsShow2DExportLevelLogoLiveText,
+      isShow2DExportTileLetters: state.isShow2DExportTileLetters,
+      toggleIsShow2DExportTileLetters: state.toggleIsShow2DExportTileLetters,
+      isShow2DExportBuriedMarks: state.isShow2DExportBuriedMarks,
+      toggleIsShow2DExportBuriedMarks: state.toggleIsShow2DExportBuriedMarks,
+    })),
+  )
+  return (
+    <div className="space-y-3">
+      <ExportPaddingSetting />
+      <PieceKeySetting />
+      <SettingSwitch
+        label="Level logos"
+        help={LEVEL_LOGOS_HELP}
+        checked={s.isShow2DExportLevelLogo}
+        onChange={s.toggleIsShow2DExportLevelLogo}
+      />
+      {s.isShow2DExportLevelLogo && (
+        <SettingSwitch
+          label="Level logos as editable text"
+          help={SETTINGS_HELP_TEXT.svgLiveText}
+          checked={s.isShow2DExportLevelLogoLiveText}
+          onChange={s.toggleIsShow2DExportLevelLogoLiveText}
+        />
+      )}
+      <SettingSwitch
+        label="Extra level for start zones, glyphs and markers"
+        help={SETTINGS_HELP_TEXT.svgOverlay}
+        checked={s.is2DOverlayLevelEnabled}
+        onChange={s.toggleIs2DOverlayLevelEnabled}
+      />
+      <SettingSwitch
+        label="Tile letters"
+        help={TILE_LETTERS_HELP}
+        checked={s.isShow2DExportTileLetters}
+        onChange={s.toggleIsShow2DExportTileLetters}
+      />
+      <SettingSwitch
+        label="Covered tile marks (* †)"
+        help={COVERED_MARKS_HELP}
+        checked={s.isShow2DExportBuriedMarks}
+        onChange={s.toggleIsShow2DExportBuriedMarks}
+      />
+    </div>
   )
 }

@@ -73,18 +73,18 @@ export const PDF_RENDER_FORMATS = {
 } as const
 
 export const PDF_FORMAT_LABELS = {
-  [PDF_RENDER_FORMATS.COVERSHEET]: 'Coversheet Format',
-  [PDF_RENDER_FORMATS.SHORT_HEADER]: 'Short Header Format',
-  [PDF_RENDER_FORMATS.CONDENSED_COVERSHEET]: 'Condensed Coversheet Format',
+  [PDF_RENDER_FORMATS.COVERSHEET]: 'Cover page',
+  [PDF_RENDER_FORMATS.SHORT_HEADER]: 'Short header',
+  [PDF_RENDER_FORMATS.CONDENSED_COVERSHEET]: 'Cover page with inventory',
 } as const
 
 export const PDF_FORMAT_DESCRIPTIONS = {
   [PDF_RENDER_FORMATS.COVERSHEET]:
-    'Centered layout with title, map image, and sets used on first page',
+    'The first page has the title, a picture of the map and the sets used.',
   [PDF_RENDER_FORMATS.SHORT_HEADER]:
-    'Legacy format with instructions and inventory',
+    'The older layout: the instructions start below a short header.',
   [PDF_RENDER_FORMATS.CONDENSED_COVERSHEET]:
-    'Coversheet format with inventory section on first page below sets used',
+    'The cover page also lists the pieces, below the sets used.',
 } as const
 
 export const LAYOUT_POINTY = {

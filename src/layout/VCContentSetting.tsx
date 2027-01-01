@@ -1,9 +1,11 @@
 import { ControlLabel, Switch } from '@/components/ui/checkbox'
+import { VC_CONTENT_LABEL } from '../data/vcContent'
 import { SimpleTooltip } from '@/components/ui/tooltip'
 import { TouchHelp } from '@/components/ui/touch-help'
 import useBoundStore from '../store/store'
 
-const VC_CONTENT_HELP = 'Show community custom (VC) units and content.'
+const VC_CONTENT_HELP =
+  'Offer terrain and units designed by the HeroScape community.'
 
 export const VCContentSetting = () => {
   const includeVCContent = useBoundStore((state) => state.includeVCContent)
@@ -12,18 +14,18 @@ export const VCContentSetting = () => {
   )
 
   return (
-    <TouchHelp label="Include VC unit/terrain data" text={VC_CONTENT_HELP}>
+    <TouchHelp label={VC_CONTENT_LABEL} text={VC_CONTENT_HELP}>
       <SimpleTooltip title={VC_CONTENT_HELP} describeChild>
         <ControlLabel
           control={
             <Switch
               checked={includeVCContent}
               onChange={(event) => toggleIncludeVCContent(event.target.checked)}
-              aria-label="Include VC unit/terrain data"
+              aria-label={VC_CONTENT_LABEL}
               size="sm"
             />
           }
-          label="Include VC unit/terrain data"
+          label={VC_CONTENT_LABEL}
         />
       </SimpleTooltip>
     </TouchHelp>
