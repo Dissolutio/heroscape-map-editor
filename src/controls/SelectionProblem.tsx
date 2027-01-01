@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import { MdVerticalAlignBottom } from 'react-icons/md'
 import { includeCastleBaseWallPairs } from '../data/castleBaseWallPairing'
 import { type DropFix, getDropFix } from '../data/dropFix'
-import { includeFortressBannerPairs } from '../data/fortressBanner'
 import type { PlacementPreviewProblem } from '../data/placementPreview'
 import useBoundStore from '../store/store'
 import {
@@ -23,12 +22,9 @@ export function useSelectionFix() {
     .reverse()
     .find((uid) => conflictedPieceUIDs.includes(uid))
   const dropFix = useMemo(() => {
-    // Only for one piece, and not for the pairs that move together
-    const moving = includeFortressBannerPairs(
-      includeCastleBaseWallPairs(
-        boardPieces.filter(({ uid }) => selectedPieceIDs.includes(uid)),
-        boardPieces,
-      ),
+    // Only for one piece, and not for a wall and its base, which move together
+    const moving = includeCastleBaseWallPairs(
+      boardPieces.filter(({ uid }) => selectedPieceIDs.includes(uid)),
       boardPieces,
     )
     if (moving.length !== 1) return null

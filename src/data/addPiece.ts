@@ -48,7 +48,6 @@ import {
 } from './hexGrid/pieceCells'
 import { GLYPH_SURFACE_MESSAGE, isOverlaySurface } from './overlayCellConflicts'
 import { findIdenticalPiece, IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
-import { getFortressBannerBattlement } from './fortressBanner'
 
 import { type ReportConflict, hexConflictContact } from './conflictContact'
 
@@ -439,26 +438,9 @@ export function addPiece({
       addPieceError = { message: 'Unable to place battlement', error }
     }
   }
-  // FORTRESS BANNER: a separate piece which clips onto its exact battlement.
+  // FORTRESS BANNER: a separate piece; without a battlement it is unsupported.
   else if (piece.id === Pieces.fortressBanner) {
-    const hasBattlement = Boolean(
-      getFortressBannerBattlement(
-        {
-          inventoryID: piece.id,
-          pieceCoords: originOfTile,
-          altitude: placementAltitude,
-          rotation,
-        },
-        newBoardPieces,
-      ),
-    )
-    if (hasBattlement || permissive) {
-      addBoardPiece(rotation)
-    } else {
-      addPieceError = {
-        message: 'Fortress Banner can only be placed on a battlement.',
-      }
-    }
+    addBoardPiece(rotation)
   }
 
   // ALL PIECES BELOW ARE RENDERED FROM BOARD HEXES

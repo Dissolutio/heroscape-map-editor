@@ -2,7 +2,6 @@ import type { CameraControls } from '@react-three/drei'
 import { useCallback, useMemo, useRef, type RefObject } from 'react'
 import { Vector3 } from 'three'
 import { includeCastleBaseWallPairs } from '../data/castleBaseWallPairing'
-import { includeFortressBannerPairs } from '../data/fortressBanner'
 import { mapTableHexes } from '../data/fitMapToPieces'
 import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement'
 import {
@@ -42,10 +41,7 @@ function getMovePieces(state: SelectionState) {
   const selected = state.boardPieces.filter((piece) =>
     state.selectedPieceIDs.includes(piece.uid),
   )
-  return includeFortressBannerPairs(
-    includeCastleBaseWallPairs(selected, state.boardPieces),
-    state.boardPieces,
-  )
+  return includeCastleBaseWallPairs(selected, state.boardPieces)
 }
 
 function getMarkerMoveStatus(

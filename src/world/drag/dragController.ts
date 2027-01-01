@@ -61,12 +61,10 @@ import {
   shouldRotateDragWithWheel,
   shouldShowWheelHint,
 } from '../../data/dragRotation'
+import { type EdgeAim, getHexEdgeMidpoint } from '../../data/edgeAim'
 import {
-  type FortressBannerAim,
-  aimFortressBanner,
-  getFortressBannerFits,
-  getHexEdgeMidpoint,
-  turnFortressBannerAim,
+  getBattlementAim,
+  getFortressBannerEdge,
 } from '../../data/fortressBannerAim'
 import {
   findNearestFittingTableHex,
@@ -135,10 +133,9 @@ let dragged: {
 let lastCancelReason: DragCancelReason | null = null
 let targetKey = ''
 let rotationSteps = 0
-let bannerAim: FortressBannerAim | null = null
 let addonAim: LaurAddonAim | null = null
 let addonFreeRotation = 0
-let battlementAim: FortressBannerAim | null = null
+let battlementAim: EdgeAim | null = null
 let wheelAccumulator = initialWheelRotationAccumulator
 let wheelListenerActive = false
 let hasShownWheelHint = false
@@ -740,7 +737,6 @@ function onWindowPointerMoveCapture(event: PointerEvent) {
       forgetStoppedHovers()
       setPreview(null)
       rotationSteps = 0
-      bannerAim = null
       addonAim = null
       battlementAim = null
       wheelAccumulator = initialWheelRotationAccumulator
@@ -970,19 +966,7 @@ function applyRotationStep(step: -1 | 1) {
     }
     return
   }
-  // Turning a banner by hand goes round the battlements that are there.
-  const turned =
-    bannerAim && dragged?.target?.pointerHex.id === bannerAim.hexID
-      ? turnFortressBannerAim(bannerAim, step)
-      : null
-  if (turned && dragged) {
-    bannerAim = turned
-    rotationSteps = normalizeRotationSteps(
-      turned.rotation - dragged.bp.rotation,
-    )
-  } else {
-    rotationSteps = normalizeRotationSteps(rotationSteps + step)
-  }
+  rotationSteps = normalizeRotationSteps(rotationSteps + step)
   if (dragged?.target) {
     setTarget(dragged.target.pointerHex, dragged.targetWorldPoint)
   } else {
@@ -1236,7 +1220,6 @@ function beginPress(
   dragPointerScreen = getGhostScreenPoint(event)
   targetKey = ''
   rotationSteps = 0
-  bannerAim = null
   addonAim = null
   addonFreeRotation = bp.rotation
   battlementAim = null
@@ -1361,6 +1344,9 @@ export function reportDragTargetHex(
   }
   if (hex && paintStroke(hex, worldPoint)) return true
   if (state.phase !== 'dragging' || !dragged || !hex) return false
+  const battlement = getPointedBattlementAim(screenPoint)
+  if (battlement)
+    return reportResolvedDragTarget(battlement.hex, undefined, battlement.point)
   const shifted = getTouchOffsetTarget(hex, worldPoint, screenPoint)
   const shiftedOwnerUID =
     activePointerType === 'touch' ? shifted.hex.boardPieceUID : ownerUID
@@ -1433,6 +1419,39 @@ function reportResolvedDragTarget(
   hitThisMove = true
   setTarget(targetHex, worldPoint)
   return true
+}
+
+/** The battlement model a dragged banner points at, above the finger on touch. */
+function getPointedBattlementAim(screenPoint?: { x: number; y: number }) {
+  if (
+    !screenPoint ||
+    !getR3F ||
+    dragged?.members.length !== 1 ||
+    dragged.bp.inventoryID !== Pieces.fortressBanner
+  )
+    return
+  const { camera, gl, scene } = getR3F()
+  const bounds = gl.domElement.getBoundingClientRect()
+  if (!bounds.width || !bounds.height) return
+  const y = screenPoint.y - (activePointerType === 'touch' ? 64 : 0)
+  touchRaycaster.setFromCamera(
+    touchPointerNdc.set(
+      ((screenPoint.x - bounds.left) / bounds.width) * 2 - 1,
+      -(((y - bounds.top) / bounds.height) * 2 - 1),
+    ),
+    camera,
+  )
+  const { boardHexes, boardPieces } = useBoundStore.getState()
+  let nearest: { uid: string; distance: number } | undefined
+  scene.traverseVisible((object) => {
+    const { boardPieceUID, inventoryID } = object.userData
+    if (!boardPieceUID || inventoryID !== Pieces.battlement) return
+    const [hit] = touchRaycaster.intersectObject(object)
+    if (hit && (!nearest || hit.distance < nearest.distance))
+      nearest = { uid: boardPieceUID, distance: hit.distance }
+  })
+  const battlement = boardPieces.find(({ uid }) => uid === nearest?.uid)
+  return battlement && getBattlementAim(battlement, boardHexes)
 }
 
 function getTouchOffsetTarget(
@@ -1699,25 +1718,14 @@ function setTarget(
     dragged.members.length === 1 &&
     worldPoint
   ) {
-    const { boardHexes, boardPieces, hexMap } = store
-    bannerAim = aimFortressBanner(
-      bannerAim,
+    addonRotation = getFortressBannerEdge(
       hex,
       worldPoint,
-      getFortressBannerFits(
-        hex,
-        { boardHexes, boardPieces, hexMap, setsUsed: hexMap.setsUsed },
-        dragged.bp.uid,
-        policy,
-      ),
-      normalizeRotationSteps(dragged.bp.rotation + rotationSteps),
+      dragged.bp.rotation + rotationSteps,
+      store,
+      policy,
     )
-    if (bannerAim) {
-      rotationSteps = normalizeRotationSteps(
-        bannerAim.rotation - dragged.bp.rotation,
-      )
-      aimPoint = getHexEdgeMidpoint(hex, bannerAim.rotation)
-    }
+    aimPoint = getHexEdgeMidpoint(hex, addonRotation)
   }
   const keyRotation = addonRotation ?? rotationSteps
   const key = `${getDragTargetKey(
@@ -2030,7 +2038,6 @@ function cancel(reason: DragCancelReason) {
   dragPointerScreen = null
   targetKey = ''
   rotationSteps = 0
-  bannerAim = null
   addonAim = null
   addonFreeRotation = 0
   battlementAim = null
@@ -2058,7 +2065,6 @@ function end() {
   dragPointerScreen = null
   targetKey = ''
   rotationSteps = 0
-  bannerAim = null
   battlementAim = null
   wheelAccumulator = initialWheelRotationAccumulator
   restoreCamera()

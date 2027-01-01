@@ -1021,14 +1021,11 @@ describe('group rotation with attached pieces', () => {
 
   it.each([
     ['3D', 'free', ['battlement', 'banner']],
-    ['3D, banner only', 'free', ['banner']],
-    ['3D, battlement only', 'free', ['battlement']],
     ['3D, with land', 'free', ['banner', 'battlement', 'land']],
     ['2D', 'birdsEye', ['battlement', 'banner']],
-    ['2D, banner only', 'birdsEye', ['banner']],
     ['2D, with land', 'birdsEye', ['banner', 'battlement', 'land']],
   ] as const)(
-    'turns a banner with its battlement: %s',
+    'turns a banner selected with its battlement: %s',
     async (_, mode, uids) => {
       const { rotateSelectedPieces, rotateSelectedPiecesWithWheel } =
         await import('../controls/rotateSelectedPieces')
@@ -1048,6 +1045,25 @@ describe('group rotation with attached pieces', () => {
       }
     },
   )
+
+  it.each([
+    ['banner', 'battlement', 'free'],
+    ['battlement', 'banner', 'free'],
+    ['banner', 'battlement', 'birdsEye'],
+    ['battlement', 'banner', 'birdsEye'],
+  ] as const)('turns a %s without its %s: %s', async (uid, other, mode) => {
+    const { rotateSelectedPieces } = await import(
+      '../controls/rotateSelectedPieces'
+    )
+    loadStore([land, battlement, banner])
+    store.setState({ cameraMode: mode, selectedPieceIDs: [uid] })
+    const before = poseOf(other)
+
+    expect(rotateSelectedPieces(1)).toBe(true)
+
+    expect(poseOf(uid).rotation).toBe((before.rotation + 1) % 6)
+    expect(poseOf(other)).toEqual(before)
+  })
 
   it('turns a banner and battlement around any pivot', () => {
     loadStore([land, battlement, banner])

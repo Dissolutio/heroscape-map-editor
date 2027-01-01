@@ -684,8 +684,6 @@ describe('placementBlockedMessages', () => {
         'This piece cannot be placed exactly on that level.',
       fortressBannerAlreadyPlaced:
         'Only one Fortress Banner can be attached to a battlement.',
-      notOnFortressBannerBattlement:
-        'Fortress Banner can only be placed on a battlement.',
     })
     expect(placementBlockedMessages.landTileNotOnHex).toBeUndefined()
     expect(placementBlockedMessages.notAHex).toBeUndefined()

@@ -210,7 +210,15 @@ export const MapBoardPiece3D = memo(function MapBoardPiece3D(
       ] ?? { ...support, ...pointerCoords }
       if (reportObjectiveMarkerDragTarget(targetHex, e)) return
     }
-    if (!isDragging()) return
+    if (!isDragging()) {
+      // The banner pen aims at the battlement, not at the hex behind it
+      if (
+        props.bp.inventoryID === Pieces.battlement &&
+        useBoundStore.getState().penMode === Pieces.fortressBanner
+      )
+        e.stopPropagation()
+      return
+    }
     if (
       reportDragTargetHex(
         support,
@@ -517,7 +525,7 @@ const MapBoardPiece3DModel = ({
         userData={{ fortressUID: uid }}
       >
         <Suspense fallback={<ModelLoader />}>
-          <Battlement pid={uid} />
+          <Battlement pid={uid} onPointerUpPaintPiece={onPointerUpPaintPiece} />
         </Suspense>
       </group>
     )

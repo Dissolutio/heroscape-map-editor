@@ -8,7 +8,7 @@ import {
   paintBattlementStrokeEdge,
 } from '../data/battlementPlacement'
 import { worldToCube } from '../data/dragMove'
-import { getHexEdgeMidpoint } from '../data/fortressBannerAim'
+import { getHexEdgeMidpoint } from '../data/edgeAim'
 import { getPieceEdgeId } from '../data/hexGrid/pieceFeatures'
 import { piecesSoFar } from '../data/pieces'
 import { getPlacementPolicy, resolvePlacement } from '../data/placement'

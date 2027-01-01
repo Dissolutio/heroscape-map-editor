@@ -3,8 +3,8 @@ import { Pieces } from '../types'
 import { HEXGRID_HEX_APOTHEM } from '../utils/constants'
 import { cubeToPixel } from '../utils/hex-utils'
 import { getAttachedPieceSupport } from './attachedPieceSupport'
-import type { FortressBannerAim } from './fortressBannerAim'
-import { aimFortressBanner, getHexEdgeMidpoint } from './fortressBannerAim'
+import type { EdgeAim } from './edgeAim'
+import { aimAtEdge, getHexEdgeMidpoint } from './edgeAim'
 import { getPieceEdgeId } from './hexGrid/pieceFeatures'
 import type { IgnoredPieceUIDs } from './ignoredPieceUIDs'
 import { toIgnoredPieceUIDSet } from './ignoredPieceUIDs'
@@ -72,12 +72,12 @@ export function getBattlementOuterEdges(
 }
 
 export function aimBattlementEdge(
-  previous: FortressBannerAim | null,
+  previous: EdgeAim | null,
   pointerHex: BoardHex,
   worldPoint: { x: number; z: number } | undefined,
   outerEdges: number[],
   penRotation: number,
-): FortressBannerAim {
+): EdgeAim {
   const fits = outerEdges
   const rotation = ((penRotation % 6) + 6) % 6
   // With no outer edge it holds still, so it doesn't spin across the table.
@@ -102,7 +102,7 @@ export function aimBattlementEdge(
     }
   }
   return (
-    aimFortressBanner(previous, pointerHex, worldPoint, fits, rotation) ?? {
+    aimAtEdge(previous, pointerHex, worldPoint, fits, rotation) ?? {
       hexID: pointerHex.id,
       fits,
       over: rotation,
@@ -111,7 +111,7 @@ export function aimBattlementEdge(
   )
 }
 
-let penAim: FortressBannerAim | null = null
+let penAim: EdgeAim | null = null
 let penAimBoardPieces: PlacementBoard['boardPieces'] | undefined
 
 export function getBattlementPenAim(
