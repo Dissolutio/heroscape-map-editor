@@ -25,6 +25,6 @@ export function installCtrlWheelZoom(element: HTMLElement) {
     window.removeEventListener('keydown', onKey, true)
     window.removeEventListener('keyup', onKey, true)
     window.removeEventListener('blur', onBlur)
-    element.removeEventListener('wheel', onWheel, true)
+    element.removeEventListener('wheel', onWheel, { capture: true })
   }
 }
