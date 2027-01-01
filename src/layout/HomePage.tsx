@@ -50,6 +50,7 @@ import CropMapPortraitDialog from './CropMapPortraitDialog'
 import EditMapFormDialog from './EditMapFormDialog'
 import { HeaderNav } from './HeaderNav'
 import LoadMapFromUrlDialog from './LoadMapFromUrlDialog'
+import MapQrCodeDialog from './MapQrCodeDialog'
 import MyMapsDialog from './MyMapsDialog'
 import { LoadFileHiddenInputs } from './LoadFileHiddenInputs'
 import { DIALOGS } from './dialogNames'
@@ -537,6 +538,7 @@ export default function HomePage({
       )}
       <LoadMapFromUrlDialog />
       <MyMapsDialog />
+      <MapQrCodeDialog />
       <LoadFileHiddenInputs />
       <div
         data-hotkey-hints={showHotkeyHints ? 'visible' : 'hidden'}

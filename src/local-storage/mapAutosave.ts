@@ -198,7 +198,8 @@ function notifyMapStorageRisk() {
   )
 }
 
-function keepInMyMaps(map: MapSnapshot): MapStorageResult {
+/** Keeps a map without waiting for an edit, e.g. one scanned from a QR code. */
+export function keepInMyMaps(map: MapSnapshot): MapStorageResult {
   const result = saveToMyMaps(map)
   if (result.ok && map.boardPieces.length > 0) notifyMapStorageRisk()
   return result

@@ -1,6 +1,7 @@
 import { isEqual } from 'lodash'
 import { nanoid } from 'nanoid'
 import type { MapFileState } from '../types'
+import { encodeBoardPiecesToIds } from '../utils/map-utils'
 import { isHexMap } from '../utils/type-checker'
 import { type LoadedLocalMap, readMapFromLocalStorage } from './get-local-item'
 import { LS_KEYS } from './keys'
@@ -143,6 +144,28 @@ export function withOwnMapID<T extends MapFileState>(
     return map
   }
   return { ...map, hexMap: { ...map.hexMap, id: nanoid() } }
+}
+
+/** What a link says about a map. Pieces get new uids each time it is opened. */
+const linkContent = ({ hexMap, boardPieces }: MapFileState | MapSnapshot) => {
+  const { id, mapNotes, mapPortraitBase64, objectiveMarkers, ...map } = hexMap
+  return JSON.parse(
+    JSON.stringify({
+      map,
+      pieces: encodeBoardPiecesToIds(boardPieces).sort(),
+      markers: (objectiveMarkers ?? []).map(({ uid, ...marker }) => marker),
+    }),
+  )
+}
+
+/** The map in My maps that a link was made from, or that it was kept as. */
+export function findMyMapFromLink(map: MapFileState): LoadedLocalMap | null {
+  const wanted = linkContent(map)
+  const same = listMyMaps().find(({ id }) => {
+    const stored = readStored(keyOf(id))
+    return stored && isEqual(linkContent(stored), wanted)
+  })
+  return same ? readMyMap(same.id) : null
 }
 
 /** Once: the map saved before there was a My maps becomes its first entry. */

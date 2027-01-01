@@ -8,4 +8,5 @@ export const DIALOGS = {
   viewPiecesGrid: 'viewPiecesGrid',
   loadFromUrl: 'loadFromUrl',
   myMaps: 'myMaps',
+  mapQrCode: 'mapQrCode',
 }
