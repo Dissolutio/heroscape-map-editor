@@ -190,6 +190,11 @@ const RESIZE_SHIFT_SAFE_HOTKEYS = new Set([
   'redoWorld',
 ])
 
+const PICTURE_HOTKEYS = new Set([
+  'incrementViewingLevel',
+  'decrementViewingLevel',
+])
+
 function getLevelLimits(state: AppState) {
   return {
     allowedMaxLevel: getBoardPiecesMaxLevel(
@@ -240,11 +245,14 @@ export const useApplyHotkeys = ({
   mapGroupRef,
   hotkeyConfig,
   isResizing,
+  isFramingPicture = false,
 }: {
   cameraControlsRef: RefObject<CameraControls>
   mapGroupRef: RefObject<Group<Object3DEventMap>>
   hotkeyConfig: { [key: string]: string | undefined }
   isResizing: boolean
+  /** Picture mode, before the picture: only the level keys work. */
+  isFramingPicture?: boolean
 }) => {
   const lastNonDragRotationAt = useRef<number | null>(null)
   const penMode = useBoundStore((s) => s.penMode)
@@ -617,7 +625,8 @@ export const useApplyHotkeys = ({
     return (
       action !== undefined &&
       actionMap[action] !== undefined &&
-      (!isResizing || RESIZE_SHIFT_SAFE_HOTKEYS.has(action))
+      (!isResizing || RESIZE_SHIFT_SAFE_HOTKEYS.has(action)) &&
+      (!isFramingPicture || PICTURE_HOTKEYS.has(action))
     )
   })
   useHotkeys(
@@ -627,7 +636,9 @@ export const useApplyHotkeys = ({
       if (action) actionMap[action]?.()
     },
     {
-      enabled: !isTakingPicture && currentDialog !== DIALOGS.cropMapPortrait,
+      enabled:
+        (!isTakingPicture || isFramingPicture) &&
+        currentDialog !== DIALOGS.cropMapPortrait,
       enableOnFormTags: false,
       enableOnContentEditable: false,
     },

@@ -120,6 +120,15 @@
     right: max(12px, env(safe-area-inset-right));
     left: auto;
   }
+  /* Beside the close button, clear of the middle of the map. */
+  .picture-mode-level {
+    left: calc(max(12px, env(safe-area-inset-left)) + 52px);
+    transform: none;
+  }
+  .picture-framing[data-left-handed="true"] .picture-mode-level {
+    right: calc(max(12px, env(safe-area-inset-right)) + 52px);
+    left: auto;
+  }
   .picture-framing[data-left-handed="true"] .picture-mode-toolbar {
     right: auto;
     left: max(12px, env(safe-area-inset-left));

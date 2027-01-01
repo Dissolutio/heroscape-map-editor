@@ -74,6 +74,7 @@ let maxLevelCache: {
 } = { level: 0 }
 
 type PictureSession = {
+  viewingLevel: number
   cameraMode: AppState['cameraMode']
   position: [number, number, number] | null
   target: [number, number, number] | null
@@ -213,6 +214,7 @@ export default function HomePage({
     const highQuality =
       state.useHighQualityForPicture && !highQualityUnavailable
     pictureSession.current = {
+      viewingLevel: state.viewingLevel,
       cameraMode: state.cameraMode,
       position: position ? [position.x, position.y, position.z] : null,
       target: target ? [target.x, target.y, target.z] : null,
@@ -254,6 +256,10 @@ export default function HomePage({
     state.toggleHoveredHex(undefined)
     state.toggleHoveredWorldPoint(undefined)
     state.setLaurAddonAim(null)
+    // The whole map, also when only its lower levels were in view
+    state.toggleViewingLevel(
+      getBoardPiecesMaxLevel(state.boardPieces, state.boardHexes),
+    )
     state.toggleIsTakingPicture(true)
     setUseAsMapPicture(true)
     setCapturedPicture('')
@@ -287,6 +293,7 @@ export default function HomePage({
       }
       state.toggleIsLightsAndShadowsRender(session.lights)
       state.setCameraMode(session.cameraMode)
+      state.toggleViewingLevel(session.viewingLevel)
     } catch (error) {
       console.error('Could not fully restore picture mode state', error)
     } finally {
@@ -343,6 +350,9 @@ export default function HomePage({
       })
     // Clear of the bar, which is below the map or beside it
     const view = canvas.getBoundingClientRect()
+    const levels = document
+      .querySelector('.picture-mode-level')
+      ?.getBoundingClientRect()
     const bar = toolbar.getBoundingClientRect()
     const isBeside = bar.width < view.width / 2 && bar.height > view.height / 2
     const isLeft = isBeside && bar.left < view.width / 2
@@ -356,7 +366,11 @@ export default function HomePage({
       left: -1 + (2 * inset.left) / view.width,
       right: 1 - (2 * inset.right) / view.width,
       bottom: -1 + (2 * inset.bottom) / view.height,
-      top: 1 - (2 * margin) / view.height,
+      // Under the level buttons, except where height is short
+      top:
+        1 -
+        (2 * (margin + (levels && !isBeside ? levels.bottom - view.top : 0))) /
+          view.height,
     })
   }
 
@@ -463,6 +477,7 @@ export default function HomePage({
     cameraControlsRef,
     mapGroupRef,
     isResizing,
+    isFramingPicture: pictureStep === 'framing',
   })
 
   useEffect(() => {
@@ -634,6 +649,7 @@ export default function HomePage({
             cameraControlsRef={cameraControlsRef}
             onTakePicture={takePicture}
             onFitMap={fitPictureMap}
+            levelActions={buildActions}
             onClose={() => void closePictureMode()}
             onRetake={() => {
               setCapturedPicture('')

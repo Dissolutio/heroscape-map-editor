@@ -205,6 +205,35 @@ canvas {
   color: var(--card-foreground);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
 }
+/* At the top in the middle; beside the close button on a phone held sideways. */
+.picture-mode-level {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  padding: 0 4px;
+  color: var(--card-foreground);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+/* Higher levels won't be in the picture. */
+.picture-mode-level[data-below-top="true"] {
+  border-color: var(--warning);
+}
+.picture-mode-level[data-below-top="true"] output {
+  color: var(--warning);
+  font-weight: 700;
+}
 .picture-mode-toolbar {
   position: absolute;
   right: max(12px, env(safe-area-inset-right));
