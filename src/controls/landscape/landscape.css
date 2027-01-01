@@ -105,6 +105,86 @@
     border-color: var(--foreground);
     background: var(--card);
   }
+  .picture-mode-toolbar {
+    top: 50%;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: auto;
+    left: auto;
+    width: auto;
+    max-width: min(220px, 28vw);
+    flex-direction: column;
+    transform: translateY(-50%);
+  }
+  .picture-framing[data-left-handed="true"] .picture-mode-toolbar {
+    right: auto;
+    left: max(12px, env(safe-area-inset-left));
+  }
+  .picture-framing .picture-mode-toolbar > button {
+    width: 100%;
+  }
+  .picture-mode-angle-desktop {
+    display: none;
+  }
+  .picture-mode-angle-phone {
+    display: inline-flex;
+  }
+  .picture-mode-shutter {
+    width: 52px;
+    height: 52px;
+    min-width: 52px;
+  }
+  .picture-mode-settings {
+    display: none;
+  }
+  .picture-framing[data-options-open="true"] .picture-mode-settings {
+    position: fixed;
+    display: flex;
+    top: 50%;
+    right: calc(12px + 72px);
+    bottom: auto;
+    left: auto;
+    flex-direction: column;
+    gap: 12px;
+    width: min(340px, 42vw);
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--card);
+    padding: 14px;
+    color: var(--card-foreground);
+    box-shadow: 0 4px 18px color-mix(in srgb, black 24%, transparent);
+    transform: translateY(-50%);
+  }
+  .picture-mode-camera-settings {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .picture-framing[data-options-open="true"] .picture-mode-light-settings {
+    position: static;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    padding: 12px 0 0;
+    box-shadow: none;
+  }
+  .picture-framing[data-options-open="true"][data-left-handed="true"]
+    .picture-mode-settings {
+    right: auto;
+    left: calc(12px + 72px);
+  }
+  .picture-review {
+    flex-direction: row;
+  }
+  .picture-review-panel {
+    width: min(300px, 38vw);
+  }
+  .picture-review[data-left-handed="true"] {
+    flex-direction: row-reverse;
+  }
   .land-views button {
     min-width: 50px;
   }

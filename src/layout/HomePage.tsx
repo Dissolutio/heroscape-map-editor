@@ -19,6 +19,7 @@ import useAppUpdater from '../hooks/useAppUpdater'
 import useAutoLoadMapFile from '../hooks/useAutoLoadMapFile'
 import { useBackButton } from '../hooks/useBackButton'
 import { useMediaQuery } from '../hooks/useMediaQuery'
+import useEvent from '../hooks/useEvent'
 import useShipBowDeckJoinNotice from '../hooks/useShipBowDeckJoinNotice'
 import { EditPieceInventoryDialog } from '../inventory/EditPieceInventoryDialog'
 import ViewMapInventoryDialog from '../inventory/ViewMapInventoryDialog'
@@ -31,8 +32,16 @@ import {
 import { useLocalPieceInventory } from '../local-storage/useLocalPieceInventory'
 import { getStartingViewingLevel } from '../data/birdsEyeLevelCommands'
 import useBoundStore, { type AppState } from '../store/store'
+import { saveMapPortraitWithoutUndo } from '../store/store'
 import { lazyWithRetry } from '../utils/lazyWithRetry'
 import { getBoardPiecesMaxLevel } from '../utils/map-utils'
+import { canvasToMapPortrait } from '../utils/mapPortrait'
+import { getContentBounds } from '../data/contentBounds'
+import { getContentBoundsBox } from '../utils/camera-utils'
+import { HEXGRID_HEX_RADIUS } from '../utils/constants'
+import { EVENTS } from '../utils/constants'
+import { Vector3 } from 'three'
+import { useSnackbar } from 'notistack'
 import ThreeDLoadingFallback from '../world/ThreeDLoadingFallback'
 import CreateMapFormDialog from './CreateMapFormDialog'
 import CropMapPortraitDialog from './CropMapPortraitDialog'
@@ -52,12 +61,27 @@ const PiecesGridDialog = lazyWithRetry(() => import('./PiecesGridDialog'))
 import { useApplyHotkeys } from '../controls/useApplyHotkeys'
 import { useHotkeyConfig } from '../controls/useHotkeyConfig'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
+import MapPictureMode from './MapPictureMode'
+import { TOUCH_FIRST_MEDIA_QUERY } from '../hooks/useMediaQuery'
 
 let maxLevelCache: {
   pieces?: AppState['boardPieces']
   hexes?: AppState['boardHexes']
   level: number
 } = { level: 0 }
+
+type PictureSession = {
+  cameraMode: AppState['cameraMode']
+  position: [number, number, number] | null
+  target: [number, number, number] | null
+  zoom: number
+  cameraFov: number
+  isAutomaticCameraFov: boolean
+  isOrthoCam: boolean
+  graphicsTier: AppState['graphicsTier']
+  lights: boolean
+  lookSettings: AppState['lookSettings']
+}
 
 // Selectors run on every store change, hover included: only walk a new board.
 function selectMaxLevel({ boardPieces, boardHexes }: AppState) {
@@ -130,6 +154,15 @@ export default function HomePage({
   const [whatsNewEntries, setWhatsNewEntries] = useState<ReleaseNoteEntry[]>([])
   const [settingsOpen, setSettingsOpen] = useState(false)
   const settingsTrigger = useRef<HTMLButtonElement>(null)
+  const [pictureStep, setPictureStep] = useState<'off' | 'framing' | 'review'>(
+    'off',
+  )
+  const [capturedPicture, setCapturedPicture] = useState('')
+  const [pictureCropOpen, setPictureCropOpen] = useState(false)
+  const [useAsMapPicture, setUseAsMapPicture] = useState(true)
+  const pictureSession = useRef<PictureSession | null>(null)
+  const { publish } = useEvent()
+  const { enqueueSnackbar } = useSnackbar()
   const theme = useResolvedTheme()
   React.useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -150,8 +183,210 @@ export default function HomePage({
       delete root.dataset.hand
     }
   }, [isLeftHandedLayout, isPhone])
-  useBackButton(settingsOpen && isPhone, closeSettings)
   const isLandscape = useMediaQuery(PHONE_LANDSCAPE_QUERY)
+  const isTouchFirst = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
+  const leftHandedLayout = useBoundStore((s) => s.isLeftHandedLayout)
+  useBackButton(settingsOpen && isPhone && pictureStep === 'off', closeSettings)
+
+  function enterPictureMode() {
+    if (pictureStep !== 'off') return
+    const state = useBoundStore.getState()
+    const controls = cameraControlsRef.current
+    const position = controls?.getPosition(new Vector3())
+    const target = controls?.getTarget(new Vector3())
+    const highQualityUnavailable =
+      state.textureLoadStatus === 'loading' ||
+      state.textureLoadStatus === 'fallback' ||
+      state.textureLoadStatus === 'error'
+    const highQuality =
+      state.useHighQualityForPicture && !highQualityUnavailable
+    pictureSession.current = {
+      cameraMode: state.cameraMode,
+      position: position ? [position.x, position.y, position.z] : null,
+      target: target ? [target.x, target.y, target.z] : null,
+      zoom: controls?.camera.zoom ?? 1,
+      cameraFov: state.cameraFov,
+      isAutomaticCameraFov: state.isAutomaticCameraFov,
+      isOrthoCam: state.isOrthoCam,
+      graphicsTier: state.graphicsTier,
+      lights: state.isLightsAndShadowsRender,
+      lookSettings: {
+        ...state.lookSettings,
+        keyDirection: [...state.lookSettings.keyDirection],
+      },
+    }
+    const pictureZoom = pictureSession.current.zoom
+    if (state.cameraMode === 'birdsEye') {
+      state.setCameraMode('free')
+      window.requestAnimationFrame(() => {
+        const controls = cameraControlsRef.current
+        if (!controls || !position || !target) return
+        controls.setLookAt(
+          position.x,
+          position.y,
+          position.z,
+          target.x,
+          target.y,
+          target.z,
+          false,
+        )
+        if (state.isOrthoCam) controls.zoomTo(pictureZoom, false)
+      })
+    }
+    state.setPictureCaptureOptions({
+      transparentBackground: state.lookSettings.transparentPictureBackground,
+      highQuality,
+    })
+    state.toggleHoveredPieceID('')
+    state.toggleHoveredHex(undefined)
+    state.toggleHoveredWorldPoint(undefined)
+    state.setLaurAddonAim(null)
+    state.toggleIsTakingPicture(true)
+    setUseAsMapPicture(true)
+    setCapturedPicture('')
+    setPictureStep('framing')
+    if (highQuality) void state.setGraphicsTier('high')
+  }
+
+  const closePictureMode = React.useCallback(async () => {
+    const session = pictureSession.current
+    if (!session) return
+    const state = useBoundStore.getState()
+    const transparentPreference =
+      state.lookSettings.transparentPictureBackground
+    try {
+      state.setLookSettings({
+        ...session.lookSettings,
+        transparentPictureBackground: transparentPreference,
+      })
+      state.setCameraFov(session.cameraFov)
+      state.setAutomaticCameraFov(session.isAutomaticCameraFov)
+      state.toggleIsOrthoCam(session.isOrthoCam)
+      try {
+        await state.setGraphicsTier(session.graphicsTier)
+      } catch (error) {
+        console.error(
+          'Could not restore graphics quality after picture mode',
+          error,
+        )
+      }
+      state.toggleIsLightsAndShadowsRender(session.lights)
+      state.setCameraMode(session.cameraMode)
+      await new Promise<void>((resolve) =>
+        window.requestAnimationFrame(() => resolve()),
+      )
+      const controls = cameraControlsRef.current
+      if (controls && session.position && session.target) {
+        controls.setLookAt(...session.position, ...session.target, false)
+        if (session.isOrthoCam || session.cameraMode === 'birdsEye') {
+          controls.zoomTo(session.zoom, false)
+        }
+      }
+    } catch (error) {
+      console.error('Could not fully restore picture mode state', error)
+    } finally {
+      state.toggleIsTakingPicture(false)
+      state.setPictureCaptureOptions(null)
+      pictureSession.current = null
+      setPictureCropOpen(false)
+      setCapturedPicture('')
+      setPictureStep('off')
+    }
+  }, [])
+
+  const handlePictureCaptured = React.useCallback((picture: string) => {
+    setCapturedPicture(picture)
+    setPictureStep('review')
+  }, [])
+
+  async function takePicture() {
+    for (let frame = 0; frame < 3; frame += 1) {
+      await new Promise<void>((resolve) =>
+        window.requestAnimationFrame(() => resolve()),
+      )
+    }
+    if (!publish(EVENTS.savePng)) {
+      enqueueSnackbar('Could not capture the map picture', {
+        variant: 'error',
+      })
+    }
+  }
+
+  function fitPictureMap() {
+    const state = useBoundStore.getState()
+    const controls = cameraControlsRef.current
+    if (!controls) return
+    const box = getContentBoundsBox(
+      getContentBounds(state.boardPieces, state.hexMap.objectiveMarkers ?? []),
+    )
+    box.expandByScalar(HEXGRID_HEX_RADIUS * 1.5)
+    const sidePadding =
+      isTouchFirst && isLandscape ? (leftHandedLayout ? 92 : 16) : 16
+    controls.fitToBox(box, true, {
+      paddingLeft: sidePadding,
+      paddingRight: isTouchFirst && isLandscape && !leftHandedLayout ? 92 : 16,
+      paddingTop: 16,
+      paddingBottom: isTouchFirst && !isLandscape ? 96 : 24,
+    })
+  }
+
+  const changePictureQuality = React.useCallback((enabled: boolean) => {
+    const state = useBoundStore.getState()
+    if (enabled) {
+      void state.setGraphicsTier('high')
+      return
+    }
+    const session = pictureSession.current
+    if (!session) return
+    void state.setGraphicsTier(session.graphicsTier).finally(() => {
+      useBoundStore.getState().toggleIsLightsAndShadowsRender(session.lights)
+    })
+  }, [])
+
+  async function finishPicture() {
+    if (useAsMapPicture && capturedPicture) {
+      try {
+        const image = new Image()
+        image.src = capturedPicture
+        await image.decode()
+        const state = useBoundStore.getState()
+        const transparent =
+          state.pictureCaptureOptions?.transparentBackground ??
+          state.lookSettings.transparentPictureBackground
+        saveMapPortraitWithoutUndo(
+          canvasToMapPortrait(
+            image,
+            image.naturalWidth,
+            image.naturalHeight,
+            transparent,
+          ),
+        )
+      } catch (error) {
+        console.error('Could not save the map picture', error)
+        enqueueSnackbar('Could not save the map picture', {
+          variant: 'error',
+        })
+        return
+      }
+    }
+    await closePictureMode()
+  }
+
+  useBackButton(pictureStep !== 'off', () => {
+    if (pictureCropOpen) setPictureCropOpen(false)
+    else void closePictureMode()
+  })
+  useEffect(() => {
+    if (pictureStep === 'off') return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || pictureCropOpen) return
+      event.preventDefault()
+      event.stopPropagation()
+      void closePictureMode()
+    }
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => window.removeEventListener('keydown', handleKeyDown, true)
+  }, [closePictureMode, pictureCropOpen, pictureStep])
   const [unread, setUnread] = useState(0)
   const startupCheckHandled = useRef(false)
 
@@ -256,6 +491,14 @@ export default function HomePage({
       <CreateMapFormDialog />
       <EditMapFormDialog />
       <CropMapPortraitDialog />
+      {pictureCropOpen && (
+        <CropMapPortraitDialog
+          open
+          picture={capturedPicture}
+          onSave={setCapturedPicture}
+          onClose={() => setPictureCropOpen(false)}
+        />
+      )}
       <EditPieceInventoryDialog />
       <ViewMapInventoryDialog />
       {hasOpenedPiecesGrid && (
@@ -276,18 +519,23 @@ export default function HomePage({
           margin: 0,
         }}
       >
-        <HeaderNav
-          unread={unread}
-          onOpenWhatsNew={openLatestWhatsNew}
-          settingsRef={settingsTrigger}
-          settingsOpen={settingsOpen}
-          onSettings={() => setSettingsOpen(!settingsOpen)}
-          isResizing={isResizing}
-          setIsResizing={setIsResizing}
-          rail={isLandscape && <LandscapeRail actions={buildActions} />}
-        />
+        {pictureStep === 'off' && (
+          <HeaderNav
+            unread={unread}
+            onOpenWhatsNew={openLatestWhatsNew}
+            settingsRef={settingsTrigger}
+            settingsOpen={settingsOpen}
+            onSettings={() => setSettingsOpen(!settingsOpen)}
+            isResizing={isResizing}
+            setIsResizing={setIsResizing}
+            rail={isLandscape && <LandscapeRail actions={buildActions} />}
+          />
+        )}
         <div ref={setSnackbarRoot} className="snackbar-lane" />
-        <div className="editor-workspace" data-settings-open={settingsOpen}>
+        <div
+          className="editor-workspace"
+          data-settings-open={settingsOpen && pictureStep === 'off'}
+        >
           <div className="editor-main">
             <div className="editor-canvas">
               {isPdfOpen && (
@@ -304,16 +552,18 @@ export default function HomePage({
                     mapFrameRevision={mapFrameRevision}
                     cameraControlsRef={cameraControlsRef}
                     mapGroupRef={mapGroupRef}
+                    onPictureCaptured={handlePictureCaptured}
                   />
                 </Suspense>
               )}
-              {!isPdfOpen && (
+              {!isPdfOpen && pictureStep === 'off' && (
                 <CameraPill
                   cameraControlsRef={cameraControlsRef}
                   mapGroupRef={mapGroupRef}
+                  onTakeMapPicture={enterPictureMode}
                 />
               )}
-              {!isPdfOpen && !isLandscape && (
+              {!isPdfOpen && pictureStep === 'off' && !isLandscape && (
                 <div
                   role="toolbar"
                   aria-label="Mobile build actions"
@@ -327,7 +577,7 @@ export default function HomePage({
                 </div>
               )}
             </div>
-            {!isPdfOpen && (
+            {!isPdfOpen && pictureStep === 'off' && (
               <BuildDock
                 actions={buildActions}
                 cameraControlsRef={cameraControlsRef}
@@ -337,8 +587,32 @@ export default function HomePage({
               />
             )}
           </div>
-          {settingsOpen && <SettingsPanel onClose={closeSettings} />}
+          {settingsOpen && pictureStep === 'off' && (
+            <SettingsPanel onClose={closeSettings} />
+          )}
         </div>
+        {pictureStep !== 'off' && (
+          <MapPictureMode
+            step={pictureStep}
+            picture={capturedPicture}
+            mapName={hexMap.name}
+            isTouch={isTouchFirst}
+            leftHanded={leftHandedLayout}
+            useAsMapPicture={useAsMapPicture}
+            onUseAsMapPictureChange={setUseAsMapPicture}
+            cameraControlsRef={cameraControlsRef}
+            onTakePicture={takePicture}
+            onFitMap={fitPictureMap}
+            onClose={() => void closePictureMode()}
+            onRetake={() => {
+              setCapturedPicture('')
+              setPictureStep('framing')
+            }}
+            onDone={() => void finishPicture()}
+            onCrop={() => setPictureCropOpen(true)}
+            onHighQualityChange={changePictureQuality}
+          />
+        )}
       </div>
     </>
   )

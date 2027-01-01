@@ -662,8 +662,8 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
         {!mapPortraitBase64 && (
           // Plain text, as a touch screen has no hover to explain a greyed row
           <p className="pr-4 pb-2 pl-[42px] text-muted-foreground text-xs">
-            No picture yet. Add one in Edit Map Details, or take one in
-            Settings, on the 3D View tab.
+            No picture yet. Add one in Edit Map Details, or use Take map picture
+            in the camera buttons.
           </p>
         )}
         <Collapse open={isDownloadPhotoOpen}>

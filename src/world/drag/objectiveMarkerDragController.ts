@@ -76,6 +76,7 @@ export function pressObjectiveMarkerForDrag(
   event: ThreeEvent<PointerEvent>,
   uid: string,
 ) {
+  if (useBoundStore.getState().isTakingPicture) return
   event.stopPropagation()
   const markerState = useBoundStore.getState()
   if (
@@ -478,8 +479,7 @@ function restoreCamera() {
     useBoundStore.getState()
   if (cameraControlsRef?.current) {
     cameraControlsRef.current.enabled = !(
-      isCameraDisabled ||
-      isTakingPicture ||
+      (isCameraDisabled && !isTakingPicture) ||
       isDraggingPiece
     )
   }

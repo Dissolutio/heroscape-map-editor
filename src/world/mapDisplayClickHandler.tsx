@@ -109,6 +109,7 @@ export function createEmptyHexClickHandler({
   toggleSelectedPieceID,
 }: EmptyHexClickHandlerDependencies) {
   return (event: ThreeEvent<MouseEvent>, boardHex?: BoardHex) => {
+    if (useBoundStore.getState().isTakingPicture) return
     event.stopPropagation()
     if (event.intersections[0]?.eventObject !== event.eventObject) return
     if (event.button !== 0 || penMode !== SELECT_PEN_MODE) return
@@ -250,6 +251,7 @@ export function createMapClickHandler({
   toggleSelectedPieceID,
 }: ClickHandlerDependencies) {
   return (event: ThreeEvent<PointerEvent>, hex: BoardHex) => {
+    if (useBoundStore.getState().isTakingPicture) return
     event.stopPropagation() // prevent pass through
     if (isPointerReleaseMoved()) return
     // Early out right clicks(event.button=2), middle mouse clicks(1)

@@ -344,11 +344,13 @@ const World = ({
   mapFrameRevision,
   cameraControlsRef,
   mapGroupRef,
+  onPictureCaptured,
 }: {
   cameraControlsRef: React.RefObject<CameraControls>
   mapGroupRef: React.RefObject<Group<Object3DEventMap>>
   isResizing: boolean
   mapFrameRevision: number
+  onPictureCaptured: (picture: string) => void
 }) => {
   useConflictInspectionInput()
   const inspection = useConflictInspection()
@@ -429,11 +431,13 @@ const World = ({
     cancelDragForModeChange()
   }, [cameraMode])
   const handleRightClickPiece = (uid: string) => {
+    if (useBoundStore.getState().isTakingPicture) return
     rightClickPieceID.current = uid
   }
   const handleContainerPointerDown = (
     event: React.PointerEvent<HTMLDivElement>,
   ) => {
+    if (useBoundStore.getState().isTakingPicture) return
     // React passes events from portals (the selection menu, dialogs) up
     // through this container. Only presses on the 3D view itself count:
     // a press on a menu item must not close the menu before its click runs.
@@ -458,7 +462,12 @@ const World = ({
     }
 
     const state = useBoundStore.getState()
-    if (state.isDraggingPiece || getDragState().phase !== 'idle') return
+    if (
+      state.isTakingPicture ||
+      state.isDraggingPiece ||
+      getDragState().phase !== 'idle'
+    )
+      return
     const visiblePieces = getVisibleSelectionPieces(
       state.boardPieces,
       state.boardHexes,
@@ -484,6 +493,7 @@ const World = ({
   const handleContainerPointerUp = (
     event: React.PointerEvent<HTMLDivElement>,
   ) => {
+    if (useBoundStore.getState().isTakingPicture) return
     if (event.button === 2) {
       rightPointerUp.current = { x: event.clientX, y: event.clientY }
       const request = rightContextMenuRequest.current
@@ -494,6 +504,7 @@ const World = ({
     }
   }
   const handleCanvasContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (useBoundStore.getState().isTakingPicture) return
     if (!(event.target instanceof HTMLCanvasElement)) return
     event.preventDefault()
     if (event.button !== 2) return
@@ -620,6 +631,7 @@ const World = ({
         }
         onPointerMissed={(event) => {
           if (
+            isTakingPicture ||
             isConflictInspectionButton(event) ||
             consumeInspectionPointerEvent(event)
           )
@@ -651,7 +663,7 @@ const World = ({
             fade
             speed={1}
           /> */}
-        {!isResizing && <PieceWheelRotation />}
+        {!isResizing && !isTakingPicture && <PieceWheelRotation />}
         <BoxSelectionController
           enabled={
             !isResizing &&
@@ -661,10 +673,11 @@ const World = ({
             !isPickingSymmetryCenter
           }
         />
-        {isTouchBoxing && <TouchBoxSelection />}
-        {(isResizing || isTouchBoxing || isPickingSymmetryCenter) && (
-          <PausePiecePicking />
-        )}
+        {!isTakingPicture && isTouchBoxing && <TouchBoxSelection />}
+        {!isTakingPicture &&
+          (isResizing || isTouchBoxing || isPickingSymmetryCenter) && (
+            <PausePiecePicking />
+          )}
         <LookSettingsApplier />
         <PerspectiveCamera
           ref={perspectiveCameraRef}
@@ -722,12 +735,12 @@ const World = ({
           mapGroupRef={mapGroupRef}
           frameRevision={mapFrameRevision}
         />
-        <TakeAPictureBox />
+        <TakeAPictureBox onPictureCaptured={onPictureCaptured} />
         {/* Readiness is shared with startup UI; browser hooks stay e2e-only. */}
         <ReadySignal mapGroupRef={mapGroupRef} />
         <TestBridge />
       </WebGLCanvas>
-      {inspection && (
+      {!isTakingPicture && inspection && (
         <div
           className="placement-preview-reason conflict-inspection-label"
           role="status"
@@ -736,12 +749,14 @@ const World = ({
           {inspection.label}
         </div>
       )}
-      <SelectionContextMenu
-        anchorPosition={selectionMenuAnchor}
-        context={selectionMenuContext}
-        onClose={closeSelectionMenu}
-      />
-      <E2EStatus />
+      {!isTakingPicture && (
+        <SelectionContextMenu
+          anchorPosition={selectionMenuAnchor}
+          context={selectionMenuContext}
+          onClose={closeSelectionMenu}
+        />
+      )}
+      {!isTakingPicture && <E2EStatus />}
       {!isTakingPicture &&
         !isPdfOpen &&
         isShowActionLog &&
@@ -749,8 +764,10 @@ const World = ({
           selectedObjectiveMarkerUID &&
           (isSmallScreenWidth || isNarrowWorld)
         ) && <ActionLog />}
-      {isPerformanceEnabled && <PerformanceOverlay />}
-      <SelectedPieceReadout cameraControlsRef={cameraControlsRef} />
+      {isPerformanceEnabled && !isTakingPicture && <PerformanceOverlay />}
+      {!isTakingPicture && (
+        <SelectedPieceReadout cameraControlsRef={cameraControlsRef} />
+      )}
       {/* <HoveredPieceReadout /> */}
     </div>
   )

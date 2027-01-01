@@ -36,6 +36,7 @@ export default function usePieceHoverState({
   const toggleHoveredWorldPoint = useBoundStore(
     (s) => s.toggleHoveredWorldPoint,
   )
+  const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
   const hoverTimeout = React.useRef<number | null>(null)
   const pointerMoveFrame = React.useRef<number | null>(null)
   const pendingWorldPoint = React.useRef<{ x: number; z: number } | null>(null)
@@ -121,6 +122,20 @@ export default function usePieceHoverState({
     [],
   )
 
+  React.useEffect(() => {
+    if (!isTakingPicture) return
+    setIsHovered(false)
+    if (hoverTimeout.current !== null) {
+      window.clearTimeout(hoverTimeout.current)
+      hoverTimeout.current = null
+    }
+    if (pointerMoveFrame.current !== null) {
+      window.cancelAnimationFrame(pointerMoveFrame.current)
+      pointerMoveFrame.current = null
+    }
+    pendingWorldPoint.current = null
+  }, [isTakingPicture])
+
   const onPointerEnter = (e: ThreeEvent<PointerEvent>, boardHex: BoardHex) => {
     const startedAt = startPerformanceTiming()
     try {
@@ -128,6 +143,7 @@ export default function usePieceHoverState({
       if (isDragPassThrough(boardHex.boardPieceUID)) return
       cancelPieceHoverClear()
       const state = useBoundStore.getState()
+      if (state.isTakingPicture) return
       if (
         !state.isShowGlyphs &&
         isGlyphBoardPiece(
@@ -162,6 +178,7 @@ export default function usePieceHoverState({
   const onPointerMove = (e: ThreeEvent<PointerEvent>, boardHex?: BoardHex) => {
     const startedAt = startPerformanceTiming()
     try {
+      if (useBoundStore.getState().isTakingPicture) return
       if (boardHex) reportObjectiveMarkerDragTarget(boardHex, e)
       if (boardHex) {
         updateLaurAddonAim(boardHex, { x: e.point.x, z: e.point.z })
@@ -177,6 +194,7 @@ export default function usePieceHoverState({
       if (isDragPassThrough(pid)) return
       cancelPieceHoverClear()
       const state = useBoundStore.getState()
+      if (state.isTakingPicture) return
       if (
         !state.isShowGlyphs &&
         isGlyphBoardPiece(state.boardPieces.find((piece) => piece.uid === pid))
@@ -212,7 +230,7 @@ export default function usePieceHoverState({
     }
   }
   return {
-    isHovered,
+    isHovered: isTakingPicture ? false : isHovered,
     onPointerEnter,
     onPointerEnterPID,
     onPointerOut,

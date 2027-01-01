@@ -66,7 +66,9 @@ export default function MyCameraControls({
   >({})
   const appliedMode = useRef<'free' | 'birdsEye' | null>(null)
 
-  const isTouchBoxing = useBoundStore((s) => s.touchBox !== null)
+  const isTouchBoxing = useBoundStore(
+    (s) => s.touchBox !== null && !s.isTakingPicture,
+  )
   const fov = isAutomaticCameraFov
     ? getAutomaticCameraFov(size.width, size.height)
     : cameraFov
@@ -120,6 +122,7 @@ export default function MyCameraControls({
         const store = useBoundStore.getState()
         if (
           store.isCameraDisabled &&
+          !store.isTakingPicture &&
           !store.isDraggingPiece &&
           !store.objectiveMarkerDragPreview
         ) {
@@ -134,7 +137,7 @@ export default function MyCameraControls({
       const previous = points.get(event.pointerId)
       if (!previous) return
       const store = useBoundStore.getState()
-      if (store.isCameraDisabled) {
+      if (store.isCameraDisabled && !store.isTakingPicture) {
         const origin = lockGestureOrigins.get(event.pointerId)
         if (
           !store.isDraggingPiece &&
@@ -278,7 +281,7 @@ export default function MyCameraControls({
   // A piece drag also locks it (see world/drag/dragController.ts, which
   // locks it imperatively first: this prop alone comes too late)
   const isCameraDisabled = useBoundStore(
-    (s) => s.isCameraDisabled || s.isTakingPicture || s.isDraggingPiece,
+    (s) => (s.isCameraDisabled && !s.isTakingPicture) || s.isDraggingPiece,
   )
   const { hotkeyConfig } = useHotkeyConfig()
   const cameraHotkeyOptions = {
