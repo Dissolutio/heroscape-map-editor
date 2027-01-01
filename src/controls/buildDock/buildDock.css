@@ -788,6 +788,195 @@
   grid-template-columns: repeat(auto-fit, 96px);
   justify-content: center;
 }
+/* Every piece at once: a gap between kinds, and nothing else. */
+.pull-dock[data-all="true"] .dock-panel {
+  position: static;
+}
+.dock-all {
+  --tile: 44px;
+  --icon: 32px;
+  --gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  /* Room for the chosen piece's outline. */
+  padding: 2px;
+}
+.dock-all-group {
+  display: contents;
+}
+.dock-all-group:not(:first-child) > :first-child {
+  margin-left: var(--gap);
+}
+.pull-dock .dock-all .stock {
+  justify-content: flex-start;
+  width: var(--tile);
+  min-width: 0;
+  height: var(--tile);
+  min-height: 0;
+  padding: 1px;
+  gap: 0;
+  animation: none;
+}
+.pull-dock .dock-all .stock :is(svg, .piece-picture) {
+  width: var(--icon);
+  height: var(--icon);
+}
+/* The size on the left, how many are left on the right. */
+.pull-dock .dock-all .stock > span:not(.piece-picture) {
+  position: absolute;
+  bottom: 0;
+  left: 4px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 13px;
+}
+.pull-dock .dock-all .stock b {
+  top: auto;
+  right: 0;
+  bottom: 0;
+  min-width: 15px;
+  border-radius: 7px;
+  padding: 0 3px;
+  background: var(--foreground);
+  color: var(--card);
+  font-size: 10px;
+  line-height: 13px;
+}
+.pull-dock .dock-all .dock-all-marks {
+  justify-content: center;
+  margin-left: var(--gap);
+}
+.dock-all[data-roomy="true"] {
+  --tile: 52px;
+  --icon: 40px;
+}
+.dock-all[data-condensed="true"] {
+  --tile: 28px;
+  --icon: 26px;
+  --gap: 5px;
+}
+.pull-dock .dock-all[data-condensed="true"] .stock {
+  height: 31px;
+}
+/* The count goes under the picture, where it hides none of it. */
+.pull-dock .dock-all[data-condensed="true"][data-counts="true"] .stock {
+  height: 39px;
+}
+.pull-dock .dock-all[data-condensed="true"] .stock b {
+  right: 0;
+  left: 0;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 11px;
+  line-height: 13px;
+}
+.dock-all-name {
+  display: none;
+}
+@media (width >= 1100px) {
+  .dock-all-name {
+    position: absolute;
+    top: 12px;
+    left: 10px;
+    display: block;
+    overflow: hidden;
+    max-width: calc(50% - 410px);
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+  }
+}
+/* Under a finger, rows that scroll sideways: see DockAllPieces. */
+@media (pointer: coarse) {
+  .dock-all {
+    --tile: 50px;
+    --icon: 36px;
+    --gap: 0px;
+    display: grid;
+    grid-template-rows: repeat(auto-fill, 52px);
+    grid-auto-flow: column;
+    justify-content: start;
+    height: 100%;
+    overflow: auto hidden;
+    overscroll-behavior: contain;
+  }
+  .dock-all[data-condensed="true"] {
+    --tile: 40px;
+    --icon: 30px;
+    --gap: 0px;
+    grid-template-rows: repeat(auto-fill, 44px);
+  }
+  .pull-dock .dock-all .stock.stock {
+    height: 50px;
+  }
+  .pull-dock .dock-all[data-condensed="true"] .stock.stock {
+    height: 44px;
+  }
+}
+/* How the dock lays out its pieces, beside the level. Its fold button comes and
+   goes at the end, so the others stay under the pointer. */
+.dock-layout {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+}
+.dock-layout > [role="group"] {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.pull-dock .dock-layout button {
+  height: 32px;
+  min-height: 32px;
+  border-radius: 0;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.pull-dock .dock-layout [role="group"] button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.dock-layout > [role="group"]:last-child {
+  margin-right: 34px;
+}
+.pull-dock .dock-layout .dock-fold {
+  width: 32px;
+  padding: 0;
+}
+.dock-layout [role="group"] svg {
+  display: none;
+}
+@media (width < 1100px) {
+  .dock-layout [role="group"] span {
+    display: none;
+  }
+  .dock-layout [role="group"] svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (pointer: coarse) {
+  .dock-layout > [role="group"]:last-child {
+    margin-right: 46px;
+  }
+  .pull-dock .dock-layout .dock-fold {
+    width: 44px;
+  }
+  .pull-dock .dock-layout button {
+    min-width: 40px;
+    height: 44px;
+    min-height: 44px;
+  }
+}
 /* Search shows in the panel, at the panel's tile size. */
 .dock-panel .picker-tile-grid {
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));

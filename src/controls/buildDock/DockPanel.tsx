@@ -10,7 +10,7 @@ import { MAP_MARKS, TERRAIN_FAMILIES } from './familyNames'
 import type { DockStock } from './useDockStock'
 
 /** Arrow keys move between pieces: along the reading order, or a row away. */
-function moveFocus(event: KeyboardEvent<HTMLElement>) {
+export function moveFocus(event: KeyboardEvent<HTMLElement>) {
   const { key } = event
   if (!key.startsWith('Arrow') || event.ctrlKey || event.metaKey) return
   const tiles = [

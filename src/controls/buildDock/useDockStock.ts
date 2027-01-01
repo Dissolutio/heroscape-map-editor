@@ -87,7 +87,7 @@ export function useDockStock() {
         ids: group.ids.filter((id) => ids.has(id)),
       }))
       .filter((group) => group.ids.length > 0)
-  return { ids, left, groupsForFamily }
+  return { ids, left, groupsForFamily, constrained }
 }
 
 export type DockStock = ReturnType<typeof useDockStock>
