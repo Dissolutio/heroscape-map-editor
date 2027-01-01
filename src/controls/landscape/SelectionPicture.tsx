@@ -3,6 +3,7 @@ import { piecesSoFar } from '../../data/pieces'
 import useBoundStore from '../../store/store'
 import { PieceFootprintPreview } from '../PieceFootprintPreview'
 import { PiecePickerIcon } from '../PiecePickerIcon'
+import { usePieceLevel } from '../usePieceLevel'
 
 export function MarkerHex({
   value,
@@ -64,6 +65,7 @@ export function SelectionPicture() {
 
 export function SelectionCard() {
   const { marker, count, piece } = useSelection()
+  const level = usePieceLevel(piece)
   const name = marker
     ? (marker.name ?? `Objective marker ${marker.content.value}`)
     : count > 1
@@ -73,7 +75,7 @@ export function SelectionCard() {
     <div className="land-selection" data-testid="selection-card">
       <SelectionPicture />
       <span>{name}</span>
-      {!marker && count === 1 && piece && <small>Alt {piece.altitude}</small>}
+      {!marker && count === 1 && piece && <small>Alt {level}</small>}
     </div>
   )
 }

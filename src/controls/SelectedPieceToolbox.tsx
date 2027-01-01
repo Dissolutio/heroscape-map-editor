@@ -1,10 +1,6 @@
 import type { CameraControls } from '@react-three/drei'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import {
-  getConflictPeerNames,
-  openConflictInspection,
-} from '../world/conflictInspection'
 import { Button } from '@/components/ui/button'
 import {
   MdCheck,
@@ -37,6 +33,8 @@ import { useSelectedPieceMove } from './useSelectedPieceMove'
 import { useBackButton } from '../hooks/useBackButton'
 import { FollowCameraTurn } from './FollowCameraTurn'
 import { useDragProblem } from './useDragProblem'
+import { usePieceLevel } from './usePieceLevel'
+import { SelectionProblem, useSelectionFix } from './SelectionProblem'
 
 export function SelectedPieceToolbox({
   onDone,
@@ -79,6 +77,7 @@ export function SelectedPieceToolbox({
     ),
   )
   const firstPiece = selectedPieces[0]
+  const level = usePieceLevel(firstPiece)
   const [moveOpen, setMoveOpen] = useState(false)
   const [moveDockHeight, setMoveDockHeight] = useState(0)
   const movePanelRef = useRef<HTMLDivElement>(null)
@@ -106,6 +105,7 @@ export function SelectedPieceToolbox({
     moveOpen,
   ])
   const dragProblem = useDragProblem()
+  const { conflictedUID, dropFix } = useSelectionFix()
   if (!firstPiece && !selectedMarker) return null
 
   const piece = firstPiece ? piecesSoFar[firstPiece.inventoryID] : undefined
@@ -123,18 +123,13 @@ export function SelectedPieceToolbox({
   )
   const isPhoneDrag = isTouchFirst && isDraggingPiece
   const visibleProblem = isPhoneDrag ? dragProblem : problem
-  const conflictedSelection =
-    !isPhoneDrag && visibleProblem?.kind === 'conflicted'
-      ? [...selectedPieceIDs]
-          .reverse()
-          .find((uid) => conflictedPieceUIDs.includes(uid))
-      : undefined
-  const peers = conflictedSelection
-    ? getConflictPeerNames(conflictedSelection)
-    : []
-  const conflictLabel = peers.length
-    ? `Conflicted: ${peers.join(', ')}`
-    : visibleProblem?.text
+  const problemText = visibleProblem && (
+    <SelectionProblem
+      problem={visibleProblem}
+      conflictedUID={isPhoneDrag ? undefined : conflictedUID}
+      dropFix={isPhoneDrag ? null : dropFix}
+    />
+  )
   const canMoveDown = hasCastlePair
     ? transformPieces.every((selected) => selected.altitude > 0)
     : selectedPieces.some((selected) => selected.altitude > 0)
@@ -219,31 +214,13 @@ export function SelectedPieceToolbox({
           ))}
         <div>
           <strong>{title}</strong>
-          {conflictedSelection ? (
-            <button
-              type="button"
-              className="build-toolbox-conflicted build-toolbox-conflict-button"
-              aria-label={`Inspect conflict. ${conflictLabel}`}
-              data-conflict-inspection-button=""
-              onClick={() => openConflictInspection(conflictedSelection)}
-            >
-              {conflictLabel}
-            </button>
-          ) : visibleProblem ? (
-            <span
-              className={
-                visibleProblem.kind !== 'unsupported'
-                  ? 'build-toolbox-conflicted'
-                  : 'build-toolbox-unsupported'
-              }
-            >
-              {visibleProblem.text}
-            </span>
+          {problemText ? (
+            problemText
           ) : (
             <span>
               {selectedMarker
                 ? 'Objective marker · Drag to move'
-                : `Alt ${firstPiece?.altitude ?? 0} · Drag the piece on the map`}
+                : `Alt ${level} · Drag the piece on the map`}
             </span>
           )}
         </div>
@@ -346,19 +323,9 @@ export function SelectedPieceToolbox({
             <div className="selected-move-overlay-header">
               <div className="selected-move-status">
                 <strong>{title}</strong>
-                {visibleProblem ? (
-                  <span
-                    className={
-                      visibleProblem.kind === 'unsupported'
-                        ? 'build-toolbox-unsupported'
-                        : 'build-toolbox-conflicted'
-                    }
-                  >
-                    {visibleProblem.text}
-                  </span>
-                ) : (
-                  firstPiece && <span>Alt {firstPiece.altitude}</span>
-                )}
+                {problemText
+                  ? problemText
+                  : firstPiece && <span>Alt {level}</span>}
               </div>
               <Button
                 aria-label="Close move pad"

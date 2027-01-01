@@ -15,6 +15,7 @@ import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { PHONE_DOCK_QUERY } from './buildDock/layout'
 import { HexDirectionPad } from './HexDirectionPad'
 import { useSelectedPieceMove } from './useSelectedPieceMove'
+import { usePieceLevel } from './usePieceLevel'
 import { FollowCameraTurn } from './FollowCameraTurn'
 
 const EMPTY_OBJECTIVE_MARKERS: ObjectiveMarker[] = []
@@ -50,6 +51,8 @@ const SelectedPieceReadout = ({
     (marker) => marker.uid === selectedObjectiveMarkerUID,
   )
   const selectedMove = useSelectedPieceMove(cameraControlsRef)
+  const firstBp = boardPieces.find((bp) => selectedPieceIDs.includes(bp.uid))
+  const level = usePieceLevel(firstBp)
 
   if (selectedObjectiveMarker) {
     if (isPhoneDock) return null
@@ -123,7 +126,6 @@ const SelectedPieceReadout = ({
     return null
   }
   if (isTouchFirst) return null
-  const firstBp = boardPieces.find((bp) => selectedPieceIDs.includes(bp.uid))
   if (!firstBp) return null
 
   if (isSmallScreenWidth || isShortScreen) {
@@ -158,7 +160,7 @@ const SelectedPieceReadout = ({
           onClick={toggleMobileExpanded}
         >
           <span className="min-w-0 truncate">
-            {pieceTitle} · Alt {firstBp.altitude}
+            {pieceTitle} · Alt {level}
           </span>
           {mobileExpanded ? <MdExpandLess /> : <MdExpandMore />}
         </Button>

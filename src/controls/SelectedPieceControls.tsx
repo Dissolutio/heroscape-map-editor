@@ -15,6 +15,7 @@ import {
 } from '../data/hexGrid/pieceCells'
 import { piecesSoFar } from '../data/pieces'
 import { getUnsupportedReasonText } from '../data/supportReasonText'
+import { SelectionProblem, useSelectionFix } from './SelectionProblem'
 import { rotateGroupAroundPivot } from '../data/rotateGroup'
 import { rotatePiecesInPlace } from '../data/rotateInPlace'
 import {
@@ -119,29 +120,36 @@ function PieceStatusIndicators({
   partiallyBuried: number
   subBuried: number
 }) {
+  const { conflictedUID, dropFix } = useSelectionFix()
   if (!conflicted && !unsupported && !buried && !partiallyBuried && !subBuried)
     return null
 
   return (
-    <div className="mb-1.5">
+    <div className="selected-piece-status mb-1.5">
       {conflicted > 0 && (
-        <p
-          title={conflictedReason ?? 'Piece collides with other pieces'}
-          className="m-0 font-bold text-[11px] text-destructive leading-snug"
-        >
-          {isMulti
-            ? `${conflicted} conflicted`
-            : conflictedReason
-              ? `Conflicted: ${conflictedReason}`
-              : 'Conflicted'}
-        </p>
+        <SelectionProblem
+          problem={{
+            kind: 'conflicted',
+            text: isMulti
+              ? `${conflicted} conflicted`
+              : conflictedReason
+                ? `Conflicted: ${conflictedReason}`
+                : 'Conflicted',
+          }}
+          conflictedUID={conflictedUID}
+          isCount={isMulti}
+        />
       )}
       {unsupported > 0 && (
-        <p className="m-0 font-bold text-[11px] text-warning leading-snug">
-          {isMulti
-            ? `${unsupported} unsupported`
-            : `Unsupported: ${unsupportedReason}`}
-        </p>
+        <SelectionProblem
+          problem={{
+            kind: 'unsupported',
+            text: isMulti
+              ? `${unsupported} unsupported`
+              : `Unsupported: ${unsupportedReason}`,
+          }}
+          dropFix={dropFix}
+        />
       )}
       {buried > 0 && (
         <p

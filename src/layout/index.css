@@ -708,11 +708,62 @@ html[data-camera-resistance-edge] .camera-dial-lock {
   box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
 }
 .placement-preview-reason--action,
-.build-toolbox-conflict-button {
+.build-toolbox-conflict-button,
+.build-toolbox-drop-fix {
   min-height: 44px;
   pointer-events: auto;
   cursor: pointer;
   text-align: left;
+}
+.selected-piece-status
+  :is(.build-toolbox-conflicted, .build-toolbox-unsupported) {
+  color: var(--destructive);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.375;
+}
+.selected-piece-status .build-toolbox-unsupported {
+  color: var(--warning);
+}
+/* With a mouse there is no need for a finger's height. */
+@media (pointer: fine) {
+  .selected-piece-status > button {
+    min-height: 0;
+  }
+  .selected-piece-status > .build-toolbox-conflict-button {
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 3px;
+  }
+}
+.build-toolbox-drop-fix {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+}
+.build-toolbox-drop-fix .build-toolbox-drop-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--warning);
+  border-radius: 9999px;
+  padding: 2px 8px 2px 5px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 16px;
+}
+.build-toolbox-drop-label svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--warning);
+}
+.build-toolbox-drop-fix:hover .build-toolbox-drop-label {
+  background: var(--accent);
 }
 .conflict-inspection-label {
   position: absolute;
