@@ -4,19 +4,18 @@ import { useSnackbar } from 'notistack'
 import { useEffect } from 'react'
 import { Color } from 'three'
 import useEvent from '../../hooks/useEvent'
-import useBoundStore, { saveMapPortraitWithoutUndo } from '../../store/store'
+import useBoundStore from '../../store/store'
 import { EVENTS } from '../../utils/constants'
 import { registerFeedbackScreenshot } from '../../utils/feedbackScreenshot'
-import { canvasToMapPortrait } from '../../utils/mapPortrait'
 
-const TakeAPictureBox = () => {
+const TakeAPictureBox = ({
+  onPictureCaptured,
+}: {
+  onPictureCaptured: (picture: string) => void
+}) => {
   const { gl, scene, camera } = useThree()
   const { subscribe, unsubscribe } = useEvent()
   const { enqueueSnackbar } = useSnackbar()
-  const toggleIsTakingPicture = useBoundStore((s) => s.toggleIsTakingPicture)
-  const openCropMapPortraitDialog = useBoundStore(
-    (s) => s.openCropMapPortraitDialog,
-  )
 
   useEffect(() => {
     if (typeof gl.domElement.toBlob !== 'function') return
@@ -41,7 +40,6 @@ const TakeAPictureBox = () => {
 
   useEffect(() => {
     const handleTakeMapPicture = () => {
-      let shouldOpenCropDialog = false
       const state = useBoundStore.getState()
       const preserveAlpha =
         state.pictureCaptureOptions?.transparentBackground ??
@@ -55,22 +53,10 @@ const TakeAPictureBox = () => {
           gl.setClearColor(0x000000, 0)
         }
         gl.render(scene, camera)
-        const screenshot = canvasToMapPortrait(
-          gl.domElement,
-          gl.domElement.width,
-          gl.domElement.height,
-          preserveAlpha,
-        )
-        saveMapPortraitWithoutUndo(screenshot)
-        shouldOpenCropDialog = true
-        enqueueSnackbar({
-          message: 'Map picture taken',
-          variant: 'success',
-        })
+        onPictureCaptured(gl.domElement.toDataURL('image/png'))
       } catch (error) {
         enqueueSnackbar({
-          message:
-            'Sorry, map portrait failed! Maybe you can upload one in File tab',
+          message: 'Could not capture the map picture',
           variant: 'error',
         })
         console.error(error)
@@ -79,8 +65,6 @@ const TakeAPictureBox = () => {
           scene.background = previousBackground
           gl.setClearColor(previousClearColor, previousClearAlpha)
         }
-        toggleIsTakingPicture(false)
-        if (shouldOpenCropDialog) openCropMapPortraitDialog()
       }
     }
 
@@ -93,11 +77,10 @@ const TakeAPictureBox = () => {
     camera,
     gl,
     scene,
-    toggleIsTakingPicture,
     subscribe,
     unsubscribe,
-    openCropMapPortraitDialog,
     enqueueSnackbar,
+    onPictureCaptured,
   ])
 
   return <Box args={[0, 0, 0]} />

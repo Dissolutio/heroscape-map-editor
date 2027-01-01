@@ -40,6 +40,7 @@ export default function ObjectiveMarkerPlacementPreview() {
   const isShowObjectiveMarkers = useBoundStore(
     (state) => state.isShowObjectiveMarkers,
   )
+  const isTakingPicture = useBoundStore((state) => state.isTakingPicture)
   const faceCamera = useBoundStore(
     (state) => state.isObjectiveMarkerNumbersFaceCamera,
   )
@@ -100,7 +101,8 @@ export default function ObjectiveMarkerPlacementPreview() {
     marker && markerPosition
       ? getObjectiveMarker3DTextTransform(marker, markerPosition, faceCamera)
       : null
-  if (!isShowObjectiveMarkers || !marker || !placement) return null
+  if (isTakingPicture || !isShowObjectiveMarkers || !marker || !placement)
+    return null
   const hovered =
     hoveredHex ??
     ({

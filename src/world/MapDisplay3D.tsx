@@ -337,14 +337,6 @@ export default function MapDisplay3D({
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
   const isShowInfiniteGrid = useBoundStore((s) => s.isShowInfiniteGrid)
   const isHideTableTop = useBoundStore((s) => s.isHideTableTop)
-  const pictureCaptureOptions = useBoundStore((s) => s.pictureCaptureOptions)
-  const transparentPictureBackground = useBoundStore(
-    (s) => s.lookSettings.transparentPictureBackground,
-  )
-  const hideGridForTransparentCapture =
-    isTakingPicture &&
-    (pictureCaptureOptions?.transparentBackground ??
-      transparentPictureBackground)
   const dragPreviewUID = useBoundStore((s) => s.dragPreview?.uid)
   const ghostOtherPieces = isVoidMatDragging() && !!dragPreviewUID
   const landRendererMode = getLandRendererMode(
@@ -464,15 +456,15 @@ export default function MapDisplay3D({
           visibilityByUID={visibilityByUID}
         />
       )}
-      {(hexMap.shape === 'infinite' || isShowInfiniteGrid) &&
-        !isHideTableTop &&
-        !hideGridForTransparentCapture && <InfiniteGrid />}
+      {!isTakingPicture &&
+        (hexMap.shape === 'infinite' || isShowInfiniteGrid) &&
+        !isHideTableTop && <InfiniteGrid />}
       <group ref={mapGroupRef}>
         <SymmetryGuideOverlay />
         <PiecePreview />
         <ObjectiveMarkerPlacementPreview />
-        <OperationPiecePreviews />
-        <DragPreview3D />
+        {!isTakingPicture && <OperationPiecePreviews />}
+        {!isTakingPicture && <DragPreview3D />}
         <PieceMotionLayer
           isBirdsEye={isBirdsEye}
           isFlatBirdsEye={isFlatBirdsEye}
@@ -490,8 +482,10 @@ export default function MapDisplay3D({
             flatPieces={isFlatBirdsEye ? boardPieces : undefined}
             displayedLevels={displayedLevelsByUID}
             viewingLevel={viewingLevel}
-            includeEmptyTable={hexMap.shape !== 'infinite' && !isHideTableTop}
-            enabled={!hideGridForTransparentCapture}
+            includeEmptyTable={
+              hexMap.shape !== 'infinite' && !isHideTableTop && !isTakingPicture
+            }
+            enabled={!isTakingPicture}
           />
         )}
         {typeof getComputedStyle !== 'undefined' && (
@@ -507,7 +501,7 @@ export default function MapDisplay3D({
             />
           </>
         )}
-        {WallCellsOverlay && (
+        {!isTakingPicture && WallCellsOverlay && (
           <Suspense fallback={null}>
             <WallCellsOverlay />
           </Suspense>

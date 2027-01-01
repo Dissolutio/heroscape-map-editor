@@ -10,6 +10,7 @@ import {
   MdRestartAlt,
   MdViewInAr,
 } from 'react-icons/md'
+import { TbCameraBolt } from 'react-icons/tb'
 import type { Group } from 'three'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import { getInfiniteMapContentBounds } from '../data/infiniteMap'
@@ -22,9 +23,11 @@ import { useHotkeyConfig } from './useHotkeyConfig'
 export function CameraPill({
   cameraControlsRef,
   mapGroupRef,
+  onTakeMapPicture,
 }: {
   cameraControlsRef: RefObject<CameraControls>
   mapGroupRef: RefObject<Group>
+  onTakeMapPicture: () => void
 }) {
   const locked = useBoundStore((s) => s.isCameraDisabled)
   const ortho = useBoundStore((s) => s.isOrthoCam)
@@ -137,6 +140,13 @@ export function CameraPill({
         >
           <MdViewInAr />
         </IconButton>
+        <IconButton
+          aria-label="Take map picture"
+          title="Take map picture"
+          onClick={onTakeMapPicture}
+        >
+          <TbCameraBolt />
+        </IconButton>
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: camera buttons form a labeled control group */}
       <div
@@ -177,6 +187,14 @@ export function CameraPill({
             onClick={() => runDialAction(() => lockCamera(!locked))}
           >
             {locked ? <MdLock /> : <MdLockOpen />}
+          </IconButton>
+          <IconButton
+            aria-label="Take map picture"
+            tabIndex={dialOpen ? 0 : -1}
+            title="Take map picture"
+            onClick={() => runDialAction(onTakeMapPicture)}
+          >
+            <TbCameraBolt />
           </IconButton>
           <IconButton
             aria-label="Reset camera"

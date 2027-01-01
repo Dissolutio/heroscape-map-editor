@@ -683,6 +683,8 @@ const createUISlice: StateCreator<
     pointerPoint?: { x: number; z: number },
     clickedHex?: BoardHex,
   ) => {
+    // Every piece model calls this on a click. Picture mode only moves the camera.
+    if (get().isTakingPicture) return
     if (isPointerReleaseMoved()) return
     set(
       produce((state) => {

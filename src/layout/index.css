@@ -186,6 +186,281 @@ canvas {
   right: 12px;
   bottom: 12px;
 }
+.picture-framing,
+.picture-review {
+  position: fixed;
+  z-index: 1200;
+  inset: 0;
+}
+.picture-framing {
+  pointer-events: none;
+}
+.picture-mode-close {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  pointer-events: auto;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
+}
+.picture-mode-toolbar {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: max(12px, env(safe-area-inset-left));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  padding: 8px;
+  color: var(--card-foreground);
+  box-shadow: 0 4px 18px color-mix(in srgb, black 24%, transparent);
+  pointer-events: auto;
+}
+.picture-mode-settings {
+  display: contents;
+}
+.picture-mode-camera-settings,
+.picture-mode-light-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.picture-mode-light-settings {
+  display: none;
+}
+.picture-framing[data-options-open="true"] .picture-mode-light-settings {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  min-width: 250px;
+  flex-direction: column;
+  align-items: stretch;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 12px;
+  color: var(--card-foreground);
+  box-shadow: 0 4px 18px color-mix(in srgb, black 24%, transparent);
+}
+.picture-setting-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+}
+.picture-quality-reason {
+  color: var(--muted-foreground);
+  font-size: 0.7rem;
+}
+.picture-lens-setting {
+  display: flex;
+  width: min(150px, 18vw);
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.75rem;
+}
+.picture-mode-angle-phone {
+  display: none;
+}
+.picture-mode-shutter {
+  min-height: 44px;
+}
+.picture-review {
+  display: flex;
+  overflow: auto;
+  background: #101014;
+  color: white;
+}
+.picture-review-image {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  padding: 24px;
+}
+.picture-review-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 45%);
+}
+.picture-review-panel {
+  display: flex;
+  width: min(340px, 32vw);
+  flex: 0 0 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+  background: var(--card);
+  color: var(--card-foreground);
+  padding: 24px;
+}
+.picture-review-panel h1 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}
+.picture-download-row {
+  display: flex;
+  gap: 6px;
+}
+.picture-review-panel .picture-download-row > button {
+  flex: 1;
+}
+.picture-format {
+  width: 104px;
+  align-self: center;
+}
+.picture-review-pair {
+  display: flex;
+  gap: 8px;
+}
+.picture-review-pair > button {
+  flex: 1;
+}
+.picture-save-checkbox {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+}
+.picture-copy-message {
+  min-height: 1.25rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+@media (width < 600px) {
+  .picture-mode-toolbar {
+    width: auto;
+    flex-wrap: nowrap;
+    justify-content: space-around;
+    gap: 4px;
+    border-radius: 24px;
+    padding: 8px;
+  }
+  .picture-mode-angle-desktop {
+    display: none;
+  }
+  .picture-mode-angle-phone {
+    display: inline-flex;
+  }
+  /* Like a camera: a round shutter in the middle, icons beside it. */
+  .picture-mode-toolbar > button:not(.picture-mode-shutter) {
+    flex-direction: column;
+    gap: 2px;
+    width: 64px;
+    height: 52px;
+    min-height: 52px;
+    padding: 2px;
+    border-color: transparent;
+    font-size: 0.75rem;
+  }
+  .picture-mode-toolbar > button:not(.picture-mode-shutter) svg {
+    width: 24px;
+    height: 24px;
+  }
+  .picture-mode-toolbar > .picture-mode-options {
+    order: 2;
+  }
+  .picture-framing[data-options-open="true"] .picture-mode-options {
+    background: var(--accent);
+    font-weight: 700;
+  }
+  .picture-mode-toolbar > .picture-mode-shutter {
+    order: 1;
+    width: 60px;
+    min-width: 60px;
+    height: 60px;
+    border: 3px solid var(--card);
+    border-radius: 50%;
+    outline: 3px solid var(--primary);
+    padding: 0;
+  }
+  .picture-mode-shutter svg {
+    width: 28px;
+    height: 28px;
+  }
+  .picture-mode-shutter span {
+    display: none;
+  }
+  .picture-mode-settings {
+    display: none;
+  }
+  .picture-framing[data-options-open="true"] .picture-mode-settings {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 8px);
+    left: 0;
+    display: flex;
+    max-height: min(60dvh, 480px);
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--card);
+    padding: 14px;
+    color: var(--card-foreground);
+    box-shadow: 0 4px 18px color-mix(in srgb, black 24%, transparent);
+  }
+  .picture-framing[data-options-open="true"] .picture-mode-camera-settings,
+  .picture-framing[data-options-open="true"] .picture-mode-light-settings {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .picture-framing[data-options-open="true"] .picture-mode-light-settings {
+    position: static;
+    min-width: 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    padding: 12px 0 0;
+    box-shadow: none;
+  }
+  .picture-lens-setting {
+    width: 100%;
+  }
+  .picture-review {
+    flex-direction: column;
+  }
+  .picture-review-image {
+    min-height: 0;
+    padding: 12px;
+  }
+  .picture-review-panel {
+    width: 100%;
+    gap: 6px;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+    padding: 10px 14px max(10px, env(safe-area-inset-bottom));
+  }
+  .picture-review-panel h1 {
+    margin: 0;
+    font-size: 1rem;
+  }
+  .picture-review-panel > button {
+    min-height: 38px;
+  }
+}
 @container (width < 1000px) {
   .camera-controls-desktop {
     display: none;

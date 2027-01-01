@@ -130,6 +130,7 @@ export const MapBoardPiece3D = memo(function MapBoardPiece3D(
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const cameraMode = useBoundStore((s) => s.cameraMode)
   const isTouchFirst = useBoundStore((s) => s.isTouchFirst)
+  const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
   // The pivot marker, for the last selected piece only. Flat values, so that
   // a change elsewhere on the board does not redraw this piece.
   const pivot = useBoundStore(
@@ -172,6 +173,7 @@ export const MapBoardPiece3D = memo(function MapBoardPiece3D(
   const pivotAltitude = pivot?.altitude ?? altitude + 1
   const isPivot =
     !isDragShown &&
+    !isTakingPicture &&
     isRotationPivotEnabled({ cameraMode, isTouchFirst }) &&
     Boolean(pivot?.isShown)
   const isVisible =

@@ -10,26 +10,19 @@ import { TouchHelp } from '@/components/ui/touch-help'
 import { SimpleTooltip } from '@/components/ui/tooltip'
 import { useSnackbar } from 'notistack'
 import React from 'react'
-import { FcOldTimeCamera, FcSettings } from 'react-icons/fc'
-import { MdClose, MdExpandLess, MdExpandMore } from 'react-icons/md'
-import useEvent from '../hooks/useEvent'
+import { FcSettings } from 'react-icons/fc'
+import { MdClose } from 'react-icons/md'
 import HotkeysDialog from '../layout/HotkeysDialog'
 import { isLookSettingsAvailable } from '../layout/lookSettingsVisibility'
 import type { GraphicsTier } from '../local-storage/settings'
 import useBoundStore, { setSymmetryGuideWithoutUndo } from '../store/store'
 import { PHONE_DOCK_QUERY } from './buildDock/layout'
 import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
-import { EVENTS } from '../utils/constants'
 import {
   PDF_FORMAT_DESCRIPTIONS,
   PDF_FORMAT_LABELS,
   PDF_RENDER_FORMATS,
 } from '../utils/constants'
-import {
-  type PictureCaptureOptions,
-  resolvePictureCaptureOptions,
-} from '../world/camera/pictureCaptureOptions'
-import { captureWithOptionalHighQuality } from '../world/camera/pictureQuality'
 import { ControlTabsListItemButton } from './ControlTabsListItemButton'
 import { VCContentSetting } from '../layout/VCContentSetting'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
@@ -52,7 +45,6 @@ const SETTINGS_HELP_TEXT = {
     'Enable/disable rendering start zones as circles and with classic colors',
   scrollWheelRotation:
     'While placing a piece or with pieces selected, the wheel rotates them. Hold Ctrl (Cmd on Mac) to zoom.',
-  pictureOptions: 'Open picture capture options',
   birdsEyeColorBorders:
     'Enable showing a different colored border around different sized terrain pieces',
   graphicsTier:
@@ -105,20 +97,6 @@ const SETTINGS_HELP_TEXT = {
   svgBuriedMarks:
     'Mark land tiles whose tops or sides will be covered in SVG output',
 } as const
-const PICTURE_CAPTURE_TOOLTIP_COPY = {
-  defaults:
-    'These saved options are used when you choose Take picture. Other picture actions apply their option only to that capture.',
-  take: 'Takes a picture using your saved background and graphics options.',
-  transparent:
-    'Takes one picture with no background, without changing your saved preference.',
-  highQuality:
-    'Takes one picture with High Quality graphics, then restores your previous graphics and lighting settings.',
-  transparentAndHighQuality:
-    'Takes one picture with a transparent background and High Quality graphics, then restores your saved options and previous graphics settings.',
-  highUnavailable:
-    'High Quality textures are loading or unavailable. Try again when texture loading has finished.',
-} as const
-
 const tabs = ['General', '3D View', '2D / SVG', 'PDF Export'] as const
 
 export default function SettingsPanel({ onClose }: { onClose: () => void }) {
@@ -429,7 +407,6 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
             <TabsContent value="3D View" className="space-y-4">
               <CameraSettingsForm />
               <ViewPreferencesSwitchForm />
-              {is3D && <PictureControls />}
             </TabsContent>
             <TabsContent value="2D / SVG">
               <SVGPreferencesSwitchForm />
@@ -442,294 +419,6 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         <HotkeysDialog open={hotkeys} onClose={() => setHotkeys(false)} />
       </ControlsWidthContextProvider>
     </section>
-  )
-}
-
-function PictureControls() {
-  const { enqueueSnackbar } = useSnackbar()
-  const { publish } = useEvent()
-  const toggleIsTakingPicture = useBoundStore((s) => s.toggleIsTakingPicture)
-  const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
-  const setPictureCaptureOptions = useBoundStore(
-    (s) => s.setPictureCaptureOptions,
-  )
-  const lookSettings = useBoundStore((s) => s.lookSettings)
-  const setLookSettings = useBoundStore((s) => s.setLookSettings)
-  const useHighQualityForPicture = useBoundStore(
-    (s) => s.useHighQualityForPicture,
-  )
-  const toggleUseHighQualityForPicture = useBoundStore(
-    (s) => s.toggleUseHighQualityForPicture,
-  )
-  const textureLoadStatus = useBoundStore((s) => s.textureLoadStatus)
-  const isHighQualityCaptureUnavailable =
-    textureLoadStatus === 'loading' ||
-    textureLoadStatus === 'fallback' ||
-    textureLoadStatus === 'error'
-  const [isTakingPictureOptionsOpen, setIsTakingPictureOptionsOpen] =
-    React.useState(false)
-  // this timeout gives the World enough time to re-render without empty hexes etc.
-  const takePictureTimeout = React.useRef<number>()
-  const waitForSettledFrames = async () => {
-    for (let frame = 0; frame < 3; frame += 1) {
-      await new Promise<void>((resolve) =>
-        window.requestAnimationFrame(() => resolve()),
-      )
-    }
-  }
-  // effect: clear the timeout after we take a picture
-  React.useEffect(() => {
-    if (!isTakingPicture) {
-      clearTimeout(takePictureTimeout.current)
-      takePictureTimeout.current = undefined
-      setPictureCaptureOptions(null)
-    }
-  }, [isTakingPicture, setPictureCaptureOptions])
-
-  React.useEffect(
-    () => () => {
-      if (takePictureTimeout.current !== undefined) {
-        clearTimeout(takePictureTimeout.current)
-        takePictureTimeout.current = undefined
-        toggleIsTakingPicture(false)
-        setPictureCaptureOptions(null)
-      }
-    },
-    [setPictureCaptureOptions, toggleIsTakingPicture],
-  )
-
-  const handleTakeAMapPicture = (
-    overrides: Partial<PictureCaptureOptions> = {},
-  ) => {
-    if (useBoundStore.getState().isTakingPicture) return
-    const current = useBoundStore.getState()
-    const captureOptions = resolvePictureCaptureOptions(
-      {
-        transparentBackground:
-          current.lookSettings.transparentPictureBackground,
-        highQuality: current.useHighQualityForPicture,
-      },
-      overrides,
-    )
-    setPictureCaptureOptions(captureOptions)
-    toggleIsTakingPicture(true)
-    takePictureTimeout.current = window.setTimeout(() => {
-      takePictureTimeout.current = undefined
-      void captureWithOptionalHighQuality({
-        enabled: captureOptions.highQuality,
-        getSettings: () => {
-          const current = useBoundStore.getState()
-          return {
-            graphicsTier: current.graphicsTier,
-            lights: current.isLightsAndShadowsRender,
-          }
-        },
-        setGraphicsTier: (tier) =>
-          useBoundStore.getState().setGraphicsTier(tier),
-        setLights: (enabled) =>
-          useBoundStore.getState().toggleIsLightsAndShadowsRender(enabled),
-        isHighReady: () => {
-          const current = useBoundStore.getState()
-          return (
-            current.effectiveGraphicsTier === 'high' &&
-            current.textureLoadStatus === 'ready'
-          )
-        },
-        waitForSettledFrames,
-        capture: () => {
-          const { isPdfOpen: showPdf } = useBoundStore.getState()
-          return !showPdf && publish(EVENTS.savePng)
-        },
-        warn: () =>
-          enqueueSnackbar(
-            'High-quality textures could not be loaded. The picture was captured in the current mode.',
-            { variant: 'warning' },
-          ),
-      })
-        .then((published) => {
-          if (!published) toggleIsTakingPicture(false)
-        })
-        .catch((error: unknown) => {
-          enqueueSnackbar('Could not capture the map picture', {
-            variant: 'error',
-          })
-          console.error(error)
-        })
-        .finally(() => {
-          toggleIsTakingPicture(false)
-          setPictureCaptureOptions(null)
-        })
-    }, 100)
-  }
-  return (
-    <div className="mt-4">
-      {/* Take map picture */}
-      <TouchHelp
-        label="Take map picture"
-        text={SETTINGS_HELP_TEXT.pictureOptions}
-      >
-        <ControlTabsListItemButton
-          title={SETTINGS_HELP_TEXT.pictureOptions}
-          primary="Take map picture"
-          onClick={() =>
-            setIsTakingPictureOptionsOpen(!isTakingPictureOptionsOpen)
-          }
-          icon={<FcOldTimeCamera />}
-          endIcon={
-            isTakingPictureOptionsOpen ? <MdExpandLess /> : <MdExpandMore />
-          }
-        />
-      </TouchHelp>
-      <Collapse open={isTakingPictureOptionsOpen}>
-        <div>
-          <div className="flex flex-col px-4 py-1">
-            <TouchHelp
-              label="Transparent background by default"
-              text={PICTURE_CAPTURE_TOOLTIP_COPY.defaults}
-            >
-              <SimpleTooltip
-                title={PICTURE_CAPTURE_TOOLTIP_COPY.defaults}
-                describeChild
-              >
-                <ControlLabel
-                  control={
-                    <Checkbox
-                      size="sm"
-                      checked={lookSettings.transparentPictureBackground}
-                      disabled={isTakingPicture}
-                      onChange={(event) =>
-                        setLookSettings({
-                          transparentPictureBackground: event.target.checked,
-                        })
-                      }
-                    />
-                  }
-                  label="Transparent background by default"
-                />
-              </SimpleTooltip>
-            </TouchHelp>
-            <TouchHelp
-              label="High Quality graphics by default"
-              text={
-                isHighQualityCaptureUnavailable
-                  ? PICTURE_CAPTURE_TOOLTIP_COPY.highUnavailable
-                  : PICTURE_CAPTURE_TOOLTIP_COPY.defaults
-              }
-            >
-              <SimpleTooltip
-                title={
-                  isHighQualityCaptureUnavailable
-                    ? PICTURE_CAPTURE_TOOLTIP_COPY.highUnavailable
-                    : PICTURE_CAPTURE_TOOLTIP_COPY.defaults
-                }
-                describeChild
-              >
-                <ControlLabel
-                  control={
-                    <Checkbox
-                      size="sm"
-                      checked={useHighQualityForPicture}
-                      disabled={
-                        isTakingPicture || isHighQualityCaptureUnavailable
-                      }
-                      onChange={(event) =>
-                        toggleUseHighQualityForPicture(event.target.checked)
-                      }
-                    />
-                  }
-                  label="High Quality graphics by default"
-                />
-              </SimpleTooltip>
-            </TouchHelp>
-          </div>
-          <TouchHelp
-            label="Take picture"
-            text={PICTURE_CAPTURE_TOOLTIP_COPY.take}
-          >
-            <ControlTabsListItemButton
-              title={PICTURE_CAPTURE_TOOLTIP_COPY.take}
-              primary="Take picture"
-              onClick={() => handleTakeAMapPicture()}
-              icon={<FcOldTimeCamera />}
-              disabled={isTakingPicture}
-            />
-          </TouchHelp>
-          <TouchHelp
-            label="With transparent background"
-            text={PICTURE_CAPTURE_TOOLTIP_COPY.transparent}
-          >
-            <ControlTabsListItemButton
-              title={PICTURE_CAPTURE_TOOLTIP_COPY.transparent}
-              primary="With transparent background"
-              onClick={() =>
-                handleTakeAMapPicture({ transparentBackground: true })
-              }
-              icon={<FcOldTimeCamera />}
-              disabled={isTakingPicture}
-            />
-          </TouchHelp>
-          <TouchHelp
-            label="With High Quality graphics"
-            text={
-              isHighQualityCaptureUnavailable
-                ? PICTURE_CAPTURE_TOOLTIP_COPY.highUnavailable
-                : PICTURE_CAPTURE_TOOLTIP_COPY.highQuality
-            }
-          >
-            <SimpleTooltip
-              title={
-                isHighQualityCaptureUnavailable
-                  ? PICTURE_CAPTURE_TOOLTIP_COPY.highUnavailable
-                  : PICTURE_CAPTURE_TOOLTIP_COPY.highQuality
-              }
-              describeChild
-            >
-              <span className="block">
-                <ControlTabsListItemButton
-                  title={PICTURE_CAPTURE_TOOLTIP_COPY.highQuality}
-                  primary="With High Quality graphics"
-                  onClick={() => handleTakeAMapPicture({ highQuality: true })}
-                  icon={<FcOldTimeCamera />}
-                  disabled={isTakingPicture || isHighQualityCaptureUnavailable}
-                />
-              </span>
-            </SimpleTooltip>
-          </TouchHelp>
-          <TouchHelp
-            label="With transparent background and High Quality graphics"
-            text={
-              isHighQualityCaptureUnavailable
-                ? PICTURE_CAPTURE_TOOLTIP_COPY.highUnavailable
-                : PICTURE_CAPTURE_TOOLTIP_COPY.transparentAndHighQuality
-            }
-          >
-            <SimpleTooltip
-              title={
-                isHighQualityCaptureUnavailable
-                  ? PICTURE_CAPTURE_TOOLTIP_COPY.highUnavailable
-                  : PICTURE_CAPTURE_TOOLTIP_COPY.transparentAndHighQuality
-              }
-              describeChild
-            >
-              <span className="block">
-                <ControlTabsListItemButton
-                  title={PICTURE_CAPTURE_TOOLTIP_COPY.transparentAndHighQuality}
-                  primary="With transparent background and High Quality graphics"
-                  onClick={() =>
-                    handleTakeAMapPicture({
-                      transparentBackground: true,
-                      highQuality: true,
-                    })
-                  }
-                  icon={<FcOldTimeCamera />}
-                  disabled={isTakingPicture || isHighQualityCaptureUnavailable}
-                />
-              </span>
-            </SimpleTooltip>
-          </TouchHelp>
-        </div>
-      </Collapse>
-    </div>
   )
 }
 

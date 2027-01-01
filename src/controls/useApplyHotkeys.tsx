@@ -296,6 +296,7 @@ export const useApplyHotkeys = ({
     (s) => s.cameraMode === 'birdsEye' && !s.isPdfOpen,
   )
   const currentDialog = useBoundStore((s) => s.currentDialog)
+  const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
   // Only the two limits this renders, so that a board change does not redraw
   // the whole app. The handlers read the board when they run.
   const { allowedMaxLevel, birdsEyeMaximum } = useBoundStore(
@@ -626,7 +627,7 @@ export const useApplyHotkeys = ({
       if (action) actionMap[action]?.()
     },
     {
-      enabled: currentDialog !== DIALOGS.cropMapPortrait,
+      enabled: !isTakingPicture && currentDialog !== DIALOGS.cropMapPortrait,
       enableOnFormTags: false,
       enableOnContentEditable: false,
     },

@@ -680,8 +680,7 @@ function restoreCamera() {
     useBoundStore.getState()
   if (cameraControlsRef?.current) {
     cameraControlsRef.current.enabled = !(
-      isCameraDisabled ||
-      isTakingPicture ||
+      (isCameraDisabled && !isTakingPicture) ||
       isDraggingPiece
     )
   }
@@ -1150,6 +1149,7 @@ export function pressPieceForDrag(
   uid: string | undefined,
   hex?: BoardHex,
 ) {
+  if (useBoundStore.getState().isTakingPicture) return
   if (uid) {
     event.stopPropagation()
     startLongPress(event.nativeEvent, uid)
