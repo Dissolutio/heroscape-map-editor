@@ -65,6 +65,8 @@ fluid surfaces, distance-based ghost opacity and grouping, overlays, and
 attachments.
 `birds-eye-grid.test.ts` covers the exposed stack surface, half-level grid
 eligibility, overhang clearances, and empty fixed-table cells.
+`ctrl-wheel-zoom.test.ts` checks that Ctrl + scroll zooms like a plain scroll,
+and that a trackpad pinch keeps its own speed.
 `piece-wheel-rotation.test.ts` covers wheel routing, including zooming instead
 of rotating a selection when Move pieces is off, and placement rotation
 eligibility, including port add-ons; `settings.test.ts` covers wheel preference
