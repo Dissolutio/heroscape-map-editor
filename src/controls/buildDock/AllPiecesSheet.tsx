@@ -8,7 +8,7 @@ import { PiecePickerIcon } from '../PiecePickerIcon'
 import { allPieceGroups } from './allPieceGroups'
 import { choosePiece } from './choosePiece'
 import { dockLabel } from './dockLabels'
-import { MAP_MARKS } from './familyNames'
+import { MarksIcon } from './MarksIcon'
 import type { DockStock } from './useDockStock'
 
 /**
@@ -41,7 +41,18 @@ export function AllPiecesSheet({
       }}
     >
       <header>
-        <h2>Tap a piece to use it</h2>
+        <h2>Tap a piece</h2>
+        <Button
+          variant="outline"
+          className="dock-marks-button"
+          onClick={() => {
+            onMarks()
+            onClose()
+          }}
+        >
+          <MarksIcon />
+          Glyphs &amp; markers
+        </Button>
         <Button ref={close} variant="ghost" onClick={onClose}>
           Close
         </Button>
@@ -68,16 +79,6 @@ export function AllPiecesSheet({
             )
           }),
         )}
-        <Button
-          variant="ghost"
-          aria-label="Glyphs and objective markers"
-          onClick={() => {
-            onMarks()
-            onClose()
-          }}
-        >
-          <PiecePickerIcon id="" family={MAP_MARKS} />
-        </Button>
       </div>
     </div>,
     document.body,

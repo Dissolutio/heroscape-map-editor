@@ -843,10 +843,6 @@
   font-size: 10px;
   line-height: 13px;
 }
-.pull-dock .dock-all .dock-all-marks {
-  justify-content: center;
-  margin-left: var(--gap);
-}
 .dock-all[data-roomy="true"] {
   --tile: 52px;
   --icon: 40px;
@@ -876,18 +872,27 @@
 .dock-all-name {
   display: none;
 }
-@media (width >= 1100px) {
+/* Between the glyph button and the tools */
+@media (width >= 1280px) {
   .dock-all-name {
     position: absolute;
-    top: 12px;
-    left: 10px;
-    display: block;
+    top: 14px;
+    left: 116px;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     overflow: hidden;
-    max-width: calc(50% - 410px);
+    max-width: calc(50% - 440px);
     margin: 0;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
-    line-height: 18px;
+    line-height: 16px;
+  }
+}
+@media (width >= 1440px) {
+  .dock-all-name {
+    left: 190px;
+    max-width: calc(50% - 510px);
   }
 }
 /* Under a finger, rows that scroll sideways: see DockAllPieces. */
@@ -947,12 +952,40 @@
 .dock-layout > [role="group"]:last-child {
   margin-right: 34px;
 }
+.pull-dock .dock-marks-toggle {
+  position: absolute;
+  top: 7px;
+  left: 10px;
+  z-index: 1;
+  gap: 4px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px 0 6px;
+  font-size: 12px;
+}
+.pull-dock .dock-marks-toggle[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
 .pull-dock .dock-layout .dock-fold {
   width: 32px;
   padding: 0;
 }
 .dock-layout [role="group"] svg {
   display: none;
+}
+@media (width < 1440px) {
+  .dock-marks-toggle > span:last-child {
+    display: none;
+  }
+}
+@media (width < 1000px) {
+  .pull-dock .dock-marks-toggle {
+    padding: 0 6px;
+  }
+  .dock-marks-toggle > span:nth-child(2) {
+    display: none;
+  }
 }
 @media (width < 1100px) {
   .dock-layout [role="group"] span {
@@ -1486,22 +1519,50 @@ button[data-gap="true"] > .level-bar {
   left: 0;
   z-index: 2;
   flex: none;
+  display: flex;
   flex-direction: column;
   align-self: stretch;
-  gap: 2px;
   width: 44px;
   min-width: 44px;
   height: auto;
   border-radius: 0;
   border-right: 1px solid var(--border);
-  padding: 0;
   background: var(--card);
+}
+.pull-dock .stock-sheet-button button {
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  width: 44px;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 0;
+  padding: 0;
   font-size: 11px;
   line-height: 13px;
+}
+.pull-dock .stock-sheet-button button + button {
+  border-top: 1px solid var(--border);
 }
 .pull-dock .stock-sheet-button svg {
   width: 24px;
   height: 24px;
+}
+/* A glyph and a marker as they look on the map, one over the other */
+.marks-icon {
+  display: flex;
+  flex: none;
+}
+.marks-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.marks-icon svg + svg {
+  margin-left: -6px;
+}
+.dock-marks-button {
+  gap: 6px;
+  white-space: nowrap;
 }
 .stock-row[data-all="true"] {
   --rows: 2;
@@ -1589,6 +1650,18 @@ button[data-gap="true"] > .level-bar {
   height: 72px;
   padding-inline: 0;
 }
+.pull-dock[data-layout="landscape"] .stock-sheet-button button {
+  gap: 0;
+  font-size: 10px;
+  line-height: 11px;
+}
+.pull-dock[data-layout="landscape"]
+  .stock-sheet-button
+  button:not(:only-child)
+  svg {
+  width: 20px;
+  height: 20px;
+}
 .pull-dock[data-layout="landscape"]
   .stock-row[data-all="true"][data-condensed="true"] {
   --tile: 34px;
@@ -1627,6 +1700,12 @@ button[data-gap="true"] > .level-bar {
 .all-pieces-sheet header button {
   height: 44px;
   padding-inline: 14px;
+}
+.all-pieces-sheet header .dock-marks-button {
+  height: 36px;
+  min-height: 36px;
+  margin-left: auto;
+  padding-inline: 10px;
 }
 .all-pieces-grid {
   --cell: 36px;

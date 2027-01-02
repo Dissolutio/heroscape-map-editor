@@ -30,6 +30,7 @@ import {
   FEW_PIECES,
 } from './buildDock/DockFewPieces'
 import { DockLayoutSwitch } from './buildDock/DockLayoutSwitch'
+import { DockMarksButton } from './buildDock/MarksIcon'
 import { DockPanel } from './buildDock/DockPanel'
 import { DockTools } from './buildDock/DockTools'
 import { MAP_MARKS } from './buildDock/familyNames'
@@ -206,6 +207,7 @@ export function BuildDock({
   const searchButton = useRef<HTMLButtonElement>(null)
   const [searchWanted, setSearchOpen] = useState(false)
   const searchOpen = searchWanted && !few
+  const marksShown = allMarksOpen && !folded && !searchOpen
   const recent = useRecentPieces()
   useEffect(() => {
     const onEscape = (event: KeyboardEvent) => {
@@ -386,6 +388,17 @@ export function BuildDock({
               }
             />
           )}
+          {showsAll && (
+            <DockMarksButton
+              open={marksShown}
+              onToggle={() => {
+                setAllMarksOpen(!marksShown)
+                if (!marksShown && !markGroup) setMarkGroup('Power glyphs')
+                setSearchOpen(false)
+                setFolded('')
+              }}
+            />
+          )}
           {active}
           {!few && !showsAll && (
             <DockFamilies
@@ -437,7 +450,6 @@ export function BuildDock({
                   painting={painting}
                   condensed={layout === 'condensed'}
                   hint={hint}
-                  onMarks={() => setAllMarksOpen(true)}
                 />
               ) : (
                 <DockPanel

@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from 'react'
 import { LuGrid3X3 } from 'react-icons/lu'
 import { pickerFamilyNames } from '../../data/buildPickerFamilies'
 import { piecesSoFar } from '../../data/pieces'
+import { Pieces } from '../../types'
 import { PiecePickerIcon } from '../PiecePickerIcon'
 import { AllPiecesSheet } from './AllPiecesSheet'
 import { allPieceGroups } from './allPieceGroups'
@@ -131,16 +132,28 @@ export function PhonePieceRow({
     >
       {!family && flat && dockPieces(stock).map((id) => tile(id))}
       {!family && !flat && (
-        <Button
-          variant="ghost"
-          className="stock-sheet-button"
-          aria-label="All pieces"
-          aria-haspopup="dialog"
-          onClick={() => setSheetOpen(true)}
-        >
-          <LuGrid3X3 aria-hidden="true" />
-          <span>All</span>
-        </Button>
+        <div className="stock-sheet-button">
+          <Button
+            variant="ghost"
+            aria-label="All pieces"
+            aria-haspopup="dialog"
+            onClick={() => setSheetOpen(true)}
+          >
+            <LuGrid3X3 aria-hidden="true" />
+            <span>All</span>
+          </Button>
+          {showsAll && (
+            <Button
+              variant="ghost"
+              aria-label="Glyphs and markers"
+              data-family={MAP_MARKS}
+              onClick={() => changeLocation(MAP_MARKS)}
+            >
+              <PiecePickerIcon id={Pieces.glyphPower} />
+              <span>Glyphs</span>
+            </Button>
+          )}
+        </div>
       )}
       {sheetOpen && (
         <AllPiecesSheet
@@ -164,7 +177,7 @@ export function PhonePieceRow({
           ),
         )}
       {!family &&
-        (flat || showsAll ? [MAP_MARKS] : pickerFamilyNames).map((name) => {
+        (flat ? [MAP_MARKS] : showsAll ? [] : pickerFamilyNames).map((name) => {
           if (!stock.groupsForFamily(name).length) return null
           return (
             <div key={name} className="stock-family">
