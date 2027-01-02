@@ -56,8 +56,6 @@ without a name or author.
 `symmetry-guide.test.ts` covers allowed centers and nearby spots,
 mirror/rotation matching, bounded boards, connected missing groups,
 multi-level land surfaces, and infinite-map line extents.
-`map-file-compression.test.ts` covers gzip compression and fallback when
-compression support is unavailable or fails.
 Infinite-map regressions extend the existing `table-hex`, `placement`,
 `drag-move`, `shift-all-pieces`, `objective-markers`, `unsupported-land`, and
 `map-load-growth-cap` tests.
