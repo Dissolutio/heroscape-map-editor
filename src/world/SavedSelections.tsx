@@ -4,7 +4,11 @@ import { MdDeleteOutline, MdEdit } from 'react-icons/md'
 import SelectionRecallButton from '../controls/SelectionRecallButton'
 import useBoundStore from '../store/store'
 
-export default function SavedSelections() {
+export default function SavedSelections({
+  onRecall,
+}: {
+  onRecall: () => void
+}) {
   const savedSelections = useBoundStore((state) => state.savedSelections)
   const renameSavedSelection = useBoundStore(
     (state) => state.renameSavedSelection,
@@ -24,6 +28,7 @@ export default function SavedSelections() {
             className="action-log__saved-recall"
             label={`Recall saved selection ${selection.name}`}
             selection={selection}
+            onRecall={onRecall}
           >
             {selection.name}
           </SelectionRecallButton>

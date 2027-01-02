@@ -15,6 +15,19 @@ import { isDesktop } from '../platform'
 
 const MAX_CANVAS_EDGE = 4096
 const MAX_CANVAS_PIXELS = 8_000_000
+/** Around a page that fits, in px. */
+const PAGE_MARGIN = 48
+
+/** Zooming keeps what is in the middle of the view there. */
+function holdScrollCenter(view: HTMLElement | null) {
+  if (!view) return () => undefined
+  const x = (view.scrollLeft + view.clientWidth / 2) / view.scrollWidth
+  const y = (view.scrollTop + view.clientHeight / 2) / view.scrollHeight
+  return () => {
+    view.scrollLeft = x * view.scrollWidth - view.clientWidth / 2
+    view.scrollTop = y * view.scrollHeight - view.clientHeight / 2
+  }
+}
 
 export function PdfCanvasViewer({
   url,
@@ -56,10 +69,12 @@ export function PdfCanvasViewer({
   useEffect(() => {
     const element = viewportRef.current
     if (!element) return
-    const observer = new ResizeObserver(([entry]) => {
+    // The whole box: a scrollbar that comes with zooming must not change the
+    // size of the page, which could make the scrollbar come and go.
+    const observer = new ResizeObserver(() => {
       setViewerSize({
-        width: entry.contentRect.width,
-        height: entry.contentRect.height,
+        width: element.offsetWidth,
+        height: element.offsetHeight,
       })
     })
     observer.observe(element)
@@ -129,8 +144,8 @@ export function PdfCanvasViewer({
         if (cancelled) return
         const originalViewport = page.getViewport({ scale: 1 })
         const fitScale = Math.min(
-          (viewerSize.width - 32) / originalViewport.width,
-          (viewerSize.height - 32) / originalViewport.height,
+          (viewerSize.width - PAGE_MARGIN) / originalViewport.width,
+          (viewerSize.height - PAGE_MARGIN) / originalViewport.height,
         )
         const cssScale = Math.max(0.1, fitScale) * zoomFactor
         const cssWidth = originalViewport.width * cssScale
@@ -144,8 +159,10 @@ export function PdfCanvasViewer({
         )
         canvas.width = Math.max(1, Math.floor(cssWidth * pixelRatio))
         canvas.height = Math.max(1, Math.floor(cssHeight * pixelRatio))
+        const keepCenter = holdScrollCenter(viewportRef.current)
         canvas.style.width = `${cssWidth}px`
         canvas.style.height = `${cssHeight}px`
+        keepCenter()
         const context = canvas.getContext('2d', { alpha: false })
         if (!context) throw new Error('Unable to draw the PDF page.')
         renderTask = page.render({
@@ -293,14 +310,16 @@ export function PdfCanvasViewer({
       <section
         ref={viewportRef}
         aria-label="PDF page viewer"
-        className="flex min-h-0 flex-1 cursor-default flex-col items-center overflow-auto border-0 bg-muted/40 p-2 text-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        className="min-h-0 flex-1 cursor-default overflow-auto border-0 bg-muted/40 p-2 text-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
         data-pdf-url={url ?? ''}
         data-testid="pdf-canvas-viewer"
         onKeyDown={handleKeyDown}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: focus enables arrow-key paging
         tabIndex={0}
       >
-        <span className="flex min-h-full min-w-full w-max items-center justify-center p-2">
+        {/* As large as the page: centering a page in a smaller box would put its
+            left and top where no scrolling reaches. */}
+        <span className="flex h-max min-h-full w-max min-w-full items-center justify-center p-2">
           <canvas
             ref={canvasRef}
             aria-label={`Rendered PDF page ${pageNumber}`}
