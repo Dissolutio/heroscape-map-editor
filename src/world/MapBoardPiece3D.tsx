@@ -86,10 +86,10 @@ import Shroudshroom10 from './models/Shroudshroom10'
 import Shroudshroom13 from './models/Shroudshroom13'
 import { SnowEvergreenTree } from './models/SnowEvergreenTree'
 import { StartZone3D } from './models/StartZone3D'
+import { getVoidMatLayer } from './models/voidMatLayers'
 import {
   DeflectorShieldAddon,
   VOID_MAT_Y_OFFSET,
-  getVoidMatLayerOffset,
   VoidMat3D,
   VoidMatFallback,
   VoidMatHitTarget,
@@ -264,11 +264,7 @@ export const MapBoardPiece3D = memo(function MapBoardPiece3D(
       </group>
       {isVisible && isVoidMatPieceID(props.bp.inventoryID) && (
         <group
-          position={[
-            matX,
-            VOID_MAT_Y_OFFSET + getVoidMatLayerOffset(uid),
-            matZ,
-          ]}
+          position={[matX, VOID_MAT_Y_OFFSET, matZ]}
           rotation={[0, (props.bp.rotation * -Math.PI) / 3, 0]}
         >
           <VoidMatHitTarget
@@ -489,23 +485,10 @@ const MapBoardPiece3DModel = ({
     const isMarker = inventoryID === Pieces.voidMarker
     return (
       <group
-        position={[x, VOID_MAT_Y_OFFSET + getVoidMatLayerOffset(uid), z]}
+        position={[x, VOID_MAT_Y_OFFSET, z]}
         rotation={[0, pieceRotation, 0]}
       >
-        <ModelErrorBoundary
-          name={piece.title}
-          fallback={
-            <VoidMatFallback isHighlighted={false} isMarker={isMarker} />
-          }
-        >
-          <Suspense
-            fallback={
-              <VoidMatFallback isHighlighted={false} isMarker={isMarker} />
-            }
-          >
-            <VoidMat3D isHighlighted={false} isMarker={isMarker} />
-          </Suspense>
-        </ModelErrorBoundary>
+        <PlacedVoidMat uid={uid} title={piece.title} isMarker={isMarker} />
       </group>
     )
   }
@@ -1102,4 +1085,24 @@ const MapBoardPiece3DModel = ({
   // Ordinary land/water subterrain tiles are rendered via LandSubterrainInstanced
   // in MapDisplay3D.tsx for performance, so nothing left to render here.
   return null
+}
+
+function PlacedVoidMat({
+  uid,
+  title,
+  isMarker,
+}: {
+  uid: string
+  title: string
+  isMarker: boolean
+}) {
+  const layer = useBoundStore((s) => getVoidMatLayer(s.boardPieces, uid))
+  const fallback = <VoidMatFallback isMarker={isMarker} layer={layer} />
+  return (
+    <ModelErrorBoundary name={title} fallback={fallback}>
+      <Suspense fallback={fallback}>
+        <VoidMat3D isMarker={isMarker} layer={layer} />
+      </Suspense>
+    </ModelErrorBoundary>
+  )
 }

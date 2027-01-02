@@ -32,6 +32,7 @@ import {
   configureVoidMatTexture,
   getVoidMatFallbackMaterial,
   getVoidMatGeometry,
+  getVoidMatLayerHeight,
   getVoidMatMaterial,
 } from './voidMatResources'
 
@@ -263,19 +264,6 @@ export function DeflectorShieldPreview({
 export const VOID_MAT_Y_OFFSET = 0.012
 
 /**
- * A tiny, stable height step per mat, so overlapping mats never share a depth
- * and flicker (z-fight). Mats must keep writing depth, or the table draws
- * over them. 16 steps of 0.0002 stay well under the gap to anything above.
- */
-export function getVoidMatLayerOffset(uid: string) {
-  let hash = 0
-  for (const character of uid) {
-    hash = (hash * 31 + character.charCodeAt(0)) % 16
-  }
-  return hash * 0.0002
-}
-
-/**
  * The mat: a flat textured mesh in its outline's shape, under everything
  * else. It never takes the pointer, so clicks and hover reach the table hex
  * or piece underneath; selecting it by click goes through the empty table hex
@@ -285,10 +273,13 @@ export function VoidMat3D({
   isHighlighted = false,
   isMarker = false,
   opacity,
+  layer = 0,
 }: {
   isHighlighted?: boolean
   isMarker?: boolean
   opacity?: number
+  /** See getVoidMatLayers. */
+  layer?: number
 }) {
   const geometry = getVoidMatGeometry(isMarker)
   const texture = useTexture('/textures/void-mat.webp')
@@ -298,7 +289,8 @@ export function VoidMat3D({
   return (
     <mesh
       geometry={geometry}
-      material={getVoidMatMaterial(texture, isHighlighted, opacity)}
+      position={[0, getVoidMatLayerHeight(layer), 0]}
+      material={getVoidMatMaterial(texture, isHighlighted, opacity, layer)}
       raycast={() => null}
       renderOrder={-1}
     />
@@ -310,18 +302,23 @@ export function VoidMatFallback({
   isHighlighted = false,
   isMarker = false,
   opacity,
+  layer = 0,
 }: {
   isHighlighted?: boolean
   isMarker?: boolean
   opacity?: number
+  /** See getVoidMatLayers. */
+  layer?: number
 }) {
   const geometry = getVoidMatGeometry(isMarker)
   return (
     <mesh
       geometry={geometry}
+      position={[0, getVoidMatLayerHeight(layer), 0]}
       material={getVoidMatFallbackMaterial(
         isHighlighted ? HIGHLIGHT_COLOR : hexTerrainColor[HexTerrain.voidMat],
         opacity,
+        layer,
       )}
       raycast={() => null}
     />
