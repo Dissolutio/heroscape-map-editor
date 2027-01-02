@@ -38,3 +38,12 @@
   background: var(--primary);
   color: var(--primary-foreground);
 }
+
+/* Browser focus outlines use whole SVG units, larger than a hex here. */
+.movement-space:focus {
+  outline: none;
+}
+.movement-space:focus-visible circle:last-of-type {
+  stroke: #facc15;
+  stroke-width: 0.15;
+}

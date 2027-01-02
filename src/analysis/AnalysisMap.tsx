@@ -14,6 +14,8 @@ import {
 } from '../world/maphex/hexColors'
 import type { Report } from './report'
 
+import { MovementLayer, RouteLines, type MovementView } from './MovementPanel'
+import type { Route } from './movement'
 import type { ThreatView } from './ThreatPanel'
 import { ThreatLegend, ThreatLayer, type PickMode } from './ThreatLayer'
 
@@ -86,6 +88,8 @@ function geometry(report: Report) {
 }
 
 type Props = {
+  movement?: MovementView
+  routes: Route[]
   threatView?: ThreatView
   report: Report
   highlighted: Set<string>
@@ -95,6 +99,8 @@ type Props = {
   caption: string
 }
 export function AnalysisMap({
+  movement,
+  routes,
   threatView,
   report,
   highlighted,
@@ -152,8 +158,17 @@ export function AnalysisMap({
       </div>
       {threatView && (
         <p className="text-xs">
-          <strong>Range only</strong> · Ignores paths, height, obstacles,
-          engagement, base fit and line of sight.
+          {threatView.settings.terrain ? (
+            <>
+              <strong>Terrain movement</strong> · Single hex. Ignores edge
+              barriers, engagement, base fit and line of sight.
+            </>
+          ) : (
+            <>
+              <strong>Range only</strong> · Ignores paths, height, obstacles,
+              engagement, base fit and line of sight.
+            </>
+          )}
         </p>
       )}
       {/* biome-ignore lint/a11y/useSemanticElements: A fieldset cannot provide an SVG viewport. */}
@@ -196,7 +211,12 @@ export function AnalysisMap({
         <g stroke="white" strokeWidth=".04" opacity=".65">
           {tiles}
         </g>
-        {threatView ? (
+        {movement ? (
+          <MovementLayer
+            view={movement}
+            dragged={() => !!drag.current?.moved}
+          />
+        ) : threatView ? (
           <ThreatLayer
             view={threatView}
             mode={mode}
@@ -275,12 +295,21 @@ export function AnalysisMap({
             )
           })
         )}
+        <RouteLines routes={routes} />
       </svg>
       {threatView ? (
         <ThreatLegend view={threatView} mode={mode} setMode={setMode} />
       ) : (
         <p className="min-h-10 text-sm" aria-live="polite">
-          {caption}
+          {movement
+            ? movement.destination
+              ? movement.paths?.has(movement.destination)
+                ? 'Route in yellow. Solid and dashed lines alternate each turn.'
+                : 'Unreachable with this profile.'
+              : movement.origin
+                ? 'Select a destination. Numbers show arrival turns. × means unreachable.'
+                : 'Pick a starting space.'
+            : caption}
         </p>
       )}
     </div>

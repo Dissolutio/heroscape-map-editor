@@ -161,3 +161,60 @@ test('Zelrig shows a full cluster on a phone and keeps the warning when expanded
   await expect(dialog.getByText('Range only')).toBeInViewport()
   await expect(dialog.getByText(/7 hit/)).toBeInViewport()
 })
+
+test('Movement and glyph races distinguish crossing water, flying and missing land', async ({
+  page,
+}) => {
+  await page.goto(
+    mapUrl(FIXTURE_HEX_MAP, [
+      '0~0~2~0~g1',
+      '0~1~2~0~w1',
+      '0~2~2~0~g1',
+      '0~4~2~0~g1',
+      '1~0~2~0~z1',
+      '1~4~2~0~z3',
+      '1~2~2~0~y0',
+    ]),
+  )
+  await waitForAppReady(page)
+  await page.keyboard.press('Alt+a')
+  const dialog = page.getByRole('dialog')
+  const button = (name: string) =>
+    dialog.getByRole('button', { name, exact: true })
+  await button('Movement').click()
+  await button('Space 0,2 level 1').click()
+  await button('Space 2,2 level 1').click()
+  await expect(dialog.getByText(/Water stop/)).toBeVisible()
+  await expect(dialog.getByText(/3 points · 2 activations/)).toBeVisible()
+  await button('Space 4,2 level 1').click()
+  await expect(
+    dialog.getByText(/Unreachable with this profile/).first(),
+  ).toBeVisible()
+  await dialog
+    .getByRole('combobox', { name: 'Movement', exact: true })
+    .selectOption('Flying')
+  await expect(dialog.getByText(/4 points · 1 activation/)).toBeVisible()
+  await button('Glyph access').click()
+  await dialog.getByLabel('Measure').selectOption('turns')
+  await dialog
+    .getByRole('combobox', { name: 'Movement', exact: true })
+    .selectOption('Walking')
+  await expect(dialog.getByText('Unreachable', { exact: true })).toBeVisible()
+  await button('A Player 1 · 2 activations').click()
+  await expect(dialog.locator('svg polyline')).toHaveCount(4)
+  await dialog.getByLabel('Measure').selectOption('points')
+  await expect(button('A Player 1 · 3 points')).toBeVisible()
+  await button('Ranged threat').click()
+  await dialog.getByLabel('Terrain-aware movement').check()
+  await button('Pick firing hex').click()
+  await expect(button('Fire from 1,2')).toBeVisible()
+  await expect(button('Fire from 2,2')).toHaveCount(0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await dialog
+    .getByRole('combobox', { name: 'Report section', exact: true })
+    .selectOption('Movement')
+  await button('Space 2,2 level 1').click()
+  await expect(button('Space 2,2 level 1').locator('text')).toHaveText('2')
+  await dialog.getByLabel('Expand map').click()
+  await expect(dialog.getByText(/Route in yellow/)).toBeInViewport()
+})

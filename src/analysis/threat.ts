@@ -1,5 +1,6 @@
 import type { CubeCoordinate } from '../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
+import { column, markerId, oneTurn, type Board } from './movement'
 import type { Report } from './report'
 
 export const profiles = {
@@ -26,10 +27,7 @@ export type ThreatSettings = {
   firing?: string
   target?: string
   density?: boolean
-}
-
-function key({ q, r }: CubeCoordinate) {
-  return `${q},${r}`
+  terrain?: boolean
 }
 
 // Index a horizontal projection. No pathfinding or legal base placement yet.
@@ -66,6 +64,7 @@ export function threat(
   report: Report,
   profile: Profile,
   options: ThreatSettings,
+  terrain?: Board,
 ) {
   const splash = profile === 'Zelrig'
   const move = options.move ?? profiles[profile].move
@@ -79,23 +78,51 @@ export function threat(
   const spaces = new Map<string, CubeCoordinate>()
   for (const tile of report.tiles) {
     if (isSolidTerrainHex(tile.terrain) || isFluidTerrainHex(tile.terrain))
-      spaces.set(key(tile), tile)
+      spaces.set(column(tile), tile)
   }
   for (const zone of report.zones)
-    for (const p of zone.starts) spaces.set(key(p.pieceCoords), p.pieceCoords)
+    for (const p of zone.starts)
+      spaces.set(column(p.pieceCoords), p.pieceCoords)
   const starts = new Map(
-    attacker?.starts.map((p) => [key(p.pieceCoords), p.pieceCoords]),
+    attacker?.starts.map((p) => [column(p.pieceCoords), p.pieceCoords]),
   )
   const defenders = new Map(
-    defender?.starts.map((p) => [key(p.pieceCoords), p.pieceCoords]),
+    defender?.starts.map((p) => [column(p.pieceCoords), p.pieceCoords]),
   )
   const start =
     options.start && starts.has(options.start) ? options.start : undefined
   const landings = new Map<string, string[]>()
-  for (const [id, coords] of starts) {
-    if (start && id !== start) continue
-    for (const spot of nearby(coords, move, spaces)) {
-      if (!defenders.has(spot)) link(landings, spot, id)
+  if (terrain) {
+    // Combat remains a horizontal projection. Keep each starting level
+    // distinct during movement, then merge firing positions by column.
+    const reached = new Map<string, Set<string>>()
+    for (const piece of attacker?.starts ?? []) {
+      const origin = terrain.board.get(markerId(piece))
+      if (!origin) continue
+      const id = column(origin)
+      if (start && start !== id) continue
+      const destinations = reached.get(id) ?? new Set<string>()
+      destinations.add(id)
+      for (const space of oneTurn(terrain, origin, {
+        move,
+        height: 5,
+        flying: splash,
+      }).keys()) {
+        const spot = column(space)
+        spaces.set(spot, space)
+        destinations.add(spot)
+      }
+      reached.set(id, destinations)
+    }
+    for (const [id, spots] of reached)
+      for (const spot of spots)
+        if (!defenders.has(spot)) link(landings, spot, id)
+  } else {
+    for (const [id, coords] of starts) {
+      if (start && id !== start) continue
+      for (const spot of nearby(coords, move, spaces)) {
+        if (!defenders.has(spot)) link(landings, spot, id)
+      }
     }
   }
   const firing =

@@ -13,12 +13,29 @@ import { AnalysisMap } from './AnalysisMap'
 import { analyze, distance, glyphRows, type Zone, type Report } from './report'
 import { ThreatPanel, type ThreatView } from './ThreatPanel'
 import { threat, type Profile, type ThreatSettings } from './threat'
+import {
+  glyphRoutes,
+  planner,
+  standard,
+  surfaces,
+  type Profile as MovementProfile,
+  type Metric,
+  type Race,
+  type Route,
+} from './movement'
+import {
+  MovementControls,
+  MovementPanel,
+  RouteDetails,
+  type MovementView,
+} from './MovementPanel'
 import './analysis.css'
 
 const sections = [
   'Overview',
   'Glyph access',
   'Start zones',
+  'Movement',
   'Ranged threat',
   'Zelrig',
 ] as const
@@ -26,6 +43,11 @@ type Section = (typeof sections)[number]
 type Settings = {
   section: Section
   hidden: string[]
+  movement?: MovementProfile
+  measure?: Metric | 'hex'
+  origin?: string
+  destination?: string
+  limit?: number
   threats?: Partial<Record<Profile, ThreatSettings>>
   glyph?: string
   player?: string
@@ -102,9 +124,70 @@ export default function AnalysisDialog() {
   const profile =
     section === 'Ranged threat' || section === 'Zelrig' ? section : undefined
   const options = profile ? settings.threats?.[profile] : undefined
+  const movement = settings.movement ?? standard
+  const measuring =
+    section === 'Glyph access' && settings.measure && settings.measure !== 'hex'
+      ? settings.measure
+      : undefined
+  const active = section === 'Movement' || !!measuring || !!options?.terrain
+  const height = profile ? 5 : movement.height
+  const board = useMemo(
+    () =>
+      active
+        ? surfaces(
+            hexes,
+            report.glyphs.map((g) => g.piece),
+            height,
+          )
+        : undefined,
+    [active, hexes, report, height],
+  )
+  const race = useMemo(
+    () =>
+      board && measuring && report.glyphs.length
+        ? glyphRoutes(
+            board,
+            movement,
+            measuring,
+            report.zones.flatMap((z) => z.starts),
+            report.glyphs.map((g) => g.piece),
+          )
+        : undefined,
+    [board, measuring, movement, report],
+  )
+  const origin = settings.origin ? board?.board.get(settings.origin) : undefined
+  const paths = useMemo(
+    () =>
+      section === 'Movement' && board && origin
+        ? planner(board, movement, 'turns')(origin)
+        : undefined,
+    [section, board, movement, origin],
+  )
+  const reach: MovementView | undefined =
+    section === 'Movement' && board
+      ? {
+          board,
+          origin,
+          paths,
+          limit: settings.limit ?? 1,
+          destination:
+            origin && settings.destination
+              ? board.board.get(settings.destination)
+              : undefined,
+          pick: (id) =>
+            update(
+              origin
+                ? { destination: id }
+                : { origin: id, destination: undefined },
+            ),
+        }
+      : undefined
+  function adjust(change: Partial<MovementProfile>) {
+    update({ movement: { ...movement, ...change } })
+  }
   const result = useMemo(
-    () => (profile ? threat(report, profile, options ?? {}) : undefined),
-    [profile, options, report],
+    () => (profile ? threat(report, profile, options ?? {}, board) : undefined),
+    [profile, options, report, board],
   )
   const view: ThreatView | undefined =
     result && profile
@@ -120,7 +203,7 @@ export default function AnalysisDialog() {
             }),
         }
       : undefined
-  const comparison = compareGlyphs(report, settings)
+  const comparison = compareGlyphs(report, settings, race)
   const { highlighted, caption } = mapSelection(report, settings, comparison)
   function selectGlyph(glyph: string, player?: string, within = false) {
     update({
@@ -206,7 +289,20 @@ export default function AnalysisDialog() {
                   (small ? '' : 'w-[48%] overflow-y-auto')
                 }
               >
-                {view ? (
+                {reach ? (
+                  <>
+                    <h2 className="font-semibold text-lg">Reachability</h2>
+                    <MovementControls profile={movement} update={adjust} />
+                    <MovementPanel
+                      view={reach}
+                      profile={movement}
+                      reset={() =>
+                        update({ origin: undefined, destination: undefined })
+                      }
+                      setLimit={(limit) => update({ limit })}
+                    />
+                  </>
+                ) : view ? (
                   <ThreatPanel view={view} zones={report.zones} />
                 ) : (
                   <>
@@ -214,10 +310,34 @@ export default function AnalysisDialog() {
                     <h2 className="font-semibold text-lg">
                       {zoneView ? 'Start zones' : 'Glyph access'}
                     </h2>
-                    <p className="mb-3 text-muted-foreground">
-                      Horizontal hex distance ignores elevation, terrain and
-                      obstacles.
-                    </p>
+                    {section === 'Glyph access' && (
+                      <label className="my-2 flex items-center gap-2">
+                        Measure
+                        <select
+                          className="rounded border border-border bg-card p-2"
+                          value={settings.measure ?? 'hex'}
+                          onChange={(e) =>
+                            update({
+                              measure: e.target.value as Settings['measure'],
+                              budget: undefined,
+                              within: false,
+                            })
+                          }
+                        >
+                          <option value="hex">Hex distance</option>
+                          <option value="points">Movement points</option>
+                          <option value="turns">Activations</option>
+                        </select>
+                      </label>
+                    )}
+                    {measuring ? (
+                      <MovementControls profile={movement} update={adjust} />
+                    ) : (
+                      <p className="mb-3 text-muted-foreground">
+                        Horizontal hex distance ignores elevation, terrain and
+                        obstacles.
+                      </p>
+                    )}
                     {!report.zones.length && (
                       <p>Add start zones to measure distances.</p>
                     )}
@@ -256,6 +376,8 @@ export default function AnalysisDialog() {
             >
               <AnalysisMap
                 key={profile ?? 'overview'}
+                movement={reach}
+                routes={comparison.routes}
                 threatView={view}
                 report={report}
                 highlighted={highlighted}
@@ -370,20 +492,42 @@ function ZoneTable({
   )
 }
 
-function compareGlyphs(report: Report, settings: Settings) {
+function compareGlyphs(report: Report, settings: Settings, race?: Race) {
+  const measure = race?.measure ?? distance
+  const unit =
+    race?.metric === 'turns' ? 'activations' : race ? 'points' : 'hexes'
   const filtered = report.zones.filter((z) => !settings.hidden.includes(z.id))
   const zones =
     report.zones.length > 2 && filtered.length ? filtered : report.zones
-  const rows = glyphRows(report.glyphs, zones)
+  const rows = glyphRows(report.glyphs, zones, measure)
   const selected = rows.find((r) => r.glyph.piece.uid === settings.glyph)
-  const budget = settings.budget ?? 6
+  const budget = settings.budget ?? (unit === 'activations' ? 2 : 6)
   const counts = selected?.cells.map(({ zone }) => ({
     zone,
     starts: zone.starts.filter(
-      (s) => distance(s, selected.glyph.piece) <= budget,
+      (s) => measure(s, selected.glyph.piece) <= budget,
     ),
   }))
-  return { rows, zones, selected, budget, counts }
+  const routes: Route[] = []
+  if (selected && race && !settings.within) {
+    for (const cell of selected.cells) {
+      if (settings.player && settings.player !== cell.zone.id) continue
+      const start = cell.zone.starts.find((s) => cell.ids.has(s.uid))
+      const path = start && race.route(start, selected.glyph.piece)
+      if (path) routes.push(path)
+    }
+  }
+  function display(
+    cell: (typeof rows)[number]['cells'][number],
+    glyph: (typeof rows)[number]['glyph'],
+  ) {
+    if (Number.isFinite(cell.distance)) return String(cell.distance)
+    return race?.supported(glyph.piece) &&
+      cell.zone.starts.some((s) => race.supported(s))
+      ? 'Unreachable'
+      : 'No surface'
+  }
+  return { rows, zones, selected, budget, counts, unit, routes, display }
 }
 type Comparison = ReturnType<typeof compareGlyphs>
 
@@ -429,17 +573,22 @@ function mapSelection(
         count.zone.name +
         ' starts within ' +
         budget +
-        ' hexes'
+        ' ' +
+        comparison.unit
     } else {
       for (const c of cell ? [cell] : selected.cells)
         for (const id of c.ids) highlighted.add(id)
       caption += cell
         ? cell.zone.name +
           ' · ' +
-          cell.distance +
-          ' hexes from the nearest start'
+          comparison.display(cell, selected.glyph) +
+          (Number.isFinite(cell.distance)
+            ? ` ${comparison.unit} from the nearest start`
+            : '')
         : zones.length
-          ? 'Nearest starts for each selected player'
+          ? comparison.routes.length
+            ? 'One best route per reachable player'
+            : 'Nearest starts for each selected player'
           : 'Add start zones to compare access'
     }
   }
@@ -531,22 +680,28 @@ function GlyphTable({
                             ' ' +
                             c.zone.name +
                             ' · ' +
-                            c.distance +
-                            ' hexes'
+                            comparison.display(c, glyph) +
+                            ' ' +
+                            comparison.unit
                           }
                           aria-pressed={
                             row === selected && player === c.zone.id && !within
                           }
-                          className={c.distance === row.min ? 'font-bold' : ''}
+                          className={
+                            Number.isFinite(c.distance) &&
+                            c.distance === row.min
+                              ? 'font-bold'
+                              : ''
+                          }
                           onClick={() =>
                             selectGlyph(glyph.piece.uid, c.zone.id)
                           }
                         >
-                          {c.distance}
+                          {comparison.display(c, glyph)}
                         </button>
                       </td>
                     ))}
-                    {advantage !== null && <td>{advantage}</td>}
+                    {zones.length > 1 && <td>{advantage ?? '—'}</td>}
                   </tr>
                 )
               })}
@@ -556,6 +711,12 @@ function GlyphTable({
       )}
       {selected && !!counts?.length && (
         <div className="mt-5">
+          {comparison.routes.length === 1 && (
+            <RouteDetails
+              route={comparison.routes[0]}
+              profile={settings.movement ?? standard}
+            />
+          )}
           <h3 className="font-semibold">
             {selected.glyph.label} · Deployment options
           </h3>
@@ -572,7 +733,7 @@ function GlyphTable({
                 })
               }
             />{' '}
-            hexes
+            {comparison.unit}
           </label>
           <div className="flex flex-wrap gap-2">
             {counts.map(({ zone, starts }) => (

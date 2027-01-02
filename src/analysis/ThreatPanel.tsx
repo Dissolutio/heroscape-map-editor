@@ -105,6 +105,22 @@ export function ThreatPanel({
           Reset preset
         </Button>
       </div>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={!!settings.terrain}
+          onChange={(e) => update({ ...clear, terrain: e.target.checked })}
+        />
+        Terrain-aware movement
+      </label>
+      {settings.terrain && (
+        <p>
+          {t.splash
+            ? 'Flying uses one reference hex.'
+            : 'Walking includes climbs, water, glyph stops and road bonuses.'}{' '}
+          Height 5 clearance estimate. Attacks use horizontal range.
+        </p>
+      )}
       {!t.attacker || (t.splash && !t.defender) ? (
         <p>
           {t.splash

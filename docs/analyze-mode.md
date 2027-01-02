@@ -22,8 +22,8 @@ areas. The section and selections last for the current app session.
 All distances are horizontal hex counts. The preview shows the top occupied
 hex in each column with start and glyph markers overlaid. The footprint
 estimates the area spanned by those hexes, excluding model overhangs.
-Visible terrain counts exclude columns topped by obstacles. Walking
-routes and legal figure placement are future work.
+Visible terrain counts exclude columns topped by obstacles. The movement
+model below adds a separate view of surfaces under overhangs.
 
 ## Available in slice 3
 
@@ -45,6 +45,53 @@ gaps and obstacles. A shot needs a distinct target within range. Zelrig
 uses one reference hex, excluding occupied defending spaces, and splash
 counts the target and its occupied horizontal neighbors. Neither preview
 checks paths, height, engagement, base fit or line of sight.
+
+## Available in slice 4
+
+**Movement** uses a single-space figure, initially Move 5 and Height 5.
+Pick a start, then any destination. Each number is the earliest turn that
+can reach that space. Show one to three turns at a time. A blank can be
+reached later, and × means no route under the chosen assumptions. Inspect
+a destination beyond the display limit to see its full route. Split circles
+show multiple surfaces, highest on the left. The yellow route alternates
+solid and dashed segments by turn. The list gives individual step costs,
+climbs through the level labels, forced stops and road bonuses.
+
+**Glyph access → Measure** compares horizontal hexes, minimum movement
+points or fewest activations. Choosing the cheapest path can give a different
+answer from choosing the fastest. For example, going around water can cost
+an extra point and save an activation. Select a cell for a route and turn
+breakdown, or a glyph for one route per reachable player. Deployment counts
+use the selected units. No surface means a marker lacks a usable floor
+at its exact placement level. Unreachable means there is a floor but no
+route from the available starts. Either suppresses the advantage or spread.
+
+**Ranged threat** and **Zelrig** keep their original range-only default.
+Enable **Terrain-aware movement** to restrict firing positions to those
+reachable in one walking or flying activation respectively. The estimates
+use Height 5 clearance and project the resulting positions onto horizontal
+columns for attacks. Zelrig still uses one reference hex. Actual base fit,
+engagement and line of sight remain outside this estimate.
+
+### Movement assumptions
+
+- Walking costs one point per adjacent space plus upward elevation change.
+  A rise must be below Height and the whole step must fit in one turn.
+  Descents cost one and the estimate ignores falling damage. See the
+  [Master Game Guide](https://www.hasbro.com/common/instruct/HeroScape_2nd_Edition_Rules.pdf#page=10).
+- Walking onto water ends an activation. The model treats Wellspring
+  as water and assumes every glyph is a stop. Other fluid terrain adds
+  no level and has no special movement cost in this estimate.
+- A turn entirely on road or wall walk, including its start, gets three
+  extra points. Routes may stop early to start the next turn on road.
+  See the [Road to the Forgotten Forest rules](https://heroscape.glasq.com/rules/mastr_01.html).
+- Flying between landing spaces uses horizontal distance, at least one
+  point, ignoring obstacles in between. It assumes open access to each
+  landing, including overhangs, and never uses the road bonus.
+- The graph uses land and fluid surfaces with vertical room for the
+  selected height. It models neither special floors nor edge barriers,
+  ladder transitions, figure collisions, special powers or damage.
+  Always check unusual builds and scenario rules at the table.
 
 ## Contents
 

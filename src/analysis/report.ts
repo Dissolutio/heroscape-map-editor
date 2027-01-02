@@ -20,12 +20,17 @@ export function distance(a: BoardPiece, b: BoardPiece) {
 }
 
 // Keep every tied endpoint for the map, even for disconnected deployment areas.
-export function closest(from: BoardPiece[], to: BoardPiece[]) {
+export function closest(
+  from: BoardPiece[],
+  to: BoardPiece[],
+  measure = distance,
+) {
   let min = Infinity
   const ids = new Set<string>()
   for (const a of from)
     for (const b of to) {
-      const d = distance(a, b)
+      const d = measure(a, b)
+      if (!Number.isFinite(d)) continue
       if (d < min) {
         min = d
         ids.clear()
@@ -124,17 +129,17 @@ export function analyze(pieces: BoardPiece[], hexes: BoardHexes) {
   }
 }
 
-export function glyphRows(glyphs: Glyph[], zones: Zone[]) {
+export function glyphRows(glyphs: Glyph[], zones: Zone[], measure = distance) {
   return glyphs.map((glyph) => {
     const cells = zones.map((zone) => ({
       zone,
-      ...closest(zone.starts, [glyph.piece]),
+      ...closest(zone.starts, [glyph.piece], measure),
     }))
     const distances = cells.map((cell) => cell.distance)
     const min = Math.min(...distances)
     const spread = Math.max(...distances) - min
     const advantage =
-      cells.length < 2
+      cells.length < 2 || !Number.isFinite(spread)
         ? null
         : cells.length > 2
           ? String(spread)
