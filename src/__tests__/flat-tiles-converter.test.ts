@@ -674,6 +674,18 @@ describe('flat-tile converter', () => {
     }
   })
 
+  it('draws a start zone at half size, so the land under it shows', () => {
+    const halfWidth = (id: string) => {
+      const geometry = getFlatTileRecipe(id)?.fillGeometry
+      geometry?.computeBoundingBox()
+      return geometry?.boundingBox?.max.x ?? 0
+    }
+    expect(halfWidth(Pieces.startZone1)).toBeGreaterThan(0)
+    expect(halfWidth(Pieces.startZone1)).toBeCloseTo(
+      halfWidth(Pieces.grass1) / 2,
+    )
+  })
+
   it('reports every catalogue entry without equating undrawn pieces with coverage', () => {
     const coverage = getFlatTileCatalogueCoverage()
     expect(coverage).toHaveLength(Object.keys(piecesSoFar).length)
