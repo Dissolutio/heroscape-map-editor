@@ -1201,6 +1201,23 @@ button[data-gap="true"] > .level-bar {
   text-align: center;
   font-weight: 700;
 }
+.dock-box-mode {
+  display: flex;
+  overflow: hidden;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0;
+}
+.dock-box-mode button {
+  min-width: 92px;
+  min-height: 40px;
+  border-radius: 0;
+}
+.dock-box-mode button[aria-pressed="true"] {
+  background: var(--accent);
+  font-weight: 700;
+}
 .dock-resize-shift {
   position: absolute;
   inset: 0;

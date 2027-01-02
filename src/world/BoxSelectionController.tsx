@@ -31,6 +31,7 @@ import {
   hasAdditionalNonTouchButtons,
   getPieceUIDsInRectangle,
   normalizeScreenRectangle,
+  removeBoxSelectionGroups,
   type BoxSelectionMode,
   type BoxSelectionCandidate,
   type ScreenPoint,
@@ -65,6 +66,11 @@ export const boxStyle: CSSProperties = {
 const xrayBoxStyle: CSSProperties = {
   borderStyle: 'dashed',
   background: 'color-mix(in srgb, var(--secondary) 10%, transparent)',
+}
+
+export const deselectBoxStyle: CSSProperties = {
+  borderColor: 'var(--destructive)',
+  background: 'color-mix(in srgb, var(--destructive) 14%, transparent)',
 }
 
 const previewStyle: CSSProperties = {
@@ -259,7 +265,55 @@ export function expandSeatedGroups(selectedUIDs: readonly string[]) {
   )
 }
 
-/** A dot on each piece the box would take. */
+/** Every piece under the box, hidden ones included. */
+export function getPiecesThroughBox(
+  scene: Scene,
+  camera: Camera,
+  canvasRect: DOMRect,
+  candidates: readonly BoxSelectionCandidate[],
+  first: ScreenPoint,
+  second: ScreenPoint,
+) {
+  const trianglesByUID = getProjectedPieceTriangles(
+    scene,
+    camera,
+    canvasRect,
+    new Set(candidates.map(({ uid }) => uid)),
+    normalizeScreenRectangle(first, second),
+  )
+  return getPieceUIDsInRectangle(
+    candidates.map((candidate) => ({
+      ...candidate,
+      screenTriangles: trianglesByUID.get(candidate.uid) ?? [],
+    })),
+    first,
+    second,
+    'xray',
+  )
+}
+
+/** What a box that takes pieces out of the selection can hit. */
+export function keepSelected(candidates: BoxSelectionCandidate[]) {
+  const selected = new Set(useBoundStore.getState().selectedPieceIDs)
+  return candidates.filter(({ uid }) => selected.has(uid))
+}
+
+/** Takes pieces and their seated groups out of the selection. */
+export function deselectPieces(uids: readonly string[]) {
+  const state = useBoundStore.getState()
+  const next = removeBoxSelectionGroups(state.selectedPieceIDs, uids, (uid) =>
+    getSeatedGroupUIDs(
+      uid,
+      state.boardHexes,
+      state.boardPieces,
+      state.hexMap.setsUsed,
+    ),
+  )
+  if (next.length !== state.selectedPieceIDs.length)
+    state.setSelectedPieceIDs(next)
+}
+
+/** A dot on each piece the box would take, red where it takes them out. */
 export function syncPreviewMarkers(
   previewRoot: HTMLElement,
   previewMarkers: Map<string, HTMLSpanElement>,
@@ -268,6 +322,7 @@ export function syncPreviewMarkers(
   candidateByUID: ReadonlyMap<string, BoxSelectionCandidate>,
   camera: Camera,
   canvasRect: DOMRect,
+  isDeselect = false,
 ) {
   const inside = new Set(selectedUIDs)
   const projectWorld = createScreenProjector(camera)
@@ -306,7 +361,7 @@ export function syncPreviewMarkers(
     const marker = document.createElement('span')
     marker.setAttribute('aria-hidden', 'true')
     marker.dataset.previewPieceUid = uid
-    Object.assign(marker.style, previewStyle, {
+    Object.assign(marker.style, previewStyle, isDeselect && deselectBoxStyle, {
       left: `${center.x}px`,
       top: `${center.y}px`,
     })
@@ -350,6 +405,11 @@ export function BoxSelectionController({
     const previewMarkers = new Map<string, HTMLSpanElement>()
     let session: BoxSession | null = null
     let previewFrameId = 0
+
+    const getCandidates = (mode: BoxSelectionMode, rect: DOMRect) => {
+      const candidates = getSelectionCandidates(camera, scene, rect)
+      return mode === 'deselect' ? keepSelected(candidates) : candidates
+    }
 
     const clearPreview = () => {
       if (previewFrameId) cancelAnimationFrame(previewFrameId)
@@ -421,7 +481,7 @@ export function BoxSelectionController({
         overlay.style.width = `${current.width}px`
         overlay.style.height = `${current.height}px`
         if (sizeChanged) {
-          active.candidates = getSelectionCandidates(camera, scene, current)
+          active.candidates = getCandidates(active.mode, current)
           active.candidateByUID = new Map(
             active.candidates.map((candidate) => [candidate.uid, candidate]),
           )
@@ -430,26 +490,6 @@ export function BoxSelectionController({
           )
         }
       }
-    }
-
-    const getShapeHits = (
-      active: BoxSession,
-      first: ScreenPoint,
-      second: ScreenPoint,
-    ) => {
-      const rectangle = normalizeScreenRectangle(first, second)
-      const trianglesByUID = getProjectedPieceTriangles(
-        scene,
-        camera,
-        active.canvasRect,
-        active.selectableUIDs,
-        rectangle,
-      )
-      const candidates = active.candidates.map((candidate) => ({
-        ...candidate,
-        screenTriangles: trianglesByUID.get(candidate.uid) ?? [],
-      }))
-      return getPieceUIDsInRectangle(candidates, first, second, active.mode)
     }
 
     const getSelectedUIDs = (active: BoxSession, end: ScreenPoint) =>
@@ -465,12 +505,24 @@ export function BoxSelectionController({
               renderResources,
             ),
           ]
-        : getShapeHits(active, active.start, end)
+        : getPiecesThroughBox(
+            scene,
+            camera,
+            active.canvasRect,
+            active.candidates,
+            active.start,
+            end,
+          )
 
     const commitSelection = (
       active: BoxSession,
       selectedUIDs: readonly string[],
     ) => {
+      if (active.mode === 'deselect') {
+        deselectPieces(selectedUIDs)
+        if (session === active) cancel(false)
+        return
+      }
       const state = useBoundStore.getState()
       const nextSelection = addBoxSelectionGroups(
         state.selectedPieceIDs,
@@ -503,6 +555,7 @@ export function BoxSelectionController({
           active.candidateByUID,
           camera,
           active.canvasRect,
+          active.mode === 'deselect',
         )
         if (active.releasePending) commitSelection(active, selectedUIDs)
       })
@@ -525,7 +578,9 @@ export function BoxSelectionController({
         overlay.dataset.mode = active.mode
         Object.assign(
           box.style,
-          active.mode === 'xray' ? xrayBoxStyle : boxStyle,
+          boxStyle,
+          active.mode === 'xray' && xrayBoxStyle,
+          active.mode === 'deselect' && deselectBoxStyle,
         )
       }
       if (!active.moved) return
@@ -650,13 +705,13 @@ export function BoxSelectionController({
           Math.min(canvasRect.height, event.clientY - canvasRect.top),
         ),
       }
-      const candidates = getSelectionCandidates(camera, scene, canvasRect)
       const mode = getBoxSelectionMode(
         event.shiftKey,
         event.ctrlKey,
         event.metaKey,
       )
       if (!mode) return
+      const candidates = getCandidates(mode, canvasRect)
       session = {
         pointerId: event.pointerId,
         start,
@@ -716,7 +771,12 @@ export function BoxSelectionController({
       } else if (useBoundStore.getState().penMode !== PICK_PEN_MODE) {
         const { uid, hitPoint } = findPieceAt(
           event,
-          new Set(active.candidates.map((candidate) => candidate.uid)),
+          // A click without a box still adds or removes any one piece.
+          new Set(
+            getSelectionCandidates(camera, scene, active.canvasRect).map(
+              (candidate) => candidate.uid,
+            ),
+          ),
         )
         if (uid) {
           useBoundStore

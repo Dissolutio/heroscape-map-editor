@@ -674,7 +674,7 @@ describe('flat-tile converter', () => {
     }
   })
 
-  it('draws a start zone at half size, so the land under it shows', () => {
+  it('draws start zones and glyphs smaller, so the land under them shows', () => {
     const halfWidth = (id: string) => {
       const geometry = getFlatTileRecipe(id)?.fillGeometry
       geometry?.computeBoundingBox()
@@ -683,6 +683,9 @@ describe('flat-tile converter', () => {
     expect(halfWidth(Pieces.startZone1)).toBeGreaterThan(0)
     expect(halfWidth(Pieces.startZone1)).toBeCloseTo(
       halfWidth(Pieces.grass1) / 2,
+    )
+    expect(halfWidth(Pieces.glyphPower)).toBeLessThan(
+      halfWidth(Pieces.grass1) * 0.75,
     )
   })
 

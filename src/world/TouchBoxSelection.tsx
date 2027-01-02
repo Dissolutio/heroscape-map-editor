@@ -9,8 +9,11 @@ import {
 } from './boxSelection'
 import {
   boxStyle,
+  deselectBoxStyle,
   expandSeatedGroups,
+  getPiecesThroughBox,
   getSelectionCandidates,
+  keepSelected,
   overlayStyle,
   syncPreviewMarkers,
 } from './BoxSelectionController'
@@ -123,6 +126,23 @@ export function TouchBoxSelection() {
       }
     }
 
+    const isDeselecting = () => !!useBoundStore.getState().touchBox?.isDeselect
+    const setUIDs = (uids: readonly string[] | null) =>
+      useBoundStore
+        .getState()
+        .setTouchBox({ uids, isDeselect: isDeselecting() })
+
+    const paintBox = () => {
+      const color = isDeselecting() ? 'var(--destructive)' : 'var(--primary)'
+      Object.assign(boxElement.style, {
+        borderColor: color,
+        background: isDeselecting()
+          ? deselectBoxStyle.background
+          : boxStyle.background,
+      })
+      for (const { element } of handles) element.style.borderColor = color
+    }
+
     const clearMarkers = () => {
       markers.clear()
       previewRoot.replaceChildren()
@@ -134,18 +154,31 @@ export function TouchBoxSelection() {
       camera.updateMatrixWorld()
       scene.updateMatrixWorld(true)
       const rect = canvas.getBoundingClientRect()
-      const candidates = getSelectionCandidates(camera, scene, rect)
-      const uids = expandSeatedGroups([
-        ...renderVisiblePieceUIDsInRectangle(
-          gl,
-          scene,
-          camera,
-          rect,
-          box,
-          new Set(candidates.map((candidate) => candidate.uid)),
-          resources,
-        ),
-      ])
+      const isDeselect = isDeselecting()
+      const all = getSelectionCandidates(camera, scene, rect)
+      const candidates = isDeselect ? keepSelected(all) : all
+      const hit = isDeselect
+        ? getPiecesThroughBox(
+            scene,
+            camera,
+            rect,
+            candidates,
+            { x: box.left, y: box.top },
+            { x: box.right, y: box.bottom },
+          )
+        : renderVisiblePieceUIDsInRectangle(
+            gl,
+            scene,
+            camera,
+            rect,
+            box,
+            new Set(candidates.map((candidate) => candidate.uid)),
+            resources,
+          )
+      const selected = new Set(useBoundStore.getState().selectedPieceIDs)
+      const uids = expandSeatedGroups([...hit]).filter(
+        (uid) => !isDeselect || selected.has(uid),
+      )
       syncPreviewMarkers(
         previewRoot,
         markers,
@@ -154,10 +187,9 @@ export function TouchBoxSelection() {
         new Map(candidates.map((candidate) => [candidate.uid, candidate])),
         camera,
         rect,
+        isDeselect,
       )
-      if (useBoundStore.getState().touchBox) {
-        useBoundStore.getState().setTouchBox({ uids })
-      }
+      if (useBoundStore.getState().touchBox) setUIDs(uids)
     }
 
     const schedule = () => {
@@ -210,7 +242,7 @@ export function TouchBoxSelection() {
           if (box) schedule()
           else {
             clearMarkers()
-            useBoundStore.getState().setTouchBox({ uids: null })
+            setUIDs(null)
           }
         }
         gesture = null
@@ -262,6 +294,14 @@ export function TouchBoxSelection() {
 
     // Undo, the viewing level and the like change what the box takes.
     const unsubscribe = useBoundStore.subscribe((state, previous) => {
+      if (
+        state.touchBox &&
+        !!state.touchBox.isDeselect !== !!previous.touchBox?.isDeselect
+      ) {
+        paintBox()
+        clearMarkers()
+        if (box) schedule()
+      }
       if (
         box &&
         (state.boardPieces !== previous.boardPieces ||
