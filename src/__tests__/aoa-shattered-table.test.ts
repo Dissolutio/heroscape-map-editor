@@ -5,7 +5,6 @@ import { convertMapShape } from '../data/convertMapShape'
 import { aoa1PieceSet } from '../data/inventories'
 import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
 import type { BoardPiece, HexMap } from '../types'
-import { getSetConstrainedInventory } from '../utils/terrain-constraints'
 
 const mapData = JSON.parse(
   readFileSync(
@@ -23,9 +22,11 @@ const mapData = JSON.parse(
 const withoutUID = ({ uid: _uid, ...piece }: BoardPiece) => piece
 
 describe('default Age of Annihilation map', () => {
-  it('is infinite, for one Age of Annihilation set', () => {
-    expect(mapData.hexMap).toMatchObject({ shape: 'infinite', setsUsed: ['C'] })
-    expect(getSetConstrainedInventory(['C'])).toMatchObject(aoa1PieceSet)
+  // The map uses all the land of its set, so with the set as a limit a first
+  // visit would have no land left to place.
+  it('is infinite, and not limited to its set', () => {
+    expect(mapData.hexMap.shape).toBe('infinite')
+    expect(mapData.hexMap.setsUsed).toBeUndefined()
   })
 
   it('keeps its pieces when converted', () => {
