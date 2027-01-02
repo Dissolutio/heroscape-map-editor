@@ -81,6 +81,7 @@ import Shroudshroom10 from './models/Shroudshroom10'
 import Shroudshroom13 from './models/Shroudshroom13'
 import { SnowEvergreenTree } from './models/SnowEvergreenTree'
 import { StartZone3D } from './models/StartZone3D'
+import { VOID_MAT_PREVIEW_LAYER } from './models/voidMatResources'
 import {
   VOID_MAT_Y_OFFSET,
   VoidMat3D,
@@ -830,11 +831,16 @@ function PiecePreviewModel({
           fallback={
             <VoidMatFallback
               isMarker={isMarker}
+              layer={VOID_MAT_PREVIEW_LAYER}
               opacity={PIECE_PREVIEW_OPACITY}
             />
           }
         >
-          <VoidMat3D isMarker={isMarker} opacity={PIECE_PREVIEW_OPACITY} />
+          <VoidMat3D
+            isMarker={isMarker}
+            opacity={PIECE_PREVIEW_OPACITY}
+            layer={VOID_MAT_PREVIEW_LAYER}
+          />
         </Suspense>
       </group>
     )
