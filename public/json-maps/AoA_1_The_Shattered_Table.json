@@ -4,76 +4,786 @@
     "name": "The Shattered Table",
     "shape": "infinite",
     "width": 19,
-    "length": 15
+    "length": 15,
+    "version": 1,
+    "author": "Renegade Game Studios",
+    "mapNotes": "",
+    "setsUsed": [
+      "C"
+    ],
+    "mapPortraitBase64": ""
   },
-  "boardPieces": {
-    "0~-2~14~4~g24": "g24",
-    "0~6~1~1~g24": "g24",
-    "0~-5~12~4~r24": "r24",
-    "0~-1~11~0~w1": "w1",
-    "0~-2~12~0~w1": "w1",
-    "0~-3~12~0~w1": "w1",
-    "0~7~1~0~w1": "w1",
-    "0~8~0~0~w1": "w1",
-    "0~6~3~0~w1": "w1",
-    "0~7~3~0~w1": "w1",
-    "0~5~4~0~w1": "w1",
-    "0~9~3~1~g24": "g24",
-    "0~4~12~4~g24": "g24",
-    "0~10~6~0~w1": "w1",
-    "0~14~1~0~w1": "w1",
-    "0~15~0~0~w1": "w1",
-    "0~10~8~4~r24": "r24",
-    "0~10~9~0~g2": "g2",
-    "0~12~8~1~g2": "g2",
-    "0~14~7~2~r2": "r2",
-    "0~11~5~3~g24": "g24",
-    "0~8~1~1~g3": "g3",
-    "0~-3~8~2~r2": "r2",
-    "0~-4~13~0~s2": "s2",
-    "0~2~13~0~g2": "g2",
-    "1~5~1~0~g3": "g3",
-    "1~9~0~0~r3": "r3",
-    "1~12~0~2~r2": "r2",
-    "1~12~3~0~w1": "w1",
-    "1~12~2~0~s2": "s2",
-    "1~13~3~2~s2": "s2",
-    "1~11~3~1~s2": "s2",
-    "1~10~3~1~s2": "s2",
-    "1~8~6~2~s2": "s2",
-    "1~9~6~0~g1": "g1",
-    "1~8~8~0~g7": "g7",
-    "1~5~10~2~r2": "r2",
-    "1~9~3~1~g24": "g24",
-    "1~1~10~0~g7": "g7",
-    "1~1~7~0~g1": "g1",
-    "1~2~7~0~g1": "g1",
-    "1~2~6~0~g1": "g1",
-    "1~3~3~2~g2": "g2",
-    "1~-2~13~0~g1": "g1",
-    "2~7~4~0~g7": "g7",
-    "2~5~7~0~g7": "g7",
-    "2~5~6~0~r1": "r1",
-    "2~7~7~0~r1": "r1",
-    "2~8~3~0~g1": "g1",
-    "2~9~1~0~s1": "s1",
-    "2~6~1~0~r1": "r1",
-    "2~4~5~0~g1": "g1",
-    "2~4~10~0~s3": "s3",
-    "2~1~10~2~g2": "g2",
-    "2~2~6~1~r2": "r2",
-    "3~7~4~0~s7": "s7",
-    "3~5~7~0~s7": "s7",
-    "3~4~11~0~g1": "g1",
-    "3~9~1~0~s1": "s1",
-    "3~4~5~0~g1": "g1",
-    "4~7~4~0~r7": "r7",
-    "4~5~7~0~r7": "r7",
-    "4~9~1~0~r1": "r1",
-    "4~4~5~0~r1": "r1",
-    "2~6~4~0~lwp": "lwp",
-    "1~6~9~0~lwp": "lwp",
-    "1~3~9~0~lwp": "lwp",
-    "2~9~4~0~lwp": "lwp"
-  }
+  "boardPieces": [
+    {
+      "uid": "PGrvKTluOy",
+      "inventoryID": "g24",
+      "altitude": 0,
+      "rotation": 4,
+      "pieceCoords": {
+        "q": -2,
+        "r": 14,
+        "s": -12
+      }
+    },
+    {
+      "uid": "qMrydRyJGW",
+      "inventoryID": "g24",
+      "altitude": 0,
+      "rotation": 1,
+      "pieceCoords": {
+        "q": 6,
+        "r": 1,
+        "s": -7
+      }
+    },
+    {
+      "uid": "JGmX4I8TiF",
+      "inventoryID": "r24",
+      "altitude": 0,
+      "rotation": 4,
+      "pieceCoords": {
+        "q": -5,
+        "r": 12,
+        "s": -7
+      }
+    },
+    {
+      "uid": "AJesaQ3QB9",
+      "inventoryID": "w1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": -1,
+        "r": 11,
+        "s": -10
+      }
+    },
+    {
+      "uid": "XvEw6FgTtl",
+      "inventoryID": "w1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": -2,
+        "r": 12,
+        "s": -10
+      }
+    },
+    {
+      "uid": "8ByG-CMaFC",
+      "inventoryID": "w1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": -3,
+        "r": 12,
+        "s": -9
+      }
+    },
+    {
+      "uid": "7SjbSDI21O",
+      "inventoryID": "w1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 7,
+        "r": 1,
+        "s": -8
+      }
+    },
+    {
+      "uid": "0C70FCMH2Z",
+      "inventoryID": "w1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 8,
+        "r": 0,
+        "s": -8
+      }
+    },
+    {
+      "uid": "wzPLvJNkca",
+      "inventoryID": "w1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 6,
+        "r": 3,
+        "s": -9
+      }
+    },
+    {
+      "uid": "yjadCEQ7MS",
+      "inventoryID": "w1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 7,
+        "r": 3,
+        "s": -10
+      }
+    },
+    {
+      "uid": "65s7u4H5ug",
+      "inventoryID": "w1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 5,
+        "r": 4,
+        "s": -9
+      }
+    },
+    {
+      "uid": "F-TfY5wE-K",
+      "inventoryID": "g24",
+      "altitude": 0,
+      "rotation": 1,
+      "pieceCoords": {
+        "q": 9,
+        "r": 3,
+        "s": -12
+      }
+    },
+    {
+      "uid": "4DmZ6R2uDP",
+      "inventoryID": "g24",
+      "altitude": 0,
+      "rotation": 4,
+      "pieceCoords": {
+        "q": 4,
+        "r": 12,
+        "s": -16
+      }
+    },
+    {
+      "uid": "1ozdVKgg-t",
+      "inventoryID": "w1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 10,
+        "r": 6,
+        "s": -16
+      }
+    },
+    {
+      "uid": "ZfxT5ZCVxe",
+      "inventoryID": "w1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 14,
+        "r": 1,
+        "s": -15
+      }
+    },
+    {
+      "uid": "-hLun4RNp5",
+      "inventoryID": "w1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 15,
+        "r": 0,
+        "s": -15
+      }
+    },
+    {
+      "uid": "vXCPMG8c3A",
+      "inventoryID": "r24",
+      "altitude": 0,
+      "rotation": 4,
+      "pieceCoords": {
+        "q": 10,
+        "r": 8,
+        "s": -18
+      }
+    },
+    {
+      "uid": "CQ0OxQYAx9",
+      "inventoryID": "g2",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 10,
+        "r": 9,
+        "s": -19
+      }
+    },
+    {
+      "uid": "1LQccsWhDW",
+      "inventoryID": "g2",
+      "altitude": 0,
+      "rotation": 1,
+      "pieceCoords": {
+        "q": 12,
+        "r": 8,
+        "s": -20
+      }
+    },
+    {
+      "uid": "o-qabsQXn0",
+      "inventoryID": "r2",
+      "altitude": 0,
+      "rotation": 2,
+      "pieceCoords": {
+        "q": 14,
+        "r": 7,
+        "s": -21
+      }
+    },
+    {
+      "uid": "Mo_-IMqd8P",
+      "inventoryID": "g24",
+      "altitude": 0,
+      "rotation": 3,
+      "pieceCoords": {
+        "q": 11,
+        "r": 5,
+        "s": -16
+      }
+    },
+    {
+      "uid": "BTzbdF_9BP",
+      "inventoryID": "g3",
+      "altitude": 0,
+      "rotation": 1,
+      "pieceCoords": {
+        "q": 8,
+        "r": 1,
+        "s": -9
+      }
+    },
+    {
+      "uid": "pp8qN01YXF",
+      "inventoryID": "r2",
+      "altitude": 0,
+      "rotation": 2,
+      "pieceCoords": {
+        "q": -3,
+        "r": 8,
+        "s": -5
+      }
+    },
+    {
+      "uid": "cQ3awqZt0N",
+      "inventoryID": "g2",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 2,
+        "r": 13,
+        "s": -15
+      }
+    },
+    {
+      "uid": "hMW-8zeuiV",
+      "inventoryID": "g3",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 5,
+        "r": 1,
+        "s": -6
+      }
+    },
+    {
+      "uid": "HH1gLVEdfB",
+      "inventoryID": "r3",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 9,
+        "r": 0,
+        "s": -9
+      }
+    },
+    {
+      "uid": "Y6fT_93Ft-",
+      "inventoryID": "r2",
+      "altitude": 1,
+      "rotation": 2,
+      "pieceCoords": {
+        "q": 12,
+        "r": 0,
+        "s": -12
+      }
+    },
+    {
+      "uid": "q67hqumBy-",
+      "inventoryID": "w1",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 12,
+        "r": 3,
+        "s": -15
+      }
+    },
+    {
+      "uid": "NmuIDhPF7-",
+      "inventoryID": "s2",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 12,
+        "r": 2,
+        "s": -14
+      }
+    },
+    {
+      "uid": "1R0aapG0ly",
+      "inventoryID": "s2",
+      "altitude": 1,
+      "rotation": 2,
+      "pieceCoords": {
+        "q": 13,
+        "r": 3,
+        "s": -16
+      }
+    },
+    {
+      "uid": "z-ZdBlHKUz",
+      "inventoryID": "s2",
+      "altitude": 1,
+      "rotation": 1,
+      "pieceCoords": {
+        "q": 11,
+        "r": 3,
+        "s": -14
+      }
+    },
+    {
+      "uid": "Oc87jytKbf",
+      "inventoryID": "s2",
+      "altitude": 1,
+      "rotation": 1,
+      "pieceCoords": {
+        "q": 10,
+        "r": 3,
+        "s": -13
+      }
+    },
+    {
+      "uid": "1chHKfO5E2",
+      "inventoryID": "s2",
+      "altitude": 1,
+      "rotation": 2,
+      "pieceCoords": {
+        "q": 8,
+        "r": 6,
+        "s": -14
+      }
+    },
+    {
+      "uid": "HuuxfilAT0",
+      "inventoryID": "g1",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 9,
+        "r": 6,
+        "s": -15
+      }
+    },
+    {
+      "uid": "lUDw7CfE5r",
+      "inventoryID": "g7",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 8,
+        "r": 8,
+        "s": -16
+      }
+    },
+    {
+      "uid": "SLR1pYE8JL",
+      "inventoryID": "r2",
+      "altitude": 1,
+      "rotation": 2,
+      "pieceCoords": {
+        "q": 5,
+        "r": 10,
+        "s": -15
+      }
+    },
+    {
+      "uid": "k29WpJ6xOy",
+      "inventoryID": "g24",
+      "altitude": 1,
+      "rotation": 1,
+      "pieceCoords": {
+        "q": 9,
+        "r": 3,
+        "s": -12
+      }
+    },
+    {
+      "uid": "hkywSCOy9C",
+      "inventoryID": "g7",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 1,
+        "r": 10,
+        "s": -11
+      }
+    },
+    {
+      "uid": "QmF8tSkas9",
+      "inventoryID": "g1",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 1,
+        "r": 7,
+        "s": -8
+      }
+    },
+    {
+      "uid": "hcCvHGYNxE",
+      "inventoryID": "g1",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 2,
+        "r": 7,
+        "s": -9
+      }
+    },
+    {
+      "uid": "4qm5b6u02u",
+      "inventoryID": "g1",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 2,
+        "r": 6,
+        "s": -8
+      }
+    },
+    {
+      "uid": "HK5rXD0kGG",
+      "inventoryID": "g2",
+      "altitude": 1,
+      "rotation": 2,
+      "pieceCoords": {
+        "q": 3,
+        "r": 3,
+        "s": -6
+      }
+    },
+    {
+      "uid": "BtXvBcRcHu",
+      "inventoryID": "g1",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": -2,
+        "r": 13,
+        "s": -11
+      }
+    },
+    {
+      "uid": "eAdCrjK7Yw",
+      "inventoryID": "lwp",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 6,
+        "r": 9,
+        "s": -15
+      }
+    },
+    {
+      "uid": "8kaWyf0WyL",
+      "inventoryID": "lwp",
+      "altitude": 1,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 3,
+        "r": 9,
+        "s": -12
+      }
+    },
+    {
+      "uid": "WEYeb6FUCF",
+      "inventoryID": "g7",
+      "altitude": 2,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 7,
+        "r": 4,
+        "s": -11
+      }
+    },
+    {
+      "uid": "941XhesLRV",
+      "inventoryID": "g7",
+      "altitude": 2,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 5,
+        "r": 7,
+        "s": -12
+      }
+    },
+    {
+      "uid": "QKi8Ao7Hy3",
+      "inventoryID": "r1",
+      "altitude": 2,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 5,
+        "r": 6,
+        "s": -11
+      }
+    },
+    {
+      "uid": "9gQSkC7ygi",
+      "inventoryID": "r1",
+      "altitude": 2,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 7,
+        "r": 7,
+        "s": -14
+      }
+    },
+    {
+      "uid": "pkaF3Fp8Ti",
+      "inventoryID": "g1",
+      "altitude": 2,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 8,
+        "r": 3,
+        "s": -11
+      }
+    },
+    {
+      "uid": "_bvYcPydGQ",
+      "inventoryID": "s1",
+      "altitude": 2,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 9,
+        "r": 1,
+        "s": -10
+      }
+    },
+    {
+      "uid": "RE3_VP8XPO",
+      "inventoryID": "r1",
+      "altitude": 2,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 6,
+        "r": 1,
+        "s": -7
+      }
+    },
+    {
+      "uid": "TCeVyQQXWu",
+      "inventoryID": "g1",
+      "altitude": 2,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 4,
+        "r": 5,
+        "s": -9
+      }
+    },
+    {
+      "uid": "pr5pp-OPoX",
+      "inventoryID": "s3",
+      "altitude": 2,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 4,
+        "r": 10,
+        "s": -14
+      }
+    },
+    {
+      "uid": "HXtKNEiOYa",
+      "inventoryID": "g2",
+      "altitude": 2,
+      "rotation": 2,
+      "pieceCoords": {
+        "q": 1,
+        "r": 10,
+        "s": -11
+      }
+    },
+    {
+      "uid": "PZqco7P7u5",
+      "inventoryID": "r2",
+      "altitude": 2,
+      "rotation": 1,
+      "pieceCoords": {
+        "q": 2,
+        "r": 6,
+        "s": -8
+      }
+    },
+    {
+      "uid": "GRWITks70k",
+      "inventoryID": "lwp",
+      "altitude": 2,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 6,
+        "r": 4,
+        "s": -10
+      }
+    },
+    {
+      "uid": "gtxJJZiwrg",
+      "inventoryID": "lwp",
+      "altitude": 2,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 9,
+        "r": 4,
+        "s": -13
+      }
+    },
+    {
+      "uid": "KfbhZ6mDJj",
+      "inventoryID": "s7",
+      "altitude": 3,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 7,
+        "r": 4,
+        "s": -11
+      }
+    },
+    {
+      "uid": "JdR00T8jXk",
+      "inventoryID": "s7",
+      "altitude": 3,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 5,
+        "r": 7,
+        "s": -12
+      }
+    },
+    {
+      "uid": "Lf73aguPYz",
+      "inventoryID": "g1",
+      "altitude": 3,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 4,
+        "r": 11,
+        "s": -15
+      }
+    },
+    {
+      "uid": "WQemuTDtN4",
+      "inventoryID": "s1",
+      "altitude": 3,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 9,
+        "r": 1,
+        "s": -10
+      }
+    },
+    {
+      "uid": "Dk-c9v4roV",
+      "inventoryID": "g1",
+      "altitude": 3,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 4,
+        "r": 5,
+        "s": -9
+      }
+    },
+    {
+      "uid": "5bB0Zmk0oJ",
+      "inventoryID": "r7",
+      "altitude": 4,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 7,
+        "r": 4,
+        "s": -11
+      }
+    },
+    {
+      "uid": "17qmMbLUvf",
+      "inventoryID": "r7",
+      "altitude": 4,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 5,
+        "r": 7,
+        "s": -12
+      }
+    },
+    {
+      "uid": "XqPOcAJReP",
+      "inventoryID": "r1",
+      "altitude": 4,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 9,
+        "r": 1,
+        "s": -10
+      }
+    },
+    {
+      "uid": "qNrd2aalXR",
+      "inventoryID": "g1",
+      "altitude": 4,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": 4,
+        "r": 5,
+        "s": -9
+      }
+    },
+    {
+      "uid": "BXO8x1LoiG",
+      "inventoryID": "s1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": -4,
+        "r": 13,
+        "s": -9
+      }
+    },
+    {
+      "uid": "vuWL_lXIh_",
+      "inventoryID": "s1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": {
+        "q": -3,
+        "r": 13,
+        "s": -10
+      }
+    },
+    {
+      "uid": "9O8I1XpFIM",
+      "inventoryID": "g2",
+      "altitude": 2,
+      "rotation": 1,
+      "pieceCoords": {
+        "q": 9,
+        "r": 8,
+        "s": -17
+      }
+    }
+  ],
+  "savedSelections": []
 }
