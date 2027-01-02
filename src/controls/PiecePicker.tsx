@@ -41,7 +41,7 @@ export function PiecePicker({
   const userPieceInventory = useBoundStore((s) => s.userPieceInventory)
   const includeVC = useBoundStore((s) => s.includeVCContent)
   const setIncludeVC = useBoundStore((s) => s.toggleIncludeVCContent)
-  const editConstraints = useBoundStore((s) => s.toggleIsEditMapDialogOpen)
+  const editConstraints = useBoundStore((s) => s.openTerrainConstraints)
   const [query, setQuery] = useState('')
   const { hotkeyLookup } = useHotkeyConfig()
   const inventory = getEffectiveTerrainConstraintInventory({
@@ -108,7 +108,7 @@ export function PiecePicker({
           onCheckedChange={setIncludeVC}
         />
         {constrained && (
-          <Button variant="outline" onClick={() => editConstraints(true)}>
+          <Button variant="outline" onClick={editConstraints}>
             Edit Constraints
           </Button>
         )}

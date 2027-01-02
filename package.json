@@ -47,6 +47,8 @@
     "@sentry/vite-plugin": "^11.29.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2.8.0",
     "@tauri-apps/plugin-process": "~2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
     "@types/papaparse": "^5.5.3",

@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
+import useBoundStore from '../store/store'
 import { describeTerrainSets } from '../utils/terrain-set-picker'
 import { FormSection } from './FormSection'
 import { InputSetsUsedCard } from './InputSetsUsedCard'
@@ -12,7 +13,17 @@ type Props = React.ComponentProps<typeof InputSetsUsedCard>
  * in its own dialog. It edits the parent form's draft.
  */
 export function TerrainConstraintsSection(props: Props) {
-  const [isPickerOpen, setIsPickerOpen] = React.useState(false)
+  const sectionRef = React.useRef<HTMLElement>(null)
+  // From a "Change terrain" button elsewhere: straight to the picker, with the
+  // form behind it at this section for when the picker closes
+  const [isPickerOpen, setIsPickerOpen] = React.useState(
+    () => useBoundStore.getState().isOpeningTerrainConstraints,
+  )
+  React.useEffect(() => {
+    if (!useBoundStore.getState().isOpeningTerrainConstraints) return
+    useBoundStore.setState({ isOpeningTerrainConstraints: false })
+    sectionRef.current?.scrollIntoView({ block: 'end' })
+  }, [])
   const { source, setsUsed, customConstraintInventoryFileName } = props.draft
 
   const getSummary = () => {
@@ -29,6 +40,7 @@ export function TerrainConstraintsSection(props: Props) {
 
   return (
     <FormSection
+      ref={sectionRef}
       title="Terrain constraints"
       description="Optional. Limit the map to terrain you own."
     >

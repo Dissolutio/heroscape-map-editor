@@ -7,7 +7,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { useMemo } from 'react'
-import { ROUTES } from '../ROUTES'
 import { PHONE_DOCK_QUERY } from '../controls/buildDock/layout'
 import { makeQrCode } from '../data/qrCode'
 import {
@@ -15,7 +14,7 @@ import {
   describeShareUrlRemoved,
 } from '../data/shareUrl'
 import { useMediaQuery } from '../hooks/useMediaQuery'
-import { isDesktop } from '../platform'
+import { getShareBaseUrl } from '../utils/shareBaseUrl'
 import useBoundStore from '../store/store'
 import { DIALOGS } from './dialogNames'
 
@@ -42,10 +41,7 @@ function MapQrCodeContent() {
     const share = buildShareUrlWithFallback({
       hexMap,
       boardPieces,
-      // The desktop app's own address means nothing to a phone
-      baseUrl: isDesktop
-        ? `https://hexoscape.com${ROUTES.heroscapeHome}`
-        : window.location.origin + window.location.pathname,
+      baseUrl: getShareBaseUrl(),
       keep: true,
     })
     if ('error' in share) return null

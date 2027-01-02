@@ -3,6 +3,7 @@ import { useSnackbar } from 'notistack'
 import useBoundStore from '../store/store'
 import type { MapFileState } from '../types'
 import { getMapFilename } from '../utils/mapFilename'
+import { saveFile } from '../utils/saveFile'
 import { compressMapData } from '../utils/compressMapData'
 import { ControlTabsListItemButton } from '../controls/ControlTabsListItemButton'
 import { writeVirtualscapeMap } from '../data/writeVirtualscapeMapFile'
@@ -22,7 +23,7 @@ const DownloadMapFileButtons = () => {
     const jsonDataString = JSON.stringify(data)
     const blob = await compressMapData(jsonDataString)
     if (!blob) {
-      await handleClickExportJson(true)
+      if (!(await handleClickExportJson(true))) return
       enqueueSnackbar(
         "This browser can't compress files, so the map was saved as .json.",
         { variant: 'warning' },
@@ -30,13 +31,7 @@ const DownloadMapFileButtons = () => {
       return
     }
 
-    const element = document.createElement('a')
-    element.href = window.URL.createObjectURL(blob)
-    element.setAttribute('download', `${fileName}.gz`)
-    element.style.display = 'none'
-    // document.body.append(element)
-    element.click()
-    // element.remove()
+    await saveFile(`${fileName}.gz`, blob)
   }
   // lean file version means no map portrait is saved
   const handleClickExportJson = async (isLeanFileVersion: boolean) => {
@@ -49,29 +44,18 @@ const DownloadMapFileButtons = () => {
       boardPieces,
       savedSelections: useBoundStore.getState().savedSelections,
     }
-    const element = document.createElement('a')
-    element.setAttribute(
-      'href',
-      `data:application/x-ndjson;charset=utf-8,${encodeURIComponent(
-        JSON.stringify(data),
-      )}`,
+    return saveFile(
+      filename,
+      new Blob([JSON.stringify(data)], { type: 'application/json' }),
     )
-    element.setAttribute('download', filename)
-    element.style.display = 'none'
-    // document.body.append(element)
-    element.click()
-    // element.remove()
   }
-  const handleClickExportVirtualscape = () => {
+  const handleClickExportVirtualscape = async () => {
     const { buffer, skipped } = writeVirtualscapeMap(hexMap, boardPieces)
-    const element = document.createElement('a')
-    element.href = window.URL.createObjectURL(
+    const isSaved = await saveFile(
+      `${fileName}.hsc`,
       new Blob([buffer], { type: 'application/octet-stream' }),
     )
-    element.setAttribute('download', `${fileName}.hsc`)
-    element.style.display = 'none'
-    element.click()
-    if (skipped.length) {
+    if (isSaved && skipped.length) {
       enqueueSnackbar(
         `Left out ${skipped.length} pieces Virtualscape doesn't have: ${skipped
           .map(({ title }) => title)

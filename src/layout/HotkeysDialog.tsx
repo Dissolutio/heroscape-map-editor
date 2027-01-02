@@ -1,3 +1,4 @@
+import { saveFile } from '../utils/saveFile'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -202,18 +203,13 @@ export default function HotkeysDialog({
     }
   }, [open])
 
-  const downloadOverrides = () => {
+  const downloadOverrides = async () => {
     try {
       const blob = new Blob(
         [JSON.stringify(exportHotkeyFile(overrides), null, 2)],
         { type: 'application/json' },
       )
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'hexoscape-hotkeys.json'
-      link.click()
-      URL.revokeObjectURL(url)
+      if (!(await saveFile('hexoscape-hotkeys.json', blob))) return false
       enqueueSnackbar('Hotkeys exported', { variant: 'success' })
       return true
     } catch {
@@ -597,8 +593,8 @@ export default function HotkeysDialog({
               Cancel
             </Button>
             <Button
-              onClick={() => {
-                if (downloadOverrides()) resetAllHotkeys()
+              onClick={async () => {
+                if (await downloadOverrides()) resetAllHotkeys()
               }}
             >
               Download and reset
