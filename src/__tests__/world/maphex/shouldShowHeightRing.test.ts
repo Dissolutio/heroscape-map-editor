@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { HexTerrain } from '../../../types'
-import { shouldShowHeightRing } from '../../../world/maphex/heightRing'
+import { shouldShowHeightRing } from '../../../world/maphex/shouldShowHeightRing'
 
 describe('height ring visibility', () => {
   it('shows lower solid hexes only at the low graphics tier', () => {
