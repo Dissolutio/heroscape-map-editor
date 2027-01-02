@@ -34,7 +34,9 @@ import { LoadMapButtons } from '../layout/LoadMapButtons'
 import { DIALOGS } from '../layout/dialogNames'
 import { isDesktop } from '../platform'
 import useBoundStore from '../store/store'
-import { downloadBlob, downloadSvgString } from '../svg-map/exportSvg'
+import { downloadSvgString } from '../svg-map/exportSvg'
+import { saveFile } from '../utils/saveFile'
+import { getShareBaseUrl } from '../utils/shareBaseUrl'
 import {
   combineSvgExportPages,
   renderSvgExportPage,
@@ -161,13 +163,13 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
         levelLogoAsLiveText: isShow2DExportLevelLogoLiveText,
         overlayEnabled: is2DOverlayLevelEnabled,
       })
-      downloadSvgString(
+      const isSaved = await downloadSvgString(
         isLegendLevel
           ? `${hexMap.name}-legend.svg`
           : `${hexMap.name}-level-${isOverlayLevel ? `overlay${overlayPageIndex ? `-${overlayPageIndex + 1}` : ''}` : viewingLevel}.svg`,
         svgContent,
       )
-      if (!isLegendLevel) warnAboutMarkerOverlaps('SVG')
+      if (isSaved && !isLegendLevel) warnAboutMarkerOverlaps('SVG')
     } catch (err) {
       console.error('Failed to download current-level SVG', err)
       notifyMustRead(
@@ -259,7 +261,7 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
     setIsExportingSvg(true)
     try {
       const svgContent = await renderSvgExportPage({ legendOnly: true })
-      downloadSvgString(`${mapFolderName}-legend.svg`, svgContent)
+      await downloadSvgString(`${mapFolderName}-legend.svg`, svgContent)
     } catch (err) {
       console.error('Failed to download SVG legend', err)
       notifyMustRead(
@@ -284,11 +286,11 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
           content,
         })),
       )
-      downloadBlob(
+      const isSaved = await saveFile(
         `${mapFolderName}.zip`,
         new Blob([zipBytes as BlobPart], { type: 'application/zip' }),
       )
-      warnAboutMarkerOverlaps('SVG')
+      if (isSaved) warnAboutMarkerOverlaps('SVG')
     } catch (err) {
       console.error('Failed to download whole map SVG ZIP', err)
       notifyMustRead(
@@ -308,8 +310,11 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
     try {
       const pages = await renderWholeMapPages()
       const svgContent = combineSvgExportPages(pages)
-      downloadSvgString(`${mapFolderName}.svg`, svgContent)
-      warnAboutMarkerOverlaps('SVG')
+      const isSaved = await downloadSvgString(
+        `${mapFolderName}.svg`,
+        svgContent,
+      )
+      if (isSaved) warnAboutMarkerOverlaps('SVG')
     } catch (err) {
       console.error('Failed to download whole map SVG', err)
       notifyMustRead(
@@ -333,10 +338,11 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
       const context = canvas.getContext('2d')
       if (!context) throw new Error('Could not create a download canvas')
       context.drawImage(image, 0, 0)
-      const link = document.createElement('a')
-      link.download = `${hexMap.name}.png`
-      link.href = canvas.toDataURL('image/png')
-      link.click()
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/png'),
+      )
+      if (!blob) throw new Error('Could not make the picture')
+      await saveFile(`${hexMap.name}.png`, blob)
     } catch (error) {
       console.error('Failed to download map portrait as PNG', error)
       notifyMustRead(
@@ -360,10 +366,11 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
       context.fillStyle = 'white'
       context.fillRect(0, 0, canvas.width, canvas.height)
       context.drawImage(image, 0, 0)
-      const link = document.createElement('a')
-      link.download = `${hexMap.name}.jpg`
-      link.href = canvas.toDataURL('image/jpeg', 0.92)
-      link.click()
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/jpeg', 0.92),
+      )
+      if (!blob) throw new Error('Could not make the picture')
+      await saveFile(`${hexMap.name}.jpg`, blob)
     } catch (error) {
       console.error('Failed to download map portrait as JPG', error)
       notifyMustRead(
@@ -385,7 +392,7 @@ export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
     const result = buildShareUrlWithFallback({
       hexMap: hexMap,
       boardPieces: boardPieces,
-      baseUrl: window.location.origin + window.location.pathname,
+      baseUrl: getShareBaseUrl(),
       view: viewMode,
     })
     if ('error' in result) {

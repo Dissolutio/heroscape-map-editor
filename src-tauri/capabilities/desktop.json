@@ -5,6 +5,8 @@
   "permissions": [
     "updater:default",
     "process:allow-restart",
-    "core:window:allow-set-fullscreen"
+    "core:window:allow-set-fullscreen",
+    "dialog:allow-save",
+    "fs:allow-write-file"
   ]
 }

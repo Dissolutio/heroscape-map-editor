@@ -1,3 +1,4 @@
+import { saveFile } from '../utils/saveFile'
 import { Button, IconButton } from '@/components/ui/button'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
@@ -210,12 +211,9 @@ export function PdfCanvasViewer({
     }
   }
 
-  const downloadPdf = () => {
+  const downloadPdf = async () => {
     if (!url || loading || error) return
-    const link = document.createElement('a')
-    link.href = url
-    link.download = filename
-    link.click()
+    await saveFile(filename, await (await fetch(url)).blob())
   }
 
   const openInNewTab = () => {

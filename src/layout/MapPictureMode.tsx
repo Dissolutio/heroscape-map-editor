@@ -1,3 +1,4 @@
+import { saveFile } from '../utils/saveFile'
 import { Button, ButtonGroup, IconButton } from '@/components/ui/button'
 import { Checkbox, ControlLabel, Switch } from '@/components/ui/checkbox'
 import { SelectField } from '@/components/ui/select'
@@ -76,15 +77,6 @@ function picturePngBlob(picture: string) {
     bytes[index] = binary.charCodeAt(index)
   }
   return new Blob([bytes], { type: 'image/png' })
-}
-
-function downloadPicture(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.download = filename
-  link.href = url
-  link.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function PictureLevel({
@@ -329,7 +321,7 @@ export default function MapPictureMode({
   const savePicture = async () => {
     try {
       const blob = await pictureBlob(picture, downloadFormat)
-      downloadPicture(blob, getMapPictureFilename(mapName, downloadFormat))
+      await saveFile(getMapPictureFilename(mapName, downloadFormat), blob)
     } catch (error) {
       console.error('Could not download the map picture', error)
       enqueueSnackbar('Could not download the map picture', {

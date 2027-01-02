@@ -7,6 +7,7 @@ import { enqueueSnackbar } from 'notistack'
 import { Vector3 } from 'three'
 import useBoundStore from '../../store/store'
 import { installCtrlWheelZoom } from './ctrlWheelZoom'
+import { installLinuxTrackpadZoom } from './linuxTrackpadZoom'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { useHotkeyConfig } from '../../controls/useHotkeyConfig'
 import type { HotkeyAction } from '../../data/hotkeys'
@@ -189,12 +190,14 @@ export default function MyCameraControls({
     }
     controls.touches.two = CameraControlsImpl.ACTION.TOUCH_TRUCK
     const removeCtrlWheelZoom = installCtrlWheelZoom(domElement)
+    const removeLinuxTrackpadZoom = installLinuxTrackpadZoom(domElement)
     domElement.addEventListener('pointerdown', pointerDown, true)
     ownerDocument.addEventListener('pointermove', pointerMove, true)
     ownerDocument.addEventListener('pointerup', pointerEnd, true)
     ownerDocument.addEventListener('pointercancel', pointerEnd, true)
     return () => {
       removeCtrlWheelZoom()
+      removeLinuxTrackpadZoom()
       domElement.removeEventListener('pointerdown', pointerDown, true)
       ownerDocument.removeEventListener('pointermove', pointerMove, true)
       ownerDocument.removeEventListener('pointerup', pointerEnd, true)

@@ -1,3 +1,4 @@
+import { saveFile } from '../utils/saveFile'
 import { type ChangeEvent, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { DialogBody, DialogFooter } from '@/components/ui/dialog'
@@ -111,7 +112,7 @@ const InventoryForm = ({ onClose }: { onClose: () => void }) => {
     onClose()
   }
 
-  const handleDownload = (delimiter: ',' | '\t') => {
+  const handleDownload = async (delimiter: ',' | '\t') => {
     const fileSuffix = delimiter === '\t' ? 'tsv' : 'csv'
     const rows = pieceIDs.map((pieceID) => ({
       ID: pieceID,
@@ -126,12 +127,8 @@ const InventoryForm = ({ onClose }: { onClose: () => void }) => {
     const blobType =
       delimiter === '\t' ? 'text/tab-separated-values' : 'text/csv'
     const blob = new Blob([serialized], { type: `${blobType};charset=utf-8;` })
-    const objectUrl = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = objectUrl
-    anchor.download = `hexoscape-piece-inventory.${fileSuffix}`
-    anchor.click()
-    URL.revokeObjectURL(objectUrl)
+    const filename = `hexoscape-piece-inventory.${fileSuffix}`
+    if (!(await saveFile(filename, blob))) return
     enqueueSnackbar({
       message: `Downloaded personal inventory as .${fileSuffix.toUpperCase()}`,
       variant: 'success',
