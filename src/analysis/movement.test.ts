@@ -134,9 +134,7 @@ describe('single-space movement', () => {
     expect(threat(r, 'Ranged threat', { range: 1 }, board).coverage.size).toBe(
       0,
     )
-    expect(
-      threat(r, 'Zelrig', { range: 1 }, board).coverage.get('4,0'),
-    ).toEqual(['3,0'])
+    expect(threat(r, 'Zelrig', { range: 1 }, board).landings.size).toBe(0)
   })
 })
 
@@ -162,6 +160,62 @@ it('uses Zelrig height 11 when filtering landing clearance', () => {
   const r = analyze([marker(0, 'z1'), marker(2, 'z3')], h)
   const board = surfaces(h, [], 11)
   expect(board.board.has('1,0@1')).toBe(false)
-  expect(threat(r, 'Zelrig', {}, board).landings.has('1,0')).toBe(true)
+  expect(threat(r, 'Zelrig', {}, board).landings.has('1,0')).toBe(false)
   expect(board.board.has('1,0@9')).toBe(true)
+})
+
+describe('double-space splash', () => {
+  it('counts a two-hex target once and excludes figures too high to be adjacent', () => {
+    const h = terrain(
+      [0, 1],
+      [1, 1],
+      [5, 1],
+      [6, 1],
+      [5, 1, T.grass, -1],
+      [4, 6],
+    )
+    const attacker = [marker(0, 'z1'), marker(1, 'z1')]
+    const north = {
+      ...marker(5, 'z3'),
+      uid: 'north',
+      pieceCoords: { q: 5, r: -1, s: -4 },
+    }
+    const defenders = [
+      marker(5, 'z3'),
+      marker(6, 'z3'),
+      marker(4, 'z3', 6),
+      north,
+    ]
+    const report = analyze([...attacker, ...defenders], h)
+    const board = surfaces(h, [], 5)
+    const result = threat(
+      report,
+      'Zelrig',
+      { targetHead: '5,0', targetTail: '6,0', defenderHeight: 5 },
+      board,
+    )
+    expect(result.blasts.get('5,0')).toEqual(
+      expect.arrayContaining(['5,0', '6,0', '5,-1']),
+    )
+    expect(result.blasts.get('5,0')).not.toContain('4,0')
+    expect(result.blastCounts.get('5,0')).toBe(2)
+    expect(result.blasts.get('5,-1')).toEqual(
+      expect.arrayContaining(['5,-1', '5,0', '6,0']),
+    )
+    expect(result.blastCounts.get('5,-1')).toBe(2)
+    expect(result.coverage.has('6,0')).toBe(false)
+  })
+})
+
+it('requires a two-space start and landing for terrain-aware Zelrig', () => {
+  const hexes = terrain([0, 1], [1, 1], [4, 1], [5, 1], [6, 1])
+  const report = analyze(
+    [marker(0, 'z1'), marker(1, 'z1'), marker(6, 'z3')],
+    hexes,
+  )
+  const board = surfaces(hexes, [], 11)
+  const preview = threat(report, 'Zelrig', { range: 1 }, board)
+  expect(preview.landings.has('4,0')).toBe(true)
+  expect(preview.landings.has('5,0')).toBe(true)
+  expect(preview.landings.has('6,0')).toBe(false)
 })

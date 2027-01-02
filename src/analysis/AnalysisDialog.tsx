@@ -29,6 +29,7 @@ import {
   RouteDetails,
   type MovementView,
 } from './MovementPanel'
+import { DoublePanel } from './DoublePanel'
 import './analysis.css'
 
 const sections = [
@@ -36,6 +37,7 @@ const sections = [
   'Glyph access',
   'Start zones',
   'Movement',
+  'Double-space movement',
   'Ranged threat',
   'Zelrig',
 ] as const
@@ -129,7 +131,11 @@ export default function AnalysisDialog() {
     section === 'Glyph access' && settings.measure && settings.measure !== 'hex'
       ? settings.measure
       : undefined
-  const active = section === 'Movement' || !!measuring || !!options?.terrain
+  const active =
+    section === 'Movement' ||
+    section === 'Double-space movement' ||
+    !!measuring ||
+    !!options?.terrain
   const height = profile === 'Zelrig' ? 11 : profile ? 5 : movement.height
   const board = useMemo(
     () =>
@@ -281,114 +287,127 @@ export default function AnalysisDialog() {
               (small && !expanded ? 'overflow-y-auto' : 'flex')
             }
           >
-            {!expanded && (
-              <div
-                key={section}
-                className={
-                  'analysis-report p-4 text-sm ' +
-                  (small ? '' : 'w-[48%] overflow-y-auto')
-                }
-              >
-                {reach ? (
-                  <>
-                    <h2 className="font-semibold text-lg">Reachability</h2>
-                    <MovementControls profile={movement} update={adjust} />
-                    <MovementPanel
-                      view={reach}
-                      profile={movement}
-                      reset={() =>
-                        update({ origin: undefined, destination: undefined })
-                      }
-                      setLimit={(limit) => update({ limit })}
-                    />
-                  </>
-                ) : view ? (
-                  <ThreatPanel view={view} zones={report.zones} />
-                ) : (
-                  <>
-                    {section === 'Overview' && <Summary report={report} />}
-                    <h2 className="font-semibold text-lg">
-                      {zoneView ? 'Start zones' : 'Glyph access'}
-                    </h2>
-                    {section === 'Glyph access' && (
-                      <label className="my-2 flex items-center gap-2">
-                        Measure
-                        <select
-                          className="rounded border border-border bg-card p-2"
-                          value={settings.measure ?? 'hex'}
-                          onChange={(e) =>
+            {section === 'Double-space movement' && board ? (
+              <DoublePanel board={board} profile={movement} update={adjust} />
+            ) : (
+              <>
+                {!expanded && (
+                  <div
+                    key={section}
+                    className={
+                      'analysis-report p-4 text-sm ' +
+                      (small ? '' : 'w-[48%] overflow-y-auto')
+                    }
+                  >
+                    {reach ? (
+                      <>
+                        <h2 className="font-semibold text-lg">Reachability</h2>
+                        <MovementControls profile={movement} update={adjust} />
+                        <MovementPanel
+                          view={reach}
+                          profile={movement}
+                          reset={() =>
                             update({
-                              measure: e.target.value as Settings['measure'],
-                              budget: undefined,
-                              within: false,
+                              origin: undefined,
+                              destination: undefined,
                             })
                           }
-                        >
-                          <option value="hex">Hex distance</option>
-                          <option value="points">Movement points</option>
-                          <option value="turns">Activations</option>
-                        </select>
-                      </label>
-                    )}
-                    {measuring ? (
-                      <MovementControls profile={movement} update={adjust} />
+                          setLimit={(limit) => update({ limit })}
+                        />
+                      </>
+                    ) : view ? (
+                      <ThreatPanel view={view} zones={report.zones} />
                     ) : (
-                      <p className="mb-3 text-muted-foreground">
-                        Horizontal hex distance ignores elevation, terrain and
-                        obstacles.
-                      </p>
+                      <>
+                        {section === 'Overview' && <Summary report={report} />}
+                        <h2 className="font-semibold text-lg">
+                          {zoneView ? 'Start zones' : 'Glyph access'}
+                        </h2>
+                        {section === 'Glyph access' && (
+                          <label className="my-2 flex items-center gap-2">
+                            Measure
+                            <select
+                              className="rounded border border-border bg-card p-2"
+                              value={settings.measure ?? 'hex'}
+                              onChange={(e) =>
+                                update({
+                                  measure: e.target
+                                    .value as Settings['measure'],
+                                  budget: undefined,
+                                  within: false,
+                                })
+                              }
+                            >
+                              <option value="hex">Hex distance</option>
+                              <option value="points">Movement points</option>
+                              <option value="turns">Activations</option>
+                            </select>
+                          </label>
+                        )}
+                        {measuring ? (
+                          <MovementControls
+                            profile={movement}
+                            update={adjust}
+                          />
+                        ) : (
+                          <p className="mb-3 text-muted-foreground">
+                            Horizontal hex distance ignores elevation, terrain
+                            and obstacles.
+                          </p>
+                        )}
+                        {!report.zones.length && (
+                          <p>Add start zones to measure distances.</p>
+                        )}
+                        {zoneView ? (
+                          <ZoneTable
+                            report={report}
+                            player={player}
+                            pair={settings.pair}
+                            selectZone={selectZone}
+                            selectPair={(pair) =>
+                              update({ pair, player: undefined })
+                            }
+                          />
+                        ) : (
+                          <GlyphTable
+                            report={report}
+                            settings={settings}
+                            update={update}
+                            comparison={comparison}
+                            selectGlyph={selectGlyph}
+                          />
+                        )}
+                      </>
                     )}
-                    {!report.zones.length && (
-                      <p>Add start zones to measure distances.</p>
-                    )}
-                    {zoneView ? (
-                      <ZoneTable
-                        report={report}
-                        player={player}
-                        pair={settings.pair}
-                        selectZone={selectZone}
-                        selectPair={(pair) =>
-                          update({ pair, player: undefined })
-                        }
-                      />
-                    ) : (
-                      <GlyphTable
-                        report={report}
-                        settings={settings}
-                        update={update}
-                        comparison={comparison}
-                        selectGlyph={selectGlyph}
-                      />
-                    )}
-                  </>
+                  </div>
                 )}
-              </div>
+                <div
+                  className={
+                    'flex min-w-0 flex-1 border-border bg-muted/20 px-4 py-2 ' +
+                    (small && !expanded
+                      ? view
+                        ? 'h-[72dvh] min-h-[440px] border-t'
+                        : 'h-[55dvh] min-h-72 border-t'
+                      : 'border-l')
+                  }
+                >
+                  <AnalysisMap
+                    key={profile ?? 'overview'}
+                    movement={reach}
+                    routes={comparison.routes}
+                    threatView={view}
+                    report={report}
+                    highlighted={highlighted}
+                    expanded={expanded}
+                    expand={() => setExpanded(!expanded)}
+                    caption={caption}
+                    select={(uid, zone) =>
+                      zone ? selectZone(zone) : selectGlyph(uid)
+                    }
+                  />
+                </div>
+              </>
             )}
-            <div
-              className={
-                'flex min-w-0 flex-1 border-border bg-muted/20 px-4 py-2 ' +
-                (small && !expanded
-                  ? view
-                    ? 'h-[72dvh] min-h-[440px] border-t'
-                    : 'h-[55dvh] min-h-72 border-t'
-                  : 'border-l')
-              }
-            >
-              <AnalysisMap
-                key={profile ?? 'overview'}
-                movement={reach}
-                routes={comparison.routes}
-                threatView={view}
-                report={report}
-                highlighted={highlighted}
-                expanded={expanded}
-                expand={() => setExpanded(!expanded)}
-                caption={caption}
-                select={(uid, zone) =>
-                  zone ? selectZone(zone) : selectGlyph(uid)
-                }
-              />
-            </div>
           </div>
         </div>
       </DialogContent>

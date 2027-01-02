@@ -155,11 +155,23 @@ test('Zelrig shows a full cluster on a phone and keeps the warning when expanded
   await expect(
     dialog.getByText('Most hit at once').locator('..'),
   ).toContainText('7')
+  await dialog.getByLabel('Terrain-aware movement').check()
+  await expect(dialog.getByText(/Height 11 clearance/)).toBeVisible()
+  await expect(dialog.getByText(/No valid two-space deployment/)).toHaveCount(0)
+  await dialog
+    .getByLabel('Double-space figure first hex')
+    .selectOption({ index: 1 })
+  await dialog
+    .getByLabel('Double-space figure second hex')
+    .selectOption({ index: 2 })
+  await expect(dialog.getByText(/Choose adjacent defending hexes/)).toHaveCount(
+    0,
+  )
   await page.setViewportSize({ width: 390, height: 844 })
   await dialog.getByRole('button', { name: 'Show worst attack' }).click()
   await dialog.getByLabel('Expand map').click()
-  await expect(dialog.getByText('Range only')).toBeInViewport()
-  await expect(dialog.getByText(/7 hit/)).toBeInViewport()
+  await expect(dialog.getByText('Terrain movement')).toBeInViewport()
+  await expect(dialog.getByText(/hit.*Line shows/)).toBeInViewport()
 })
 
 test('Movement and glyph races distinguish crossing water, flying and missing land', async ({
@@ -217,4 +229,37 @@ test('Movement and glyph races distinguish crossing water, flying and missing la
   await expect(button('Space 2,2 level 1').locator('text')).toHaveText('2')
   await dialog.getByLabel('Expand map').click()
   await expect(dialog.getByText(/Route in yellow/)).toBeInViewport()
+})
+
+test('double-space movement selects both halves and inspects a destination', async ({
+  page,
+}) => {
+  await page.goto(
+    mapUrl(FIXTURE_HEX_MAP, [
+      '0~0~2~0~g1',
+      '0~1~2~0~g1',
+      '0~2~2~0~g1',
+      '0~3~2~0~g1',
+    ]),
+  )
+  await waitForAppReady(page)
+  await page.keyboard.press('Alt+a')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Double-space movement' }).click()
+  await dialog
+    .getByLabel('Leading start')
+    .selectOption({ label: '(1,2) level 1' })
+  await dialog
+    .getByLabel('Trailing start')
+    .selectOption({ label: '(0,2) level 1' })
+  await expect(dialog.getByText(/reachable orientations/)).toBeVisible()
+  await dialog
+    .getByLabel('Destination orientation')
+    .selectOption({ label: '(3,2) level 1 / (2,2) level 1 · turn 1' })
+  await expect(
+    dialog.getByText('1 activation · 2 movement points'),
+  ).toBeVisible()
+  await expect(
+    dialog.getByRole('img', { name: 'Double-space movement map' }),
+  ).toBeVisible()
 })

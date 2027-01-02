@@ -47,14 +47,19 @@ export function ThreatPanel({
   const { result: t, settings, update } = view
   const profile = profiles[t.profile]
   const clear = { firing: undefined, target: undefined }
-  const reset = { ...clear, start: undefined }
+  const reset = {
+    ...clear,
+    start: undefined,
+    targetHead: undefined,
+    targetTail: undefined,
+  }
   const worst = t.worst
   const stats = t.splash
     ? [
         ['Direct targets', t.coverage.size],
         ['Exposed with splash', t.exposed.size],
         ['Outside exposure', t.defenders.size - t.exposed.size],
-        ['Most hit at once', worst ? t.blasts.get(worst)?.length : 0],
+        ['Most hit at once', worst ? t.blastCounts.get(worst) : 0],
         [
           'Positions for best target',
           worst ? t.coverage.get(worst)?.length : 0,
@@ -116,12 +121,22 @@ export function ThreatPanel({
       {settings.terrain && (
         <p>
           {t.splash
-            ? 'Flying uses one reference hex.'
+            ? 'Flying tests two-space deployment and landing at equal height. Orientations are combined by firing hex.'
             : 'Walking includes climbs, water, molten lava, power glyph stops and road bonuses. Routes assume survival on lava.'}{' '}
           {t.splash ? 'Height 11' : 'Height 5'} clearance estimate. Attacks use
           horizontal range.
         </p>
       )}
+      {settings.terrain &&
+        t.splash &&
+        t.attacker &&
+        t.defender &&
+        !t.landings.size && (
+          <p>
+            No valid two-space deployment and landing was found in the selected
+            start zone.
+          </p>
+        )}
       {!t.attacker || (t.splash && !t.defender) ? (
         <p>
           {t.splash
@@ -152,7 +167,14 @@ export function ThreatPanel({
                   title="Defender"
                   zone={t.defender}
                   zones={t.others}
-                  choose={(defender) => update({ ...clear, defender })}
+                  choose={(defender) =>
+                    update({
+                      ...clear,
+                      defender,
+                      targetHead: undefined,
+                      targetTail: undefined,
+                    })
+                  }
                 />
                 <Button
                   size="sm"
@@ -189,9 +211,66 @@ export function ThreatPanel({
           </label>
           <p>
             {t.splash
-              ? `Assumes one figure on each of ${t.defenders.size} defending hexes. Splash uses horizontal neighbors.`
+              ? `Assumes figures occupy ${t.defenders.size} defending hexes. Splash uses horizontal neighbors and, when terrain-aware, height.`
               : 'Shows possible shots by one agent. A whole zone combines alternative deployments.'}
           </p>
+          {t.splash && (
+            <>
+              <label>
+                Defender height{' '}
+                <input
+                  type="number"
+                  min="1"
+                  max="30"
+                  className="w-16 rounded border p-2 bg-card"
+                  value={settings.defenderHeight ?? 5}
+                  onChange={(e) =>
+                    update({
+                      defenderHeight: Math.max(
+                        1,
+                        Math.min(30, Number(e.target.value) || 1),
+                      ),
+                    })
+                  }
+                />
+              </label>
+              {(['targetHead', 'targetTail'] as const).map((field) => (
+                <label key={field}>
+                  {field === 'targetHead'
+                    ? 'Double-space figure first hex'
+                    : 'Double-space figure second hex'}{' '}
+                  <select
+                    className="rounded border p-2 bg-card max-w-full"
+                    value={settings[field] ?? ''}
+                    onChange={(e) =>
+                      update({
+                        [field]: e.target.value || undefined,
+                        target: undefined,
+                      })
+                    }
+                  >
+                    <option value="">None</option>
+                    {[...t.defenders.keys()].map((id) => (
+                      <option key={id} value={id}>
+                        {id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              {settings.targetHead && settings.targetTail && !t.paired && (
+                <p>
+                  Choose adjacent defending hexes at the same level for a
+                  double-space figure.
+                </p>
+              )}
+              <p className="text-xs">
+                The two selected hexes represent one defending figure. Other
+                occupied spaces contain single-space figures. Adjacency uses the
+                chosen defender height.
+              </p>
+            </>
+          )}
           <h3 className="font-semibold">
             {t.firing ? `From ${t.firing}` : 'All firing positions'}
           </h3>

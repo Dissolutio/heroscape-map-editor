@@ -23,7 +23,7 @@ type Controls = {
 }
 export function ThreatLegend({ view, mode, setMode }: Controls) {
   const { result: t, update } = view
-  const hits = t.target ? t.blasts.get(t.target)?.length : undefined
+  const hits = t.target ? t.blastCounts.get(t.target) : undefined
   return (
     <div className="flex flex-col gap-1 text-xs">
       <div className="flex flex-wrap gap-2">
@@ -115,7 +115,7 @@ export function ThreatLayer({
           category = 'direct'
         if (!category && !enabled && !t.defenders.has(id)) return null
         const count =
-          t.blasts.get(id)?.length ??
+          t.blastCounts.get(id) ??
           (settings.density ? t.coverage.get(id)?.length : undefined)
         let label: string | number = t.defenders.has(id) ? 'D' : ''
         if (firing) label = '•'

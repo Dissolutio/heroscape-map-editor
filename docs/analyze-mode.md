@@ -41,7 +41,7 @@ attack. A selected firing hex limits the comparison.
 
 These are horizontal estimates. Each visible land or fluid column and
 each starting coordinate supplies one candidate space. Movement ignores
-gaps and obstacles. A shot needs a distinct target within range. Zelrig
+gaps and obstacles. A shot needs a distinct target within range. The range-only Zelrig view
 uses one reference hex, excluding occupied defending spaces, and splash
 counts the target and its occupied horizontal neighbors. Neither preview
 checks paths, height, engagement, base fit or line of sight.
@@ -72,8 +72,8 @@ route from the available starts. Either suppresses the advantage or spread.
 Enable **Terrain-aware movement** to restrict firing positions to those
 reachable in one walking or flying activation respectively. The estimates
 use Height 5 for the Krav and Height 11 for Zelrig and project the resulting positions onto horizontal
-columns for attacks. Zelrig still uses one reference hex. Actual base fit,
-engagement and line of sight remain outside this estimate.
+columns for attacks. Zelrig tests two-space deployments and landings. Engagement, obstacles on
+edges and line of sight remain outside this estimate.
 
 ### Movement assumptions
 
@@ -95,6 +95,28 @@ engagement and line of sight remain outside this estimate.
   selected height. It models neither special floors nor edge barriers,
   ladder transitions, figure collisions, special powers or damage.
   Always check unusual builds and scenario rules at the table.
+
+## Available in slice 5
+
+**Double-space movement** lets you select a leading and trailing starting
+space and inspect reachable orientations over one to three activations.
+Walking tracks both halves, permits free flips and requires equal-height end
+spaces. Flying tracks both halves through the hex grid and tests equal-height
+landing clearance. The flying estimate crosses empty gaps, with open access
+to the landing. Neither mode evaluates edge barriers, other figures,
+engagement, falling damage or special abilities. Molten-lava routes assume
+survival.
+
+In **Zelrig**, terrain-aware movement requires an adjacent pair of starting
+spaces and a valid two-space landing. The map combines orientations by
+firing hex, including both halves. Choose a defender height for vertical
+adjacency. An optional pair of defending hexes models one double-space
+figure when the hexes are adjacent. Terrain-aware analysis also requires
+the same level. That figure is counted once and the other occupied spaces
+are treated as single-space figures. The range-only view uses horizontal
+adjacency. Terrain-aware splash uses defender height and elevation. Range
+and line of sight remain estimates, and the interface does not model a
+full mixed army deployment.
 
 ## Contents
 
