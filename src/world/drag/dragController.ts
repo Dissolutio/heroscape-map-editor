@@ -357,6 +357,10 @@ let stroke:
       surfacePolicy?: string
     }
   | undefined
+/** A press, drag or paint stroke has the camera off, and gives it back. */
+export const isHoldingCamera = () =>
+  state.phase !== 'idle' || stroke !== undefined
+
 function beginStroke(event: PointerEvent) {
   if (
     !isCanvasEvent(event) ||
@@ -672,7 +676,7 @@ export function rotateDragWithHotkey(direction: 1 | -1) {
 function lockCamera() {
   if (cameraControlsRef?.current) cameraControlsRef.current.enabled = false
 }
-function restoreCamera() {
+export function restoreCamera() {
   const { isCameraDisabled, isTakingPicture, isDraggingPiece } =
     useBoundStore.getState()
   if (cameraControlsRef?.current) {
@@ -2067,10 +2071,12 @@ function end() {
   rotationSteps = 0
   battlementAim = null
   wheelAccumulator = initialWheelRotationAccumulator
-  restoreCamera()
+  // In this order, as in cancel(): the camera stays off while the store has a
+  // drag, and after a quick click React never notices that there was one.
   if (useBoundStore.getState().isDraggingPiece) {
     useBoundStore.getState().setDragState(false, null)
   }
+  restoreCamera()
 }
 
 function showWheelHint() {

@@ -77,6 +77,8 @@ export function registerObjectiveMarkerDragContext(
   }
 }
 
+export const isPressingObjectiveMarker = () => press !== null
+
 export function pressObjectiveMarkerForDrag(
   event: ThreeEvent<PointerEvent>,
   uid: string,

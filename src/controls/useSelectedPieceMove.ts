@@ -65,7 +65,7 @@ function keepMoveTargetVisible(
 ) {
   const state = useBoundStore.getState()
   const controls = cameraControlsRef.current
-  if (!controls) return
+  if (!controls || state.isCameraDisabled) return
   const selectedUIDs = new Set(getMovePieces(state).map((piece) => piece.uid))
   const hexes: (CubeCoordinate & { altitude: number })[] = Object.values(
     state.boardHexes,
@@ -96,11 +96,17 @@ function keepMoveTargetVisible(
     top: bounds.top + 8,
     bottom: bounds.bottom - 8,
   }
+  // As the view will be when the camera comes to rest: a held arrow asks again
+  // while the camera is still gliding.
+  const position = controls.getPosition(new Vector3())
+  const target = controls.getTarget(new Vector3())
+  const camera = controls.camera.clone()
+  camera.position.copy(position)
+  camera.lookAt(target)
+  camera.updateMatrixWorld()
   const projected = hexes.map((hex) => {
     const world = getBoardHex3DCoords(hex)
-    const point = new Vector3(world.x, world.y, world.z).project(
-      controls.camera,
-    )
+    const point = new Vector3(world.x, world.y, world.z).project(camera)
     return {
       x: bounds.left + ((point.x + 1) * bounds.width) / 2,
       y: bounds.top + ((1 - point.y) * bounds.height) / 2,
@@ -145,32 +151,23 @@ function keepMoveTargetVisible(
     ndc.y - (shiftY * 2) / bounds.height,
     ndc.z,
   )
-    .unproject(controls.camera)
-    .sub(ndc.unproject(controls.camera))
+    .unproject(camera)
+    .sub(ndc.unproject(camera))
 
-  const position = controls.getPosition(new Vector3())
-  const target = controls.getTarget(new Vector3())
-  controls.enabled = false
   const reducedMotion = window.matchMedia(
     '(prefers-reduced-motion: reduce)',
   ).matches
-  void controls
-    .setLookAt(
-      position.x - shifted.x,
-      position.y - shifted.y,
-      position.z - shifted.z,
-      target.x - shifted.x,
-      target.y - shifted.y,
-      target.z - shifted.z,
-      !reducedMotion,
-    )
-    .finally(() => {
-      const latest = useBoundStore.getState()
-      controls.enabled =
-        !latest.isCameraDisabled &&
-        !latest.isTakingPicture &&
-        !latest.isDraggingPiece
-    })
+  // The camera must stay on: it only glides, and only reports that it came to
+  // rest, while it is enabled.
+  void controls.setLookAt(
+    position.x - shifted.x,
+    position.y - shifted.y,
+    position.z - shifted.z,
+    target.x - shifted.x,
+    target.y - shifted.y,
+    target.z - shifted.z,
+    !reducedMotion,
+  )
 }
 
 export function useSelectedPieceMove(
