@@ -110,8 +110,8 @@ export function sightScene(hexes: BoardHexes, pieces: BoardPiece[]) {
     for (const cell of cells) {
       if (cell.isBlocking || cell.top <= cell.bottom) continue
       if (cell.cell.startsWith('edge:')) {
-        const [a, b] = nodesForEdge(cell.cell as HexEdgeId).map(
-          nodeToWorldPoint,
+        const [a, b] = nodesForEdge(cell.cell as HexEdgeId).map((node) =>
+          nodeToWorldPoint(node),
         )
         blockers.push({
           name: `${def.title} at ${column(piece.pieceCoords)}`,

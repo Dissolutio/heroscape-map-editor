@@ -167,11 +167,15 @@ test('Zelrig shows a full cluster on a phone and keeps the warning when expanded
   await expect(dialog.getByText(/Choose adjacent defending hexes/)).toHaveCount(
     0,
   )
+  await dialog.getByLabel('Check line of sight').check()
+  await expect(dialog.getByRole('status')).toContainText('Sight checked', {
+    timeout: 30000,
+  })
   await page.setViewportSize({ width: 390, height: 844 })
   await dialog.getByRole('button', { name: 'Show worst attack' }).click()
   await dialog.getByLabel('Expand map').click()
-  await expect(dialog.getByText('Terrain movement')).toBeInViewport()
-  await expect(dialog.getByText(/hit.*Line shows/)).toBeInViewport()
+  await expect(dialog.getByText('Line of sight estimated')).toBeInViewport()
+  await expect(dialog.getByText(/hit.*Clear ray/)).toBeInViewport()
 })
 
 test('Movement and glyph races distinguish crossing water, flying and missing land', async ({
@@ -309,4 +313,62 @@ test('line of sight offers a readable result, space list and persists selections
     dialog.getByRole('combobox', { name: 'Report section' }),
   ).toHaveValue('Line of sight')
   await expect(dialog.getByRole('status').first()).toContainText('Visible')
+})
+
+test('sight filters Krav and Zelrig targets and exposes readable results', async ({
+  page,
+}) => {
+  const hexes = [
+    '0~0~2~0~g1',
+    '0~1~2~0~g1',
+    '0~2~2~0~g1',
+    '0~3~2~0~g1',
+    '0~4~2~0~g1',
+    '0~0~3~0~g1',
+    ...Array.from({ length: 12 }, (_, i) => `${i + 1}~2~2~0~r1`),
+    '1~0~2~0~z1',
+    '1~4~2~0~z3',
+    '1~3~2~0~z3',
+    '1~0~3~0~z3',
+  ]
+  await page.goto(mapUrl(FIXTURE_HEX_MAP, hexes))
+  await waitForAppReady(page)
+  await page.keyboard.press('Alt+a')
+  const dialog = page.getByRole('dialog')
+  const button = (name: string) =>
+    dialog.getByRole('button', { name, exact: true })
+  await button('Ranged threat').click()
+  await dialog.getByLabel('Move', { exact: true }).fill('0')
+  await dialog.getByLabel('Check line of sight').check()
+  await expect(dialog.getByRole('status')).toContainText('Sight checked')
+  await dialog.getByText('Direct target results').click()
+  await expect(dialog.getByText(/Target 4,2 · Blocked/)).toBeVisible()
+  await dialog.getByRole('button', { name: /Target 0,3 · 1 clear/ }).click()
+  await expect(dialog.getByText(/Clear ray from level/)).toBeVisible()
+  await expect(dialog.locator('svg line')).toHaveCount(1)
+  await dialog.getByText('Firing positions for selected target').click()
+  await dialog.getByRole('button', { name: 'Firing position 0,2' }).click()
+  await expect(dialog.getByRole('status')).toContainText('Sight checked')
+  await dialog.getByLabel('Target height', { exact: true }).fill('30')
+  await expect(dialog.getByRole('status')).toContainText('Sight checked')
+  await expect(
+    dialog.getByRole('button', { name: /Target 4,2 · 1 clear/ }),
+  ).toBeVisible()
+  await dialog.getByLabel('Terrain-aware movement').check()
+  await expect(dialog.getByRole('status')).toContainText('Sight checked')
+  await button('Zelrig').click()
+  await dialog.getByLabel('Move', { exact: true }).fill('0')
+  await dialog.getByLabel('Check line of sight').check()
+  await expect(dialog.getByRole('status')).toContainText('Sight checked')
+  await dialog.getByLabel('Double-space figure first hex').selectOption('3,2')
+  await dialog.getByLabel('Double-space figure second hex').selectOption('4,2')
+  await dialog.getByText('Direct target results').click()
+  await expect(dialog.getByText(/Target 3,2 · Blocked/)).toBeVisible()
+  await expect(dialog.getByText(/Target 4,2 ·/)).toHaveCount(0)
+  await dialog.getByLabel('Check line of sight').uncheck()
+  await expect(dialog.getByText('Range only', { exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(dialog.getByLabel('Check line of sight')).toBeVisible()
+  await dialog.getByLabel('Check line of sight').check()
+  await expect(dialog.getByRole('status')).toContainText('Sight checked')
 })

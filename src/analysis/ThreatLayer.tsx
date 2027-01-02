@@ -1,4 +1,5 @@
 import { cubeToPixel } from '../utils/hex-utils'
+import { sightKey } from './threatSight'
 import type { ThreatView } from './ThreatPanel'
 import { Button } from '../components/ui/button'
 
@@ -22,7 +23,21 @@ type Controls = {
   setMode: (mode: PickMode) => void
 }
 export function ThreatLegend({ view, mode, setMode }: Controls) {
-  const { result: t, update } = view
+  const { result: t, update, settings, sight } = view
+  const firing = t.target && t.coverage.get(t.target)?.[0]
+  const direct =
+    firing && t.target
+      ? sight?.results?.get(sightKey(firing, t.target))
+      : undefined
+  const pair =
+    direct?.kind === 'visible'
+      ? direct
+      : firing &&
+          t.paired &&
+          t.target === settings.targetHead &&
+          settings.targetTail
+        ? sight?.results?.get(sightKey(firing, settings.targetTail))
+        : undefined
   const hits = t.target ? t.blastCounts.get(t.target) : undefined
   return (
     <div className="flex flex-col gap-1 text-xs">
@@ -71,7 +86,7 @@ export function ThreatLegend({ view, mode, setMode }: Controls) {
           : mode === 'fire'
             ? 'Select a firing position to see its coverage.'
             : t.target
-              ? `Target ${t.target} · ${t.positions.size} firing positions · ${t.origins.size} starts${hits ? ` · ${hits} hit` : ''}. Line shows one possible shot.`
+              ? `Target ${t.target} · ${t.positions.size} firing positions · ${t.origins.size} starts${hits ? ` · ${hits} hit` : ''}. ${pair?.kind === 'visible' ? `Clear ray from level ${pair.source?.level} to level ${pair.target?.level}.` : settings.sight ? 'Sight check is in progress.' : 'Line shows one possible shot.'}`
               : t.firing
                 ? `Firing from ${t.firing} · ${t.coverage.size} targets`
                 : 'Choose a target to trace possible shots or a firing hex to isolate its coverage.'}
@@ -89,8 +104,27 @@ export function ThreatLayer({
   const shot = t.target && t.coverage.get(t.target)?.[0]
   const from = shot && t.spaces.get(shot)
   const to = t.target && t.spaces.get(t.target)
+  const direct =
+    shot && t.target
+      ? view.sight?.results?.get(sightKey(shot, t.target))
+      : undefined
+  const witness =
+    direct?.kind === 'visible'
+      ? direct
+      : shot &&
+          t.paired &&
+          t.target === settings.targetHead &&
+          settings.targetTail
+        ? view.sight?.results?.get(sightKey(shot, settings.targetTail))
+        : undefined
   const line =
-    from && to ? { from: cubeToPixel(from), to: cubeToPixel(to) } : null
+    witness?.kind === 'visible' && witness.result
+      ? { from: witness.result.ray.from, to: witness.result.ray.to }
+      : settings.sight
+        ? null
+        : from && to
+          ? { from: cubeToPixel(from), to: cubeToPixel(to) }
+          : null
   const victims = t.target ? t.blasts.get(t.target) : undefined
   return (
     <>

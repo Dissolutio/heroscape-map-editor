@@ -158,10 +158,26 @@ export function AnalysisMap({
       </div>
       {threatView && (
         <p className="text-xs">
-          {threatView.settings.terrain ? (
+          {threatView.settings.sight ? (
             <>
-              <strong>Terrain movement</strong> · Single hex. Ignores edge
-              barriers, engagement, base fit and line of sight.
+              <strong>
+                {threatView.sight?.pending
+                  ? 'Sight check running'
+                  : 'Line of sight estimated'}
+              </strong>{' '}
+              ·{' '}
+              {threatView.sight?.pending
+                ? 'The map shows range-only results until the check completes.'
+                : 'Uses generic figures and simplified obstacle shapes.'}{' '}
+              {threatView.settings.terrain
+                ? 'Terrain movement enabled.'
+                : 'Movement is range-only.'}{' '}
+              Engagement and exact hit zones are not modeled.
+            </>
+          ) : threatView.settings.terrain ? (
+            <>
+              <strong>Terrain movement</strong> · Ignores edge barriers,
+              engagement, base fit and line of sight.
             </>
           ) : (
             <>

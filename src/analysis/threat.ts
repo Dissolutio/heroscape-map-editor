@@ -6,6 +6,7 @@ import {
   oneTurn,
   horizontal as horizontalDistance,
   type Board,
+  type Surface,
 } from './movement'
 import type { Report } from './report'
 import { adjacent, doubleTurn, startingBases } from './doubleMovement'
@@ -35,6 +36,8 @@ export type ThreatSettings = {
   target?: string
   density?: boolean
   terrain?: boolean
+  sight?: boolean
+  targetHeight?: number
   targetHead?: string
   targetTail?: string
   defenderHeight?: number
@@ -75,6 +78,8 @@ export function threat(
   profile: Profile,
   options: ThreatSettings,
   terrain?: Board,
+  sightBoard?: Board,
+  allowSight?: (firing: string, target: string) => boolean,
 ) {
   const splash = profile === 'Zelrig'
   const move = options.move ?? profiles[profile].move
@@ -102,6 +107,16 @@ export function threat(
   const start =
     options.start && starts.has(options.start) ? options.start : undefined
   const landings = new Map<string, string[]>()
+  const firingSurfaces = new Map<string, Map<string, Surface>>()
+  function addSurface(space: Surface) {
+    const key = column(space)
+    let levels = firingSurfaces.get(key)
+    if (!levels) {
+      levels = new Map()
+      firingSurfaces.set(key, levels)
+    }
+    levels.set(space.id, space)
+  }
   if (terrain) {
     // Combat remains a horizontal projection. Keep each starting level
     // distinct during movement, then merge firing positions by column.
@@ -121,6 +136,8 @@ export function threat(
           const spot = column(head),
             other = column(tail)
           if (defenders.has(spot) || defenders.has(other)) continue
+          addSurface(head)
+          addSurface(tail)
           spaces.set(spot, head)
           destinations.add(spot)
           spaces.set(other, tail)
@@ -136,12 +153,14 @@ export function threat(
         if (start && start !== id) continue
         const destinations = reached.get(id) ?? new Set<string>()
         destinations.add(id)
+        addSurface(origin)
         for (const space of oneTurn(terrain, origin, {
           move,
           height: 5,
           flying: false,
         }).keys()) {
           const spot = column(space)
+          addSurface(space)
           spaces.set(spot, space)
           destinations.add(spot)
         }
@@ -159,6 +178,13 @@ export function threat(
       }
     }
   }
+  if (!terrain && sightBoard) {
+    const height = splash ? 11 : 5
+    for (const spot of landings.keys()) {
+      for (const surface of sightBoard.stacks.get(spot) ?? [])
+        if (surface.ceiling - surface.level >= height) addSurface(surface)
+    }
+  }
   const firing =
     options.firing && landings.has(options.firing) ? options.firing : undefined
   const coverage = new Map<string, string[]>()
@@ -167,13 +193,17 @@ export function threat(
     const point = spaces.get(spot)
     if (!point) continue
     for (const hit of nearby(point, range, splash ? defenders : spaces)) {
-      if (hit !== spot) link(coverage, hit, spot)
+      if (hit !== spot && (!allowSight || allowSight(spot, hit)))
+        link(coverage, hit, spot)
     }
   }
+  const rawCoverage = new Map(
+    [...coverage].map(([hit, shots]) => [hit, [...shots]]),
+  )
   const defenderSurfaces = new Map(
     (defender?.starts ?? []).map((p) => [
       column(p.pieceCoords),
-      terrain?.board.get(markerId(p)),
+      sightBoard?.board.get(markerId(p)) ?? terrain?.board.get(markerId(p)),
     ]),
   )
   const headId = options.targetHead
@@ -270,6 +300,8 @@ export function threat(
     landings,
     firing,
     coverage,
+    rawCoverage,
+    firingSurfaces,
     blasts,
     blastCounts,
     targetTail: options.targetTail,

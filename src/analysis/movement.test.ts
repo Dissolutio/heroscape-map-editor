@@ -219,3 +219,29 @@ it('requires a two-space start and landing for terrain-aware Zelrig', () => {
   expect(preview.landings.has('5,0')).toBe(true)
   expect(preview.landings.has('6,0')).toBe(false)
 })
+
+it('uses defender surfaces beneath an overhang independently of Zelrig clearance', () => {
+  const h = terrain(
+    [0, 1],
+    [1, 1],
+    [3, 1],
+    [3, 8, T.road],
+    [4, 1],
+    [4, 8, T.road],
+  )
+  const report = analyze(
+    [marker(0, 'z1'), marker(1, 'z1'), marker(3, 'z3'), marker(4, 'z3')],
+    h,
+  )
+  const attackerBoard = surfaces(h, [], 11)
+  const sightBoard = surfaces(h, [], 1)
+  const result = threat(
+    report,
+    'Zelrig',
+    { terrain: true, targetHead: '3,0', targetTail: '4,0' },
+    attackerBoard,
+    sightBoard,
+  )
+  expect(attackerBoard.board.has('3,0@1')).toBe(false)
+  expect(result.paired).toBe(true)
+})

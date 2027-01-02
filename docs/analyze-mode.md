@@ -118,6 +118,39 @@ adjacency. Terrain-aware splash uses defender height and elevation. Range
 and line of sight remain estimates, and the interface does not model a
 full mixed army deployment.
 
+## Sight in threat overlays
+
+In **Ranged threat** or **Zelrig**, enable **Check line of sight** to
+filter direct targets through the geometric sight model. The option is
+off initially, so range-only estimates remain available. Terrain-aware
+movement is a separate switch.
+
+Krav uses a Height 5 observer and an adjustable generic target height.
+Zelrig uses Height 11 and the defender height chosen in the report. A
+firing hex can represent several reachable levels. It remains a possible
+firing position when at least one of those levels has a clear ray to a
+usable target surface. Krav targets use any fitting surface in a target
+column. Zelrig targets use the actual start-zone marker levels, and either
+half of a selected double-space target may be visible.
+
+For Zelrig, sight filters the primary target. Adjacent splash victims do
+not need to be visible to the attacker. Target counts and the worst attack
+are recomputed from the remaining shots. The display combines possible
+orientations by firing hex. A selected target shows one actual clear ray
+and reports the source and target levels. The direct-target and firing-
+position lists provide the same information without relying on map colors.
+
+Checks run in batches. Until they finish, the map and statistics show a
+clearly labeled range-only preview. Pairs with no usable source or target
+surface are reported as unavailable and excluded from the filtered result.
+An unavailable pair should not be interpreted as a safe shot.
+
+The sight model uses generic figures and simplified obstacle footprints.
+It does not account for other figures, card-specific hit zones, engagement
+or powers. Range remains horizontal, and the existing movement and gap
+assumptions apply. See [Geometric line of sight](#geometric-line-of-sight)
+for the underlying method.
+
 ## Geometric line of sight
 
 Open **Analyze Map → Line of sight**. Choose an observer and target space,
@@ -150,6 +183,7 @@ own terrain data and does not copy their code or assets.
 
 ## Contents
 
+- [Sight in threat overlays](#sight-in-threat-overlays)
 - [Geometric line of sight](#geometric-line-of-sight)
 - [Opening and revisiting the report](#opening-and-revisiting-the-report)
 - [Overview and glyph access](#overview-and-glyph-access)

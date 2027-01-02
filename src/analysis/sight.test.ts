@@ -115,4 +115,18 @@ describe('line of sight', () => {
       blockers.filter((b) => b.approximate).map((b) => b.shape),
     )
   })
+  it('keeps translated wall edge polygons near their piece', () => {
+    const { hexes } = scene()
+    const ruin: BoardPiece = {
+      uid: 'ruin',
+      inventoryID: Pieces.ruins2,
+      altitude: 1,
+      rotation: 0,
+      pieceCoords: { q: 20, r: 0, s: -20 },
+    }
+    const edges = sightScene(hexes, [ruin]).filter((b) => b.approximate)
+    expect(edges.length).toBeGreaterThan(0)
+    for (const edge of edges)
+      for (const point of edge.shape) expect(point.x).toBeGreaterThan(25)
+  })
 })

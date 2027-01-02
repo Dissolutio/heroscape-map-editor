@@ -31,6 +31,9 @@ import {
 } from './MovementPanel'
 import { DoublePanel } from './DoublePanel'
 import { SightPanel } from './SightPanel'
+import { sightScene } from './sight'
+import { sightKey } from './threatSight'
+import { useThreatSight } from './useThreatSight'
 import './analysis.css'
 
 const sections = [
@@ -193,14 +196,78 @@ export default function AnalysisDialog() {
   function adjust(change: Partial<MovementProfile>) {
     update({ movement: { ...movement, ...change } })
   }
-  const result = useMemo(
-    () => (profile ? threat(report, profile, options ?? {}, board) : undefined),
-    [profile, options, report, board],
+  const sightBoard = useMemo(
+    () =>
+      options?.sight || (profile === 'Zelrig' && options?.terrain)
+        ? surfaces(hexes, [], 1)
+        : undefined,
+    [options?.sight, options?.terrain, profile, hexes],
   )
+  const sightGeometry = useMemo(
+    () => (options?.sight ? sightScene(hexes, pieces) : undefined),
+    [options?.sight, hexes, pieces],
+  )
+  // Check all candidate shots once. Selecting a target or firing hex then
+  // filters the cached results without rerunning the rays.
+  const baseThreat = useMemo(
+    () =>
+      profile && options?.sight
+        ? threat(
+            report,
+            profile,
+            {
+              attacker: options.attacker,
+              defender: options.defender,
+              start: options.start,
+              move: options.move,
+              range: options.range,
+            },
+            board,
+            sightBoard,
+          )
+        : undefined,
+    [
+      profile,
+      report,
+      board,
+      sightBoard,
+      options?.sight,
+      options?.attacker,
+      options?.defender,
+      options?.start,
+      options?.move,
+      options?.range,
+    ],
+  )
+  const threatSight = useThreatSight(
+    baseThreat,
+    sightGeometry,
+    sightBoard,
+    profile === 'Zelrig' ? 11 : 5,
+    profile === 'Zelrig'
+      ? (options?.defenderHeight ?? 5)
+      : (options?.targetHeight ?? 5),
+  )
+  const result = useMemo(() => {
+    if (!profile) return undefined
+    const outcomes = threatSight?.results
+    return threat(
+      report,
+      profile,
+      options ?? {},
+      board,
+      sightBoard,
+      outcomes
+        ? (firing, target) =>
+            outcomes.get(sightKey(firing, target))?.kind === 'visible'
+        : undefined,
+    )
+  }, [profile, threatSight?.results, report, options, board, sightBoard])
   const view: ThreatView | undefined =
     result && profile
       ? {
           result,
+          sight: threatSight,
           settings: options ?? {},
           update: (change) =>
             update({
