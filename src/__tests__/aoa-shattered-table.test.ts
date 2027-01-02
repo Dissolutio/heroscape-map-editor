@@ -1,11 +1,11 @@
-import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import { convertMapShape } from '../data/convertMapShape'
+import { aoa1PieceSet } from '../data/inventories'
 import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
 import type { BoardPiece, HexMap } from '../types'
-import { normalizeBoardPieces } from '../utils/map-utils'
+import { getSetConstrainedInventory } from '../utils/terrain-constraints'
 
 const mapData = JSON.parse(
   readFileSync(
@@ -17,45 +17,41 @@ const mapData = JSON.parse(
   ),
 ) as {
   hexMap: HexMap
-  boardPieces: Record<string, string>
+  boardPieces: BoardPiece[]
 }
-
-const pieceEntries = Object.entries(mapData.boardPieces).sort(([a], [b]) =>
-  a < b ? -1 : a > b ? 1 : 0,
-)
 
 const withoutUID = ({ uid: _uid, ...piece }: BoardPiece) => piece
 
 describe('default Age of Annihilation map', () => {
-  it('is infinite and preserves its original pieces', () => {
-    expect(mapData.hexMap).toMatchObject({
-      shape: 'infinite',
-    })
-    expect(mapData.hexMap.setsUsed).toBeUndefined()
-    expect(pieceEntries).toHaveLength(68)
-    expect(
-      createHash('sha256').update(JSON.stringify(pieceEntries)).digest('hex'),
-    ).toBe('657bf84b496ffc38d8776fe1e09ccdb83d7c56834e45be468a39b5b2cbfdc9d1')
+  it('is infinite, for one Age of Annihilation set', () => {
+    expect(mapData.hexMap).toMatchObject({ shape: 'infinite', setsUsed: ['C'] })
+    expect(getSetConstrainedInventory(['C'])).toMatchObject(aoa1PieceSet)
+  })
 
-    const boardPieces = normalizeBoardPieces(Object.keys(mapData.boardPieces))
+  it('keeps its pieces when converted', () => {
     const converted = convertMapShape(
       { ...mapData.hexMap, shape: 'rectangle' },
-      boardPieces,
+      mapData.boardPieces,
       'infinite',
     )
     if (!converted.ok) throw new Error('Expected map conversion to succeed')
     expect(converted.hexMap).toEqual(mapData.hexMap)
     expect(converted.boardPieces.map(withoutUID)).toEqual(
-      boardPieces.map(withoutUID),
+      mapData.boardPieces.map(withoutUID),
     )
   })
 
-  it('loads without conflicts', () => {
-    const boardPieces = normalizeBoardPieces(Object.keys(mapData.boardPieces))
-    const loaded = buildupJsonFileMap(boardPieces, mapData.hexMap)
-
+  it('loads whole, without conflicts, and uses no more than the set holds', () => {
+    const loaded = buildupJsonFileMap(mapData.boardPieces, mapData.hexMap)
     expect(loaded.droppedPieces).toEqual([])
-    expect(loaded.boardPieces).toHaveLength(68)
+    expect(loaded.boardPieces).toHaveLength(70)
     expect(computeConflictedPieceUIDs(loaded.boardPieces)).toEqual([])
+
+    const set: Record<string, number> = aoa1PieceSet
+    const used: Record<string, number> = {}
+    for (const { inventoryID } of loaded.boardPieces)
+      used[inventoryID] = (used[inventoryID] ?? 0) + 1
+    const tooMany = Object.keys(used).filter((id) => used[id] > (set[id] ?? 0))
+    expect(tooMany).toEqual([])
   })
 })
