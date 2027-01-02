@@ -10,15 +10,18 @@ export type BoxSelectionCandidate = {
 
 export type ScreenTriangle = readonly [ScreenPoint, ScreenPoint, ScreenPoint]
 
-export type BoxSelectionMode = 'shift' | 'xray'
+export type BoxSelectionMode = 'shift' | 'xray' | 'deselect'
 
-/** X-ray has priority when both modifiers are held at gesture start. */
+/**
+ * Shift adds what is in view, Ctrl or Cmd takes pieces out of the selection,
+ * and both together add hidden pieces too. Read at gesture start.
+ */
 export function getBoxSelectionMode(
   shiftKey: boolean,
   ctrlKey: boolean,
   metaKey: boolean,
 ): BoxSelectionMode | undefined {
-  if (ctrlKey || metaKey) return 'xray'
+  if (ctrlKey || metaKey) return shiftKey ? 'xray' : 'deselect'
   return shiftKey ? 'shift' : undefined
 }
 
@@ -150,6 +153,16 @@ export function getPieceUIDsInRectangle(
       return centers.some((center) => isInside(center, rectangle))
     })
     .map(({ uid }) => uid)
+}
+
+/** Take hit pieces out, and the seated groups that were added with them. */
+export function removeBoxSelectionGroups(
+  currentSelection: readonly string[],
+  hitUIDs: readonly string[],
+  getGroupUIDs: (uid: string) => readonly string[],
+): string[] {
+  const removed = new Set(hitUIDs.flatMap((uid) => [uid, ...getGroupUIDs(uid)]))
+  return currentSelection.filter((uid) => !removed.has(uid))
 }
 
 /** Add hit pieces and their Shift-click-equivalent seated groups, without toggling. */

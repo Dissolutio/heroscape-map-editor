@@ -118,8 +118,12 @@ import {
  */
 export const SVG_CURVE_SEGMENTS = 24
 const BORDER_WIDTH = (SVG_BORDER_WIDTH / SVG_HEX_RADIUS) * HEXGRID_HEX_RADIUS
-/** A start zone leaves the land under it in view. PDF and SVG fill the hex. */
-const START_ZONE_SCALE = 0.5
+/** Smaller than their hex, to leave the land in view. PDF and SVG fill it. */
+const overlayScales: Record<string, number | undefined> = {
+  [HexTerrain.startZone]: 0.5,
+  [HexTerrain.glyphPower]: 0.7,
+  [HexTerrain.glyphTreasure]: 0.7,
+}
 export type FlatTileCoverage = 'full' | 'partial' | 'none'
 
 export type FlatTileLabel = {
@@ -147,7 +151,7 @@ export type FlatTileLabel = {
  */
 export const FLAT_LABEL_SIZES = {
   height: { fontSize: 0.8, maxWidth: 0.9 },
-  glyph: { fontSize: 0.7, maxWidth: 0.9 },
+  glyph: { fontSize: 0.56, maxWidth: 0.68 },
   castleDoor: { fontSize: 0.7, maxWidth: 2.2 },
   laurArch: { fontSize: 0.5, maxWidth: 2.2 },
 } as const
@@ -1715,12 +1719,14 @@ const makeRecipe = (
     ? get3HexStraightSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS).corners
     : source?.fill.corners
   const fillGeometry = fillPoints ? geometryForPoints(fillPoints) : undefined
-  if (piece.terrain === HexTerrain.startZone)
-    fillGeometry?.scale(START_ZONE_SCALE, 1, START_ZONE_SCALE)
   const borderGeometry =
     source && piece.terrain !== HexTerrain.startZone
       ? geometryForPoints(source.outline.corners, true)
       : undefined
+  const overlayScale = overlayScales[piece.terrain]
+  if (overlayScale)
+    for (const geometry of [fillGeometry, borderGeometry])
+      geometry?.scale(overlayScale, 1, overlayScale)
   const decorations = [
     ...artworkDecorationsForPiece(inventoryID, fillColor, showColorBorders),
     ...terrainDecorationsForPiece(inventoryID),

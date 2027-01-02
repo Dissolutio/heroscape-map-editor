@@ -569,8 +569,9 @@ export default function HotkeysDialog({
       {found.length === 0 && <output>No commands match.</output>}
       <p className="m-0 text-muted-foreground text-sm">
         On the map, hold Shift and drag to add the pieces you can see in a box.
-        Hold Ctrl (Cmd on a Mac) and drag to add hidden pieces too. Shift-click
-        or Ctrl-click adds or removes one piece.
+        Hold Ctrl (Cmd on a Mac) and drag to take everything in the box out of
+        the selection. Hold both to add hidden pieces too. Shift-click or
+        Ctrl-click adds or removes one piece.
       </p>
       <Dialog
         open={isResetAllConfirmOpen}

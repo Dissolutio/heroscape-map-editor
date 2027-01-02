@@ -196,7 +196,11 @@ export interface UISlice {
    * The box drawn with a finger to select pieces; null while it is off, and
    * `uids` is null until a box is drawn.
    */
-  touchBox: { uids: readonly string[] | null } | null
+  touchBox: {
+    uids: readonly string[] | null
+    /** The box takes pieces out of the selection instead of adding them. */
+    isDeselect?: boolean
+  } | null
   startTouchBox: () => void
   setTouchBox: (touchBox: UISlice['touchBox']) => void
   selectedObjectiveMarkerUID: string | null

@@ -11,6 +11,7 @@ import {
   addBoxSelectionGroups,
   doesTriangleIntersectRectangle,
   getBoxSelectionMode,
+  removeBoxSelectionGroups,
   hasAdditionalNonTouchButtons,
   getPieceUIDsInRectangle,
   type BoxSelectionCandidate,
@@ -47,12 +48,20 @@ describe('box selection hit testing', () => {
     expect(hasAdditionalNonTouchButtons('touch', 3)).toBe(false)
   })
 
-  it('chooses X-ray at gesture start when Ctrl/Cmd and Shift are both held', () => {
+  it('adds with Shift, removes with Ctrl/Cmd, adds through pieces with both', () => {
     expect(getBoxSelectionMode(true, false, false)).toBe('shift')
-    expect(getBoxSelectionMode(false, true, false)).toBe('xray')
-    expect(getBoxSelectionMode(false, false, true)).toBe('xray')
+    expect(getBoxSelectionMode(false, true, false)).toBe('deselect')
+    expect(getBoxSelectionMode(false, false, true)).toBe('deselect')
     expect(getBoxSelectionMode(true, true, false)).toBe('xray')
     expect(getBoxSelectionMode(false, false, false)).toBeUndefined()
+  })
+
+  it('takes hit pieces and their groups out of the selection', () => {
+    expect(
+      removeBoxSelectionGroups(['a', 'b', 'base', 'c'], ['b', 'x'], (uid) =>
+        uid === 'b' ? ['b', 'base'] : [uid],
+      ),
+    ).toEqual(['a', 'c'])
   })
 
   it('detects drawn-shape intersections even when the hex center is outside', () => {
