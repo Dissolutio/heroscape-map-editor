@@ -42,7 +42,8 @@ middle level.
   or three rows of every piece. They scroll sideways together and a pull upwards
   takes a piece out, as in the one row. A phone held sideways has two rows for
   both. As on desktop, a map limited to terrain sets starts with All, and the
-  choice is remembered for each kind of map.
+  choice is remembered for each kind of map. Glyphs and markers have a button
+  under All, and one in the sheet.
 
 ## The dock on desktop
 
@@ -54,7 +55,7 @@ middle level.
 - **Categories, All, Condensed:** a switch beside the level. All shows every
   piece at once, scrolling up and down. Condensed shows them as small as they
   go; from 1280 px wide they all fit. Both name the piece under the pointer at
-  the left. Glyphs and objective markers open from the last tile. A map starts
+  the left. Glyphs and objective markers have a button at the left of the top bar. A map starts
   with Categories, a map limited to terrain sets with All, and the choice is
   remembered for each. A window under 840 px has no room for the switch and
   shows Categories. Under a finger, All and Condensed scroll sideways.

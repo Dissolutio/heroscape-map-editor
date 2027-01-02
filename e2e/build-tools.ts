@@ -78,6 +78,9 @@ export async function stockPiece(page: Page, id: string) {
     ? dock.getByRole('button', { name: group.heading, exact: true })
     : dock.locator('.stock-row .stock-category')
   if (await stock.isVisible()) return stock
+  // All pieces in rows: glyphs and markers have a button of their own.
+  const marks = dock.getByRole('button', { name: 'Glyphs and markers' })
+  if (await marks.isVisible()) await marks.dispatchEvent('click')
 
   const back = dock.locator('.stock-row > button.stock.family')
   let currentFamily =

@@ -1,16 +1,14 @@
-import { Button } from '@/components/ui/button'
 import { useRef, useState } from 'react'
 import { piecesSoFar } from '../../data/pieces'
 import {
   TOUCH_FIRST_MEDIA_QUERY,
   useMediaQuery,
 } from '../../hooks/useMediaQuery'
-import { PiecePickerIcon } from '../PiecePickerIcon'
 import { allPieceGroups } from './allPieceGroups'
 import { dockLabel } from './dockLabels'
 import { moveFocus } from './DockPanel'
 import { DockTile } from './DockTile'
-import { MAP_MARKS, TERRAIN_FAMILIES } from './familyNames'
+import { TERRAIN_FAMILIES } from './familyNames'
 import type { DockStock } from './useDockStock'
 
 /** With fewer pieces than this, the tiles are larger. */
@@ -27,15 +25,12 @@ export function DockAllPieces({
   painting,
   condensed,
   hint,
-  onMarks,
 }: {
   stock: DockStock
   activeID: string
   painting: boolean
   condensed: boolean
   hint: string | null
-  /** Glyphs and objective markers have their own panel. */
-  onMarks: () => void
 }) {
   const touch = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const scroller = useRef<HTMLDivElement>(null)
@@ -90,17 +85,6 @@ export function DockAllPieces({
             ))}
           </div>
         ))}
-        <Button
-          variant="ghost"
-          className="stock dock-all-marks"
-          data-family={MAP_MARKS}
-          aria-label="Glyphs and objective markers"
-          title="Glyphs and objective markers"
-          onClick={onMarks}
-        >
-          <PiecePickerIcon id="" family={MAP_MARKS} />
-          <span />
-        </Button>
       </div>
     </>
   )
