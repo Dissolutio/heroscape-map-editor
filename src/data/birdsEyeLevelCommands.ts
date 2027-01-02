@@ -1,7 +1,8 @@
 import { HexTerrain, type BoardPiece } from '../types'
 import { HEXGRID_MAX_ALTITUDE } from '../utils/constants'
-import { getBoardPiecesMaxLevel, getCycleableLevels } from '../utils/map-utils'
+import { getCycleableLevels, getTopViewLevel } from '../utils/map-utils'
 import { applyPieceMoves, type MovePieceArgs } from './movePieces'
+import type { ObjectiveMarker } from './objectiveMarkers'
 import { GLYPH_SURFACE_MESSAGE } from './overlayCellConflicts'
 import { piecesSoFar } from './pieces'
 import {
@@ -34,8 +35,12 @@ export function getStartingViewingLevel({
  * The levels to step through in Bird's eye. There is always one more above, on
  * and beyond the map: the upper deck of a ship is far above its hull.
  */
-export function getBirdsEyeLevels(board: PlacementBoard, viewingLevel: number) {
-  const top = getBoardPiecesMaxLevel(board.boardPieces, board.boardHexes)
+export function getBirdsEyeLevels(
+  board: PlacementBoard,
+  viewingLevel: number,
+  markers?: readonly Pick<ObjectiveMarker, 'anchor'>[],
+) {
+  const top = getTopViewLevel(board.boardPieces, board.boardHexes, markers)
   const maximum = Math.min(
     HEXGRID_MAX_ALTITUDE,
     Math.floor(Math.max(top, viewingLevel)) + 1,

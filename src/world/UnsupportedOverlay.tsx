@@ -138,8 +138,7 @@ export function UnsupportedOverlay({
         ) ||
         visibility?.get(piece.uid) === 'hidden' ||
         !shouldRenderPlacedPiece(piece, showZones, showGlyphs) ||
-        (!visibility &&
-          !isPlacedPieceVisibleAtLevel(piece, viewingLevel, cameraMode))
+        (!visibility && !isPlacedPieceVisibleAtLevel(piece, viewingLevel))
       )
         continue
       const visibilityState = visibility?.get(piece.uid)

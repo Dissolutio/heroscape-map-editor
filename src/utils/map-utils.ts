@@ -2,6 +2,7 @@ import { nanoid } from 'nanoid'
 import { Vector3 } from 'three'
 import { piecesSoFar } from '../data/pieces'
 import { terrainSetsByShortID } from '../data/terrainSets'
+import type { ObjectiveMarker } from '../data/objectiveMarkers'
 import type {
   BoardHex,
   BoardHexes,
@@ -10,6 +11,7 @@ import type {
   CubeCoordinate,
   DecodedPieceID,
 } from '../types'
+import { HexTerrain } from '../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from './board-utils'
 import {
   HEXGRID_GLYPH_HEIGHT,
@@ -317,6 +319,37 @@ export const getBoardPiecesMaxLevel = (
   boardPieces: BoardPiece[],
   boardHexes: BoardHexes,
 ) => Math.max(0, ...getPieceLevels(boardPieces, boardHexes))
+const OVERLAY_TERRAINS: ReadonlySet<string> = new Set([
+  HexTerrain.startZone,
+  HexTerrain.glyphPower,
+  HexTerrain.glyphTreasure,
+])
+/**
+ * The levels that have something on them on screen: as getPieceLevels, which
+ * the exports use, and objective markers, one level above what they lie on.
+ * Overlays are always on whole levels (see data/overlayLevels.ts).
+ */
+export const getViewLevels = (
+  boardPieces: BoardPiece[],
+  boardHexes: BoardHexes,
+  markers: readonly Pick<ObjectiveMarker, 'anchor'>[] = [],
+) => {
+  const isOverlay = ({ inventoryID }: BoardPiece) =>
+    OVERLAY_TERRAINS.has(piecesSoFar[inventoryID]?.terrain)
+  const levels = getPieceLevels(
+    boardPieces.filter((piece) => !isOverlay(piece)),
+    boardHexes,
+  )
+  for (const piece of boardPieces)
+    if (isOverlay(piece)) levels.add(Math.floor(piece.altitude) + 1)
+  for (const { anchor } of markers) levels.add(Math.floor(anchor.altitude) + 1)
+  return levels
+}
+export const getTopViewLevel = (
+  boardPieces: BoardPiece[],
+  boardHexes: BoardHexes,
+  markers?: readonly Pick<ObjectiveMarker, 'anchor'>[],
+) => Math.max(0, ...getViewLevels(boardPieces, boardHexes, markers))
 // The overlay layer (glyphs/start zones) must always land on a whole level, even when
 // the tallest surface on the map is a half-level fluid stack.
 export const getOverlayLevel = (

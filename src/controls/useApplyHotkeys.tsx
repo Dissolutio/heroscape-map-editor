@@ -41,7 +41,7 @@ import { PICK_PEN_MODE, Pieces, SELECT_PEN_MODE } from '../types'
 import { zoomToMap } from '../utils/camera-utils'
 import {
   getBoardHexesRectangularMapDimensions,
-  getBoardPiecesMaxLevel,
+  getTopViewLevel,
   getCycleableLevels,
 } from '../utils/map-utils'
 import {
@@ -197,9 +197,10 @@ const PICTURE_HOTKEYS = new Set([
 
 function getLevelLimits(state: AppState) {
   return {
-    allowedMaxLevel: getBoardPiecesMaxLevel(
+    allowedMaxLevel: getTopViewLevel(
       state.boardPieces,
       state.boardHexes,
+      state.hexMap.objectiveMarkers,
     ),
   }
 }
@@ -232,7 +233,11 @@ function createLevelLimitsSelector() {
       limits = {
         allowedMaxLevel,
         birdsEyeMaximum: isBirdsEye
-          ? getBirdsEyeLevels(state, state.viewingLevel).maximum
+          ? getBirdsEyeLevels(
+              state,
+              state.viewingLevel,
+              state.hexMap.objectiveMarkers,
+            ).maximum
           : allowedMaxLevel,
       }
     }

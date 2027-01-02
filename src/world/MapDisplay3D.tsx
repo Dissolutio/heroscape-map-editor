@@ -56,6 +56,7 @@ import LandSubterrainInstanced, {
   getLandSubterrainInstanceData,
 } from './models/LandSubterrainInstanced.tsx'
 import ObjectiveMarkers3D from './models/ObjectiveMarkers3D.tsx'
+import { getOverlayLevel } from '../data/overlayLevels.ts'
 import { getLandHexInstanceIDs } from './models/landHexInstances.ts'
 import { ghostMapDuringVoidMatDrag } from './voidMatDragGhosting.ts'
 import { lazyWithRetry } from '../utils/lazyWithRetry.ts'
@@ -638,7 +639,7 @@ function BirdsEyeMapGeometry({
   // A marker above can be the only thing at its distance.
   const ghostGroups = new Map(groups.ghostsByDistance)
   for (const marker of objectiveMarkers ?? []) {
-    const distance = marker.anchor.altitude - viewingLevel
+    const distance = getOverlayLevel(marker.anchor.altitude) - viewingLevel
     if (distance <= 0) continue
     const bucket = getBirdsEyeGhostDistanceBucket(distance)
     if (!ghostGroups.has(bucket)) {

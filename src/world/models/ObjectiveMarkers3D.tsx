@@ -12,6 +12,7 @@ import {
   type BirdsEyeVisibility,
 } from '../../data/birdsEyeVisibility'
 import type { ObjectiveMarker } from '../../data/objectiveMarkers'
+import { getOverlayLevel } from '../../data/overlayLevels'
 import useBoundStore from '../../store/store'
 import { PICK_PEN_MODE, SELECT_PEN_MODE } from '../../types'
 import { HEXGRID_HEX_RADIUS } from '../../utils/constants'
@@ -130,7 +131,7 @@ export default function ObjectiveMarkers3D({
           if (
             birdsEyeVisibility
               ? classifyBirdsEyeLevel(
-                  marker.anchor.altitude,
+                  getOverlayLevel(marker.anchor.altitude),
                   viewingLevel,
                   true,
                 ) !== birdsEyeVisibility
@@ -141,7 +142,7 @@ export default function ObjectiveMarkers3D({
           if (
             ghostDistance !== undefined &&
             getBirdsEyeGhostDistanceBucket(
-              marker.anchor.altitude - viewingLevel,
+              getOverlayLevel(marker.anchor.altitude) - viewingLevel,
             ) !== ghostDistance
           ) {
             return null

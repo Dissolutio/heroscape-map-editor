@@ -16,7 +16,10 @@ import {
   decideLaurVariantPlacement,
   getLaurStackableVariantID,
 } from '../data/laurVariantPenModes.ts'
-import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement.ts'
+import {
+  getMarkerSurfaceMessage,
+  getObjectiveMarkerPlacementStatus,
+} from '../data/objectiveMarkerPlacement.ts'
 import {
   OBJECTIVE_MARKER_PEN_MODE,
   type ObjectiveMarker,
@@ -32,7 +35,6 @@ import {
   isPlacementBlocked,
   evaluatePlacementPlan,
   getPlacementPolicy,
-  getOverlayTargetLevel,
   placementBlockedMessages,
   resolvePlacement,
   resolvePlacementPlan,
@@ -43,6 +45,10 @@ import {
   START_ZONES_HIDDEN_MESSAGE,
 } from '../data/startZoneVisibility.ts'
 import { OBJECTIVE_MARKERS_HIDDEN_MESSAGE } from '../data/objectiveMarkerVisibility.ts'
+import {
+  getMarkerTargetAltitude,
+  getOverlayLevel,
+} from '../data/overlayLevels.ts'
 import {
   RECONCILABLE_LAUR_PIECE_PAIRS,
   countPiecesUsedWithLaurStacking,
@@ -281,9 +287,7 @@ export function createMapClickHandler({
       state.cameraMode === 'birdsEye' &&
       // Exact on purpose, unlike classifyBirdsEyeLevel: a click on a tile half
       // a level down builds on it, as the preview shows.
-      // A marker goes on the land at the level shown, so the click is for it.
-      state.penMode !== OBJECTIVE_MARKER_PEN_MODE &&
-      // So does a battlement, on an edge of that land.
+      // A battlement goes on an edge of the land at the level shown.
       !(
         state.penMode === Pieces.battlement &&
         clickedPiece?.inventoryID !== Pieces.battlement
@@ -342,9 +346,11 @@ export function createMapClickHandler({
           q: hex.q,
           r: hex.r,
           s: hex.s,
-          altitude: getOverlayTargetLevel(
+          altitude: getMarkerTargetAltitude(
             getPlacementPolicy(state.cameraMode, state.viewingLevel),
             hex.altitude,
+            hex,
+            state.boardHexes,
           ),
         },
         size: draft.size,
@@ -364,7 +370,7 @@ export function createMapClickHandler({
       })
       if (placement.status === 'blocked') {
         enqueueSnackbar({
-          message: 'Markers must fit on a supported space.',
+          message: getMarkerSurfaceMessage(state.cameraMode),
           variant: 'warning',
           autoHideDuration: 2500,
         })
@@ -378,6 +384,7 @@ export function createMapClickHandler({
           autoHideDuration: 2500,
         })
       } else {
+        showLevelOfMarker(marker.anchor.altitude)
         highlightUndo()
         if (draft.pickedNumberOnce) {
           useBoundStore.getState().updateObjectiveMarkerDraft({
@@ -398,6 +405,13 @@ export function createMapClickHandler({
       event.shiftKey || event.ctrlKey || event.metaKey,
     )
   }
+}
+
+/** A marker on the top land opens one more level, as a glyph does. */
+function showLevelOfMarker(altitude: number) {
+  const { viewingLevel, toggleViewingLevel } = useBoundStore.getState()
+  const level = getOverlayLevel(altitude)
+  if (level > viewingLevel) toggleViewingLevel(level)
 }
 
 export function warnNoPiecesLeft(

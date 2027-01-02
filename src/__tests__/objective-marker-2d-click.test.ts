@@ -17,8 +17,8 @@ import { buildupJsonFileMap } from '../data/buildupMap'
 const original = useBoundStore.getState()
 afterEach(() => useBoundStore.setState(original))
 
-/** Clicks a 1-hex grass at level 1, in 2D, with level 1 shown. */
-function clickLand(penMode: string) {
+/** Clicks a 1-hex grass at level 1, in 2D. */
+function clickLand(penMode: string, viewingLevel: number) {
   const { hexMap } = makeRectangleScenario({
     mapName: 'Markers',
     width: 6,
@@ -39,7 +39,7 @@ function clickLand(penMode: string) {
   useBoundStore.getState().loadMap(board)
   useBoundStore.setState({
     cameraMode: 'birdsEye',
-    viewingLevel: 1,
+    viewingLevel,
     penMode,
     selectedPieceIDs: [],
     isShowObjectiveMarkers: true,
@@ -63,8 +63,8 @@ function clickLand(penMode: string) {
 }
 
 describe('clicking land in 2D', () => {
-  it('places an objective marker on it in marker mode', () => {
-    const state = clickLand(OBJECTIVE_MARKER_PEN_MODE)
+  it('places an objective marker on it from the level above', () => {
+    const state = clickLand(OBJECTIVE_MARKER_PEN_MODE, 2)
     expect(state.hexMap.objectiveMarkers).toHaveLength(1)
     expect(state.hexMap.objectiveMarkers?.[0].anchor).toMatchObject({
       q: 2,
@@ -74,9 +74,12 @@ describe('clicking land in 2D', () => {
     expect(state.boardPieces).toHaveLength(1)
   })
 
-  it('still selects the land otherwise', () => {
-    const state = clickLand(SELECT_PEN_MODE)
-    expect(state.selectedPieceIDs).toEqual(['land'])
-    expect(state.hexMap.objectiveMarkers ?? []).toEqual([])
-  })
+  it.each([SELECT_PEN_MODE, OBJECTIVE_MARKER_PEN_MODE])(
+    'selects the land on its own level (%s)',
+    (penMode) => {
+      const state = clickLand(penMode, 1)
+      expect(state.selectedPieceIDs).toEqual(['land'])
+      expect(state.hexMap.objectiveMarkers ?? []).toEqual([])
+    },
+  )
 })

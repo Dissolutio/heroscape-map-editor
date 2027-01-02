@@ -86,7 +86,7 @@ export function PieceOutlineLayer({
         inspectionPieces?.some(({ piece }) => piece.uid === uid) ||
         visibility?.get(uid) === 'hidden' ||
         !shouldRenderPlacedPiece(piece, showZones, showGlyphs) ||
-        (!visibility && !isPlacedPieceVisibleAtLevel(piece, level, cameraMode))
+        (!visibility && !isPlacedPieceVisibleAtLevel(piece, level))
       )
         continue
       const motion = getOutlineMotion(uid)

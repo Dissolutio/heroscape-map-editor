@@ -15,6 +15,7 @@ import { toIgnoredPieceUIDSet } from './ignoredPieceUIDs'
 import type { PlacementBoard } from './placement'
 import getPieceTemplateCoords from './rotationTransforms'
 import { getShipDeckHexIDs } from './shipDeck'
+import { getOverlayAltitudeForLevel, getOverlayLevel } from './overlayLevels'
 import { getPieceSupport } from './pieceSupport'
 import { rebuildBoardStateFromPieces } from './rebuildBoardState'
 
@@ -32,7 +33,8 @@ export function getDisplayedLevelAtPlacement(
   board: PlacementBoard,
   ignoreUID?: IgnoredPieceUIDs,
 ): number {
-  if (piece.terrain === HexTerrain.voidMat || isOverlay(piece)) return altitude
+  if (piece.terrain === HexTerrain.voidMat) return altitude
+  if (isOverlay(piece)) return getOverlayLevel(altitude)
   if (isShipPieceID(piece.id)) return getShipPlacementAltitude(altitude) + 1
   if (!isSolidTerrainHex(piece.terrain) && !isFluidTerrainHex(piece.terrain)) {
     return altitude + 1
@@ -117,9 +119,10 @@ export function getPlacementAltitudeForDisplayedLevel(
   if (piece.terrain === HexTerrain.voidMat) {
     return displayedLevel === 0 ? 0 : null
   }
-  const candidates = isOverlay(piece)
-    ? [displayedLevel]
-    : [displayedLevel - 1, displayedLevel - 0.5]
+  if (isOverlay(piece)) {
+    return getOverlayAltitudeForLevel(displayedLevel, coords, board.boardHexes)
+  }
+  const candidates = [displayedLevel - 1, displayedLevel - 0.5]
   const ignored = toIgnoredPieceUIDSet(ignoreUID)
   const supportBoard = ignored.size
     ? {

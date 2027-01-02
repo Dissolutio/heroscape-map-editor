@@ -390,7 +390,7 @@ describe('glyph center-cell conflicts', () => {
     })
 
     expect(result.error?.message).toBe(
-      'Glyphs need a land cap or Marvel Ruin floor',
+      'Glyphs need land or a Marvel Ruin floor right below them',
     )
     expect(result.board.boardPieces).toEqual([])
     const pointerHex =

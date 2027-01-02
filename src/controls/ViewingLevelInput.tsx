@@ -5,7 +5,7 @@ import { MdAdd, MdRemove } from 'react-icons/md'
 import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import useBoundStore from '../store/store'
 import { HEXGRID_MAX_ALTITUDE } from '../utils/constants'
-import { getCycleableLevels, getPieceLevels } from '../utils/map-utils'
+import { getCycleableLevels, getViewLevels } from '../utils/map-utils'
 import { useHotkeyConfig } from './useHotkeyConfig'
 import { getLevelBars } from './levelStack'
 import type { useApplyHotkeys } from './useApplyHotkeys'
@@ -23,7 +23,8 @@ export default function ViewingLevelInput({
   const isBirdsEye = useBoundStore(
     (s) => s.cameraMode === 'birdsEye' && !s.isPdfOpen,
   )
-  const pieceLevels = getPieceLevels(boardPieces, boardHexes)
+  const markers = useBoundStore((s) => s.hexMap.objectiveMarkers)
+  const pieceLevels = getViewLevels(boardPieces, boardHexes, markers)
   const maxLevel = Math.max(0, ...pieceLevels)
   const allowedMaxLevel = isBirdsEye
     ? actions.birdsEyeMaxViewingLevel

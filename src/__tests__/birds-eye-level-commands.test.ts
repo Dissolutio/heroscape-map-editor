@@ -234,7 +234,7 @@ describe('Bird’s eye level commands', () => {
       unsupportedPieceUIDs: [],
       selectedPieceIDs: ['land', 'zone'],
       selectedObjectiveMarkerUID: null,
-      viewingLevel: 1,
+      viewingLevel: 2,
       cameraMode: 'birdsEye',
       isOverlayPiecesFollowLand: true,
     })
@@ -248,7 +248,7 @@ describe('Bird’s eye level commands', () => {
       ['land', 1],
       ['zone', 2],
     ])
-    expect(useBoundStore.getState().viewingLevel).toBe(2)
+    expect(useBoundStore.getState().viewingLevel).toBe(3)
   })
 })
 

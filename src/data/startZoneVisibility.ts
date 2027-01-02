@@ -1,4 +1,5 @@
 import { HexTerrain, type BoardPiece } from '../types'
+import { getOverlayLevel } from './overlayLevels'
 import { piecesSoFar } from './pieces'
 import { isVoidMatPieceID } from './voidMat'
 
@@ -22,17 +23,16 @@ export function isGlyphBoardPiece(
   )
 }
 
-/** Preserve Free visibility while showing exact overlays on their anchor level. */
 export function isPlacedPieceVisibleAtLevel(
   piece: Pick<BoardPiece, 'inventoryID' | 'altitude'>,
   viewingLevel: number,
-  cameraMode: string,
 ) {
-  const anchorLevel =
-    isVoidMatPieceID(piece.inventoryID) ||
-    (cameraMode === 'birdsEye' &&
-      (isStartZoneBoardPiece(piece) || isGlyphBoardPiece(piece)))
-  return piece.altitude + (anchorLevel ? 0 : 1) <= viewingLevel
+  const level = isVoidMatPieceID(piece.inventoryID)
+    ? piece.altitude
+    : isStartZoneBoardPiece(piece) || isGlyphBoardPiece(piece)
+      ? getOverlayLevel(piece.altitude)
+      : piece.altitude + 1
+  return level <= viewingLevel
 }
 
 export function shouldRenderPlacedPiece(

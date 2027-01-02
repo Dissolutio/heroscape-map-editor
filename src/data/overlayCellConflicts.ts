@@ -27,7 +27,7 @@ type CenterOverlay = {
 }
 
 export const GLYPH_SURFACE_MESSAGE =
-  'Glyphs need a land cap or Marvel Ruin floor'
+  'Glyphs need land or a Marvel Ruin floor right below them'
 
 function isGlyph(inventoryID: string) {
   const terrain = piecesSoFar[inventoryID]?.terrain

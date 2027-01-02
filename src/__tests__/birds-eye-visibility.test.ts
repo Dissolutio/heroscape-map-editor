@@ -81,7 +81,7 @@ describe("Bird's eye visibility", () => {
     expect(classifyBirdsEyePieces(board, 1, true).get('upper')).toBe('ghost')
   })
 
-  it('uses the overlay anchor and attachment working level', () => {
+  it('puts glyphs on the level above them, like attachments', () => {
     const board = makeTable(9)
     const glyph = {
       uid: 'glyph',
@@ -91,7 +91,8 @@ describe("Bird's eye visibility", () => {
       rotation: 0,
     }
     const wall = { ...glyph, uid: 'wall', inventoryID: Pieces.roadWall }
-    expect(classifyBirdsEyePiece(glyph, board, 2, false)).toBe('current')
+    expect(classifyBirdsEyePiece(glyph, board, 2, false)).toBe('hidden')
+    expect(classifyBirdsEyePiece(glyph, board, 3, false)).toBe('current')
     expect(classifyBirdsEyePiece(wall, board, 2, false)).toBe('hidden')
     expect(classifyBirdsEyePiece(wall, board, 3, false)).toBe('current')
   })
