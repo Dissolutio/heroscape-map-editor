@@ -1,3 +1,27 @@
+Jan-01-2026
+TLDR: A new layout for desktop and phones. Drag pieces onto the map. A 2D builder. Maps without edges. 'My maps' keeps every map you make. A symmetry guide. A new way to take map pictures. Left-handed mode. QR code map share.
+
+- **Build dock**: All the pieces are at the bottom of the screen, with pictures. Drag one onto the map, or press Paint to place many. The Active Piece shows what you're holding. If your map uses only a few terrain sets, the dock shows just those pieces.
+- **Made for phones**: Its own layout held upright and sideways, and a left-handed option in Settings. Drag pieces with one finger, pan and zoom with two.
+- **2D Builder**: Switch at the top. In 2D you see the map from above, one level at a time. (Like VirtualScape)
+- **Maps without edges**: New maps have no border, so just start building. Exports are cropped to what you built. Infinity/rectangle/hexagon: Pick it in New Map, or convert your map later.
+- **My maps**: Every map you make or change is kept on your device, so starting a new one doesn't lose the last. Safari deletes them after 7 days without a visit, so download the ones you care about.
+- **Symmetry guide**: Mirrored and turned layouts. It shows which hexes the other side still needs. Turn it on in New Map or in Settings.
+- **Take a map picture**: The camera-with-flash button hides everything but your map. Line up the shot, then download, copy or share it.
+- **QR Code share**: Easy to add a map to your phone from desktop, or share a map between phones.
+- **3D camera**: 3D opens in perspective, with a lens that fits your screen. Change it in Settings on any graphics level. Used Hexoscape before? Press "Reset camera settings" in Settings to try it. The hand button turns off dragging pieces, so you can move the camera from anywhere.
+- **Turn and shift the whole map**: Resize / Shift turns the whole map in 60 degree steps. The arrows follow the camera.
+- **Select more, faster**: Shift-drag a box, or use Box select on a phone. Right-click: Select with everything on top.
+- **Rotate**: Scroll the mouse wheel over a selected piece to turn it. Pieces turn and move smoothly.
+- **Easier to read**: Conflicts are red and unsupported pieces amber, with the reason before you place them. Selected pieces keep their own colors.
+- **Glyphs**: 22 more glyphs, sticker art in 3D, and corrected texts. Thank you heroscapehelper.com and heroscape.org!
+- **Fortress Banner**: New old piece. It hangs on a battlement. Thank you Didier/VirtualScape team!
+- **Terrain sets**: A new picker for map limits and your own collection.
+- **Real sizes**: Fortified Walls are 7 levels tall and hold up land. The Deflector Shield is 9 levels tall. Ship Walls can be supported by connecting their upper deck. Road Walls, battlements and Laur Wall add-ons are easier to aim.
+- **Hotkeys**: Change them on a picture of a keyboard. "X" steps through the pieces in the open category (Grass/Rock/Sand etc, Palm14/Palm15/Brush etc). Undo goes back 100 steps.
+- **Faster**: Building on big maps is quicker, and turning pieces uses less memory.
+- **Fixes**: A 3D model that fails to download no longer crashes the app. Downloading a map works on older Safari. VirtualScape export works for maps without an author and keeps glyph names. Wood and Toxic show their names. Lava Fields of Valhalla has 20 1-hex lava tiles (6 have holes for outcrops).
+
 Dec-20-2026
 TLDR: Import VirtualScape PDFs. Pieces without support are shown. Glyphs, markers, start zones all float & sink. superfrog/LeafIt's jungle models. Slight style change. A Feedback button. Standard lighting + presets.
 
@@ -17,7 +41,7 @@ TLDR: Import VirtualScape PDFs. Pieces without support are shown. Glyphs, marker
 - **PDF and SVG export**: Start zones, markers and glyphs under/over overhangs get their own overlay level.
 - **Fixes**: Castle arch wall-walk previews, stacking a big stack of fluid tiles only shows a warning once, pen mode gives focus back to the map, fluid caps show even when covered above by solid, height numbers on dungeon tiles are now black, 3D-height-ring lines from legacy development fixed (Thanks LeafIt for finding)
 - **Desktop app**: Tauri 2.13.1 and security updates.
-  
+
 Dec-08-2026
 TLDR: New font for the level logo. Optional font in SVG exports for print designers. Credits for every model, texture and font.
 
@@ -57,7 +81,7 @@ TLDR: Ships fit like the real pieces. Fortified Walls and Ruins 2/3 sit between 
 - **Ship Wall/Bow conflict rules**: Ship Wall/Bow block exactly the space the real pieces do, including the side blocking knub and the bow figurehead.
 - **Fortified Walls and Ruins 2/3**: They sit on hex edges, we now have a system for this, so their conflicts are tracked much better.
 - **Pen selector**: The piece size families were overriding the pen selector, but not now.
-- **Trim map**: Edit tab: "Trim map" removes blank rows/columns from your map 
+- **Trim map**: Edit tab: "Trim map" removes blank rows/columns from your map
 - **Convert map shape bug**: The convert to hexagon shaped map was making off-center maps, now they get centered.
 - **Right-click menu**: Select connected on same level, Convert terrain, Delete, and Use as pen.
 - **Selection**: The selected piece card says how many selected pieces are hidden. Only Delete clears your selection.
@@ -100,7 +124,7 @@ TLDR: Adapt a map to the pieces you own. A right-click selection menu (extensibl
 - **Piece sizes for obstacles**: Trees, outcrops, Laur walls, ruins and other obstacle families now list their pieces as numbered options in the order you'd expect, for example Evergreen Tree 1, 2, 3 and the Large Evergreen Tree as 4. The number keys pick the option. Families with more than five options, like the Laur walls, cycle forward with 1 and backward with Shift+1. Ship set: 1,2,3,4 => wall/bow/ropeladder/cannon
 - **PDF piece legend**: Build instructions can now include a legend of just the pieces used in your map, with each symbol and a few words. It is optional.
 - **Wood cap rotation**: Planks always parallel to piece.
-- **Side textures**: Finally done right. 
+- **Side textures**: Finally done right.
 - **Action log**: The "seconds ago" labels are gone. Entries just fade away when you are idle, and hovering still shows the full history.
 - **Rotate hotkeys bugfix**: Rotating a selected piece with Q or E no longer leaves a ghost piece behind.
 - **Show Objective Markers**: Just like Start Zones, you can hide them. This will always start ON when you come back to Hexoscape.
@@ -172,7 +196,7 @@ The goal with the latest changes, before textures come in and maybe cause bugs, 
 - **Under the hood**: Tests, security, and tidiness.
 
 Oct-18-2026
-TLDR: Click and drag *most* pieces, including multi-selected pieces. Better piece previews. Saved user settings.
+TLDR: Click and drag _most_ pieces, including multi-selected pieces. Better piece previews. Saved user settings.
 
 - **Desktop App: fullscreen no longer crashes**: Clicking "Enter fullscreen" in the desktop app crashed it. Now it makes the app window fullscreen, and "Exit fullscreen" brings it back.
 - **Auto zoom to the map, every time**: This was happening sometimes, now it should always work
@@ -189,6 +213,7 @@ TLDR: Click and drag *most* pieces, including multi-selected pieces. Better piec
 - **Under the hood**: Dependency security fixes (build tools and the desktop updater's TLS library), a much larger automated test suite, and browser tests that run on every pull request.
 
 Oct-17-2026
+
 - **Altitude Smart Placement**: When you go to place a multi-hex piece, if it can't fit on that level, the app will check all the levels above it to see if it fits there.
 - **Light controls and remembered positions**: With lights and shadows enabled, use the new **Show Light Controls** toggle in the View tab to hide the repositioning handles without changing the lighting. Moved lights keep their positions when lighting is turned off and back on during the current session; positions are not saved in map files or restored after reloading the app.
 - **Stack fluid tiles on fluid tiles**: Water (and other fluid/half-height tiles) can now be placed on top of another fluid tile, and it rises half a level instead of a full level. Solid tiles can be placed on top of these half-level stacks. The level slider, hotkeys and SVG export include the half levels, and when every selected piece is a stacked fluid tile you get buttons to move it up or down half a level. Glyphs and start zones still go on a whole level above the map.
@@ -197,25 +222,29 @@ Oct-17-2026
 - **Focus a piece: no more fade**: The focus button now just moves the camera to frame the piece, without fading out everything else
 
 Sep-27-2026
+
 - **Hotkeys 1-5 map to sizes 1,2,3,7,24, 6-7 map to other sizes**: Many terrains have 5 "standard" sizes: 1,2,3,7, & 24-hexes. Now, when you have a solid or fluid (AKA full-height or half-height) terrain selected as your pen mode, the hotkeys numbered 1-5 will map to those 5 standards sizes. So pressing "5" will always select the 24-hexer for a terrain, or do nothing if there is no 24-hexer for that terrain Some terrains have a special size, like the marvel concrete 6-hex piece, or the ice/glacier 4-hex and 6-hex, or the castle wall-walk 7-hex and 9-hex. These special sizes will map to hotkeys 6-7 for all terrains.
 - **Desktop App now auto-updates**: When you start the app, it will check if there is a new version, and safely upgrade/restart if you confirm. I have only tested this on linux, not windows or mac.
 - **New way to load map: paste in URL**: The desktop app did not have a way to load URL-shared maps, now you just paste the URL into a text box and you can load the map. This feature is also on the website.
 
 Sep-23-2026
+
 - **3D Asphalt color**: Now with less blue
-- **3D Legacy StartZone**: They were displaying at a right angle, fixed 
-- **PDF format condensed cover sheet**: As requested, new format puts the inventory right on the cover sheet, allowing a 5 level map to be printed double-sided onto 1 sheet of paper. 
+- **3D Legacy StartZone**: They were displaying at a right angle, fixed
+- **PDF format condensed cover sheet**: As requested, new format puts the inventory right on the cover sheet, allowing a 5 level map to be printed double-sided onto 1 sheet of paper.
 - **PDF/SVG StartZone render on own level**: It wasn't displaying properly, now it is
-- **PDF level logo alignment**: The StartZone/Glyph level was not aligning, should be better 
-- **Tile Letters on 2-hexers**: Now the letter will always display on the left-most hex 
+- **PDF level logo alignment**: The StartZone/Glyph level was not aligning, should be better
+- **Tile Letters on 2-hexers**: Now the letter will always display on the left-most hex
 
 Sep-12-2026
+
 - **3D StartZone previews**: See a preview now before you place a start zone
 - **Desktop App**: The app, when published to the web, will also be published as 3 desktop app downloads for Mac/Windows/Linux, and install instructions
 - **Hex Height Text: Toxic Water**: White text for hex height was not visible on toxic water, switched to black
 - **Fix Memory Leaks/Instancing Subterrains**: Code changes were made to further minimize RAM usage, improve graphics performance, improve ray casting speed
 
 Sep-08-2026
+
 - **StartZone bugs: conflicting with ruins**: StartZones will no longer conflict with other pieces they are placed next to, like ruins and fortified wall. Also, clicking a hex with a StartZone will no longer place a duplicate.
 - **PDF: Bugfix: small map level on last page**: If you had a page with less than 3 map levels on it, they would print too small
 - Some changes to make the SVG export images more friendly with other software
@@ -224,6 +253,7 @@ Sep-08-2026
 - **Bugfix for roadwall**: The roadwall has had a strange bug where it displays in the center of the hex and does not visually "fit" right
 
 Sep-04-2026
+
 - **PDF formats full text**: Both formats now display map notes, required sets
 - **Bugfix for convert liquid=>solid**: Display was going wonky when you converted fluid terrain to solid terrain. (half-height to full-height)
 - **PDF/SVG Level Logos**: Toggle on/off, now the level logo from official publications can be on your build instructions. Also, 2D/SVG exports of map levels will have the level logo in the export for you to use in your own editing software
@@ -235,6 +265,7 @@ Sep-04-2026
 - **PDF Grid Lines toggle**: show grid lines under sublevel, or over sublevels
 
 Sep-02-2026
+
 - Feature: Middle-click a placed piece to select it as the current pen mode (with hotkey shift+z to do it with a left-click)
 - Feature: Share URL for build instructions - regular URL and Markdown link buttons (you can link directly to your map's build instructions, but the map image & map notes you may have on your computer will NOT transfer)
 - Improvement: More legible personal piece inventory editing - clearer layout
@@ -242,7 +273,8 @@ Sep-02-2026
 - Bug: Fixed camera zoom issue on newly created maps
 
 Aug-30-2026
-- Bug:color: Share-URL button broke when trying to share a map with a picture 
+
+- Bug:color: Share-URL button broke when trying to share a map with a picture
 - Feature: PDF Layout Format option (1 page coversheet) available in View tab
 - An option that applies to all views: Enable/Disable legacy start zones. This just means opting between circles and Virtualscape based colors, or hexagons and contemporary colors
 - Color changes: 3D display color of wellspring water, 3D lights now all use white light, PDF Heroscape logo is now black, laur short wall was getting wrong sublevel color in SVG
