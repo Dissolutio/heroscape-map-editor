@@ -1,12 +1,21 @@
 import type { CameraControls } from '@react-three/drei'
 import type { RefObject } from 'react'
-import { type Box3, Vector3 } from 'three'
+import { Group, type Box3, Vector3 } from 'three'
 import { describe, expect, it, vi } from 'vitest'
+import { getContentBounds } from '../data/contentBounds'
 import { getLaurAddonFootprint } from '../data/laurAddonFootprints'
+import {
+  getContentBoundsBox,
+  zoomToMap,
+  zoomToPiece,
+  zoomToPieces,
+} from '../utils/camera-utils'
 import { Pieces } from '../types'
 import type { BoardHexes, BoardPiece } from '../types'
-import { zoomToPiece, zoomToPieces } from '../utils/camera-utils'
-import { getBoardHex3DCoords } from '../utils/map-utils'
+import {
+  getBoardHex3DCoords,
+  getBoardHexesRectangularMapDimensions,
+} from '../utils/map-utils'
 
 const makePiece = (
   uid: string,
@@ -65,6 +74,110 @@ const zoomAndGetBounds = (
   expect(controls.fitToBox).toHaveBeenCalledOnce()
   return controls.fitToBox.mock.calls[0][0] as Box3
 }
+
+describe('zoomToMap', () => {
+  it('shows an empty infinite map from above, with room to build', () => {
+    const { width, length } = getBoardHexesRectangularMapDimensions({})
+    expect([width, length]).toEqual([0, 0])
+    const controls = {
+      fitToBox: vi.fn(),
+      rotateTo: vi.fn(),
+      setPosition: vi.fn(),
+    }
+    zoomToMap(
+      { current: new Group() },
+      { current: controls as unknown as CameraControls },
+      width,
+      length,
+      false,
+      getContentBounds([]),
+    )
+    expect(controls.rotateTo).toHaveBeenCalledWith(0, 0, true)
+    const box = controls.fitToBox.mock.calls[0][0] as Box3
+    expect(box.getCenter(new Vector3()).toArray()).toEqual([0, 0, 0])
+    const size = box.getSize(new Vector3())
+    expect(size.x).toBeCloseTo(13 * Math.sqrt(3))
+    expect(size.z).toBeCloseTo(13 * 1.5)
+    expect(
+      [...box.min.toArray(), ...box.max.toArray()].every(Number.isFinite),
+    ).toBe(true)
+  })
+
+  it('frames padded content on an infinite map', () => {
+    const group = new Group()
+    const controls = {
+      fitToBox: vi.fn(),
+      rotateTo: vi.fn(),
+      setPosition: vi.fn(),
+    }
+    const contentBounds = getContentBounds(
+      [
+        { q: 0, r: 0, s: 0 },
+        { q: 8, r: 8, s: -16 },
+      ].map((pieceCoords, i) => ({
+        uid: `piece${i}`,
+        inventoryID: Pieces.grass1,
+        pieceCoords,
+        rotation: 0,
+        altitude: 0,
+      })),
+    )
+    const expected = getContentBoundsBox(contentBounds).expandByScalar(6)
+
+    zoomToMap(
+      { current: group },
+      { current: controls as unknown as CameraControls },
+      6,
+      6,
+      false,
+      contentBounds,
+    )
+
+    const fittedBox = controls.fitToBox.mock.calls[0][0] as Box3
+    expect(fittedBox.min).toEqual(expected.min)
+    expect(fittedBox.max).toEqual(expected.max)
+  })
+
+  it('fits the rendered map group on a map with a fixed size', () => {
+    const group = new Group()
+    const controls = {
+      fitToBox: vi.fn(),
+      rotateTo: vi.fn(),
+      setPosition: vi.fn(),
+    }
+
+    zoomToMap(
+      { current: group },
+      { current: controls as unknown as CameraControls },
+      6,
+      6,
+      false,
+    )
+
+    expect(controls.fitToBox).toHaveBeenCalledWith(group, true)
+  })
+
+  it('updates the fit immediately when camera controls are locked', () => {
+    const group = new Group()
+    const controls = {
+      enabled: false,
+      fitToBox: vi.fn(),
+      rotateTo: vi.fn(),
+      setPosition: vi.fn(),
+      update: vi.fn(),
+    }
+
+    zoomToMap(
+      { current: group },
+      { current: controls as unknown as CameraControls },
+      6,
+      6,
+    )
+
+    expect(controls.fitToBox).toHaveBeenCalledWith(group, false)
+    expect(controls.update).toHaveBeenCalledWith(0)
+  })
+})
 
 describe('zoomToPiece', () => {
   it('moves the camera to frame the target piece', () => {

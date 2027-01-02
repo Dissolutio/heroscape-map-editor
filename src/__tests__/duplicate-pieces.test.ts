@@ -1,3 +1,4 @@
+import { replayWithConflictContacts as rebuildBoardStateFromPieces } from './helpers/replayWithConflictContacts'
 /**
  * DUPLICATE PIECES: an identical piece exactly on top of another
  *
@@ -12,7 +13,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import { decideDrop, evaluateDragTarget } from '../data/dragMove'
 import { piecesSoFar } from '../data/pieces'
-import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
 import useBoundStore from '../store/store'
 import type { BoardHex, BoardPiece, CubeCoordinate } from '../types'
 import { Pieces } from '../types'

@@ -7,9 +7,16 @@ export function shouldShowHeightRing(
   viewingLevel: number,
   isLowGraphicsTier: boolean,
   isTakingPicture: boolean,
+  isInfiniteMap = false,
+  isShowGridLines = true,
 ): boolean {
+  // An infinite map draws its own table grid. It also stores empty hexes under
+  // the pieces it loaded with, which must not look different once uncovered.
   const isShowEmptyHexes =
-    !isTakingPicture && boardHex.terrain === HexTerrain.empty
+    isShowGridLines &&
+    !isTakingPicture &&
+    !isInfiniteMap &&
+    boardHex.terrain === HexTerrain.empty
 
   return (
     (boardHex.altitude < viewingLevel &&

@@ -34,6 +34,7 @@ type VirtualscapeTileInput = {
   posX: number
   posY: number
   posZ: number
+  glyphLetter?: number
   virtualscapeName?: string
 }
 
@@ -100,7 +101,7 @@ function makeVirtualscapeFile(
     setInt32(tile.posX)
     setInt32(tile.posY)
     setInt32(tile.posZ)
-    view.setUint8(offset++, 84)
+    view.setUint8(offset++, tile.glyphLetter ?? 84)
     setEmptyCString()
     setEmptyCString()
     view.setUint8(offset++, 0)
@@ -157,6 +158,96 @@ afterEach(() => {
 })
 
 describe('Virtualscape binary import', () => {
+  it('imports named glyphs from the Virtualscape tile fixture', () => {
+    const fixture = processVirtualScapeArrayBuffer(
+      Uint8Array.from(
+        readFileSync(new URL('./fixtures/vs-all-tiles.hsc', import.meta.url)),
+      ).buffer,
+    )
+    const glyphTiles = fixture.tiles.filter(
+      ({ type }) => Math.floor(type / 1000) === 14,
+    )
+    const loaded = buildupVSFileMap(glyphTiles, fixture.name)
+
+    expect(
+      loaded.boardPieces.map(({ inventoryID }) => inventoryID).sort(),
+    ).toEqual(
+      [
+        Pieces.glyphPower,
+        'y10',
+        'y12',
+        'y13',
+        'y14',
+        'y15',
+        'y16',
+        'y17',
+        'y18',
+        'y19',
+        'y20',
+        'y21',
+        'y23',
+        'y24',
+        'y25',
+        'y5',
+        'y6',
+        'y7',
+        'y8',
+        'y9',
+      ].sort(),
+    )
+  })
+
+  it('distinguishes Swamp Underbrush from the Ticalla brush by glyph byte', async () => {
+    const loaded = await importVirtualscapeTiles([
+      {
+        type: 24002,
+        rotation: 2,
+        posX: 2,
+        posY: 2,
+        posZ: 3,
+        glyphLetter: 0,
+      },
+      {
+        type: 24002,
+        rotation: 4,
+        posX: 8,
+        posY: 2,
+        posZ: 1,
+        glyphLetter: 65,
+      },
+    ])
+
+    expect(
+      loaded.boardPieces
+        .map(({ inventoryID, altitude, rotation }) => ({
+          inventoryID,
+          altitude,
+          rotation,
+        }))
+        .sort((a, b) => a.inventoryID.localeCompare(b.inventoryID)),
+    ).toEqual([
+      { inventoryID: Pieces.swampBrush10, altitude: 3, rotation: 2 },
+      { inventoryID: Pieces.brush9, altitude: 1, rotation: 4 },
+    ])
+  })
+
+  it('falls back to the unknown power glyph for an unrecognized glyph byte', async () => {
+    const loaded = await importVirtualscapeTiles([
+      {
+        type: 14065,
+        rotation: 0,
+        posX: 2,
+        posY: 2,
+        posZ: 0,
+        glyphLetter: 66,
+      },
+    ])
+
+    expect(loaded.boardPieces.map(({ inventoryID }) => inventoryID)).toEqual([
+      Pieces.glyphPower,
+    ])
+  })
+
   it('retains short walls at distinct VirtualScape corner poses', async () => {
     const corners = [1, 3, 5, 7, 9, 11].map((rotation, index) => ({
       type: 28013,
@@ -414,18 +505,13 @@ describe('Virtualscape binary import', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const enqueueSnackbar = vi.fn()
     warnAboutLoadedMap(enqueueSnackbar, loaded)
-    expect(enqueueSnackbar).toHaveBeenCalledTimes(2)
+    expect(enqueueSnackbar).toHaveBeenCalledTimes(1)
     expect(enqueueSnackbar).toHaveBeenCalledWith(
       expect.objectContaining({
         message:
-          'Skipped 1 unknown piece (16403). Updating the app may let you load unknown pieces.',
+          "Skipped 1 unknown piece (16403). Updating the app may let you load unknown pieces. 1 piece isn't held up. It's marked in amber.",
         variant: 'warning',
-      }),
-    )
-    expect(enqueueSnackbar).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: "1 piece isn't held up. It's marked in amber.",
-        variant: 'warning',
+        persist: true,
       }),
     )
     for (const name of new Set(
@@ -472,24 +558,32 @@ describe('Virtualscape binary import', () => {
     // hexes, not the glyph's center cell; the y0 glyph only shares land
     // support. Ship and obstacle center-cell conflicts remain. With the ship
     // and wall anchors from #446, the
-    // Concrete-6, outcrop, road and Ship Bow no longer collide. A road wall
-    // blocks the Concrete-6 beside it. The rope ladder clears the table
+    // Concrete-6, outcrop, road and Ship Bow no longer collide. Another
+    // Concrete-6 fits in the free hex past a road wall's end. The rope ladder
+    // clears the table
     // and the Wood-2 when mounted from the intended side of the edge.
     // The long wall and corner-angle short wall project into the same hex.
-    expect(conflicts).toEqual([
-      'c6',
-      'cbc',
-      'cbe',
-      'cbs',
-      'cwc',
-      'cwe',
-      'cws',
-      'fw',
-      'fw',
-      'lwl',
-      'lws',
-      'rw',
+    // Three castle walls stand directly on their bases: no conflict.
+    const castlePairs = loaded.boardPieces
+      .filter(({ inventoryID }) => /^cw[ecs]$/.test(inventoryID))
+      .map((wall) => [
+        wall.inventoryID,
+        loaded.boardPieces.find(
+          (base) =>
+            /^cb[ecs]$/.test(base.inventoryID) &&
+            base.altitude === wall.altitude - 1 &&
+            base.pieceCoords.q === wall.pieceCoords.q &&
+            base.pieceCoords.r === wall.pieceCoords.r,
+        )?.inventoryID,
+      ])
+      .filter(([, base]) => base)
+      .sort()
+    expect(castlePairs).toEqual([
+      ['cwc', 'cbc'],
+      ['cwe', 'cbe'],
+      ['cws', 'cbs'],
     ])
+    expect(conflicts).toEqual(['fw', 'fw', 'lwl', 'lws'])
     // The short wall lacks its required support features.
     expect(unsupported).toEqual(['lws'])
   })

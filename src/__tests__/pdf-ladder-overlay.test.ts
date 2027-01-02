@@ -351,18 +351,14 @@ describe('PDF ladder overlay levels', () => {
     expect(pageLabels(board).filter((l) => /^Ladders/.test(l))).toEqual([])
   })
 
-  it('adds one "Ladders" level per ladder run depth, after the StartZones/Glyphs level', () => {
+  it('adds one "Ladders" level per ladder run depth, with no empty StartZones/Glyphs level', () => {
     const board = ladderBoard()
     setState(board, { isShowPdfLadderOverlay: true })
     const labels = pageLabels(board).filter((label) =>
       OVERLAY_LABELS.test(label),
     )
     // edge C has two runs: two ladder levels
-    expect(labels).toEqual([
-      'Glyphs and Start Zones',
-      'Ladders 1 of 2',
-      'Ladders 2 of 2',
-    ])
+    expect(labels).toEqual(['Ladders 1 of 2', 'Ladders 2 of 2'])
   })
 
   it('labels a single ladder level "Ladders" and works without the glyph level', () => {
@@ -453,11 +449,7 @@ describe('PDF ladder overlay levels', () => {
     const board = ladderBoard()
     setState(board, { isShowPdfLadderOverlay: true })
     const labels = pageLevels(board).map((level) => level.label)
-    expect(labels.slice(-3)).toEqual([
-      'Glyphs and Start Zones',
-      'Ladders 1 of 2',
-      'Ladders 2 of 2',
-    ])
+    expect(labels.slice(-2)).toEqual(['Ladders 1 of 2', 'Ladders 2 of 2'])
   })
 })
 

@@ -8,72 +8,48 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { TextField } from '@/components/ui/input'
-import { Alert, Separator } from '@/components/ui/misc'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Alert } from '@/components/ui/misc'
+import { cn } from '@/lib/utils'
 import { useSnackbar } from 'notistack'
+import { useEffect, useRef, useState } from 'react'
+import { MdClose, MdKeyboard, MdList } from 'react-icons/md'
 import {
-  assignActionHotkey,
+  buildHotkeyConfig,
   exportHotkeyFile,
   filterHotkeyActions,
   getActionHotkeys,
   getCustomHotkeyCount,
+  getHotkeyOwner,
   HOTKEY_ACTIONS,
+  type HotkeyAction,
   hotkeyFromKeyboardEvent,
   parseHotkeyFile,
   resetActionHotkeys,
   shouldConfirmHotkeyReset,
   swapActionHotkeys,
+  takeHotkey,
   updateActionHotkeys,
-  type HotkeyAction,
 } from '../data/hotkeys'
+import { useBackButton } from '../hooks/useBackButton'
 import useBoundStore from '../store/store'
+import { HotkeyKeyboard } from './hotkeys/HotkeyKeyboard'
+import {
+  formatHotkey,
+  type HotkeyModifier,
+  isBrowserHotkey,
+} from './hotkeys/keyboardLayout'
 
-type PendingConflict = {
-  action: HotkeyAction
-  conflicts: { action: HotkeyAction; key: string }[]
-  reset?: boolean
-}
+/**
+ * An assignment in progress. Either half can come first. When the key already
+ * has a command, both halves stay filled until the user settles it.
+ */
+type Draft = { action: HotkeyAction | null; key: string | null }
 
-type RecordedFeedback =
-  { action: HotkeyAction; key: string } | { message: string }
+const actionName = (action: HotkeyAction) =>
+  HOTKEY_ACTIONS.find(({ id }) => id === action)?.label ?? action
 
-const isMacPlatform = () =>
-  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-
-const formatHotkeyPart = (part: string) =>
-  part === 'mod'
-    ? isMacPlatform()
-      ? 'Cmd'
-      : 'Ctrl'
-    : part[0].toUpperCase() + part.slice(1)
-
-const formatHotkey = (key: string) => {
-  const parts = key.split('+')
-  const keyPart = parts.pop() ?? ''
-  const orderedModifiers = ['shift', 'mod', 'alt'].filter((part) =>
-    parts.includes(part),
-  )
-  return [...orderedModifiers, keyPart].map(formatHotkeyPart).join(' + ')
-}
-
-const formatRecordingPreview = (event: KeyboardEvent) => {
-  const modifiers = [
-    ...(event.shiftKey ? ['shift'] : []),
-    ...(event.ctrlKey || event.metaKey ? ['mod'] : []),
-    ...(event.altKey ? ['alt'] : []),
-  ]
-  const isModifierKey = ['shift', 'control', 'ctrl', 'meta', 'alt'].includes(
-    event.key.toLowerCase(),
-  )
-
-  if (isModifierKey) {
-    return modifiers.length
-      ? `${modifiers.map(formatHotkeyPart).join(' + ')} + …`
-      : ''
-  }
-  const key = hotkeyFromKeyboardEvent(event)
-  return key ? formatHotkey(key) : ''
-}
+/** Keys that work the page itself while nothing is being assigned. */
+const PAGE_KEYS = /^(tab|enter|space|up|down|left|right|pageup|pagedown)$/
 
 export default function HotkeysDialog({
   open,
@@ -82,107 +58,149 @@ export default function HotkeysDialog({
   open: boolean
   onClose: () => void
 }) {
+  useBackButton(open, onClose)
   const overrides = useBoundStore((state) => state.hotkeyOverrides)
   const setHotkeyOverrides = useBoundStore((state) => state.setHotkeyOverrides)
   const { enqueueSnackbar } = useSnackbar()
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const pendingRecordingKeyRef = useRef<{ key: string; code: string } | null>(
-    null,
-  )
-  const [listeningAction, setListeningAction] = useState<HotkeyAction | null>(
-    null,
-  )
-  const [recordingPreview, setRecordingPreview] = useState('')
-  const [recordedFeedback, setRecordedFeedback] =
-    useState<RecordedFeedback | null>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [keepOld, setKeepOld] = useState(false)
+  const [done, setDone] = useState('')
   const [searchText, setSearchText] = useState('')
+  const [activeRow, setActiveRow] = useState(0)
+  const [clicked, setClicked] = useState<Set<HotkeyModifier>>(new Set())
+  const [held, setHeld] = useState<Set<HotkeyModifier>>(new Set())
   const [isResetAllConfirmOpen, setIsResetAllConfirmOpen] = useState(false)
-  const [pendingConflict, setPendingConflict] =
-    useState<PendingConflict | null>(null)
-  const currentBindings = getActionHotkeys(overrides)
+  const bindings = getActionHotkeys(overrides)
   const defaultBindings = getActionHotkeys({})
   const customHotkeyCount = getCustomHotkeyCount(overrides)
-  const filteredActions = filterHotkeyActions(
-    HOTKEY_ACTIONS,
-    currentBindings,
-    searchText,
-  )
+  const modifiers = new Set([...clicked, ...held])
+  const found = filterHotkeyActions(HOTKEY_ACTIONS, bindings, searchText)
+  const owner =
+    draft?.key != null
+      ? getHotkeyOwner(overrides, draft.key, draft.action ?? undefined)
+      : null
+  const conflict =
+    draft?.action && draft.key && owner
+      ? { action: draft.action, key: draft.key, owner }
+      : null
+  const needsKey = draft !== null && draft.key === null
+  const needsCommand = draft !== null && draft.key !== null && !draft.action
+  const oldKeys = draft?.action
+    ? bindings[draft.action].filter((key) => key !== draft.key)
+    : []
+
+  /** Fills in one half. With both halves in and no conflict, it is done. */
+  const fill = (next: Draft) => {
+    setDone('')
+    if (next.action && next.key) {
+      if (getHotkeyOwner(overrides, next.key, next.action)) {
+        setDraft(next)
+        return
+      }
+      setHotkeyOverrides(takeHotkey(overrides, next.action, next.key, keepOld))
+      finish(`${formatHotkey(next.key)} is now ${actionName(next.action)}.`)
+      return
+    }
+    setDraft(next)
+  }
+  const finish = (message: string, next: Draft | null = null) => {
+    setDraft(next)
+    setDone(message)
+    setKeepOld(false)
+    setSearchText('')
+  }
+  const pressKey = (key: string) => {
+    setDone('')
+    fill({ action: draft?.action ?? null, key })
+  }
+  const chooseCommand = (action: HotkeyAction) =>
+    fill({ action, key: draft?.key ?? null })
+  const settle = (how: 'take' | 'move' | 'swap') => {
+    if (!conflict) return
+    const { action, key } = conflict
+    setHotkeyOverrides(
+      how === 'swap'
+        ? swapActionHotkeys(overrides, action, conflict.owner, key)
+        : takeHotkey(overrides, action, key, keepOld),
+    )
+    const set = `${formatHotkey(key)} is now ${actionName(action)}.`
+    if (how === 'move')
+      finish(`${set} Now press a new key for ${actionName(conflict.owner)}.`, {
+        action: conflict.owner,
+        key: null,
+      })
+    else finish(set)
+  }
 
   useEffect(() => {
-    if (!open) {
-      setListeningAction(null)
-      setRecordingPreview('')
-      setRecordedFeedback(null)
-      setSearchText('')
-      setIsResetAllConfirmOpen(false)
-      pendingRecordingKeyRef.current = null
-      setPendingConflict(null)
+    if (open) return
+    setDraft(null)
+    setDone('')
+    setKeepOld(false)
+    setSearchText('')
+    setClicked(new Set())
+    setHeld(new Set())
+    setIsResetAllConfirmOpen(false)
+  }, [open])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: start again at the top of a new list
+  useEffect(() => setActiveRow(0), [searchText, needsCommand])
+  const hasConflict = conflict !== null
+  useEffect(() => {
+    if (needsCommand) searchRef.current?.focus()
+    // Out of the search box, so that a key press is a key again.
+    else if (needsKey || hasConflict) panelRef.current?.focus()
+  }, [needsCommand, needsKey, hasConflict])
+
+  // The listener below always calls the latest render's handler.
+  const onWindowKey = (event: KeyboardEvent) => {
+    if (isResetAllConfirmOpen) return
+    if (event.type === 'keydown' || event.type === 'keyup')
+      setHeld(
+        new Set([
+          ...(event.shiftKey ? (['shift'] as const) : []),
+          ...(event.ctrlKey || event.metaKey ? (['mod'] as const) : []),
+          ...(event.altKey ? (['alt'] as const) : []),
+        ]),
+      )
+    if (event.type !== 'keydown') return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      if (draft) finish('')
+      else onClose()
+      return
+    }
+    const isTyping =
+      event.target instanceof HTMLElement &&
+      event.target.matches('input, textarea, select')
+    if (isTyping && !needsKey) return
+    // The map's own hotkeys stay quiet while this window is open.
+    event.stopPropagation()
+    const key = hotkeyFromKeyboardEvent(event)
+    if (!key) return
+    if (!needsKey && (PAGE_KEYS.test(key) || (!draft && /mod/.test(key))))
+      return
+    event.preventDefault()
+    pressKey(key)
+  }
+  const onWindowKeyRef = useRef(onWindowKey)
+  onWindowKeyRef.current = onWindowKey
+  useEffect(() => {
+    if (!open) return
+    const listen = (event: KeyboardEvent) => onWindowKeyRef.current(event)
+    const release = () => setHeld(new Set())
+    window.addEventListener('keydown', listen, true)
+    window.addEventListener('keyup', listen, true)
+    window.addEventListener('blur', release)
+    return () => {
+      window.removeEventListener('keydown', listen, true)
+      window.removeEventListener('keyup', listen, true)
+      window.removeEventListener('blur', release)
     }
   }, [open])
-
-  useEffect(() => {
-    if (!recordedFeedback) return
-    const timeout = window.setTimeout(() => setRecordedFeedback(null), 3000)
-    const dismiss = () => setRecordedFeedback(null)
-    window.addEventListener('pointerdown', dismiss, true)
-    return () => {
-      window.clearTimeout(timeout)
-      window.removeEventListener('pointerdown', dismiss, true)
-    }
-  }, [recordedFeedback])
-
-  useEffect(() => {
-    if (!open || !listeningAction) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        pendingRecordingKeyRef.current = null
-        setRecordingPreview('')
-        setListeningAction(null)
-        return
-      }
-      const key = hotkeyFromKeyboardEvent(event)
-      event.preventDefault()
-      event.stopPropagation()
-      setRecordingPreview(formatRecordingPreview(event))
-      if (!key) return
-      pendingRecordingKeyRef.current = {
-        key,
-        code: event.code || event.key.toLowerCase(),
-      }
-    }
-    const handleKeyUp = (event: KeyboardEvent) => {
-      const pending = pendingRecordingKeyRef.current
-      const code = event.code || event.key.toLowerCase()
-      if (!pending || pending.code !== code) {
-        setRecordingPreview(formatRecordingPreview(event))
-        return
-      }
-      event.preventDefault()
-      event.stopPropagation()
-      pendingRecordingKeyRef.current = null
-      const result = assignActionHotkey(overrides, listeningAction, pending.key)
-      if (result.conflict) {
-        setPendingConflict({
-          action: listeningAction,
-          conflicts: [{ action: result.conflict, key: pending.key }],
-        })
-      } else {
-        setHotkeyOverrides(result.overrides)
-        setPendingConflict(null)
-        setRecordingPreview('')
-        setListeningAction(null)
-        setRecordedFeedback({ action: listeningAction, key: pending.key })
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown, true)
-    window.addEventListener('keyup', handleKeyUp, true)
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown, true)
-      window.removeEventListener('keyup', handleKeyUp, true)
-    }
-  }, [listeningAction, open, overrides, setHotkeyOverrides])
 
   const downloadOverrides = () => {
     try {
@@ -207,11 +225,7 @@ export default function HotkeysDialog({
   const resetAllHotkeys = () => {
     setHotkeyOverrides({})
     setIsResetAllConfirmOpen(false)
-    setListeningAction(null)
-    setRecordingPreview('')
-    pendingRecordingKeyRef.current = null
-    setPendingConflict(null)
-    setRecordedFeedback({ message: 'Hotkeys reset to defaults' })
+    finish('Hotkeys reset to defaults.')
   }
 
   const importOverrides = async (file?: File) => {
@@ -240,228 +254,325 @@ export default function HotkeysDialog({
 
   if (!open) return null
 
-  const actionName = (action: HotkeyAction) =>
-    HOTKEY_ACTIONS.find(({ id }) => id === action)?.label ?? action
-  const feedbackMessage = recordedFeedback
-    ? 'message' in recordedFeedback
-      ? recordedFeedback.message
-      : `${actionName(recordedFeedback.action)}: ${formatHotkey(recordedFeedback.key)}`
-    : ''
+  const slot = (label: string, value: string | null, onClear: () => void) => (
+    <span
+      className={cn(
+        'inline-flex min-h-9 items-center gap-1 rounded-md border px-2.5 text-sm',
+        value
+          ? 'border-primary bg-primary/10 font-semibold'
+          : 'border-primary border-dashed text-muted-foreground',
+      )}
+    >
+      {value ?? label}
+      {value && (
+        <button
+          type="button"
+          aria-label={`Change ${value}`}
+          title="Change"
+          onClick={onClear}
+          className="-mr-1.5 grid size-7 cursor-pointer place-items-center rounded hover:bg-accent"
+        >
+          <MdClose aria-hidden />
+        </button>
+      )}
+    </span>
+  )
+  const row = (action: (typeof HOTKEY_ACTIONS)[number], index: number) => {
+    const keys = bindings[action.id]
+    const isActive = needsCommand && index === activeRow
+    return (
+      <li
+        key={action.id}
+        data-active={isActive}
+        className={cn(
+          'flex min-h-10 flex-wrap items-center gap-2 rounded-md px-2',
+          isActive && 'bg-accent',
+          draft?.action === action.id && 'bg-primary/10',
+        )}
+      >
+        <span className="min-w-32 flex-1 text-sm">{action.label}</span>
+        <span className="flex flex-wrap items-center gap-1">
+          {keys.map((key) => (
+            <kbd
+              key={key}
+              className="inline-flex items-center rounded border bg-card pl-1.5 font-sans text-xs shadow-sm"
+            >
+              {formatHotkey(key)}
+              <button
+                type="button"
+                aria-label={`Remove ${formatHotkey(key)} from ${action.label}`}
+                title="Remove this key"
+                onClick={() => {
+                  setHotkeyOverrides(
+                    updateActionHotkeys(
+                      overrides,
+                      action.id,
+                      keys.filter((assigned) => assigned !== key),
+                    ),
+                  )
+                  setDone('')
+                }}
+                className="grid size-6 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-accent"
+              >
+                <MdClose aria-hidden />
+              </button>
+            </kbd>
+          ))}
+          {keys.length === 0 && (
+            <span className="text-muted-foreground text-xs">No key</span>
+          )}
+        </span>
+        {keys.join() !== defaultBindings[action.id].join() && (
+          <Button
+            size="sm"
+            aria-label={`Reset ${action.label}`}
+            onClick={() => {
+              const result = resetActionHotkeys(overrides, action.id)
+              const [taken] = result.conflicts
+              // The default key went to another command: settle it as usual.
+              if (taken) {
+                setDone('')
+                setDraft({ action: action.id, key: taken.key })
+              } else {
+                setHotkeyOverrides(result.overrides)
+                finish(`${action.label} is back to its default.`)
+              }
+            }}
+          >
+            Reset
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant={needsCommand ? 'default' : 'outline'}
+          aria-label={
+            needsCommand && draft?.key
+              ? `Use ${formatHotkey(draft.key)} for ${action.label}`
+              : `Assign a key to ${action.label}`
+          }
+          onClick={() =>
+            draft?.key
+              ? chooseCommand(action.id)
+              : fill({ action: action.id, key: null })
+          }
+        >
+          {draft?.key ? 'Choose' : 'Assign'}
+        </Button>
+      </li>
+    )
+  }
 
   return (
     <dialog
       open
       aria-label="Hotkeys"
-      className="fixed top-1/2 left-1/2 z-[1200] m-0 max-h-[min(85vh,900px)] w-[min(760px,calc(100%-24px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md border-0 bg-popover p-4 text-popover-foreground shadow-xl"
+      className="fixed top-1/2 left-1/2 z-[1200] m-0 flex h-[min(92dvh,900px)] max-h-none w-[min(1080px,calc(100%-16px))] max-w-none -translate-x-1/2 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-md border-0 bg-popover p-4 text-popover-foreground shadow-xl"
     >
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <h2 className="m-0 font-medium text-xl">Hotkeys</h2>
-          <Button size="sm" onClick={onClose}>
-            Close
-          </Button>
-        </div>
-        <TextField
-          label="Search hotkeys"
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="m-0 mr-auto font-medium text-xl">Hotkeys</h2>
+        <Button
           size="sm"
-          value={searchText}
-          onChange={(event) => setSearchText(event.target.value)}
+          disabled={!shouldConfirmHotkeyReset(overrides)}
+          onClick={() => setIsResetAllConfirmOpen(true)}
+        >
+          Reset all
+        </Button>
+        <Button size="sm" onClick={downloadOverrides}>
+          Export
+        </Button>
+        <Button size="sm" onClick={() => fileInputRef.current?.click()}>
+          Import
+        </Button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          aria-label="Import hotkeys file"
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            void importOverrides(file)
+          }}
         />
-        {Boolean(listeningAction || recordedFeedback) && (
-          <Alert severity="info">
-            {listeningAction
-              ? recordingPreview
-                ? `Recording ${actionName(listeningAction)}: ${recordingPreview}. Release to set. Escape cancels.`
-                : `Press a key combination for ${actionName(listeningAction)}. Escape cancels.`
-              : feedbackMessage}
-          </Alert>
+        <Button size="sm" variant="outline" onClick={onClose}>
+          Close
+        </Button>
+      </div>
+
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        data-testid="hotkey-assignment"
+        className="flex min-h-28 shrink-0 flex-col justify-center gap-2 rounded-lg border bg-card p-3 outline-none"
+      >
+        {done && (
+          <output className="font-medium text-success text-sm">{done}</output>
         )}
-        {pendingConflict && (
-          <Alert
-            severity="warning"
-            action={
-              <div className="flex gap-2">
-                <Button
-                  variant="plain"
-                  size="sm"
-                  onClick={() => {
-                    const conflict = pendingConflict
-                    setHotkeyOverrides(
-                      conflict.reset
-                        ? resetActionHotkeys(overrides, conflict.action, true)
-                            .overrides
-                        : swapActionHotkeys(
-                            overrides,
-                            conflict.action,
-                            conflict.conflicts[0].action,
-                            conflict.conflicts[0].key,
-                          ),
-                    )
-                    setPendingConflict(null)
-                    setListeningAction(null)
-                    setRecordingPreview('')
-                    pendingRecordingKeyRef.current = null
-                    if (!conflict.reset) {
-                      setRecordedFeedback({
-                        action: conflict.action,
-                        key: conflict.conflicts[0].key,
-                      })
-                    }
-                  }}
-                >
-                  Swap
-                </Button>
-                <Button
-                  variant="plain"
-                  size="sm"
-                  onClick={() => {
-                    setPendingConflict(null)
-                    setListeningAction(null)
-                    setRecordingPreview('')
-                    pendingRecordingKeyRef.current = null
-                  }}
-                >
-                  Cancel
-                </Button>
-              </div>
-            }
-          >
-            {pendingConflict.reset
-              ? `Resetting ${actionName(pendingConflict.action)} conflicts with `
-              : `${formatHotkey(pendingConflict.conflicts[0].key)} is assigned to `}
-            {pendingConflict.conflicts
-              .map(
-                ({ action, key }) =>
-                  `${actionName(action)} (${formatHotkey(key)})`,
-              )
-              .join(', ')}
-            . Swap the bindings or cancel.
-          </Alert>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              if (shouldConfirmHotkeyReset(overrides)) {
-                setIsResetAllConfirmOpen(true)
-              } else {
-                setHotkeyOverrides({})
-              }
-            }}
-          >
-            Reset all hotkeys
-          </Button>
-          <Button size="sm" variant="outline" onClick={downloadOverrides}>
-            Export hotkeys
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            Import hotkeys
-          </Button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            hidden
-            aria-label="Import hotkeys file"
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              void importOverrides(file)
-            }}
-          />
-        </div>
-        {filteredActions.length ? (
-          filteredActions.reduce<ReactNode[]>((sections, action, index) => {
-            if (
-              index === 0 ||
-              filteredActions[index - 1].group !== action.group
-            ) {
-              sections.push(
-                <h3
-                  key={`group-${action.group}`}
-                  className="m-0 font-normal text-base"
-                >
-                  {action.group}
-                </h3>,
-              )
-            }
-            sections.push(
-              <fieldset
-                key={action.id}
-                aria-label={`${action.label} hotkey`}
-                className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0 py-1"
+        {!draft && (
+          <>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="default"
+                onClick={() => fill({ action: null, key: null })}
               >
-                <p className="m-0 flex-[1_1_190px]">{action.label}</p>
-                <output
-                  className="m-0 min-w-[105px] text-muted-foreground text-sm"
-                  aria-label={`${action.label} current keys`}
-                >
-                  {currentBindings[action.id].length
-                    ? currentBindings[action.id].map(formatHotkey).join(', ')
-                    : 'Unbound'}
-                </output>
+                <MdKeyboard aria-hidden /> Assign a key
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => searchRef.current?.focus()}
+              >
+                <MdList aria-hidden /> Assign a command
+              </Button>
+            </div>
+            <p className="m-0 text-muted-foreground text-sm">
+              Click or press a key to give it a command, or find a command and
+              give it a key.
+            </p>
+          </>
+        )}
+        {draft && (
+          <div className="flex flex-wrap items-center gap-2">
+            {slot(
+              'Press or click a key',
+              draft.key && formatHotkey(draft.key),
+              () => setDraft({ ...draft, key: null }),
+            )}
+            <span aria-hidden>→</span>
+            {slot(
+              'Choose a command',
+              draft.action && actionName(draft.action),
+              () => setDraft({ ...draft, action: null }),
+            )}
+            {oldKeys.length > 0 && (
+              <label className="flex items-center gap-1.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={keepOld}
+                  onChange={(event) => setKeepOld(event.target.checked)}
+                />
+                Keep {oldKeys.map(formatHotkey).join(', ')} too
+              </label>
+            )}
+            <Button size="sm" className="ml-auto" onClick={() => finish('')}>
+              Cancel
+            </Button>
+          </div>
+        )}
+        {draft?.key && isBrowserHotkey(draft.key) && (
+          <p className="m-0 text-sm text-warning">
+            Browsers use {formatHotkey(draft.key)} themselves, so it may not
+            reach the map.
+          </p>
+        )}
+        {needsCommand && owner && draft?.key && (
+          <p className="m-0 text-muted-foreground text-sm">
+            {formatHotkey(draft.key)} is {actionName(owner)} now.
+          </p>
+        )}
+        {conflict && (
+          <Alert severity="warning">
+            <p className="m-0 mb-2">
+              <b>{formatHotkey(conflict.key)}</b> is already{' '}
+              <b>{actionName(conflict.owner)}</b>. Settle it here, or press
+              another key.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="default"
+                onClick={() => settle('move')}
+              >
+                Use it, then pick a new key for {actionName(conflict.owner)}
+              </Button>
+              {oldKeys.length > 0 && (
                 <Button
                   size="sm"
-                  onClick={() => {
-                    setPendingConflict(null)
-                    setRecordedFeedback(null)
-                    setRecordingPreview('')
-                    pendingRecordingKeyRef.current = null
-                    setListeningAction(action.id)
-                  }}
+                  variant="outline"
+                  onClick={() => settle('swap')}
                 >
-                  Change
+                  Swap: {actionName(conflict.owner)} gets{' '}
+                  {oldKeys.map(formatHotkey).join(', ')}
                 </Button>
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    setHotkeyOverrides(
-                      updateActionHotkeys(overrides, action.id, []),
-                    )
-                  }
-                >
-                  Clear
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    const result = resetActionHotkeys(overrides, action.id)
-                    if (result.conflicts.length) {
-                      setPendingConflict({
-                        action: action.id,
-                        conflicts: result.conflicts,
-                        reset: true,
-                      })
-                    } else {
-                      setHotkeyOverrides(result.overrides)
-                    }
-                  }}
-                  disabled={
-                    currentBindings[action.id].join(',') ===
-                    defaultBindings[action.id].join(',')
-                  }
-                >
-                  Reset
-                </Button>
-              </fieldset>,
-            )
-            if (
-              index === filteredActions.length - 1 ||
-              filteredActions[index + 1].group !== action.group
-            ) {
-              sections.push(<Separator key={`divider-${action.group}`} />)
-            }
-            return sections
-          }, [])
-        ) : (
-          <output>No matches</output>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => settle('take')}
+              >
+                {bindings[conflict.owner].length > 1
+                  ? `Use it: ${actionName(conflict.owner)} keeps ${bindings[
+                      conflict.owner
+                    ]
+                      .filter((key) => key !== conflict.key)
+                      .map(formatHotkey)
+                      .join(', ')}`
+                  : `Use it: ${actionName(conflict.owner)} gets no key`}
+              </Button>
+            </div>
+          </Alert>
         )}
       </div>
+
+      <HotkeyKeyboard
+        config={buildHotkeyConfig(overrides)}
+        modifiers={modifiers}
+        onModifier={(modifier) => {
+          const next = new Set(clicked)
+          if (!next.delete(modifier)) next.add(modifier)
+          setClicked(next)
+        }}
+        chosenKey={draft?.key ?? null}
+        commandKeys={draft?.action ? bindings[draft.action] : []}
+        onKey={pressKey}
+      />
+
+      <TextField
+        ref={searchRef}
+        label={
+          needsCommand && draft?.key
+            ? `Find a command for ${formatHotkey(draft.key)}`
+            : 'Find a command'
+        }
+        placeholder="Type part of its name, or a key"
+        size="sm"
+        value={searchText}
+        onChange={(event) => setSearchText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault()
+            const step = event.key === 'ArrowDown' ? 1 : -1
+            setActiveRow((index) =>
+              Math.min(found.length - 1, Math.max(0, index + step)),
+            )
+          } else if (event.key === 'Enter' && found.length) {
+            event.preventDefault()
+            if (needsCommand) chooseCommand(found[activeRow]?.id ?? found[0].id)
+            else if (searchText.trim()) fill({ action: found[0].id, key: null })
+          }
+        }}
+      />
+      <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,400px),1fr))] gap-x-6 p-0">
+        {found.map((action, index) =>
+          !searchText.trim() && found[index - 1]?.group !== action.group
+            ? [
+                <li key={action.group} className="col-span-full mt-2 px-2">
+                  <h3 className="m-0 font-semibold text-muted-foreground text-sm">
+                    {action.group}
+                  </h3>
+                </li>,
+                row(action, index),
+              ]
+            : row(action, index),
+        )}
+      </ul>
+      {found.length === 0 && <output>No commands match.</output>}
+      <p className="m-0 text-muted-foreground text-sm">
+        On the map, hold Shift and drag to add the pieces you can see in a box.
+        Hold Ctrl (Cmd on a Mac) and drag to take everything in the box out of
+        the selection. Hold both to add hidden pieces too. Shift-click or
+        Ctrl-click adds or removes one piece.
+      </p>
       <Dialog
         open={isResetAllConfirmOpen}
         onOpenChange={(open) => {

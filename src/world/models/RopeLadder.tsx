@@ -16,7 +16,6 @@ export function RopeLadder({ pid }: { pid?: string }) {
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
@@ -33,12 +32,8 @@ export function RopeLadder({ pid }: { pid?: string }) {
       )
     }
   }
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(pid ?? '')
-  const isHighlighted = hoveredPieceID === pid || isSelected
-  const woodColor = isHighlighted ? yellowColor : hexTerrainColor.shipWood
-  const ropeColor = isHighlighted ? yellowColor : hexTerrainColor.shipRope
+  const woodColor = hexTerrainColor.shipWood
+  const ropeColor = hexTerrainColor.shipRope
   return (
     <>
       <mesh

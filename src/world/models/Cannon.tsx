@@ -16,7 +16,6 @@ export default function Cannon({ pid }: { pid?: string }) {
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
@@ -33,16 +32,10 @@ export default function Cannon({ pid }: { pid?: string }) {
       )
     }
   }
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(pid ?? '')
-  const isHighlighted = hoveredPieceID === pid || isSelected
-  const colorBarrel = isHighlighted ? yellowColor : hexTerrainColor.cannonBarrel
-  const colorCarriage = isHighlighted
-    ? yellowColor
-    : hexTerrainColor.cannonCarriage
-  const colorWheels = isHighlighted ? yellowColor : hexTerrainColor.cannonWheels
-  const colorBase = isHighlighted ? yellowColor : hexTerrainColor.cannonBase
+  const colorBarrel = hexTerrainColor.cannonBarrel
+  const colorCarriage = hexTerrainColor.cannonCarriage
+  const colorWheels = hexTerrainColor.cannonWheels
+  const colorBase = hexTerrainColor.cannonBase
   return (
     <>
       <mesh

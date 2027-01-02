@@ -2,12 +2,13 @@ import { Instance, Instances } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import React from 'react'
 import usePieceHoverState from '../../../hooks/usePieceHoverState'
+import { ReleaseInstanceBuffers } from '../ReleaseInstanceBuffers'
+import { useInstanceCapacity } from '../useInstanceCapacity'
 import useBoundStore from '../../../store/store'
 import { HexTerrain } from '../../../types'
 import {
   HEXGRID_HEXCAP_FLUID_SCALE,
   HEXGRID_HEX_HEIGHT,
-  INSTANCE_LIMIT,
 } from '../../../utils/constants'
 import { getBoardHex3DCoords } from '../../../utils/map-utils'
 import {
@@ -15,9 +16,9 @@ import {
   pressPieceForDrag,
   reportDragTargetHex,
 } from '../../drag/dragController'
-import { applyUnlitInstanceHighlight } from '../../models/instanceHighlightShader'
 import { LIT_STANDARD_MATERIAL_DEFAULTS } from '../../models/materials'
 import { hexTerrainColor } from '../hexColors'
+import { getDreiInstanceUIDs } from '../instance-hex'
 import type {
   BoardHexPieceProps,
   CylinderGeometryArgs,
@@ -36,39 +37,64 @@ const baseFluidCapCylinderArgs: CylinderGeometryArgs = [
   undefined,
 ]
 export const FLUID_CAP_OPACITY = 0.85
-const FluidCaps = ({ boardHexArr, onPointerUp }: DreiCapProps) => {
+const FluidCaps = ({
+  boardHexArr,
+  onPointerUp,
+  showAll = false,
+  hitTestOnly = false,
+  limit,
+}: DreiCapProps & {
+  showAll?: boolean
+  hitTestOnly?: boolean
+  limit?: number
+}) => {
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
   const ref = React.useRef<InstanceRefType>(null)
+  const capacity = useInstanceCapacity(boardHexArr.length)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const genericFluidCapColor = useBoundStore((s) => s.genericFluidCapColor)
 
+  const range = showAll
+    ? boardHexArr.length
+    : boardHexArr.filter((bh) => bh.altitude <= viewingLevel).length
+  React.useLayoutEffect(() => {
+    if (ref.current) {
+      ref.current.userData.birdsEyeHitTestOnly = hitTestOnly
+      ref.current.userData.boxSelectionInstanceUIDs = getDreiInstanceUIDs(
+        ref.current,
+        range,
+      )
+    }
+  }, [boardHexArr, hitTestOnly, range])
   if (boardHexArr.length === 0) return null
-  const range = boardHexArr.filter((bh) => bh.altitude <= viewingLevel).length
   return (
     <Instances
-      limit={INSTANCE_LIMIT}
+      key={limit ?? capacity}
+      limit={limit ?? capacity}
       range={range} // no way there would be this many fluid caps, but with an overhang on every other hex, maybe
       ref={ref}
       frustumCulled={false}
       castShadow={false}
       receiveShadow={isLightsAndShadowsRender}
     >
+      <ReleaseInstanceBuffers meshRef={ref} />
       <cylinderGeometry args={baseFluidCapCylinderArgs} />
-      {isLightsAndShadowsRender ? (
+      {hitTestOnly ? (
+        <meshBasicMaterial
+          colorWrite={false}
+          depthWrite={false}
+          visible={false}
+        />
+      ) : isLightsAndShadowsRender ? (
         <meshStandardMaterial
           {...LIT_STANDARD_MATERIAL_DEFAULTS}
           transparent
           opacity={FLUID_CAP_OPACITY}
-          onBeforeCompile={applyUnlitInstanceHighlight}
         />
       ) : (
-        <meshLambertMaterial
-          transparent
-          opacity={FLUID_CAP_OPACITY}
-          onBeforeCompile={applyUnlitInstanceHighlight}
-        />
+        <meshLambertMaterial transparent opacity={FLUID_CAP_OPACITY} />
       )}
       {boardHexArr.map((hex, i) => (
         <FluidCap
@@ -86,7 +112,7 @@ const FluidCaps = ({ boardHexArr, onPointerUp }: DreiCapProps) => {
 
 export default FluidCaps
 
-function FluidCap({
+const FluidCap = React.memo(function FluidCap({
   boardHex,
   onPointerUp,
   isVisible,
@@ -100,7 +126,6 @@ function FluidCap({
   // biome-ignore lint/suspicious/noExplicitAny: <Type too weird>
   const ref = React.useRef<any>(null)
   const { onPointerEnter, onPointerOut, onPointerMove } = usePieceHoverState()
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const color =
     boardHex.terrain === HexTerrain.genericFluid
       ? genericFluidCapColor
@@ -119,15 +144,6 @@ function FluidCap({
     )
   }, [boardHex, color])
 
-  // update color when piece is hovered
-  React.useEffect(() => {
-    if (hoveredPieceID === boardHex?.boardPieceUID) {
-      // ref.current.color.set('yellow')
-    } else {
-      ref.current.color.set(color)
-    }
-  }, [boardHex.boardPieceUID, hoveredPieceID, color])
-
   const handlePointerEnter = (e: ThreeEvent<PointerEvent>) => {
     if (!isVisible) {
       return
@@ -136,13 +152,11 @@ function FluidCap({
     if (isDragPassThrough(boardHex.boardPieceUID)) return
     e.stopPropagation() // prevent this hover from passing through and affecting behind
     onPointerEnter(e, boardHex)
-    ref?.current?.color?.set?.('yellow')
   }
   const handlePointerOut = (e: ThreeEvent<PointerEvent>) => {
     if (!isVisible) {
       return
     }
-    ref?.current?.color?.set?.(color)
     onPointerOut(e)
   }
   const handlePointerUp = (e: ThreeEvent<PointerEvent>) => {
@@ -159,20 +173,29 @@ function FluidCap({
   return (
     <Instance
       ref={ref}
+      userData={{
+        pieceMotionInstanceUID: boardHex.boardPieceUID,
+        boxSelectionPieceUID: boardHex.boardPieceUID,
+      }}
       onPointerUp={handlePointerUp}
       onPointerEnter={handlePointerEnter}
       onPointerOut={handlePointerOut}
       onPointerDown={(e: ThreeEvent<PointerEvent>) =>
-        isVisible && pressPieceForDrag(e, boardHex.boardPieceUID)
+        isVisible && pressPieceForDrag(e, boardHex.boardPieceUID, boardHex)
       }
       onPointerMove={(e: ThreeEvent<PointerEvent>) => {
         if (!isVisible) return
         onPointerMove(e, boardHex)
         if (
-          reportDragTargetHex(boardHex, undefined, {
-            x: e.point.x,
-            z: e.point.z,
-          })
+          reportDragTargetHex(
+            boardHex,
+            undefined,
+            {
+              x: e.point.x,
+              z: e.point.z,
+            },
+            { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
+          )
         ) {
           e.stopPropagation()
         }
@@ -182,4 +205,4 @@ function FluidCap({
       castShadow={false}
     />
   )
-}
+})

@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { rotateSelectedPieces } from '../controls/rotateSelectedPieces'
+import {
+  rotateSelectedPieces,
+  rotateSelectedPiecesWithWheel,
+} from '../controls/rotateSelectedPieces'
 import { OBJECTIVE_MARKER_PEN_MODE } from '../data/objectiveMarkers'
 import { placementBlockedMessages } from '../data/placement'
 import {
@@ -8,7 +11,7 @@ import {
 } from '../data/rotationHotkey'
 import useBoundStore from '../store/store'
 import { Pieces, type CubeCoordinate } from '../types'
-import { makeTable, place } from './helpers/board'
+import { type Board, makeTable, place } from './helpers/board'
 
 vi.mock('notistack', () => ({ enqueueSnackbar: vi.fn() }))
 
@@ -202,6 +205,74 @@ describe('selected-piece rotation hotkeys', () => {
     expect(useBoundStore.getState().boardPieces).toEqual(
       second.board.boardPieces,
     )
+  })
+
+  it('skips a blocked wheel angle and rotates to the next fitting angle', () => {
+    const table = makeTable(5)
+    const coordinates = Object.values(table.boardHexes)
+      .filter((hex) => hex.altitude === 0)
+      .map(({ q, r, s }) => ({ q, r, s }))
+    let fixture: { board: Board; expectedRotation: number } | undefined
+
+    for (const at of coordinates) {
+      for (let rotation = 0; rotation < 6; rotation += 1) {
+        const placed = place({
+          board: table,
+          pieceID: Pieces.grass3,
+          uid: 'WHEEL-BLOCKED',
+          at,
+          altitude: 0,
+          rotation,
+          permissive: true,
+        })
+        if (placed.error) continue
+        const configureBoard = () => {
+          useBoundStore.setState({
+            boardHexes: placed.board.boardHexes,
+            boardPieces: placed.board.boardPieces,
+            selectedPieceIDs: ['WHEEL-BLOCKED'],
+            rotationPivot: null,
+            piecePreviews: null,
+          })
+          useBoundStore.temporal.getState().clear()
+        }
+
+        configureBoard()
+        if (rotateSelectedPieces(1, { showBlocked: false })) continue
+        configureBoard()
+        if (!rotateSelectedPieces(1, { steps: 2, showBlocked: false })) {
+          continue
+        }
+        fixture = {
+          board: placed.board,
+          expectedRotation:
+            useBoundStore
+              .getState()
+              .boardPieces.find((piece) => piece.uid === 'WHEEL-BLOCKED')
+              ?.rotation ?? rotation,
+        }
+        break
+      }
+      if (fixture) break
+    }
+
+    if (!fixture) throw new Error('Could not find a blocked-angle fixture')
+    useBoundStore.setState({
+      boardHexes: fixture.board.boardHexes,
+      boardPieces: fixture.board.boardPieces,
+      selectedPieceIDs: ['WHEEL-BLOCKED'],
+      rotationPivot: null,
+      piecePreviews: null,
+    })
+    useBoundStore.temporal.getState().clear()
+
+    expect(rotateSelectedPiecesWithWheel(1)).toBe(true)
+    expect(
+      useBoundStore
+        .getState()
+        .boardPieces.find((piece) => piece.uid === 'WHEEL-BLOCKED')?.rotation,
+    ).toBe(fixture.expectedRotation)
+    expect(useBoundStore.temporal.getState().pastStates).toHaveLength(1)
   })
 })
 

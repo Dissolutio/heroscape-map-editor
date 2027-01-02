@@ -542,15 +542,25 @@ export function startPerformanceCollection(
     },
     frameStatsSince: (start: number) => {
       const values = frameTimes.slice(start)
-      if (!values.length) return { averageMs: 0, p95Ms: 0, count: 0 }
+      if (!values.length) {
+        return {
+          averageMs: 0,
+          p50Ms: 0,
+          p95Ms: 0,
+          maxMs: 0,
+          count: 0,
+        }
+      }
       const sorted = [...values].sort((a, b) => a - b)
       return {
         averageMs:
           values.reduce((total, frame) => total + frame, 0) / values.length,
+        p50Ms: sorted[Math.floor(0.5 * sorted.length)] ?? 0,
         p95Ms:
           sorted[
             Math.min(sorted.length - 1, Math.floor(0.95 * sorted.length))
           ] ?? 0,
+        maxMs: sorted[sorted.length - 1] ?? 0,
         count: values.length,
       }
     },

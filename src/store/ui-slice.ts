@@ -3,10 +3,19 @@ import { produce } from 'immer'
 import { enqueueSnackbar } from 'notistack'
 import type { StateCreator } from 'zustand'
 import type { DragPreview } from '../data/dragMove'
+import type { LaurAddonAim } from '../data/laurAddonPlacement'
 import {
   getNewPieceSizeForPenMode,
   getPieceIDForPenMode,
 } from '../data/flatPieceSizes'
+import {
+  getSymmetryGuideSettingsForMap,
+  nearestAllowedSymmetryCenter,
+  type SymmetryCenter,
+  type SymmetryGuideSettings,
+} from '../data/symmetryGuide'
+import { rememberPieceCategorySize } from '../data/pieceCategoryCycle'
+import { sanitizeCameraFov } from '../data/cameraLens'
 import { getSeatedGroupUIDs } from '../data/seatedObstacles'
 import { type LookSettings, sanitizeLookSettings } from '../data/lookSettings'
 import { canSelectObjectiveMarker } from '../data/objectiveMarkerVisibility'
@@ -15,13 +24,14 @@ import type {
   ObjectiveMarker,
   ObjectiveMarkerDraft,
 } from '../data/objectiveMarkers'
-import { isPlacementPenMode } from '../data/penMode'
+import { isPaintingPenMode, isPlacementPenMode } from '../data/penMode'
 import { piecesSoFar } from '../data/pieces'
 import { sanitizeHotkeyOverrides, type HotkeyOverrides } from '../data/hotkeys'
 import {
   type RotationPivot,
   createRotationPivot,
   getClosestOwnedPieceHex,
+  isRotationPivotEnabled,
   shouldSetRotationPivotOnClick,
 } from '../data/rotationPivot'
 import {
@@ -32,9 +42,15 @@ import { blankPieceInventory } from '../inventory/blankInventory'
 import { DIALOGS } from '../layout/dialogNames'
 import {
   type GraphicsTier,
+  type CameraMode,
+  type BirdsEyeLook,
+  type Theme,
   type LightPosition,
   SETTINGS_DEFAULTS,
+  loadCameraLockPreference,
   loadSettings,
+  saveCameraLockPreference,
+  saveCameraModePreference,
   resetGenericTerrainColorSettings,
   resetSettings as resetStoredSettings,
 } from '../local-storage/settings'
@@ -46,6 +62,7 @@ import {
   type BoardHex,
   type BoardPiece,
   PICK_PEN_MODE,
+  PiecePrefixes,
   type PieceInventory,
   SELECT_PEN_MODE,
   type TerrainConstraintSource,
@@ -61,6 +78,7 @@ import {
   loadTerrainTextureArrays,
 } from '../world/textures/terrainTextureArrays'
 import type { AppState } from './store'
+import { UNDO_LIMIT } from './undoLimit'
 
 export type { LightPosition } from '../local-storage/settings'
 
@@ -68,11 +86,13 @@ export type UndoSelectionRestoreRecord = {
   pieceUIDs: string[]
   objectiveMarkerUID: string | null
   restoreObjectiveMarkerSelection?: boolean
+  skipSelectionRestore?: boolean
 }
 
 export type TogglePenModeOptions = {
   preferredSize?: number
   preserveSelection?: boolean
+  preservePieceCategorySize?: boolean
 }
 
 export const EMPTY_UNDO_SELECTION_RESTORE: UndoSelectionRestoreRecord = {
@@ -81,6 +101,9 @@ export const EMPTY_UNDO_SELECTION_RESTORE: UndoSelectionRestoreRecord = {
 }
 
 export interface UISlice {
+  symmetryGuide: SymmetryGuideSettings
+  theme: Theme
+  setTheme: (theme: Theme) => void
   graphicsTier: GraphicsTier
   setGraphicsTier: (tier: GraphicsTier) => Promise<void>
   effectiveGraphicsTier: GraphicsTier
@@ -90,6 +113,8 @@ export interface UISlice {
   toggleIsShowStartZones: (s: boolean) => void
   isShowGlyphs: boolean
   toggleIsShowGlyphs: (show: boolean) => void
+  isBirdsEyeOnionSkin: boolean
+  setBirdsEyeOnionSkin: (show: boolean) => void
   isShowObjectiveMarkers: boolean
   toggleIsShowObjectiveMarkers: (show: boolean) => void
   isObjectiveMarkerNumbersFaceCamera: boolean
@@ -98,6 +123,26 @@ export interface UISlice {
   toggleIncludeVCContent: (include: boolean) => void
   isShowActionLog: boolean
   toggleIsShowActionLog: (show: boolean) => void
+  isScrollWheelRotatesPieces: boolean
+  toggleIsScrollWheelRotatesPieces: (enabled: boolean) => void
+  isVibrationEnabled: boolean
+  toggleIsVibrationEnabled: (enabled: boolean) => void
+  isLeftHandedLayout: boolean
+  toggleIsLeftHandedLayout: (enabled: boolean) => void
+  setSymmetryGuide: (settings: SymmetryGuideSettings) => void
+  isPickingSymmetryCenter: boolean
+  symmetryGuidePreviewCenter: SymmetryCenter | null
+  symmetryGuideCenterBeforePick: SymmetryCenter | null
+  startSymmetryCenterPick: () => void
+  finishSymmetryCenterPick: () => void
+  cancelSymmetryCenterPick: () => void
+  setSymmetryGuidePreviewCenter: (center: SymmetryCenter) => void
+  setSymmetryGuideCenter: (
+    center: SymmetryCenter,
+    keepPicking?: boolean,
+  ) => void
+  hasDismissedScrollWheelRotationHint: boolean
+  dismissScrollWheelRotationHint: () => void
   resetSettings: () => void
   resetLightPositions: () => void
   genericSolidCapColor: string
@@ -117,13 +162,17 @@ export interface UISlice {
   resetGenericTerrainColors: () => void
 
   // unpersisted state below
+  isMovePiecesEnabled: boolean
+  setIsMovePiecesEnabled: (enabled: boolean) => void
   lastPenMode: string
   lastPenSize: number
   toggleLastPenMode: () => void
+  prepareNewMapPenMode: () => void
 
   penMode: string
   pieceSize: number
   togglePenMode: (mode: string, options?: TogglePenModeOptions) => void
+  resumePaintAfterPick: boolean
   penModeRotation: number
   togglePenModeRotation: (s: number) => void
   togglePieceSize: (s: number) => void
@@ -141,6 +190,19 @@ export interface UISlice {
 
   // WORLD STATE
   selectedPieceIDs: string[]
+  isPhoneMultiSelect: boolean
+  setIsPhoneMultiSelect: (enabled: boolean) => void
+  /**
+   * The box drawn with a finger to select pieces; null while it is off, and
+   * `uids` is null until a box is drawn.
+   */
+  touchBox: {
+    uids: readonly string[] | null
+    /** The box takes pieces out of the selection instead of adding them. */
+    isDeselect?: boolean
+  } | null
+  startTouchBox: () => void
+  setTouchBox: (touchBox: UISlice['touchBox']) => void
   selectedObjectiveMarkerUID: string | null
   setSelectedObjectiveMarkerUID: (uid: string | null) => void
   hoveredObjectiveMarkerUID: string | null
@@ -151,7 +213,7 @@ export interface UISlice {
   objectiveMarkerDragPreview: {
     marker: ObjectiveMarker
     status: 'ok' | 'conflict' | 'blocked'
-    reason?: 'outOfBounds' | 'unsupported' | 'overlap'
+    reason?: 'outOfBounds' | 'coordinateLimit' | 'unsupported' | 'overlap'
   } | null
   setObjectiveMarkerDragPreview: (
     preview: UISlice['objectiveMarkerDragPreview'],
@@ -162,6 +224,8 @@ export interface UISlice {
     pointerPoint?: { x: number; z: number },
     clickedHex?: BoardHex,
   ) => void
+  isTouchFirst: boolean
+  setIsTouchFirst: (value: boolean) => void
   setSelectedPieceIDs: (ids: readonly string[]) => void
   rotationPivot: RotationPivot | null
   setRotationPivot: (pivot: RotationPivot | null) => void
@@ -171,10 +235,10 @@ export interface UISlice {
   toggleHoveredHex: (hex?: BoardHex) => void
   hoveredWorldPoint: { x: number; z: number } | undefined
   toggleHoveredWorldPoint: (point?: { x: number; z: number }) => void
+  laurAddonAim: LaurAddonAim | null
+  setLaurAddonAim: (aim: LaurAddonAim | null) => void
   viewingLevel: number
   toggleViewingLevel: (level: number) => void
-  is2DOpen: boolean
-  toggleIs2DOpen: (b: boolean) => void
   isPdfOpen: boolean
   toggleIsPdfOpen: (b: boolean) => void
   useHighQualityForPicture: boolean
@@ -187,8 +251,8 @@ export interface UISlice {
   updateLightPosition: (id: string, position: LightPosition) => void
   isDisplayCapHeights: boolean
   toggleIsDisplayCapHeights: (b: boolean) => void
-  isHideTableTop: boolean
-  toggleIsHideTableTop: (b: boolean) => void
+  isShowGridLines: boolean
+  toggleIsShowGridLines: (show: boolean) => void
   isTopOutlinedInterlockHexes: boolean
   toggleIsTopOutlinedInterlockHexes: (b: boolean) => void
   isFrameloopDemand: boolean
@@ -199,8 +263,20 @@ export interface UISlice {
   setPictureCaptureOptions: (options: PictureCaptureOptions | null) => void
   isCameraDisabled: boolean
   toggleIsCameraDisabled: (b: boolean) => void
+  cameraMode: CameraMode
+  setCameraMode: (mode: CameraMode) => void
+  birdsEyeLook: BirdsEyeLook
+  isBirdsEyeLookExplicit: boolean
+  setBirdsEyeLook: (look: BirdsEyeLook) => void
   isOrthoCam: boolean
   toggleIsOrthoCam: (b: boolean) => void
+  cameraFov: number
+  isAutomaticCameraFov: boolean
+  setCameraFov: (fov: number) => void
+  setAutomaticCameraFov: (automatic: boolean) => void
+  resetCameraSettings: () => void
+  currentCameraFov: number
+  setCurrentCameraFov: (fov: number) => void
   userPieceInventory: PieceInventory
   updateUserPieceInventory: (n: PieceInventory) => void
   terrainConstraintSource: TerrainConstraintSource
@@ -235,6 +311,7 @@ export interface UISlice {
   consumePendingUndoSelectionRestore: () => UndoSelectionRestoreRecord | null
   clearPendingUndoSelectionRestore: () => void
   pushUndoSelectionRestore: (record: UndoSelectionRestoreRecord) => void
+  discardUndoSelectionRestoreAt: (index: number) => void
   popPendingUndoSelectionRestore: () => UndoSelectionRestoreRecord | null
   peekPendingUndoSelectionRestore: () => UndoSelectionRestoreRecord | null
   pushPendingUndoSelectionRestoreFromRedo: (
@@ -252,6 +329,8 @@ export interface UISlice {
   toggleIsShowPDFInventory: (b: boolean) => void
   isPdfColorBorders: boolean
   toggleIsPdfColorBorders: (b: boolean) => void
+  isShowBirdsEyeColorBorders: boolean
+  toggleIsShowBirdsEyeColorBorders: (b: boolean) => void
   isShowPdfOverlayLayer: boolean
   toggleIsShowPdfOverlayLayer: (b: boolean) => void
   isShowPdfOverlayOnPlacedLevel: boolean
@@ -273,6 +352,8 @@ export interface UISlice {
     format: 'coversheet' | 'shortHeader' | 'condensedCoversheet',
   ) => void
   // SVG STATE
+  exportPaddingHexes: number
+  setExportPaddingHexes: (padding: number) => void
   is2DOverlayLevelEnabled: boolean
   toggleIs2DOverlayLevelEnabled: (b: boolean) => void
   isShow2DExportLevelLogo: boolean
@@ -300,6 +381,98 @@ const createUISlice: StateCreator<
   UISlice
 > = (set, get) => ({
   ...loadSettings(),
+  currentCameraFov: 45,
+  isMovePiecesEnabled: true,
+  setIsMovePiecesEnabled: (enabled) => set({ isMovePiecesEnabled: enabled }),
+  setTheme: (theme) => set({ theme }),
+  isPickingSymmetryCenter: false,
+  symmetryGuidePreviewCenter: null,
+  symmetryGuideCenterBeforePick: null,
+  setSymmetryGuide: (symmetryGuide) =>
+    set({
+      symmetryGuide,
+      isPickingSymmetryCenter: false,
+      symmetryGuidePreviewCenter: null,
+      symmetryGuideCenterBeforePick: null,
+    }),
+  startSymmetryCenterPick: () => {
+    const state = get()
+    const settings = getSymmetryGuideSettingsForMap(
+      state.symmetryGuide,
+      state.hexMap,
+    )
+    set({
+      isPickingSymmetryCenter: true,
+      symmetryGuidePreviewCenter: null,
+      symmetryGuideCenterBeforePick: { ...settings.center },
+    })
+  },
+  finishSymmetryCenterPick: () => {
+    const state = get()
+    get().setSymmetryGuideCenter(
+      state.symmetryGuidePreviewCenter ??
+        getSymmetryGuideSettingsForMap(state.symmetryGuide, state.hexMap)
+          .center,
+    )
+  },
+  cancelSymmetryCenterPick: () => {
+    const state = get()
+    const settings = getSymmetryGuideSettingsForMap(
+      state.symmetryGuide,
+      state.hexMap,
+    )
+    const center = state.symmetryGuideCenterBeforePick
+    set({
+      ...(center
+        ? {
+            symmetryGuide: {
+              ...settings,
+              center: nearestAllowedSymmetryCenter(center, settings.layout),
+            },
+          }
+        : {}),
+      isPickingSymmetryCenter: false,
+      symmetryGuidePreviewCenter: null,
+      symmetryGuideCenterBeforePick: null,
+    })
+  },
+  setSymmetryGuidePreviewCenter: (center) => {
+    const state = get()
+    const settings = getSymmetryGuideSettingsForMap(
+      state.symmetryGuide,
+      state.hexMap,
+    )
+    const snapped = nearestAllowedSymmetryCenter(center, settings.layout)
+    const current = state.symmetryGuidePreviewCenter ?? settings.center
+    if (snapped.q === current.q && snapped.r === current.r) return
+    set({ symmetryGuidePreviewCenter: snapped })
+  },
+  setSymmetryGuideCenter: (center, keepPicking = false) => {
+    const state = get()
+    const settings = getSymmetryGuideSettingsForMap(
+      state.symmetryGuide,
+      state.hexMap,
+    )
+    const snapped = nearestAllowedSymmetryCenter(center, settings.layout)
+    if (snapped.q !== settings.center.q || snapped.r !== settings.center.r) {
+      get().pushPendingUndoSelectionRestore({
+        pieceUIDs: [],
+        objectiveMarkerUID: null,
+        skipSelectionRestore: true,
+      })
+    }
+    set({
+      symmetryGuide: {
+        ...settings,
+        center: snapped,
+      },
+      isPickingSymmetryCenter: keepPicking,
+      symmetryGuidePreviewCenter: keepPicking ? snapped : null,
+      symmetryGuideCenterBeforePick: keepPicking
+        ? state.symmetryGuideCenterBeforePick
+        : null,
+    })
+  },
   isLookSettingsDialogOpen: false,
   effectiveGraphicsTier: 'low',
   textureLoadStatus: 'idle',
@@ -376,6 +549,8 @@ const createUISlice: StateCreator<
   setRememberedMapAuthor: (name: string) => set({ rememberedMapAuthor: name }),
   isShowStartZones: true,
   isShowGlyphs: true,
+  isBirdsEyeOnionSkin: false,
+  setBirdsEyeOnionSkin: (show) => set({ isBirdsEyeOnionSkin: show }),
   isShowObjectiveMarkers: true,
   toggleIsObjectiveMarkerNumbersFaceCamera: (show) =>
     set({ isObjectiveMarkerNumbersFaceCamera: show }),
@@ -398,7 +573,28 @@ const createUISlice: StateCreator<
       }),
     ),
   toggleIsShowActionLog: (show) => set({ isShowActionLog: show }),
+  toggleIsScrollWheelRotatesPieces: (enabled) =>
+    set({ isScrollWheelRotatesPieces: enabled }),
+  toggleIsVibrationEnabled: (enabled) => set({ isVibrationEnabled: enabled }),
+  toggleIsLeftHandedLayout: (enabled) => set({ isLeftHandedLayout: enabled }),
+  dismissScrollWheelRotationHint: () =>
+    set({ hasDismissedScrollWheelRotationHint: true }),
   selectedPieceIDs: [],
+  isPhoneMultiSelect: false,
+  setIsPhoneMultiSelect: (enabled) => set({ isPhoneMultiSelect: enabled }),
+  touchBox: null,
+  startTouchBox: () => {
+    if (get().penMode !== SELECT_PEN_MODE) {
+      get().togglePenMode(SELECT_PEN_MODE, { preserveSelection: true })
+    }
+    set({
+      touchBox: { uids: null },
+      hoveredPieceID: '',
+      hoveredHex: undefined,
+      hoveredWorldPoint: undefined,
+    })
+  },
+  setTouchBox: (touchBox) => set({ touchBox }),
   selectedObjectiveMarkerUID: null,
   setSelectedObjectiveMarkerUID: (uid) => {
     if (isPointerReleaseMoved()) return
@@ -474,16 +670,31 @@ const createUISlice: StateCreator<
   setObjectiveMarkerDragPreview: (preview) =>
     set({ objectiveMarkerDragPreview: preview }),
   rotationPivot: null,
+  isTouchFirst:
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse) and (hover: none)').matches,
+  setIsTouchFirst: (value) =>
+    set((state) => ({
+      isTouchFirst: value,
+      ...(value && !state.isTouchFirst ? { rotationPivot: null } : {}),
+    })),
   toggleSelectedPieceID: (
     pieceID: string,
     multiSelect?: boolean,
     pointerPoint?: { x: number; z: number },
     clickedHex?: BoardHex,
   ) => {
+    // Every piece model calls this on a click. Picture mode only moves the camera.
+    if (get().isTakingPicture) return
     if (isPointerReleaseMoved()) return
     set(
       produce((state) => {
+        const isPhoneMultiSelect =
+          state.isPhoneMultiSelect && state.penMode === SELECT_PEN_MODE
+        if (isPhoneMultiSelect && !pieceID) return
         state.selectedObjectiveMarkerUID = null
+        if (isPhoneMultiSelect) multiSelect = true
         // in pick pen mode a click is an eyedropper, not a selection
         if (pieceID && state.penMode === PICK_PEN_MODE) {
           return
@@ -515,7 +726,9 @@ const createUISlice: StateCreator<
             ? getClosestOwnedPieceHex(state.boardHexes, pieceID, pointerPoint)
             : undefined) ??
           (clickedHex?.boardPieceUID === pieceID ? clickedHex : undefined)
+        const canSetRotationPivot = isRotationPivotEnabled(state)
         if (
+          canSetRotationPivot &&
           pieceID &&
           hitHex &&
           shouldSetRotationPivotOnClick(
@@ -579,6 +792,7 @@ const createUISlice: StateCreator<
         }
 
         if (
+          canSetRotationPivot &&
           pieceID &&
           !wasSelected &&
           state.selectedPieceIDs.includes(pieceID) &&
@@ -590,6 +804,7 @@ const createUISlice: StateCreator<
           const pivot = piece && createRotationPivot(piece, hitHex)
           if (pivot) state.rotationPivot = pivot
         }
+        if (!canSetRotationPivot) state.rotationPivot = null
       }),
     )
   },
@@ -609,7 +824,7 @@ const createUISlice: StateCreator<
   setRotationPivot: (pivot: RotationPivot | null) =>
     set(
       produce((state) => {
-        state.rotationPivot = pivot
+        state.rotationPivot = isRotationPivotEnabled(state) ? pivot : null
       }),
     ),
   hoveredPieceID: '',
@@ -636,6 +851,7 @@ const createUISlice: StateCreator<
       produce((state) => {
         state.hoveredHex = hex
         if (!hex) state.hoveredWorldPoint = undefined
+        if (!hex) state.laurAddonAim = null
       }),
     ),
   hoveredWorldPoint: undefined,
@@ -657,7 +873,26 @@ const createUISlice: StateCreator<
       finishPerformanceTiming('store.toggleHoveredWorldPoint', startedAt)
     }
   },
+  laurAddonAim: null,
+  setLaurAddonAim: (aim) =>
+    set((state) => {
+      const previous = state.laurAddonAim
+      if (
+        previous?.pieceID === aim?.pieceID &&
+        previous?.hexID === aim?.hexID &&
+        previous?.over === aim?.over &&
+        previous?.rotation === aim?.rotation &&
+        previous?.candidates.length === aim?.candidates.length &&
+        previous?.candidates.every(
+          (rotation, index) => rotation === aim?.candidates[index],
+        )
+      ) {
+        return state
+      }
+      return { laurAddonAim: aim }
+    }),
   penMode: initialPenMode,
+  resumePaintAfterPick: false,
   toggleLastPenMode: () => {
     const { penMode, lastPenMode, pieceSize, lastPenSize } = get()
     if (penMode === lastPenMode && lastPenSize === pieceSize) return
@@ -689,11 +924,16 @@ const createUISlice: StateCreator<
       newSizes.includes(options.preferredSize)
         ? options.preferredSize
         : calculatedSize
+    if (isPlacementPenMode(mode) && !options?.preservePieceCategorySize)
+      rememberPieceCategorySize(newSize)
     set(
       produce((state) => {
         const startsPlacement =
           !shouldTrackHoveredWorldPoint(state.penMode) &&
           shouldTrackHoveredWorldPoint(mode)
+        if (mode !== SELECT_PEN_MODE) state.isPhoneMultiSelect = false
+        state.touchBox = null
+        state.laurAddonAim = null
         // when we switch terrains, we have different size options available and must update smartly
         // Keep the active painting mode and size available after a reload.
         if (isPlacementPenMode(mode)) {
@@ -704,6 +944,9 @@ const createUISlice: StateCreator<
         if (!isPlacementPenMode(mode) && isPlacementPenMode(state.penMode)) {
           state.lastPenMode = state.penMode
           state.lastPenSize = state.pieceSize
+        }
+        if (mode === PICK_PEN_MODE && state.penMode !== PICK_PEN_MODE) {
+          state.resumePaintAfterPick = isPaintingPenMode(state.penMode)
         }
         // then update the pen mode/size and available sizes
         state.penMode = mode
@@ -736,10 +979,19 @@ const createUISlice: StateCreator<
       })
     }
   },
+  prepareNewMapPenMode: () => {
+    get().togglePenMode(PiecePrefixes.grass, { preferredSize: 1 })
+    get().syncTerrainConstraintPenMode()
+    const { lastPenMode, lastPenSize } = get()
+    get().togglePenMode(lastPenMode, { preferredSize: lastPenSize })
+    // It's the Active Piece now, but painting starts with Paint only
+    get().togglePenMode(SELECT_PEN_MODE)
+  },
   flatPieceSizes: getNewPieceSizeForPenMode(initialPenMode, 'select', 0)
     .newSizes,
   pieceSize: 0,
-  togglePieceSize: (n: number) =>
+  togglePieceSize: (n: number) => {
+    if (isPlacementPenMode(get().penMode)) rememberPieceCategorySize(n)
     set(
       produce((s) => {
         const isPieceSizeFamily = Boolean(
@@ -754,7 +1006,8 @@ const createUISlice: StateCreator<
           s.lastPenSize = n
         }
       }),
-    ),
+    )
+  },
   penModeRotation: 0,
   togglePenModeRotation: (n: number | string) =>
     set(
@@ -784,6 +1037,9 @@ const createUISlice: StateCreator<
           objectiveMarkerUID: record.objectiveMarkerUID,
           restoreObjectiveMarkerSelection:
             record.restoreObjectiveMarkerSelection,
+          ...(record.skipSelectionRestore
+            ? { skipSelectionRestore: true }
+            : {}),
         }
     set({ pendingUndoSelectionRestore: normalized })
   },
@@ -806,10 +1062,19 @@ const createUISlice: StateCreator<
           objectiveMarkerUID: record.objectiveMarkerUID,
           restoreObjectiveMarkerSelection:
             record.restoreObjectiveMarkerSelection,
+          ...(record.skipSelectionRestore
+            ? { skipSelectionRestore: true }
+            : {}),
         })
-        if (s.pendingUndoSelectionRestoreStack.length > 30) {
+        if (s.pendingUndoSelectionRestoreStack.length > UNDO_LIMIT) {
           s.pendingUndoSelectionRestoreStack.shift()
         }
+      }),
+    ),
+  discardUndoSelectionRestoreAt: (index) =>
+    set(
+      produce((s) => {
+        s.pendingUndoSelectionRestoreStack.splice(index, 1)
       }),
     ),
   popPendingUndoSelectionRestore: () => {
@@ -824,6 +1089,9 @@ const createUISlice: StateCreator<
               objectiveMarkerUID: record.objectiveMarkerUID,
               restoreObjectiveMarkerSelection:
                 record.restoreObjectiveMarkerSelection,
+              ...(record.skipSelectionRestore
+                ? { skipSelectionRestore: true }
+                : {}),
             }
           : null
         if (stack.length) {
@@ -842,6 +1110,9 @@ const createUISlice: StateCreator<
           objectiveMarkerUID: record.objectiveMarkerUID,
           restoreObjectiveMarkerSelection:
             record.restoreObjectiveMarkerSelection,
+          ...(record.skipSelectionRestore
+            ? { skipSelectionRestore: true }
+            : {}),
         }
       : null
   },
@@ -856,8 +1127,11 @@ const createUISlice: StateCreator<
           objectiveMarkerUID: record.objectiveMarkerUID,
           restoreObjectiveMarkerSelection:
             record.restoreObjectiveMarkerSelection,
+          ...(record.skipSelectionRestore
+            ? { skipSelectionRestore: true }
+            : {}),
         })
-        if (s.pendingRedoSelectionRestoreStack.length > 30) {
+        if (s.pendingRedoSelectionRestoreStack.length > UNDO_LIMIT) {
           s.pendingRedoSelectionRestoreStack.shift()
         }
       }),
@@ -874,6 +1148,9 @@ const createUISlice: StateCreator<
               objectiveMarkerUID: record.objectiveMarkerUID,
               restoreObjectiveMarkerSelection:
                 record.restoreObjectiveMarkerSelection,
+              ...(record.skipSelectionRestore
+                ? { skipSelectionRestore: true }
+                : {}),
             }
           : null
         if (stack.length) {
@@ -892,6 +1169,9 @@ const createUISlice: StateCreator<
           objectiveMarkerUID: record.objectiveMarkerUID,
           restoreObjectiveMarkerSelection:
             record.restoreObjectiveMarkerSelection,
+          ...(record.skipSelectionRestore
+            ? { skipSelectionRestore: true }
+            : {}),
         }
       : null
   },
@@ -973,18 +1253,74 @@ const createUISlice: StateCreator<
   pictureCaptureOptions: null,
   setPictureCaptureOptions: (options) =>
     set({ pictureCaptureOptions: options }),
-  isCameraDisabled: false,
-  toggleIsCameraDisabled: (b: boolean) =>
+  isCameraDisabled: loadCameraLockPreference(),
+  setCameraMode: (cameraMode) => {
+    const saved = saveCameraModePreference(cameraMode)
+    if (!saved.ok) {
+      enqueueSnackbar({
+        message: 'Your camera preference could not be saved locally.',
+        variant: 'warning',
+        preventDuplicate: true,
+        key: 'settings-storage-error',
+      })
+    }
+    set(() => ({
+      cameraMode,
+      isPdfOpen: false,
+      ...(cameraMode === 'birdsEye'
+        ? {
+            rotationPivot: null,
+            // An empty map is at level 0 in 3D, where nothing can be placed in 2D
+            viewingLevel: Math.max(1, get().viewingLevel),
+          }
+        : {}),
+    }))
+  },
+  setBirdsEyeLook: (birdsEyeLook) =>
+    set({ birdsEyeLook, isBirdsEyeLookExplicit: true }),
+  toggleIsCameraDisabled: (b: boolean) => {
+    const saved = saveCameraLockPreference(b)
+    if (!saved.ok) {
+      enqueueSnackbar({
+        message: 'Your camera lock preference could not be saved locally.',
+        variant: 'warning',
+        preventDuplicate: true,
+        key: 'camera-lock-storage-error',
+      })
+    }
     set(
       produce((s) => {
         s.isCameraDisabled = b
       }),
-    ),
+    )
+  },
   toggleIsOrthoCam: (b: boolean) =>
     set(
       produce((s) => {
         s.isOrthoCam = b
       }),
+    ),
+  setCameraFov: (fov) => {
+    const cameraFov = sanitizeCameraFov(fov)
+    set({ cameraFov, isAutomaticCameraFov: false, currentCameraFov: cameraFov })
+  },
+  // Off keeps the lens in use, so the view doesn't jump
+  setAutomaticCameraFov: (automatic) =>
+    set((state) => ({
+      isAutomaticCameraFov: automatic,
+      cameraFov: automatic
+        ? state.cameraFov
+        : sanitizeCameraFov(Math.round(state.currentCameraFov)),
+    })),
+  resetCameraSettings: () =>
+    set({
+      isOrthoCam: SETTINGS_DEFAULTS.isOrthoCam,
+      isAutomaticCameraFov: SETTINGS_DEFAULTS.isAutomaticCameraFov,
+      cameraFov: SETTINGS_DEFAULTS.cameraFov,
+    }),
+  setCurrentCameraFov: (fov) =>
+    set((state) =>
+      state.currentCameraFov === fov ? state : { currentCameraFov: fov },
     ),
   toggleIsShowPDFInventory: (b: boolean) =>
     set(
@@ -996,6 +1332,12 @@ const createUISlice: StateCreator<
     set(
       produce((s) => {
         s.isPdfColorBorders = b
+      }),
+    ),
+  toggleIsShowBirdsEyeColorBorders: (b: boolean) =>
+    set(
+      produce((s) => {
+        s.isShowBirdsEyeColorBorders = b
       }),
     ),
   toggleIsShowPdfOverlayLayer: (b: boolean) =>
@@ -1062,6 +1404,11 @@ const createUISlice: StateCreator<
         s.pdfRenderFormat = format
       }),
     ),
+  setExportPaddingHexes: (padding) => {
+    if (Number.isInteger(padding) && padding >= 0 && padding <= 3) {
+      set({ exportPaddingHexes: padding })
+    }
+  },
   toggleIs2DOverlayLevelEnabled: (b: boolean) =>
     set(
       produce((s) => {
@@ -1147,6 +1494,10 @@ const createUISlice: StateCreator<
     set(
       produce((s) => {
         s.viewingLevel = level
+        if (s.cameraMode === 'birdsEye') {
+          s.hoveredPieceID = ''
+          s.hoveredObjectiveMarkerUID = null
+        }
       }),
     ),
   toggleIsShowLightControls: (b: boolean) =>
@@ -1165,14 +1516,6 @@ const createUISlice: StateCreator<
     set(
       produce((s) => {
         s.isLightsAndShadowsRender = b
-      }),
-    ),
-  is2DOpen: false,
-  toggleIs2DOpen: (b: boolean) =>
-    set(
-      produce((s) => {
-        s.isPdfOpen = false
-        s.is2DOpen = b
       }),
     ),
   isPdfOpen: false,
@@ -1194,12 +1537,7 @@ const createUISlice: StateCreator<
         s.isDisplayCapHeights = b
       }),
     ),
-  toggleIsHideTableTop: (b: boolean) =>
-    set(
-      produce((s) => {
-        s.isHideTableTop = b
-      }),
-    ),
+  toggleIsShowGridLines: (show) => set({ isShowGridLines: show }),
   toggleIsTopOutlinedInterlockHexes: (b: boolean) =>
     set(
       produce((s) => {
@@ -1245,6 +1583,7 @@ const createUISlice: StateCreator<
     resetStoredSettings()
     set({
       ...SETTINGS_DEFAULTS,
+      isPickingSymmetryCenter: false,
       effectiveGraphicsTier: 'low',
       textureLoadStatus: 'idle',
       textureLoadProgress: { loaded: 0, total: 0 },

@@ -1,4 +1,7 @@
+import type { CameraControls } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
+import type { RootState } from '@react-three/fiber'
+import type { RefObject } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { decideDrop, evaluateDragTarget } from '../data/dragMove'
 import {
@@ -15,6 +18,7 @@ import {
 import { getLaurAddonFeaturePoint } from '../data/laurAddonPlacement'
 import { getLaurAddonHitHex } from '../data/laurAddonStacking'
 import { piecesSoFar } from '../data/pieces'
+import { getShipDeckHexes, getShipDeckPointerHex } from '../data/shipDeck'
 import useBoundStore from '../store/store'
 import type { BoardHex, BoardPiece } from '../types'
 import { Pieces, SELECT_PEN_MODE } from '../types'
@@ -23,6 +27,8 @@ import {
   commitMoveDecision,
   getDragState,
   pressPieceForDrag,
+  reportShipDeckDragTarget,
+  registerDragContext,
   reportDragTargetHex,
   rotateDragWithHotkey,
 } from '../world/drag/dragController'
@@ -297,17 +303,23 @@ describe('drag rotation transforms', () => {
     ).toEqual({ q: 1, r: 1, s: -2 })
   })
 
-  it('does not rotate a single pointer-oriented piece with the wheel', () => {
+  it('does not rotate a single edge-oriented piece with the wheel', () => {
     const battlement = piecesSoFar.bt
     const addon = piecesSoFar.lws
     const ladder = piecesSoFar.ld
     expect(shouldRotateDragWithWheel(battlement, 1)).toBe(false)
-    expect(shouldRotateDragWithWheel(addon, 1)).toBe(false)
+    expect(shouldRotateDragWithWheel(addon, 1)).toBe(true)
     expect(shouldRotateDragWithWheel(ladder, 1)).toBe(false)
   })
 
   it('allows a wheel step for a group grabbed by an edge piece', () => {
     expect(shouldRotateDragWithWheel(piecesSoFar.bt, 2)).toBe(true)
+  })
+
+  it('allows a wheel step for a Road Wall drag', () => {
+    expect(shouldRotateDragWithWheel(piecesSoFar[Pieces.roadWall], 1)).toBe(
+      true,
+    )
   })
 
   it('allows wheel rotation for Void Mats and Markers', () => {
@@ -324,6 +336,8 @@ describe('drag rotation transforms', () => {
     ['glyph', piecesSoFar[Pieces.glyphPower], 1],
     ['start zone', piecesSoFar[Pieces.startZone1], 1],
     ['Laur pillar', piecesSoFar.lwp, 1],
+    ['Road Wall', piecesSoFar[Pieces.roadWall], 1],
+    ['Laur add-on', piecesSoFar.lws, 1],
     ['group led by an edge piece', piecesSoFar.bt, 2],
   ])('shows the wheel hint for a %s drag', (_name, piece, memberCount) => {
     expect(shouldShowWheelHint(piece, memberCount, false)).toBe(true)
@@ -332,9 +346,7 @@ describe('drag rotation transforms', () => {
   it.each([
     ['ladder', piecesSoFar.ld, 1],
     ['ladder stack', piecesSoFar.ld, 2],
-    ['Laur add-on', piecesSoFar.lws, 1],
     ['lone battlement', piecesSoFar.bt, 1],
-    ['lone road wall', piecesSoFar.rw, 1],
     ['lone rope ladder', piecesSoFar.rl, 1],
   ])(
     'does not show or consume the wheel hint for a %s drag',
@@ -404,7 +416,7 @@ describe('drag rotation transforms', () => {
       [addon],
       feature,
     )
-    expect(shouldRotateDragWithWheel(piecesSoFar.lws, 1)).toBe(false)
+    expect(shouldRotateDragWithWheel(piecesSoFar.lws, 1)).toBe(true)
     if ('blocked' in target.resolution) {
       throw new Error(
         `Laur add-on placement blocked: ${target.resolution.blocked}`,
@@ -574,11 +586,25 @@ describe('drag rotation transforms', () => {
 describe('drag wheel listener lifecycle', () => {
   let windowTarget: EventTarget
   let removeListener: ReturnType<typeof vi.spyOn>
+  let removeDragContext: (() => void) | undefined
 
   beforeEach(() => {
     windowTarget = new EventTarget()
     vi.stubGlobal('window', windowTarget)
+    vi.stubGlobal('Node', EventTarget)
     removeListener = vi.spyOn(windowTarget, 'removeEventListener')
+    const canvas = Object.assign(new EventTarget(), {
+      contains: () => true,
+    }) as unknown as HTMLCanvasElement
+    removeDragContext = registerDragContext(
+      { current: null } as RefObject<CameraControls>,
+      () =>
+        ({
+          gl: { domElement: canvas },
+          internal: { hovered: new Map() },
+          invalidate: vi.fn(),
+        }) as unknown as RootState,
+    )
 
     const result = place({
       board: makeTable(8),
@@ -619,6 +645,8 @@ describe('drag wheel listener lifecycle', () => {
     const up = Object.assign(new Event('pointerup'), { button: 0 })
     windowTarget.dispatchEvent(up)
     windowTarget.dispatchEvent(new Event('click'))
+    removeDragContext?.()
+    removeDragContext = undefined
     vi.unstubAllGlobals()
   })
 
@@ -650,6 +678,29 @@ describe('drag wheel listener lifecycle', () => {
       )
     },
   )
+
+  it('does not start a placed-piece drag when Move pieces is off', () => {
+    windowTarget.dispatchEvent(
+      Object.assign(new Event('pointerup'), { button: 0 }),
+    )
+    const wasEnabled = useBoundStore.getState().isMovePiecesEnabled
+    useBoundStore.setState({ isMovePiecesEnabled: false })
+    try {
+      pressPieceForDrag(
+        {
+          button: 0,
+          nativeEvent: { clientX: 0, clientY: 0 },
+          point: { x: 0, y: 0, z: 0 },
+          stopPropagation: vi.fn(),
+        } as unknown as ThreeEvent<PointerEvent>,
+        'DRAG',
+      )
+
+      expect(getDragState().phase).toBe('idle')
+    } finally {
+      useBoundStore.setState({ isMovePiecesEnabled: wasEnabled })
+    }
+  })
 
   it('combines hotkey and wheel steps through the same drag rotation path', () => {
     const now = vi.spyOn(performance, 'now')
@@ -700,6 +751,60 @@ describe('drag wheel listener lifecycle', () => {
       altitude: expectedTarget.resolution.altitude,
       rotation: expectedTarget.resolution.rotation,
     })
+  })
+
+  it.each([Pieces.shipWall, Pieces.shipBow])(
+    'targets the level-7 deck of %s for a solid-land drag',
+    (inventoryID) => {
+      const current = useBoundStore.getState()
+      const placed = place({
+        board: {
+          boardHexes: current.boardHexes,
+          boardPieces: current.boardPieces,
+        },
+        pieceID: inventoryID,
+        uid: 'SHIP',
+        at: { q: 4, r: 4, s: -8 },
+        altitude: 0,
+        permissive: true,
+      })
+      useBoundStore.setState({
+        boardHexes: placed.board.boardHexes,
+        boardPieces: placed.board.boardPieces,
+      })
+      const ship = placed.board.boardPieces.find(
+        (piece) => piece.uid === 'SHIP',
+      )
+      if (!ship) throw new Error('Ship is missing')
+      const forward = getShipDeckPointerHex(
+        ship,
+        'forward',
+        placed.board.boardHexes,
+      )
+      const aft = getShipDeckPointerHex(ship, 'aft', placed.board.boardHexes)
+      const deck = getShipDeckHexes(ship)
+
+      expect(reportShipDeckDragTarget('forward', forward, aft, ship.uid)).toBe(
+        'forward',
+      )
+      expect(useBoundStore.getState().dragPreview?.previewBp).toMatchObject({
+        pieceCoords: { q: deck.forward.q, r: deck.forward.r },
+        altitude: deck.forward.altitude,
+      })
+    },
+  )
+
+  it('does not target a ship deck that is part of the dragged group', () => {
+    const target = {
+      q: 4,
+      r: 4,
+      s: -8,
+      altitude: 6,
+      boardPieceUID: '',
+    } as BoardHex
+    expect(
+      reportShipDeckDragTarget('forward', target, target, 'DRAG'),
+    ).toBeNull()
   })
 
   it('throttles repeated hotkey rotation to the wheel cooldown', () => {

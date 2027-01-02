@@ -1,18 +1,29 @@
-import { Suspense, useEffect, useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
+import type { Group } from 'three'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
 import { getLaurAddonHitHex } from '../data/laurAddonStacking'
+import { getBattlementPenAim } from '../data/battlementPlacement'
+import { getFortressBannerEdge } from '../data/fortressBannerAim'
 import {
   areMatchingLaurPillarShapes,
   getLaurPillarStackAltitude,
 } from '../data/laurPillarStacking'
 import { piecesSoFar } from '../data/pieces'
+import { getFortifiedWallTopSupporters } from '../data/pieceSupport'
 import { isPortAddonPieceID } from '../data/portPieces'
-import { getPlacementPreviewState } from '../data/placementPreview'
+import {
+  getPlacementPreviewProblem,
+  getPlacementPreviewState,
+} from '../data/placementPreview'
 import { isPieceSeatedOnFluid } from '../data/hexGrid/pieceCells'
-import type { ResolvedPlacement } from '../data/placement'
+import { getPlacementPolicy, type ResolvedPlacement } from '../data/placement'
 import { getSeatedObstacleDefinition } from '../data/seatedObstacles'
 import { getSmartPlacementAltitude } from '../data/smartPlacement'
+import { getPaintRotation } from '../data/voidMat'
 import { isE2E } from '../e2e/isE2E'
+import { useRefreshHoverAfterPlacement } from './useRefreshHoverAfterPlacement'
+import { isPlacementResting, usePlacementRest } from './placementRest'
 import { setPlacementPreview } from '../e2e/placementPreviewStore'
 import useBoundStore from '../store/store'
 import type { BoardHex } from '../types'
@@ -30,21 +41,18 @@ import {
   HEXGRID_OBSTACLE_BASE_HEIGHT,
   PIECE_PREVIEW_OPACITY,
 } from '../utils/constants'
-import {
-  genBoardHexID,
-  getBoardHex3DCoords,
-  getRoadWallClickedHexCoords,
-} from '../utils/map-utils'
+import { PieceGhost3D } from './PieceGhost3D'
+import { PieceRotationPresentation } from './PieceRotationPresentation'
+import { genBoardHexID, getBoardHex3DCoords } from '../utils/map-utils'
 import { LandPieceGhost } from './LandPieceGhost'
 import { getLandPieceGhostSupport } from './landPieceGhostSupport'
 import { LaurAddonPreview } from './LaurAddonPreview'
 import { PlacementFootprint } from './PlacementFootprint'
+import { PlacementPreviewReason } from './PlacementPreviewReason'
 import { BattlementPreview } from './models/Battlement'
+import { FortressBannerPreview } from './models/FortressBanner'
 import BigTree415 from './models/BigTree415'
 import Cannon from './models/Cannon'
-import { CastleArchPreview } from './models/CastleArch'
-import { CastleBasePreview } from './models/CastleBases'
-import { CastleWallPreview } from './models/CastleWalls'
 import ForestTree from './models/ForestTree'
 import { FortifiedWallPreview } from './models/FortifiedWall'
 import { GlyphModelPreview } from './models/Glyph'
@@ -54,6 +62,7 @@ import { LaurWallTrianglePillarPreview } from './models/LaurTrianglePillar'
 import MarroHive6 from './models/MarroHive6'
 import { MarvelRuinPreview } from './models/MarvelRuin'
 import ModelLoader from './models/ModelLoader'
+import { ModelErrorBoundary } from './ModelErrorBoundary'
 import { Outcrop1Preview } from './models/Outcrop1'
 import { Outcrop3Preview } from './models/Outcrop3'
 import { Outcrop4Preview } from './models/Outcrop4'
@@ -65,6 +74,7 @@ import { Ruins3Preview } from './models/Ruins3'
 import { ShipBow } from './models/ShipBow'
 import { getShipBowRestOffset } from '../data/shipBowRest'
 import { getRoadWallHeightOffset } from './roadWallHeight'
+import { disableShadowCasting } from './shadowInvalidation'
 import { ShipWall } from './models/ShipWall'
 import Shroudshroom7 from './models/Shroudshroom7'
 import Shroudshroom10 from './models/Shroudshroom10'
@@ -87,20 +97,25 @@ import {
 } from './models/piece-adjustments'
 
 export default function PiecePreview() {
+  const previewGroup = useRef<Group>(null)
   const hoveredHex = useBoundStore((s) => s.hoveredHex)
   const hoveredWorldPoint = useBoundStore((s) => s.hoveredWorldPoint)
   const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const setsUsed = useBoundStore((s) => s.hexMap.setsUsed)
+  const shape = useBoundStore((s) => s.hexMap.shape)
   const penMode = useBoundStore((s) => s.penMode)
   const penModeSize = useBoundStore((s) => s.pieceSize)
   const penModeRotation = useBoundStore((s) => s.penModeRotation)
+  const laurAddonAim = useBoundStore((s) => s.laurAddonAim)
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
   const isOverlayPiecesFollowLand = useBoundStore(
     (s) => s.isOverlayPiecesFollowLand,
   )
   const dragPreview = useBoundStore((s) => s.dragPreview)
+  const cameraMode = useBoundStore((s) => s.cameraMode)
+  const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const pieceKey = getPieceIDForPenMode(penMode, penModeSize)
   const piece = piecesSoFar[pieceKey]
   const hoveredAddon = boardPieces.find(
@@ -113,8 +128,40 @@ export default function PiecePreview() {
     () => (hoveredAddon ? getLaurAddonHitHex(hoveredAddon) : hoveredHex),
     [hoveredAddon, hoveredHex],
   )
+  const previewRotation =
+    piece &&
+    laurAddonAim?.pieceID === piece.id &&
+    laurAddonAim.hexID === placementPointerHex?.id
+      ? laurAddonAim.rotation
+      : piece
+        ? placementPointerHex
+          ? getPaintRotation(piece.id, placementPointerHex, penModeRotation)
+          : penModeRotation
+        : penModeRotation
+  const placementWorldPoint =
+    piece && isPortAddonPieceID(piece.id)
+      ? undefined
+      : hoveredAddon
+        ? undefined
+        : hoveredWorldPoint
+  const placementBoard = useMemo(
+    () => ({ boardHexes, boardPieces, hexMap: { shape }, setsUsed }),
+    [boardHexes, boardPieces, shape, setsUsed],
+  )
+  useRefreshHoverAfterPlacement()
+  const placementRest = usePlacementRest((s) => s.rest)
+  const isResting = isPlacementResting(placementRest, {
+    hoveredHex,
+    boardPieces,
+    penMode,
+    pieceSize: penModeSize,
+    penModeRotation,
+    viewingLevel,
+    cameraMode,
+  })
   const previewState = useMemo(() => {
     if (
+      isResting ||
       !placementPointerHex ||
       !piece ||
       penMode === 'select' ||
@@ -123,28 +170,77 @@ export default function PiecePreview() {
     ) {
       return null
     }
+    const policy = getPlacementPolicy(cameraMode, viewingLevel)
+    const rotation =
+      piece.id === Pieces.battlement
+        ? getBattlementPenAim(
+            placementPointerHex,
+            hoveredWorldPoint,
+            penModeRotation,
+            placementBoard,
+            policy,
+          ).rotation
+        : piece.id === Pieces.fortressBanner
+          ? getFortressBannerEdge(
+              placementPointerHex,
+              hoveredWorldPoint,
+              penModeRotation,
+              placementBoard,
+              policy,
+            )
+          : previewRotation
     return getPlacementPreviewState(
       piece,
       placementPointerHex,
-      penModeRotation,
-      { boardHexes, boardPieces, setsUsed },
-      hoveredAddon ? undefined : hoveredWorldPoint,
+      rotation,
+      placementBoard,
+      placementWorldPoint,
       isOverlayPiecesFollowLand,
+      policy,
+      laurAddonAim?.pieceID === piece.id &&
+        laurAddonAim.hexID === placementPointerHex.id
+        ? laurAddonAim
+        : null,
     )
   }, [
+    isResting,
     boardHexes,
     boardPieces,
+    cameraMode,
+    viewingLevel,
     setsUsed,
     hoveredAddon,
     placementPointerHex,
-    hoveredWorldPoint,
+    placementWorldPoint,
     isTakingPicture,
     isOverlayPiecesFollowLand,
     dragPreview,
     penMode,
+    laurAddonAim,
     penModeRotation,
+    previewRotation,
     piece,
+    placementBoard,
   ])
+  const previewProblem = useMemo(
+    () =>
+      previewState
+        ? getPlacementPreviewProblem(
+            previewState.evaluation.status,
+            previewState.evaluation.reason,
+            previewState.unsupported,
+            previewState.unsupportedReason,
+            cameraMode === 'birdsEye' ? 'exact' : 'smart',
+          )
+        : null,
+    [
+      cameraMode,
+      previewState?.evaluation.reason,
+      previewState?.evaluation.status,
+      previewState?.unsupported,
+      previewState?.unsupportedReason,
+    ],
+  )
 
   useEffect(() => {
     if (!isE2E) return
@@ -168,9 +264,17 @@ export default function PiecePreview() {
     )
   }, [previewState])
 
+  useFrame(() => {
+    if (previewState && previewGroup.current) {
+      disableShadowCasting(previewGroup.current)
+    }
+  })
+
   if (!placementPointerHex || !piece || !previewState) return null
 
   const { evaluation, resolution } = previewState
+  const reasonAnchor =
+    hoveredWorldPoint ?? getBoardHex3DCoords(placementPointerHex)
   const hoveredSurfaceHex =
     placementPointerHex.obstacleHeight &&
     (placementPointerHex.pieceID.includes(PiecePrefixes.castleWall) ||
@@ -266,15 +370,46 @@ export default function PiecePreview() {
           }
         })()
       : undefined
+  const exactSupportHex =
+    cameraMode === 'birdsEye' && !('blocked' in resolution)
+      ? (() => {
+          const edge =
+            piece.id === Pieces.battlement || piece.id === Pieces.ropeLadder
+          const coords = edge ? placementPointerHex : resolution.coords
+          const altitude = edge ? viewingLevel : resolution.altitude
+          const existing = boardHexes[genBoardHexID({ ...coords, altitude })]
+          const land =
+            existing &&
+            (isSolidTerrainHex(existing.terrain) ||
+              isFluidTerrainHex(existing.terrain))
+          return {
+            ...(existing ?? placementPointerHex),
+            ...coords,
+            altitude,
+            terrain: land ? existing.terrain : HexTerrain.empty,
+            inventoryID: land ? existing.inventoryID : '',
+            pieceID: land ? existing.pieceID : '',
+            boardPieceUID: land ? existing.boardPieceUID : undefined,
+          }
+        })()
+      : undefined
 
   return (
-    <>
+    <group ref={previewGroup} userData={{ shadowPreview: true }}>
       <PlacementFootprint
         status={evaluation.status}
         unsupported={previewState.unsupported}
         footprintHexes={evaluation.footprintHexes}
         hoveredHex={hoveredSurfaceHex}
       />
+      {previewProblem && (
+        <PlacementPreviewReason
+          anchor={reasonAnchor}
+          fallbackHex={placementPointerHex}
+          footprintHexes={evaluation.footprintHexes}
+          problem={previewProblem}
+        />
+      )}
       {evaluation.status !== 'blocked' &&
         previewState.automaticBases?.map((automaticBase, index) => {
           const ghostSupport = automaticBaseGhostSupports?.[index]
@@ -290,22 +425,53 @@ export default function PiecePreview() {
           ) : null
         })}
       {evaluation.status !== 'blocked' && (
-        <PiecePreviewModel
-          hoveredHexOverride={
-            addonPreviewHex ?? castleCapHex ?? seatedSupportHex
-          }
-          unsupported={previewState.unsupported && evaluation.status === 'ok'}
-          rotationOverride={
-            'blocked' in resolution ? undefined : resolution.rotation
-          }
-          roadWallPlacement={
-            !('blocked' in resolution) && piece.id === Pieces.roadWall
-              ? resolution
+        <PieceRotationPresentation
+          // Each hex has its own marker rotation: snap to it, don't spin
+          key={
+            piece.id === Pieces.voidMarker
+              ? `${placementPointerHex.q},${placementPointerHex.r}`
               : undefined
           }
-        />
+          targetRotation={
+            'blocked' in resolution ? penModeRotation : resolution.rotation
+          }
+          pivot={placementPointerHex}
+        >
+          <ModelErrorBoundary key={piece.id} name={piece.title}>
+            <PiecePreviewModel
+              hoveredHexOverride={
+                seatedSupportHex ??
+                exactSupportHex ??
+                addonPreviewHex ??
+                castleCapHex
+              }
+              unsupported={
+                previewState.unsupported && evaluation.status === 'ok'
+              }
+              rotationOverride={
+                'blocked' in resolution ? undefined : resolution.rotation
+              }
+              roadWallPlacement={
+                !('blocked' in resolution) && piece.id === Pieces.roadWall
+                  ? resolution
+                  : undefined
+              }
+              canShowGenericGhost={evaluation.status === 'ok'}
+              battlementPlacement={
+                !('blocked' in resolution) && piece.id === Pieces.battlement
+                  ? resolution
+                  : undefined
+              }
+              fortressBannerPlacement={
+                !('blocked' in resolution) && piece.id === Pieces.fortressBanner
+                  ? resolution
+                  : undefined
+              }
+            />
+          </ModelErrorBoundary>
+        </PieceRotationPresentation>
       )}
-    </>
+    </group>
   )
 }
 
@@ -314,17 +480,27 @@ function PiecePreviewModel({
   rotationOverride,
   unsupported,
   roadWallPlacement,
+  canShowGenericGhost,
+  battlementPlacement,
+  fortressBannerPlacement,
 }: {
   hoveredHexOverride?: BoardHex
   rotationOverride?: number
   unsupported: boolean
   roadWallPlacement?: Pick<ResolvedPlacement, 'coords' | 'altitude'>
+  canShowGenericGhost: boolean
+  battlementPlacement?: Pick<ResolvedPlacement, 'coords' | 'altitude'>
+  fortressBannerPlacement?: Pick<ResolvedPlacement, 'coords' | 'altitude'>
 }) {
   const hoveredHex = useBoundStore((s) => s.hoveredHex)
   const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
+  const isExact = useBoundStore((s) => s.cameraMode === 'birdsEye')
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const boardHexes = useBoundStore((s) => s.boardHexes)
-  const hoveredPiece = boardPieces.find((bp) => bp.uid === hoveredPieceID)
+  const unsupportedPieceUIDs = useBoundStore((s) => s.unsupportedPieceUIDs)
+  const hoveredPiece = isExact
+    ? undefined
+    : boardPieces.find((bp) => bp.uid === hoveredPieceID)
   const penMode = useBoundStore((s) => s.penMode)
   const penModeSize = useBoundStore((s) => s.pieceSize)
 
@@ -400,6 +576,7 @@ function PiecePreviewModel({
 
   const isRoadWall = pieceID === Pieces.roadWall
   const isBattlement = pieceID === Pieces.battlement
+  const isFortressBanner = pieceID === Pieces.fortressBanner
   const mirrorRotation = (penModeRotation + 3) % 6
   const { x, y, z, yWithBase, yBase, yBaseCap, yGlyph, yGlyphFluidUnder } =
     getBoardHex3DCoords(hoveredHexForPreview)
@@ -522,6 +699,8 @@ function PiecePreviewModel({
   const isCastleCapBeneath =
     hoveredHexForPreview?.terrain === HexTerrain.castleWall &&
     !hoveredHexForPreview.isObstacleOrigin
+  const isCastleBaseBeneath =
+    hoveredHexForPreview?.terrain === HexTerrain.castleBase
   const isSolidBeneath = isSolidTerrainHex(hoveredHexForPreview.terrain)
   const isSolidOrEmptyBeneath = isSolidBeneath || isEmptyBeneath
   const isLandOrEmptyBeneath = isLandBeneath || isEmptyBeneath
@@ -558,6 +737,15 @@ function PiecePreviewModel({
           rotation: penModeRotation,
         })
       : undefined
+  const canPlaceLandOnFortifiedWallTop =
+    (isSolidSubterrain || isFluidSubterrain) &&
+    landGhostSupport !== undefined &&
+    getFortifiedWallTopSupporters(
+      boardPieces,
+      landGhostSupport.footprintCoords,
+      hoveredHexForPreview.altitude,
+      (uid) => !unsupportedPieceUIDs.includes(uid),
+    ).length > 0
   const supportingPillar = canStackOnPillar
     ? boardPieces.find((bp) => bp.uid === hoveredHexForPreview.boardPieceUID)
     : undefined
@@ -583,6 +771,7 @@ function PiecePreviewModel({
     (isSolidSubterrain && (isSolidOrEmptyBeneath || canPlaceSolidOnFluid)) ||
     (isFluidSubterrain &&
       (isSolidOrEmptyBeneath || isFluidBeneathForLandPreview)) ||
+    canPlaceLandOnFortifiedWallTop ||
     (isUnderHexCastleWallArch && piece?.terrain === HexTerrain.wallWalk)
   ) {
     return (
@@ -634,7 +823,8 @@ function PiecePreviewModel({
     const isMarker = pieceID === Pieces.voidMarker
     return (
       <group
-        position={[x, VOID_MAT_Y_OFFSET, z]}
+        // A little over the mats that are there
+        position={[x, VOID_MAT_Y_OFFSET + 0.004, z]}
         rotation={[0, pieceRotation, 0]}
       >
         <Suspense
@@ -764,9 +954,10 @@ function PiecePreviewModel({
       </group>
     )
   }
-  if (isCannonHex && isLandBeneath) {
+  if (isCannonHex && isLandOrEmptyBeneath) {
     return (
       <group
+        userData={{ penPreviewPieceID: pieceID }}
         position={[
           x,
           y -
@@ -783,7 +974,7 @@ function PiecePreviewModel({
       </group>
     )
   }
-  if (isRopeLadderHex && isSolidBeneath) {
+  if (isRopeLadderHex && (isSolidBeneath || (isExact && isEmptyBeneath))) {
     return (
       <group position={[x, y, z]} rotation={[0, pieceRotation, 0]}>
         <Suspense fallback={<ModelLoader />}>
@@ -843,40 +1034,40 @@ function PiecePreviewModel({
         rotation={[0, pieceRotation, 0]}
       >
         <Suspense fallback={<ModelLoader />}>
-          <SnowEvergreenTree />
+          <SnowEvergreenTree pieceID={pieceID} />
         </Suspense>
       </group>
     )
   }
   if (isCastleArch && isSolidOrEmptyBeneath) {
     return (
-      <group
-        position={[x, yBase - 0.005 + HEXGRID_HEX_HEIGHT, z]}
-        rotation={[0, pieceRotation, 0]}
-      >
-        <Suspense fallback={<ModelLoader />}>
-          <CastleArchPreview isDoor={pieceID === Pieces.castleArch} />
-        </Suspense>
-      </group>
+      <PieceGhost3D
+        bp={{
+          uid: 'pen-preview',
+          inventoryID: pieceID,
+          altitude: hoveredHexForPreview.altitude,
+          rotation: resolvedRotation,
+          pieceCoords: hoveredHexForPreview,
+        }}
+        kind="pen"
+      />
     )
   }
   if (
     (isCastleWallCorner || isCastleWallEnd || isCastleWallStraight) &&
-    (isSolidOrEmptyBeneath || isCastleCapBeneath)
+    (isSolidOrEmptyBeneath || isCastleCapBeneath || isCastleBaseBeneath)
   ) {
     return (
-      <group
-        position={[x, yBase - 0.005 + HEXGRID_HEX_HEIGHT, z]}
-        rotation={[0, pieceRotation, 0]}
-      >
-        <Suspense fallback={<ModelLoader />}>
-          <CastleWallPreview
-            isCastleEnd={isCastleWallEnd}
-            isCastleStraight={isCastleWallStraight}
-            isCastleUnder={isCastleCapBeneath}
-          />
-        </Suspense>
-      </group>
+      <PieceGhost3D
+        bp={{
+          uid: 'pen-preview',
+          inventoryID: pieceID,
+          altitude: hoveredHexForPreview.altitude,
+          rotation: resolvedRotation,
+          pieceCoords: hoveredHexForPreview,
+        }}
+        kind="pen"
+      />
     )
   }
   if (
@@ -884,17 +1075,16 @@ function PiecePreviewModel({
     isSolidOrEmptyBeneath
   ) {
     return (
-      <group
-        position={[x, yBase + HEXGRID_HEX_HEIGHT, z]}
-        rotation={[0, pieceRotation, 0]}
-      >
-        <Suspense fallback={<ModelLoader />}>
-          <CastleBasePreview
-            isCastleEnd={isCastleBaseEnd}
-            isCastleStraight={isCastleBaseStraight}
-          />
-        </Suspense>
-      </group>
+      <PieceGhost3D
+        bp={{
+          uid: 'pen-preview',
+          inventoryID: pieceID,
+          altitude: hoveredHexForPreview.altitude,
+          rotation: resolvedRotation,
+          pieceCoords: hoveredHexForPreview,
+        }}
+        kind="pen"
+      />
     )
   }
   if (isBigTreeHex && isSolidOrEmptyBeneath) {
@@ -1010,7 +1200,7 @@ function PiecePreviewModel({
       </group>
     )
   }
-  if (isFortifiedWallHex && isSolidBeneath) {
+  if (isFortifiedWallHex && isSolidOrEmptyBeneath) {
     return (
       <group
         position={[x, yBaseCap + HEXGRID_HEX_HEIGHT, z]}
@@ -1077,7 +1267,7 @@ function PiecePreviewModel({
   if (isLadderHex && (isUnderHexLadder || isLandOrEmptyBeneath)) {
     const ladderRotation = isUnderHexLadder
       ? hoveredPiece.rotation
-      : penModeRotation
+      : resolvedRotation
     return (
       <group
         position={[
@@ -1145,11 +1335,9 @@ function PiecePreviewModel({
     )
   }
   if (isRoadWall) {
-    const roadWallCoords =
-      roadWallPlacement?.coords ??
-      getRoadWallClickedHexCoords(hoveredHexForPreview, penModeRotation)
+    const roadWallCoords = roadWallPlacement?.coords ?? hoveredHexForPreview
     const roadWallAltitude =
-      roadWallPlacement?.altitude ?? hoveredHexForPreview.altitude - 1
+      roadWallPlacement?.altitude ?? hoveredHexForPreview.altitude
     const {
       x: xRoadWall,
       y: yRoadWall,
@@ -1174,9 +1362,9 @@ function PiecePreviewModel({
     return (
       <group
         position={[
-          xRoadWall + getRoadWallOptions(penModeRotation).xAdd,
+          xRoadWall + getRoadWallOptions(resolvedRotation).xAdd,
           yRoadWall - HEXGRID_HEX_HEIGHT + heightOffset,
-          zRoadWall + getRoadWallOptions(penModeRotation).zAdd,
+          zRoadWall + getRoadWallOptions(resolvedRotation).zAdd,
         ]}
         rotation={[0, pieceRotation, 0]}
       >
@@ -1187,6 +1375,48 @@ function PiecePreviewModel({
     )
   }
   if (isBattlement) {
+    if (battlementPlacement) {
+      const { x, y, z } = getBoardHex3DCoords({
+        ...battlementPlacement.coords,
+        altitude: battlementPlacement.altitude + 1,
+      })
+      const options = getLadderBattlementOptions(resolvedRotation)
+      return (
+        <group
+          position={[
+            x + options.xAdd,
+            y - HEXGRID_HEX_HEIGHT + HEXGRID_HEXCAP_HEIGHT / 2,
+            z + options.zAdd,
+          ]}
+          rotation={[0, (resolvedRotation * -Math.PI) / 3, 0]}
+        >
+          <Suspense fallback={<ModelLoader />}>
+            <BattlementPreview />
+          </Suspense>
+        </group>
+      )
+    }
+    if (isFortressBanner && fortressBannerPlacement) {
+      const options = getLadderBattlementOptions(resolvedRotation)
+      const position = getBoardHex3DCoords({
+        ...fortressBannerPlacement.coords,
+        altitude: fortressBannerPlacement.altitude + 1,
+      })
+      return (
+        <group
+          position={[
+            position.x + options.xAdd,
+            position.y - HEXGRID_HEX_HEIGHT + HEXGRID_HEXCAP_HEIGHT / 2,
+            position.z + options.zAdd,
+          ]}
+          rotation={[0, (resolvedRotation * -Math.PI) / 3, 0]}
+        >
+          <Suspense fallback={<ModelLoader />}>
+            <FortressBannerPreview />
+          </Suspense>
+        </group>
+      )
+    }
     const battlementClickedHexCoords = {
       ...hoveredHexForPreview,
       altitude: hoveredHexForPreview.altitude - 1,
@@ -1211,5 +1441,17 @@ function PiecePreviewModel({
       </group>
     )
   }
-  return null
+  if (!canShowGenericGhost) return null
+  return (
+    <PieceGhost3D
+      bp={{
+        uid: 'pen-preview',
+        inventoryID: pieceID,
+        altitude: hoveredHexForPreview.altitude,
+        rotation: resolvedRotation,
+        pieceCoords: hoveredHexForPreview,
+      }}
+      kind="pen"
+    />
+  )
 }

@@ -18,7 +18,6 @@ export default function BigTree415({ pid }: { pid?: string }) {
   )
   const effectiveGraphicsTier = useBoundStore((s) => s.effectiveGraphicsTier)
   const textureLoadStatus = useBoundStore((s) => s.textureLoadStatus)
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
 
@@ -36,17 +35,10 @@ export default function BigTree415({ pid }: { pid?: string }) {
       )
     }
   }
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(pid ?? '')
-  const isHighlighted = hoveredPieceID === pid || isSelected
-  const treeColor = isHighlighted
-    ? yellowColor
-    : hexTerrainColor[HexTerrain.tree]
-  const rockColor = isHighlighted
-    ? yellowColor
-    : hexTerrainColor[HexTerrain.ruin]
-  const baseColor = isHighlighted ? yellowColor : hexTerrainColor.treeBase
+  const isHighlighted = false
+  const treeColor = hexTerrainColor[HexTerrain.tree]
+  const rockColor = hexTerrainColor[HexTerrain.ruin]
+  const baseColor = hexTerrainColor.treeBase
   const bouldersMaterial = useTexturedModelMaterial({
     sourceMaterial: nodes.BigTreeBoulders.material as MeshStandardMaterial,
     tier: effectiveGraphicsTier,

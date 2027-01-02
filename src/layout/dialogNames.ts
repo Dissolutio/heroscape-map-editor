@@ -4,8 +4,9 @@ export const DIALOGS = {
   cropMapPortrait: 'cropMapPortrait',
   convertTerrain: 'convertTerrain',
   viewMapInventory: 'viewMapInventory',
-  setsToBuildMap: 'setsToBuildMap',
   editPersonalInventory: 'editPersonalInventory',
   viewPiecesGrid: 'viewPiecesGrid',
   loadFromUrl: 'loadFromUrl',
+  myMaps: 'myMaps',
+  mapQrCode: 'mapQrCode',
 }

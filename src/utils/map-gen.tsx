@@ -17,6 +17,34 @@ type RectangleScenarioOptions = {
   originR?: number
 }
 
+type InfiniteScenarioOptions = {
+  mapName?: string
+  author?: string
+  mapNotes?: string
+}
+
+export function makeInfiniteScenario(
+  options?: InfiniteScenarioOptions,
+): MapState {
+  return {
+    boardHexes: {},
+    hexMap: {
+      id: generateMapID(),
+      name: options?.mapName ?? genRandomMapName(),
+      author: options?.author ?? '',
+      ...(options?.mapNotes !== undefined
+        ? { mapNotes: options.mapNotes }
+        : {}),
+      version: 1,
+      shape: 'infinite',
+      width: 0,
+      length: 0,
+    },
+    boardPieces: [],
+    savedSelections: [],
+  }
+}
+
 export function makeRectangleScenario(
   options?: RectangleScenarioOptions,
 ): MapState {

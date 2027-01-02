@@ -181,6 +181,7 @@ export const pieceGroups = [
     label: 'Castle & Walls',
     pieces: [
       Pieces.battlement,
+      Pieces.fortressBanner,
       Pieces.ladder,
       Pieces.roadWall,
       Pieces.wallWalk1,

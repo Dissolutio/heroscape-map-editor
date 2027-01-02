@@ -31,6 +31,7 @@ import {
   getMapTableFootprintCoords,
   getRectangleTableFit,
 } from './fitMapToPieces'
+import { getTableHex } from './tableHex'
 import { getBuiltInSeatedBaseMerges } from './seatedObstacles'
 import {
   generateObjectiveMarkerUID,
@@ -360,6 +361,7 @@ export function buildupJsonFileMap(
   hexMap: HexMap,
   droppedMalformedPieces: DroppedBoardPiece[] = [],
   savedSelections?: unknown,
+  options: { preserveOrigin?: boolean } = {},
 ): JsonMapLoadResult {
   const shouldMigrateLegacyHexagonMap =
     hexMap.shape === 'hexagon' && (hexMap?.version ?? 0) < 1
@@ -385,10 +387,9 @@ export function buildupJsonFileMap(
         }
       : migratedHexMap
 
-  const originNormalized = normalizeLegacyMapOrigin(
-    mapWithNormalizedMarkers,
-    boardPieces,
-  )
+  const originNormalized = options.preserveOrigin
+    ? { hexMap: mapWithNormalizedMarkers, boardPieces }
+    : normalizeLegacyMapOrigin(mapWithNormalizedMarkers, boardPieces)
 
   // For JSON maps, the map dimensions are free, we do not have to compute them
   let initialBoardHexes: BoardHexes = {}
@@ -419,10 +420,21 @@ export function buildupJsonFileMap(
     ...(fitted.droppedPieces ?? []).map(({ uid, inventoryID }) => ({
       uid,
       inventoryID,
-      reason: 'too-far' as const,
+      reason:
+        fittedHexMap.shape === 'infinite'
+          ? ('coordinate-limit' as const)
+          : ('too-far' as const),
     })),
   )
-  if (fittedHexMap.shape === 'rectangle') {
+  if (fittedHexMap.shape === 'infinite') {
+    for (const coords of getMapTableFootprintCoords(
+      fittedHexMap,
+      initialBoardPieces,
+    )) {
+      const tableHex = getTableHex(fittedHexMap, initialBoardHexes, coords)
+      if (tableHex) initialBoardHexes[tableHex.id] = tableHex
+    }
+  } else if (fittedHexMap.shape === 'rectangle') {
     initialBoardHexes = generateRectangle(
       fittedHexMap.length,
       fittedHexMap.width,

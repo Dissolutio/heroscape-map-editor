@@ -3,22 +3,23 @@ import type { ThreeEvent } from '@react-three/fiber'
 import React from 'react'
 import { findVoidMatAtTableHex } from '../../../data/voidMat'
 import usePieceHoverState from '../../../hooks/usePieceHoverState'
+import { ReleaseInstanceBuffers } from '../ReleaseInstanceBuffers'
+import { useInstanceCapacity } from '../useInstanceCapacity'
 import useBoundStore from '../../../store/store'
 import { type BoardHex, HexTerrain, SELECT_PEN_MODE } from '../../../types'
-import {
-  HEXGRID_EMPTYHEX_HEIGHT,
-  INSTANCE_LIMIT,
-} from '../../../utils/constants'
+import { HEXGRID_EMPTYHEX_HEIGHT } from '../../../utils/constants'
 import { getBoardHex3DCoords } from '../../../utils/map-utils'
 import {
   pressPieceForDrag,
   reportDragTargetHex,
 } from '../../drag/dragController'
 import { hexTerrainColor } from '../hexColors'
+import { getDreiInstanceUIDs } from '../instance-hex'
 import type {
   BoardHexPieceProps,
   CylinderGeometryArgs,
   DreiCapProps,
+  InstanceRefType,
 } from '../instance-hex'
 
 const baseEmptyCapCylinderArgs: CylinderGeometryArgs = [
@@ -40,21 +41,34 @@ const EmptyHexes = ({
 }: DreiCapProps & {
   onClick: (event: ThreeEvent<MouseEvent>, boardHex: BoardHex) => void
 }) => {
+  const ref = React.useRef<InstanceRefType>(null)
+  const capacity = useInstanceCapacity(boardHexArr.length)
+  React.useLayoutEffect(() => {
+    if (ref.current) {
+      ref.current.userData.boxSelectionInstanceUIDs = getDreiInstanceUIDs(
+        ref.current,
+        boardHexArr.length,
+      )
+    }
+  }, [boardHexArr])
   if (boardHexArr.length === 0) return null
   return (
     <group userData={{ voidMatDragTable: true }}>
       <Instances
         range={boardHexArr.length}
-        limit={INSTANCE_LIMIT}
+        key={capacity}
+        limit={capacity}
+        ref={ref}
         frustumCulled={false} // BUG: otherwise they disappear from view at unexpected angless
         castShadow={false}
         receiveShadow={false}
       >
+        <ReleaseInstanceBuffers meshRef={ref} />
         <cylinderGeometry args={baseEmptyCapCylinderArgs} />
         <meshBasicMaterial transparent opacity={0.5} />
-        {boardHexArr.map((hex, i) => (
+        {boardHexArr.map((hex) => (
           <EmptyHex
-            key={`${hex.id + i}empty`}
+            key={hex.id}
             boardHex={hex}
             onPointerUp={onPointerUp}
             onClick={onClick}
@@ -67,7 +81,7 @@ const EmptyHexes = ({
 
 export default EmptyHexes
 
-function EmptyHex({
+const EmptyHex = React.memo(function EmptyHex({
   boardHex,
   onPointerUp,
   onClick,
@@ -125,9 +139,10 @@ function EmptyHex({
   return (
     <Instance
       ref={ref}
+      userData={{ boxSelectionPieceUID: boardHex.boardPieceUID }}
       onPointerDown={(e: ThreeEvent<PointerEvent>) => {
         const mat = voidMatAtHex()
-        if (mat) pressPieceForDrag(e, mat.uid)
+        pressPieceForDrag(e, mat?.uid, boardHex)
       }}
       onPointerUp={handleUp}
       onClick={(e: ThreeEvent<MouseEvent>) => onClick(e, boardHex)}
@@ -136,10 +151,15 @@ function EmptyHex({
       onPointerMove={(e: ThreeEvent<PointerEvent>) => {
         onPointerMove(e, boardHex)
         if (
-          reportDragTargetHex(boardHex, undefined, {
-            x: e.point.x,
-            z: e.point.z,
-          })
+          reportDragTargetHex(
+            boardHex,
+            undefined,
+            {
+              x: e.point.x,
+              z: e.point.z,
+            },
+            { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
+          )
         ) {
           e.stopPropagation()
         }
@@ -149,4 +169,4 @@ function EmptyHex({
       castShadow={false}
     />
   )
-}
+})

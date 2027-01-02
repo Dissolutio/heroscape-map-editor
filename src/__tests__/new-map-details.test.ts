@@ -5,7 +5,11 @@ import {
   parseMapDataArrayFromCrushed,
 } from '../data/jsonCrush'
 import { inflateBoardPiecesFromIds } from '../utils/map-utils'
-import { makeHexagonScenario, makeRectangleScenario } from '../utils/map-gen'
+import {
+  makeHexagonScenario,
+  makeInfiniteScenario,
+  makeRectangleScenario,
+} from '../utils/map-gen'
 
 describe('new map details', () => {
   it.each([
@@ -67,5 +71,24 @@ describe('new map details', () => {
 
     expect(loaded.hexMap.author).toBe('')
     expect(loaded.hexMap.mapNotes).toBeUndefined()
+  })
+
+  it('creates infinite maps with empty table data and map details', () => {
+    const map = makeInfiniteScenario({
+      mapName: 'Infinite Scenario',
+      author: 'Map Builder',
+      mapNotes: 'Scenario notes',
+    })
+
+    expect(map.hexMap).toMatchObject({
+      name: 'Infinite Scenario',
+      author: 'Map Builder',
+      mapNotes: 'Scenario notes',
+      shape: 'infinite',
+      length: 0,
+      width: 0,
+    })
+    expect(map.boardHexes).toEqual({})
+    expect(map.boardPieces).toEqual([])
   })
 })

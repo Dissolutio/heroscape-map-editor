@@ -69,11 +69,7 @@ export function isInventoryPieceAvailable(
   hasConstraints: boolean,
   aliases: string[] = [],
 ) {
-  if (
-    pieceID === Pieces.voidMarker ||
-    !hasConstraints ||
-    (constrainedInventory[pieceID] ?? 0) > 0
-  ) {
+  if (!hasConstraints || (constrainedInventory[pieceID] ?? 0) > 0) {
     return true
   }
   return aliases.some((alias) => (constrainedInventory[alias] ?? 0) > 0)
@@ -84,6 +80,8 @@ const penModeInventoryAliases: Record<string, string[]> = {
   [Pieces.marvelBroken]: [Pieces.marvel],
   [Pieces.marvelNoUpper]: [Pieces.marvel],
   [Pieces.marvelNoUpperBroken]: [Pieces.marvel],
+  // No set counts Void Markers. They come with the Void Mats.
+  [Pieces.voidMarker]: [Pieces.voidMat],
   [Pieces.laurWallRuin1]: [Pieces.laurWallRuin2, Pieces.laurWallRuin3],
 }
 
@@ -157,5 +155,19 @@ export function getConstrainedLandInventoryByTerrainAndSize(
 ) {
   return getConstrainedLandInventoryByTerrainAndSizeFromInventory(
     getSetConstrainedInventory(setsUsed),
+  )
+}
+
+/**
+ * Whether any piece may be used. The constrained inventory is empty then, which
+ * must not be read as owning nothing.
+ */
+export function isTerrainUnlimited(
+  terrainConstraintSource: TerrainConstraintSource,
+  setsUsed?: string[],
+) {
+  return (
+    terrainConstraintSource === 'none' ||
+    (terrainConstraintSource === 'setsUsed' && !setsUsed?.length)
   )
 }

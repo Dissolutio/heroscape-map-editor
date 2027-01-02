@@ -3,6 +3,7 @@ import type {
   BoardHexes,
   BoardPieces,
   CubeCoordinate,
+  HexMap,
   Piece,
 } from '../types'
 import { HexTerrain, PiecePrefixes, Pieces } from '../types'
@@ -16,15 +17,17 @@ import { cubeToPixel } from '../utils/hex-utils'
 import {
   genBoardHexID,
   getBattlementClickedHexCoords,
-  getRoadWallClickedHexCoords,
 } from '../utils/map-utils'
+import { getTableHex, isWithinInfiniteMapCoordinateLimit } from './tableHex'
 import { addPiece } from './addPiece'
 import { IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 import { GLYPH_SURFACE_MESSAGE } from './overlayCellConflicts'
 import { type IgnoredPieceUIDs, toIgnoredPieceUIDSet } from './ignoredPieceUIDs'
 import {
-  getLaurAddonAllowedRotations,
+  type LaurAddonAim,
   getLaurAddonFeatureId,
+  getLaurAddonAim,
+  getLaurAddonOpenRotations,
   resolveLaurAddonEdge,
 } from './laurAddonPlacement'
 import {
@@ -38,6 +41,7 @@ import {
 } from './laurPillarStacking'
 import { piecesSoFar } from './pieces'
 import { isPortAddonPieceID } from './portPieces'
+import { getPossibleRotationsForPenMode } from '../controls/getPossibleRotationsForPenMode'
 import getPieceTemplateCoords from './rotationTransforms'
 import {
   getDefaultSeatedBasePlacements,
@@ -45,21 +49,43 @@ import {
   getSeatedObstacleDefinition,
 } from './seatedObstacles'
 import { getSmartPlacementAltitude } from './smartPlacement'
+import { getPlacementAltitudeForDisplayedLevel } from './placementLevels'
 import { getTemplateTopLevel } from './vertical-obstruction-templates'
 import { type HexEdgeId, edgeIdFromHex } from './hexGrid/edgesAndNodes'
+import { getPieceEdgeId } from './hexGrid/pieceFeatures'
 import {
   getBlockedHexIDs,
   getEdgeNodePieceColumns,
   getIsBelowTable,
   HANGS_INTO_TABLE_MESSAGE,
-  isPieceSeatedOnFluid,
 } from './hexGrid/pieceCells'
 
 /** The two pieces of state placement reads. */
 export type PlacementBoard = {
   boardHexes: BoardHexes
   boardPieces: BoardPieces
+  hexMap?: Pick<HexMap, 'shape'>
   setsUsed?: readonly string[]
+}
+
+export type PlacementPolicy =
+  { mode: 'smart' } | { mode: 'exact'; displayedLevel: number }
+
+export const getPlacementPolicy = (
+  cameraMode: string,
+  viewingLevel: number,
+): PlacementPolicy =>
+  cameraMode === 'birdsEye'
+    ? { mode: 'exact', displayedLevel: viewingLevel }
+    : { mode: 'smart' }
+
+type PlacementOptions = {
+  ignoreUID?: IgnoredPieceUIDs
+  deferOffMapCheck?: boolean
+  worldPoint?: { x: number; z: number }
+  laurAddonAim?: LaurAddonAim | null
+  edgeId?: HexEdgeId
+  policy?: PlacementPolicy
 }
 
 /** Which of the click rules picked the placement, tried in this order. */
@@ -68,7 +94,8 @@ export type PlacementRule =
   | 'voidMat' // a Void Mat or Marker: always on the table, level 0
   | 'castleCap' // a castle wall or wall walk on a castle wall/arch top
   | 'battlement' // the edge toward the pen rotation, one level down
-  | 'roadWall' // the edge two steps clockwise of it, one level down
+  | 'fortressBanner' // the matching battlement edge and level
+  | 'roadWall' // its own 4 hexes, on what is under them
   | 'ropeLadder' // the clicked hex, one level down
   | 'ladderStack' // a ladder on a ladder: one level up, same rotation
   | 'pillarStack' // a Laur pillar on a matching pillar: 9 up, same rotation
@@ -77,14 +104,17 @@ export type PlacementRule =
 
 export type PlacementBlockedReason =
   | 'notOnCastleWallTop' // only a castle wall or wall walk fits on one
+  | 'fortressBannerAlreadyPlaced'
   | 'castleArchNeedsLand' // an arch's bases are attached: not on a wall top
   | 'pillarShapesDiffer' // square and triangle pillars do not stack
   | 'offMap' // part of the footprint is outside the map
   | 'outOfHeight' // group member below ground or above the highest level
+  | 'coordinateLimit'
   | 'landTileNotOnHex' // canPlaceLandTileOnHex said no
   | 'notAHex' // the pointer handed over something that is not a hex
   | 'duplicateStartZone' // one start zone per support hex and altitude
   | 'duplicatePiece'
+  | 'exactLevelUnavailable'
 
 /** What a refusal tells the user; a reason missing here is silent. */
 export const LAUR_STACKABLE_VARIANT_UNAVAILABLE_MESSAGE =
@@ -94,12 +124,17 @@ export const placementBlockedMessages: Partial<
   Record<PlacementBlockedReason, string>
 > = {
   notOnCastleWallTop: 'Only a castle wall or wall walk fits on a castle wall.',
+  fortressBannerAlreadyPlaced:
+    'Only one Fortress Banner can be attached to a battlement.',
   castleArchNeedsLand: 'A castle arch has its own bases; place it on land.',
   pillarShapesDiffer: 'Triangle and square pillars do not stack.',
   offMap: 'That piece would hang off the edge of the map.',
+  coordinateLimit:
+    'That placement is beyond the safe coordinate limit for infinite maps.',
   outOfHeight:
     'Some pieces would end up below the ground or above the highest level.',
   duplicateStartZone: 'A start zone is already on that hex.',
+  exactLevelUnavailable: 'This piece cannot be placed exactly on that level.',
 }
 
 /**
@@ -152,18 +187,16 @@ export function resolvePlacement(
   pointerHex: BoardHex,
   rotation: number,
   board: PlacementBoard,
-  options: {
-    ignoreUID?: IgnoredPieceUIDs
-    deferOffMapCheck?: boolean
-    worldPoint?: { x: number; z: number }
-    edgeId?: HexEdgeId
-  } = {},
+  options: PlacementOptions = {},
 ): PlacementResolution {
   // e.g. ShipBow used to hand over `{}`; there is nothing to place on
   if (typeof pointerHex?.pieceID !== 'string') return { blocked: 'notAHex' }
+  if (options.policy?.mode === 'exact') {
+    return resolveExactPlacement(piece, pointerHex, rotation, board, options)
+  }
   const isEdgePiece =
     piece.id === Pieces.battlement ||
-    piece.id === Pieces.roadWall ||
+    piece.id === Pieces.fortressBanner ||
     piece.id === Pieces.ropeLadder
   const edgeId = isEdgePiece
     ? (options.edgeId ?? edgeIdFromHex(pointerHex, rotation))
@@ -183,12 +216,131 @@ export function resolvePlacement(
   )
   if (
     !isPlacementBlocked(resolution) &&
+    isOutsideInfiniteMapCoordinateLimit(board.hexMap, resolution)
+  ) {
+    return { blocked: 'coordinateLimit' }
+  }
+  if (
+    !isPlacementBlocked(resolution) &&
     !options.deferOffMapCheck &&
-    hangsOffMap(board.boardHexes, resolution)
+    hangsOffMap(board.boardHexes, resolution, board.hexMap)
   ) {
     return { blocked: 'offMap' }
   }
   return resolution
+}
+
+function resolveExactPlacement(
+  piece: Piece,
+  pointerHex: BoardHex,
+  rotation: number,
+  board: PlacementBoard,
+  options: PlacementOptions,
+): PlacementResolution {
+  if (options.policy?.mode !== 'exact')
+    return { blocked: 'exactLevelUnavailable' }
+  const level = options.policy.displayedLevel
+  const edgePiece =
+    piece.id === Pieces.battlement ||
+    piece.id === Pieces.fortressBanner ||
+    piece.id === Pieces.ropeLadder
+  // Edge rules use the support hex on the displayed level, while ordinary
+  // pieces use the level of their base. Never use the raycast hit's height.
+  const initialAltitude = getPlacementAltitudeForDisplayedLevel(
+    piece,
+    pointerHex,
+    rotation,
+    level,
+    board,
+    options.ignoreUID,
+  )
+  if (initialAltitude === null) return { blocked: 'exactLevelUnavailable' }
+  const supportLevel = edgePiece ? level : initialAltitude
+  const supportID = genBoardHexID({ ...pointerHex, altitude: supportLevel })
+  const support =
+    board.boardHexes[supportID] ??
+    (supportLevel === 0 && board.hexMap
+      ? getTableHex(board.hexMap, board.boardHexes, pointerHex)
+      : undefined)
+  const ignored = toIgnoredPieceUIDSet(options.ignoreUID)
+  const canUseSupport =
+    support &&
+    !ignored.has(support.boardPieceUID ?? '') &&
+    (edgePiece ||
+      isPortAddonPieceID(piece.id) ||
+      (!support.isObstacleOrigin &&
+        !support.isObstacleAuxiliary &&
+        !support.isVerticalClearanceHex &&
+        !support.isObstacleSecondary) ||
+      isSolidTerrainHex(support.terrain) ||
+      isFluidTerrainHex(support.terrain))
+  const hex: BoardHex =
+    canUseSupport && support
+      ? support
+      : {
+          ...pointerHex,
+          id: supportID,
+          altitude: supportLevel,
+          terrain: HexTerrain.empty,
+          pieceID: '',
+          inventoryID: '',
+          boardPieceUID: undefined,
+          isObstacleOrigin: false,
+          isObstacleSecondary: false,
+          isObstacleAuxiliary: false,
+          isVerticalClearanceHex: false,
+          obstacleHeight: undefined,
+        }
+  const edgeId = edgePiece
+    ? (options.edgeId ?? edgeIdFromHex(hex, rotation))
+    : undefined
+  const edgeIndex = edgeId
+    ? Array.from({ length: 6 }, (_, index) => index).find(
+        (index) => edgeIdFromHex(hex, index) === edgeId,
+      )
+    : undefined
+  if (edgeId && edgeIndex === undefined) return { blocked: 'notAHex' }
+  const resolved = resolveByRule(piece, hex, edgeIndex ?? rotation, board, {
+    ...options,
+    edgeId,
+  })
+  if (isPlacementBlocked(resolved)) return resolved
+  const altitude = getPlacementAltitudeForDisplayedLevel(
+    piece,
+    resolved.coords,
+    resolved.rotation,
+    level,
+    board,
+    options.ignoreUID,
+  )
+  if (altitude === null) return { blocked: 'exactLevelUnavailable' }
+  // A port or stack rule can change rotation or anchor, but must never
+  // relocate the piece vertically to the hovered attachment.
+  const exact = { ...resolved, altitude }
+  if (
+    getIsBelowTable({
+      inventoryID: piece.id,
+      pieceCoords: exact.coords,
+      rotation: exact.rotation,
+      altitude,
+    })
+  )
+    return { blocked: 'outOfHeight' }
+  if (isOutsideInfiniteMapCoordinateLimit(board.hexMap, exact)) {
+    return { blocked: 'coordinateLimit' }
+  }
+  if (
+    !options.deferOffMapCheck &&
+    hangsOffMap(board.boardHexes, exact, board.hexMap)
+  ) {
+    return { blocked: 'offMap' }
+  }
+  if (
+    altitude + Math.max(piece.height, getTemplateTopLevel(piece.id)) >
+    HEXGRID_MAX_ALTITUDE
+  )
+    return { blocked: 'outOfHeight' }
+  return exact
 }
 
 export function resolvePlacementPlan(
@@ -196,14 +348,58 @@ export function resolvePlacementPlan(
   pointerHex: BoardHex,
   rotation: number,
   board: PlacementBoard,
-  options: {
-    ignoreUID?: IgnoredPieceUIDs
-    deferOffMapCheck?: boolean
-    worldPoint?: { x: number; z: number }
-    edgeId?: HexEdgeId
-  } = {},
+  options: PlacementOptions = {},
 ): PlacementPlan {
   const definition = getSeatedObstacleDefinition(piece.id, board.setsUsed)
+  if (options.policy?.mode === 'exact' && definition?.baseMode === 'separate') {
+    const resolution = resolvePlacement(
+      piece,
+      pointerHex,
+      rotation,
+      board,
+      options,
+    )
+    if (isPlacementBlocked(resolution)) return { resolution }
+    const layouts = getDefaultSeatedBasePlacements(
+      piece.id,
+      resolution.coords,
+      resolution.rotation,
+      board.setsUsed,
+    )
+    const existing = getExistingSeatedBases(
+      piece.id,
+      resolution.coords,
+      resolution.rotation,
+      board.boardHexes,
+      board.boardPieces,
+      board.setsUsed,
+    ).filter((base) => base.surfaceAltitude === resolution.altitude)
+    const automaticBases: ResolvedPlacement[] = []
+    for (const layout of layouts) {
+      if (
+        existing.some(
+          ({ boardPiece }) =>
+            definition.baseFootprint !== 'one-per-hex' ||
+            (boardPiece.pieceCoords.q === layout.coords.q &&
+              boardPiece.pieceCoords.r === layout.coords.r &&
+              boardPiece.pieceCoords.s === layout.coords.s),
+        )
+      )
+        continue
+      const altitude = getPlacementAltitudeForDisplayedLevel(
+        layout.piece,
+        layout.coords,
+        layout.rotation,
+        resolution.altitude,
+        board,
+        options.ignoreUID,
+      )
+      if (altitude === null)
+        return { resolution: { blocked: 'exactLevelUnavailable' } }
+      automaticBases.push({ ...layout, altitude, rule: 'land' })
+    }
+    return { resolution, ...(automaticBases.length ? { automaticBases } : {}) }
+  }
   if (definition?.baseMode !== 'separate') {
     return {
       resolution: resolvePlacement(piece, pointerHex, rotation, board, options),
@@ -293,6 +489,7 @@ export function resolvePlacementPlan(
       piece: automaticBase.piece,
       boardHexes: simulatedHexes,
       boardPieces: simulatedPieces,
+      hexMap: board.hexMap,
       pieceCoords: automaticBase.coords,
       placementAltitude: automaticBase.altitude,
       rotation: automaticBase.rotation,
@@ -354,9 +551,7 @@ export function resolvePlacementPlan(
 /**
  * Whether any hex of the piece's footprint is outside the map. Every map
  * position has a table hex at altitude 0, and nothing removes those.
- * Battlements and road walls sit on an edge of the clicked hex, so only
- * that hex counts for them, and it is on the map: their stored coords are
- * the neighbour across that edge.
+ * Battlements and road walls retain their rim exception.
  */
 export function hangsOffMap(
   boardHexes: BoardHexes,
@@ -365,14 +560,38 @@ export function hangsOffMap(
     coords,
     rotation,
   }: Pick<ResolvedPlacement, 'piece' | 'coords' | 'rotation'>,
+  hexMap?: Pick<HexMap, 'shape'>,
 ) {
   if (piece.id === Pieces.battlement || piece.id === Pieces.roadWall) {
     return false
   }
   return isFootprintOffMap(
-    (hex) => Boolean(boardHexes[genBoardHexID({ ...hex, altitude: 0 })]),
+    (hex) =>
+      hexMap
+        ? Boolean(getTableHex(hexMap, boardHexes, hex))
+        : Boolean(boardHexes[genBoardHexID({ ...hex, altitude: 0 })]),
     { piece, coords, rotation },
   )
+}
+
+export function isOutsideInfiniteMapCoordinateLimit(
+  hexMap: Pick<HexMap, 'shape'> | undefined,
+  {
+    piece,
+    coords,
+    rotation,
+  }: Pick<ResolvedPlacement, 'piece' | 'coords' | 'rotation'>,
+) {
+  if (hexMap?.shape !== 'infinite') return false
+  if (piece.id === Pieces.battlement || piece.id === Pieces.roadWall) {
+    return !isWithinInfiniteMapCoordinateLimit(coords)
+  }
+  return getPieceTemplateCoords({
+    clickedHex: coords,
+    rotation,
+    template: piece.template,
+    isVsTile: false,
+  }).some((hex) => !isWithinInfiniteMapCoordinateLimit(hex))
 }
 
 export function isFootprintOffMap(
@@ -396,15 +615,19 @@ function resolveByRule(
   piece: Piece,
   pointerHex: BoardHex,
   rotation: number,
-  { boardHexes, boardPieces }: PlacementBoard,
+  { boardHexes, boardPieces, hexMap }: PlacementBoard,
   {
+    policy,
     ignoreUID,
     worldPoint,
+    laurAddonAim,
     edgeId,
   }: {
     ignoreUID?: IgnoredPieceUIDs
     worldPoint?: { x: number; z: number }
+    laurAddonAim?: LaurAddonAim | null
     edgeId?: HexEdgeId
+    policy?: PlacementPolicy
   },
 ): PlacementResolution {
   const hex = pointerHex
@@ -447,6 +670,7 @@ function resolveByRule(
     getSmartPlacementAltitude({
       boardHexes,
       boardPieces,
+      hexMap,
       piece,
       pieceCoords: coords,
       altitude: clickedAltitude,
@@ -466,21 +690,48 @@ function resolveByRule(
         ? hoveredAddon
         : undefined
     const requestedRotation = stackBase?.rotation ?? rotation
-    const edge = resolveLaurAddonEdge(
-      coords,
-      worldPoint ?? { x: center.x, z: center.y },
-      requestedRotation,
-      getLaurAddonAllowedRotations(piece.id, hex),
-    )
-    const resolvedRotation = edge?.rotation ?? requestedRotation
+    const stackEdge = stackBase
+      ? resolveLaurAddonEdge(
+          coords,
+          worldPoint ?? { x: center.x, z: center.y },
+          requestedRotation,
+          getPossibleRotationsForPenMode(piece.id),
+        )
+      : null
     const canStackOnHoveredAddon =
       stackBase &&
-      edge?.featureId ===
+      stackEdge?.featureId ===
         getLaurAddonFeatureId(stackBase.pieceCoords, stackBase.rotation)
+    const candidates = stackBase
+      ? []
+      : getLaurAddonOpenRotations(
+          piece.id,
+          hex,
+          clickedAltitude,
+          boardPieces,
+          ignoreUID,
+        )
+    const previousAim =
+      laurAddonAim?.pieceID === piece.id && laurAddonAim.hexID === hex.id
+        ? laurAddonAim
+        : null
+    const aim = getLaurAddonAim(
+      previousAim,
+      piece.id,
+      hex,
+      worldPoint ?? { x: center.x, z: center.y },
+      candidates,
+      requestedRotation,
+    )
+    const resolvedRotation = stackBase
+      ? (stackEdge?.rotation ?? requestedRotation)
+      : (aim?.rotation ?? requestedRotation)
     return at(
       'laurAddon',
-      canStackOnHoveredAddon
-        ? getLaurAddonStackAltitude(stackBase.altitude)
+      stackBase
+        ? canStackOnHoveredAddon
+          ? getLaurAddonStackAltitude(stackBase.altitude)
+          : clickedAltitude
         : clickedAltitude,
       resolvedRotation,
     )
@@ -510,21 +761,36 @@ function resolveByRule(
       getBattlementClickedHexCoords(clickedHex, rotation),
     )
   }
-  if (piece.id === Pieces.roadWall) {
-    const roadWallCoords = getRoadWallClickedHexCoords(clickedHex, rotation)
-    const altitude = isPieceSeatedOnFluid(
-      {
-        inventoryID: piece.id,
-        pieceCoords: roadWallCoords,
-        rotation,
-        altitude: clickedAltitude,
-      },
-      boardHexes,
-      boardPieces,
+  if (piece.id === Pieces.fortressBanner) {
+    const battlement = boardPieces.find(
+      (candidate) =>
+        candidate.inventoryID === Pieces.battlement &&
+        candidate.altitude === clickedAltitude - 1 &&
+        getPieceEdgeId(candidate) === edgeId,
     )
-      ? clickedAltitude
-      : clickedAltitude - 1
-    return at('roadWall', altitude, rotation, roadWallCoords)
+    // Without one it stands on that edge of the hex, unsupported
+    if (!battlement) return at('fortressBanner', clickedAltitude)
+    const ignoredUIDs = toIgnoredPieceUIDSet(ignoreUID)
+    const alreadyHasBanner = boardPieces.some(
+      (candidate) =>
+        candidate.inventoryID === Pieces.fortressBanner &&
+        !ignoredUIDs.has(candidate.uid) &&
+        candidate.altitude === battlement.altitude &&
+        candidate.rotation === battlement.rotation &&
+        candidate.pieceCoords.q === battlement.pieceCoords.q &&
+        candidate.pieceCoords.r === battlement.pieceCoords.r &&
+        candidate.pieceCoords.s === battlement.pieceCoords.s,
+    )
+    if (alreadyHasBanner) return { blocked: 'fortressBannerAlreadyPlaced' }
+    return at(
+      'fortressBanner',
+      battlement.altitude,
+      battlement.rotation,
+      battlement.pieceCoords,
+    )
+  }
+  if (piece.id === Pieces.roadWall) {
+    return at('roadWall', smartAltitude())
   }
   if (piece.id === Pieces.ropeLadder) {
     return at('ropeLadder', clickedAltitude - 1)
@@ -542,13 +808,35 @@ function resolveByRule(
     )
     return at('pillarStack', stackAltitude, clickedHex.pieceRotation)
   }
-  // LAND TILE: solid or fluid (includes ship bow buildable sections). Gated so solid
-  // can't land on a half-level fluid cap, and both must target a hoverable land hex.
+  // LAND TILE: solid or fluid (includes ship bow buildable sections). Solid can't
+  // sit only on whole-level fluid caps. A tile with a hex anywhere else may, even
+  // when the pointer is over the fluid.
   if (isSolidTerrainHex(piece.terrain) || isFluidTerrainHex(piece.terrain)) {
-    if (!canPlaceLandTileOnHex(piece.terrain, hex.terrain, hex.altitude)) {
-      return { blocked: 'landTileNotOnHex' }
+    const altitude = smartAltitude()
+    let isAllowedHere = canPlaceLandTileOnHex(
+      piece.terrain,
+      hex.terrain,
+      hex.altitude,
+    )
+    if (!isAllowedHere && isFluidTerrainHex(hex.terrain)) {
+      // In 2D the level is given, so the smart one doesn't count.
+      const level = policy?.mode === 'exact' ? clickedAltitude : altitude
+      isAllowedHere = getPieceTemplateCoords({
+        clickedHex: coords,
+        rotation,
+        template: piece.template,
+        isVsTile: false,
+      }).some((footprintHex) =>
+        canPlaceLandTileOnHex(
+          piece.terrain,
+          boardHexes[genBoardHexID({ ...footprintHex, altitude: level })]
+            ?.terrain,
+          level,
+        ),
+      )
     }
-    return at('land', smartAltitude())
+    if (!isAllowedHere) return { blocked: 'landTileNotOnHex' }
+    return at('land', altitude)
   }
   return at('default', smartAltitude())
 }
@@ -611,7 +899,15 @@ export function evaluatePlacement(
     isVsTile: false,
   })
   const footprintHexes = footprint.map((hex) => ({ ...hex, altitude }))
-  if (hangsOffMap(board.boardHexes, resolution)) {
+  if (isOutsideInfiniteMapCoordinateLimit(board.hexMap, resolution)) {
+    return {
+      status: 'blocked',
+      displacedUIDs: [],
+      footprintHexes,
+      reason: 'coordinateLimit',
+    }
+  }
+  if (hangsOffMap(board.boardHexes, resolution, board.hexMap)) {
     return {
       status: 'blocked',
       displacedUIDs: [],
@@ -707,6 +1003,7 @@ export function evaluatePlacement(
     uid: PROBE_UID,
     conflictBoardHexes: board.boardHexes,
     conflictBoardPieces: board.boardPieces,
+    hexMap: board.hexMap,
     glyphsFollowLand,
   }
   const strict = addPiece({ ...args, boardHexes: localHexes })
@@ -821,6 +1118,7 @@ export function evaluatePlacementPlan(
       piece: automaticBase.piece,
       boardHexes: workingBoard.boardHexes,
       boardPieces: workingBoard.boardPieces,
+      hexMap: workingBoard.hexMap,
       pieceCoords: automaticBase.coords,
       placementAltitude: automaticBase.altitude,
       rotation: automaticBase.rotation,

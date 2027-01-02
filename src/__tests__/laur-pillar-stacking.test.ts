@@ -9,6 +9,8 @@ import {
 } from '../data/laurPillarStacking'
 import { countPiecesUsedWithLaurStacking } from '../inventory/laurInventoryReconcile'
 import type { BoardPiece } from '../types'
+import laurScene from '../icon-studio/category-maps/Laur_Wall.json'
+import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
 import { Pieces } from '../types'
 
 const coords = { q: 0, r: 0, s: 0 }
@@ -50,6 +52,21 @@ describe('Laur pillar stacking', () => {
     const lower = pillar('lower', Pieces.laurWallTrianglePillar, 1)
     const upper = pillar('upper', Pieces.laurWallPillarStackable, 10)
     expect(hasSupportingLaurPillar([lower], upper)).toBe(false)
+  })
+
+  it('recognizes support in the studio scene independently of the editor board', () => {
+    const board = rebuildBoardStateFromPieces(laurScene.boardPieces)
+    const pillars = board.boardPieces.filter((piece) =>
+      isLaurPillarID(piece.inventoryID),
+    )
+    expect(pillars).toHaveLength(4)
+    for (const piece of pillars) {
+      expect(hasSupportingLaurPillar(board.boardPieces, piece)).toBe(
+        piece.altitude === 8,
+      )
+      if (piece.altitude === 8)
+        expect(hasSupportingLaurPillar([], piece)).toBe(false)
+    }
   })
 
   it('reconciles inventory counts using the eight-level stack step', () => {

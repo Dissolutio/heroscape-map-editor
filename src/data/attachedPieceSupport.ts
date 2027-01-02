@@ -13,6 +13,7 @@ import {
   hexUtilsRotateAroundOrigin_000,
 } from '../utils/hex-utils'
 import { genBoardHexID } from '../utils/map-utils'
+import { getFortressBannerBattlement } from './fortressBanner'
 import { isPieceSeatedOnFluid } from './hexGrid/pieceCells'
 import { getPieceEdgeAnchor } from './hexGrid/pieceFeatures'
 import {
@@ -63,6 +64,7 @@ const ATTACHED_PIECE_IDS: ReadonlySet<string> = new Set([
   Pieces.ladder,
   Pieces.ropeLadder,
   Pieces.battlement,
+  Pieces.fortressBanner,
   Pieces.roadWall,
 ])
 
@@ -92,7 +94,7 @@ export function buildLadderIndex(boardPieces: BoardPieces): LadderIndex {
 
 export type AttachedPieceSupportOptions = Pick<
   PieceSupportOptions,
-  'isSupportedProvider'
+  'isSupportedProvider' | 'onSupportProvider'
 > & {
   /** Prebuilt once per board; built here when omitted. */
   ladderIndex?: LadderIndex
@@ -163,11 +165,16 @@ export function getAttachedPieceSupport(
   }
 
   const { isSupportedProvider } = options
-  const isLand = (hex: BoardHex | undefined) =>
-    hex !== undefined &&
-    !hex.isVerticalClearanceHex &&
-    (isSolidTerrainHex(hex.terrain) || isFluidTerrainHex(hex.terrain)) &&
-    (!isSupportedProvider || isSupportedProvider(hex.boardPieceUID ?? ''))
+  const isLand = (hex: BoardHex | undefined) => {
+    const uid = hex?.boardPieceUID ?? ''
+    const isLand =
+      hex !== undefined &&
+      !hex.isVerticalClearanceHex &&
+      (isSolidTerrainHex(hex.terrain) || isFluidTerrainHex(hex.terrain)) &&
+      (!isSupportedProvider || isSupportedProvider(uid))
+    if (isLand && uid) options.onSupportProvider?.(uid)
+    return isLand
+  }
   const isHeldAt = (hex: SupportLevelHex) =>
     isLand(board.boardHexes[genBoardHexID(hex)])
   const unsupported = (reason: SupportReason): PieceSupport => ({
@@ -178,7 +185,7 @@ export function getAttachedPieceSupport(
   if (inventoryID === Pieces.ladder) {
     const index = options.ladderIndex ?? buildLadderIndex(board.boardPieces)
     const hexes = getLadderStack(candidate, index).flatMap(getLadderInterlocks)
-    return hexes.some(isHeldAt)
+    return hexes.map(isHeldAt).some(Boolean)
       ? { supported: true }
       : unsupported({ code: 'ladderStackNotAnchored', inventoryID, hexes })
   }
@@ -202,6 +209,16 @@ export function getAttachedPieceSupport(
     return hexes.length === 0
       ? { supported: true }
       : unsupported({ code: 'missingRoadWallInterlocks', inventoryID, hexes })
+  }
+
+  if (inventoryID === Pieces.fortressBanner) {
+    return getFortressBannerBattlement(candidate, board.boardPieces)
+      ? { supported: true }
+      : unsupported({
+          code: 'missingFortressBannerBattlement',
+          inventoryID,
+          hexes: [],
+        })
   }
 
   // Battlement: the hex its edge belongs to. Rope ladder: its own hex.

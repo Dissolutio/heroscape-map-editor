@@ -47,7 +47,8 @@ export function formatMapPhysicalSize(size: MapPhysicalSize) {
 export function getMapPhysicalSize(
   hexMap: MapPhysicalSizeInput,
 ): MapPhysicalSize {
-  const radius = Math.max(hexMap.length, hexMap.width) - 1
+  const hexesPerSide = Math.max(hexMap.length, hexMap.width)
+  const radius = hexesPerSide - 1
   const coords =
     hexMap.shape === 'hexagon'
       ? hexUtilsGenHexagonGrid(radius, hexMap.originQ, hexMap.originR)
@@ -82,7 +83,7 @@ export function getMapPhysicalSize(
   const diagonalIn = Math.hypot(widthIn, lengthIn)
   const label =
     hexMap.shape === 'hexagon'
-      ? `Hexagon, radius ${radius}`
+      ? `Hexagon, ${hexesPerSide} hex${hexesPerSide === 1 ? '' : 'es'} per side`
       : `Length ${hexMap.length} · Width ${hexMap.width} hexes`
 
   return {

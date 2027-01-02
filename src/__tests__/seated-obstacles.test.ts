@@ -227,7 +227,8 @@ describe('seated obstacle groups', () => {
       expect.objectContaining({
         message:
           'Merged 1 hand-placed bases into the outcrops, glaciers or hives sitting on them.',
-        variant: 'info',
+        variant: 'warning',
+        persist: true,
       }),
     )
   })

@@ -10,12 +10,13 @@ import {
 import { cn } from '@/lib/utils'
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
-import ReactCrop, { type Crop, type PixelCrop } from 'react-image-crop'
+import { ReactCrop, type Crop, type PixelCrop } from 'react-image-crop'
 import { MdCloudUpload } from 'react-icons/md'
 import { useSnackbar } from 'notistack'
 import 'react-image-crop/dist/ReactCrop.css'
 import { canvasToMapPortrait } from '../utils/mapPortrait'
 import useBoundStore, { saveMapPortraitWithoutUndo } from '../store/store'
+import { notifyMustRead } from '../utils/notifyMustRead'
 import { useMuiMediaQuery } from './useMuiMediaQuery'
 import {
   cropRectToNaturalPixels,
@@ -29,6 +30,7 @@ function renderCroppedPortrait(
   image: HTMLImageElement,
   crop: { x: number; y: number; width: number; height: number },
   preserveAlpha: boolean,
+  fullResolution = false,
 ) {
   const canvas = document.createElement('canvas')
   canvas.width = crop.width
@@ -48,22 +50,37 @@ function renderCroppedPortrait(
     crop.width,
     crop.height,
   )
-  return canvasToMapPortrait(canvas, crop.width, crop.height, preserveAlpha)
+  return fullResolution
+    ? canvas.toDataURL('image/png')
+    : canvasToMapPortrait(canvas, crop.width, crop.height, preserveAlpha)
 }
 
 function imageSupportsAlpha(imageSrc: string) {
   return /^data:image\/(?:png|webp|gif|avif);/i.test(imageSrc)
 }
 
-export default function CropMapPortraitDialog() {
-  const isOpen =
+export default function CropMapPortraitDialog({
+  open,
+  picture,
+  onSave,
+  onClose,
+}: {
+  open?: boolean
+  picture?: string
+  onSave?: (picture: string) => void
+  onClose?: () => void
+} = {}) {
+  const isStoreOpen =
     useBoundStore((state) => state.currentDialog) === DIALOGS.cropMapPortrait
-  const portrait = useBoundStore(
+  const storedPortrait = useBoundStore(
     (state) => state.hexMap.mapPortraitBase64 ?? '',
   )
+  const isOpen = open ?? isStoreOpen
+  const portrait = picture ?? storedPortrait
   const closeCropDialog = useBoundStore(
     (state) => state.closeCropMapPortraitDialog,
   )
+  const closeDialog = onClose ?? closeCropDialog
   const { isLargeScreenWidth, isSmallScreenWidth } = useMuiMediaQuery()
   const { enqueueSnackbar } = useSnackbar()
   const imageRef = useRef<HTMLImageElement>(null)
@@ -165,25 +182,30 @@ export default function CropMapPortraitDialog() {
         if (!completedCrop) return
         naturalCrop = cropRectToNaturalPixels(completedCrop, imageSize)
       }
-      saveMapPortraitWithoutUndo(
-        renderCroppedPortrait(image, naturalCrop, preserveAlpha),
+      const result = renderCroppedPortrait(
+        image,
+        naturalCrop,
+        preserveAlpha,
+        Boolean(onSave),
       )
-      closeCropDialog()
+      if (onSave) onSave(result)
+      else saveMapPortraitWithoutUndo(result)
+      closeDialog()
     } catch (error) {
       console.error('Failed to save map picture crop', error)
-      enqueueSnackbar({
-        message: 'Could not save the map picture. Please try again.',
-        variant: 'error',
-      })
+      notifyMustRead(
+        enqueueSnackbar,
+        'Could not save the map picture. Please try again.',
+        'error',
+        'map-save-error',
+      )
     }
   }
 
   return (
     <Dialog
       open={isOpen}
-      onOpenChange={(open) => {
-        if (!open) closeCropDialog()
-      }}
+      onOpenChange={(nextOpen) => !nextOpen && closeDialog()}
     >
       <DialogContent size="lg" fullWidth fullScreen={!isLargeScreenWidth}>
         <DialogHeader>
@@ -303,14 +325,13 @@ export default function CropMapPortraitDialog() {
           </section>
         </DialogBody>
         <DialogFooter>
-          <Button onClick={closeCropDialog}>Cancel</Button>
+          <Button onClick={closeDialog}>Cancel</Button>
           <Button onClick={() => handleSave(true)} disabled={!imageSize}>
             Use full picture
           </Button>
           <Button
             onClick={() => handleSave()}
             disabled={!imageSize || !completedCrop || !previewSrc}
-            // biome-ignore lint/a11y/noAutofocus: the main action
             autoFocus
             variant="default"
           >

@@ -1,8 +1,6 @@
 import {
   MdAdd,
   MdDeleteOutline,
-  MdExpandLess,
-  MdExpandMore,
   MdFlag,
   MdOpenWith,
   MdRedo,
@@ -161,7 +159,12 @@ export default function ActionLog() {
     () => new Set(),
   )
   const listRef = useRef<HTMLDivElement>(null)
+  const sectionRef = useRef<HTMLElement>(null)
   const previousLength = useRef(entries.length)
+  const latestEntryID = entries[entries.length - 1]?.id
+  const latestEntry = entries[entries.length - 1]
+  const previousLatestEntryID = useRef(latestEntryID)
+  const [hasNewAction, setHasNewAction] = useState(false)
   const previousShiftLength = useRef(entries.length)
   const [isListSettling, setIsListSettling] = useState(false)
   const expireEntry = useCallback((id: string) => {
@@ -170,6 +173,37 @@ export default function ActionLog() {
       return new Set(expired).add(id)
     })
   }, [])
+
+  useEffect(() => {
+    if (!latestEntryID || latestEntryID === previousLatestEntryID.current) {
+      return
+    }
+    previousLatestEntryID.current = latestEntryID
+    setHasNewAction(true)
+    const timeout = window.setTimeout(() => setHasNewAction(false), 700)
+    return () => window.clearTimeout(timeout)
+  }, [latestEntryID])
+
+  useEffect(() => {
+    if (!isExpanded) return
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !sectionRef.current?.contains(event.target)
+      ) {
+        setIsExpanded(false)
+      }
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsExpanded(false)
+    }
+    document.addEventListener('pointerdown', closeOnOutsidePointer)
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer)
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [isExpanded])
 
   useEffect(() => {
     if (isExpanded && entries.length > previousLength.current) {
@@ -209,11 +243,9 @@ export default function ActionLog() {
   const visibleEntries = entries
     .slice(firstVisible, endVisible)
     .filter((entry) => isExpanded || !expiredEntryIDs.has(entry.id))
-  const hasFocusWithin = (element: HTMLElement) =>
-    element.contains(document.activeElement)
-
   return (
     <section
+      ref={sectionRef}
       aria-label="Action log"
       className={[
         'action-log',
@@ -222,74 +254,71 @@ export default function ActionLog() {
       ]
         .filter(Boolean)
         .join(' ')}
-      onMouseEnter={() => setIsExpanded(true)}
-      onFocusCapture={() => setIsExpanded(true)}
-      onMouseLeave={(event) => {
-        if (!hasFocusWithin(event.currentTarget)) setIsExpanded(false)
-      }}
-      onBlur={(event) => {
-        if (!hasFocusWithin(event.currentTarget)) setIsExpanded(false)
-      }}
     >
-      <SavedSelections />
-      {entries.length > 0 && (
-        <>
-          <div
-            aria-live="polite"
-            aria-relevant="additions text"
-            className={[
-              'action-log__list',
-              isListSettling && 'action-log__list--settling',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            id="action-log-entries"
-            onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
-            onWheel={(event) => {
-              event.stopPropagation()
-            }}
-            ref={listRef}
-            role="log"
-            tabIndex={isExpanded ? 0 : -1}
-          >
-            {isExpanded && firstVisible > 0 && (
-              <div
-                aria-hidden="true"
-                style={{ height: firstVisible * ROW_HEIGHT }}
-              />
-            )}
-            {visibleEntries.map((entry) => (
-              <MemoizedActionRow
-                entry={entry}
-                isNewest={entry.id === entries[entries.length - 1]?.id}
-                isExpanded={isExpanded}
-                onExpire={expireEntry}
-                key={entry.id}
-              />
-            ))}
-            {isExpanded && endVisible < entries.length && (
-              <div
-                aria-hidden="true"
-                style={{ height: (entries.length - endVisible) * ROW_HEIGHT }}
-              />
-            )}
-          </div>
-          <button
-            aria-controls="action-log-entries"
-            aria-expanded={isExpanded}
-            aria-label={
-              isExpanded ? 'Collapse action log' : 'Expand action log'
-            }
-            className="action-log__toggle"
-            onClick={() => setIsExpanded((expanded) => !expanded)}
-            onFocus={() => setIsExpanded(true)}
-            type="button"
-          >
-            <span>Recent actions</span>
-            {isExpanded ? <MdExpandLess /> : <MdExpandMore />}
-          </button>
-        </>
+      {isExpanded && <SavedSelections onRecall={() => setIsExpanded(false)} />}
+      {isExpanded && entries.length > 0 && (
+        <div
+          aria-live="polite"
+          aria-relevant="additions text"
+          className={[
+            'action-log__list',
+            isListSettling && 'action-log__list--settling',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          id="action-log-entries"
+          onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+          onWheel={(event) => {
+            event.stopPropagation()
+          }}
+          ref={listRef}
+          role="log"
+        >
+          {firstVisible > 0 && (
+            <div
+              aria-hidden="true"
+              style={{ height: firstVisible * ROW_HEIGHT }}
+            />
+          )}
+          {visibleEntries.map((entry) => (
+            <MemoizedActionRow
+              entry={entry}
+              isNewest={entry.id === entries[entries.length - 1]?.id}
+              isExpanded={isExpanded}
+              onExpire={expireEntry}
+              key={entry.id}
+            />
+          ))}
+          {endVisible < entries.length && (
+            <div
+              aria-hidden="true"
+              style={{ height: (entries.length - endVisible) * ROW_HEIGHT }}
+            />
+          )}
+        </div>
       )}
+      <button
+        aria-controls={
+          isExpanded && entries.length > 0 ? 'action-log-entries' : undefined
+        }
+        aria-expanded={isExpanded}
+        aria-label={isExpanded ? 'Close action log' : 'Show action log'}
+        className="action-log__toggle"
+        onClick={() => setIsExpanded((expanded) => !expanded)}
+        type="button"
+      >
+        <span
+          aria-hidden="true"
+          className={[
+            'action-log__dot',
+            latestEntry && `action-log__dot--${latestEntry.kind}`,
+            hasNewAction && 'action-log__dot--pulse',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          key={latestEntryID}
+        />
+      </button>
     </section>
   )
 }

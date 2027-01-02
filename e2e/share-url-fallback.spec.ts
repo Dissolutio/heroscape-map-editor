@@ -1,3 +1,4 @@
+import { openDrawer } from './drawer'
 import { expect, mapUrl, test, waitForAppReady } from './fixtures'
 import { FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS } from './fixture-map'
 
@@ -15,6 +16,16 @@ test('copies a reduced link and leaves the editor map unchanged', async ({
   )
   await waitForAppReady(page)
 
+  const sizeSummary = page.getByRole('alert').filter({
+    hasText: 'Hexoscape has adjusted your map dimensions to fit all pieces',
+    has: page.getByRole('button', { name: 'Dismiss', exact: true }),
+  })
+  await expect(sizeSummary).toBeVisible()
+  await sizeSummary
+    .getByRole('button', { name: 'Dismiss', exact: true })
+    .click()
+  await expect(sizeSummary).toHaveCount(0)
+
   const originalPieces = await page.evaluate(() =>
     window.__TEST__?.listPieces(),
   )
@@ -25,7 +36,7 @@ test('copies a reduced link and leaves the editor map unchanged', async ({
     FIXTURE_PIECE_IDS.length + startZoneIDs.length,
   )
 
-  await page.getByRole('tab', { name: 'File' }).click()
+  await openDrawer(page)
   await page.getByRole('button', { name: /share map url/i }).click()
   await page.getByRole('button', { name: 'Copy URL' }).click()
 

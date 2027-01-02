@@ -89,14 +89,14 @@ function VsArch({
   )
 }
 
-export function CastleArchPreview({ isDoor }: { isDoor: boolean }) {
-  return (
-    <VsArch
-      isDoor={isDoor}
-      isHighlighted={false}
-      opacity={PIECE_PREVIEW_OPACITY}
-    />
-  )
+export function CastleArchPreview({
+  isDoor,
+  opacity = PIECE_PREVIEW_OPACITY,
+}: {
+  isDoor: boolean
+  opacity?: number
+}) {
+  return <VsArch isDoor={isDoor} isHighlighted={false} opacity={opacity} />
 }
 export function CastleArch({ boardHex, onPointerUp }: Props) {
   // Loaded only for the invisible cap click targets used to paint on arch tops.
@@ -104,15 +104,12 @@ export function CastleArch({ boardHex, onPointerUp }: Props) {
   const { nodes } = useDisposableGLTF('/castle-arch-handmade.glb') as any
   const capUserData = fortressCapUserData(boardHex.boardPieceUID ?? '')
   const boardHexes = useBoundStore((s) => s.boardHexes)
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
-  const isSelected = selectedPieceIDs.includes(boardHex?.boardPieceUID ?? '')
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
   const { onPointerEnter, onPointerOut } = usePieceHoverState()
-  const isHighlighted = hoveredPieceID === boardHex?.boardPieceUID || isSelected
+  const isHighlighted = false
   const isDoor = !(boardHex.inventoryID === Pieces.castleArchNoDoor)
   const middleBaseHex = () => {
     const middleCube = hexUtilsAdd(

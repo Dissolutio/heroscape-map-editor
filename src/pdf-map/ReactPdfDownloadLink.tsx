@@ -5,7 +5,9 @@ import { useSnackbar } from 'notistack'
 import { getObjectiveMarkerExportWarning } from '../data/objectiveMarkerExportWarning'
 import useBoundStore from '../store/store'
 import { withoutUndrawnExportPieces } from '../pdf-svg-shared/undrawnExportPieces'
+import { getExportViewport } from '../pdf-svg-shared/exportViewport'
 import { makeBuriedMarksByUID } from '../utils/tileMarks'
+import { getMapFilename } from '../utils/mapFilename'
 import { PdfMapLevels6PerPage } from './PdfMap6LevelsPerPage'
 import { registerPdfFonts } from './registerPdfFonts'
 
@@ -19,6 +21,16 @@ export const ReactPdfDownloadLink = (props: PropsWithChildren) => {
     [storeBoardHexes, storeBoardPieces],
   )
   const hexMap = useBoundStore((s) => s.hexMap)
+  const exportPaddingHexes = useBoundStore((s) => s.exportPaddingHexes)
+  const viewport = useMemo(
+    () =>
+      getExportViewport(
+        boardPieces,
+        hexMap.objectiveMarkers ?? [],
+        exportPaddingHexes,
+      ),
+    [boardPieces, hexMap.objectiveMarkers, exportPaddingHexes],
+  )
   const { enqueueSnackbar } = useSnackbar()
   const warnAboutMarkerOverlaps = () => {
     const warning = getObjectiveMarkerExportWarning(
@@ -51,10 +63,14 @@ export const ReactPdfDownloadLink = (props: PropsWithChildren) => {
     () => makeBuriedMarksByUID(boardHexes, boardPieces),
     [boardHexes, boardPieces],
   )
+  if ('error' in viewport) return <p role="alert">{viewport.error}</p>
   return (
     <PDFDownloadLink
       document={
-        <Document key={genericTerrainColorsKey} title={hexMap.name}>
+        <Document
+          key={`${genericTerrainColorsKey}|${exportPaddingHexes}`}
+          title={hexMap.name}
+        >
           <PdfMapLevels6PerPage
             boardHexes={boardHexes}
             boardPieces={boardPieces}
@@ -72,7 +88,7 @@ export const ReactPdfDownloadLink = (props: PropsWithChildren) => {
           />
         </Document>
       }
-      fileName={`${hexMap.name}.pdf`}
+      fileName={`${getMapFilename(hexMap.name, hexMap.author)}.pdf`}
       onClick={warnAboutMarkerOverlaps}
     >
       {props.children}

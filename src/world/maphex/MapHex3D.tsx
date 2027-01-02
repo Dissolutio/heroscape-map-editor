@@ -1,9 +1,10 @@
 import type { ThreeEvent } from '@react-three/fiber'
-import { Suspense } from 'react'
+import { memo, Suspense } from 'react'
 import { Vector3 } from 'three'
+import { useBoardValue } from '../../hooks/useBoardValue'
 import useBoundStore from '../../store/store'
 import { type BoardHex, HexTerrain, Pieces } from '../../types'
-import { isFluidTerrainHex } from '../../utils/board-utils'
+import { isFluidTerrainHex, isSolidTerrainHex } from '../../utils/board-utils'
 import {
   HEXGRID_HEXCAP_FLUID_HEIGHT,
   HEXGRID_HEXCAP_FLUID_SCALE,
@@ -15,39 +16,65 @@ import { reportObjectiveMarkerDragTarget } from '../drag/objectiveMarkerDragCont
 import { CastleArch } from '../models/CastleArch'
 import CastleBase from '../models/CastleBases'
 import { CastleWall } from '../models/CastleWalls'
+import { getLandPieceEdgeMask } from '../models/landHexInstances'
 import ModelLoader from '../models/ModelLoader'
 import ObstacleBase from '../models/ObstacleBase'
 import HeightRing, { TopOutlineInterlockHex } from './HeightRing'
 import { HexCapHeightTextDisplay } from './HexCapHeightTextDisplay'
 import { hexTerrainColor } from './hexColors'
 import { shouldShowHeightRing } from './heightRing'
+import { BirdsEyeHitTestOnly } from '../birdsEyeAppearance'
+import { ModelErrorBoundary } from '../ModelErrorBoundary'
+import { ModelStandIn } from '../ModelStandIn'
+import { piecesSoFar } from '../../data/pieces'
 
-export const MapHex3D = ({
+export const MapHex3D = memo(function MapHex3D({
   boardHex,
   onPointerUpPaintPiece,
+  forceVisible,
+  hitTestOnly,
+  presentationOnly = false,
+  fortressTopCovered,
 }: {
   boardHex: BoardHex
   onPointerUpPaintPiece: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
-}) => {
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
+  forceVisible?: boolean
+  hitTestOnly?: boolean
+  presentationOnly?: boolean
+  fortressTopCovered?: boolean
+}) {
   const isTopOutlinedInterlockHexes = useBoundStore(
     (s) => s.isTopOutlinedInterlockHexes,
   )
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
   const isVisible =
-    boardHex.isVerticalClearanceHex || boardHex.altitude <= viewingLevel
+    forceVisible ||
+    boardHex.isVerticalClearanceHex ||
+    boardHex.altitude <= viewingLevel
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const { x, y, z, yBase, yBaseCap } = getBoardHex3DCoords(boardHex)
   const isLowGraphicsTier = useBoundStore((s) => s.graphicsTier === 'low')
+  const isInfiniteMap = useBoundStore((s) => s.hexMap.shape === 'infinite')
+  const isShowGridLines = useBoundStore((s) => s.isShowGridLines)
   const isHeightRingedHex = shouldShowHeightRing(
     boardHex,
     viewingLevel,
     isLowGraphicsTier,
     isTakingPicture,
+    isInfiniteMap,
+    isShowGridLines,
   )
   const isTopOutlinedInterlockHex =
     isTopOutlinedInterlockHexes && !isTakingPicture
+
+  // Read from the store: the mask depends on the neighbouring hexes.
+  const pieceEdgeMask = useBoardValue(
+    (boardHexes) =>
+      isTopOutlinedInterlockHexes && isSolidTerrainHex(boardHex.terrain)
+        ? getLandPieceEdgeMask(boardHex, boardHexes)
+        : undefined,
+    [boardHex, isTopOutlinedInterlockHexes],
+  )
 
   const inventoryID = boardHex.inventoryID
   const pieceRotation = (boardHex.pieceRotation * -Math.PI) / 3
@@ -67,35 +94,55 @@ export const MapHex3D = ({
   if (!isVisible) {
     return null
   }
+  const failure = {
+    name: piecesSoFar[inventoryID]?.title ?? 'a castle piece',
+    fallback: (
+      <ModelStandIn
+        inventoryID={inventoryID}
+        uid={presentationOnly ? undefined : boardHex.boardPieceUID}
+      />
+    ),
+  }
   // lets the e2e bridge measure the drawn model (fortressBounds)
   const fortressUserData = { fortressUID: boardHex.boardPieceUID }
 
   // castle pieces render from their hexes: drag-to-move hooks (press to
   // drag a selected one; while dragging another piece, this is a target)
-  const dragHandlers = {
-    onPointerDown: (e: ThreeEvent<PointerEvent>) =>
-      pressPieceForDrag(e, boardHex.boardPieceUID),
-    onPointerMove: (e: ThreeEvent<PointerEvent>) => {
-      if (reportObjectiveMarkerDragTarget(boardHex, e)) return
-      if (
-        reportDragTargetHex(boardHex, undefined, {
-          x: e.point.x,
-          z: e.point.z,
-        })
-      ) {
-        e.stopPropagation()
+  const dragHandlers = presentationOnly
+    ? {}
+    : {
+        onPointerDown: (e: ThreeEvent<PointerEvent>) =>
+          pressPieceForDrag(e, boardHex.boardPieceUID, boardHex),
+        onPointerMove: (e: ThreeEvent<PointerEvent>) => {
+          if (reportObjectiveMarkerDragTarget(boardHex, e)) return
+          if (
+            reportDragTargetHex(
+              boardHex,
+              undefined,
+              {
+                x: e.point.x,
+                z: e.point.z,
+              },
+              { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
+            )
+          ) {
+            e.stopPropagation()
+          }
+        },
       }
-    },
-  }
 
-  return (
+  const content = (
     <>
-      <HexCapHeightTextDisplay
-        boardHex={boardHex}
-        position={new Vector3(x, y + 0.2, z)}
-      />
-      {isHeightRingedHex && <HeightRing position={new Vector3(x, y, z)} />}
-      {isTopOutlinedInterlockHex && (
+      {!presentationOnly && (
+        <HexCapHeightTextDisplay
+          boardHex={boardHex}
+          position={new Vector3(x, y + 0.2, z)}
+        />
+      )}
+      {!presentationOnly && isHeightRingedHex && (
+        <HeightRing position={new Vector3(x, y, z)} />
+      )}
+      {!presentationOnly && isTopOutlinedInterlockHex && (
         <TopOutlineInterlockHex
           position={
             new Vector3(
@@ -109,6 +156,7 @@ export const MapHex3D = ({
             )
           }
           boardHex={boardHex}
+          pieceEdgeMask={pieceEdgeMask}
         />
       )}
 
@@ -120,23 +168,21 @@ export const MapHex3D = ({
             userData={fortressUserData}
             {...dragHandlers}
           >
-            <Suspense fallback={<ModelLoader />}>
-              <CastleBase
-                boardHex={boardHex}
-                onPointerUp={onPointerUpPaintPiece}
-              />
-            </Suspense>
+            <ModelErrorBoundary {...failure}>
+              <Suspense fallback={<ModelLoader />}>
+                <CastleBase
+                  boardHex={boardHex}
+                  onPointerUp={onPointerUpPaintPiece}
+                  topCoveredOverride={fortressTopCovered}
+                />
+              </Suspense>
+            </ModelErrorBoundary>
           </group>
           <ObstacleBase
             x={x}
             y={yBaseCap}
             z={z}
-            color={
-              hoveredPieceID === boardHex?.boardPieceUID ||
-              selectedPieceIDs.includes(boardHex?.boardPieceUID ?? '')
-                ? 'yellow'
-                : hexTerrainColor[HexTerrain.castleBase]
-            }
+            color={hexTerrainColor[HexTerrain.castleBase]}
           />
         </>
       )}
@@ -149,26 +195,16 @@ export const MapHex3D = ({
             userData={fortressUserData}
             {...dragHandlers}
           >
-            <Suspense fallback={<ModelLoader />}>
-              <CastleWall
-                onPointerUp={onPointerUpPaintPiece}
-                boardHex={boardHex}
-              />
-            </Suspense>
+            <ModelErrorBoundary {...failure}>
+              <Suspense fallback={<ModelLoader />}>
+                <CastleWall
+                  onPointerUp={onPointerUpPaintPiece}
+                  boardHex={boardHex}
+                  topCoveredOverride={fortressTopCovered}
+                />
+              </Suspense>
+            </ModelErrorBoundary>
           </group>
-          {boardHex.obstacleHeight === 9 && (
-            <ObstacleBase
-              x={x}
-              y={yBaseCap}
-              z={z}
-              color={
-                hoveredPieceID === boardHex?.boardPieceUID ||
-                selectedPieceIDs.includes(boardHex?.boardPieceUID ?? '')
-                  ? 'yellow'
-                  : hexTerrainColor[HexTerrain.castleWall]
-              }
-            />
-          )}
         </>
       )}
 
@@ -179,14 +215,21 @@ export const MapHex3D = ({
           userData={fortressUserData}
           {...dragHandlers}
         >
-          <Suspense fallback={<ModelLoader />}>
-            <CastleArch
-              boardHex={boardHex}
-              onPointerUp={onPointerUpPaintPiece}
-            />
-          </Suspense>
+          <ModelErrorBoundary {...failure}>
+            <Suspense fallback={<ModelLoader />}>
+              <CastleArch
+                boardHex={boardHex}
+                onPointerUp={onPointerUpPaintPiece}
+              />
+            </Suspense>
+          </ModelErrorBoundary>
         </group>
       )}
     </>
   )
-}
+  return hitTestOnly ? (
+    <BirdsEyeHitTestOnly>{content}</BirdsEyeHitTestOnly>
+  ) : (
+    content
+  )
+})

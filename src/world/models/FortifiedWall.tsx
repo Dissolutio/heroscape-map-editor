@@ -4,6 +4,7 @@ import useBoundStore from '../../store/store'
 import { HexTerrain } from '../../types'
 import { PIECE_PREVIEW_OPACITY } from '../../utils/constants'
 import { hexTerrainColor } from '../maphex/hexColors'
+import { FORTIFIED_WALL_HEIGHT_SCALE } from '../fortifiedWallHeight'
 import { basicModelMaterial } from './materials'
 import { useDisposableGLTF } from './useDisposableGLTF'
 
@@ -14,7 +15,6 @@ export function FortifiedWall({ pid }: { pid: string }) {
     (s) => s.isLightsAndShadowsRender,
   )
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation() // prevent pass through
@@ -28,11 +28,7 @@ export function FortifiedWall({ pid }: { pid: string }) {
       { x: event.point.x, z: event.point.z },
     )
   }
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(pid)
-  const isHighlighted = hoveredPieceID === pid || isSelected
-  const color = isHighlighted ? yellowColor : hexTerrainColor[HexTerrain.ruin]
+  const color = hexTerrainColor[HexTerrain.ruin]
   return (
     <mesh
       receiveShadow={isLightsAndShadowsRender}
@@ -42,6 +38,7 @@ export function FortifiedWall({ pid }: { pid: string }) {
       onPointerOut={(e) => onPointerOut(e)}
       geometry={nodes.FortifiedWall.geometry}
       material={basicModelMaterial(color, isLightsAndShadowsRender)}
+      scale={[1, FORTIFIED_WALL_HEIGHT_SCALE, 1]}
     />
   )
 }
@@ -62,6 +59,7 @@ export function FortifiedWallPreview() {
         isLightsAndShadowsRender,
         PIECE_PREVIEW_OPACITY,
       )}
+      scale={[1, FORTIFIED_WALL_HEIGHT_SCALE, 1]}
     />
   )
 }

@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { buildupJsonFileMap } from '../data/buildupMap'
 import {
   doesPieceFitOnMap,
   fitMapToPieces,
   mapTableHexes,
 } from '../data/fitMapToPieces'
-import { canShrinkMapWithoutDroppingPieces, resizeMap } from '../data/resizeMap'
+import {
+  canShrinkMapWithoutDroppingPieces,
+  getResizeMapOffset,
+  resizeMap,
+} from '../data/resizeMap'
 import type { BoardPiece, HexMap } from '../types'
 import {
   hexUtilsGenHexagonGrid,
@@ -87,6 +92,28 @@ describe('fitMapToPieces', () => {
     const pieces = [piece('g1', 1, 1)]
 
     expect(fitMapToPieces(map, pieces)).toEqual({ hexMap: map, changed: false })
+  })
+
+  it('preserves empty and padded rectangle extents when loading', () => {
+    const map = {
+      ...rectangleMap(8, 10),
+      originQ: -3,
+      originR: 1,
+    }
+
+    const empty = buildupJsonFileMap([], map)
+    const populated = buildupJsonFileMap([piece('g1', 0, 4)], map)
+
+    expect(empty.hexMap).toEqual(map)
+    expect(empty.boardPieces).toEqual([])
+    expect(mapTableHexes(empty.hexMap).size).toBe(80)
+    expect(populated.hexMap).toEqual(map)
+    expect(populated.boardPieces[0]?.pieceCoords).toEqual({
+      q: 0,
+      r: 4,
+      s: -4,
+    })
+    expect(mapTableHexes(populated.hexMap)).toEqual(mapTableHexes(map))
   })
 
   it.each(['rectangle', 'hexagon'] as const)(
@@ -270,6 +297,7 @@ describe('resizeMap control behavior', () => {
 
     expect(resized.hexMap).toMatchObject({ length: 4, width: 5 })
     expect(resized.boardPieces).toEqual(pieces)
+    expect(getResizeMapOffset(map, 1)).toEqual({ q: 0, r: 0 })
   })
 
   it('adds rectangle width without moving pieces', () => {
@@ -296,6 +324,9 @@ describe('resizeMap control behavior', () => {
       expect(resized.hexMap.length).toBe(4 + delta)
       expect(resized.hexMap.width).toBe(4 + delta)
       expect(resized.boardPieces[0]?.pieceCoords).toEqual(expectedCoords)
+      expect(getResizeMapOffset(map, delta)).toEqual(
+        delta === 1 ? { q: 1, r: 1 } : { q: -1, r: -1 },
+      )
     },
   )
 })

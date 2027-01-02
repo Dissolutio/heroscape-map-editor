@@ -19,6 +19,7 @@ import {
   normalizeObjectiveMarkerUnitNames,
 } from '../data/objectiveMarkerNameSuggestions'
 import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement'
+import { INFINITE_MAP_COORDINATE_LIMIT } from '../data/tableHex'
 import {
   type ObjectiveMarker,
   getEffectiveObjectiveMarkerNumber,
@@ -27,6 +28,7 @@ import {
   getObjectiveMarkerContentError,
   getObjectiveMarkerFootprint,
   getObjectiveMarkerHotkeyAction,
+  getNextObjectiveMarkerRotation,
   normalizeObjectiveMarkerName,
   normalizeObjectiveMarkers,
   objectiveMarkersOverlap,
@@ -81,6 +83,7 @@ describe('objective marker data', () => {
       draftUpdates: { size: 1 },
       selectPen: false,
     })
+
     expect(getObjectiveMarkerHotkeyAction('2', true)).toEqual({
       draftUpdates: { size: 2 },
       selectPen: false,
@@ -93,6 +96,11 @@ describe('objective marker data', () => {
       draftUpdates: { style: 'white' },
       selectPen: true,
     })
+  })
+
+  it('turns a marker one rotation step and wraps after the sixth', () => {
+    expect(getNextObjectiveMarkerRotation(2)).toBe(3)
+    expect(getNextObjectiveMarkerRotation(5)).toBe(0)
   })
 
   it('finds the next free number for the placed marker style', () => {
@@ -511,6 +519,41 @@ describe('objective marker data', () => {
     ])
   })
 
+  it('places markers on virtual infinite table cells and refuses beyond the limit', () => {
+    const infiniteMap = { ...hexMap, shape: 'infinite' as const }
+    const farCoords = { q: -30_000, r: 12_000, s: 18_000 }
+    const farMarker = marker('far', farCoords.q, farCoords.r, {
+      anchor: { ...farCoords, altitude: 0 },
+    })
+    const common = {
+      boardHexes: {},
+      mapHexIDs: mapTableHexes(infiniteMap),
+      markers: [],
+      hexMap: infiniteMap,
+    }
+
+    expect(
+      getObjectiveMarkerPlacementStatus({
+        ...common,
+        marker: farMarker,
+      }).status,
+    ).toBe('ok')
+
+    const outsideCoords = {
+      q: INFINITE_MAP_COORDINATE_LIMIT + 1,
+      r: 0,
+      s: -(INFINITE_MAP_COORDINATE_LIMIT + 1),
+    }
+    expect(
+      getObjectiveMarkerPlacementStatus({
+        ...common,
+        marker: marker('outside', outsideCoords.q, outsideCoords.r, {
+          anchor: { ...outsideCoords, altitude: 0 },
+        }),
+      }),
+    ).toMatchObject({ status: 'blocked', reason: 'coordinateLimit' })
+  })
+
   it('normalizes values and drops malformed or duplicate entries', () => {
     const markers = normalizeObjectiveMarkers([
       {
@@ -634,6 +677,22 @@ describe('objective marker map integration', () => {
         ),
       ),
     ).toBe(true)
+  })
+
+  it('preserves padding on a marker-only map when loading', () => {
+    const savedMarker = marker('marker-only', 5, 4)
+    const paddedMap = {
+      ...hexMap,
+      width: 12,
+      length: 10,
+      objectiveMarkers: [savedMarker],
+    }
+    const loaded = buildupJsonFileMap([], paddedMap)
+
+    expect(loaded.boardPieces).toEqual([])
+    expect(loaded.hexMap).toEqual(paddedMap)
+    expect(loaded.hexMap.objectiveMarkers).toEqual([savedMarker])
+    expect(mapTableHexes(loaded.hexMap).size).toBe(120)
   })
 
   it('drops markers that exceed the bounded map-growth limit', () => {

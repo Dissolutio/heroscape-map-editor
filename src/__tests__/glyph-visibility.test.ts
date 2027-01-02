@@ -125,7 +125,7 @@ describe('glyph visibility', () => {
     store.getState().toggleViewingLevel(0)
     expect(store.getState().selectedPieceIDs).toEqual(['floor', 'land'])
 
-    store.getState().toggleIs2DOpen(true)
+    store.getState().toggleIsPdfOpen(true)
     expect(store.getState().selectedPieceIDs).toEqual(['floor', 'land'])
 
     store.getState().toggleIsEditMapDialogOpen(true)

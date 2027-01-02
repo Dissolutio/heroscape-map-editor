@@ -1,5 +1,6 @@
 import { Billboard, Text } from '@react-three/drei'
 import { Color, type Vector3 } from 'three'
+import { useBoardValue } from '../../hooks/useBoardValue'
 import useBoundStore from '../../store/store'
 import {
   type BoardHex,
@@ -23,7 +24,16 @@ export const HexCapHeightTextDisplay = ({
   boardHex: BoardHex
 }) => {
   // return null
-  const boardHexes = useBoundStore((s) => s.boardHexes)
+  // Only what is read from the board, so other changes do not redraw this.
+  const isUnderHexFluid = useBoardValue(
+    (boardHexes) =>
+      isFluidTerrainHex(
+        boardHexes?.[
+          genBoardHexID({ ...boardHex, altitude: boardHex.altitude - 1 })
+        ]?.terrain,
+      ),
+    [boardHex],
+  )
   // const boardPieces = useBoundStore((s) => s.boardPieces)
   // const viewingLevel = useBoundStore((s) => s.viewingLevel)
   // const maxLevel = getBoardPiecesMaxLevel(boardPieces)
@@ -39,12 +49,6 @@ export const HexCapHeightTextDisplay = ({
     boardHex.terrain === HexTerrain.glyphPower ||
     boardHex.terrain === HexTerrain.glyphTreasure
   const isHeightlessStandableObstacle = isStartZoneHex || isGlyphHex
-  const underHexID = genBoardHexID({
-    ...boardHex,
-    altitude: boardHex.altitude - 1,
-  })
-  const underHex = boardHexes?.[underHexID]
-  const isUnderHexFluid = isFluidTerrainHex(underHex?.terrain)
   const isHexFluid = isFluidTerrainHex(boardHex?.terrain)
   const hexHeightTextColor =
     boardHex?.terrain === HexTerrain.ice ||

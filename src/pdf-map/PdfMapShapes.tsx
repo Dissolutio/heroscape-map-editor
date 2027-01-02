@@ -1,13 +1,23 @@
 import {
+  getTicallaOrientationLine,
+  isTicallaJungle,
+} from '../pdf-svg-shared/ticallaOrientationLine'
+import {
   Circle,
   Ellipse,
   G,
+  Line,
   Path,
   Polygon,
   Rect,
   Text,
 } from '@react-pdf/renderer'
 import { getPieceGameHeight, piecesSoFar } from '../data/pieces'
+import {
+  SHROUDSHROOM13_ORIGIN_LINE_COLOR,
+  SHROUDSHROOM13_ORIGIN_LINE_SUBLEVEL_COLOR,
+  SHROUDSHROOM13_ORIGIN_LINE_WIDTH,
+} from '../pdf-svg-shared/shroudshroom13OriginLine'
 import { blendColorWithWhite } from '../pdf-svg-shared/blendColorWithWhite'
 import { getExportBorderColor } from '../pdf-svg-shared/exportBorderColor'
 import {
@@ -26,6 +36,7 @@ import {
   get9HexWallWalkPdfPolygonPointsAt00,
   get24HexPdfPolygonPointsAt00,
   getBattlementSvgPolygonPoints,
+  getFortressBannerStripePolygons,
   getCastleArchShapeSvgPolygonPoints,
   getCastleCornerShapeSvgPolygonPoints,
   getCastleEndShapeSvgPolygonPoints,
@@ -698,6 +709,11 @@ export const PdfJungle = ({
   const pieceHeightText = getPieceGameHeight(hex.inventoryID)
   const pieceRotation = ((hex?.pieceRotation ?? 0) % 6) * 60
   const points = getJungleTriangleShape(SVG_HEX_RADIUS, PDF_BORDER_WIDTH).points
+  const isTicalla = isTicallaJungle(hex.inventoryID)
+  const orientationLine = getTicallaOrientationLine(
+    SVG_HEX_RADIUS,
+    PDF_BORDER_WIDTH,
+  )
   const textColor = isSubLevel
     ? svgSubLevelColors.jungleText
     : svgColors.jungleText
@@ -709,18 +725,31 @@ export const PdfJungle = ({
           isSubLevel={isSubLevel}
           useTerrainBorderColor={useTerrainBorderColor}
         />
-        <Polygon
-          points={points}
-          fill={
-            useTerrainBorderColor === true
-              ? isSubLevel
-                ? svgSubLevelColors.outlineJungle
-                : svgColors.outlineJungle
-              : isSubLevel
-                ? svgSubLevelColors.glacierText
-                : svgColors.glacierText
-          }
-        />
+        {isTicalla ? (
+          <Line
+            {...orientationLine}
+            stroke={
+              isSubLevel
+                ? SHROUDSHROOM13_ORIGIN_LINE_SUBLEVEL_COLOR
+                : SHROUDSHROOM13_ORIGIN_LINE_COLOR
+            }
+            strokeWidth={SHROUDSHROOM13_ORIGIN_LINE_WIDTH}
+            strokeLinecap="round"
+          />
+        ) : (
+          <Polygon
+            points={points}
+            fill={
+              useTerrainBorderColor === true
+                ? isSubLevel
+                  ? svgSubLevelColors.outlineJungle
+                  : svgColors.outlineJungle
+                : isSubLevel
+                  ? svgSubLevelColors.glacierText
+                  : svgColors.glacierText
+            }
+          />
+        )}
       </G>
       <Text fill={textColor} {...pdfTextProps()}>
         {pieceHeightText}
@@ -1085,6 +1114,38 @@ export const PdfBattlement = ({
       stroke={borderColor}
       strokeWidth={PDF_BORDER_WIDTH / 2}
     />
+  )
+}
+export const PdfFortressBanner = ({
+  piece,
+  isSubLevel,
+}: {
+  piece: DecodedPieceID
+  isSubLevel?: boolean
+}) => {
+  const fillColor = getPdfHexFillForView(piece, isSubLevel)
+  const borderColor = isSubLevel
+    ? svgSubLevelColors.battlementBorder
+    : svgColors.battlementBorder
+  const { points } = getBattlementSvgPolygonPoints(SVG_HEX_RADIUS, 0)
+  const bands = getFortressBannerStripePolygons(SVG_HEX_RADIUS)
+  return (
+    <>
+      <Polygon points={points} fill={fillColor} />
+      {bands.map((band, index) => (
+        <Polygon
+          key={index}
+          points={band.map(({ x, y }) => `${x},${y}`).join(' ')}
+          fill="#ffffff"
+        />
+      ))}
+      <Polygon
+        points={points}
+        fill="none"
+        stroke={borderColor}
+        strokeWidth={PDF_BORDER_WIDTH / 2}
+      />
+    </>
   )
 }
 export const PdfLadder = ({

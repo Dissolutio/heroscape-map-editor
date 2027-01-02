@@ -1,4 +1,5 @@
-import { Button } from '@/components/ui/button'
+import { Select as SelectPrimitive } from '@base-ui/react/select'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Select,
   SelectContent,
@@ -7,8 +8,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { SimpleTooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { useSnackbar } from 'notistack'
+import { MdSwapHoriz } from 'react-icons/md'
 import { useId, useMemo, useRef } from 'react'
 import { piecesSoFar } from '../data/pieces'
 import useBoundStore from '../store/store'
@@ -76,6 +79,7 @@ export function ConvertTerrainQuickSelect({
   compact = false,
   prominent = false,
   alwaysRender = false,
+  iconOnly = false,
   className,
   onConvert,
 }: {
@@ -84,6 +88,8 @@ export function ConvertTerrainQuickSelect({
   compact?: boolean
   prominent?: boolean
   alwaysRender?: boolean
+  /** An icon button of the selected piece panel, there for every selection. */
+  iconOnly?: boolean
   className?: string
   onConvert?: () => void
 }) {
@@ -130,7 +136,6 @@ export function ConvertTerrainQuickSelect({
   }
 
   const handleChange = (targetInventoryID: string) => {
-    console.log('🚀 ~ handleChange ~ targetInventoryID:', targetInventoryID)
     if (!targetInventoryID) return
 
     if (targetInventoryID === Pieces.voidMarker) {
@@ -196,7 +201,7 @@ export function ConvertTerrainQuickSelect({
     if (convertedCount > 0) {
       const targetLabel = isStartZoneTarget
         ? piecesSoFar[targetInventoryID]?.title.replace('Start Zone: ', '')
-        : formatTerrainLabel(piecesSoFar[targetInventoryID]?.terrain ?? '')
+        : formatTerrainLabel(targetInventoryID)
       enqueueSnackbar({
         message: isStartZoneTarget
           ? `Converted ${convertedCount} start zone${convertedCount === 1 ? '' : 's'} to ${targetLabel}.`
@@ -214,7 +219,7 @@ export function ConvertTerrainQuickSelect({
     onConvert?.()
   }
 
-  if (!alwaysRender && !shouldRender) return null
+  if (!alwaysRender && !iconOnly && !shouldRender) return null
   const labelId = `quick-convert-terrain-label-${id}`
   const textSize = compact
     ? 'text-[9px]'
@@ -224,7 +229,9 @@ export function ConvertTerrainQuickSelect({
   const itemTextSize = compact ? 'text-[10px]' : 'text-xs'
 
   return (
-    <div className={cn('w-full', compact ? 'mt-0' : 'mt-1', className)}>
+    <div
+      className={cn('w-full', compact || iconOnly ? 'mt-0' : 'mt-1', className)}
+    >
       <span id={labelId} className="sr-only">
         {label}
       </span>
@@ -237,20 +244,32 @@ export function ConvertTerrainQuickSelect({
         onOpenChange={(_, { reason }) => {
           closedByChoiceRef.current = reason === 'item-press'
         }}
-        disabled={isDisabled}
+        disabled={isDisabled || (iconOnly && !shouldRender)}
       >
-        <SelectTrigger
-          ref={triggerRef}
-          aria-labelledby={labelId}
-          size="sm"
-          className={cn(
-            textSize,
-            compact ? 'min-h-7 px-2 py-0.5' : undefined,
-            prominent && 'min-h-11 rounded-md bg-card',
-          )}
-        >
-          <SelectValue placeholder={label} />
-        </SelectTrigger>
+        {iconOnly ? (
+          <SimpleTooltip title={label} side="top">
+            <SelectPrimitive.Trigger
+              ref={triggerRef}
+              aria-labelledby={labelId}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+              <MdSwapHoriz aria-hidden="true" />
+            </SelectPrimitive.Trigger>
+          </SimpleTooltip>
+        ) : (
+          <SelectTrigger
+            ref={triggerRef}
+            aria-labelledby={labelId}
+            size="sm"
+            className={cn(
+              textSize,
+              compact ? 'min-h-7 px-2 py-0.5' : undefined,
+              prominent && 'min-h-11 rounded-md bg-card',
+            )}
+          >
+            <SelectValue placeholder={label} />
+          </SelectTrigger>
+        )}
         <SelectContent alignItemWithTrigger={false} finalFocus={getFinalFocus}>
           {isDisabled && (
             <SelectItem value="" disabled className={itemTextSize}>
@@ -310,7 +329,7 @@ export function ConvertTerrainQuickSelect({
           {showConstraintNotice && (
             <>
               <SelectSeparator />
-              <div className="px-4 py-2">
+              <div className="max-w-56 px-4 py-2">
                 <span className="mb-1.5 block whitespace-normal text-[0.8em]">
                   {constraintNoticeText}
                 </span>

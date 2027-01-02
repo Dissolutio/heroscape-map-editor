@@ -37,6 +37,7 @@ function rotatedEdgeId(
 ): HexEdgeId | undefined {
   if (
     piece.inventoryID !== Pieces.battlement &&
+    piece.inventoryID !== Pieces.fortressBanner &&
     piece.inventoryID !== Pieces.roadWall &&
     piece.inventoryID !== Pieces.ropeLadder
   ) {

@@ -10,7 +10,6 @@ export default function JungleBrush({
   pid: string
   inventoryID: string
 }) {
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
@@ -25,9 +24,7 @@ export default function JungleBrush({
       { x: event.point.x, z: event.point.z },
     )
   }
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const isSelected = selectedPieceIDs.includes(pid)
-  const isHighlighted = hoveredPieceID === pid || isSelected
+  const isHighlighted = false
   return (
     <group
       onPointerUp={(e) => onPointerUp(e)}

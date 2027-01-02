@@ -16,6 +16,7 @@ import { PdfVoidMatSymbol } from './PdfVoidAndPylons'
 type ReactPdfSvgMapDisplayProps = {
   width: number
   length: number
+  viewport?: { x: number; y: number; width: number; height: number }
   boardHexesArr: BoardHex[]
   boardPiecesArr: DecodedPieceID[]
   viewingLevel: number
@@ -37,6 +38,7 @@ type ReactPdfSvgMapDisplayProps = {
 export const ReactPdfSvgMapDisplay = ({
   width,
   length,
+  viewport,
   boardHexesArr,
   boardPiecesArr,
   viewingLevel,
@@ -104,7 +106,9 @@ export const ReactPdfSvgMapDisplay = ({
     isOverlayViewing,
     isShowPdfOverlayOnPlacedLevel,
   )
-  const viewBoxStr = `${-adjustXForNew00Centers} ${-adjustYForNew00Centers} ${width + adjustXForNew00Centers} ${length + adjustYForNew00Centers}`
+  const viewBoxStr = viewport
+    ? `${viewport.x} ${viewport.y} ${viewport.width} ${viewport.height}`
+    : `${-adjustXForNew00Centers} ${-adjustYForNew00Centers} ${width + adjustXForNew00Centers} ${length + adjustYForNew00Centers}`
   const subLevelHexesEls = subLevelHexes
     .sort((a, b) => a.altitude - b.altitude)
     .map((hex) => (

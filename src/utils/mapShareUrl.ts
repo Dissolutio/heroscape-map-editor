@@ -1,6 +1,8 @@
 export const MAP_SHARE_URL_PARAM_KEYS = {
   map: 'm',
   viewMode: 'v',
+  /** In QR codes: keep the map in My maps as soon as it opens. */
+  keep: 'k',
 } as const
 
 export const MAP_SHARE_VIEW_PARAM_VALUES = {
@@ -20,6 +22,9 @@ export function getMapShareUrlParams(search: string): MapShareUrlParams {
     v: params.get(MAP_SHARE_URL_PARAM_KEYS.viewMode),
   }
 }
+
+export const isKeepShareUrl = (search: string) =>
+  new URLSearchParams(search).get(MAP_SHARE_URL_PARAM_KEYS.keep) === '1'
 
 export function clearMapShareUrlParams() {
   window.history.replaceState(

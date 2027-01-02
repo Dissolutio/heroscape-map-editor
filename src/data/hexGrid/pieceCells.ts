@@ -1,3 +1,4 @@
+import { isConnectedShipPair } from '../shipConnections'
 /**
  * Unified cells: the coordinate-only conflict rule.
  *
@@ -34,6 +35,11 @@
  * Weight, balance and counterweight are out of scope: this is coordinates
  * only.
  */
+import { isDraft } from 'immer'
+import {
+  type ReportConflict,
+  intersectConflictContact,
+} from '../conflictContact'
 import type {
   BoardHex,
   BoardHexes,
@@ -41,7 +47,7 @@ import type {
   BoardPieces,
   CubeCoordinate,
 } from '../../types'
-import { HexTerrain } from '../../types'
+import { HexTerrain, Pieces } from '../../types'
 import {
   getShipPlacementAltitude,
   isFluidTerrainHex,
@@ -97,6 +103,11 @@ export type FilledCell = {
   hexes: readonly CubeCoordinate[]
   /** This cell blocks land placement without filling the hex center. */
   isBlocking?: boolean
+  /**
+   * A ship's hull reaches over this hex without covering it. A figure can
+   * stand on the land here, so start zones and glyphs fit; nothing else does.
+   */
+  isOverhang?: boolean
 }
 
 type CellPiece = {
@@ -265,7 +276,9 @@ export function getPieceFootprintCells(
         cell: hexCellOf(piece.pieceCoords) as PieceCellId,
         bottom: piece.altitude,
         top: piece.altitude + 1,
-        hexes: [piece.pieceCoords],
+        // A copy: these cells outlive the piece they are cached for, and an
+        // Immer draft's own coordinates can't be read after its update.
+        hexes: [{ ...piece.pieceCoords }],
       },
     ]
     cellsByPiece.set(piece, { signature, cells })
@@ -309,33 +322,35 @@ export function getPieceFootprintCells(
   const base = isShipPieceID(piece.inventoryID)
     ? getShipPlacementAltitude(piece.altitude)
     : piece.altitude
-  const cells = footprints[rotation].map(({ kind, coords, entry }) => {
-    const scale = SCALE[kind]
-    const offsets = getObstructedLevelOffsets(entry)
-    const cell =
-      `${kind}:${normalizeZero(scale * q + coords.q)},${normalizeZero(
-        scale * r + coords.r,
-      )},${normalizeZero(scale * s + coords.s)}` as PieceCellId
-    // Seated on fluid, the piece sits half a level lower. The land it holds is
-    // a whole level lower, so the space above that land starts there. A seat
-    // on double-stacked fluid (a half-level altitude) is not covered by this.
-    const isOverHeldLand =
-      typeof entry !== 'number' &&
-      'overHeldLand' in entry &&
-      Number.isInteger(piece.altitude)
-    const topOffset = seatedOnFluid ? -0.5 : 0
-    const bottomOffset = seatedOnFluid && isOverHeldLand ? -1 : topOffset
-    return {
-      cell,
-      bottom:
-        base +
-        bottomOffset +
-        Math.min(...offsets) +
-        (typeof entry !== 'number' && 'fluidFits' in entry ? 0.5 : 0),
-      top: base + topOffset + Math.max(...offsets) + 1,
-      hexes: hexesTouchingCell(cell),
-    }
-  })
+  const cells: FilledCell[] = footprints[rotation].map(
+    ({ kind, coords, entry }) => {
+      const scale = SCALE[kind]
+      const offsets = getObstructedLevelOffsets(entry)
+      const cell =
+        `${kind}:${normalizeZero(scale * q + coords.q)},${normalizeZero(
+          scale * r + coords.r,
+        )},${normalizeZero(scale * s + coords.s)}` as PieceCellId
+      // Seated on fluid, the piece sits half a level lower. The land it holds is
+      // a whole level lower, so the space above that land starts there. A seat
+      // on double-stacked fluid (a half-level altitude) is not covered by this.
+      const isOverHeldLand =
+        typeof entry !== 'number' &&
+        'overHeldLand' in entry &&
+        Number.isInteger(piece.altitude)
+      const topOffset = seatedOnFluid ? -0.5 : 0
+      const bottomOffset = seatedOnFluid && isOverHeldLand ? -1 : topOffset
+      return {
+        cell,
+        bottom:
+          base +
+          bottomOffset +
+          Math.min(...offsets) +
+          (typeof entry !== 'number' && 'fluidFits' in entry ? 0.5 : 0),
+        top: base + topOffset + Math.max(...offsets) + 1,
+        hexes: hexesTouchingCell(cell),
+      }
+    },
+  )
   if (isShipPieceID(piece.inventoryID)) {
     const notchEntries = verticalObstructionTemplates[piece.inventoryID]?.slice(
       -SHIP_NOTCH_OFFSETS.length,
@@ -355,6 +370,7 @@ export function getPieceFootprintCells(
           bottom: base + Math.min(...offsets),
           top: base + Math.max(...offsets) + 1,
           hexes: [coords],
+          isOverhang: true,
         })
       }
     }
@@ -454,14 +470,19 @@ export function findCenterCellConflicts({
   uid,
   boardHexes,
   boardPieces,
+  fitsUnderOverhang = true,
+  reportConflict,
 }: {
   cells: FilledCell[]
   uid: string
   boardHexes: BoardHexes
   boardPieces: BoardPieces
+  /** False for a real piece in the hex center, such as a cannon. */
+  fitsUnderOverhang?: boolean
+  reportConflict?: ReportConflict
 }) {
   const conflicts = new Set<string>()
-  const indexed = getEdgeNodeIndex(boardPieces, boardHexes).byCell
+  const indexed = getEdgeNodeIndex(boardPieces).byCell
   const pieceByUID = new Map(boardPieces.map((piece) => [piece.uid, piece]))
 
   for (const cell of cells) {
@@ -504,9 +525,11 @@ export function findCenterCellConflicts({
       if (
         other.uid !== uid &&
         !other.isBlocking &&
+        !(other.isOverhang && fitsUnderOverhang) &&
         overlaps(cell.bottom, cell.top, other)
       ) {
         conflicts.add(other.uid)
+        reportConflict?.(uid, other.uid, intersectConflictContact(cell, other))
       }
     }
 
@@ -534,6 +557,14 @@ export function findCenterCellConflicts({
       }
       if (overlaps(altitude - 1, altitude, cell)) {
         conflicts.add(hex.boardPieceUID)
+        reportConflict?.(
+          uid,
+          hex.boardPieceUID,
+          intersectConflictContact(cell, {
+            bottom: altitude - 1,
+            top: altitude,
+          }),
+        )
       }
     }
   }
@@ -755,56 +786,50 @@ function getIndexedCells(
 }
 
 type EdgeNodeIndex = {
-  /** The cells of walls, footprint pieces, and Laur add-ons, by cell id. */
-  byCell: Map<string, IndexedCell[]>
+  /** The cells of walls, ships, Laur add-ons and center pieces, by cell id. */
+  byCell: ReadonlyMap<string, readonly IndexedCell[]>
   /** Every column a wall touches. */
-  columns: Set<string>
-  /** The hexes attached pieces block, by cell id. Kept apart from byCell. */
-  blocked: Map<string, IndexedCell[]>
+  columns: ReadonlySet<string>
+  /** Positions of blocking pieces, in board order, without keeping drafts. */
+  blockerPositions: readonly number[]
+}
+
+function indexMembership(inventoryID: string) {
+  if (isBlockedHexesPieceID(inventoryID)) return 'blocked'
+  if (
+    hasCellFootprint(inventoryID) ||
+    isLaurWallAddonPieceID(inventoryID) ||
+    isHexCenterPieceID(inventoryID)
+  ) {
+    return 'cell'
+  }
 }
 
 // The index of a board piece list, built once per list. An index is never
 // changed after it is built; the length guards against a list pushed to
-// after it was indexed.
+// after it was indexed. Drafts may change without a new identity or length.
 const indexByPieces = new WeakMap<
   BoardPieces,
-  { length: number; boardHexes?: BoardHexes; index: EdgeNodeIndex }
+  { length: number; index: EdgeNodeIndex }
 >()
 
-function getEdgeNodeIndex(
-  boardPieces: BoardPieces,
-  boardHexes?: BoardHexes,
-): EdgeNodeIndex {
-  const cached = indexByPieces.get(boardPieces)
-  if (
-    cached?.length === boardPieces.length &&
-    cached.boardHexes === boardHexes
-  ) {
-    return cached.index
-  }
-  const index: EdgeNodeIndex = {
-    byCell: new Map(),
-    columns: new Set(),
-    blocked: new Map(),
-  }
-  for (const piece of boardPieces) {
-    if (isBlockedHexesPieceID(piece.inventoryID)) {
-      for (const entry of getIndexedCells(piece, boardHexes, boardPieces)
-        .cells) {
-        const entries = index.blocked.get(entry.cell)
-        if (entries) entries.push(entry)
-        else index.blocked.set(entry.cell, [entry])
-      }
+function getEdgeNodeIndex(boardPieces: BoardPieces): EdgeNodeIndex {
+  const cacheable = !isDraft(boardPieces)
+  const cached = cacheable ? indexByPieces.get(boardPieces) : undefined
+  if (cached?.length === boardPieces.length) return cached.index
+
+  const byCell = new Map<string, IndexedCell[]>()
+  const columns = new Set<string>()
+  const blockerPositions: number[] = []
+  for (const [position, piece] of boardPieces.entries()) {
+    const membership = indexMembership(piece.inventoryID)
+    if (membership === 'blocked') {
+      blockerPositions.push(position)
       continue
     }
+    if (membership !== 'cell') continue
+
     const isLaurAddon = isLaurWallAddonPieceID(piece.inventoryID)
-    if (
-      !hasCellFootprint(piece.inventoryID) &&
-      !isLaurAddon &&
-      !isHexCenterPieceID(piece.inventoryID)
-    ) {
-      continue
-    }
     const indexedPiece = snapshotCellPiece(piece)
     const cells = isLaurAddon
       ? getLaurAddonCells(indexedPiece).map((cell) => ({
@@ -815,28 +840,26 @@ function getEdgeNodeIndex(
         }))
       : getIndexedCells(piece).cells
     for (const entry of cells) {
-      const entries = index.byCell.get(entry.cell)
+      const entries = byCell.get(entry.cell)
       if (entries) entries.push(entry)
-      else index.byCell.set(entry.cell, [entry])
+      else byCell.set(entry.cell, [entry])
     }
     if (isEdgeNodePieceID(piece.inventoryID)) {
       for (const column of getIndexedCells(piece).columns) {
-        index.columns.add(column)
+        columns.add(column)
       }
     }
   }
-  indexByPieces.set(boardPieces, {
-    length: boardPieces.length,
-    boardHexes,
-    index,
-  })
+  const index = { byCell, columns, blockerPositions }
+  if (cacheable) {
+    indexByPieces.set(boardPieces, { length: boardPieces.length, index })
+  }
   return index
 }
 
 /**
- * Let `next` (a copy of `previous` plus one unindexed piece) reuse
- * `previous`'s index, so a replay rebuilds it only when a cell piece or Laur
- * add-on is added.
+ * Let `next` reuse the static index when the caller copied an unchanged
+ * `previous` and appended one unindexed piece.
  */
 export function shareEdgeNodeIndex(
   previous: BoardPieces,
@@ -844,9 +867,9 @@ export function shareEdgeNodeIndex(
   addedInventoryID: string,
 ) {
   if (
-    hasCellFootprint(addedInventoryID) ||
-    isBlockedHexesPieceID(addedInventoryID) ||
-    isLaurWallAddonPieceID(addedInventoryID)
+    next.length !== previous.length + 1 ||
+    indexMembership(addedInventoryID) ||
+    isDraft(next)
   ) {
     return
   }
@@ -909,6 +932,55 @@ export function getBlockedHexIDs(
   )
 }
 
+type BlockedIndex = ReadonlyMap<string, readonly IndexedCell[]>
+
+// Repeated placement probes can reuse blocked cells on immutable snapshots.
+// A null entry marks shallow-frozen inputs whose contents can still change.
+const blockedBySnapshot = new WeakMap<
+  BoardPieces,
+  WeakMap<BoardHexes, BlockedIndex | null>
+>()
+
+function getBlockedIndex(
+  boardPieces: BoardPieces,
+  boardHexes: BoardHexes,
+  blockerPositions: readonly number[],
+): BlockedIndex {
+  const byGrid = blockedBySnapshot.get(boardPieces)
+  const cached = byGrid?.get(boardHexes)
+  if (cached) return cached
+
+  // Even an unindexed append can change a blocker's support. Resolve each
+  // blocker against the current grid and complete prefix, in board order.
+  const blocked = new Map<string, IndexedCell[]>()
+  for (const position of blockerPositions) {
+    for (const entry of getIndexedCells(
+      boardPieces[position],
+      boardHexes,
+      boardPieces,
+    ).cells) {
+      const entries = blocked.get(entry.cell)
+      if (entries) entries.push(entry)
+      else blocked.set(entry.cell, [entry])
+    }
+  }
+  if (
+    cached === undefined &&
+    blockerPositions.length > 0 &&
+    Object.isFrozen(boardPieces) &&
+    Object.isFrozen(boardHexes)
+  ) {
+    const cache = byGrid ?? new WeakMap()
+    const immutable =
+      boardPieces.every(
+        (piece) => Object.isFrozen(piece) && Object.isFrozen(piece.pieceCoords),
+      ) && Object.values(boardHexes).every(Object.isFrozen)
+    cache.set(boardHexes, immutable ? blocked : null)
+    blockedBySnapshot.set(boardPieces, cache)
+  }
+  return blocked
+}
+
 /**
  * Conflicts between an attached piece (`blocked-hexes`) and the land in the
  * hexes it blocks, and between two ladders that do not plug together.
@@ -922,16 +994,22 @@ export function findBlockedHexConflicts({
   writtenHexes,
   boardHexes,
   boardPieces,
+  reportConflict,
 }: {
   piece: CellPiece
   uid: string
   writtenHexes: BoardHex[]
   boardHexes: BoardHexes
   boardPieces: BoardPieces
+  reportConflict?: ReportConflict
 }): string[] {
+  const { blockerPositions } = getEdgeNodeIndex(boardPieces)
+  const isBlocker = isBlockedHexesPieceID(piece.inventoryID)
+  if (!isBlocker && blockerPositions.length === 0) return []
+
+  const blocked = getBlockedIndex(boardPieces, boardHexes, blockerPositions)
   const conflicts = new Set<string>()
-  const { blocked } = getEdgeNodeIndex(boardPieces, boardHexes)
-  if (isBlockedHexesPieceID(piece.inventoryID)) {
+  if (isBlocker) {
     const cells = getPieceFootprintCells(piece, boardHexes, boardPieces)
     for (const cell of cells) {
       for (const other of blocked.get(cell.cell) ?? []) {
@@ -941,6 +1019,11 @@ export function findBlockedHexConflicts({
           isAttachedPairConflict(piece, other.piece)
         ) {
           conflicts.add(other.uid)
+          reportConflict?.(
+            uid,
+            other.uid,
+            intersectConflictContact(cell, other),
+          )
         }
       }
     }
@@ -953,7 +1036,20 @@ export function findBlockedHexConflicts({
       const isBlocked = cells.some(
         (cell) => cell.cell === hexCellOf(hex) && overlaps(bottom, top, cell),
       )
-      if (isBlocked) conflicts.add(hex.boardPieceUID)
+      if (isBlocked) {
+        conflicts.add(hex.boardPieceUID)
+        if (reportConflict) {
+          for (const cell of cells) {
+            if (cell.cell === hexCellOf(hex) && overlaps(bottom, top, cell)) {
+              reportConflict(
+                uid,
+                hex.boardPieceUID,
+                intersectConflictContact(cell, { bottom, top }),
+              )
+            }
+          }
+        }
+      }
     }
     return [...conflicts]
   }
@@ -965,6 +1061,11 @@ export function findBlockedHexConflicts({
     for (const attached of blocked.get(hexCellOf(hex)) ?? []) {
       if (attached.uid !== uid && overlaps(bottom, top, attached)) {
         conflicts.add(attached.uid)
+        reportConflict?.(
+          uid,
+          attached.uid,
+          intersectConflictContact(attached, { bottom, top }),
+        )
       }
     }
   }
@@ -992,12 +1093,14 @@ export function findCellConflicts(
     writtenHexes,
     boardHexes,
     boardPieces,
+    reportConflict,
   }: {
     piece: CellPiece
     uid: string
     writtenHexes: BoardHex[]
     boardHexes: BoardHexes
     boardPieces: BoardPieces
+    reportConflict?: ReportConflict
   },
   glyphsFollowLand = true,
 ): string[] {
@@ -1009,6 +1112,15 @@ export function findCellConflicts(
       uid,
       boardHexes,
       boardPieces,
+      fitsUnderOverhang: isGlyphPieceID(piece.inventoryID),
+      reportConflict: glyphsFollowLand
+        ? reportConflict
+        : reportConflict &&
+          ((first, second, contact) => {
+            const other = boardPieces.find((piece) => piece.uid === second)
+            if (!other || !isGlyphPieceID(other.inventoryID))
+              reportConflict(first, second, contact)
+          }),
     })
     if (glyphsFollowLand) return centerConflicts
     return centerConflicts.filter((conflictUID) => {
@@ -1019,7 +1131,7 @@ export function findCellConflicts(
     })
   }
   if (isFootprintPieceID(piece.inventoryID)) {
-    const walls = getEdgeNodeIndex(boardPieces, boardHexes).byCell
+    const walls = getEdgeNodeIndex(boardPieces).byCell
     const compareAllCells = isShipPieceID(piece.inventoryID)
     const cells = getPieceFootprintCells(piece, boardHexes, boardPieces)
     for (const cell of cells) {
@@ -1030,15 +1142,18 @@ export function findCellConflicts(
             isShipPieceID(wall.piece.inventoryID) ||
             isLaurWallAddonPieceID(wall.piece.inventoryID)) &&
           wall.uid !== uid &&
+          !isConnectedShipPair(piece, wall.piece) &&
           !preservesLaurAddonRules(piece, wall.piece) &&
           !(
             (cell.isBlocking && isHexCenterPieceID(wall.piece.inventoryID)) ||
             (wall.isBlocking && isHexCenterPieceID(piece.inventoryID))
           ) &&
+          !(cell.isOverhang && isGlyphPieceID(wall.piece.inventoryID)) &&
           overlaps(cell.bottom, cell.top, wall) &&
           !isPluggedPort(piece, wall.piece, cell.cell)
         ) {
           conflicts.add(wall.uid)
+          reportConflict?.(uid, wall.uid, intersectConflictContact(cell, wall))
         }
       }
     }
@@ -1063,6 +1178,14 @@ export function findCellConflicts(
           }
           if (overlaps(altitude - 1, altitude, cell)) {
             conflicts.add(hex.boardPieceUID)
+            reportConflict?.(
+              uid,
+              hex.boardPieceUID,
+              intersectConflictContact(cell, {
+                bottom: altitude - 1,
+                top: altitude,
+              }),
+            )
           }
         }
       }
@@ -1071,7 +1194,7 @@ export function findCellConflicts(
   }
   if (isEdgeNodePieceID(piece.inventoryID)) {
     const cells = getPieceFootprintCells(piece, boardHexes, boardPieces)
-    const others = getEdgeNodeIndex(boardPieces, boardHexes).byCell
+    const others = getEdgeNodeIndex(boardPieces).byCell
     // Each column this piece touches, with the level span of its cells there.
     const columns = new Map<
       string,
@@ -1090,6 +1213,11 @@ export function findCellConflicts(
           !isPluggedPort(piece, other.piece, cell.cell)
         ) {
           conflicts.add(other.uid)
+          reportConflict?.(
+            uid,
+            other.uid,
+            intersectConflictContact(cell, other),
+          )
         }
       }
       for (const coords of cell.hexes) {
@@ -1112,9 +1240,28 @@ export function findCellConflicts(
         if (!hex?.boardPieceUID || hex.boardPieceUID === uid) continue
         for (const hexCell of getBoardHexCells(hex, piece, boardPieces)) {
           const cell = cellsByID.get(hexCell)
-          if (cell && overlaps(altitude - 1, altitude, cell)) {
+          // A terrain hex touching only a Fortified Wall vertex fits beside
+          // the wall. Its edge cells still block both adjoining hexes.
+          const terrain = piecesSoFar[hex.inventoryID]?.terrain ?? ''
+          const touchesWallVertexOnly =
+            piece.inventoryID === Pieces.fortifiedWall &&
+            hexCell.startsWith('node:') &&
+            (isSolidTerrainHex(terrain) || isFluidTerrainHex(terrain))
+          if (
+            cell &&
+            !touchesWallVertexOnly &&
+            overlaps(altitude - 1, altitude, cell)
+          ) {
             conflicts.add(hex.boardPieceUID)
-            break
+            reportConflict?.(
+              uid,
+              hex.boardPieceUID,
+              intersectConflictContact(cell, {
+                bottom: altitude - 1,
+                top: altitude,
+              }),
+            )
+            if (!reportConflict) break
           }
         }
       }
@@ -1123,7 +1270,7 @@ export function findCellConflicts(
   }
 
   if (writtenHexes.length === 0) return []
-  const walls = getEdgeNodeIndex(boardPieces, boardHexes)
+  const walls = getEdgeNodeIndex(boardPieces)
   if (walls.byCell.size === 0) return []
   for (const hex of writtenHexes) {
     const hexCell = `hex:${hex.q},${hex.r},${hex.s}`
@@ -1146,6 +1293,14 @@ export function findCellConflicts(
         overlaps(hex.altitude - 1, hex.altitude, ship)
       ) {
         conflicts.add(ship.uid)
+        reportConflict?.(
+          uid,
+          ship.uid,
+          intersectConflictContact(ship, {
+            bottom: hex.altitude - 1,
+            top: hex.altitude,
+          }),
+        )
       }
     }
     if (!isHexCenterPieceID(piece.inventoryID)) {
@@ -1154,6 +1309,16 @@ export function findCellConflicts(
         for (const wall of walls.byCell.get(cell) ?? []) {
           if (
             wall.isWall &&
+            !(
+              wall.piece.inventoryID === Pieces.fortifiedWall &&
+              cell.startsWith('node:') &&
+              (isSolidTerrainHex(
+                piecesSoFar[piece.inventoryID]?.terrain ?? '',
+              ) ||
+                isFluidTerrainHex(
+                  piecesSoFar[piece.inventoryID]?.terrain ?? '',
+                ))
+            ) &&
             wall.uid !== uid &&
             !preservesLaurAddonRules(piece, wall.piece) &&
             !isSupportedLaurAddonEndGround(
@@ -1165,6 +1330,14 @@ export function findCellConflicts(
             overlaps(hex.altitude - 1, hex.altitude, wall)
           ) {
             conflicts.add(wall.uid)
+            reportConflict?.(
+              uid,
+              wall.uid,
+              intersectConflictContact(wall, {
+                bottom: hex.altitude - 1,
+                top: hex.altitude,
+              }),
+            )
           }
         }
       }

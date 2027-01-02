@@ -16,7 +16,7 @@ export type HexMap = {
   author: string
   version?: number
   // sets: string
-  shape: string // 'hexagon' | 'rectangle'
+  shape: string // 'hexagon' | 'rectangle' | 'infinite'
   length: number // for hexagon shaped maps width=length=size
   width: number // for hexagon shaped maps width=length=size
   originQ?: number
@@ -303,6 +303,7 @@ export const Pieces = {
   // EdgeAddons -- rendered from BoardPieces not BoardHexes
   roadWall: 'rw',
   battlement: 'bt',
+  fortressBanner: 'fb',
   ladder: 'ld', //rendered from BoardHexes
   // LaurWall -- rendered from BoardPieces not BoardHexes
   laurWallSquarePillar: `${PiecePrefixes.laurWall}p`, //rendered from BoardHexes
@@ -473,6 +474,8 @@ export type HexoscapeGlyph = {
   name: string
   shortName: string
   glyphLetter: string
+  /** Sticker art file in `public/glyphs/`; glyphs without one show the letter. */
+  image?: string
   type: string // power, treasure, objective
   terrain: string // power, treasure
   duration: string // permanent, temporary

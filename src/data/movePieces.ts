@@ -3,8 +3,12 @@ import {
   type BoardHexes,
   type BoardPieces,
   type CubeCoordinate,
+  type HexMap,
   type Piece,
 } from '../types'
+import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
+import { genBoardHexID } from '../utils/map-utils'
+import { getPieceCellDeclaration } from './hexGrid/pieceCells'
 import type { HexEdgeId } from './hexGrid/edgesAndNodes'
 import { addPiece } from './addPiece'
 import { getUnsupportedPieceUIDs } from './unsupportedPieces'
@@ -25,12 +29,64 @@ type MoveBoard = {
   boardHexes: BoardHexes
   boardPieces: BoardPieces
   conflictedPieceUIDs: string[]
+  hexMap?: Pick<HexMap, 'shape'>
 }
 
 export type MovedBoard = MoveBoard & {
+  /** Valid only for these emitted pieces, the same follow flag and no markers. */
+  canReuseConflicts: boolean
   unsupportedPieceUIDs: string[]
   /** The highest surface altitude of the pieces just placed. */
   highestSurfaceAltitude: number
+}
+
+// See docs/replay-equivalence.md. Even a retained empty table hex can
+// change castle clearance. For ordinary land, all owned writes are above
+// level zero and clearing a table cap cannot affect displacement.
+function canReuseMoveConflicts(
+  seed: BoardHexes,
+  input: BoardPieces,
+  emitted: BoardPieces,
+) {
+  if (input.length !== emitted.length) return false
+  let hasTable = false
+  for (const id of Object.keys(seed)) {
+    const hex = seed[id]
+    if (hex.boardPieceUID) continue
+    if (
+      hex.terrain !== HexTerrain.empty ||
+      hex.altitude !== 0 ||
+      hex.inventoryID !== '' ||
+      hex.pieceID !== '' ||
+      hex.id !== id ||
+      genBoardHexID(hex) !== id
+    )
+      return false
+    hasTable = true
+  }
+
+  return input.every((piece, index) => {
+    const placed = emitted[index]
+    // Non-VirtualScape placement preserves the coordinate object. Any
+    // normalization, dropped piece or pose change must take the fallback.
+    if (
+      piece.uid !== placed.uid ||
+      piece.inventoryID !== placed.inventoryID ||
+      piece.altitude !== placed.altitude ||
+      piece.rotation !== placed.rotation ||
+      piece.pieceCoords !== placed.pieceCoords
+    )
+      return false
+    if (!hasTable) return true
+    const definition = piecesSoFar[piece.inventoryID]
+    return (
+      piece.altitude >= 0 &&
+      !definition.isObstaclePiece &&
+      !getPieceCellDeclaration(piece.inventoryID) &&
+      (isSolidTerrainHex(definition.terrain) ||
+        isFluidTerrainHex(definition.terrain))
+    )
+  })
 }
 
 /**
@@ -108,6 +164,7 @@ export function applyPieceMoves(
       piece: conflictedPiece,
       boardHexes: removed.newBoardHexes,
       boardPieces: removed.newBoardPieces,
+      hexMap: board.hexMap,
       pieceCoords: conflictedBP.pieceCoords,
       placementAltitude: conflictedBP.altitude,
       rotation: conflictedBP.rotation,
@@ -130,6 +187,7 @@ export function applyPieceMoves(
       piece: move.piece,
       boardHexes: workingHexes,
       boardPieces: workingPieces,
+      hexMap: board.hexMap,
       pieceCoords: move.coords,
       placementAltitude: move.altitude,
       rotation: move.rotation,
@@ -172,9 +230,16 @@ export function applyPieceMoves(
     boardHexes: rebuilt.boardHexes,
     boardPieces: rebuilt.boardPieces,
     conflictedPieceUIDs: rebuilt.conflictedPieceUIDs,
+    canReuseConflicts: canReuseMoveConflicts(
+      board.boardHexes,
+      orderedPieces,
+      rebuilt.boardPieces,
+    ),
+    hexMap: board.hexMap,
     unsupportedPieceUIDs: getUnsupportedPieceUIDs({
       boardPieces: rebuilt.boardPieces,
       boardHexes: rebuilt.boardHexes,
+      hexMap: board.hexMap,
     }),
     highestSurfaceAltitude,
   }

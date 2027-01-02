@@ -10,7 +10,8 @@
  */
 import { useTexture } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
-import { useLayoutEffect } from 'react'
+import { useLayoutEffect, useRef } from 'react'
+import type { Material } from 'three'
 import { getLaurAddonHitHex } from '../../data/laurAddonStacking'
 import usePieceHoverState from '../../hooks/usePieceHoverState'
 import useBoundStore from '../../store/store'
@@ -19,6 +20,7 @@ import {
   type BoardPiece,
   HexTerrain,
   Pieces,
+  PICK_PEN_MODE,
   SELECT_PEN_MODE,
 } from '../../types'
 import { PIECE_PREVIEW_OPACITY } from '../../utils/constants'
@@ -31,6 +33,7 @@ import {
   configureVoidMatTexture,
   getVoidMatFallbackMaterial,
   getVoidMatGeometry,
+  getVoidMatDepthMaterial,
   getVoidMatMaterial,
 } from './voidMatResources'
 
@@ -99,17 +102,12 @@ export function VoidPylon({
   onPointerUp: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
 }) {
   const { body, beam } = usePylonMeshes(PYLON_GLB[bp.inventoryID])
-  const isSelected = useBoundStore((s) => s.selectedPieceIDs.includes(bp.uid))
-  const isHovered = useBoundStore((s) => s.hoveredPieceID === bp.uid)
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
   const { onPointerEnter, onPointerOut } = usePieceHoverState()
   const hitHex = getPylonHitHex(bp)
-  const color =
-    isSelected || isHovered
-      ? HIGHLIGHT_COLOR
-      : hexTerrainColor[HexTerrain.voidPylon]
+  const color = hexTerrainColor[HexTerrain.voidPylon]
   return (
     <group
       onPointerUp={(e) => onPointerUp(e, hitHex)}
@@ -216,8 +214,6 @@ export function DeflectorShieldAddon({
   const { onPointerEnter, onPointerOut } = usePieceHoverState()
   const penMode = useBoundStore((s) => s.penMode)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
-  const isSelected = useBoundStore((s) => s.selectedPieceIDs.includes(bp.uid))
-  const isHovered = useBoundStore((s) => s.hoveredPieceID === bp.uid)
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
     if (event.button !== 0) {
       event.stopPropagation()
@@ -241,11 +237,7 @@ export function DeflectorShieldAddon({
       onPointerOut={(e) => onPointerOut(e)}
     >
       <DeflectorShieldModel
-        color={
-          isSelected || isHovered
-            ? HIGHLIGHT_COLOR
-            : hexTerrainColor[HexTerrain.deflectorShield]
-        }
+        color={hexTerrainColor[HexTerrain.deflectorShield]}
         opacity={SHIELD_OPACITY}
       />
     </group>
@@ -273,19 +265,6 @@ export function DeflectorShieldPreview({
 export const VOID_MAT_Y_OFFSET = 0.012
 
 /**
- * A tiny, stable height step per mat, so overlapping mats never share a depth
- * and flicker (z-fight). Mats must keep writing depth, or the table draws
- * over them. 16 steps of 0.0002 stay well under the gap to anything above.
- */
-export function getVoidMatLayerOffset(uid: string) {
-  let hash = 0
-  for (const character of uid) {
-    hash = (hash * 31 + character.charCodeAt(0)) % 16
-  }
-  return hash * 0.0002
-}
-
-/**
  * The mat: a flat textured mesh in its outline's shape, under everything
  * else. It never takes the pointer, so clicks and hover reach the table hex
  * or piece underneath; selecting it by click goes through the empty table hex
@@ -295,23 +274,64 @@ export function VoidMat3D({
   isHighlighted = false,
   isMarker = false,
   opacity,
+  layer,
 }: {
   isHighlighted?: boolean
   isMarker?: boolean
   opacity?: number
+  /** Its place among mats that overlap. None: it overlaps no other. */
+  layer?: number
 }) {
-  const geometry = getVoidMatGeometry(isMarker)
   const texture = useTexture('/textures/void-mat.webp')
   useLayoutEffect(() => {
     configureVoidMatTexture(texture)
   }, [texture])
   return (
-    <mesh
-      geometry={geometry}
-      material={getVoidMatMaterial(texture, isHighlighted, opacity)}
-      raycast={() => null}
-      renderOrder={-1}
+    <VoidMatMesh
+      isMarker={isMarker}
+      layer={layer}
+      material={getVoidMatMaterial(
+        texture,
+        isHighlighted,
+        opacity,
+        layer === undefined ? 'alone' : 'stacked',
+      )}
     />
+  )
+}
+
+/**
+ * Before all land, which is then drawn over it. Mats that overlap go first, in
+ * the order of their layers and without depth, and then once more for the depth
+ * alone: nothing depends on which of two mats in one plane is nearer.
+ */
+function VoidMatMesh({
+  isMarker,
+  layer,
+  material,
+}: {
+  isMarker: boolean
+  layer?: number
+  material: Material
+}) {
+  const geometry = getVoidMatGeometry(isMarker)
+  return (
+    <>
+      <mesh
+        geometry={geometry}
+        material={material}
+        raycast={() => null}
+        renderOrder={layer === undefined ? -1 : layer / 1000 - 3}
+      />
+      {layer !== undefined && (
+        <mesh
+          geometry={geometry}
+          material={getVoidMatDepthMaterial()}
+          raycast={() => null}
+          renderOrder={-1}
+        />
+      )}
+    </>
   )
 }
 
@@ -320,22 +340,39 @@ export function VoidMatFallback({
   isHighlighted = false,
   isMarker = false,
   opacity,
+  layer,
 }: {
   isHighlighted?: boolean
   isMarker?: boolean
   opacity?: number
+  /** Its place among mats that overlap. None: it overlaps no other. */
+  layer?: number
 }) {
-  const geometry = getVoidMatGeometry(isMarker)
   return (
-    <mesh
-      geometry={geometry}
+    <VoidMatMesh
+      isMarker={isMarker}
+      layer={layer}
       material={getVoidMatFallbackMaterial(
         isHighlighted ? HIGHLIGHT_COLOR : hexTerrainColor[HexTerrain.voidMat],
         opacity,
+        layer === undefined ? 'alone' : 'stacked',
       )}
-      raycast={() => null}
     />
   )
+}
+
+export function shouldSelectVoidMatHitTarget({
+  isNearest,
+  button,
+  isSelectPen,
+  pickedFromMap,
+}: {
+  isNearest: boolean
+  button: number
+  isSelectPen: boolean
+  pickedFromMap: boolean
+}) {
+  return isNearest && button === 0 && isSelectPen && !pickedFromMap
 }
 
 /**
@@ -355,6 +392,7 @@ export function VoidMatHitTarget({
 }) {
   const { onPointerEnterPID } = usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
+  const pickedFromMap = useRef(false)
   const isNearest = (event: ThreeEvent<MouseEvent | PointerEvent>) =>
     event.intersections[0]?.eventObject === event.eventObject
   const isSelectPen = () => useBoundStore.getState().penMode === SELECT_PEN_MODE
@@ -363,8 +401,16 @@ export function VoidMatHitTarget({
     <mesh
       geometry={getVoidMatGeometry(isMarker)}
       renderOrder={-1}
+      userData={{ boardPieceUID: uid }}
       onPointerDown={(event: ThreeEvent<PointerEvent>) => {
-        if (isNearest(event)) pressPieceForDrag(event, uid)
+        if (!isNearest(event)) return
+        pickedFromMap.current =
+          event.button === 0 &&
+          useBoundStore.getState().penMode === PICK_PEN_MODE
+        if (!pickedFromMap.current) pressPieceForDrag(event, uid)
+      }}
+      onPointerUp={(event: ThreeEvent<PointerEvent>) => {
+        if (pickedFromMap.current) event.stopPropagation()
       }}
       onPointerEnter={(event: ThreeEvent<PointerEvent>) => {
         if (isSelectPen() && isNearest(event)) onPointerEnterPID(event, uid)
@@ -375,7 +421,18 @@ export function VoidMatHitTarget({
         }
       }}
       onClick={(event: ThreeEvent<MouseEvent>) => {
-        if (!isNearest(event) || event.button !== 0 || !isSelectPen()) return
+        if (
+          !shouldSelectVoidMatHitTarget({
+            isNearest: isNearest(event),
+            button: event.button,
+            isSelectPen: isSelectPen(),
+            pickedFromMap: pickedFromMap.current,
+          })
+        ) {
+          pickedFromMap.current = false
+          return
+        }
+        pickedFromMap.current = false
         event.stopPropagation()
         toggleSelectedPieceID(
           uid,

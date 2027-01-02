@@ -1,10 +1,12 @@
 import { HexTerrain, type BoardPiece } from '../types'
+import { getOverlayLevel } from './overlayLevels'
 import { piecesSoFar } from './pieces'
+import { isVoidMatPieceID } from './voidMat'
 
 export const START_ZONES_HIDDEN_MESSAGE =
-  'Start zones are hidden in 3D. Turn them on in the View tab.'
+  'Start zones are hidden. Turn them on in Settings, 2D / 3D.'
 export const GLYPHS_HIDDEN_MESSAGE =
-  'Glyphs are hidden in 3D. Turn them on in the View tab.'
+  'Glyphs are hidden. Turn them on in Settings, 2D / 3D.'
 
 export function isStartZoneBoardPiece(
   piece: Pick<BoardPiece, 'inventoryID'> | null | undefined,
@@ -19,6 +21,18 @@ export function isGlyphBoardPiece(
   return (
     terrain === HexTerrain.glyphPower || terrain === HexTerrain.glyphTreasure
   )
+}
+
+export function isPlacedPieceVisibleAtLevel(
+  piece: Pick<BoardPiece, 'inventoryID' | 'altitude'>,
+  viewingLevel: number,
+) {
+  const level = isVoidMatPieceID(piece.inventoryID)
+    ? piece.altitude
+    : isStartZoneBoardPiece(piece) || isGlyphBoardPiece(piece)
+      ? getOverlayLevel(piece.altitude)
+      : piece.altitude + 1
+  return level <= viewingLevel
 }
 
 export function shouldRenderPlacedPiece(

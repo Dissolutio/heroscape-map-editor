@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/misc'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { SimpleTooltip } from '@/components/ui/tooltip'
 import { useMemo, useState } from 'react'
+import { MdRotateRight } from 'react-icons/md'
 import { mapTableHexes } from '../data/fitMapToPieces'
 import {
   getObjectiveMarkerNameSuggestions,
@@ -19,8 +20,14 @@ import {
   type ObjectiveMarkerDraft,
   getObjectiveMarkerDraftContent,
   getObjectiveMarkerContentError,
+  getNextObjectiveMarkerRotation,
   normalizeObjectiveMarkerName,
 } from '../data/objectiveMarkers'
+import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
+import {
+  getObjectiveMarkerExportColors,
+  getObjectiveMarkerExportGeometry,
+} from '../pdf-svg-shared/objectiveMarkerExport'
 import useBoundStore from '../store/store'
 import { useHotkeyConfig } from './useHotkeyConfig'
 
@@ -28,8 +35,12 @@ const EMPTY_MARKERS: ObjectiveMarker[] = []
 
 export default function ObjectiveMarkerControls({
   marker,
+  compact = false,
+  onDone,
 }: {
   marker?: ObjectiveMarker
+  compact?: boolean
+  onDone?: () => void
 }) {
   const isEditing = marker !== undefined
   const hexMap = useBoundStore((state) => state.hexMap)
@@ -48,6 +59,7 @@ export default function ObjectiveMarkerControls({
   )
   const includeVCContent = useBoundStore((state) => state.includeVCContent)
   const { hotkeyLookup } = useHotkeyConfig()
+  const showHotkeyHints = useHotkeyHintVisibility()
   const tableHexIDs = useMemo(() => mapTableHexes(hexMap), [hexMap])
   const [contentInput, setContentInput] = useState({
     source: '',
@@ -123,6 +135,7 @@ export default function ObjectiveMarkerControls({
       marker: candidate,
       boardHexes,
       mapHexIDs: tableHexIDs,
+      hexMap,
       markers,
       boardPieces,
       followLand,
@@ -201,14 +214,37 @@ export default function ObjectiveMarkerControls({
     unitNames,
     nameValue,
   )
+  const previewMarker: ObjectiveMarker = marker ?? {
+    uid: '__objective-marker-editor-preview__',
+    anchor: { q: 0, r: 0, s: 0, altitude: 0 },
+    size: current.size,
+    rotation: 0,
+    style: current.style,
+    content,
+  }
 
   return (
-    <Card className="mb-2 rounded-sm border-0">
-      <div className="p-2">
-        <p className="m-0 mb-1.5 font-bold text-[13px]">
-          {isEditing ? 'Selected Objective Marker' : 'Objective Marker'}
-        </p>
-        {marker && (
+    <Card
+      className={`mb-2 rounded-sm border-0${compact ? ' phone-marker-editor-fields' : ''}`}
+    >
+      <div className={compact ? 'phone-marker-editor-grid' : 'p-2'}>
+        {compact && <ObjectiveMarkerPreview marker={previewMarker} />}
+        {compact && (
+          <Button
+            variant="outline"
+            aria-label="Done editing objective marker"
+            className="phone-marker-editor-done"
+            onClick={onDone}
+          >
+            Done
+          </Button>
+        )}
+        {!compact && (
+          <p className="m-0 mb-1.5 font-bold text-[13px]">
+            {isEditing ? 'Selected Objective Marker' : 'Objective Marker'}
+          </p>
+        )}
+        {marker && !compact && (
           <div className="mb-2 text-[11px]">
             <p className="m-0">
               Type: Objective marker · Size: {marker.size}{' '}
@@ -230,7 +266,7 @@ export default function ObjectiveMarkerControls({
             </p>
           </div>
         )}
-        <div className="mb-2">
+        <div className="mb-2 objective-marker-size">
           <p className="m-0 mb-0.5 text-[11px]">Size</p>
           <ToggleGroup
             value={String(current.size)}
@@ -243,44 +279,62 @@ export default function ObjectiveMarkerControls({
             <ToggleGroupItem
               value="1"
               aria-label="1-hex marker"
-              title={`Hotkey: ${hotkeyLookup.togglePieceSize1}`}
+              title={
+                showHotkeyHints
+                  ? `Hotkey: ${hotkeyLookup.togglePieceSize1}`
+                  : undefined
+              }
             >
               1 hex
             </ToggleGroupItem>
             <ToggleGroupItem
               value="2"
               aria-label="2-hex marker"
-              title={`Hotkey: ${hotkeyLookup.togglePieceSize2}`}
+              title={
+                showHotkeyHints
+                  ? `Hotkey: ${hotkeyLookup.togglePieceSize2}`
+                  : undefined
+              }
             >
               2 hexes
             </ToggleGroupItem>
           </ToggleGroup>
         </div>
-        <div className="mb-2">
-          <p className="m-0 mb-0.5 text-[11px]">Style</p>
+        <div className="mb-2 objective-marker-style">
+          <p className="m-0 mb-0.5 text-[11px]">
+            {compact ? 'Color' : 'Style'}
+          </p>
           <ToggleGroup
             value={current.style}
             size="sm"
-            aria-label="Marker style"
+            aria-label={compact ? 'Marker color' : 'Marker style'}
             onValueChange={(value: 'black' | 'white') =>
               updateSimpleField({ style: value })
             }
           >
             <ToggleGroupItem
               value="black"
-              title={`Hotkey: ${hotkeyLookup.togglePenModeObjectiveMarker}`}
+              title={
+                showHotkeyHints
+                  ? `Hotkey: ${hotkeyLookup.togglePenModeObjectiveMarker}`
+                  : undefined
+              }
             >
               Black
             </ToggleGroupItem>
             <ToggleGroupItem
               value="white"
-              title={`Hotkey: ${hotkeyLookup.togglePenModeObjectiveMarkerWhite}`}
+              title={
+                showHotkeyHints
+                  ? `Hotkey: ${hotkeyLookup.togglePenModeObjectiveMarkerWhite}`
+                  : undefined
+              }
             >
               White
             </ToggleGroupItem>
           </ToggleGroup>
         </div>
-        <div className="mb-2 flex w-full flex-col">
+        <div className="mb-2 flex w-full flex-col objective-marker-content">
           <p className="m-0 mb-0.5 text-[11px]">Content</p>
           <ToggleGroup
             value={content.kind}
@@ -313,39 +367,42 @@ export default function ObjectiveMarkerControls({
           />
         </div>
         {!isEditing && content.kind === 'number' && (
-          <SimpleTooltip title="Keep this number for every marker you place, instead of counting up.">
-            <ControlLabel
-              control={
-                <Checkbox
-                  size="sm"
-                  checked={draft.pinNumber}
-                  aria-label="Pin value"
-                  onChange={(event) =>
-                    updateDraft({ pinNumber: event.target.checked })
-                  }
-                />
-              }
-              label={
-                <span className="inline-flex items-center gap-1">
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    width="16"
-                    height="16"
-                    focusable="false"
-                  >
-                    <path
-                      d="M16 3 21 8l-3 1-4 4v5l-2 2-2-2v-5L6 9 3 8l5-5 1 3 4 4 4-4z"
-                      fill="currentColor"
-                    />
-                  </svg>
-                  Pin value
-                </span>
-              }
-            />
-          </SimpleTooltip>
+          <div className="objective-marker-pin">
+            <SimpleTooltip title="Keep this number for every marker you place, instead of counting up.">
+              <ControlLabel
+                control={
+                  <Checkbox
+                    size="sm"
+                    checked={draft.pinNumber}
+                    aria-label="Pin value"
+                    onChange={(event) =>
+                      updateDraft({ pinNumber: event.target.checked })
+                    }
+                  />
+                }
+                label={
+                  <span className="inline-flex items-center gap-1">
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      focusable="false"
+                    >
+                      <path
+                        d="M16 3 21 8l-3 1-4 4v5l-2 2-2-2v-5L6 9 3 8l5-5 1 3 4 4 4-4z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                    Pin value
+                  </span>
+                }
+              />
+            </SimpleTooltip>
+          </div>
         )}
         <AutocompleteField
+          className="objective-marker-name"
           key={nameSource}
           size="sm"
           label="Name"
@@ -385,37 +442,52 @@ export default function ObjectiveMarkerControls({
             ) : undefined
           }
         />
-        {isEditing && (
-          <div className="my-2">
+        {isEditing && (!compact || marker.size === 2) && (
+          <div className="my-2 objective-marker-rotation">
             <p className="m-0 mb-0.5 text-[11px]">Rotation</p>
-            <ToggleGroup
-              value={String(marker.rotation)}
-              size="sm"
-              aria-label="Marker rotation"
-              onValueChange={(value) =>
-                updatePlacementField({
-                  rotation: Number(value) as 0 | 1 | 2 | 3 | 4 | 5,
-                })
-              }
-            >
-              {[0, 1, 2, 3, 4, 5].map((rotation) => (
-                <ToggleGroupItem
-                  key={rotation}
-                  value={String(rotation)}
-                  aria-label={`Rotate marker ${rotation} steps`}
-                >
-                  {rotation}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
+            {compact ? (
+              <Button
+                variant="outline"
+                aria-label="Rotate marker one step"
+                onClick={() =>
+                  updatePlacementField({
+                    rotation: getNextObjectiveMarkerRotation(marker.rotation),
+                  })
+                }
+              >
+                <MdRotateRight aria-hidden="true" />
+                {marker.rotation}
+              </Button>
+            ) : (
+              <ToggleGroup
+                value={String(marker.rotation)}
+                size="sm"
+                aria-label="Marker rotation"
+                onValueChange={(value) =>
+                  updatePlacementField({
+                    rotation: Number(value) as 0 | 1 | 2 | 3 | 4 | 5,
+                  })
+                }
+              >
+                {[0, 1, 2, 3, 4, 5].map((rotation) => (
+                  <ToggleGroupItem
+                    key={rotation}
+                    value={String(rotation)}
+                    aria-label={`Rotate marker ${rotation} steps`}
+                  >
+                    {rotation}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            )}
           </div>
         )}
         {placementError && (
-          <p className="m-0 mb-1.5 text-[10px] text-destructive">
+          <p className="m-0 mb-1.5 text-[10px] text-destructive objective-marker-placement-error">
             {placementError}
           </p>
         )}
-        {marker && (
+        {marker && !compact && (
           <div className="flex gap-1">
             <Button
               size="sm"
@@ -436,5 +508,44 @@ export default function ObjectiveMarkerControls({
         )}
       </div>
     </Card>
+  )
+}
+
+function ObjectiveMarkerPreview({ marker }: { marker: ObjectiveMarker }) {
+  const geometry = getObjectiveMarkerExportGeometry(marker)
+  const colors = getObjectiveMarkerExportColors(marker)
+  const points = (values: { x: number; y: number }[]) =>
+    values.map(({ x, y }) => `${x},${y}`).join(' ')
+  const value =
+    marker.content.kind === 'number'
+      ? String(marker.content.value)
+      : marker.content.value
+
+  return (
+    <svg
+      className="phone-marker-editor-preview"
+      role="img"
+      aria-label={`${marker.style} ${marker.size}-hex marker, ${value}`}
+      viewBox="-100 -60 200 120"
+    >
+      <g transform={`rotate(${geometry.rotationDegrees})`}>
+        <polygon points={points(geometry.outerPoints)} fill={colors.face} />
+        <polygon
+          points={points(geometry.svgBorderPoints)}
+          fill={colors.foreground}
+        />
+        <text
+          x={geometry.textPosition.x}
+          y={geometry.textPosition.y + geometry.textFontSize * 0.35}
+          fill={colors.foreground}
+          fontSize={geometry.textFontSize}
+          fontFamily="Inter, Arial, Helvetica, sans-serif"
+          fontWeight="bold"
+          textAnchor="middle"
+        >
+          {value}
+        </text>
+      </g>
+    </svg>
   )
 }

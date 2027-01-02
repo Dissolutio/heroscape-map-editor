@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { enqueueSnackbar } from 'notistack'
+import { useHotkeyHintVisibility } from '../hooks/useHotkeyHintVisibility'
 import useBoundStore from '../store/store'
 import { HotkeyText } from './HotKeyText'
 import { useHotkeyConfig } from './useHotkeyConfig'
@@ -27,6 +28,7 @@ export default function SaveSelectionButton() {
     (state) => state.selectedObjectiveMarkerUID,
   )
   const { hotkeyLookup } = useHotkeyConfig()
+  const showHotkeyHints = useHotkeyHintVisibility()
   if (!selectedPieceIDs.length && !selectedObjectiveMarkerUID) return null
 
   const hotkey = hotkeyLookup.saveSelection?.toUpperCase()
@@ -35,8 +37,12 @@ export default function SaveSelectionButton() {
       aria-keyshortcuts={hotkey ?? undefined}
       onClick={promptToSaveSelection}
       size="sm"
-      className="mt-1 min-h-7 w-full text-[9px]"
-      title={`Save this selection${hotkey ? ` (${hotkey})` : ''}`}
+      className="mt-1 min-h-7 w-full text-[11px]"
+      title={
+        showHotkeyHints && hotkey
+          ? `Save this selection (${hotkey})`
+          : 'Save this selection'
+      }
       variant="outline"
     >
       Save selection

@@ -1,5 +1,12 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
+export const TOUCH_FIRST_MEDIA_QUERY = [
+  '(pointer: coarse)',
+  '(hover: none)',
+  '(max-width: 600px)',
+  '(min-width: 601px) and (max-height: 500px)',
+].join(', ')
+
 /**
  * True while the CSS media query matches, updating live (for example on
  * rotation or window resize). Returns false where `matchMedia` is missing.

@@ -25,7 +25,12 @@ export default function ModelLoader() {
   }, [])
 
   return (
-    <Html center style={{ pointerEvents: 'none' }}>
+    <Html
+      center
+      style={{ pointerEvents: 'none' }}
+      // By default it would stand in front of dialogs, e.g. on a QR code
+      zIndexRange={[100, 0]}
+    >
       {displayProgress}% model load
     </Html>
   )

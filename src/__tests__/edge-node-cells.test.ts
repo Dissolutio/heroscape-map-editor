@@ -1,3 +1,5 @@
+import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
+import { replayWithConflictContacts } from './helpers/replayWithConflictContacts'
 /**
  * EDGE/NODE CELLS (data/hexGrid/pieceCells.ts)
  *
@@ -36,10 +38,7 @@ import { pieceFootprints } from '../data/hexGrid/pieceFootprints'
 import { piecesSoFar } from '../data/pieces'
 import { getPlacementPreviewState } from '../data/placementPreview'
 import { SHIP_NOTCH_OFFSETS } from '../data/tileTemplates'
-import {
-  computeConflictedPieceUIDs,
-  rebuildBoardStateFromPieces,
-} from '../data/rebuildBoardState'
+import { computeConflictedPieceUIDs } from '../data/rebuildBoardState'
 import { getSmartPlacementAltitude } from '../data/smartPlacement'
 import {
   type BoardPiece,
@@ -56,6 +55,7 @@ import {
   verticalObstructionTemplates,
 } from '../data/vertical-obstruction-templates'
 import fortifiedWallsAndRuins from './fixtures/fortified-walls-and-ruins.json'
+import wallFootprint from './fixtures/fortified-wall-footprint.json'
 import twinIronsDockyard from './fixtures/twin-irons-dockyard.json'
 import {
   type Board,
@@ -107,19 +107,48 @@ describe('fixture maps built physically', () => {
     expect(conflicted).toEqual([])
   })
 
-  it('flags start zones over center-filling ship walls in the dockyard', () => {
+  it('keeps start zones beside the ship walls clear in the dockyard', () => {
+    // Four zones lie on land under the walls' overhang (owner, 2026-12-29)
     const { map, conflicted } = loadFixture(twinIronsDockyard)
     expect(map.droppedPieces).toEqual([])
-    expect(conflicted.sort()).toEqual(
-      [
-        'E33heLuAEL',
-        'aiA0lYUp1X',
-        'BYc3nX8H2O',
-        'L7HmlI7AVr',
-        'MTdDRn1ZL6',
-        'VuqIJ_2rVe',
-      ].sort(),
-    )
+    expect(conflicted).toEqual([])
+  })
+})
+
+describe('the supplied Fortified Wall footprint', () => {
+  it('keeps the two rock tiles clear and reports each lava tile at every rotation', () => {
+    for (let rotation = 0; rotation < 6; rotation++) {
+      const pieces = wallFootprint.boardPieces.map((piece) => ({
+        ...piece,
+        rotation: (piece.rotation + rotation) % 6,
+        pieceCoords: hexUtilsRotateAroundOrigin_000(
+          piece.pieceCoords,
+          rotation,
+        ),
+      }))
+      for (const ordered of [pieces, [...pieces].reverse()]) {
+        const conflicts = replayWithConflictContacts(
+          ordered,
+          {},
+        ).conflictedPieceUIDs
+        for (const piece of pieces.filter(
+          ({ inventoryID }) => inventoryID === 'r1',
+        )) {
+          expect(
+            conflicts,
+            `rock ${piece.uid}, rotation ${rotation}`,
+          ).not.toContain(piece.uid)
+        }
+        for (const piece of pieces.filter(
+          ({ inventoryID }) => inventoryID === 'l1',
+        )) {
+          expect(
+            conflicts,
+            `lava ${piece.uid}, rotation ${rotation}`,
+          ).toContain(piece.uid)
+        }
+      }
+    }
   })
 })
 
@@ -149,17 +178,17 @@ describe('the cell rule', () => {
   })
 
   it('a wall above or below another does not conflict; overlapping levels do', () => {
-    // The Fortified Wall stands 8 levels: at altitude 1 it fills [1, 9).
+    // The Fortified Wall stands 7 levels: at altitude 1 it fills [1, 8).
     expect(
       conflictsOn(
         bp('lower', Pieces.fortifiedWall, O, 1),
-        bp('upper', Pieces.fortifiedWall, O, 9),
+        bp('upper', Pieces.fortifiedWall, O, 8),
       ),
     ).toEqual([])
     expect(
       conflictsOn(
         bp('lower', Pieces.fortifiedWall, O, 1),
-        bp('upper', Pieces.fortifiedWall, O, 8),
+        bp('upper', Pieces.fortifiedWall, O, 7),
       ),
     ).toEqual(['lower', 'upper'])
   })
@@ -172,20 +201,26 @@ describe('the cell rule', () => {
     expect(
       conflictsOn(bp('land', 'g1', SE), bp('wall', Pieces.fortifiedWall, O)),
     ).toEqual(['land', 'wall'])
-    // a hex outside the template that only shares the wall's end node
+    // A hex touching only the end node has room for land.
     expect(
       conflictsOn(
         bp('wall', Pieces.fortifiedWall, O),
         bp('land', 'g1', at(-2, 0)),
       ),
-    ).toEqual(['land', 'wall'])
+    ).toEqual([])
   })
 
-  it('land under the wall, or above its top, does not conflict', () => {
+  it('land at the wall top or above does not conflict', () => {
     expect(conflictsOn(bp('wall', Pieces.fortifiedWall, O))).toEqual([])
-    // placed at altitude 9, the tile is the hex at 10 and fills [9, 10)
+    // Placed at altitude 8, the tile rests at the wall's top boundary.
     expect(
-      conflictsOn(bp('wall', Pieces.fortifiedWall, O), bp('high', 'g1', SE, 9)),
+      conflictsOn(bp('wall', Pieces.fortifiedWall, O), bp('high', 'g1', SE, 8)),
+    ).toEqual([])
+    expect(
+      conflictsOn(
+        bp('wall', Pieces.fortifiedWall, O),
+        bp('higher', 'g1', SE, 9),
+      ),
     ).toEqual([])
   })
 
@@ -392,6 +427,7 @@ describe('the declarations', () => {
       [
         'bt:blocked-hexes',
         'cn:hex-center',
+        'fb:blocked-hexes',
         'fw:edges-and-nodes',
         'lb10:blocked-hexes',
         'ld:blocked-hexes',
@@ -507,7 +543,7 @@ describe('footprints', () => {
     expect(summary(Pieces.fortifiedWall)).toEqual({
       edges: 7,
       nodes: 8,
-      tallest: 8,
+      tallest: 7,
     })
     expect(summary(Pieces.ruins2)).toEqual({ edges: 5, nodes: 6, tallest: 10 })
     expect(summary(Pieces.ruins3)).toEqual({ edges: 7, nodes: 8, tallest: 10 })
@@ -646,7 +682,7 @@ describe('footprints', () => {
       altitude: 3,
     })
     expect(moved.map(({ cell }) => cell)).toContain('edge:5,-2,-3') // 2*(2,-1,-1) + (1,0,-1)
-    expect(moved.every(({ bottom, top }) => bottom === 3 && top === 11)).toBe(
+    expect(moved.every(({ bottom, top }) => bottom === 3 && top === 10)).toBe(
       true,
     )
   })
@@ -789,6 +825,34 @@ describe('the same rule in previews and smart placement', () => {
     return hex
   }
 
+  it('previews a Fortified Wall on the table and over a Void Marker', () => {
+    const bareTable = makeTable()
+    const tableHex = hexAt(bareTable, O, 0)
+    if (!tableHex) throw new Error('test setup: no table hex')
+    const onTable = getPlacementPreviewState(
+      piecesSoFar[Pieces.fortifiedWall],
+      tableHex,
+      0,
+      bareTable,
+    )
+    expect(onTable.evaluation.status).toBe('ok')
+
+    const voidMarker = place({
+      board: bareTable,
+      pieceID: Pieces.voidMarker,
+      at: O,
+      altitude: 0,
+      uid: 'void-marker',
+    }).board
+    const overVoid = getPlacementPreviewState(
+      piecesSoFar[Pieces.fortifiedWall],
+      tableHex,
+      0,
+      voidMarker,
+    )
+    expect(overVoid.evaluation.status).toBe('ok')
+  })
+
   it('hovering a Fortified Wall beside a wall that shares no cell shows ok', () => {
     const preview = getPlacementPreviewState(
       piecesSoFar[Pieces.fortifiedWall],
@@ -844,6 +908,33 @@ describe('the same rule in previews and smart placement', () => {
     expect(altitude([])).toBe(2)
     // No level is clean: it keeps the hovered level, as it always does then.
     expect(altitude(raised.boardPieces)).toBe(1)
+  })
+
+  it('smart placement offers land the Fortified Wall top level', () => {
+    const topHex = Object.values(walled.boardHexes).find(
+      (hex) => hex.boardPieceUID === 'wall' && hex.altitude === 8,
+    )
+    if (!topHex) throw new Error('test setup: no Fortified Wall top hex')
+    const resolveAt = (altitude: number) =>
+      getSmartPlacementAltitude({
+        boardHexes: walled.boardHexes,
+        boardPieces: walled.boardPieces,
+        piece: piecesSoFar.g1,
+        pieceCoords: topHex,
+        altitude,
+        rotation: 0,
+      })
+
+    expect(resolveAt(8)).toBe(8)
+    expect(resolveAt(7)).toBe(8)
+    const placed = place({
+      board: walled,
+      pieceID: Pieces.grass1,
+      at: topHex,
+      altitude: resolveAt(8),
+      uid: 'land-on-wall',
+    })
+    expect(placed.error).toBeUndefined()
   })
 })
 
@@ -905,6 +996,28 @@ describe('replay', () => {
     }
     const replayed = rebuildBoardStateFromPieces(pieces, makeTable().boardHexes)
     expect(replayed.boardHexes).toEqual(board.boardHexes)
-    expect(replayed.conflictedPieceUIDs.sort()).toEqual(['land', 'wall'])
+    expect(replayed.conflictedPieceUIDs).toEqual([])
   })
+})
+
+it('reports contacts for overlapping wall, Laur, ship, and whole-hex footprints', () => {
+  const cases = [
+    [
+      bp('wall-a', Pieces.fortifiedWall, O),
+      bp('wall-b', Pieces.fortifiedWall, O),
+    ],
+    [
+      bp('addon', Pieces.laurWallLong, O, 1, 0.5),
+      bp('wall', Pieces.fortifiedWall, at(1, 0), 1),
+    ],
+    [
+      bp('ship', Pieces.shipWall, O),
+      bp('short-addon', Pieces.laurWallShort, O),
+    ],
+    [bp('rock', Pieces.rock1, O), bp('grass', Pieces.grass1, O)],
+  ]
+  for (const pieces of cases)
+    expect(replayWithConflictContacts(pieces).conflictedPieceUIDs).toHaveLength(
+      2,
+    )
 })

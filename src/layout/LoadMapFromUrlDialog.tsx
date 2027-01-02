@@ -9,14 +9,15 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { TextField } from '@/components/ui/input'
-import { useMediaQuery } from '../hooks/useMediaQuery'
+import { TOUCH_FIRST_MEDIA_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { useSnackbar } from 'notistack'
 import * as React from 'react'
 import { useLocation } from 'wouter'
 import { ROUTES } from '../ROUTES'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import { parseMapDataArrayFromCrushed } from '../data/jsonCrush'
-import useBoundStore from '../store/store'
+import { withOwnMapID } from '../local-storage/myMaps'
+import useBoundStore, { flushMapAutosave } from '../store/store'
 import { genRandomMapName } from '../utils/genRandomMapName'
 import { normalizeBoardPiecesWithDropped } from '../utils/map-utils'
 import {
@@ -28,14 +29,15 @@ import { DIALOGS } from './dialogNames'
 
 export default function LoadMapFromUrlDialog() {
   const fullScreen = useMediaQuery('(max-width:900px)')
+  const touch = useMediaQuery(TOUCH_FIRST_MEDIA_QUERY)
   const [, navigate] = useLocation()
-  const { enqueueSnackbar } = useSnackbar()
+  const { enqueueSnackbar, closeSnackbar } = useSnackbar()
   const [pastedUrl, setPastedUrl] = React.useState('')
   const [errorMessage, setErrorMessage] = React.useState('')
 
   const loadMap = useBoundStore((state) => state.loadMap)
-  const toggleIs2DOpen = useBoundStore((state) => state.toggleIs2DOpen)
   const toggleIsPdfOpen = useBoundStore((state) => state.toggleIsPdfOpen)
+  const setCameraMode = useBoundStore((state) => state.setCameraMode)
   const toggleCurrentDialog = useBoundStore(
     (state) => state.toggleCurrentDialog,
   )
@@ -70,16 +72,17 @@ export default function LoadMapFromUrlDialog() {
       if (!jsonMap.hexMap.name) {
         jsonMap.hexMap.name = genRandomMapName()
       }
-      loadMap(jsonMap, { holdAutosave: true })
+      flushMapAutosave()
+      loadMap(withOwnMapID(jsonMap, 'link'), { holdAutosave: true })
       const viewMode = getViewModeFromQueryParam(v)
       toggleIsPdfOpen(viewMode === 'pdf')
-      toggleIs2DOpen(viewMode === '2d')
-      navigate(ROUTES.heroscapeHome)
+      if (viewMode === '2d') setCameraMode('birdsEye')
+      navigate(ROUTES.heroscapeHome, { replace: true })
       enqueueSnackbar({
         message: `Loaded map from URL: ${jsonMap.hexMap.name}`,
         variant: 'success',
       })
-      warnAboutLoadedMap(enqueueSnackbar, jsonMap)
+      warnAboutLoadedMap(enqueueSnackbar, jsonMap, closeSnackbar)
       handleClose()
       // biome-ignore lint/suspicious/noExplicitAny: <error could be anything>
     } catch (error: any) {
@@ -109,7 +112,7 @@ export default function LoadMapFromUrlDialog() {
           </DialogDescription>
           <TextField
             // biome-ignore lint/a11y/noAutofocus: the dialog exists to take this input
-            autoFocus
+            autoFocus={!touch}
             required
             multiline
             rows={3}

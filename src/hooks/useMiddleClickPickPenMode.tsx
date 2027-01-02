@@ -4,7 +4,8 @@ import { getPieceSizeOptionsForPenMode } from '../data/flatPieceSizes'
 import { piecesSoFar } from '../data/pieces'
 import { isGlyphBoardPiece } from '../data/startZoneVisibility'
 import useBoundStore from '../store/store'
-import { type BoardPiece, PICK_PEN_MODE, Pieces } from '../types'
+import { isPaintOn } from '../data/penMode'
+import { type BoardPiece, Pieces, SELECT_PEN_MODE } from '../types'
 import { CLICK_DRAG_TOLERANCE_PX } from '../utils/constants'
 
 // These pieces have no pen mode of their own, they are painted via a listed variant
@@ -68,22 +69,22 @@ function pickHoveredPieceAsPenMode() {
     return
   }
   if (!state.hoveredPieceID) return
+  const paint = isPaintOn(state)
   pickPieceAsPenMode(state.hoveredPieceID)
+  if (!paint) state.togglePenMode(SELECT_PEN_MODE)
 }
 
 /*
-  Middle-clicking a piece, or left-clicking it while in the pick pen mode, makes
-  it the current pen mode. This listens on the canvas rather than on every model:
-  models each stop propagation in their own pointer handlers, but they all report
-  what is under the cursor through the shared hoveredPieceID state.
+  Middle-clicking a piece makes it the current pen mode. This listens on the
+  canvas rather than on every model: models each stop propagation in their
+  own pointer handlers, but they all report what is under the cursor through
+  the shared hoveredPieceID state.
 */
 export function useMiddleClickPickPenMode() {
   const domElement = useThree((s) => s.gl.domElement)
   useEffect(() => {
     let downPoint: { x: number; y: number } | null = null
-    const isPickButton = (event: MouseEvent) =>
-      event.button === 1 ||
-      (event.button === 0 && useBoundStore.getState().penMode === PICK_PEN_MODE)
+    const isPickButton = (event: MouseEvent) => event.button === 1
     const onMouseDown = (event: MouseEvent) => {
       if (!isPickButton(event)) return
       downPoint = { x: event.clientX, y: event.clientY }
@@ -95,7 +96,7 @@ export function useMiddleClickPickPenMode() {
       if (!isPickButton(event)) return
       const start = downPoint
       downPoint = null
-      if (!start) return
+      if (!start || useBoundStore.getState().isPickingSymmetryCenter) return
       const dragDistance = Math.hypot(
         event.clientX - start.x,
         event.clientY - start.y,

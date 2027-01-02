@@ -241,6 +241,7 @@ export const terrainSetsByShortID = {
     inventory: setInventories.maxSharedTerrainKit,
     setType: 'Terrain Expansion',
     id: 'A',
+    isKitOrPromo: true,
     // hsOrgId: '', // has no id on hs.org
     releaseDate: '08/2024',
     era: 'contemporary',
@@ -252,6 +253,7 @@ export const terrainSetsByShortID = {
     inventory: setInventories.tournamentOrganizerTerrainKitPieceSet,
     setType: 'Terrain Expansion',
     id: 'B',
+    isKitOrPromo: true,
     hsOrgId: '17',
     releaseDate: '09/2024',
     era: 'contemporary',
@@ -329,6 +331,7 @@ export const terrainSetsByShortID = {
     inventory: setInventories.tournamentOrganizerTerrainKit2PieceSet,
     setType: 'Terrain Expansion',
     id: 'DD',
+    isKitOrPromo: true,
     // hsOrgId omitted: no id yet.
     releaseDate: '02/2027',
     era: 'contemporary',
@@ -340,6 +343,7 @@ export const terrainSetsByShortID = {
     inventory: setInventories.organizedPlayExpeditionsKitsPromo,
     setType: 'Terrain Expansion',
     id: 'EE',
+    isKitOrPromo: true,
     // hsOrgId omitted: no id yet.
     releaseDate: '02/2027',
     era: 'contemporary',

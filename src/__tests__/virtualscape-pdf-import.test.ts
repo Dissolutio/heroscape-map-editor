@@ -922,6 +922,30 @@ describe('VirtualScape vector PDF import', () => {
     expect(result.unexplained).toBe(1)
   })
 
+  it('imports recognized tiles when many shapes are unexplained', async () => {
+    const unknownShapes = Array.from({ length: 13 }, (_, index) => {
+      const x = 130 + (index % 4) * 25
+      const y = 140 + Math.floor(index / 4) * 10
+      return ruinPath([
+        [x, y],
+        [x + 20, y],
+        [x + 20, y + 5],
+        [x + 10, y + 5],
+        [x, y + 5],
+      ])
+    }).join(' ')
+    const result = await readVirtualscapePdf(
+      pdf(nativePanel() + unknownShapes),
+      'Many unknown shapes.pdf',
+    )
+    expect(result.tiles).toMatchObject([{ type: 1001 }])
+    expect(result.tiles).toHaveLength(1)
+    expect(result.unexplained).toBe(13)
+    expect(result.notes).toContain(
+      '13 shapes in the PDF were not recognized and were left out. Check the map against the original. (Levels: 1.)',
+    )
+  })
+
   it('reports a ruin-colored polygon with a matching outer edge but no narrow band', async () => {
     const points = ruinDrawing(2, 0)
     for (let i = 6; i < points.length; i++) points[i][1] += 20
@@ -1520,7 +1544,20 @@ describe('VirtualScape vector PDF import', () => {
         pdf('BT /F1 12 Tf 20 190 Td (Hexoscape map) Tj ET'),
         'Hexoscape.pdf',
       ),
-    ).rejects.toThrow('No VirtualScape vector build instructions')
+    ).rejects.toThrow(
+      'No VirtualScape vector build instructions found. Scans and Hexoscape PDFs are unsupported.',
+    )
+  })
+
+  it('rejects a raster-only PDF with the existing no-panels message', async () => {
+    await expect(
+      readVirtualscapePdf(
+        pdf('q 100 0 0 100 20 20 cm BI /W 1 /H 1 /BPC 8 /CS /RGB ID abc EI Q'),
+        'Raster scan.pdf',
+      ),
+    ).rejects.toThrow(
+      'No VirtualScape vector build instructions found. Scans and Hexoscape PDFs are unsupported.',
+    )
   })
 
   it('rejects a lookalike level heading without a compatible grid', async () => {

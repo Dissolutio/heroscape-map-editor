@@ -14,12 +14,11 @@ const TABLE_AREA = {
   height: 88,
 }
 
-// SVG presentation attributes can't read CSS variables, so the diagram keeps
-// literal values that match the theme tokens in src/styles/globals.css.
+// Applied through `style`: SVG attributes can't read CSS variables.
 const DIAGRAM_COLORS = {
-  text: '#ffffff',
-  mutedText: 'rgba(255, 255, 255, 0.7)',
-  background: '#121212',
+  text: 'var(--foreground)',
+  mutedText: 'var(--muted-foreground)',
+  background: 'var(--card)',
 }
 const DIAGRAM_FONT = 'Inter, -apple-system, BlinkMacSystemFont, sans-serif'
 
@@ -83,7 +82,7 @@ export function MapSizeDiagram({
         <polygon
           points={hexagonPoints}
           fill="none"
-          stroke={primary}
+          style={{ stroke: primary }}
           strokeWidth="1.5"
         />
       ) : (
@@ -93,7 +92,7 @@ export function MapSizeDiagram({
           width={width}
           height={height}
           fill="none"
-          stroke={primary}
+          style={{ stroke: primary }}
           strokeWidth="1.5"
         />
       )}
@@ -102,18 +101,17 @@ export function MapSizeDiagram({
         y1={bottom}
         x2={right}
         y2={y}
-        stroke={secondary}
+        style={{ stroke: secondary }}
         strokeDasharray="4 3"
       />
       <text
         transform={`translate(${diagonalCenterX} ${diagonalCenterY}) rotate(${diagonalAngle}) translate(0 -14)`}
         x="0"
         y="0"
-        fill={secondary}
+        style={{ fill: secondary, stroke: background }}
         fontFamily={DIAGRAM_FONT}
         fontSize="11"
         paintOrder="stroke"
-        stroke={background}
         strokeWidth="3"
         textAnchor="middle"
       >
@@ -124,26 +122,26 @@ export function MapSizeDiagram({
         y1={widthDimensionY}
         x2={right}
         y2={widthDimensionY}
-        stroke={secondary}
+        style={{ stroke: secondary }}
       />
       <line
         x1={x}
         y1={widthDimensionY - 3}
         x2={x}
         y2={widthDimensionY + 3}
-        stroke={secondary}
+        style={{ stroke: secondary }}
       />
       <line
         x1={right}
         y1={widthDimensionY - 3}
         x2={right}
         y2={widthDimensionY + 3}
-        stroke={secondary}
+        style={{ stroke: secondary }}
       />
       <text
         x={(x + right) / 2}
         y={widthDimensionY + 11}
-        fill={secondary}
+        style={{ fill: secondary }}
         fontFamily={DIAGRAM_FONT}
         fontSize="11"
         textAnchor="middle"
@@ -155,27 +153,27 @@ export function MapSizeDiagram({
         y1={y}
         x2={lengthDimensionX}
         y2={bottom}
-        stroke={secondary}
+        style={{ stroke: secondary }}
       />
       <line
         x1={lengthDimensionX - 3}
         y1={y}
         x2={lengthDimensionX + 3}
         y2={y}
-        stroke={secondary}
+        style={{ stroke: secondary }}
       />
       <line
         x1={lengthDimensionX - 3}
         y1={bottom}
         x2={lengthDimensionX + 3}
         y2={bottom}
-        stroke={secondary}
+        style={{ stroke: secondary }}
       />
       <text
         transform={`rotate(-90 ${lengthDimensionX + 10} ${(y + bottom) / 2})`}
         x={lengthDimensionX + 10}
         y={(y + bottom) / 2}
-        fill={secondary}
+        style={{ fill: secondary }}
         fontFamily={DIAGRAM_FONT}
         fontSize="11"
         textAnchor="middle"

@@ -14,6 +14,7 @@ import {
   vsCastleNodeName,
   vsFitTarget,
 } from './fortressModels'
+import { CastleBasePreview } from './CastleBases'
 import { isFortressTopCovered } from './fortressCover'
 import { useDisposableGLTF } from './useDisposableGLTF'
 import {
@@ -33,34 +34,38 @@ const wallShape = (pieceID: string): CastleShape =>
 type Props = {
   boardHex: BoardHex
   onPointerUp: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
+  topCoveredOverride?: boolean
 }
 
-export function CastleWall({ boardHex, onPointerUp }: Props) {
+export function CastleWall({
+  boardHex,
+  onPointerUp,
+  topCoveredOverride,
+}: Props) {
   // Loaded only for the invisible cap click targets used to paint on wall tops.
   // biome-ignore lint/suspicious/noExplicitAny: <mesh names from Blender>
   const { nodes } = useDisposableGLTF('/adjustable-castle-walls.glb') as any
   // A piece on top hides the receiver (one shared board lookup)
-  const isTopCovered = useBoundStore((s) =>
+  const storeTopCovered = useBoundStore((s) =>
     isFortressTopCovered(
       s.boardHexes,
       s.viewingLevel,
       boardHex.boardPieceUID ?? '',
     ),
   )
+  const isTopCovered = topCoveredOverride ?? storeTopCovered
   const capUserData = fortressCapUserData(boardHex.boardPieceUID ?? '')
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
   const { onPointerEnter, onPointerOut } = usePieceHoverState()
-  const isHighlighted =
-    hoveredPieceID === boardHex?.boardPieceUID ||
-    selectedPieceIDs.includes(boardHex?.boardPieceUID ?? '')
+  const isHighlighted = false
   const scaleYAdjust = 0.01 // just a little to get it out of the subterrain
   // castle walls are 10 levels tall, UNLESS stacked on another wall, then they are 9 (they have a 1-level bottom base when on land)
-  const scaleY = (boardHex?.obstacleHeight ?? 9) + (1 - scaleYAdjust)
+  const hasBase = boardHex.obstacleHeight === 9
+  const scaleY =
+    (boardHex?.obstacleHeight ?? 9) + (1 - scaleYAdjust) - (hasBase ? 1 : 0)
   const pieceID = boardHex.pieceID
   const onPointerEnterCap = (e: ThreeEvent<PointerEvent>) => {
     // the pointer sees through a wall being dragged
@@ -92,41 +97,57 @@ export function CastleWall({ boardHex, onPointerUp }: Props) {
 
   return (
     <>
-      <VsModel
-        url={getFortressModelUrl('castleWall')}
-        name={vsCastleNodeName('Wall', wallShape(pieceID))}
-        target={vsFitTarget('castleWall', { scaleY, isTopCovered })}
-        color={hexTerrainColor[HexTerrain.castleWall]}
-        isHighlighted={isHighlighted}
-        pid={boardHex.boardPieceUID ?? ''}
-        onPointerUp={deferToOwnCap(
-          boardHex.boardPieceUID ?? '',
-          onPointerUpBody,
-        )}
-        onPointerEnter={(e) => onPointerEnter(e, boardHex)}
-        onPointerOut={(e) => onPointerOut(e)}
-      />
-      {/* Invisible cap targets for painting on top */}
-      <group
-        onPointerUp={(e) => onPointerUp(e, boardHex)}
-        onPointerEnter={onPointerEnterCap}
-        onPointerOut={onPointerOutCap}
-      >
-        <mesh
-          userData={capUserData}
-          receiveShadow={isLightsAndShadowsRender}
-          geometry={nodes.WallCap.geometry}
-          position={[0, (scaleY - 1) * HEXGRID_HEX_HEIGHT, 0]}
-          material={invisibleHitMaterial}
+      {hasBase && (
+        <group
+          onPointerUp={onPointerUpBody}
+          onPointerEnter={(e) => onPointerEnter(e, boardHex)}
+          onPointerOut={(e) => onPointerOut(e)}
+        >
+          <CastleBasePreview
+            isTopCovered
+            opacity={1}
+            isCastleEnd={pieceID.includes(Pieces.castleWallEnd)}
+            isCastleStraight={pieceID.includes(Pieces.castleWallStraight)}
+          />
+        </group>
+      )}
+      <group position={[0, hasBase ? HEXGRID_HEX_HEIGHT : 0, 0]}>
+        <VsModel
+          url={getFortressModelUrl('castleWall')}
+          name={vsCastleNodeName('Wall', wallShape(pieceID))}
+          target={vsFitTarget('castleWall', { scaleY, isTopCovered })}
+          color={hexTerrainColor[HexTerrain.castleWall]}
+          isHighlighted={isHighlighted}
+          pid={boardHex.boardPieceUID ?? ''}
+          onPointerUp={deferToOwnCap(
+            boardHex.boardPieceUID ?? '',
+            onPointerUpBody,
+          )}
+          onPointerEnter={(e) => onPointerEnter(e, boardHex)}
+          onPointerOut={(e) => onPointerOut(e)}
         />
-        <mesh
-          userData={capUserData}
-          receiveShadow={isLightsAndShadowsRender}
-          geometry={capGeometry}
-          position={[0, (scaleY - 1) * HEXGRID_HEX_HEIGHT, 0]}
+        {/* Invisible cap targets for painting on top */}
+        <group
           onPointerUp={(e) => onPointerUp(e, boardHex)}
-          material={invisibleHitMaterial}
-        />
+          onPointerEnter={onPointerEnterCap}
+          onPointerOut={onPointerOutCap}
+        >
+          <mesh
+            userData={capUserData}
+            receiveShadow={isLightsAndShadowsRender}
+            geometry={nodes.WallCap.geometry}
+            position={[0, (scaleY - 1) * HEXGRID_HEX_HEIGHT, 0]}
+            material={invisibleHitMaterial}
+          />
+          <mesh
+            userData={capUserData}
+            receiveShadow={isLightsAndShadowsRender}
+            geometry={capGeometry}
+            position={[0, (scaleY - 1) * HEXGRID_HEX_HEIGHT, 0]}
+            onPointerUp={(e) => onPointerUp(e, boardHex)}
+            material={invisibleHitMaterial}
+          />
+        </group>
       </group>
     </>
   )
@@ -144,7 +165,8 @@ export function CastleWallPreview({
 }) {
   const scaleYAdjust = 0.01 // just a little to get it out of the subterrain
   // castle walls are 10 levels tall, UNLESS stacked on another wall, then they are 9 (they have a 1-level bottom base when on land)
-  const scaleY = (isCastleUnder ? 8 : 9) + (1 - scaleYAdjust)
+  const hasBase = !isCastleUnder
+  const scaleY = 8 + (1 - scaleYAdjust)
   const color = hexTerrainColor[HexTerrain.castleWall]
   const opacityLevel = opacity ?? PIECE_PREVIEW_OPACITY
   const shape: CastleShape = isCastleEnd
@@ -153,13 +175,25 @@ export function CastleWallPreview({
       ? 'Straight'
       : 'Corner'
   return (
-    <VsModel
-      url={getFortressModelUrl('castleWall')}
-      name={vsCastleNodeName('Wall', shape)}
-      target={vsFitTarget('castleWall', { scaleY })}
-      color={color}
-      isHighlighted={false}
-      opacity={opacityLevel}
-    />
+    <>
+      {hasBase && (
+        <CastleBasePreview
+          isTopCovered
+          opacity={opacityLevel}
+          isCastleEnd={isCastleEnd}
+          isCastleStraight={isCastleStraight}
+        />
+      )}
+      <group position={[0, hasBase ? HEXGRID_HEX_HEIGHT : 0, 0]}>
+        <VsModel
+          url={getFortressModelUrl('castleWall')}
+          name={vsCastleNodeName('Wall', shape)}
+          target={vsFitTarget('castleWall', { scaleY })}
+          color={color}
+          isHighlighted={false}
+          opacity={opacityLevel}
+        />
+      </group>
+    </>
   )
 }

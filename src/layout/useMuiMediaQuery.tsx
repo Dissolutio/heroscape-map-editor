@@ -7,6 +7,9 @@ import { useMediaQuery } from '../hooks/useMediaQuery'
 export const useMuiMediaQuery = () => {
   const isLargeScreenWidth = useMediaQuery('(min-width:1000px)')
   const isSmallScreenWidth = useMediaQuery('(max-width:600px)')
+  const isShortScreen = useMediaQuery(
+    '(min-width:601px) and (max-height:500px)',
+  )
   const isMediumWidth = useMediaQuery('(max-width:999px)')
   const isMediumScreenWidth = !isSmallScreenWidth && isMediumWidth
 
@@ -17,6 +20,7 @@ export const useMuiMediaQuery = () => {
   return {
     isLargeScreenWidth,
     isSmallScreenWidth,
+    isShortScreen,
     isMediumScreenWidth,
     isLandscapeOrientation,
     isSmallScreenLandscapeOrientation,

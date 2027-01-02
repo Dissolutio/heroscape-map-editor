@@ -1,10 +1,15 @@
 import type { CameraControls } from '@react-three/drei'
 import type { RefObject } from 'react'
 import { Box3, Vector3 } from 'three'
-import type { Group, InstancedMesh, Object3DEventMap } from 'three'
+import type { Group, InstancedMesh, Object3D, Object3DEventMap } from 'three'
+import { PHONE_LANDSCAPE_QUERY } from '../controls/buildDock/layout'
+import { getFitPadding } from '../controls/landscape/landscapeState'
+import type { ContentBounds } from '../data/contentBounds'
+import { getContentWorldBounds } from '../data/contentBounds'
 import { getLaurAddonFootprint } from '../data/laurAddonFootprints'
 import type { BoardHexes, BoardPieces } from '../types'
-import { HEXGRID_HEX_RADIUS } from './constants'
+import { HEXGRID_HEX_APOTHEM, HEXGRID_HEX_RADIUS } from './constants'
+import { fitTiltedView } from './fitTiltedView'
 import { getBoardHex3DCoords } from './map-utils'
 
 // InstancedMesh caches its bounding volumes, so they go stale when a new map
@@ -31,22 +36,94 @@ export const getMapBoundsSize = (group: Group<Object3DEventMap>) => {
   return box.isEmpty() ? null : box.getSize(new Vector3())
 }
 
+/** On a phone held sideways, controls float over the map's top and left. */
+const getOverlayPadding = (target: Box3 | Object3D) => {
+  if (!globalThis.window?.matchMedia?.(PHONE_LANDSCAPE_QUERY).matches) return
+  const canvas = document.querySelector('.editor-canvas')
+  if (!canvas) return
+  const box = target instanceof Box3 ? target : new Box3().setFromObject(target)
+  const size = box.getSize(new Vector3())
+  return getFitPadding(
+    { width: size.x, depth: size.z },
+    { viewWidth: canvas.clientWidth, viewHeight: canvas.clientHeight },
+  )
+}
+
+const fitCameraToBox = (
+  controls: CameraControls | null,
+  box: Box3 | Object3D,
+) => {
+  if (!controls) return
+  // A locked camera gets no frame updates, so apply the fit now.
+  const immediate = controls.enabled === false
+  const padding = getOverlayPadding(box)
+  // Bird's eye looks with north up, and there the library moves the other way.
+  if (padding && controls.camera.up.y === 0) {
+    const { paddingTop, ...sides } = padding
+    controls.fitToBox(box, !immediate, {
+      ...sides,
+      paddingBottom: paddingTop,
+    })
+  } else if (padding) controls.fitToBox(box, !immediate, padding)
+  else controls.fitToBox(box, !immediate)
+  if (immediate) controls.update(0)
+}
+
+export const getContentBoundsBox = (contentBounds: ContentBounds) => {
+  const { min, max } = getContentWorldBounds(contentBounds)
+  return new Box3(
+    new Vector3(min.x, min.y, min.z),
+    new Vector3(max.x, max.y, max.z),
+  )
+}
+
+/** Hexes in view, each way, that a small infinite map is framed with. */
+const MIN_HEXES_IN_VIEW = 13
+const MIN_VIEW_WIDTH = MIN_HEXES_IN_VIEW * 2 * HEXGRID_HEX_APOTHEM
+const MIN_VIEW_LENGTH = MIN_HEXES_IN_VIEW * 1.5 * HEXGRID_HEX_RADIUS
+
+/** Infinite maps have no table edge to frame, so leave room to build. */
+export const getInfiniteMapViewBox = (contentBounds: ContentBounds) => {
+  const box = getContentBoundsBox(contentBounds).expandByScalar(
+    HEXGRID_HEX_RADIUS * 6,
+  )
+  const size = box.getSize(new Vector3())
+  return box.expandByVector(
+    new Vector3(
+      Math.max(0, MIN_VIEW_WIDTH - size.x) / 2,
+      0,
+      Math.max(0, MIN_VIEW_LENGTH - size.z) / 2,
+    ),
+  )
+}
+
 export const zoomToMap = (
   mapGroupRef: RefObject<Group<Object3DEventMap>>,
   cameraControlsRef: RefObject<CameraControls>,
   width: number,
   length: number,
+  isBirdsEye = false,
+  contentBounds?: ContentBounds,
+  firstFreeCameraEntry = false,
 ) => {
   if (mapGroupRef.current) {
     refreshInstancedBounds(mapGroupRef.current)
-    cameraControlsRef.current?.setPosition?.(
-      width,
-      width + length,
-      length,
-      true,
-    )
-    cameraControlsRef.current?.rotateTo?.(0, 0, true)
-    cameraControlsRef.current?.fitToBox?.(mapGroupRef.current, true)
+    const fitBox = contentBounds
+      ? getInfiniteMapViewBox(contentBounds)
+      : mapGroupRef.current
+    const controls = cameraControlsRef.current
+    if (!isBirdsEye && firstFreeCameraEntry) {
+      if (controls) fitTiltedView(controls, fitBox)
+      return
+    }
+    if (!isBirdsEye) {
+      // fitToBox looks at the nearest face of the box, so turn to its top
+      const x = Math.max(1, width)
+      const z = Math.max(1, length)
+      controls?.setPosition?.(x, x + z, z, true)
+      controls?.rotateTo?.(0, 0, true)
+    }
+    fitCameraToBox(controls, fitBox)
   }
 }
 
@@ -56,6 +133,7 @@ interface ZoomToPieceArgs {
   targetUID: string
   mapWidth: number
   mapLength: number
+  isBirdsEye?: boolean
 }
 
 interface ZoomToPiecesArgs {
@@ -65,6 +143,7 @@ interface ZoomToPiecesArgs {
   targetUIDs: string[]
   mapWidth: number
   mapLength: number
+  isBirdsEye?: boolean
 }
 
 /**
@@ -77,6 +156,7 @@ export const zoomToPiece = ({
   targetUID,
   mapWidth,
   mapLength,
+  isBirdsEye = false,
 }: ZoomToPieceArgs) => {
   const pieceHexes = Object.values(boardHexes).filter(
     (hex) => hex.boardPieceUID === targetUID,
@@ -94,14 +174,16 @@ export const zoomToPiece = ({
   // Give a little breathing room around the piece so the camera doesn't clip it.
   box.expandByScalar(HEXGRID_HEX_RADIUS * 5)
 
-  cameraControlsRef.current?.setPosition?.(
-    mapWidth,
-    mapWidth + mapLength,
-    mapLength,
-    true,
-  )
-  cameraControlsRef.current?.rotateTo?.(0, 0, true)
-  cameraControlsRef.current?.fitToBox?.(box, true)
+  if (!isBirdsEye) {
+    cameraControlsRef.current?.setPosition?.(
+      mapWidth,
+      mapWidth + mapLength,
+      mapLength,
+      true,
+    )
+    cameraControlsRef.current?.rotateTo?.(0, 0, true)
+  }
+  fitCameraToBox(cameraControlsRef.current, box)
 }
 
 /**
@@ -114,6 +196,7 @@ export const zoomToPieces = ({
   targetUIDs,
   mapWidth,
   mapLength,
+  isBirdsEye = false,
 }: ZoomToPiecesArgs) => {
   const targetUIDSet = new Set(targetUIDs)
   const pieceHexes = Object.values(boardHexes).filter(
@@ -153,12 +236,14 @@ export const zoomToPieces = ({
 
   box.expandByScalar(HEXGRID_HEX_RADIUS * 5)
 
-  cameraControlsRef.current?.setPosition?.(
-    mapWidth,
-    mapWidth + mapLength,
-    mapLength,
-    true,
-  )
-  cameraControlsRef.current?.rotateTo?.(0, 0, true)
-  cameraControlsRef.current?.fitToBox?.(box, true)
+  if (!isBirdsEye) {
+    cameraControlsRef.current?.setPosition?.(
+      mapWidth,
+      mapWidth + mapLength,
+      mapLength,
+      true,
+    )
+    cameraControlsRef.current?.rotateTo?.(0, 0, true)
+  }
+  fitCameraToBox(cameraControlsRef.current, box)
 }

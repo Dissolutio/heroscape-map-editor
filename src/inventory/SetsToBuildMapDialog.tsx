@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dialog'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import React from 'react'
-import { DIALOGS } from '../layout/dialogNames'
+import { CommunityContentSwitch } from '../layout/CommunityContentSwitch'
 import useBoundStore from '../store/store'
 import { getCollectionLandSupply } from '../utils/adaptToCollection'
 import {
@@ -19,13 +19,8 @@ import {
   getSetsToBuildMapCatalog,
 } from '../utils/setsToBuildMap'
 
-const SetsToBuildMapDialog = () => {
+const SetsToBuildMapDialog = ({ onClose }: { onClose: () => void }) => {
   const fullScreen = useMediaQuery('(max-width:900px)')
-  const currentDialog = useBoundStore((state) => state.currentDialog)
-  const isDialogOpen = currentDialog === DIALOGS.setsToBuildMap
-  const toggleCurrentDialog = useBoundStore(
-    (state) => state.toggleCurrentDialog,
-  )
   const boardPieces = useBoundStore((state) => state.boardPieces)
   const setsUsed = useBoundStore((state) => state.hexMap.setsUsed)
   const userPieceInventory = useBoundStore((state) => state.userPieceInventory)
@@ -34,26 +29,21 @@ const SetsToBuildMapDialog = () => {
   )
 
   const includeVCContent = useBoundStore((state) => state.includeVCContent)
+  const toggleIncludeVCContent = useBoundStore(
+    (state) => state.toggleIncludeVCContent,
+  )
   const catalog = React.useMemo(
     () =>
-      isDialogOpen
-        ? getSetsToBuildMapCatalog(boardPieces, undefined, {
-            includeVCContent,
-            setsUsed,
-          })
-        : undefined,
-    [boardPieces, includeVCContent, isDialogOpen, setsUsed],
+      getSetsToBuildMapCatalog(boardPieces, undefined, {
+        includeVCContent,
+        setsUsed,
+      }),
+    [boardPieces, includeVCContent, setsUsed],
   )
   const missingFromCollection = React.useMemo(
     () =>
-      isDialogOpen
-        ? getPiecesMissingFromCollection(
-            boardPieces,
-            userPieceInventory,
-            setsUsed,
-          )
-        : [],
-    [boardPieces, isDialogOpen, setsUsed, userPieceInventory],
+      getPiecesMissingFromCollection(boardPieces, userPieceInventory, setsUsed),
+    [boardPieces, setsUsed, userPieceInventory],
   )
   const collectionSupply = React.useMemo(
     () => getCollectionLandSupply(userPieceInventory),
@@ -62,13 +52,12 @@ const SetsToBuildMapDialog = () => {
   const [expandedCategories, setExpandedCategories] = React.useState<
     Record<string, boolean>
   >({})
-  const handleClose = () => toggleCurrentDialog('')
 
   return (
     <Dialog
-      open={isDialogOpen}
+      open
       onOpenChange={(open) => {
-        if (!open) handleClose()
+        if (!open) onClose()
       }}
     >
       <DialogContent fullScreen={fullScreen} fullWidth={!fullScreen}>
@@ -76,6 +65,12 @@ const SetsToBuildMapDialog = () => {
           <DialogTitle>Sets to build this map</DialogTitle>
         </DialogHeader>
         <DialogBody>
+          <div className="mb-4">
+            <CommunityContentSwitch
+              checked={includeVCContent}
+              onCheckedChange={toggleIncludeVCContent}
+            />
+          </div>
           {catalog?.categories.map((category) => {
             const expanded = expandedCategories[category.id] ?? false
             const visibleOptions = expanded
@@ -95,10 +90,7 @@ const SetsToBuildMapDialog = () => {
                 )}
                 {visibleOptions.map((option, index) => {
                   const sets = option.sets
-                    .map(
-                      (set) =>
-                        `${set.count}× ${set.name} (${set.abbreviation})`,
-                    )
+                    .map((set) => `${set.count}× ${set.name}`)
                     .join(' + ')
                   const total = formatSetKindTotals(option.sets)
                   return (
@@ -172,7 +164,7 @@ const SetsToBuildMapDialog = () => {
           )}
         </DialogBody>
         <DialogFooter>
-          <Button onClick={handleClose}>Close</Button>
+          <Button onClick={onClose}>Close</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

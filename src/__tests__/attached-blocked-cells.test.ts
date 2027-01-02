@@ -1,8 +1,10 @@
+import { replayWithConflictContacts as rebuildBoardStateFromPieces } from './helpers/replayWithConflictContacts'
 /**
  * ATTACHED PIECES: BLOCKED CELLS (`blocked-hexes` in data/hexGrid/pieceFeatures.ts)
  *
  * Which hexes and levels a ladder, rope ladder, battlement and road wall
- * block, from the owner's physical rules of 2026-12-16. The oracle is
+ * block, from the owner's physical rules of 2026-12-16 (road wall corrected on
+ * 2026-12-27: the hexes past its ends are free). The oracle is
  * fixtures/physical-templates: grass is the land the piece holds onto, water
  * is fluid that fits, and every lava field is a cell the piece blocks. The
  * second road wall stands on fluid (see road-wall-fluid-seating.test.ts).
@@ -22,7 +24,6 @@ import {
 } from '../data/hexGrid/pieceCells'
 import { evaluatePlacement } from '../data/placement'
 import { piecesSoFar } from '../data/pieces'
-import { rebuildBoardStateFromPieces } from '../data/rebuildBoardState'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import type { BoardPiece, CubeCoordinate, HexMap } from '../types'
 import { Pieces } from '../types'
@@ -115,7 +116,7 @@ describe('owner template maps', () => {
     // One is hooked at level 1, so it hangs into the table.
     ['Rope_Ladder_Template.json', 3, 8, 23, ['hmOHA6eisl'], []],
     ['Battlement_Template_Map.json', 2, 17, 1, [], []],
-    ['RoadWall_Template_Map.json', 2, 85, 14, [], []],
+    ['RoadWall_Template_Map.json', 2, 67, 14, [], []],
   ])('%s', (file, attachedCount, lavaCount, fitCount, intoTable, clear) => {
     const { hexMap, pieces, attached, lava, fits, water } = load(file)
     /** Whether an attached piece, on the fluid that seats it, blocks `tile`. */
@@ -231,14 +232,15 @@ const CASES: {
     higher: 4,
     blocks: [
       // Fluid under a too-low wall conflicts; fluid seating is tested separately.
-      ...[[W], [], [E], [E, E], [E, E, E], [E, E, E, E]].map(
+      ...[[], [E], [E, E], [E, E, E]].map(
         (path): [number[], number, number, boolean] => [path, 0, 3, false],
       ),
       ...[[SW], [SE], [E, SE], [E, E, SE], [E, E, E, SE]].map(
         (path): [number[], number, number, boolean] => [path, 1, 3, false],
       ),
     ],
-    free: [[W, W], [E, E, E, E, E], [W, SW], [E, E, E, E, SE], [5]],
+    // Past each end, first in the wall's own row (template of 2026-12-27).
+    free: [[W], [E, E, E, E], [W, SW], [E, E, E, E, SE], [5]],
   },
 ]
 

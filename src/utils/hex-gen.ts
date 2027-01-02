@@ -1,4 +1,9 @@
-import { type BoardHexes, type CubeCoordinate, HexTerrain } from '../types'
+import {
+  type BoardHex,
+  type BoardHexes,
+  type CubeCoordinate,
+  HexTerrain,
+} from '../types'
 import { hexUtilsGenHexagonGrid, hexUtilsGenRectangleGrid } from './hex-utils'
 import { genBoardHexID } from './map-utils'
 
@@ -27,17 +32,7 @@ export const generateRectangle = (
 function hexesToEmptyBoardHexes(hexgridHexes: CubeCoordinate[]): BoardHexes {
   return hexgridHexes.reduce(
     (prev: BoardHexes, curr: CubeCoordinate): BoardHexes => {
-      const id = genBoardHexID({ ...curr, altitude: 0 })
-      const boardHex = {
-        ...curr,
-        id,
-        terrain: HexTerrain.empty,
-        altitude: 0,
-        pieceID: '',
-        inventoryID: '',
-        pieceRotation: 0,
-        isCap: true,
-      }
+      const boardHex = createEmptyBoardHex(curr)
       return {
         // biome-ignore lint/performance/noAccumulatingSpread: <lazy>
         ...prev,
@@ -46,4 +41,17 @@ function hexesToEmptyBoardHexes(hexgridHexes: CubeCoordinate[]): BoardHexes {
     },
     {},
   )
+}
+
+export function createEmptyBoardHex(coords: CubeCoordinate): BoardHex {
+  return {
+    ...coords,
+    id: genBoardHexID({ ...coords, altitude: 0 }),
+    terrain: HexTerrain.empty,
+    altitude: 0,
+    pieceID: '',
+    inventoryID: '',
+    pieceRotation: 0,
+    isCap: true,
+  }
 }

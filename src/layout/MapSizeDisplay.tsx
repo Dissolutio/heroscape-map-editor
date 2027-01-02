@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { InfiniteMapDiagram } from './InfiniteMapDiagram'
 import {
   formatMapPhysicalSize,
   getMapPhysicalSize,
@@ -10,13 +11,25 @@ export function MapSizeDisplay({
   hexMap,
   showDiagram = false,
   hint,
+  builtArea,
 }: {
   hexMap: MapPhysicalSizeInput
   showDiagram?: boolean
   hint?: string
+  builtArea?: { width: number; length: number }
 }) {
-  const size = useMemo(() => getMapPhysicalSize(hexMap), [hexMap])
-  const summary = formatMapPhysicalSize(size)
+  const size = useMemo(
+    () =>
+      hexMap.shape === 'infinite' ? undefined : getMapPhysicalSize(hexMap),
+    [hexMap],
+  )
+  const summary = size
+    ? formatMapPhysicalSize(size)
+    : `Infinite${
+        builtArea
+          ? ` · Built area ${builtArea.width} × ${builtArea.length} hexes`
+          : ''
+      }`
 
   return (
     <div className="flex flex-col gap-1">
@@ -29,14 +42,20 @@ export function MapSizeDisplay({
       </p>
       {showDiagram && (
         <div className="flex w-full justify-center">
-          <MapSizeDiagram
-            ariaLabel={summary}
-            isHexagon={hexMap.shape === 'hexagon'}
-            size={size}
-          />
+          {size ? (
+            <MapSizeDiagram
+              ariaLabel={summary}
+              isHexagon={hexMap.shape === 'hexagon'}
+              size={size}
+            />
+          ) : (
+            <InfiniteMapDiagram ariaLabel="Infinite map showing a small built area on an expanding grid" />
+          )}
         </div>
       )}
-      {hint && <span className="text-muted-foreground text-xs">{hint}</span>}
+      {hint && size && (
+        <span className="text-muted-foreground text-xs">{hint}</span>
+      )}
     </div>
   )
 }

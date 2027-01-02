@@ -10,6 +10,10 @@ export type E2ESnapshot = {
   mapOriginQ: number
   mapOriginR: number
   conflictedPieceCount: number
+  undoCount: number
+  pieceOutlineUIDs: string[]
+  problemOutlineUIDs: string[]
+  inspectionPieceUIDs: string[]
   /** The derived amber (unsupported) set, in board order. Read-only. */
   unsupportedPieceUIDs: string[]
   pieceCount: number
@@ -35,6 +39,7 @@ export type E2ESnapshot = {
     uid: string
     anchor: { q: number; r: number; s: number; altitude: number }
   }>
+  objectiveMarkerPreviewUIDs: string[]
   voidPieces: Array<{
     uid: string
     inventoryID: string
@@ -100,8 +105,15 @@ export type E2ESnapshot = {
     materialTypes: string[]
   }>
   viewingLevel: number
+  cameraMode: 'free' | 'birdsEye'
+  birdsEyeLook: 'models' | 'flatTiles'
+  activePieceID: string
+  activeMode: string
+  activeSize: number
   penMode: string
   penPieceID: string
+  penModeRotation: number
+  pieceSize: number
   selectedPieceIDs: string[]
   rotationPivot: {
     coords: { q: number; r: number; s: number }
@@ -123,6 +135,9 @@ export type E2ESnapshot = {
     altitude: number | null
     rotation: number | null
   } | null
+  hoveredHex: { q: number; r: number } | null
+  /** Infinite maps: the empty table hex that is lit under the pointer. */
+  tableHighlight: { q: number; r: number } | null
   placementGhosts: Array<{
     pieceID: string
     coords: { q: number; r: number; s: number }
@@ -131,6 +146,8 @@ export type E2ESnapshot = {
   ghostingOtherLevels: boolean
   /** A piece press or drag in progress (drag-to-move), or null. */
   drag: E2EDragSnapshot | null
+  /** Why the last press ended without a drop, or null. */
+  dragCancelReason: string | null
 }
 
 export type E2EDragSnapshot = {
@@ -145,6 +162,22 @@ export type E2EDragSnapshot = {
   footprintCount: number
   /** The hex under the pointer (the dragged piece itself is see-through). */
   targetHex: { q: number; r: number; s: number; altitude: number } | null
+  /** The grabbed hex, where the blue ring and the arrow start. */
+  startHex: { q: number; r: number; s: number; altitude: number } | null
+  /** That hex of the piece where it would land, where the arrow ends. */
+  grabbedHex: { q: number; r: number; s: number; altitude: number } | null
+  /** How far each drawn ghost is from its footprint, in hex radii. */
+  ghostOffsets: number[]
+  flatTileMapPieceUIDs: string[]
+  flatTileSymbols: Array<{
+    uid: string
+    inventoryID: string
+    rotation: number
+    fillColor: string
+    borderColor: string
+    decorations: string[]
+    labels: string[]
+  }>
 }
 
 export type E2ECameraPose = {
@@ -162,15 +195,64 @@ export type E2EPieceSummary = {
 }
 
 /**
- * Read-only view of the app for browser automation, installed on
- * `window.__TEST__` (only when `isE2E` is true). Every return value is
- * JSON-serializable so it can cross `page.evaluate`.
+ * Browser-automation hooks installed on `window.__TEST__` only in e2e mode.
+ * Every return value is JSON-serializable so it can cross `page.evaluate`.
  */
 export type E2ETestBridge = {
   snapshot: () => E2ESnapshot
+  flatTileRecipe: (
+    inventoryID: string,
+    rotation?: number,
+  ) => {
+    fillColor: string
+    borderColor: string
+    decorations: string[]
+    labels: string[]
+  } | null
+  flatBirdsEyeLayers: () => Record<
+    'lower' | 'current' | 'ghost',
+    {
+      pieceUIDs: string[]
+      pieceStyles: Record<string, string>
+      chunkCount: number
+      materialOpacities: number[]
+      pieceOpacities: Record<string, number>
+    } | null
+  >
+  birdsEyeLayers: () => Record<
+    'lower' | 'current' | 'ghost',
+    {
+      pieceUIDs: string[]
+      materialOpacities: number[]
+      instanceCount: number
+      pieceOpacities: Record<string, number>
+      /** One entry per drawn marker, so a marker drawn twice shows up. */
+      objectiveMarkerUIDs: string[]
+    } | null
+  >
   /** Whether the requested tier's texture load and renderer switch are done. */
   isGraphicsTierReady: (tier: 'low' | 'medium' | 'high') => boolean
   listPieces: () => E2EPieceSummary[]
+  setSelectedPieceIDs: (ids: string[]) => void
+  rotateSelectedPieces: (direction: 1 | -1) => boolean
+  listMountedPieceGhosts: () => Array<{
+    inventoryID: string
+    kind: 'drag' | 'operation' | 'pen'
+    meshCount: number
+  }>
+  shadowPreviewCasterCount: () => number
+  /** Active scene transforms used for short, presentation-only turns. */
+  rotationPresentations: () => Array<{
+    kind: 'placed' | 'preview'
+    uid?: string
+    matrix: number[]
+    rotationOffset?: number
+  }>
+  pieceOutlineSample: (uid: string) => number[] | null
+  /** Show every catalogue piece as a drag ghost and an operation preview. */
+  showPieceGhostCatalog: () => string[]
+  dragPreviewMemberUIDs: () => string[]
+  selectedDragMemberUIDs: (grabbedUID: string) => string[]
   listPieceHexes: (
     uid: string,
   ) => Array<{ q: number; r: number; altitude: number; terrain: string }>
@@ -202,6 +284,10 @@ export type E2ETestBridge = {
   cameraQuaternion: () => [number, number, number, number]
   /** Where to click the canvas to hit a placed piece, or null. */
   screenPosOfPiece: (uid: string) => ScreenPoint | null
+  /** Piece UIDs hit by a screen-space ray, nearest first. */
+  raycastPieceUIDsAt: (point: ScreenPoint, includeOccluded: boolean) => string[]
+  /** Pieces eligible for selection at the current viewing level. */
+  selectionEligibleUIDs: () => string[]
   /**
    * A point on a Void Mat's printed half hexes (outside its full hexes, inside
    * its outline), or null. Follows the mat's rotation.
@@ -222,6 +308,7 @@ export type E2ETestBridge = {
     q: number
     r: number
     altitude: number
+    surface?: 'solid' | 'fluid'
   }) => ScreenPoint | null
   /** A point just inside one of a hex's six edges. */
   screenPosOfHexEdge: (hex: {
@@ -229,6 +316,7 @@ export type E2ETestBridge = {
     r: number
     altitude: number
     edge: number
+    surface?: 'solid' | 'fluid'
   }) => ScreenPoint | null
   /**
    * Instantly (no animation) move the camera. Resolves once the move has been
@@ -241,6 +329,7 @@ export type E2ETestBridge = {
   ) => Promise<void>
   /** Where the camera is and looks (rounded), to check it did not move. */
   cameraPose: () => E2ECameraPose | null
+  shadowMapEnabled: () => boolean
   /** Set pen controls for test setup only. */
   setPen: (
     penMode: string,
@@ -248,6 +337,7 @@ export type E2ETestBridge = {
     rotation?: number,
     preserveSelection?: boolean,
   ) => void
+  setObjectiveMarkerDragPreview: (uid: string) => void
   /** Place a piece through the paint action when pointer hit-testing is occluded. */
   paintPiece: (
     inventoryID: string,

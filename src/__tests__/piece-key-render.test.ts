@@ -37,7 +37,7 @@ import useBoundStore, { type AppState } from '../store/store'
 import { SvgMapBoardPiece } from '../svg-map/SvgMapBoardPiece'
 import SvgMapDisplay from '../svg-map/SvgMapDisplay'
 import { SvgMapHex } from '../svg-map/SvgMapHex'
-import { SvgMapShapeSettingsContext } from '../svg-map/SvgMapShapes'
+import { SvgJungle, SvgMapShapeSettingsContext } from '../svg-map/SvgMapShapes'
 import {
   SvgPieceKey,
   SvgPieceKeyShape,
@@ -50,7 +50,6 @@ import { svgHiveBlobD } from '../svg-map/svg-hive'
 import { type BoardHex, type BoardPiece, HexTerrain, Pieces } from '../types'
 import {
   PDF_BORDER_WIDTH,
-  SVG_BORDER_WIDTH,
   SVG_HEX_APOTHEM,
   SVG_HEX_RADIUS,
 } from '../utils/constants'
@@ -700,7 +699,8 @@ describe('piece key shape rendering', () => {
               )
             }
           } else if (groupID === 'ladder') {
-            expect(svg).toContain('stroke="black"')
+            expect(svg).toContain('fill="black"')
+            expect(svg).toContain('fill-rule="evenodd"')
           }
 
           if (groupID !== 'roads-and-wall-walks') {
@@ -1480,10 +1480,11 @@ describe('piece key shape rendering', () => {
     )
     expect(keySvg.split(svgHiveBlobD).length - 1).toBe(1)
     expect(mapSvg.split(svgHiveBlobD).length - 1).toBe(1)
-    const blobPath = `<path d="${svgHiveBlobD}"`
-    const expectedBlobPath = `${blobPath} fill="${getSvgHexFillColor(originHex)}" stroke="black" stroke-width="${SVG_BORDER_WIDTH / 2.4}"`
-    expect(keySvg).toContain(expectedBlobPath)
-    expect(mapSvg).toContain(expectedBlobPath)
+    const blobPath = `<path d="${svgHiveBlobD}" fill="${getSvgHexFillColor(originHex)}"`
+    expect(keySvg).toContain(blobPath)
+    expect(mapSvg).toContain(blobPath)
+    expect(keySvg).toContain('fill="black" fill-rule="evenodd"')
+    expect(mapSvg).toContain('fill="black" fill-rule="evenodd"')
   })
 
   it('converts every multiline key line with its own SVG text anchor', () => {
@@ -1740,4 +1741,38 @@ describe('piece key shape rendering', () => {
     expect(svgColors(keySvg)).toEqual(svgColors(mapSvg))
     expect(keySvg).toContain(`fill="${capColor}"`)
   })
+})
+
+describe('jungle orientation markers in the SVG', () => {
+  const draw = (inventoryID: string) =>
+    renderToStaticMarkup(
+      createElement(SvgJungle, {
+        hex: {
+          id: '0.0.0.1',
+          q: 0,
+          r: 0,
+          s: 0,
+          altitude: 1,
+          inventoryID,
+          terrain: piecesSoFar[inventoryID].terrain,
+          pieceRotation: 0,
+          pieceID: `1~0~0~0~${inventoryID}`,
+          boardPieceUID: 'jungle',
+        } as BoardHex,
+      }),
+    )
+
+  it.each([Pieces.palm14, Pieces.palm15, Pieces.palm16, Pieces.brush9])(
+    'draws a line for Ticalla piece %s',
+    (id) => {
+      expect(draw(id)).toContain('<line')
+    },
+  )
+
+  it.each([Pieces.laurPalm13, Pieces.laurBrush10])(
+    'keeps the triangle for Laur piece %s',
+    (id) => {
+      expect(draw(id)).not.toContain('<line')
+    },
+  )
 })

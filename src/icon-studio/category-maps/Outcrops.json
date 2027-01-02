@@ -1,0 +1,45 @@
+{
+  "hexMap": {
+    "id": "xlTMor6OY_pBw",
+    "name": "Outcrops",
+    "author": "",
+    "mapNotes": "",
+    "version": 1,
+    "shape": "infinite",
+    "width": 0,
+    "length": 0,
+    "setsUsed": [],
+    "mapPortraitBase64": ""
+  },
+  "boardPieces": [
+    {
+      "uid": "u9ChZNaNgG",
+      "inventoryID": "og6",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": 0, "r": -2, "s": 2 }
+    },
+    {
+      "uid": "MYS4UmRjbl",
+      "inventoryID": "o1",
+      "altitude": 0,
+      "rotation": 4,
+      "pieceCoords": { "q": -1, "r": 0, "s": 1 }
+    },
+    {
+      "uid": "l1fQVc4tJ6",
+      "inventoryID": "ol1",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": 0, "r": 0, "s": 0 }
+    },
+    {
+      "uid": "Pitm6K6l5v",
+      "inventoryID": "ot3",
+      "altitude": 0,
+      "rotation": 0,
+      "pieceCoords": { "q": 1, "r": 0, "s": -1 }
+    }
+  ],
+  "savedSelections": []
+}

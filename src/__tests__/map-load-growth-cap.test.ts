@@ -13,6 +13,7 @@ import {
   hexUtilsGenRectangleGrid,
 } from '../utils/hex-utils'
 import { getDroppedPiecesWarning } from '../utils/map-utils'
+import { INFINITE_MAP_COORDINATE_LIMIT } from '../data/tableHex'
 
 const map = (shape: HexMap['shape'], length = 5, width = length): HexMap => ({
   id: 'growth-cap-test',
@@ -33,7 +34,7 @@ const piece = (
   uid,
   inventoryID,
   altitude: 0,
-  rotation: 0,
+  rotation: 0 as const,
   pieceCoords: { q, r, s: -q - r },
 })
 
@@ -102,6 +103,69 @@ describe('map load growth cap', () => {
       expect(getDroppedPiecesWarning(loaded.droppedPieces)).toBeNull()
     },
   )
+
+  it('loads infinite maps without fitting far pieces or generating a table', () => {
+    const hexMap = {
+      ...map('infinite', 5, 7),
+      originQ: 9,
+      originR: -4,
+    }
+    const pieces = [piece('near', 0, 0), piece('far', 20_000, -15_000)]
+    const loaded = buildupJsonFileMap(pieces, hexMap)
+
+    expect(loaded.hexMap).toEqual(hexMap)
+    expect(loaded.boardPieces).toEqual(pieces)
+    expect(loaded.droppedPieces).toEqual([])
+    expect(loaded.dimensionsAdjusted).toBe(false)
+    expect(Object.keys(loaded.boardHexes).length).toBeLessThan(20)
+    expect(
+      Object.values(loaded.boardHexes)
+        .map(({ boardPieceUID }) => boardPieceUID)
+        .filter(Boolean),
+    ).toEqual(expect.arrayContaining(['near', 'far']))
+  })
+
+  it('does not generate table cells for an empty infinite map', () => {
+    const loaded = buildupJsonFileMap([], map('infinite'))
+
+    expect(loaded.boardHexes).toEqual({})
+    expect(loaded.dimensionsAdjusted).toBe(false)
+    expect(loaded.droppedPieces).toEqual([])
+  })
+
+  it('refuses infinite-map pieces and markers beyond the safe coordinate limit', () => {
+    const outside = INFINITE_MAP_COORDINATE_LIMIT + 1
+    const marker = {
+      uid: 'outside-marker',
+      anchor: { q: outside, r: 0, s: -outside, altitude: 0 },
+      size: 1 as const,
+      rotation: 0 as const,
+      style: 'black' as const,
+      content: { kind: 'number' as const, value: 1 },
+    }
+    const hexMap = {
+      ...map('infinite', 7, 9),
+      objectiveMarkers: [marker],
+    }
+    const loaded = buildupJsonFileMap(
+      [
+        piece('at-limit', INFINITE_MAP_COORDINATE_LIMIT, 0),
+        piece('outside', outside, 0),
+      ],
+      hexMap,
+    )
+
+    expect(loaded.hexMap).toEqual({ ...hexMap, objectiveMarkers: [] })
+    expect(loaded.boardPieces.map(({ uid }) => uid)).toEqual(['at-limit'])
+    expect(loaded.droppedPieces).toEqual([
+      { uid: 'outside', inventoryID: 'g1', reason: 'coordinate-limit' },
+    ])
+    expect(loaded.droppedObjectiveMarkers).toEqual([marker])
+    expect(loaded.dimensionsAdjusted).toBe(false)
+    expect(getDroppedPiecesWarning(loaded.droppedPieces)).toBe(
+      'Skipped 1 piece beyond the safe coordinate limit for infinite maps.',
+    )
+  })
 
   it('accepts a hexagon piece at the fit bound and drops one beyond it', () => {
     const hexMap = map('hexagon', 1)

@@ -1,7 +1,8 @@
 import type { BoardHex, BoardPiece, CubeCoordinate, Piece } from '../types'
 import { isGlyphBoardPiece, isStartZoneBoardPiece } from './startZoneVisibility'
-import { HexTerrain, Pieces } from '../types'
+import { HexTerrain, PiecePrefixes, Pieces } from '../types'
 import { isPortAddonPieceID } from './portPieces'
+import type { LaurAddonAim } from './laurAddonPlacement'
 import { CLICK_DRAG_TOLERANCE_PX, HEXGRID_HEX_RADIUS } from '../utils/constants'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
 import { cubeToPixel } from '../utils/hex-utils'
@@ -19,14 +20,26 @@ import {
   type PlacementBoard,
   type PlacementEvaluation,
   type PlacementResolution,
+  type PlacementPolicy,
   type ResolvedPlacement,
   evaluatePlacement,
   isPlacementBlocked,
   placementBlockedMessages,
   resolvePlacement,
 } from './placement'
+import { getPieceDisplayedLevel, isAtRequestedLevel } from './placementLevels'
 import { computeConflictedPieceUIDs } from './rebuildBoardState'
 import getPieceTemplateCoords from './rotationTransforms'
+import { getShipDeckHexIDs } from './shipDeck'
+import { getSeatedGroupUIDs } from './seatedObstacles'
+import { getPieceSupport } from './pieceSupport'
+import { getTableHex } from './tableHex'
+import { getUnsupportedReasonText } from './supportReasonText'
+import { isAttachedPieceID } from './attachedPieceSupport'
+import {
+  hasCastleBaseWallPair,
+  includeCastleBaseWallPairs,
+} from './castleBaseWallPairing'
 
 /**
  * Drag-to-move for selected pieces already on the board: the pure parts
@@ -111,7 +124,32 @@ export function getDraggableSelectionGroup(
       group.push(above)
     }
   }
-  return group
+  return includeCastleBaseWallPairs(group, boardPieces)
+}
+
+/** Include automatically coupled seated bases in exact previews and drops. */
+export function includeExactSeatedDragMembers(
+  board: PlacementBoard,
+  members: BoardPiece[],
+): BoardPiece[] {
+  const expanded = [...members]
+  const seen = new Set(members.map((member) => member.uid))
+  for (let index = 0; index < expanded.length; index++) {
+    for (const uid of getSeatedGroupUIDs(
+      expanded[index].uid,
+      board.boardHexes,
+      board.boardPieces,
+      board.setsUsed,
+    )) {
+      if (seen.has(uid)) continue
+      const piece = board.boardPieces.find((member) => member.uid === uid)
+      if (piece) {
+        expanded.push(piece)
+        seen.add(uid)
+      }
+    }
+  }
+  return expanded
 }
 
 /** The hex (cube coordinates) under a point on the ground plane. */
@@ -202,6 +240,8 @@ export function getDropPointerHex(
 }
 
 export type DragTarget = {
+  /** The held hex of the piece where it would land; null when blocked. */
+  grabbedHex: (CubeCoordinate & { altitude: number }) | null
   /** The hex under the pointer (not shifted by the grab offset). */
   pointerHex: BoardHex
   resolution: PlacementResolution
@@ -218,8 +258,57 @@ export type DragTargetMember = {
   evaluation: PlacementEvaluation
   previewHex: CubeCoordinate & { altitude: number }
   unsupported: boolean
+  unsupportedReason?: string
   edgeIndex?: number
   edgeId?: HexEdgeId
+  previewUnderHexes?: (BoardHex | undefined)[]
+  previewIsShipDeckUnder?: boolean
+}
+
+const dragUnsupportedReasonCache = new WeakMap<
+  object,
+  WeakMap<object, Map<string, string>>
+>()
+
+function getCachedDragUnsupportedReason(
+  board: PlacementBoard,
+  members: DragTargetMember[],
+  simulated: NonNullable<ReturnType<typeof applyPieceMoves>>,
+  piece: BoardPiece,
+  unsupportedUIDs: ReadonlySet<string>,
+  policy?: PlacementPolicy,
+) {
+  const key = [
+    policy?.mode ?? 'free',
+    piece.uid,
+    ...[...unsupportedUIDs].sort(),
+    ...members
+      .map((member) => {
+        if (isPlacementBlocked(member.resolution)) return member.uid
+        const { coords, altitude, rotation } = member.resolution
+        return `${member.uid}:${coords.q}:${coords.r}:${coords.s}:${altitude}:${rotation}`
+      })
+      .sort(),
+  ].join('|')
+  let byHexes = dragUnsupportedReasonCache.get(board.boardPieces)
+  if (!byHexes) {
+    byHexes = new WeakMap()
+    dragUnsupportedReasonCache.set(board.boardPieces, byHexes)
+  }
+  let cache = byHexes.get(board.boardHexes)
+  if (!cache) {
+    cache = new Map()
+    byHexes.set(board.boardHexes, cache)
+  }
+  const cached = cache.get(key)
+  if (cached) return cached
+  const reason = getUnsupportedReasonText(simulated, piece, unsupportedUIDs)
+  if (cache.size >= 256) {
+    const oldestKey = cache.keys().next().value
+    if (oldestKey !== undefined) cache.delete(oldestKey)
+  }
+  cache.set(key, reason)
+  return reason
 }
 
 function hasMovingLadderSupport(
@@ -258,6 +347,17 @@ function hasMovingLadderSupport(
  * map evaluates as blocked (offMap) with its full footprint; group members
  * outside the altitude bounds evaluate as blocked (outOfHeight).
  */
+// The board doesn't change during a drag, so its conflicts are found once
+const baselineConflicts = new WeakMap<BoardPiece[], string[]>()
+function getBaselineConflicts(boardPieces: BoardPiece[]) {
+  let conflicts = baselineConflicts.get(boardPieces)
+  if (!conflicts) {
+    conflicts = computeConflictedPieceUIDs(boardPieces)
+    baselineConflicts.set(boardPieces, conflicts)
+  }
+  return conflicts
+}
+
 export function evaluateDragTarget(
   board: PlacementBoard,
   piece: Piece,
@@ -266,12 +366,19 @@ export function evaluateDragTarget(
   grabOffset: CubeCoordinate,
   movingPieces: BoardPiece[] = [bp],
   worldPoint?: { x: number; z: number },
+  policy?: PlacementPolicy,
+  rotationOverride?: number,
+  laurAddonAim?: LaurAddonAim | null,
 ): DragTarget {
   const dropHex = getDropPointerHex(pointerHex, grabOffset, board.boardHexes)
-  const members = [
+  const selectedMembers = [
     bp,
     ...movingPieces.filter((member) => member.uid !== bp.uid),
   ]
+  const members =
+    policy?.mode === 'exact'
+      ? includeExactSeatedDragMembers(board, selectedMembers)
+      : selectedMembers
   const groupEdgeDrag = members.length > 1 && isEdgeDragPiece(piece)
   const groupEdgeTarget = groupEdgeDrag
     ? getEdgeDragTarget(piece, bp, dropHex)
@@ -282,21 +389,67 @@ export function evaluateDragTarget(
   const ignoredUIDs = members.map((member) => member.uid)
   // Like the pen hover, resolve a target that hangs off the map anyway, so
   // its whole footprint shows; evaluation blocks it (offMap).
-  const resolution = resolvePlacement(
+  let resolution = resolvePlacement(
     piece,
     dropHex,
-    edgeTarget?.rotation ?? groupEdgeTarget?.rotation ?? bp.rotation,
+    edgeTarget?.rotation ??
+      groupEdgeTarget?.rotation ??
+      rotationOverride ??
+      bp.rotation,
     board,
     {
       ignoreUID: ignoredUIDs,
       deferOffMapCheck: true,
       worldPoint: groupEdgeDrag ? undefined : worldPoint,
+      laurAddonAim,
       edgeId: edgeTarget?.edgeId ?? groupEdgeTarget?.edgeId,
+      policy,
     },
   )
+  const castlePairBase = bp.inventoryID.startsWith(PiecePrefixes.castleWall)
+    ? members.find(
+        (member) =>
+          member.inventoryID.startsWith(PiecePrefixes.castleBase) &&
+          member.altitude + 1 === bp.altitude &&
+          member.pieceCoords.q === bp.pieceCoords.q &&
+          member.pieceCoords.r === bp.pieceCoords.r &&
+          member.pieceCoords.s === bp.pieceCoords.s,
+      )
+    : undefined
+  if (castlePairBase) {
+    const basePiece = piecesSoFar[castlePairBase.inventoryID]
+    const baseTargetHex =
+      policy?.mode === 'exact'
+        ? { ...dropHex, altitude: dropHex.altitude - 1 }
+        : dropHex
+    if (basePiece) {
+      const baseResolution = resolvePlacement(
+        basePiece,
+        baseTargetHex,
+        castlePairBase.rotation,
+        board,
+        {
+          ignoreUID: ignoredUIDs,
+          deferOffMapCheck: true,
+          policy,
+        },
+      )
+      if (!isPlacementBlocked(baseResolution)) {
+        resolution = {
+          piece,
+          coords: baseResolution.coords,
+          altitude: baseResolution.altitude + 1,
+          rotation: isPlacementBlocked(resolution)
+            ? bp.rotation
+            : resolution.rotation,
+          rule: 'default',
+        }
+      }
+    }
+  }
   const evaluation = evaluatePlacement(board, resolution, {
     ignoreUID: ignoredUIDs,
-    checkHeightBounds: members.length > 1,
+    checkHeightBounds: members.length > 1 || policy?.mode === 'exact',
   })
   const grabbedCoords = isPlacementBlocked(resolution)
     ? dropHex
@@ -331,13 +484,14 @@ export function evaluateDragTarget(
             member.altitude + altitudeDelta,
             member.rotation,
             ignoredUIDs,
+            policy,
           )
     const memberEvaluation =
       member.uid === bp.uid
         ? evaluation
         : evaluatePlacement(board, memberResolution, {
             ignoreUID: ignoredUIDs,
-            checkHeightBounds: members.length > 1,
+            checkHeightBounds: members.length > 1 || policy?.mode === 'exact',
           })
     const memberEdgeIndex =
       member.uid === bp.uid
@@ -405,14 +559,19 @@ export function evaluateDragTarget(
   const hasMovingLadderStack = targetMembers.some((member) =>
     hasMovingLadderSupport(member, targetMembers),
   )
-  const hasMovingSupportedFamily = targetMembers.some(
-    (member) =>
-      isSolidTerrainHex(member.piece.terrain) ||
-      isFluidTerrainHex(member.piece.terrain) ||
-      member.piece.id === Pieces.shipWall,
-  )
+  const hasMovingSupportedFamily =
+    targetMembers.some(
+      (member) =>
+        isAttachedPieceID(member.bp.inventoryID) ||
+        isSolidTerrainHex(member.piece.terrain) ||
+        isFluidTerrainHex(member.piece.terrain) ||
+        member.piece.id === Pieces.shipWall,
+    ) || hasCastleBaseWallPair(members, board.boardPieces)
   if (
-    (hasLaurWallAddon || hasMovingLadderStack || hasMovingSupportedFamily) &&
+    (policy?.mode === 'exact' ||
+      hasLaurWallAddon ||
+      hasMovingLadderStack ||
+      hasMovingSupportedFamily) &&
     targetMembers.every(
       (member) =>
         !isPlacementBlocked(member.resolution) &&
@@ -422,7 +581,7 @@ export function evaluateDragTarget(
     const simulated = applyPieceMoves(
       {
         ...board,
-        conflictedPieceUIDs: computeConflictedPieceUIDs(board.boardPieces),
+        conflictedPieceUIDs: getBaselineConflicts(board.boardPieces),
       },
       targetMembers.flatMap((member) =>
         isPlacementBlocked(member.resolution)
@@ -439,10 +598,96 @@ export function evaluateDragTarget(
     )
     if (simulated) {
       unsupportedPieceUIDs = simulated.unsupportedPieceUIDs
+      const simulatedDecks =
+        policy?.mode === 'exact'
+          ? getShipDeckHexIDs(simulated.boardPieces)
+          : undefined
+      const simulatedUnsupported = new Set(simulated.unsupportedPieceUIDs)
       for (const member of targetMembers) {
         const conflicted = simulated.conflictedPieceUIDs.includes(member.uid)
         member.unsupported = simulated.unsupportedPieceUIDs.includes(member.uid)
-        if (hasMovingLadderSupport(member, targetMembers)) {
+        const simulatedPiece = simulated.boardPieces.find(
+          (piece) => piece.uid === member.uid,
+        )
+        if (member.unsupported && simulatedPiece) {
+          member.unsupportedReason = getCachedDragUnsupportedReason(
+            board,
+            targetMembers,
+            simulated,
+            simulatedPiece,
+            simulatedUnsupported,
+            policy,
+          )
+        }
+        if (policy?.mode === 'exact') {
+          if (
+            !isPlacementBlocked(member.resolution) &&
+            (isSolidTerrainHex(member.piece.terrain) ||
+              isFluidTerrainHex(member.piece.terrain))
+          ) {
+            const target = member.resolution
+            const footprintCoords = getPieceTemplateCoords({
+              clickedHex: target.coords,
+              rotation: target.rotation,
+              template: member.piece.template,
+              isVsTile: false,
+            })
+            const ids = footprintCoords.map((coords) =>
+              genBoardHexID({ ...coords, altitude: target.altitude }),
+            )
+            member.previewUnderHexes = footprintCoords.map(
+              (coords, index) =>
+                simulated.boardHexes[ids[index]] ??
+                (target.altitude === 0 && board.hexMap
+                  ? getTableHex(board.hexMap, simulated.boardHexes, coords)
+                  : undefined),
+            )
+            member.previewIsShipDeckUnder = ids.some((id) =>
+              simulatedDecks?.has(id),
+            )
+          }
+          const before = board.boardPieces.find(
+            (item) => item.uid === member.uid,
+          )
+          const after = simulated.boardPieces.find(
+            (item) => item.uid === member.uid,
+          )
+          if (
+            member.piece.isObstaclePiece &&
+            after &&
+            !getPieceSupport(simulated, after).supported
+          ) {
+            member.unsupported = true
+          }
+          const from =
+            before && getPieceDisplayedLevel(member.piece, before, board)
+          const to =
+            after && getPieceDisplayedLevel(member.piece, after, simulated)
+          // A lone fluid tile may settle; a group keeps its shape.
+          if (
+            from === undefined ||
+            to === undefined ||
+            !(targetMembers.length === 1
+              ? isAtRequestedLevel(member.piece, to, from)
+              : to === from)
+          ) {
+            member.evaluation = {
+              ...member.evaluation,
+              status: 'blocked',
+              reason: 'exactLevelUnavailable',
+            }
+          } else if (
+            member.unsupported &&
+            !conflicted &&
+            member.evaluation.reason?.includes('support')
+          ) {
+            member.evaluation = { ...member.evaluation, status: 'ok' }
+          }
+        }
+        if (
+          member.evaluation.status !== 'blocked' &&
+          hasMovingLadderSupport(member, targetMembers)
+        ) {
           member.evaluation = {
             ...member.evaluation,
             status: conflicted ? 'conflict' : 'ok',
@@ -457,6 +702,38 @@ export function evaluateDragTarget(
           member.evaluation = { ...member.evaluation, status: 'conflict' }
         }
       }
+    } else if (policy?.mode === 'exact') {
+      for (const member of targetMembers) {
+        member.evaluation = {
+          ...member.evaluation,
+          status: 'blocked',
+          reason: 'exactLevelUnavailable',
+        }
+      }
+    }
+  }
+
+  for (const wall of targetMembers) {
+    if (!wall.bp.inventoryID.startsWith(PiecePrefixes.castleWall)) continue
+    const base = targetMembers.find(
+      (member) =>
+        member.bp.inventoryID.startsWith(PiecePrefixes.castleBase) &&
+        member.bp.altitude + 1 === wall.bp.altitude &&
+        member.bp.pieceCoords.q === wall.bp.pieceCoords.q &&
+        member.bp.pieceCoords.r === wall.bp.pieceCoords.r &&
+        member.bp.pieceCoords.s === wall.bp.pieceCoords.s,
+    )
+    if (
+      !base ||
+      wall.evaluation.reason !==
+        'Castle wall must be supported by solid terrain, the table, or existing castle pieces'
+    ) {
+      continue
+    }
+    wall.evaluation = {
+      ...wall.evaluation,
+      status: base.evaluation.status,
+      reason: base.evaluation.reason,
     }
   }
 
@@ -486,6 +763,14 @@ export function evaluateDragTarget(
   }
   return {
     pointerHex,
+    grabbedHex: isPlacementBlocked(resolution)
+      ? null
+      : {
+          q: resolution.coords.q + grabOffset.q,
+          r: resolution.coords.r + grabOffset.r,
+          s: resolution.coords.s + grabOffset.s,
+          altitude: resolution.altitude,
+        },
     resolution,
     evaluation: combinedEvaluation,
     members: targetMembers,
@@ -589,7 +874,15 @@ export type DragState =
   | { phase: 'dragging'; uid: string; grabOffset: CubeCoordinate }
 
 export type DragCancelReason =
-  'escape' | 'rightclick' | 'blur' | 'pointercancel'
+  | 'escape'
+  | 'rightclick'
+  | 'blur'
+  | 'pointercancel'
+  | 'secondpointer'
+  | 'canvasleave'
+  | 'lostcapture'
+  | 'modechange'
+  | 'longpress'
 
 export type DragEvent =
   | {
@@ -686,9 +979,32 @@ export function dragReducer(
 export const shouldSwallowRelease = (state: DragState) =>
   state.phase === 'dragging' || (state.phase === 'idle' && state.swallowRelease)
 
+/**
+ * How far to draw a dragged ghost from its footprint, so it slides with the
+ * pointer between hexes. The pointer holds `pointerHex`, which can be any hex
+ * of the piece, so measure from that hex and not from the piece's origin.
+ * Never more than one hex: over a tall model the pointer can be far from the
+ * hex it stands for, and the ghost must stay with its footprint.
+ */
+export function getDragGhostOffset(
+  pointer: { x: number; z: number },
+  pointerHex: CubeCoordinate,
+) {
+  const center = cubeToPixel(pointerHex)
+  const x = pointer.x - center.x
+  const z = pointer.z - center.y
+  const scale = Math.min(1, HEXGRID_HEX_RADIUS / (Math.hypot(x, z) || 1))
+  return { x: x * scale, z: z * scale }
+}
+
 /** What the scene draws while a piece is dragged (transient store state). */
 export type DragPreview = {
   uid: string
+  edgeBumpKey?: number
+  /** The hex of the piece that was grabbed, where the drag started. */
+  startHex: CubeCoordinate & { altitude: number }
+  /** That same hex of the piece where it would land, or null if it can't. */
+  grabbedHex: (CubeCoordinate & { altitude: number }) | null
   /** The hex under the pointer, or null before the pointer reaches a hex. */
   pointerHex: (CubeCoordinate & { altitude: number }) | null
   status: PlacementEvaluation['status'] | null
@@ -709,17 +1025,29 @@ export type DragPreviewMember = {
   footprintHexes: PlacementEvaluation['footprintHexes']
   previewBp: BoardPiece | null
   unsupported: boolean
+  unsupportedReason?: string
   edgeIndex?: number
+  previewUnderHexes?: (BoardHex | undefined)[]
+  previewIsShipDeckUnder?: boolean
 }
 
 /** The preview for a drag target (or for no target yet). */
 export function getDragPreview(
   bp: BoardPiece,
   target: DragTarget | null,
+  grabOffset: CubeCoordinate = { q: 0, r: 0, s: 0 },
 ): DragPreview {
+  const startHex = {
+    q: bp.pieceCoords.q + grabOffset.q,
+    r: bp.pieceCoords.r + grabOffset.r,
+    s: bp.pieceCoords.s + grabOffset.s,
+    altitude: bp.altitude,
+  }
   if (!target) {
     return {
       uid: bp.uid,
+      startHex,
+      grabbedHex: null,
       pointerHex: null,
       status: null,
       reason: null,
@@ -740,6 +1068,8 @@ export function getDragPreview(
         }
   return {
     uid: bp.uid,
+    startHex,
+    grabbedHex: target.grabbedHex,
     pointerHex: { q, r, s, altitude },
     status: evaluation.status,
     reason: evaluation.reason ?? null,
@@ -760,6 +1090,15 @@ export function getDragPreview(
       footprintHexes: member.evaluation.footprintHexes,
       previewBp: previewBPFor(member),
       unsupported: member.unsupported,
+      ...(member.unsupportedReason
+        ? { unsupportedReason: member.unsupportedReason }
+        : {}),
+      ...(member.previewUnderHexes
+        ? {
+            previewUnderHexes: member.previewUnderHexes,
+            previewIsShipDeckUnder: member.previewIsShipDeckUnder,
+          }
+        : {}),
       ...(member.edgeIndex === undefined
         ? {}
         : { edgeIndex: member.edgeIndex }),
@@ -772,8 +1111,31 @@ export function getDragPreview(
 
 const isEdgeDragPiece = (piece: Piece) =>
   piece.id === Pieces.battlement ||
-  piece.id === Pieces.roadWall ||
+  piece.id === Pieces.fortressBanner ||
   piece.id === Pieces.ropeLadder
+
+function getRigidMemberTargetHex(
+  board: PlacementBoard,
+  coords: CubeCoordinate,
+  altitude: number,
+  ignoredUIDs: IgnoredPieceUIDs,
+): BoardHex | undefined {
+  const ignored = toIgnoredPieceUIDSet(ignoredUIDs)
+  for (
+    let candidateAltitude = altitude;
+    candidateAltitude >= 0;
+    candidateAltitude -= 0.5
+  ) {
+    const hex =
+      board.boardHexes[
+        genBoardHexID({ ...coords, altitude: candidateAltitude })
+      ] ??
+      (candidateAltitude === 0 && board.hexMap
+        ? getTableHex(board.hexMap, board.boardHexes, coords)
+        : undefined)
+    if (hex && !ignored.has(hex.boardPieceUID ?? '')) return hex
+  }
+}
 
 function resolveRigidMemberPlacement(
   board: PlacementBoard,
@@ -782,7 +1144,34 @@ function resolveRigidMemberPlacement(
   altitude: number,
   rotation: number,
   ignoredUIDs: IgnoredPieceUIDs,
+  policy?: PlacementPolicy,
 ): PlacementResolution {
+  if (piece.id === Pieces.fortressBanner) {
+    return { piece, coords, altitude, rotation, rule: 'fortressBanner' }
+  }
+  if (piece.id === Pieces.roadWall) {
+    const targetHex = getRigidMemberTargetHex(
+      board,
+      coords,
+      altitude + 1,
+      ignoredUIDs,
+    )
+    if (!targetHex)
+      return {
+        piece,
+        coords,
+        altitude: Math.max(0, altitude),
+        rotation,
+        rule: 'roadWall',
+      }
+    const resolution = resolvePlacement(piece, targetHex, rotation, board, {
+      ignoreUID: ignoredUIDs,
+      deferOffMapCheck: true,
+      policy,
+    })
+    if (isPlacementBlocked(resolution)) return resolution
+    return { ...resolution, coords, altitude: Math.max(0, altitude), rotation }
+  }
   if (!isEdgeDragPiece(piece)) {
     return { piece, coords, altitude, rotation, rule: 'default' }
   }
@@ -800,7 +1189,10 @@ function resolveRigidMemberPlacement(
       }) ?? coords)
     : getEdgeSupportCoords(piece, coords, rotation)
   if (piece.id === Pieces.battlement || piece.id === Pieces.roadWall) {
-    if (!board.boardHexes[genBoardHexID({ ...supportCoords, altitude: 0 })]) {
+    const hasTableHex = board.hexMap
+      ? getTableHex(board.hexMap, board.boardHexes, supportCoords)
+      : board.boardHexes[genBoardHexID({ ...supportCoords, altitude: 0 })]
+    if (!hasTableHex) {
       return { blocked: 'offMap' }
     }
   }
@@ -809,7 +1201,15 @@ function resolveRigidMemberPlacement(
     ...supportCoords,
     altitude: altitude + 1,
   })
-  const existingSupport = board.boardHexes[supportID]
+  const tableSupport =
+    altitude === 0 && board.hexMap
+      ? getTableHex(board.hexMap, board.boardHexes, supportCoords)
+      : undefined
+  const existingSupport =
+    board.boardHexes[supportID] ??
+    (tableSupport
+      ? { ...tableSupport, id: supportID, altitude: altitude + 1 }
+      : undefined)
   const ignored = toIgnoredPieceUIDSet(ignoredUIDs)
   const support =
     existingSupport && !ignored.has(existingSupport.boardPieceUID ?? '')
@@ -828,6 +1228,9 @@ function resolveRigidMemberPlacement(
     ignoreUID: ignoredUIDs,
     deferOffMapCheck: true,
     edgeId: edgeId ?? undefined,
+    ...(policy?.mode === 'exact'
+      ? { policy: { mode: 'exact' as const, displayedLevel: altitude + 1 } }
+      : {}),
   })
 }
 
@@ -917,8 +1320,5 @@ export function getDragTargetKey(
   )
   if (edgeTarget) return `${hex.id}:edge:${edgeTarget.edgeId}`
   if (isGroupDrag && isEdgeDragPiece(piece)) return hex.id
-  if (isPortAddonPieceID(piece.id) && worldPoint) {
-    return `${hex.id}:${worldPoint.x}:${worldPoint.z}`
-  }
   return hex.id
 }

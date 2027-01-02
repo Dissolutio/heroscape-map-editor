@@ -141,5 +141,6 @@ export const blankPieceInventory = {
   [Pieces.castleWallCorner]: 0,
   [Pieces.ladder]: 0,
   [Pieces.battlement]: 0,
+  [Pieces.fortressBanner]: 0,
   [Pieces.roadWall]: 0,
 }

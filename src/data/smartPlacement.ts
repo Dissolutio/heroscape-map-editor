@@ -1,11 +1,22 @@
 import { isPortAddonPieceID } from './portPieces'
-import type { BoardHexes, BoardPieces, CubeCoordinate, Piece } from '../types'
-import { HexTerrain } from '../types'
+import type {
+  BoardHexes,
+  BoardPieces,
+  CubeCoordinate,
+  HexMap,
+  Piece,
+} from '../types'
+import { HexTerrain, Pieces } from '../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
 import { HEXGRID_MAX_ALTITUDE } from '../utils/constants'
 import { genBoardHexID } from '../utils/map-utils'
 import { addPiece } from './addPiece'
-import { isBlockedHexesPieceID, isEdgeNodePieceID } from './hexGrid/pieceCells'
+import { getTableHex } from './tableHex'
+import {
+  getPieceFootprintCells,
+  isBlockedHexesPieceID,
+  isEdgeNodePieceID,
+} from './hexGrid/pieceCells'
 import { type IgnoredPieceUIDs, toIgnoredPieceUIDSet } from './ignoredPieceUIDs'
 import getPieceTemplateCoords from './rotationTransforms'
 import { getTemplateTopLevel } from './vertical-obstruction-templates'
@@ -13,6 +24,7 @@ import { getTemplateTopLevel } from './vertical-obstruction-templates'
 export function getSmartPlacementAltitude({
   boardHexes,
   boardPieces = [],
+  hexMap,
   piece,
   pieceCoords,
   altitude,
@@ -26,6 +38,7 @@ export function getSmartPlacementAltitude({
    * piece would share a wall's edge or node, or a hex one blocks, is not clean.
    */
   boardPieces?: BoardPieces
+  hexMap?: Pick<HexMap, 'shape'>
   piece: Piece
   pieceCoords: CubeCoordinate
   altitude: number
@@ -51,12 +64,19 @@ export function getSmartPlacementAltitude({
     template: piece.template,
     isVsTile: false,
   })
-  if (footprint.length < 2) return altitude
-
+  if (footprint.length < 2) {
+    const pointerHex = footprint[0]
+      ? boardHexes[genBoardHexID({ ...footprint[0], altitude })]
+      : undefined
+    const isLand =
+      isSolidTerrainHex(piece.terrain) || isFluidTerrainHex(piece.terrain)
+    if (!isLand || pointerHex?.inventoryID !== Pieces.fortifiedWall) {
+      return altitude
+    }
+  }
   // Probe only these columns, including the full obstacle clearance. Never
   // clone or replay the whole map during pointer movement.
   const localHexes: BoardHexes = {}
-  const candidates = new Set([altitude])
   const ignoredUIDs = toIgnoredPieceUIDSet(ignoreUID)
   const walls = boardPieces.filter(
     (boardPiece) =>
@@ -64,6 +84,23 @@ export function getSmartPlacementAltitude({
         isBlockedHexesPieceID(boardPiece.inventoryID)) &&
       !ignoredUIDs.has(boardPiece.uid),
   )
+  const landHexes = new Set(footprint.map(({ q, r, s }) => `${q},${r},${s}`))
+  const fortifiedWallTops = new Set<number>()
+  if (isSolidTerrainHex(piece.terrain) || isFluidTerrainHex(piece.terrain)) {
+    for (const wall of walls) {
+      if (wall.inventoryID !== Pieces.fortifiedWall) continue
+      for (const { cell, hexes, top } of getPieceFootprintCells(wall)) {
+        if (
+          cell.startsWith('edge:') &&
+          top === altitude + 1 &&
+          hexes.some(({ q, r, s }) => landHexes.has(`${q},${r},${s}`))
+        ) {
+          fortifiedWallTops.add(top)
+        }
+      }
+    }
+  }
+  const candidates = new Set([altitude, ...fortifiedWallTops])
   const clearance = Math.max(piece.height, getTemplateTopLevel(piece.id))
   for (const coords of footprint) {
     for (
@@ -72,7 +109,11 @@ export function getSmartPlacementAltitude({
       level += 0.5
     ) {
       const id = genBoardHexID({ ...coords, altitude: level })
-      const hex = boardHexes[id]
+      const hex =
+        boardHexes[id] ??
+        (level === 0 && hexMap
+          ? getTableHex(hexMap, boardHexes, coords)
+          : undefined)
       if (!hex || ignoredUIDs.has(hex.boardPieceUID ?? '')) continue
       localHexes[id] = hex
       if (
@@ -93,6 +134,7 @@ export function getSmartPlacementAltitude({
       rotation,
       isVsTile: false,
       boardPieces: walls,
+      hexMap,
       conflictBoardHexes: boardHexes,
       conflictBoardPieces: boardPieces,
     }

@@ -1,14 +1,14 @@
 import { GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import buildupVSFileMap, { trimVirtualscapeMap } from '../data/buildupMap'
 import { readVirtualscapePdf } from './readVirtualscapePdf'
+import { configurePdfWorker } from './pdfWorker'
 
 // Tells authors and readers the map came from a PDF and should be checked.
 export const PDF_CONVERSION_NOTE =
   'Converted from a VirtualScape PDF. Check it against the original.'
 
 export async function loadVirtualscapePdf(file: File) {
-  GlobalWorkerOptions.workerSrc = workerUrl
+  configurePdfWorker(GlobalWorkerOptions)
   const {
     tiles,
     name,

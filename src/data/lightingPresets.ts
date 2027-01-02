@@ -1,5 +1,6 @@
 import type { BoardHexes, BoardPieces } from '../types'
 import { piecesSoFar } from './pieces'
+import { getContentWorldBounds, type ContentBounds } from './contentBounds'
 import {
   HEXGRID_HEX_APOTHEM,
   HEXGRID_HEX_HEIGHT,
@@ -122,14 +123,7 @@ export function getShadowCameraBounds(
   margin = 2,
 ): ShadowCameraBounds {
   const hexes = Object.values(boardHexes)
-  const towardLight = normalize([direction[0], direction[1], direction[2]])
-  const upAxis: Vector3Tuple = [0, 1, 0]
-  const rightCandidate = cross(upAxis, towardLight)
-  const cameraRight: Vector3Tuple =
-    Math.hypot(...rightCandidate) < 1e-8 ? [1, 0, 0] : normalize(rightCandidate)
-  const cameraUp = normalize(cross(towardLight, cameraRight))
   const points: Vector3Tuple[] = []
-
   for (const hex of hexes) {
     const { x, y: z } = cubeToPixel(hex)
     const top = (hex.altitude + (hex.obstacleHeight ?? 0)) * HEXGRID_HEX_HEIGHT
@@ -157,7 +151,48 @@ export function getShadowCameraBounds(
   }
 
   if (points.length === 0) points.push([0, 0, 0])
+  return getShadowCameraBoundsFromPoints(points, direction, margin)
+}
 
+export function getShadowCameraBoundsFromContent(
+  contentBounds: ContentBounds,
+  direction: readonly [number, number, number] = MIDDAY_LIGHTING.keyDirection,
+  margin = 2,
+): ShadowCameraBounds {
+  const { min, max } = getContentWorldBounds(contentBounds)
+  const points = [min.x, max.x].flatMap((x) =>
+    [min.y, max.y].flatMap((y) =>
+      [min.z, max.z].map((z): Vector3Tuple => [x, y, z]),
+    ),
+  )
+  // Shadows of tall pieces land on the table beyond the content, so reach
+  // those spots too.
+  const [dx, dy, dz] = direction
+  const landings =
+    dy > 0
+      ? points.map(([x, y, z]): Vector3Tuple => {
+          const reach = Math.max(0, y) / dy
+          return [x - dx * reach, Math.min(0, y), z - dz * reach]
+        })
+      : []
+  return getShadowCameraBoundsFromPoints(
+    [...points, ...landings],
+    direction,
+    margin,
+  )
+}
+
+function getShadowCameraBoundsFromPoints(
+  points: Vector3Tuple[],
+  direction: readonly [number, number, number],
+  margin: number,
+): ShadowCameraBounds {
+  const towardLight = normalize([direction[0], direction[1], direction[2]])
+  const upAxis: Vector3Tuple = [0, 1, 0]
+  const rightCandidate = cross(upAxis, towardLight)
+  const cameraRight: Vector3Tuple =
+    Math.hypot(...rightCandidate) < 1e-8 ? [1, 0, 0] : normalize(rightCandidate)
+  const cameraUp = normalize(cross(towardLight, cameraRight))
   const minWorld = [0, 1, 2].map((axis) =>
     Math.min(...points.map((point) => point[axis])),
   )

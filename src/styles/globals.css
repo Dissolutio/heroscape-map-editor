@@ -18,6 +18,9 @@
  */
 :root {
   color-scheme: dark;
+  --piece-outline: #28a9ff;
+  --placement-ok: #16a34a;
+  --piece-outline-contrast: #fff;
   --background: #121212;
   --foreground: #ffffff;
   --card: #1e1e1e;
@@ -36,6 +39,8 @@
   --destructive-foreground: #ffffff;
   --warning: #ffa726;
   --warning-foreground: rgb(0 0 0 / 0.87);
+  --unsupported-outline: #ffe000;
+  --unsupported-outline-edge: #332900;
   --success: #66bb6a;
   --success-foreground: rgb(0 0 0 / 0.87);
   --info: #29b6f6;
@@ -116,5 +121,53 @@
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --piece-outline: #006ed6;
+  --background: #f4f4ed;
+  --foreground: #20342c;
+  --card: #fffef9;
+  --card-foreground: #20342c;
+  --popover: #fffef9;
+  --popover-foreground: #20342c;
+  --primary: #285640;
+  --primary-foreground: #ffffff;
+  --secondary: #5c4771;
+  --secondary-foreground: #ffffff;
+  --muted: #e9eee7;
+  --muted-foreground: #495e50;
+  --accent: #e1eade;
+  --accent-foreground: #20342c;
+  --destructive: #aa302a;
+  --warning: #895100;
+  --warning-foreground: #ffffff;
+  --unsupported-outline: #f2c500;
+  --unsupported-outline-edge: #342600;
+  --success: #32683f;
+  --success-foreground: #ffffff;
+  --info: #285f8e;
+  --info-foreground: #ffffff;
+  --border: #c7cfc4;
+  --input: #859889;
+  --ring: #357253;
+  --black: #fffef9;
+  --sub-white: #495e50;
+}
+
+/* A long press on a button shows its tooltip, not the browser's own menu or a
+   text selection (see TouchTooltips). */
+@media (pointer: coarse) {
+  button,
+  [role="button"] {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  button img {
+    -webkit-user-drag: none;
   }
 }

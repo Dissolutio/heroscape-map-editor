@@ -20,6 +20,7 @@ import {
   virtualscapePieceCodesByID,
 } from './pieceCodes'
 import { virtualscapeTileMetadata } from './virtualscapeTileMetadata'
+import { virtualscapeGlyphsByID } from './virtualscapeGlyphs'
 
 export type SkippedPiece = {
   inventoryID: string
@@ -60,6 +61,9 @@ const startZoneColors = [
 ] as const
 
 function getTileMetadata(inventoryID: string) {
+  const glyph = virtualscapeGlyphsByID.get(inventoryID)
+  if (glyph) return metadataByCode.get(14063)
+  if (inventoryID === Pieces.swampBrush10) return metadataByCode.get(24002)
   const name = virtualscapeNamedPieceNames[inventoryID]
   if (name) {
     const metadata = metadataByName.get(name)
@@ -101,6 +105,7 @@ function createTile(
     startName?: string
     color?: readonly [number, number, number, number]
     virtualscapeName?: string
+    glyphLetter?: number
   } = {},
 ): ExportTile {
   const rotation = options.rotation ?? getExportRotation(piece)
@@ -120,11 +125,19 @@ function createTile(
     posX: x,
     posY: y,
     posZ: options.altitude ?? piece.altitude,
-    glyphLetter: metadata.glyph,
+    glyphLetter: options.glyphLetter ?? metadata.glyph,
     glyphName: '',
     startName: options.startName ?? '',
     color: options.color ?? metadata.color,
     virtualscapeName: options.virtualscapeName ?? metadata.name,
+  }
+}
+
+function validateInt32Coordinate(value: number, axis: 'X' | 'Y') {
+  if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) {
+    throw new RangeError(
+      `VirtualScape tile ${axis} coordinate must be within the signed 32-bit integer range`,
+    )
   }
 }
 
@@ -200,7 +213,17 @@ export function writeVirtualscapeMap(
         : isMarvelRuin(piece.inventoryID)
           ? piece.altitude - 1
           : piece.altitude + (isPillar || hasPillarAtSameLevel ? 1 : 0)
-    tiles.push(createTile(metadata, piece, { rotation, altitude }))
+    const glyph = virtualscapeGlyphsByID.get(piece.inventoryID)
+    tiles.push(
+      createTile(metadata, piece, {
+        rotation,
+        altitude,
+        type: glyph?.type,
+        glyphLetter:
+          glyph?.glyphLetter.charCodeAt(0) ??
+          (piece.inventoryID === Pieces.swampBrush10 ? 0 : undefined),
+      }),
+    )
 
     if (isPillar) {
       const baseMetadata = metadataByName.get(virtualscapeLaurPillarBaseName)
@@ -247,10 +270,21 @@ export function writeVirtualscapeMap(
     })
   }
 
+  const minX = tiles.reduce((min, tile) => Math.min(min, tile.posX), 0)
+  const minY = tiles.reduce((min, tile) => Math.min(min, tile.posY), 0)
+  const xShift = -minX
+  const yShift = Math.ceil(-minY / 2) * 2
+  if (xShift || yShift) {
+    for (const tile of tiles) {
+      tile.posX += xShift
+      tile.posY += yShift
+    }
+  }
+
   const writer = new BinaryWriter()
   writer.setFloat64(0.0007)
-  writer.writeCString(hexMap.name)
-  writer.writeCString(hexMap.author)
+  writer.writeCString(hexMap.name ?? '')
+  writer.writeCString(hexMap.author ?? '')
   writer.writeCString('')
   writer.writeScenario(hexMap.mapNotes ?? '')
   writer.setInt32(6)
@@ -319,6 +353,8 @@ class BinaryWriter {
   }
 
   writeTile(tile: ExportTile) {
+    validateInt32Coordinate(tile.posX, 'X')
+    validateInt32Coordinate(tile.posY, 'Y')
     this.setInt32(tile.type)
     this.setFloat64(tile.version)
     this.setInt32(tile.rotation)

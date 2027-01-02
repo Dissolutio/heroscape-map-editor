@@ -268,13 +268,18 @@ describe('origin-anchored SVG and PDF symbols', () => {
     const boardPieces: BoardPiece[] = []
     const expectedSymbols: string[] = []
 
+    // Rows of 100 (two hex rows apart) keep the board under the export
+    // size cap however many pieces are registered.
+    const rowLength = 100
     originSymbolPieces.forEach((piece, index) => {
-      const pieceCoords = { q: index, r: 0, s: -index }
+      const r = Math.floor(index / rowLength) * 2
+      const q = (index % rowLength) - r / 2
+      const pieceCoords = { q, r, s: -q - r }
       const pieceAltitude = 0
       const symbolAltitude = pieceAltitude + 1
       const uid = `origin-${index}`
       const waterUID = `water-${index}`
-      const waterHexID = `${symbolAltitude}~${index}~0`
+      const waterHexID = `${symbolAltitude}~${q}~${r}`
       const originHex: BoardHex = {
         id: waterHexID,
         ...pieceCoords,

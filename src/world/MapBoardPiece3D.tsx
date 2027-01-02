@@ -1,24 +1,38 @@
-import { Billboard, Text } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
-import { Suspense } from 'react'
+import { memo, Suspense } from 'react'
 import { Vector3 } from 'three'
-import { hasSupportingLaurPillar } from '../data/laurPillarStacking'
+import { useShallow } from 'zustand/react/shallow'
+import {
+  hasSupportingLaurPillar,
+  isLaurPillarID,
+} from '../data/laurPillarStacking'
 import { isPieceSeatedOnFluid } from '../data/hexGrid/pieceCells'
 import { piecesSoFar } from '../data/pieces'
 import { isVoidMatPieceID } from '../data/voidMat'
 import { isPortPillarID } from '../data/portPieces'
 import {
+  isRotationPivotEnabled,
   resolveRotationPivot,
   shouldShowRotationPivotMarker,
 } from '../data/rotationPivot'
 import { worldToCube } from '../data/dragMove'
-import { shouldRenderPlacedPiece } from '../data/startZoneVisibility'
+import {
+  isPlacedPieceVisibleAtLevel,
+  shouldRenderPlacedPiece,
+} from '../data/startZoneVisibility'
+import { BirdsEyeHitTestOnly } from './birdsEyeAppearance'
+import { useBoardValue } from '../hooks/useBoardValue'
 import useBoundStore from '../store/store'
-import { type BoardHex, type BoardPiece, HexTerrain, Pieces } from '../types'
+import {
+  type BoardHex,
+  type BoardHexes,
+  type BoardPiece,
+  HexTerrain,
+  Pieces,
+} from '../types'
 import {
   getShipPlacementAltitude,
   isFluidTerrainHex,
-  isSolidTerrainHex,
 } from '../utils/board-utils'
 import {
   HEXGRID_HEXCAP_FLUID_HEIGHT,
@@ -29,7 +43,6 @@ import {
   HEXGRID_OBSTACLE_BASE_HEIGHT,
 } from '../utils/constants'
 import { genBoardHexID, getBoardHex3DCoords } from '../utils/map-utils'
-import { PlacementFootprint } from './PlacementFootprint'
 import {
   isDragging,
   pressPieceForDrag,
@@ -38,6 +51,7 @@ import {
 import { reportObjectiveMarkerDragTarget } from './drag/objectiveMarkerDragController'
 import { hexTerrainColor } from './maphex/hexColors'
 import { Battlement } from './models/Battlement'
+import { FortressBanner } from './models/FortressBanner'
 import BigTree415 from './models/BigTree415'
 import Cannon from './models/Cannon'
 import ForestTree from './models/ForestTree'
@@ -72,10 +86,10 @@ import Shroudshroom10 from './models/Shroudshroom10'
 import Shroudshroom13 from './models/Shroudshroom13'
 import { SnowEvergreenTree } from './models/SnowEvergreenTree'
 import { StartZone3D } from './models/StartZone3D'
+import { getVoidMatLayer } from './models/voidMatLayers'
 import {
   DeflectorShieldAddon,
   VOID_MAT_Y_OFFSET,
-  getVoidMatLayerOffset,
   VoidMat3D,
   VoidMatFallback,
   VoidMatHitTarget,
@@ -90,14 +104,16 @@ import {
   getRoadWallOptions,
   getRuinsOptions,
 } from './models/piece-adjustments'
-import {
-  ROTATION_PIVOT_MARKER_MATERIAL,
-  ROTATION_PIVOT_MARKER_RENDER_ORDER,
-} from './rotationPivotMarkerStyle'
+import { HexRingMarker } from './HexRingMarker'
+import { ModelErrorBoundary } from './ModelErrorBoundary'
+import { ModelStandIn } from './ModelStandIn'
 
 type MapBoardPiece3DProps = {
   bp: BoardPiece
-  isUnsupported?: boolean
+  forceVisible?: boolean
+  hitTestOnly?: boolean
+  presentationOnly?: boolean
+  sceneBoard?: { boardHexes: BoardHexes; boardPieces: BoardPiece[] }
   onPointerUpPaintPiece: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
 }
 
@@ -107,51 +123,70 @@ type MapBoardPiece3DProps = {
  * may start dragging this piece, and while another piece is dragged the
  * model stands for the hex it stands on.
  */
-export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
+export const MapBoardPiece3D = memo(function MapBoardPiece3D(
+  props: MapBoardPiece3DProps,
+) {
   const { uid, pieceCoords, altitude } = props.bp
-  const isUnsupported = props.isUnsupported ?? false
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const rotationPivot = useBoundStore((s) => s.rotationPivot)
-  const boardPieces = useBoundStore((s) => s.boardPieces)
-  const boardHexes = useBoundStore((s) => s.boardHexes)
+  const cameraMode = useBoundStore((s) => s.cameraMode)
+  const isTouchFirst = useBoundStore((s) => s.isTouchFirst)
+  const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
+  // The pivot marker, for the last selected piece only. Flat values, so that
+  // a change elsewhere on the board does not redraw this piece.
+  const pivot = useBoundStore(
+    useShallow((s) => {
+      const selected = s.selectedPieceIDs
+      if (selected[selected.length - 1] !== uid) return null
+      const resolved = resolveRotationPivot(
+        selected,
+        s.boardPieces,
+        s.boardHexes,
+        s.rotationPivot,
+      )
+      const coords = resolved?.coords ?? pieceCoords
+      return {
+        q: coords.q,
+        r: coords.r,
+        s: coords.s,
+        altitude: resolved?.surfaceAltitude ?? altitude + 1,
+        isShown: shouldShowRotationPivotMarker(
+          selected,
+          uid,
+          s.boardHexes,
+          pieceCoords,
+          coords,
+        ),
+      }
+    }),
+  )
   const isShowStartZones = useBoundStore((s) => s.isShowStartZones)
   const isShowGlyphs = useBoundStore((s) => s.isShowGlyphs)
-  if (!shouldRenderPlacedPiece(props.bp, isShowStartZones, isShowGlyphs)) {
+  // While dragging, DragPreview3D marks the held hex instead.
+  const isDragShown = useBoundStore((s) => s.dragPreview !== null)
+  if (
+    !props.forceVisible &&
+    !shouldRenderPlacedPiece(props.bp, isShowStartZones, isShowGlyphs)
+  ) {
     return null
   }
-  const isLastSelected = selectedPieceIDs[selectedPieceIDs.length - 1] === uid
-  const resolvedPivot = isLastSelected
-    ? resolveRotationPivot(
-        selectedPieceIDs,
-        boardPieces,
-        boardHexes,
-        rotationPivot,
-      )
-    : undefined
-  const pivotCoords = resolvedPivot?.coords ?? pieceCoords
-  const pivotAltitude = resolvedPivot?.surfaceAltitude ?? altitude + 1
-  const isPivot = shouldShowRotationPivotMarker(
-    selectedPieceIDs,
-    uid,
-    boardHexes,
-    pieceCoords,
-    pivotCoords,
-  )
+  const pivotCoords = pivot ?? pieceCoords
+  const pivotAltitude = pivot?.altitude ?? altitude + 1
+  const isPivot =
+    !isDragShown &&
+    !isTakingPicture &&
+    isRotationPivotEnabled({ cameraMode, isTouchFirst }) &&
+    Boolean(pivot?.isShown)
   const isVisible =
-    altitude + (isVoidMatPieceID(props.bp.inventoryID) ? 0 : 1) <= viewingLevel
-  const { x: matX, z: matZ } = getBoardHex3DCoords({
+    props.forceVisible || isPlacedPieceVisibleAtLevel(props.bp, viewingLevel)
+  const {
+    x: matX,
+    z: matZ,
+    yBase: standInY,
+  } = getBoardHex3DCoords({
     ...pieceCoords,
     altitude: altitude + 1,
   })
-  const isRoadWallSeatedOnFluid =
-    props.bp.inventoryID === Pieces.roadWall &&
-    isPieceSeatedOnFluid(props.bp, boardHexes, boardPieces)
   const isPivotVisible = pivotAltitude <= viewingLevel
-  const { x, y, z } = getBoardHex3DCoords({
-    ...pivotCoords,
-    altitude: pivotAltitude,
-  })
   const onPointerMove = (e: ThreeEvent<PointerEvent>) => {
     const { boardHexes } = useBoundStore.getState()
     // A port pillar (Laur pillar, pylon) stands for itself, so an add-on
@@ -174,55 +209,62 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
       ] ?? { ...support, ...pointerCoords }
       if (reportObjectiveMarkerDragTarget(targetHex, e)) return
     }
-    if (!isDragging()) return
-    if (reportDragTargetHex(support, uid, { x: e.point.x, z: e.point.z })) {
+    if (!isDragging()) {
+      // The banner pen aims at the battlement, not at the hex behind it
+      if (
+        props.bp.inventoryID === Pieces.battlement &&
+        useBoundStore.getState().penMode === Pieces.fortressBanner
+      )
+        e.stopPropagation()
+      return
+    }
+    if (
+      reportDragTargetHex(
+        support,
+        uid,
+        { x: e.point.x, z: e.point.z },
+        { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
+      )
+    ) {
       e.stopPropagation()
     }
   }
-  return (
+  const content = (
     <>
       <group
         userData={{
           boardPieceUID: uid,
           inventoryID: props.bp.inventoryID,
         }}
-        onPointerDown={(e: ThreeEvent<PointerEvent>) =>
-          pressPieceForDrag(e, uid)
+        onPointerDown={
+          props.presentationOnly
+            ? undefined
+            : (e: ThreeEvent<PointerEvent>) => pressPieceForDrag(e, uid)
         }
-        onPointerMove={onPointerMove}
+        onPointerMove={props.presentationOnly ? undefined : onPointerMove}
       >
-        <MapBoardPiece3DModel {...props} />
+        <ModelErrorBoundary
+          name={piecesSoFar[props.bp.inventoryID]?.title ?? 'a piece'}
+          fallback={
+            isVisible && (
+              <group position={[matX, standInY, matZ]}>
+                <ModelStandIn
+                  inventoryID={props.bp.inventoryID}
+                  uid={props.presentationOnly ? undefined : uid}
+                />
+              </group>
+            )
+          }
+        >
+          <MapBoardPiece3DModel {...props} />
+        </ModelErrorBoundary>
         {isPivot && isVisible && isPivotVisible && (
-          <mesh
-            position={[
-              x,
-              y - HEXGRID_HEX_HEIGHT + HEXGRID_HEXCAP_HEIGHT + 0.03,
-              z,
-            ]}
-            rotation={[-Math.PI / 2, 0, 0]}
-            raycast={() => null}
-            renderOrder={ROTATION_PIVOT_MARKER_RENDER_ORDER}
-          >
-            <ringGeometry
-              args={[
-                HEXGRID_HEX_RADIUS * 0.72,
-                HEXGRID_HEX_RADIUS * 0.82,
-                6,
-                1,
-                Math.PI / 6,
-              ]}
-            />
-            <meshBasicMaterial {...ROTATION_PIVOT_MARKER_MATERIAL} />
-          </mesh>
+          <HexRingMarker hex={{ ...pivotCoords, altitude: pivotAltitude }} />
         )}
       </group>
       {isVisible && isVoidMatPieceID(props.bp.inventoryID) && (
         <group
-          position={[
-            matX,
-            VOID_MAT_Y_OFFSET + getVoidMatLayerOffset(uid),
-            matZ,
-          ]}
+          position={[matX, VOID_MAT_Y_OFFSET, matZ]}
           rotation={[0, (props.bp.rotation * -Math.PI) / 3, 0]}
         >
           <VoidMatHitTarget
@@ -231,34 +273,71 @@ export const MapBoardPiece3D = (props: MapBoardPiece3DProps) => {
           />
         </group>
       )}
-      {/* Outside the piece's group: anything that measures the group (the e2e
-          screenPosOfPiece hook) must get the model's bounds, not the marker's. */}
-      {isUnsupported &&
-        !isSolidTerrainHex(piecesSoFar[props.bp.inventoryID]?.terrain) &&
-        !isFluidTerrainHex(piecesSoFar[props.bp.inventoryID]?.terrain) &&
-        altitude + 1 <= viewingLevel && (
-          <PlacementFootprint
-            status="ok"
-            unsupported
-            footprintHexes={[]}
-            hoveredHex={{
-              ...pieceCoords,
-              altitude: altitude - (isRoadWallSeatedOnFluid ? 0.5 : 0),
-            }}
-          />
-        )}
     </>
   )
+  return props.hitTestOnly ? (
+    <BirdsEyeHitTestOnly>{content}</BirdsEyeHitTestOnly>
+  ) : (
+    content
+  )
+})
+
+/** Walks down a chain of ladder hexes: does it end on fluid? */
+function isLadderChainOnFluid(
+  boardHexes: BoardHexes,
+  pieceCoords: BoardPiece['pieceCoords'],
+  altitude: number,
+) {
+  let checkAlt = altitude
+  while (checkAlt >= 0) {
+    const checkHex =
+      boardHexes?.[genBoardHexID({ ...pieceCoords, altitude: checkAlt })]
+    // the hex right under the ladder defaults to land
+    if (!checkHex) return false
+    if (checkHex.terrain !== HexTerrain.ladder) {
+      return isFluidTerrainHex(checkHex.terrain)
+    }
+    checkAlt--
+  }
+  return false
 }
 
 const MapBoardPiece3DModel = ({
   bp,
   onPointerUpPaintPiece,
+  forceVisible,
+  sceneBoard,
 }: MapBoardPiece3DProps) => {
   const { inventoryID, altitude, rotation, pieceCoords, uid } = bp
   const piece = piecesSoFar[inventoryID]
-  const boardHexes = useBoundStore((s) => s.boardHexes)
-  const boardPieces = useBoundStore((s) => s.boardPieces)
+  const underHexID = genBoardHexID({ ...pieceCoords, altitude })
+  // Only what this model reads from the board, so that a change elsewhere
+  // does not redraw it.
+  const board = useBoardValue(
+    (storeHexes, storePieces) => {
+      const boardHexes = sceneBoard?.boardHexes ?? storeHexes
+      const boardPieces = sceneBoard?.boardPieces ?? storePieces
+      return {
+        underHexTerrain: boardHexes?.[underHexID]?.terrain ?? HexTerrain.grass,
+        isRoadWallSeatedOnFluid:
+          inventoryID === Pieces.roadWall &&
+          isPieceSeatedOnFluid(bp, boardHexes, boardPieces),
+        hasSupportingPillar:
+          isLaurPillarID(inventoryID) &&
+          hasSupportingLaurPillar(boardPieces, bp),
+        shipBowRestOffset:
+          inventoryID === Pieces.shipBow
+            ? getShipBowRestOffset(bp, boardHexes)
+            : 0,
+        isLadderChainOnFluid:
+          inventoryID === Pieces.ladder &&
+          isLadderChainOnFluid(boardHexes, pieceCoords, altitude),
+      }
+    },
+    [bp, sceneBoard],
+  )
+  const { underHexTerrain, isRoadWallSeatedOnFluid, hasSupportingPillar } =
+    board
   const { x, z, y, yBase, yBaseCap, yWithBase, yGlyph, yGlyphFluidUnder } =
     getBoardHex3DCoords({ ...pieceCoords, altitude: altitude + 1 })
   // Ships sit at the full level even over a half-level fluid cap
@@ -266,12 +345,7 @@ const MapBoardPiece3DModel = ({
     ...pieceCoords,
     altitude: getShipPlacementAltitude(altitude) + 1,
   })
-  const underHexID = genBoardHexID({ ...pieceCoords, altitude })
-  const underHexTerrain = boardHexes?.[underHexID]?.terrain ?? HexTerrain.grass
   const isUnderHexFluid = isFluidTerrainHex(underHexTerrain)
-  const isRoadWallSeatedOnFluid =
-    inventoryID === Pieces.roadWall &&
-    isPieceSeatedOnFluid(bp, boardHexes, boardPieces)
   const {
     x: xLaurWall,
     z: zLaurWall,
@@ -279,7 +353,6 @@ const MapBoardPiece3DModel = ({
   } = getBoardHex3DCoords({ ...pieceCoords, altitude: altitude + 1 })
   const pieceRotation = (rotation * -Math.PI) / 3
   const ruinsOptions = getRuinsOptions(rotation)
-  const hasSupportingPillar = hasSupportingLaurPillar(boardPieces, bp)
   const pillarStackYOffset = hasSupportingPillar
     ? HEXGRID_OBSTACLE_BASE_HEIGHT
     : 0
@@ -287,18 +360,10 @@ const MapBoardPiece3DModel = ({
     ? yWithBase - HEXGRID_HEX_HEIGHT + HEXGRID_HEXCAP_FLUID_HEIGHT
     : yWithBase - pillarStackYOffset
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
-  const isSelected = useBoundStore((s) => s.selectedPieceIDs.includes(uid))
-  const isHovered = useBoundStore((s) => s.hoveredPieceID === uid)
   const isVisible =
-    altitude + (isVoidMatPieceID(inventoryID) ? 0 : 1) <= viewingLevel
-  const isPowerGlyph = inventoryID === Pieces.glyphPower
+    forceVisible || isPlacedPieceVisibleAtLevel(bp, viewingLevel)
   const isTreasureGlyph = inventoryID === Pieces.glyphTreasure
   const isAnyGlyph = inventoryID.startsWith('y')
-  const isNamedGlyph =
-    isAnyGlyph &&
-    !isPowerGlyph &&
-    !isTreasureGlyph &&
-    piecesSoFar?.[inventoryID]
   if (!isVisible) {
     return null
   }
@@ -420,22 +485,10 @@ const MapBoardPiece3DModel = ({
     const isMarker = inventoryID === Pieces.voidMarker
     return (
       <group
-        position={[x, VOID_MAT_Y_OFFSET + getVoidMatLayerOffset(uid), z]}
+        position={[x, VOID_MAT_Y_OFFSET, z]}
         rotation={[0, pieceRotation, 0]}
       >
-        <Suspense
-          fallback={
-            <VoidMatFallback
-              isHighlighted={isSelected || isHovered}
-              isMarker={isMarker}
-            />
-          }
-        >
-          <VoidMat3D
-            isHighlighted={isSelected || isHovered}
-            isMarker={isMarker}
-          />
-        </Suspense>
+        <PlacedVoidMat uid={uid} title={piece.title} isMarker={isMarker} />
       </group>
     )
   }
@@ -453,7 +506,26 @@ const MapBoardPiece3DModel = ({
         userData={{ fortressUID: uid }}
       >
         <Suspense fallback={<ModelLoader />}>
-          <Battlement pid={uid} />
+          <Battlement pid={uid} onPointerUpPaintPiece={onPointerUpPaintPiece} />
+        </Suspense>
+      </group>
+    )
+  }
+
+  // FORTRESS BANNER: mounted to a battlement on the same edge.
+  if (inventoryID === Pieces.fortressBanner) {
+    return (
+      <group
+        position={[
+          x + getLadderBattlementOptions(rotation).xAdd,
+          y - HEXGRID_HEX_HEIGHT + HEXGRID_HEXCAP_HEIGHT / 2,
+          z + getLadderBattlementOptions(rotation).zAdd,
+        ]}
+        rotation={[0, (rotation * -Math.PI) / 3, 0]}
+        userData={{ fortressUID: uid }}
+      >
+        <Suspense fallback={<ModelLoader />}>
+          <FortressBanner pid={uid} />
         </Suspense>
       </group>
     )
@@ -521,7 +593,7 @@ const MapBoardPiece3DModel = ({
           rotation={[0, pieceRotation, 0]}
         >
           <Suspense fallback={<ModelLoader />}>
-            <SnowEvergreenTree pid={uid} />
+            <SnowEvergreenTree pieceID={inventoryID} pid={uid} />
           </Suspense>
         </group>
         <ObstacleBase x={x} y={yBase} z={z} color={hexTerrainColor.treeBase} />
@@ -612,7 +684,7 @@ const MapBoardPiece3DModel = ({
           yShip -
             HEXGRID_HEX_HEIGHT +
             HEXGRID_HEXCAP_HEIGHT / 2 +
-            getShipBowRestOffset(bp, boardHexes),
+            board.shipBowRestOffset,
           z,
         ]}
         rotation={[0, getObstaclRotation(rotation), 0]}
@@ -647,7 +719,11 @@ const MapBoardPiece3DModel = ({
         rotation={[0, pieceRotation, 0]}
       >
         <Suspense fallback={<ModelLoader />}>
-          <LaurPillar bp={bp} onPointerUp={onPointerUpPaintPiece} />
+          <LaurPillar
+            bp={bp}
+            hasSupportingPillar={hasSupportingPillar}
+            onPointerUp={onPointerUpPaintPiece}
+          />
         </Suspense>
       </group>
     )
@@ -662,6 +738,7 @@ const MapBoardPiece3DModel = ({
         <Suspense fallback={<ModelLoader />}>
           <LaurWallTrianglePillar
             bp={bp}
+            hasSupportingPillar={hasSupportingPillar}
             onPointerUp={onPointerUpPaintPiece}
             pieceRotation={pieceRotation}
           />
@@ -703,42 +780,20 @@ const MapBoardPiece3DModel = ({
 
   if (isAnyGlyph) {
     return (
-      <>
-        {isNamedGlyph && (
-          <Billboard
-            position={[
-              x,
-              (isUnderHexFluid ? yGlyphFluidUnder : yGlyph) +
-                HEXGRID_HEX_HEIGHT / 3,
-              z,
-            ]}
-          >
-            <Text
-              font="/fonts/Inter_18pt-Bold.ttf"
-              fontSize={0.14}
-              color={'white'}
-            >
-              {piecesSoFar?.[inventoryID]?.title}
-            </Text>
-          </Billboard>
-        )}
-        <group
-          position={[x, isUnderHexFluid ? yGlyphFluidUnder : yGlyph, z]}
-          rotation={[0, pieceRotation, 0]}
-        >
-          <Suspense fallback={<ModelLoader />}>
-            <GlyphModel
-              pid={uid}
-              isNamedGlyph={Boolean(isNamedGlyph)}
-              terrain={
-                isTreasureGlyph
-                  ? HexTerrain.glyphTreasure
-                  : HexTerrain.glyphPower
-              }
-            />
-          </Suspense>
-        </group>
-      </>
+      <group
+        position={[x, isUnderHexFluid ? yGlyphFluidUnder : yGlyph, z]}
+        rotation={[0, pieceRotation, 0]}
+      >
+        <Suspense fallback={<ModelLoader />}>
+          <GlyphModel
+            pid={uid}
+            inventoryID={inventoryID}
+            terrain={
+              isTreasureGlyph ? HexTerrain.glyphTreasure : HexTerrain.glyphPower
+            }
+          />
+        </Suspense>
+      </group>
     )
   }
 
@@ -924,23 +979,6 @@ const MapBoardPiece3DModel = ({
   }
 
   if (inventoryID === Pieces.ladder) {
-    // Walk down through any chain of ladder hexes to find if the bottom terrain is fluid
-    const isLadderChainOnFluid = (() => {
-      if (isUnderHexFluid) return true
-      if (underHexTerrain !== HexTerrain.ladder) return false
-      let checkAlt = altitude - 1
-      while (checkAlt >= 0) {
-        const checkHex =
-          boardHexes?.[genBoardHexID({ ...pieceCoords, altitude: checkAlt })]
-        if (!checkHex) return false
-        if (checkHex.terrain === HexTerrain.ladder) {
-          checkAlt--
-          continue
-        }
-        return isFluidTerrainHex(checkHex.terrain)
-      }
-      return false
-    })()
     return (
       <group
         position={[
@@ -948,7 +986,7 @@ const MapBoardPiece3DModel = ({
           // either gets moved down to fluid level, or up to solid cap level
           y -
             HEXGRID_HEX_HEIGHT -
-            (isLadderChainOnFluid
+            (board.isLadderChainOnFluid
               ? HEXGRID_HEX_HEIGHT - HEXGRID_HEXCAP_FLUID_HEIGHT
               : -HEXGRID_HEXCAP_HEIGHT / 2),
           z + getLadderBattlementOptions(rotation).zAdd,
@@ -1047,4 +1085,24 @@ const MapBoardPiece3DModel = ({
   // Ordinary land/water subterrain tiles are rendered via LandSubterrainInstanced
   // in MapDisplay3D.tsx for performance, so nothing left to render here.
   return null
+}
+
+function PlacedVoidMat({
+  uid,
+  title,
+  isMarker,
+}: {
+  uid: string
+  title: string
+  isMarker: boolean
+}) {
+  const layer = useBoundStore((s) => getVoidMatLayer(s.boardPieces, uid))
+  const fallback = <VoidMatFallback isMarker={isMarker} layer={layer} />
+  return (
+    <ModelErrorBoundary name={title} fallback={fallback}>
+      <Suspense fallback={fallback}>
+        <VoidMat3D isMarker={isMarker} layer={layer} />
+      </Suspense>
+    </ModelErrorBoundary>
+  )
 }

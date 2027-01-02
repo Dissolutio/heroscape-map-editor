@@ -1,36 +1,46 @@
 # Hexoscape TODO
 
-One bullet per item, 80 characters or less; detail goes in a linked doc.
-Same text as the Project doc `claude/roadmap.md`.
-❓ = needs a decision, 👤 = waiting on the owner.
-
 ## In progress
 
-- Template maps v2: update the four fixtures and the rules they show
-- 👤 Floating glyphs, markers, start zones (#523): decide, then merge
-- Licenses: LeafIt wording in, awaiting their go-ahead; Didier hasn't replied
-- Renegade: may other fan apps use their models? (asked Dec 7)
-- 👤 Tell Project Hexagon what they may reuse (per ASSETS.md)
-- 👤 Tell VirtualScape what they may reuse (per ASSETS.md)
-
-## Next
+- Glyph sticker art asset permissions
+- Relay Renegade assets decisions to downstream builders
 
 ### Bugs
 
 - Tiles inside a ladder's hex don't render (one owner per hex; KNOWN GAP)
-- PDF import: Laur pillars appear on maps that have none
-- PDF import: castle bases are read as concrete
-- Snackbars the user must see (PDF import summary, errors like it) stay
-  until dismissed
 
 ### Pieces and rules
 
-- Placing or dragging ladders, battlements etc.: show amber in the preview
-- Previews: show the reason text, not only red or amber
-- Ship Bow: warn when deck-side land joins land half a level off
-- Fortress Banner piece: 7 tall, on a battlement (convert Virtualscape GLB)
+- Fortress Banner needs to be rendered about 0.18 higher (half hex height).
 - 👤 Check Ruins 2/3 cells with `?cells=1` (some may be 1 level off)
 - 👤 Laur Wall Ruins 1–3: better 3D models, closer to the real pieces
+- Fortified Wallcan support land, because it is an exact height to do so. If a land piece has a hex that goes on a level right above a fortified wall's occupied vertical obstruction hexes, it is supported.
+
+### Build dock
+
+- Final styling of the dock (owner's call once it has been used)
+
+### Readability (Free and Bird's eye)
+
+- Selected piece: a clear outline, not solid yellow
+- Table top: a cheap texture(s)
+
+### Map menu
+
+- Personal Inventory: its own "User" section, once there are accounts
+
+### Map pictures
+
+- Camera control (FOV+), graphics settings, light/shadow control, all surfaced in the "Take a picture" flow, options to download right after.
+
+### First visit
+
+- 👤 Default map: has 1 sand and 1 rock more than one AoA set; which is wrong?
+- 👤 A new default map before the next release?
+
+### Terrain sets
+
+- 👤 Set pictures in the picker: ask Renegade
 
 ### Edges and nodes ([design](docs/edges-and-nodes-design.md))
 
@@ -40,9 +50,12 @@ Same text as the Project doc `claude/roadmap.md`.
 
 ### Code and tests
 
+- CI: 8 to 10 shards for the release PR only
+- CI: run a PR's new or edited specs first, in their own job
+- Move browser tests that need no browser to Vitest, one spec at a time
 - 👤 `hexColors.ts`: split into presets (Renegade, Virtualscape, custom)
-- `dockyard-svg-walls.test.ts`: replace the full user map with a small one
-- Link previews: edge function shows the map name from share links
+- Lighting: measure frame time on a real phone before heavier lighting
+- Feedback: triage Sentry reports into issues (PM, when asked)
 
 ## Upgrades (Dependabot skips these on purpose)
 
@@ -65,19 +78,15 @@ Bigger ideas, with detail in [docs/ideas.md](docs/ideas.md).
 
 ### UI
 
-- 👤 UI layout rework: fewer clicks, no tabs on the left
-- Map inventory always visible
+- Quick inventory: pieces left, always easy to scan, without another dock
 - Tray of unused pieces by terrain set, drag and drop from it
-- Always-visible pen, level and errors
+- Lay out my set: place one of each piece from my terrain sets (after the
+  infinite grid)
 - Inventory hints in the pen selector
 - Conflict lens (heat map of problem pieces)
 - Command palette, help, tutorial, About
 - Copy/paste pieces, groups of pieces and templates
 - Combine pieces into a larger one and split it back ([ideas](docs/ideas.md))
-
-### 2D builder (mobile first)
-
-- 2D builder: zoom, select, rotate, convert (after the UI rework)
 
 ### Database (Supabase)
 
@@ -88,7 +97,7 @@ Bigger ideas, with detail in [docs/ideas.md](docs/ideas.md).
 - Map search fields worked out at save (sets, levels, start zones, lava)
 - Desktop app sign-in (browser login that hands back to the app)
 - Gallery: privacy policy, upload terms, report button, official map credits
-- Map thumbnails and link preview images ([ideas](docs/ideas.md))
+- Link previews with short links: map name and picture ([ideas](docs/ideas.md))
 - Saved templates, public or private, and a template gallery
 - Collections in the database; tournament view with TOTK kits
 - MCP map search for AI assistants (after the Gallery ships)
@@ -96,8 +105,6 @@ Bigger ideas, with detail in [docs/ideas.md](docs/ideas.md).
 
 ### Virtualscape
 
-- 👤 Ask Caps if he wants a Virtualscape compatibility doc
-- Snow trees: new model and texture (convert the Virtualscape model)
 - Arena of the Planeswalker sets: template map, convert images and models
 - Freeform mat (Virtualscape's custom hex grid mats)
 
@@ -105,10 +112,6 @@ Bigger ideas, with detail in [docs/ideas.md](docs/ideas.md).
 
 - Custom pieces: upload a model, set colors, mark the cells it blocks
 - SVG editor for custom pieces, reused in the build instructions
-
-### SVG
-
-- Make Hive, Ruins 2/3, Marvel Ruin, battlement, ladder, castle pieces scale
 
 ### Effects
 

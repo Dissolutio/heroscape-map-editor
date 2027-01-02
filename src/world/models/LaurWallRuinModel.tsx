@@ -68,20 +68,11 @@ export function LaurWallRuinAddon({
   const penMode = useBoundStore((s) => s.penMode)
   const pid = bp.uid
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(pid)
-  const isHighlighted = hoveredPieceID === pid || isSelected
-  const pillarColor = isHighlighted
-    ? yellowColor
-    : hexTerrainColor[HexTerrain.laurWall]
-  const interiorPillarColor = isHighlighted
-    ? yellowColor
-    : hexTerrainColor.laurModelColor2
+  const pillarColor = hexTerrainColor[HexTerrain.laurWall]
+  const interiorPillarColor = hexTerrainColor.laurModelColor2
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
     if (event.button !== 0) {
       event.stopPropagation()

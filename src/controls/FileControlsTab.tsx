@@ -1,41 +1,69 @@
 import { Button } from '@/components/ui/button'
 import { Collapse } from '@/components/ui/misc'
 import { useClickAway } from '../hooks/useClickAway'
-import { type SnackbarAction, type SnackbarKey, useSnackbar } from 'notistack'
+import { useSnackbar } from 'notistack'
 import React from 'react'
+import { useMediaQuery } from '../hooks/useMediaQuery'
+import { lazyWithRetry } from '../utils/lazyWithRetry'
 import { FaDiscord, FaSlack } from 'react-icons/fa'
-import { FcAddImage, FcDownload, FcLink, FcUpload } from 'react-icons/fc'
-import { MdExpandLess, MdExpandMore, MdFolderZip } from 'react-icons/md'
+import {
+  FcAddImage,
+  FcDownload,
+  FcFolder,
+  FcLink,
+  FcUpload,
+} from 'react-icons/fc'
+import {
+  MdExpandLess,
+  MdExpandMore,
+  MdFolderZip,
+  MdQrCode2,
+} from 'react-icons/md'
 import {
   buildShareUrlWithFallback,
+  describeShareUrlRemoved,
   type ShareUrlRemoved,
 } from '../data/shareUrl'
 import { getObjectiveMarkerExportWarning } from '../data/objectiveMarkerExportWarning'
 import { piecesSoFar } from '../data/pieces'
 import { getOverlayPageLayers } from '../pdf-svg-shared/overlayStack'
+import { getExportViewport } from '../pdf-svg-shared/exportViewport'
+import { withoutUndrawnExportPieces } from '../pdf-svg-shared/undrawnExportPieces'
 import DownloadMapFileButtons from '../layout/DownloadMapFileButtons'
 import { LoadMapButtons } from '../layout/LoadMapButtons'
 import { DIALOGS } from '../layout/dialogNames'
 import { isDesktop } from '../platform'
 import useBoundStore from '../store/store'
-import {
-  downloadBlob,
-  downloadSvgString,
-  serializeSvgWithEmbeddedFont,
-} from '../svg-map/exportSvg'
+import { downloadBlob, downloadSvgString } from '../svg-map/exportSvg'
 import {
   combineSvgExportPages,
   renderSvgExportPage,
   zipSvgExportPages,
 } from '../svg-map/renderSvgExport'
-import { getCycleableLevels, getOverlayLevel } from '../utils/map-utils'
+import {
+  getBoardPiecesMaxLevel,
+  getCycleableLevels,
+  getOverlayLevel,
+} from '../utils/map-utils'
+import { notifyMustRead } from '../utils/notifyMustRead'
 import { ControlTabsListItemButton } from './ControlTabsListItemButton'
 
-export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
+const PdfDownload = lazyWithRetry(() =>
+  import('../pdf-map/ReactPdfDownloadLink').then((module) => ({
+    default: module.ReactPdfDownloadLink,
+  })),
+)
+
+export const FileControlsTab = ({ onAction }: { onAction: () => void }) => {
+  const isPhone = useMediaQuery('(max-width:599px)')
   const hexMap = useBoundStore((s) => s.hexMap)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const boardHexes = useBoundStore((s) => s.boardHexes)
+  const exportPaddingHexes = useBoundStore((s) => s.exportPaddingHexes)
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
+  const is2DOverlayLevelEnabled = useBoundStore(
+    (s) => s.is2DOverlayLevelEnabled,
+  )
   const isShow2DExportLevelLogo = useBoundStore(
     (s) => s.isShow2DExportLevelLogo,
   )
@@ -46,10 +74,34 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
   const toggleIsNewMapDialogOpen = useBoundStore(
     (state) => state.toggleIsNewMapDialogOpen,
   )
+  const toggleCurrentDialog = useBoundStore(
+    (state) => state.toggleCurrentDialog,
+  )
   const openCropMapPortraitDialog = useBoundStore(
     (state) => state.openCropMapPortraitDialog,
   )
-  const { enqueueSnackbar, closeSnackbar } = useSnackbar()
+  const { enqueueSnackbar } = useSnackbar()
+  const checkExportExtent = () => {
+    const { boardPieces: exportPieces } = withoutUndrawnExportPieces(
+      boardHexes,
+      boardPieces,
+    )
+    const viewport = getExportViewport(
+      exportPieces,
+      hexMap.objectiveMarkers ?? [],
+      exportPaddingHexes,
+    )
+    if ('error' in viewport) {
+      notifyMustRead(
+        enqueueSnackbar,
+        viewport.error ?? 'This map is too large to export.',
+        'error',
+        'export-extent',
+      )
+      return false
+    }
+    return true
+  }
   const warnAboutMarkerOverlaps = (format: 'PDF' | 'SVG') => {
     const warning = getObjectiveMarkerExportWarning(
       hexMap.objectiveMarkers ?? [],
@@ -60,6 +112,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
   }
   const [isUploadOpen, setIsUploadOpen] = React.useState(false)
   const [isDownloadOpen, setIsDownloadOpen] = React.useState(false)
+  const [isSvgOpen, setIsSvgOpen] = React.useState(false)
   const [isDownloadPhotoOpen, setIsDownloadPhotoOpen] = React.useState(false)
   const [isShareOpen, setIsShareOpen] = React.useState(false)
   const isNewMapDialogOpen =
@@ -79,8 +132,14 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
     e?.stopPropagation()
     setIsDownloadOpen(!isDownloadOpen)
   }
+  const handleClickSvgDownload = (
+    e: React.MouseEvent<HTMLElement> | undefined,
+  ) => {
+    e?.stopPropagation()
+    setIsSvgOpen(!isSvgOpen)
+  }
   const handleDownloadCurrent2DSvg = async () => {
-    const svgElement = document.getElementById('2d-svg-view')
+    if (!checkExportExtent()) return
     // we place the overlay level as one whole level above the last piece
     const overlayPageIndex = viewingLevel - overlayLevel
     const isOverlayLevel =
@@ -90,14 +149,18 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
     const isLegendLevel =
       useBoundStore.getState().isShowPdfPieceLegend &&
       viewingLevel === overlayLevel + overlayPages.length
-    if (svgElement instanceof SVGSVGElement) {
-      const svgContent = await serializeSvgWithEmbeddedFont(
-        svgElement,
-        isShow2DExportLevelLogo && !isLegendLevel && !isOverlayLevel
-          ? viewingLevel
-          : undefined,
-        { levelLogoAsLiveText: isShow2DExportLevelLogoLiveText },
-      )
+    setIsExportingSvg(true)
+    try {
+      const svgContent = await renderSvgExportPage({
+        viewingLevel,
+        legendOnly: isLegendLevel,
+        logoLevel:
+          isShow2DExportLevelLogo && !isLegendLevel && !isOverlayLevel
+            ? viewingLevel
+            : undefined,
+        levelLogoAsLiveText: isShow2DExportLevelLogoLiveText,
+        overlayEnabled: is2DOverlayLevelEnabled,
+      })
       downloadSvgString(
         isLegendLevel
           ? `${hexMap.name}-legend.svg`
@@ -105,6 +168,16 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
         svgContent,
       )
       if (!isLegendLevel) warnAboutMarkerOverlaps('SVG')
+    } catch (err) {
+      console.error('Failed to download current-level SVG', err)
+      notifyMustRead(
+        enqueueSnackbar,
+        'Failed to download current-level SVG',
+        'error',
+        'map-export-error',
+      )
+    } finally {
+      setIsExportingSvg(false)
     }
   }
   const [isExportingSvg, setIsExportingSvg] = React.useState(false)
@@ -117,10 +190,18 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
     boardPieces.some(
       (piece) => piecesSoFar[piece.inventoryID]?.isOverlayPiece,
     ) || (hexMap.objectiveMarkers?.length ?? 0) > 0
-  const levelsToExport = getCycleableLevels(boardPieces, boardHexes).filter(
-    (level) => level >= 1 && level < overlayLevel,
+  // Glyphs and start zones are drawn only on the overlay pages here, so a level
+  // that holds nothing higher than them would come out empty
+  const highestDrawnLevel = getBoardPiecesMaxLevel(
+    boardPieces.filter(
+      (piece) => !piecesSoFar[piece.inventoryID]?.isOverlayPiece,
+    ),
+    boardHexes,
   )
-  const sanitizedMapName = [...hexMap.name.trim()]
+  const levelsToExport = getCycleableLevels(boardPieces, boardHexes).filter(
+    (level) => level >= 1 && level <= highestDrawnLevel,
+  )
+  const sanitizedMapName = [...(hexMap.name ?? '').trim()]
     .map((character) => {
       const code = character.charCodeAt(0)
       return /[\\/:*?"<>|]/.test(character) || code < 32 ? '-' : character
@@ -173,6 +254,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
     return pages
   }
   const handleDownloadLegend = async () => {
+    if (!checkExportExtent()) return
     if (!hexMap || !boardPieces.length) return
     setIsExportingSvg(true)
     try {
@@ -180,15 +262,18 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       downloadSvgString(`${mapFolderName}-legend.svg`, svgContent)
     } catch (err) {
       console.error('Failed to download SVG legend', err)
-      enqueueSnackbar({
-        message: 'Failed to download SVG legend',
-        variant: 'error',
-      })
+      notifyMustRead(
+        enqueueSnackbar,
+        'Failed to download SVG legend',
+        'error',
+        'map-export-error',
+      )
     } finally {
       setIsExportingSvg(false)
     }
   }
   const handleDownloadWholeMapZip = async () => {
+    if (!checkExportExtent()) return
     if (!hexMap) return
     setIsExportingSvg(true)
     try {
@@ -206,15 +291,18 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       warnAboutMarkerOverlaps('SVG')
     } catch (err) {
       console.error('Failed to download whole map SVG ZIP', err)
-      enqueueSnackbar({
-        message: 'Failed to download whole map SVG ZIP',
-        variant: 'error',
-      })
+      notifyMustRead(
+        enqueueSnackbar,
+        'Failed to download whole map SVG ZIP',
+        'error',
+        'map-export-error',
+      )
     } finally {
       setIsExportingSvg(false)
     }
   }
   const handleDownloadWholeMapSvg = async () => {
+    if (!checkExportExtent()) return
     if (!hexMap) return
     setIsExportingSvg(true)
     try {
@@ -224,10 +312,12 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       warnAboutMarkerOverlaps('SVG')
     } catch (err) {
       console.error('Failed to download whole map SVG', err)
-      enqueueSnackbar({
-        message: 'Failed to download whole map SVG',
-        variant: 'error',
-      })
+      notifyMustRead(
+        enqueueSnackbar,
+        'Failed to download whole map SVG',
+        'error',
+        'map-export-error',
+      )
     } finally {
       setIsExportingSvg(false)
     }
@@ -249,10 +339,12 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       link.click()
     } catch (error) {
       console.error('Failed to download map portrait as PNG', error)
-      enqueueSnackbar({
-        message: 'Could not download the map portrait as PNG.',
-        variant: 'error',
-      })
+      notifyMustRead(
+        enqueueSnackbar,
+        'Could not download the map portrait as PNG.',
+        'error',
+        'map-export-error',
+      )
     }
   }
   const handleDownloadJpg = async () => {
@@ -274,10 +366,12 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       link.click()
     } catch (error) {
       console.error('Failed to download map portrait as JPG', error)
-      enqueueSnackbar({
-        message: 'Could not download the map portrait as JPG.',
-        variant: 'error',
-      })
+      notifyMustRead(
+        enqueueSnackbar,
+        'Could not download the map portrait as JPG.',
+        'error',
+        'map-export-error',
+      )
     }
   }
   // const handleClickUploadPersonalInventoryTsv = (e: React.MouseEvent<HTMLElement> | undefined) => {
@@ -295,11 +389,12 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       view: viewMode,
     })
     if ('error' in result) {
-      enqueueSnackbar({
-        message:
-          'Map is too large to be stored in a URL. You can try downloading your map as a file and sharing the file.',
-        variant: 'error',
-      })
+      notifyMustRead(
+        enqueueSnackbar,
+        'Map is too large to be stored in a URL. You can try downloading your map as a file and sharing the file.',
+        'error',
+        'map-export-error',
+      )
       return null
     }
     return result
@@ -313,52 +408,24 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
       return
     }
 
-    const labelsByRemoved: Record<ShareUrlRemoved, string> = {
-      startZones: 'start zones',
-      objectiveMarkers: 'objective markers',
-      glyphs: 'glyphs',
-    }
-    const labels = removed.map((item) => labelsByRemoved[item])
-    const omitted =
-      labels.length === 1
-        ? labels[0]
-        : labels.length === 2
-          ? `${labels[0]} and ${labels[1]}`
-          : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`
-    const action: SnackbarAction = (snackbarId: SnackbarKey) => (
-      <Button variant="plain" onClick={() => closeSnackbar(snackbarId)}>
-        Dismiss
-      </Button>
-    )
-    enqueueSnackbar({
-      message: [
-        `Your map was too big for a link, so this link leaves out ${omitted}.`,
+    notifyMustRead(
+      enqueueSnackbar,
+      [
+        `Your map was too big for a link, so this link leaves out ${describeShareUrlRemoved(removed)}.`,
         'Download the map file to share everything.',
       ].join(' '),
-      variant: 'warning',
-      persist: true,
-      action,
-    })
+      'warning',
+      'map-share-omitted-content',
+    )
   }
   const handleShareError = (err: unknown) => {
     console.log('Attempted clipboard write, failed:', err)
-    const action: SnackbarAction = (snackbarId: SnackbarKey) => (
-      <>
-        <Button
-          variant="plain"
-          onClick={() => {
-            closeSnackbar(snackbarId)
-          }}
-        >
-          Dismiss
-        </Button>
-      </>
+    notifyMustRead(
+      enqueueSnackbar,
+      'Failed to copy to clipboard',
+      'error',
+      'map-export-error',
     )
-    enqueueSnackbar({
-      message: 'Failed to copy to clipboard',
-      variant: 'error',
-      action: action,
-    })
   }
   const onClickCopy = async () => {
     const share = buildShareUrl()
@@ -433,6 +500,7 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
   const handleClickAway = () => {
     setIsUploadOpen(false)
     setIsDownloadOpen(false)
+    setIsSvgOpen(false)
     setIsDownloadPhotoOpen(false)
     setIsShareOpen(false)
   }
@@ -441,7 +509,12 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: closing open sections on any click; keyboard users use the toggles
     // biome-ignore lint/a11y/noStaticElementInteractions: same as above
-    <div role="presentation" onClick={handleClickAway}>
+    <div
+      role="presentation"
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest('button, a')) onAction()
+      }}
+    >
       <div ref={listRef} className="py-2">
         {/* OPEN EDIT MY PIECE INVENTORY DIALOG */}
         {/* <ListItemButton
@@ -459,6 +532,11 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
           onClick={() => toggleIsNewMapDialogOpen(!isNewMapDialogOpen)}
           icon={<FcAddImage />}
         />
+        <ControlTabsListItemButton
+          primary="My maps"
+          onClick={() => toggleCurrentDialog(DIALOGS.myMaps)}
+          icon={<FcFolder />}
+        />
 
         {/* SHARE URL */}
         <ControlTabsListItemButton
@@ -469,6 +547,12 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
         />
         <Collapse open={isShareOpen}>
           <div>
+            <ControlTabsListItemButton
+              primary="Show QR Code"
+              title="Scan it with a phone to open this map there and keep it in its My maps."
+              onClick={() => toggleCurrentDialog(DIALOGS.mapQrCode)}
+              icon={<MdQrCode2 />}
+            />
             <ControlTabsListItemButton
               primary="Copy URL"
               title="Copies a plain link to this map that you can paste anywhere — in a browser, chat, or email."
@@ -508,38 +592,42 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
           </div>
         </Collapse>
 
-        {/* DOWNLOAD 2D-MODE SVG IMAGE */}
-        {is2DOpen && (
-          <ControlTabsListItemButton
-            primary="Download this level (SVG)"
-            onClick={handleDownloadCurrent2DSvg}
-            icon={<FcDownload />}
-          />
-        )}
-        {is2DOpen && (
-          <ControlTabsListItemButton
-            primary="Download Legend (SVG)"
-            onClick={handleDownloadLegend}
-            icon={<FcDownload />}
-            disabled={!boardPieces.length || isExportingSvg}
-          />
-        )}
-        {is2DOpen && (
-          <ControlTabsListItemButton
-            primary="Download whole map (.zip)"
-            onClick={handleDownloadWholeMapZip}
-            icon={<MdFolderZip />}
-            disabled={isExportingSvg}
-          />
-        )}
-        {is2DOpen && (
-          <ControlTabsListItemButton
-            primary="Download whole map (one SVG)"
-            onClick={handleDownloadWholeMapSvg}
-            icon={<FcDownload />}
-            disabled={isExportingSvg}
-          />
-        )}
+        <ControlTabsListItemButton
+          primary="Download SVG"
+          onClick={handleClickSvgDownload}
+          icon={<FcDownload />}
+          endIcon={isSvgOpen ? <MdExpandLess /> : <MdExpandMore />}
+          ariaExpanded={isSvgOpen}
+          ariaControls="download-svg-options"
+        />
+        <Collapse open={isSvgOpen}>
+          <div id="download-svg-options">
+            <ControlTabsListItemButton
+              primary="Download this level (SVG)"
+              onClick={handleDownloadCurrent2DSvg}
+              icon={<FcDownload />}
+              disabled={isExportingSvg}
+            />
+            <ControlTabsListItemButton
+              primary="Download Legend (SVG)"
+              onClick={handleDownloadLegend}
+              icon={<FcDownload />}
+              disabled={!boardPieces.length || isExportingSvg}
+            />
+            <ControlTabsListItemButton
+              primary="Download whole map (.zip)"
+              onClick={handleDownloadWholeMapZip}
+              icon={<MdFolderZip />}
+              disabled={isExportingSvg}
+            />
+            <ControlTabsListItemButton
+              primary="Download whole map (one SVG)"
+              onClick={handleDownloadWholeMapSvg}
+              icon={<FcDownload />}
+              disabled={isExportingSvg}
+            />
+          </div>
+        </Collapse>
 
         {/* EXPAND DOWNLAD MAP FILE BTNS */}
         <ControlTabsListItemButton
@@ -551,6 +639,15 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
         <Collapse open={isDownloadOpen}>
           <div>
             <DownloadMapFileButtons />
+            {isPhone && isDownloadOpen && (
+              <React.Suspense fallback={null}>
+                <PdfDownload>
+                  <span className="flex min-h-11 items-center px-4">
+                    Download pdf build instructions
+                  </span>
+                </PdfDownload>
+              </React.Suspense>
+            )}
           </div>
         </Collapse>
 
@@ -562,6 +659,13 @@ export const FileControlsTab = ({ is2DOpen }: { is2DOpen: boolean }) => {
           icon={<FcDownload />}
           endIcon={isDownloadOpen ? <MdExpandLess /> : <MdExpandMore />}
         />
+        {!mapPortraitBase64 && (
+          // Plain text, as a touch screen has no hover to explain a greyed row
+          <p className="pr-4 pb-2 pl-[42px] text-muted-foreground text-xs">
+            No picture yet. Add one in Edit Map Details, or use Take map picture
+            in the camera buttons.
+          </p>
+        )}
         <Collapse open={isDownloadPhotoOpen}>
           <div>
             {mapPortraitBase64 && (

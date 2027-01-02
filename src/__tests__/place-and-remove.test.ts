@@ -50,7 +50,18 @@ describe('every registered piece can be placed on solid ground and removed again
     // A rope ladder hangs 5 levels below the land it holds: clear the floor.
     const altitude = pieceID === Pieces.ropeLadder ? 6 : 1
     for (const rotation of getPossibleRotationsForPenMode(pieceID)) {
-      const start = cloneBoard(floor)
+      const start =
+        pieceID === Pieces.fortressBanner
+          ? place({
+              board: cloneBoard(floor),
+              pieceID: Pieces.battlement,
+              at: floor.center,
+              altitude,
+              rotation,
+              uid: 'banner-support',
+              permissive: true,
+            }).board
+          : cloneBoard(floor)
       const placed = place({
         board: start,
         pieceID,
@@ -58,21 +69,27 @@ describe('every registered piece can be placed on solid ground and removed again
         altitude,
         rotation,
         uid: 'subject',
+        permissive: pieceID === Pieces.fortressBanner,
       })
       expect(placed.error, `placing at rotation ${rotation}`).toBeUndefined()
       expect(placed.board.boardPieces).toHaveLength(
-        floor.boardPieces.length + 1,
+        start.boardPieces.length + 1,
       )
 
       const removed = remove(placed.board, 'subject')
       expect(
         removed.board.boardPieces,
         `removing at rotation ${rotation}`,
-      ).toEqual(floor.boardPieces)
+      ).toEqual(start.boardPieces)
       expect(
         removed.board.boardHexes,
         `removing at rotation ${rotation}`,
-      ).toEqual(floor.boardHexes)
+      ).toEqual(start.boardHexes)
+      if (pieceID === Pieces.fortressBanner) {
+        expect(remove(start, 'banner-support').board.boardPieces).toEqual(
+          floor.boardPieces,
+        )
+      }
     }
   })
 })
@@ -204,17 +221,22 @@ describe('placement rules (strict mode)', () => {
     ).toBe('Obstacle is not supported there')
   })
 
-  it('ruins need solid ground under their central hexes, so not the bare table', () => {
+  it('ruins need solid ground under their support hexes, not the bare table', () => {
     const table = makeTable()
-    const result = place({
-      board: table,
-      pieceID: 'rs2',
-      at: table.center,
-      altitude: 0,
-    })
-    expect(result.error?.message).toBe(
-      'Ruins need solid ground under their three central hexes',
-    )
+    for (const [pieceID, title] of [
+      ['rs2', 'Ruins (2)'],
+      ['rs3', 'Ruins (3)'],
+    ]) {
+      const result = place({
+        board: table,
+        pieceID,
+        at: table.center,
+        altitude: 0,
+      })
+      expect(result.error?.message).toBe(
+        `${title} needs solid ground under 3 hexes`,
+      )
+    }
   })
 
   it('glyphs need a supported surface and do not claim a terrain cell', () => {
@@ -226,7 +248,7 @@ describe('placement rules (strict mode)', () => {
       altitude: 0,
     })
     expect(tableGlyph.error?.message).toBe(
-      'Glyphs need a land cap or Marvel Ruin floor',
+      'Glyphs need land or a Marvel Ruin floor right below them',
     )
     expect(tableGlyph.board.boardHexes).toEqual(table.boardHexes)
 

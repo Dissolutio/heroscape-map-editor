@@ -22,7 +22,6 @@ export default function ForestTree({ pid }: { pid?: string }) {
   )
   const effectiveGraphicsTier = useBoundStore((s) => s.effectiveGraphicsTier)
   const textureLoadStatus = useBoundStore((s) => s.textureLoadStatus)
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
 
@@ -40,11 +39,8 @@ export default function ForestTree({ pid }: { pid?: string }) {
       )
     }
   }
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(pid ?? '')
-  const isHighlighted = hoveredPieceID === pid || isSelected
-  const color = isHighlighted ? yellowColor : hexTerrainColor[HexTerrain.tree]
+  const isHighlighted = false
+  const color = hexTerrainColor[HexTerrain.tree]
   const texturedMaterial = useTexturedModelMaterial({
     sourceMaterial: tree.material as MeshStandardMaterial,
     tier: effectiveGraphicsTier,

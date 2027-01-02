@@ -15,7 +15,6 @@ export function Ladder({
   onPointerUp: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
 }) {
   const penMode = useBoundStore((s) => s.penMode)
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnter, onPointerEnterPID, onPointerOut } =
     usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
@@ -43,9 +42,7 @@ export function Ladder({
       )
     }
   }
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const isSelected = selectedPieceIDs.includes(bp.uid)
-  const isHighlighted = hoveredPieceID === bp.uid || isSelected
+  const isHighlighted = false
   const onPointerEnterLadder = (e: ThreeEvent<PointerEvent>) =>
     penMode === Pieces.ladder
       ? onPointerEnter(e, partialHex)

@@ -10,6 +10,8 @@ type Props = {
   title?: string
   disabled?: boolean
   isError?: boolean
+  ariaExpanded?: boolean
+  ariaControls?: string
 }
 
 /** A full-width list row that acts as a button (icon, text, optional end icon). */
@@ -21,6 +23,8 @@ export const ControlTabsListItemButton = ({
   title,
   disabled,
   isError,
+  ariaExpanded,
+  ariaControls,
 }: Props) => {
   const { isSmallControls, isMediumControls } = useControlsWidthContext()
   return (
@@ -30,6 +34,8 @@ export const ControlTabsListItemButton = ({
       onClick={onClick}
       title={title}
       disabled={disabled}
+      aria-expanded={ariaExpanded}
+      aria-controls={ariaControls}
       className={cn(
         'flex min-h-8 w-full cursor-pointer items-center px-4 py-2 text-left outline-none transition-colors hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:opacity-40',
         isError

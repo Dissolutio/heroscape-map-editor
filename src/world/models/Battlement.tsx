@@ -1,23 +1,51 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import usePieceHoverState from '../../hooks/usePieceHoverState'
 import useBoundStore from '../../store/store'
-import { HexTerrain } from '../../types'
+import { type BoardHex, HexTerrain, Pieces } from '../../types'
+import { getBattlementAim } from '../../data/fortressBannerAim'
+import { isDragging } from '../drag/dragController'
 import { PIECE_PREVIEW_OPACITY } from '../../utils/constants'
 import { hexTerrainColor } from '../maphex/hexColors'
 import { getFortressModelUrl, vsFitTarget } from './fortressModels'
 import { VsModel } from './VsFortressMeshes'
 
-export function Battlement({ pid }: { pid: string }) {
-  const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
+/**
+ * With the banner pen, pointing anywhere at a battlement is pointing at its
+ * edge: moves the event there, and returns the hex that holds the battlement.
+ */
+function aimBannerPenAtBattlement(
+  event: ThreeEvent<PointerEvent>,
+  pid: string,
+) {
+  const { boardHexes, boardPieces, penMode } = useBoundStore.getState()
+  if (penMode !== Pieces.fortressBanner || isDragging()) return
+  const battlement = boardPieces.find(({ uid }) => uid === pid)
+  const aim = battlement && getBattlementAim(battlement, boardHexes)
+  if (!aim) return
+  event.point.setX(aim.point.x).setZ(aim.point.z)
+  return aim.hex
+}
+
+export function Battlement({
+  pid,
+  onPointerUpPaintPiece,
+}: {
+  pid: string
+  onPointerUpPaintPiece: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
+}) {
+  const { onPointerEnter, onPointerEnterPID, onPointerOut } =
+    usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
-  const isSelected = selectedPieceIDs.includes(pid)
-  const isHighlighted = hoveredPieceID === pid || isSelected
+  const isHighlighted = false
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation() // prevent pass through
     // Early out right clicks(event.button=2), middle mouse clicks(1)
     if (event.button !== 0) {
+      return
+    }
+    const hex = aimBannerPenAtBattlement(event, pid)
+    if (hex) {
+      onPointerUpPaintPiece(event, hex)
       return
     }
     toggleSelectedPieceID(
@@ -35,7 +63,11 @@ export function Battlement({ pid }: { pid: string }) {
       isHighlighted={isHighlighted}
       pid={pid}
       onPointerUp={onPointerUp}
-      onPointerEnter={(e) => onPointerEnterPID(e, pid)}
+      onPointerEnter={(e) => {
+        const hex = aimBannerPenAtBattlement(e, pid)
+        if (hex) onPointerEnter(e, hex)
+        else onPointerEnterPID(e, pid)
+      }}
       onPointerOut={(e) => onPointerOut(e)}
     />
   )

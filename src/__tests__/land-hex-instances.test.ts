@@ -32,6 +32,7 @@ import {
   getLandHexPieceRotationCapStep,
   getLandHexSideUV,
   getLandHexSideVisibilityMask,
+  getLandPieceEdgeMask,
   getLandSelectionStyleOptions,
   getLandHexTextureLayers,
   getLandHexWorldFillUV,
@@ -42,6 +43,7 @@ import {
   unpackLandHexPbrTextureLayers,
   unpackLandHexVisibility,
 } from '../world/models/landHexInstances'
+import { getLandSubterrainInstanceData } from '../world/models/LandSubterrainInstanced'
 import { parseTerrainTextureManifest } from '../world/textures/terrainTextureManifest'
 import { genBoardHexID } from '../utils/map-utils'
 import { HEX_DIRECTIONS, hexUtilsAdd } from '../utils/hex-utils'
@@ -193,6 +195,37 @@ describe('land hex instance data', () => {
         genericColors,
       ),
     ).toHaveLength(0)
+
+    const hiddenUID = second.board.boardPieces[0]?.uid
+    if (!hiddenUID) throw new Error('Expected a placed land piece')
+    const hiddenUIDs = new Set([hiddenUID])
+    const visibleData = buildLandHexInstanceData(
+      second.board.boardHexes,
+      second.board.boardPieces,
+      1,
+      genericColors,
+      undefined,
+      'low',
+      hiddenUIDs,
+    )
+    expect(visibleData).toHaveLength(1)
+    expect(visibleData.every(({ uid }) => !hiddenUIDs.has(uid))).toBe(true)
+    expect(
+      getLandHexInstanceIDs(
+        second.board.boardHexes,
+        second.board.boardPieces,
+        1,
+        hiddenUIDs,
+      ),
+    ).toEqual(visibleData.map(({ hex }) => hex.id))
+    expect(
+      getLandSubterrainInstanceData(
+        second.board.boardPieces,
+        second.board.boardHexes,
+        1,
+        hiddenUIDs,
+      ).every(({ uid }) => !hiddenUIDs.has(uid)),
+    ).toBe(true)
   })
 
   it('maps every drawable land terrain or lists it as untextured', () => {
@@ -1219,4 +1252,79 @@ describe('land hex colors', () => {
       side: 'yellow',
     })
   })
+})
+
+it('keeps seams between pieces and levels while omitting internal edges', () => {
+  const table = makeTable(9)
+  const single = place({
+    board: table,
+    pieceID: Pieces.rock1,
+    at: table.center,
+    altitude: 0,
+    uid: 'single',
+  })
+  const hex = Object.values(single.board.boardHexes).find(
+    (hex) => hex.boardPieceUID === 'single',
+  )
+  if (!hex) throw new Error('Missing rock hex')
+  const next = hexUtilsAdd(hex, HEX_DIRECTIONS[0])
+  const adjacent = {
+    ...hex,
+    ...next,
+    id: genBoardHexID({ ...next, altitude: hex.altitude }),
+  }
+  const higher = {
+    ...adjacent,
+    altitude: hex.altitude + 1,
+    id: genBoardHexID({ ...next, altitude: hex.altitude + 1 }),
+  }
+  expect(getLandPieceEdgeMask(hex, single.board.boardHexes)).toBe(63)
+  expect(getLandPieceEdgeMask(hex, { [adjacent.id]: adjacent })).toBe(62)
+  expect(
+    getLandPieceEdgeMask(hex, {
+      [adjacent.id]: { ...adjacent, boardPieceUID: 'other' },
+    }),
+  ).toBe(63)
+  expect(getLandPieceEdgeMask(hex, { [higher.id]: higher })).toBe(63)
+})
+
+it('omits high-tier piece seams when piece outlines are disabled', () => {
+  const table = makeTable(9)
+  const placed = place({
+    board: table,
+    pieceID: Pieces.rock1,
+    at: table.center,
+    altitude: 0,
+    uid: 'outlined',
+  })
+  const [hex] = Object.values(placed.board.boardHexes).filter(
+    (candidate) => candidate.boardPieceUID === 'outlined',
+  )
+  if (!hex) throw new Error('Missing rock hex')
+
+  const outlinesEnabled = buildLandHexInstanceData(
+    placed.board.boardHexes,
+    placed.board.boardPieces,
+    1,
+    genericColors,
+    undefined,
+    'medium',
+  )
+  const outlinesDisabled = buildLandHexInstanceData(
+    placed.board.boardHexes,
+    placed.board.boardPieces,
+    1,
+    genericColors,
+    undefined,
+    'medium',
+    new Set(),
+    false,
+  )
+
+  expect(
+    outlinesEnabled.find((item) => item.hex.id === hex.id)?.pieceEdgeMask,
+  ).toBe(63)
+  expect(
+    outlinesDisabled.find((item) => item.hex.id === hex.id)?.pieceEdgeMask,
+  ).toBeUndefined()
 })

@@ -42,7 +42,6 @@ const table = withGrassFloor(makeTable(9))
 // The middle of the 9x9 table; neighbours below are by rotation (0 is east).
 const c = table.center // { q: 2, r: 4, s: -6 }
 const east = { q: 3, r: 4, s: -7 } // rotation 0
-const northEast = { q: 3, r: 3, s: -6 } // rotation 1
 const northWest = { q: 2, r: 3, s: -5 } // rotation 2
 
 function add(
@@ -396,14 +395,14 @@ export const placementCases: PlacementCase[] = [
     pieceID: 'rw',
     rotation: 0,
     setup: onGrass,
-    expected: { placed: { coords: northWest, altitude: 0, rotation: 0 } },
+    expected: { placed: { coords: c, altitude: 1, rotation: 0 } },
   },
   {
     name: 'road wall: on grass, rotation 1',
     pieceID: 'rw',
     rotation: 1,
     setup: onGrass,
-    expected: { placed: { coords: northEast, altitude: 0, rotation: 1 } },
+    expected: { placed: { coords: c, altitude: 1, rotation: 1 } },
   },
   // LADDER
   {

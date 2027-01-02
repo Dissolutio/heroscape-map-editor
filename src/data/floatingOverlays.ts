@@ -43,11 +43,13 @@ export function floatOverlaysWithChangedLand({
   boardHexes,
   boardPieces,
   objectiveMarkers,
+  excludePieceUIDs,
 }: {
   previousBoardHexes: BoardHexes
   boardHexes: BoardHexes
   boardPieces: BoardPieces
   objectiveMarkers: ObjectiveMarker[] | undefined
+  excludePieceUIDs?: ReadonlySet<string>
 }): FloatingOverlays {
   const previousSurfaces = landSurfaceAltitudes(previousBoardHexes)
   const surfaces = landSurfaceAltitudes(boardHexes)
@@ -63,6 +65,7 @@ export function floatOverlaysWithChangedLand({
   for (const [index, piece] of boardPieces.entries()) {
     if (
       (!isGlyphBoardPiece(piece) && !isStartZoneBoardPiece(piece)) ||
+      excludePieceUIDs?.has(piece.uid) ||
       !changedColumns.has(columnKey(piece.pieceCoords))
     ) {
       continue

@@ -45,7 +45,7 @@ license. Not CC0; no commercial use.
 
 By [Arthur Schlauch (aschlauch)](https://www.thingiverse.com/aschlauch/designs).
 
-- `forgotten-forest-tree-low-poly-colored.glb` (snow evergreen tree): from
+- `forgotten-forest-tree-low-poly-colored.glb` (Low-tier snow evergreen): from
   [Evergreen Trees](https://www.thingiverse.com/thing:4775433), Creative
   Commons Public Domain Dedication (CC0). Decimated and adjusted, with a
   shader written for Hexoscape.
@@ -70,6 +70,15 @@ Not CC0. Don't use them in anything sold or paid for, and credit VirtualScape.
   `marvel-ruin-6-textured.glb`, `marro-hive-6-textured.glb`
 - `road-wall-textured.glb`
 
+## Snow evergreens from VirtualScape 1.2.1
+
+`snow-evergreens.glb` contains the two separate meshes from
+`Terrain/models/snow_tree_10` and `snow_tree_12`, used with superfrog's
+permission for Hexoscape. The meshes are simplified and Meshopt-compressed,
+with smooth normals and a shared 512 × 512 JPEG converted from the identical
+BMPs. Both fit the existing evergreen height scales and sit on Hexoscape's
+base. Credit VirtualScape and superfrog. Ask before reusing elsewhere.
+
 ## Land textures: VirtualScape, superfrog and John
 
 `public/textures/caps-*.png` and `public/textures/sides-*.png`: diffuse
@@ -79,16 +88,17 @@ textures from VirtualScape (terms above), some upgraded by superfrog
 use his textures in Hexoscape (2026-12-06). Not CC0; ask superfrog before
 reusing his textures elsewhere.
 
-## Jungle models: superfrog
+## Jungle models: superfrog and LeafIt
 
-By superfrog (HeroScape community member). The models are made to resemble
-Renegade's jungle pieces; HeroScape and its designs belong to their owners (see
-the trademark note at the top). VirtualScape and Project Hexagon already use
-them, and superfrog shared them for Hexoscape.
+By superfrog (HeroScape community member). LeafIt (HeroScape community member)
+made the large jungle leaf that superfrog added to his underbrush. The models are made to resemble Renegade's
+jungle pieces; HeroScape and its designs belong to their owners (see the
+trademark note at the top). VirtualScape and Project Hexagon already use them,
+and superfrog shared them for Hexoscape.
 
 **Used in Hexoscape with superfrog's permission. No license, so there is no
 license file. Not CC0. Anyone else who wants to use these models, including
-Hexoscape's optimized versions, must ask superfrog.**
+Hexoscape's optimized versions, must ask superfrog, and LeafIt for his leaf.**
 
 Hexoscape merged each jungle set into one file, scaled it to the hex, and
 deduplicated and compressed it (meshopt) with
@@ -113,12 +123,58 @@ before reusing them elsewhere.
 - `textures/void-mat.webp` and `assets-src/void-and-pylons/printable-void-terrain-mats.pdf`
 - `assets-src/void-and-pylons/map-pylon-2-way.svg`, `map-pylon-3-way.svg`
 
+## Piece pictures: same terms as the models
+
+`public/piece-icons/*.webp`, and the pictures of them in
+`docs/examples/icon-studio/`, are rendered from the 3D models and land textures by
+`npm run icons:build` ([docs/icon-studio.md](docs/icon-studio.md)). They are
+derived from the models, so each picture keeps its model's terms. **They are
+not CC0, except where the table says so.** File names are piece IDs (`src/types.ts`).
+
+| Pictures | Model's entry in this file |
+| --- | --- |
+| `m7`, `m10`, `m13`, `fw`, `cn`, `sb`, `sl`, `rl` | Renegade Game Studios: all rights reserved, used with permission |
+| `lwp`, `lwp2`, `lwt`, `lwl`, `lwl2`, `lwa` | SkyWhaIe: CC BY-NC-SA |
+| `str10`, `str12` | Snow evergreens from VirtualScape 1.2.1 and superfrog, ask before reuse |
+| `o1`, `o3`, `ol1`, `ol3`, `ot1`, `ot3`, `og1`, `og3`, `og4`, `og6` | aschlauch, Glaciers: CC BY, credit aschlauch |
+| `tr10`, `tr11`, `tr12`, `tr15`, `h`, `rs2`, `rs3`, `rm`, `rmb`, `rmn`, `rmnb`, `rw`, `cbe`, `cbs`, `cbc`, `cwe`, `cws`, `cwc`, `ca`, `cab`, `bt`, `fb`, `ld` | VirtualScape: free to share, no commercial use |
+| `lp13`, `lp14`, `lp15`, `tp14`, `tp15`, `tp16`, `lb10`, `sb10`, `tb9` | Jungle models: superfrog and LeafIt, ask before reuse |
+| `vc1`, `vc2`, `vc3`, `vc4`, `vc5` | Void and Pylons: LeafIt, ask before reuse |
+| `lws`, `lws2`, `lwr`, `lwr2`, `lwr3` | Hexoscape's own work: CC0 |
+| Land tiles (`g1`, `w3` and the like) | [Land textures](#land-textures-virtualscape-superfrog-and-john): VirtualScape, superfrog and John, not CC0 |
+
+The historical pictures in `docs/examples/piece-minis/` depict simplified
+versions of these models and retain the same terms.
+
 ## Official scenario maps
 
 `public/json-maps/` files named `AoA_*`, `BWBB_*` and `Web_*` record official
 HeroScape scenario map layouts by Renegade Game Studios (and earlier
 Hasbro/Wizards of the Coast). Not CC0. Included as official scenarios; credit
 the publisher.
+
+## Glyph sticker art: Hasbro and Renegade Game Studios
+
+`public/glyphs/*.webp`: the art from the stickers on the physical glyphs.
+© Hasbro and Renegade Game Studios, who made the original images; each
+sticker carries its own © line. All rights reserved by them. Not CC0.
+
+Hexoscape copied the images from
+[heroscapehelper.com](https://heroscapehelper.com/glyphs), which also uses
+them, then trimmed each one, resized it to 256 × 222 and saved it as WebP
+with ImageMagick. heroscapehelper.com does not own the art. John is asking
+Renegade Game Studios to confirm that Hexoscape may use these images
+(December 2026). No license, so there is no license file. Don't reuse them
+in other projects.
+
+## Glyph data: heroscapehelper.com and heroscape.org
+
+The glyph names, letters and rules text in `src/data/glyphs.ts` were checked
+against, and the glyphs added in December 2026 were taken from,
+heroscapehelper.com and [heroscape.org](https://heroscape.org/maps/glyphs/).
+Both sites gave John permission to reuse their data entry. The rules text is
+the glyphs' printed text (© Hasbro and Renegade Game Studios). Credit both
+sites.
 
 ## Unit data
 

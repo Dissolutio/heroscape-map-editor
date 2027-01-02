@@ -51,8 +51,18 @@ export class PointerGestureTracker {
       ) > CLICK_DRAG_TOLERANCE_PX
   }
 
-  pointerUp(event: PointerGestureEvent) {
+  pointerUp(event: PointerGestureEvent, suppressClick = false) {
     const gesture = this.gesture
+    if (suppressClick) {
+      this.lastRelease = {
+        button: event.button,
+        pointerId: event.pointerId,
+        moved: true,
+      }
+      if (gesture?.pointerId === event.pointerId) this.gesture = null
+      this.isReleaseInProgress = true
+      return
+    }
     if (
       !gesture ||
       gesture.button !== event.button ||
@@ -104,8 +114,12 @@ export class PointerGestureTracker {
 
 const pointerGestureTracker = new PointerGestureTracker()
 
-export function startPointerGestureTracking() {
+export function startPointerGestureTracking(
+  suppressMultiTouchClicks: () => boolean = () => false,
+) {
   let releaseTimer: number | undefined
+  const activeTouches = new Set<number>()
+  let multiTouch = false
   const clearReleaseTimer = () => {
     if (releaseTimer === undefined) return
     window.clearTimeout(releaseTimer)
@@ -113,12 +127,23 @@ export function startPointerGestureTracking() {
   }
   const onPointerDown = (event: PointerEvent) => {
     clearReleaseTimer()
+    if (
+      event.pointerType === 'touch' &&
+      event.target instanceof HTMLCanvasElement &&
+      suppressMultiTouchClicks()
+    ) {
+      activeTouches.add(event.pointerId)
+      if (activeTouches.size > 1) multiTouch = true
+    }
     pointerGestureTracker.pointerDown(event)
   }
   const onPointerMove = (event: PointerEvent) =>
     pointerGestureTracker.pointerMove(event)
   const onPointerUpCapture = (event: PointerEvent) => {
-    pointerGestureTracker.pointerUp(event)
+    const suppressClick = multiTouch && activeTouches.has(event.pointerId)
+    pointerGestureTracker.pointerUp(event, suppressClick)
+    activeTouches.delete(event.pointerId)
+    if (activeTouches.size === 0) multiTouch = false
     clearReleaseTimer()
     releaseTimer = window.setTimeout(() => {
       pointerGestureTracker.finishRelease(event)
@@ -129,8 +154,11 @@ export function startPointerGestureTracking() {
     pointerGestureTracker.finishRelease(event)
     clearReleaseTimer()
   }
-  const onPointerCancel = (event: PointerEvent) =>
+  const onPointerCancel = (event: PointerEvent) => {
     pointerGestureTracker.pointerCancel(event)
+    activeTouches.delete(event.pointerId)
+    if (activeTouches.size === 0) multiTouch = false
+  }
 
   window.addEventListener('pointerdown', onPointerDown, true)
   window.addEventListener('pointermove', onPointerMove, true)

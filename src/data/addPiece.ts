@@ -1,3 +1,4 @@
+import { isConnectedShipPair } from './shipConnections'
 import { clone } from 'lodash'
 import { nanoid } from 'nanoid'
 import {
@@ -8,6 +9,7 @@ import {
   type BoardPiece,
   type BoardPieces,
   type CubeCoordinate,
+  type HexMap,
   HexTerrain,
   type Piece,
   PiecePrefixes,
@@ -30,6 +32,7 @@ import {
   openBaseHexTemplates,
   getHexObstructionOffsets,
   isHexBaseLevelOpen,
+  verticalSupportTemplates,
   verticalObstructionTemplates,
 } from './vertical-obstruction-templates'
 import { getSupportingLaurPillar, isLaurPillarID } from './laurPillarStacking'
@@ -46,10 +49,13 @@ import {
 import { GLYPH_SURFACE_MESSAGE, isOverlaySurface } from './overlayCellConflicts'
 import { findIdenticalPiece, IDENTICAL_PIECE_MESSAGE } from './duplicatePieces'
 
+import { type ReportConflict, hexConflictContact } from './conflictContact'
+
 export function addPiece({
   // state to mutate and return
   boardHexes,
   boardPieces,
+  hexMap,
   // input
   piece,
   pieceCoords,
@@ -63,10 +69,13 @@ export function addPiece({
   glyphsFollowLand = true,
   allowUnsupportedGlyph = permissive,
   allowDuplicate = permissive,
+  reportConflict,
+  reuseBoardHexes,
 }: {
   piece: Piece
   boardHexes: BoardHexes
   boardPieces: BoardPieces
+  hexMap?: Pick<HexMap, 'shape'>
   pieceCoords: CubeCoordinate
   placementAltitude: number
   rotation: number
@@ -81,10 +90,35 @@ export function addPiece({
   allowUnsupportedGlyph?: boolean
   /** Replays keep existing duplicates so conflict detection can report them. */
   allowDuplicate?: boolean
+  reportConflict?: ReportConflict
+  /**
+   * Only for a permissive replay that owns the grid. Land and fluid can
+   * write directly before the first blocker. Other placements keep copying
+   * until a blocker is present, then buffer writes until conflict checks.
+   */
+  reuseBoardHexes?: 'before-blockers' | 'after-blockers'
 }): AddPieceReturn {
   let addPieceError: AddRemovePieceError
   const uid = incomingUid ?? nanoid(10)
-  const newBoardHexes = clone(boardHexes)
+  const writeDirectly =
+    reuseBoardHexes === 'before-blockers' &&
+    (isSolidTerrainHex(piece.terrain) || isFluidTerrainHex(piece.terrain))
+  // Keep ordinary placements on the copy path before any blocker.
+  // Avoid putting the mutable replay grid in a prototype chain.
+  // Buffer only the replay writes that need pre-placement blocker reads.
+  const pendingBoardHexes: BoardHexes | undefined =
+    reuseBoardHexes === 'after-blockers' ? {} : undefined
+  const newBoardHexes = writeDirectly
+    ? boardHexes
+    : pendingBoardHexes
+      ? new Proxy(pendingBoardHexes, {
+          get(target, key: string) {
+            return Object.prototype.hasOwnProperty.call(target, key)
+              ? target[key]
+              : boardHexes[key]
+          },
+        })
+      : clone(boardHexes)
   const newBoardPieces: BoardPieces = clone(boardPieces)
   const supportingLaurPillar = isLaurPillarID(piece.id)
     ? getSupportingLaurPillar(boardPieces, {
@@ -105,8 +139,26 @@ export function addPiece({
   // Conflicts with it come from the cell rule (hexGrid/pieceCells.ts).
   const isEdgeNodeHex = (hexID: string) =>
     isEdgeNodePieceID(newBoardHexes[hexID]?.inventoryID)
+  const isConnectedShipHex = (hexID: string) => {
+    if (!isShipPieceID(piece.id)) return false
+    const owner = newBoardHexes[hexID]?.boardPieceUID
+    const other =
+      owner && boardPieces.find((existing) => existing.uid === owner)
+    return (
+      !!other &&
+      isConnectedShipPair(
+        {
+          inventoryID: piece.id,
+          pieceCoords: originOfTile,
+          rotation,
+          altitude: placementAltitude,
+        },
+        other,
+      )
+    )
+  }
   const isHexFree = (hexID: string) =>
-    !newBoardHexes[hexID] || isEdgeNodeHex(hexID)
+    !newBoardHexes[hexID] || isEdgeNodeHex(hexID) || isConnectedShipHex(hexID)
   const trackDisplaced = (hexID: string) => {
     claimedHexIDs.push(hexID)
     const existing = newBoardHexes[hexID]
@@ -114,6 +166,7 @@ export function addPiece({
     if (
       existing?.boardPieceUID &&
       existing.boardPieceUID !== uid &&
+      !isConnectedShipHex(hexID) &&
       !isEdgeNodePieceID(existing.inventoryID) &&
       isShipPieceID(piece.id) === isShipPieceID(existing.inventoryID) &&
       !(
@@ -122,6 +175,11 @@ export function addPiece({
       )
     ) {
       displacedUIDs.add(existing.boardPieceUID)
+      reportConflict?.(
+        uid,
+        existing.boardPieceUID,
+        hexConflictContact(existing, existing.altitude - 1),
+      )
     }
   }
   const clearCap = (hexID: string) => {
@@ -138,7 +196,7 @@ export function addPiece({
   })
   const originOfTile = isVsTile ? piecePlaneCoords[0] : pieceCoords // vs moves it around per rotation, our app will probably not
   const pieceSupport = getPieceSupport(
-    { boardHexes, boardPieces },
+    { boardHexes, boardPieces, hexMap },
     {
       inventoryID: piece.id,
       pieceCoords: originOfTile,
@@ -150,7 +208,9 @@ export function addPiece({
   // Ship Walls. The query still reports their support accurately for derived
   // diagnostics; changing this policy is a separate step.
   const isLegacyStrictSupportException =
-    isPortAddonPieceID(piece.id) || piece.id === Pieces.shipWall
+    isPortAddonPieceID(piece.id) ||
+    piece.id === Pieces.shipWall ||
+    piece.id === Pieces.fortressBanner
   const isSupportAcceptedByStrictPlacement =
     pieceSupport.supported || isLegacyStrictSupportException
   // For VS tiles, store the Hexoscape-native origin in the BoardPiece so that
@@ -178,8 +238,7 @@ export function addPiece({
     ladderBattlementPieceRotation,
   )
   const storedRotation =
-    piece.terrain === HexTerrain.ladder ||
-    piece.terrain === HexTerrain.battlement
+    piece.terrain === HexTerrain.ladder || piece.id === Pieces.battlement
       ? ladderBattlementPieceRotation
       : rotation
   const underHexIds = piecePlaneCoords.map((cubeCoord) =>
@@ -273,7 +332,7 @@ export function addPiece({
     isVerticalClearanceForPiece &&
     isSupportAcceptedByStrictPlacement
   const isLadderPieceID = piece.terrain === HexTerrain.ladder
-  const isBattlementPieceID = piece.terrain === HexTerrain.battlement
+  const isBattlementPieceID = piece.id === Pieces.battlement
   const isRoadWallPieceID = piece.terrain === HexTerrain.roadWall
   const isRoadWallPieceSupported_true = true // TODO: validate pieces
   const isPlacingBattlement =
@@ -378,6 +437,10 @@ export function addPiece({
     } catch (error) {
       addPieceError = { message: 'Unable to place battlement', error }
     }
+  }
+  // FORTRESS BANNER: a separate piece; without a battlement it is unsupported.
+  else if (piece.id === Pieces.fortressBanner) {
+    addBoardPiece(rotation)
   }
 
   // ALL PIECES BELOW ARE RENDERED FROM BOARD HEXES
@@ -515,8 +578,10 @@ export function addPiece({
       // add the new piece
       addBoardPiece(rotation)
     } else {
+      const requiredSupportHexes =
+        verticalSupportTemplates[piece.id]?.filter(Boolean).length ?? 0
       addPieceError = {
-        message: 'Ruins need solid ground under their three central hexes',
+        message: `${piece.title} needs solid ground under ${requiredSupportHexes} ${requiredSupportHexes === 1 ? 'hex' : 'hexes'}`,
       }
     }
   }
@@ -654,8 +719,9 @@ export function addPiece({
           /* 
            A naked castle-base (which is rare and weird) is a piece we track.
            But once a wall is placed on the base, we only track the wall piece, and overwrite the base piece.
+           That is the wall standing where it belongs, so the base isn't displaced (no conflict).
            */
-          trackDisplaced(hexUnderneath.id)
+          claimedHexIDs.push(hexUnderneath.id)
           newBoardHexes[hexUnderneath.id] = {
             id: hexUnderneath.id,
             q: piecePlaneCoords[i].q,
@@ -954,6 +1020,7 @@ export function addPiece({
         .filter((hex) => hex?.boardPieceUID === uid),
       boardHexes: conflictBoardHexes ?? boardHexes,
       boardPieces: conflictBoardPieces ?? boardPieces,
+      reportConflict,
     }
     // The land attached pieces (ladders, rope ladders, battlements, road
     // walls) block, and ladders that do not plug together. Strict placement
@@ -997,7 +1064,9 @@ export function addPiece({
   }
 
   return {
-    newBoardHexes,
+    newBoardHexes: pendingBoardHexes
+      ? Object.assign(boardHexes, pendingBoardHexes)
+      : newBoardHexes,
     newBoardPieces,
     error: addPieceError,
     displacedUIDs: [...displacedUIDs],

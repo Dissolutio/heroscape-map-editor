@@ -1,5 +1,4 @@
 import type { ThreeEvent } from '@react-three/fiber'
-import { hasSupportingLaurPillar } from '../../data/laurPillarStacking'
 import usePieceHoverState from '../../hooks/usePieceHoverState'
 import useBoundStore from '../../store/store'
 import { type BoardHex, type BoardPiece, HexTerrain, Pieces } from '../../types'
@@ -14,13 +13,13 @@ import { useDisposableGLTF } from './useDisposableGLTF'
 
 export default function LaurWallPillar({
   bp,
+  hasSupportingPillar,
   onPointerUp,
 }: {
   bp: BoardPiece
+  hasSupportingPillar: boolean
   onPointerUp: (e: ThreeEvent<PointerEvent>, hex: BoardHex) => void
 }) {
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const boardPieces = useBoundStore((s) => s.boardPieces)
   const { nodes } = useDisposableGLTF(
     '/laur-pillar-from-hs-blendfile.glb',
     // biome-ignore lint/suspicious/noExplicitAny: <mesh names from Blender>
@@ -28,11 +27,7 @@ export default function LaurWallPillar({
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnter, onPointerOut } = usePieceHoverState()
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(bp.uid)
-  const isHighlighted = hoveredPieceID === bp.uid || isSelected
   const partialHex = {
     ...bp.pieceCoords,
     boardPieceUID: bp.uid,
@@ -44,9 +39,8 @@ export default function LaurWallPillar({
   } as BoardHex
   const pillarColor = hexTerrainColor[HexTerrain.laurWall]
   const interiorPillarColor = hexTerrainColor.laurModelColor2
-  const color = isHighlighted ? yellowColor : pillarColor
-  const interiorColor = isHighlighted ? yellowColor : interiorPillarColor
-  const hasSupportingPillar = hasSupportingLaurPillar(boardPieces, bp)
+  const color = pillarColor
+  const interiorColor = interiorPillarColor
   const isShowBaseMesh = !hasSupportingPillar
   return (
     <>

@@ -2,6 +2,7 @@ import { nanoid } from 'nanoid'
 import { Vector3 } from 'three'
 import { piecesSoFar } from '../data/pieces'
 import { terrainSetsByShortID } from '../data/terrainSets'
+import type { ObjectiveMarker } from '../data/objectiveMarkers'
 import type {
   BoardHex,
   BoardHexes,
@@ -10,6 +11,7 @@ import type {
   CubeCoordinate,
   DecodedPieceID,
 } from '../types'
+import { HexTerrain } from '../types'
 import { isFluidTerrainHex, isSolidTerrainHex } from './board-utils'
 import {
   HEXGRID_GLYPH_HEIGHT,
@@ -39,6 +41,11 @@ export const getBoardHexesRectangularMapDimensions = (
   hexLength: number
   hexWidth: number
 } => {
+  // An empty infinite map has no hexes. The sums below would give NaN, and a
+  // camera that is moved by NaN never comes back.
+  if (Object.keys(boardHexes).length === 0) {
+    return { width: 0, length: 0, apex: 0, hexLength: 0, hexWidth: 0 }
+  }
   // Gets the top-most, bottom-most, left-most, and right-most hexes, then calculates the difference for the map width and height
   const qPlusSMax = Math.max(
     ...Object.keys(boardHexes).map(
@@ -213,15 +220,6 @@ export const getBattlementClickedHexCoords = (
     hexUtilsGetNeighborForRotation(rotation),
   )
 }
-export const getRoadWallClickedHexCoords = (
-  hex: BoardHex,
-  rotation: number,
-): CubeCoordinate => {
-  return hexUtilsAdd(
-    { q: hex.q, r: hex.r, s: hex.s },
-    hexUtilsGetNeighborForRotation((rotation + 4) % 6),
-  )
-}
 const halfASideLength = HEXGRID_HEX_RADIUS / 2
 export const hexPoints3DFromCenter = {
   center: new Vector3(0, 0, 0), // top
@@ -240,7 +238,9 @@ export const pillarSideRotationsFlip: { [rotation: number]: number } = {
   [4.5]: 1.5,
 }
 export function encodeFilename(str: string) {
-  return str.replace(/[^\w]/g, '_')
+  // Letters and digits of any language stay. \p{M} is their accents and vowel
+  // signs, which can be characters of their own.
+  return str.replace(/[^\p{L}\p{M}\p{N}_]/gu, '_')
 }
 export function genPieceID(
   boardHexID: string,
@@ -294,13 +294,14 @@ export const getSurfaceAltitudeByPieceUID = (
   }
   return surfaceByUID
 }
-export const getBoardPiecesMaxLevel = (
+/** The levels that have a piece on them. A tall piece counts for its lowest. */
+export const getPieceLevels = (
   boardPieces: BoardPiece[],
   boardHexes: BoardHexes,
-) => {
-  if (!boardPieces.length) return 0
+): Set<number> => {
+  const levels = new Set<number>()
+  if (!boardPieces.length) return levels
   const surfaceByUID = getSurfaceAltitudeByPieceUID(boardHexes)
-  let maxLevel = 0
   for (const bp of boardPieces) {
     const piece = piecesSoFar[bp.inventoryID]
     const isLand =
@@ -308,13 +309,47 @@ export const getBoardPiecesMaxLevel = (
       (isSolidTerrainHex(piece.terrain) || isFluidTerrainHex(piece.terrain))
     // Land pieces: use their real (possibly half-level) surface altitude from boardHexes.
     // Everything else (obstacles etc.) keeps the original support+1 behavior.
-    const level = isLand
-      ? (surfaceByUID.get(bp.uid) ?? bp.altitude + 1)
-      : bp.altitude + 1
-    if (level > maxLevel) maxLevel = level
+    levels.add(
+      isLand ? (surfaceByUID.get(bp.uid) ?? bp.altitude + 1) : bp.altitude + 1,
+    )
   }
-  return maxLevel
+  return levels
 }
+export const getBoardPiecesMaxLevel = (
+  boardPieces: BoardPiece[],
+  boardHexes: BoardHexes,
+) => Math.max(0, ...getPieceLevels(boardPieces, boardHexes))
+const OVERLAY_TERRAINS: ReadonlySet<string> = new Set([
+  HexTerrain.startZone,
+  HexTerrain.glyphPower,
+  HexTerrain.glyphTreasure,
+])
+/**
+ * The levels that have something on them on screen: as getPieceLevels, which
+ * the exports use, and objective markers, one level above what they lie on.
+ * Overlays are always on whole levels (see data/overlayLevels.ts).
+ */
+export const getViewLevels = (
+  boardPieces: BoardPiece[],
+  boardHexes: BoardHexes,
+  markers: readonly Pick<ObjectiveMarker, 'anchor'>[] = [],
+) => {
+  const isOverlay = ({ inventoryID }: BoardPiece) =>
+    OVERLAY_TERRAINS.has(piecesSoFar[inventoryID]?.terrain)
+  const levels = getPieceLevels(
+    boardPieces.filter((piece) => !isOverlay(piece)),
+    boardHexes,
+  )
+  for (const piece of boardPieces)
+    if (isOverlay(piece)) levels.add(Math.floor(piece.altitude) + 1)
+  for (const { anchor } of markers) levels.add(Math.floor(anchor.altitude) + 1)
+  return levels
+}
+export const getTopViewLevel = (
+  boardPieces: BoardPiece[],
+  boardHexes: BoardHexes,
+  markers?: readonly Pick<ObjectiveMarker, 'anchor'>[],
+) => Math.max(0, ...getViewLevels(boardPieces, boardHexes, markers))
 // The overlay layer (glyphs/start zones) must always land on a whole level, even when
 // the tallest surface on the map is a half-level fluid stack.
 export const getOverlayLevel = (
@@ -448,7 +483,7 @@ type NormalizableBoardPiece = Omit<BoardPiece, 'uid'> & { uid?: unknown }
 export type DroppedBoardPiece = {
   uid?: string
   inventoryID?: string
-  reason: 'unknown' | 'malformed' | 'too-far' | 'duplicate'
+  reason: 'unknown' | 'malformed' | 'too-far' | 'coordinate-limit' | 'duplicate'
 }
 
 export type NormalizedBoardPieces = {
@@ -639,6 +674,9 @@ export function getDroppedPiecesWarning(
   const tooFarCount = droppedPieces.filter(
     (piece) => piece.reason === 'too-far',
   ).length
+  const coordinateLimitCount = droppedPieces.filter(
+    (piece) => piece.reason === 'coordinate-limit',
+  ).length
   const duplicateCount = droppedPieces.filter(
     (piece) => piece.reason === 'duplicate',
   ).length
@@ -672,7 +710,15 @@ export function getDroppedPiecesWarning(
   const duplicateMessage = duplicateCount
     ? `Removed ${duplicateCount} duplicate piece${duplicateCount === 1 ? '' : 's'} stacked on top of others.`
     : ''
-  return [droppedMessage, duplicateMessage, tooFarMessage]
+  const coordinateLimitMessage = coordinateLimitCount
+    ? `Skipped ${coordinateLimitCount} piece${coordinateLimitCount === 1 ? '' : 's'} beyond the safe coordinate limit for infinite maps.`
+    : ''
+  return [
+    droppedMessage,
+    duplicateMessage,
+    tooFarMessage,
+    coordinateLimitMessage,
+  ]
     .filter(Boolean)
     .join(' ')
     .trim()

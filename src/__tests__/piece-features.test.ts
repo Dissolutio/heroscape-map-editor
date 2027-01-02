@@ -10,6 +10,7 @@ import {
   nodeIdFromHexRotation,
 } from '../data/hexGrid/edgesAndNodes'
 import {
+  getPieceEdgeId,
   getPieceFeatureIds,
   pieceTopologyDeclarations,
 } from '../data/hexGrid/pieceFeatures'
@@ -91,7 +92,7 @@ function edgePiecePlacement(
   support: CubeCoordinate,
   edgeIndex: number,
 ) {
-  if (pieceID === Pieces.battlement) {
+  if (pieceID === Pieces.battlement || pieceID === Pieces.fortressBanner) {
     return {
       pieceID,
       pieceCoords: hexUtilsAdd(support, HEX_DIRECTIONS[edgeIndex]),
@@ -113,7 +114,7 @@ function edgePieceAtRotation(
   support: CubeCoordinate,
   rotation: number,
 ) {
-  if (pieceID === Pieces.battlement) {
+  if (pieceID === Pieces.battlement || pieceID === Pieces.fortressBanner) {
     return {
       pieceID,
       pieceCoords: hexUtilsAdd(support, HEX_DIRECTIONS[(rotation + 3) % 6]),
@@ -135,7 +136,7 @@ describe('piece topology declarations and adapters', () => {
     expect([...Object.keys(pieceTopologyDeclarations)].sort()).toEqual(
       [...topologyPieceIDs].sort(),
     )
-    expect(topologyPieces).toHaveLength(17)
+    expect(topologyPieces).toHaveLength(18)
 
     for (const piece of topologyPieces) {
       const declaration =
@@ -236,29 +237,21 @@ describe('piece topology declarations and adapters', () => {
           expect(result.footprint).toBeNull()
         } else {
           const placed = edgePieceAtRotation(pieceID, anchor, rotation)
-          const legacyTarget = getEdgeDragTarget(
-            piece,
+          const featureEdge = getPieceEdgeId(
             boardPiece(pieceID, placed.pieceCoords, placed.rotation),
-            anchor,
           )
-          expect(legacyTarget).not.toBeNull()
-          if (!legacyTarget)
-            throw new Error(`Missing drag target for ${pieceID}`)
-          expect(getPieceFeatureIds(placed)?.featureIds).toEqual([
-            edgeIdFromHex(anchor, legacyTarget.edgeIndex),
-          ])
+          expect(featureEdge).not.toBeNull()
+          if (!featureEdge)
+            throw new Error(`Missing edge feature for ${pieceID}`)
+          expect(getPieceFeatureIds(placed)?.featureIds).toEqual([featureEdge])
           expect(result.footprint).toBeNull()
         }
       }
     },
   )
 
-  it('matches edge drag targets at every edge for battlements, road walls, and rope ladders', () => {
-    for (const pieceID of [
-      Pieces.battlement,
-      Pieces.roadWall,
-      Pieces.ropeLadder,
-    ]) {
+  it('matches edge drag targets at every edge for battlements and rope ladders', () => {
+    for (const pieceID of [Pieces.battlement, Pieces.ropeLadder]) {
       const piece = piecesSoFar[pieceID]
       for (let edgeIndex = 0; edgeIndex < 6; edgeIndex += 1) {
         const target = getEdgeDragTarget(
@@ -273,6 +266,19 @@ describe('piece topology declarations and adapters', () => {
           edgeIdFromHex(anchor, target?.edgeIndex ?? -1),
         ])
       }
+    }
+  })
+
+  it('keeps Road Wall features tied to its physical footprint edge', () => {
+    for (let rotation = 0; rotation < 6; rotation += 1) {
+      const placed = {
+        pieceID: Pieces.roadWall,
+        pieceCoords: hexUtilsAdd(anchor, HEX_DIRECTIONS[(rotation + 4) % 6]),
+        rotation,
+      }
+      expect(getPieceFeatureIds(placed)?.featureIds).toEqual([
+        edgeIdFromHex(anchor, rotation),
+      ])
     }
   })
 

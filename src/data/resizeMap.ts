@@ -11,6 +11,21 @@ import getPieceTemplateCoords from './rotationTransforms'
 
 export type MapDimension = 'length' | 'width'
 
+export function getResizeMapOffset(
+  hexMap: HexMap,
+  delta: 1 | -1,
+): { q: number; r: number } {
+  if (hexMap.shape !== 'hexagon') return { q: 0, r: 0 }
+  const firstDirection = delta === 1 ? 0 : 3
+  const secondDirection = delta === 1 ? 1 : 4
+  const firstShift = HEX_DIRECTIONS[firstDirection]
+  const secondShift = HEX_DIRECTIONS[secondDirection]
+  return {
+    q: firstShift.q + secondShift.q,
+    r: firstShift.r + secondShift.r,
+  }
+}
+
 export function resizeMap(
   hexMap: HexMap,
   boardPieces: BoardPieces,
@@ -35,23 +50,25 @@ export function resizeMap(
     return { hexMap: resizedHexMap, boardPieces }
   }
 
-  const firstDirection = delta === 1 ? 0 : 3
-  const secondDirection = delta === 1 ? 1 : 4
-  const shift = HEX_DIRECTIONS[firstDirection]
-  const secondShift = HEX_DIRECTIONS[secondDirection]
+  const offset = getResizeMapOffset(hexMap, delta)
   const shiftedPieces: BoardPieces = boardPieces.map(
     (boardPiece: BoardPiece) => {
-      const firstCoords = hexUtilsAdd(boardPiece.pieceCoords, shift)
       return {
         ...boardPiece,
-        pieceCoords: hexUtilsAdd(firstCoords, secondShift),
+        pieceCoords: hexUtilsAdd(boardPiece.pieceCoords, {
+          ...offset,
+          s: -offset.q - offset.r,
+        }),
       }
     },
   )
   const shiftedObjectiveMarkers = hexMap.objectiveMarkers?.map((marker) => ({
     ...marker,
     anchor: {
-      ...hexUtilsAdd(hexUtilsAdd(marker.anchor, shift), secondShift),
+      ...hexUtilsAdd(marker.anchor, {
+        ...offset,
+        s: -offset.q - offset.r,
+      }),
       altitude: marker.anchor.altitude,
     },
   }))
@@ -98,7 +115,7 @@ export function canShrinkMapWithoutDroppingPieces(
 
 function objectiveMarkerFitsOnMap(
   marker: ObjectiveMarker,
-  tableHexes: Set<string>,
+  tableHexes: ReadonlySet<string>,
 ) {
   return getObjectiveMarkerFootprint(marker).every((coords) =>
     tableHexes.has(genBoardHexID({ ...coords, altitude: 0 })),

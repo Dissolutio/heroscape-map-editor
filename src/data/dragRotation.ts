@@ -1,4 +1,3 @@
-import { isPortAddonPieceID } from './portPieces'
 import type { BoardHex, BoardPiece, CubeCoordinate, Piece } from '../types'
 import { HexTerrain, Pieces } from '../types'
 import { HEXGRID_HEX_APOTHEM } from '../utils/constants'
@@ -71,14 +70,58 @@ export function normalizeRotationSteps(steps: number) {
 }
 
 export function shouldRotateDragWithWheel(piece: Piece, memberCount: number) {
-  if (piece.id === Pieces.ladder || isPortAddonPieceID(piece.id)) {
+  if (piece.id === Pieces.ladder) {
     return false
   }
   const isEdgePiece =
-    piece.id === Pieces.battlement ||
-    piece.id === Pieces.roadWall ||
-    piece.id === Pieces.ropeLadder
+    piece.id === Pieces.battlement || piece.id === Pieces.ropeLadder
   return !isEdgePiece || memberCount > 1
+}
+
+export function shouldRotatePlacementWithWheel(piece: Piece) {
+  return (
+    shouldRotateDragWithWheel(piece, 1) &&
+    !(piece.size === 1 && (piece.isHexTerrainPiece || piece.isOverlayPiece))
+  )
+}
+
+export type PieceWheelAction = 'drag' | 'place' | 'selection' | 'zoom'
+
+export function getPieceWheelAction({
+  isEnabled,
+  isMovePiecesEnabled,
+  ctrlOrMeta,
+  isDragging,
+  isPlacing,
+  isValidPlacement,
+  isRotatablePlacement,
+  isSelectMode,
+  selectedPieceCount,
+  hasSelectedObjectiveMarker,
+}: {
+  isEnabled: boolean
+  isMovePiecesEnabled: boolean
+  ctrlOrMeta: boolean
+  isDragging: boolean
+  isPlacing: boolean
+  isValidPlacement: boolean
+  isRotatablePlacement: boolean
+  isSelectMode: boolean
+  selectedPieceCount: number
+  hasSelectedObjectiveMarker: boolean
+}): PieceWheelAction {
+  if (!isEnabled) return isDragging ? 'drag' : 'zoom'
+  if (ctrlOrMeta) return 'zoom'
+  if (isDragging) return 'drag'
+  if (isPlacing && isValidPlacement && isRotatablePlacement) return 'place'
+  if (
+    isMovePiecesEnabled &&
+    isSelectMode &&
+    (selectedPieceCount > 0 || hasSelectedObjectiveMarker)
+  ) {
+    return 'selection'
+  }
+  return 'zoom'
 }
 
 export function shouldShowWheelHint(

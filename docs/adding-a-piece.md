@@ -159,6 +159,10 @@ authoritative when behavior changes.
       [`src/__tests__/textures-pack.test.ts`](../src/__tests__/textures-pack.test.ts).
 - [ ] Preserve the 14 vertex-attribute limit in
       [`src/__tests__/land-hex-geometry.test.ts`](../src/__tests__/land-hex-geometry.test.ts).
+- [ ] For a piece outside Map marks (generic land needs none), make its Build
+      dock picture:
+      `npm run icons:build -- --piece <id>`. See
+      [icon-studio.md](icon-studio.md).
 - [ ] Compare placement, hover, selection and drag in Low and per-hex modes.
       Preserve `usePieceHoverState()` and hit-hex behavior where applicable.
 
@@ -240,10 +244,8 @@ authoritative when behavior changes.
   npm run build
   ```
 
-- [ ] For browser coverage, read
-      [`e2e/README.md`](../e2e/README.md) and add a focused Playwright case when
-      behavior needs the real UI or canvas.
-- [ ] Open `/hs?e2e=1`, wait for `window.__APP_READY__ === true`, read state
+- [ ] Try the piece in the app. To script a browser, read
+      [`e2e/README.md`](../e2e/README.md): open `/hs?e2e=1`, wait for `window.__APP_READY__ === true`, read state
       from `window.__TEST__.snapshot()` and click using bridge positions, not
       guessed canvas coordinates.
 - [ ] Check graphics tiers with
@@ -252,3 +254,7 @@ authoritative when behavior changes.
 - [ ] The bridge is for setup and read-only state; drive real UI actions for
       the behavior under test. E2E screenshots are opt-in and should not be
       committed by default.
+
+Register each piece in its family in
+[src/data/buildPickerFamilies.ts](../src/data/buildPickerFamilies.ts).
+The Build dock catalogue test checks that every registered piece has one family.

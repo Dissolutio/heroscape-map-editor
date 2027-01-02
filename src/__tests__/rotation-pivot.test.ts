@@ -6,6 +6,7 @@ import {
 } from '../controls/getPossibleRotationsForPenMode'
 import { buildupJsonFileMap } from '../data/buildupMap'
 import {
+  getLastSelectedPieceCoords,
   createRotationPivot,
   getClosestOwnedPieceHex,
   isRotationPivotAtPieceOrigin,
@@ -49,6 +50,19 @@ afterEach(() => {
 })
 
 describe('group rotation pivot resolution', () => {
+  it('falls back to the last selected piece that still exists', () => {
+    const coords = { q: 2, r: 1, s: -3 }
+    const kept = {
+      uid: 'kept',
+      inventoryID: Pieces.grass1,
+      altitude: 0,
+      rotation: 0,
+      pieceCoords: coords,
+    } as BoardPiece
+    expect(getLastSelectedPieceCoords(['kept', 'deleted'], [kept])).toBe(coords)
+    expect(getLastSelectedPieceCoords(['deleted'], [kept])).toBeUndefined()
+  })
+
   const table = makeTable(12)
   const tileBoard = place({
     board: table,
@@ -402,6 +416,32 @@ describe('group rotation pivot resolution', () => {
       .getState()
       .toggleSelectedPieceID('other', false, undefined, otherOriginHex)
     expect(store.getState().selectedPieceIDs).toEqual([])
+  })
+
+  it('only sets a selection pivot in Free on a hover-capable device', async () => {
+    const { store } = await loadStore()
+    store.setState({
+      boardPieces: board.boardPieces,
+      boardHexes: board.boardHexes,
+      cameraMode: 'birdsEye',
+      isTouchFirst: false,
+    })
+    store.getState().toggleSelectedPieceID('tile', false, undefined, clickedHex)
+    expect(store.getState().selectedPieceIDs).toEqual(['tile'])
+    expect(store.getState().rotationPivot).toBeNull()
+    store.getState().toggleSelectedPieceID('', false)
+    store.setState({ cameraMode: 'free' })
+    store.getState().toggleSelectedPieceID('tile', false, undefined, clickedHex)
+    expect(store.getState().rotationPivot?.coords).toEqual({
+      q: clickedHex.q,
+      r: clickedHex.r,
+      s: clickedHex.s,
+    })
+    store.getState().setIsTouchFirst(true)
+    expect(store.getState().rotationPivot).toBeNull()
+    store.getState().toggleSelectedPieceID('', false)
+    store.getState().toggleSelectedPieceID('tile', false, undefined, clickedHex)
+    expect(store.getState().rotationPivot).toBeNull()
   })
 
   it.each([1, -1] as const)(

@@ -14,6 +14,7 @@ import {
   decideDrop,
   dragReducer,
   evaluateDragTarget,
+  getDragGhostOffset,
   getDragPreview,
   getDraggableSelectionGroup,
   getDragTargetKey,
@@ -28,14 +29,17 @@ import { getLaurAddonFeaturePoint } from '../data/laurAddonPlacement'
 import { getLaurAddonHitHex } from '../data/laurAddonStacking'
 import { applyPieceMoves } from '../data/movePieces'
 import { piecesSoFar } from '../data/pieces'
+import { getTableHex } from '../data/tableHex'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import { getTemplateTopLevel } from '../data/vertical-obstruction-templates'
+import { rotateDragMembers } from '../data/dragRotation'
 import { getViewingLevelAfterPlacing } from '../store/map-slice'
 import useBoundStore from '../store/store'
 import type { BoardHex, BoardPiece, CubeCoordinate } from '../types'
 import { PiecePrefixes, Pieces } from '../types'
 import {
   CLICK_DRAG_TOLERANCE_PX,
+  HEXGRID_HEX_RADIUS,
   HEXGRID_MAX_ALTITUDE,
 } from '../utils/constants'
 import { cubeToPixel } from '../utils/hex-utils'
@@ -73,6 +77,74 @@ describe('isDraggablePiece', () => {
     'ld',
   ])('%s can be dragged', (id) => {
     expect(isDraggablePiece(piecesSoFar[id])).toBe(true)
+  })
+
+  describe('castle base and wall drag pairing', () => {
+    const at = { q: 1, r: 2, s: -3 }
+    const base: BoardPiece = {
+      uid: 'base',
+      inventoryID: Pieces.castleBaseCorner,
+      altitude: 0,
+      rotation: 0,
+      pieceCoords: at,
+    }
+    const wall: BoardPiece = {
+      uid: 'wall',
+      inventoryID: Pieces.castleWallCorner,
+      altitude: 1,
+      rotation: 0,
+      pieceCoords: at,
+    }
+
+    it('pairs a directly seated base and wall regardless of which is grabbed', () => {
+      expect(
+        getDraggableSelectionGroup(['base'], 'base', [base, wall]),
+      ).toEqual([base, wall])
+      expect(
+        getDraggableSelectionGroup(['wall'], 'wall', [base, wall]),
+      ).toEqual([wall, base])
+    })
+
+    it('does not duplicate a wall that was already selected with its base', () => {
+      expect(
+        getDraggableSelectionGroup(['base', 'wall'], 'wall', [base, wall]),
+      ).toEqual([base, wall])
+    })
+
+    it.each([
+      {
+        name: 'a wall on a wall',
+        pieces: [base, wall, { ...wall, uid: 'upper-wall', altitude: 2 }],
+        selected: 'upper-wall',
+      },
+      {
+        name: 'a wall on land',
+        pieces: [
+          {
+            ...base,
+            uid: 'land',
+            inventoryID: Pieces.grass1,
+            altitude: 0,
+          },
+          wall,
+        ],
+        selected: 'wall',
+      },
+      {
+        name: 'a wall on a different hex',
+        pieces: [base, { ...wall, pieceCoords: { q: 2, r: 2, s: -4 } }],
+        selected: 'base',
+      },
+      {
+        name: 'a wall at a different level',
+        pieces: [base, { ...wall, altitude: 2 }],
+        selected: 'base',
+      },
+    ])('does not pair $name', ({ pieces, selected }) => {
+      expect(getDraggableSelectionGroup([selected], selected, pieces)).toEqual(
+        pieces.filter((piece) => piece.uid === selected),
+      )
+    })
   })
 
   it('a start zone can be dragged', () => {
@@ -272,7 +344,16 @@ describe('dragReducer', () => {
     expect(next.outcome.type).toBe('none')
   })
 
-  it.each(['escape', 'rightclick', 'blur'] as const)(
+  it.each([
+    'escape',
+    'rightclick',
+    'blur',
+    'secondpointer',
+    'canvasleave',
+    'lostcapture',
+    'modechange',
+    'longpress',
+  ] as const)(
     '%s cancels and swallows the coming release, which then clears',
     (reason) => {
       const { state, outcomes } = run([
@@ -389,6 +470,106 @@ function groupBoard(specs: GroupPieceSpec[], size = 8): Board {
 }
 
 describe('multi-selection drag', () => {
+  it('keeps a paired castle wall one level above its base at a table target', () => {
+    const board = groupBoard([
+      { uid: 'BASE', inventoryID: Pieces.castleBaseCorner, q: 2, r: 2 },
+      {
+        uid: 'WALL',
+        inventoryID: Pieces.castleWallCorner,
+        q: 2,
+        r: 2,
+        altitude: 1,
+      },
+    ])
+    const wall = board.boardPieces.find((piece) => piece.uid === 'WALL')
+    const wallPiece = piecesSoFar[Pieces.castleWallCorner]
+    const pointer = hexAt(board, { q: 3, r: 2, s: -5 }, 0)
+    if (!wall || !wallPiece || !pointer) {
+      throw new Error('castle pair fixture is incomplete')
+    }
+    const group = getDraggableSelectionGroup(
+      ['WALL'],
+      'WALL',
+      board.boardPieces,
+    )
+    if (!group) throw new Error('expected paired castle drag group')
+
+    const target = evaluateDragTarget(
+      board,
+      wallPiece,
+      wall,
+      pointer,
+      noOffset,
+      group,
+    )
+    const baseTarget = target.members.find((member) => member.uid === 'BASE')
+    const wallTarget = target.members.find((member) => member.uid === 'WALL')
+    expect(target.evaluation.status).toBe('ok')
+    expect(target.evaluation.reason).toBeUndefined()
+    expect(getDragPreview(wall, target)).toMatchObject({
+      status: 'ok',
+      reason: null,
+    })
+    expect(baseTarget?.resolution).toMatchObject({
+      coords: { q: 3, r: 2, s: -5 },
+      altitude: 0,
+    })
+    expect(wallTarget?.resolution).toMatchObject({
+      coords: { q: 3, r: 2, s: -5 },
+      altitude: 1,
+    })
+
+    const basePiece = piecesSoFar[Pieces.castleBaseCorner]
+    if (!basePiece) throw new Error('castle base piece is missing')
+    const baseGrabbedTarget = evaluateDragTarget(
+      board,
+      basePiece,
+      board.boardPieces.find((member) => member.uid === 'BASE')!,
+      pointer,
+      noOffset,
+      group,
+    )
+    expect(baseGrabbedTarget.evaluation.status).toBe('ok')
+    expect(baseGrabbedTarget.evaluation.reason).toBeUndefined()
+
+    const conflictBoard = groupBoard([
+      { uid: 'BASE', inventoryID: Pieces.castleBaseCorner, q: 2, r: 2 },
+      {
+        uid: 'WALL',
+        inventoryID: Pieces.castleWallCorner,
+        q: 2,
+        r: 2,
+        altitude: 1,
+      },
+      { uid: 'TARGET', inventoryID: Pieces.grass1, q: 3, r: 2 },
+    ])
+    const conflictTarget = evaluateDragTarget(
+      conflictBoard,
+      wallPiece,
+      conflictBoard.boardPieces.find((member) => member.uid === 'WALL')!,
+      hexAt(conflictBoard, { q: 3, r: 2, s: -5 }, 0)!,
+      noOffset,
+      conflictBoard.boardPieces.filter((member) =>
+        ['BASE', 'WALL'].includes(member.uid),
+      ),
+    )
+    expect(conflictTarget.evaluation.status).toBe('conflict')
+    expect(conflictTarget.evaluation.reason).toBe('Overlaps other pieces')
+
+    const blockedTarget = evaluateDragTarget(
+      board,
+      wallPiece,
+      wall,
+      { ...pointer, altitude: HEXGRID_MAX_ALTITUDE },
+      noOffset,
+      group,
+    )
+    expect(blockedTarget.evaluation).toMatchObject({
+      status: 'blocked',
+      reason: 'outOfHeight',
+    })
+  })
+
   it('blocks a group member dragged below altitude zero', () => {
     const board = groupBoard([
       { uid: 'LOW', inventoryID: 'g1', q: 1, r: 3 },
@@ -1013,6 +1194,39 @@ describe('drag target and drop decision', () => {
     return { x, z: y }
   }
 
+  it('drags a piece onto an infinite table cell without pre-made hexes', () => {
+    const hexMap = { shape: 'infinite' as const }
+    const piece: BoardPiece = {
+      uid: 'LAND',
+      inventoryID: Pieces.grass1,
+      pieceCoords: { q: 0, r: 0, s: 0 },
+      altitude: 0,
+      rotation: 0,
+    }
+    const board = {
+      boardHexes: {},
+      boardPieces: [piece],
+      hexMap,
+    }
+    const coords = { q: -20_000, r: 10_000, s: 10_000 }
+    const pointerHex = getTableHex(hexMap, board.boardHexes, coords)
+    if (!pointerHex) throw new Error('Expected an infinite table cell')
+
+    const target = evaluateDragTarget(
+      board,
+      piecesSoFar[Pieces.grass1],
+      piece,
+      pointerHex,
+      noOffset,
+      [piece],
+      worldPointAt(coords),
+    )
+
+    expect(target.evaluation.status).toBe('ok')
+    expect(target.unsupportedPieceUIDs).toEqual([])
+    expect(decideDrop(piece.uid, target).type).toBe('move')
+  })
+
   it('an add-on follows the pointer to a matching pillar port', () => {
     const board = groupBoard([
       { uid: 'ADDON', inventoryID: 'lws', q: 1, r: 3 },
@@ -1108,6 +1322,35 @@ describe('drag target and drop decision', () => {
     })
     expect(target.members[0].unsupported).toBe(true)
     expect(decideDrop('ADDON', target).type).toBe('move')
+  })
+
+  it('an attached-piece drag carries the placed support reason', () => {
+    const board = groupBoard([
+      { uid: 'LADDER', inventoryID: Pieces.ladder, q: 1, r: 3 },
+    ])
+    const ladder = board.boardPieces[0]
+    const destination = { q: 4, r: 3, s: -7 }
+    const targetHex = hexAt(board, destination, 0)
+    if (!targetHex) throw new Error('empty destination is missing')
+    const target = evaluateDragTarget(
+      board,
+      piecesSoFar[Pieces.ladder],
+      ladder,
+      targetHex,
+      noOffset,
+      [ladder],
+      worldPointAt(destination),
+    )
+    const preview = getDragPreview(ladder, target)
+
+    expect(target.members[0]).toMatchObject({
+      unsupported: true,
+      unsupportedReason: 'No land beside the ladder to hold it',
+    })
+    expect(preview.members?.[0]).toMatchObject({
+      unsupported: true,
+      unsupportedReason: 'No land beside the ladder to hold it',
+    })
   })
 
   it('an add-on lands on land unsupported without a conflict', () => {
@@ -1863,5 +2106,74 @@ describe('land ghost mesh', () => {
             : `${piece.size}`
       expect(getSubterrainSize(piece.id), piece.id).toBe(penKey)
     }
+  })
+})
+
+describe('what a drag shows, whichever hex is held', () => {
+  const at = (q: number, r: number): CubeCoordinate => ({ q, r, s: -q - r })
+
+  it.each(['g1', 'g3', 'g7', 'g24', 'tr15'])(
+    '%s: the start hex stays, and the held hex stays under the pointer',
+    (inventoryID) => {
+      const table = makeTable(24)
+      const piece = piecesSoFar[inventoryID]
+      const bp: BoardPiece = {
+        uid: 'held',
+        inventoryID,
+        altitude: 0,
+        rotation: 0,
+        pieceCoords: at(4, 6),
+      }
+      const board = { ...table, boardPieces: [bp] }
+      const pointer = hexAt(table, at(5, 12), 0)
+      if (!pointer) throw new Error('No table hex under the pointer')
+      for (const held of getPieceTemplateCoords({
+        clickedHex: bp.pieceCoords,
+        rotation: bp.rotation,
+        template: piece.template,
+        isVsTile: false,
+      })) {
+        const { x, y } = cubeToPixel(held)
+        const grabOffset = getGrabOffset(piece, bp, { x, z: y })
+        for (let steps = 0; steps < 6; steps += 1) {
+          const turned = rotateDragMembers([bp], bp.uid, grabOffset, steps)
+          const target = evaluateDragTarget(
+            board,
+            piece,
+            turned.bp,
+            pointer,
+            turned.grabOffset,
+            turned.members,
+          )
+          const preview = getDragPreview(bp, target, grabOffset)
+          expect(preview.startHex).toMatchObject(held)
+          expect(preview.grabbedHex).toMatchObject(at(5, 12))
+          expect(preview.pointerHex).toMatchObject(at(5, 12))
+        }
+      }
+    },
+  )
+
+  it('draws the ghost where the pointer is inside the held hex', () => {
+    const center = cubeToPixel(at(5, 12))
+    const offset = getDragGhostOffset(
+      { x: center.x + 0.3, z: center.y - 0.2 },
+      at(5, 12),
+    )
+    expect(offset.x).toBeCloseTo(0.3)
+    expect(offset.z).toBeCloseTo(-0.2)
+    expect(getDragGhostOffset({ x: center.x, z: center.y }, at(5, 12))).toEqual(
+      { x: 0, z: 0 },
+    )
+  })
+
+  it('keeps the ghost within one hex of its footprint', () => {
+    const center = cubeToPixel(at(5, 12))
+    const { x, z } = getDragGhostOffset(
+      { x: center.x + 6, z: center.y + 8 },
+      at(5, 12),
+    )
+    expect(Math.hypot(x, z)).toBeCloseTo(HEXGRID_HEX_RADIUS)
+    expect(z / x).toBeCloseTo(8 / 6)
   })
 })

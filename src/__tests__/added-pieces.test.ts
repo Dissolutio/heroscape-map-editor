@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import type { ObjectiveMarker } from '../data/objectiveMarkers'
+import { getAddedPieces } from '../utils/addedPieces'
+
+const board = (pieces: string[], id = 'map', markers: string[] = []) => ({
+  boardPieces: pieces.map((uid) => ({
+    uid,
+    inventoryID: 'g1',
+    pieceCoords: { q: 1, r: 2, s: -3 },
+    rotation: 0,
+    altitude: 4,
+  })),
+  hexMap: {
+    id,
+    objectiveMarkers: markers.map(
+      (uid) =>
+        ({ uid, anchor: { q: 0, r: 0, s: 0, altitude: 0 } }) as ObjectiveMarker,
+    ),
+  },
+})
+const uids = (...boards: Parameters<typeof getAddedPieces>) =>
+  getAddedPieces(...boards).map(({ uid }) => uid)
+
+describe('pieces added by an undo or redo', () => {
+  it('lists new pieces and markers, with where they are', () => {
+    expect(uids(board(['a']), board(['a', 'b'], 'map', ['m']))).toEqual([
+      'b',
+      'm',
+    ])
+    expect(getAddedPieces(board([]), board(['a']))).toEqual([
+      { uid: 'a', id: 'g1', hex: { q: 1, r: 2, s: -3, altitude: 4 } },
+    ])
+  })
+
+  it('leaves out other changes', () => {
+    expect(uids(board(['a', 'b']), board(['a']))).toEqual([])
+    expect(uids(board(['converted']), board(['a', 'b']))).toEqual([])
+    expect(uids(board(['a']), board(['a', 'b'], 'other map'))).toEqual([])
+  })
+})

@@ -1,6 +1,6 @@
 import { createStore } from 'zustand/vanilla'
 import { describe, expect, it, vi } from 'vitest'
-import { Pieces } from '../types'
+import { PiecePrefixes, Pieces } from '../types'
 import type { AppState } from './store'
 
 const { loadTerrainTextureArrays } = vi.hoisted(() => ({
@@ -21,6 +21,30 @@ async function createUISliceStore() {
 }
 
 describe('family pen mode selection', () => {
+  it('remembers new piece and size choices but not category-cycle fallbacks', async () => {
+    const store = await createUISliceStore()
+    const { getRememberedPieceCategorySize } = await import(
+      '../data/pieceCategoryCycle'
+    )
+
+    store.getState().togglePenMode(PiecePrefixes.grass, { preferredSize: 3 })
+    expect(getRememberedPieceCategorySize(1)).toBe(3)
+
+    store.getState().togglePenMode(PiecePrefixes.road, {
+      preferredSize: 1,
+      preservePieceCategorySize: true,
+    })
+    expect(getRememberedPieceCategorySize(1)).toBe(3)
+
+    store.getState().togglePieceSize(2)
+    expect(getRememberedPieceCategorySize(1)).toBe(2)
+
+    store.getState().togglePenMode(PiecePrefixes.rock, {
+      preferredSize: 3,
+    })
+    expect(getRememberedPieceCategorySize(1)).toBe(3)
+  })
+
   it('updates Ship Wall to Ship Bow when its size changes and selects Wall again', async () => {
     const store = await createUISliceStore()
     const state = store.getState()
@@ -79,4 +103,25 @@ describe('family pen mode selection', () => {
       lastPenSize: 2,
     })
   })
+})
+
+describe('the pen with no terrain constraints', () => {
+  it.each(['g', Pieces.tree10])(
+    'keeps %s when the map sets are saved or the map is loaded',
+    async (mode) => {
+      vi.resetModules()
+      const { default: useBoundStore } = await import('./store')
+      const state = () => useBoundStore.getState()
+      state().updateTerrainConstraintSource('none')
+      state().togglePenMode(mode)
+      state().changeSetsUsed([])
+      state().syncTerrainConstraintPenMode()
+      state().loadMap({
+        hexMap: { ...state().hexMap, setsUsed: [] },
+        boardPieces: [],
+        boardHexes: {},
+      })
+      expect(state().lastPenMode).toBe(mode)
+    },
+  )
 })

@@ -49,10 +49,48 @@ export function configureVoidMatTexture(texture: Texture): void {
   configuredTextures.add(texture)
 }
 
+/**
+ * Mats lie on the table, so only a hair's breadth toward the camera: this is in
+ * units of depth, which grow with distance. At -48 a mat seen from far away was
+ * nearer than the land standing on it, and hid it.
+ */
+const TABLE_OFFSET = {
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -1,
+}
+
+/**
+ * How a mat's color goes to the screen. 'alone' is the usual way. 'stacked' is
+ * for mats that overlap: they don't write depth, so they can't fight over it,
+ * and their draw order alone says which is on top. A VoidMatDepth follows.
+ */
+export type VoidMatDrawing = 'alone' | 'stacked'
+
+const getDrawing = (drawing: VoidMatDrawing) => ({
+  ...TABLE_OFFSET,
+  depthWrite: drawing === 'alone',
+  // The 2D view's faded copies have to leave it alone too.
+  userData: { keepsDepthWrite: drawing === 'stacked' },
+})
+
+let depthMaterial: MeshBasicMaterial | undefined
+
+/** Draws nothing, but keeps the table, which is drawn later, under the mats. */
+export function getVoidMatDepthMaterial() {
+  depthMaterial ??= new MeshBasicMaterial({
+    side: DoubleSide,
+    colorWrite: false,
+    ...TABLE_OFFSET,
+  })
+  return depthMaterial
+}
+
 export function getVoidMatMaterial(
   texture: Texture,
   isHighlighted: boolean,
   opacity?: number,
+  drawing: VoidMatDrawing = 'alone',
 ): MeshBasicMaterial {
   let materials = texturedMaterials.get(texture)
   if (!materials) {
@@ -61,7 +99,12 @@ export function getVoidMatMaterial(
   }
   const transparent = opacity !== undefined
   const opacityLevel = opacity ?? 1
-  const key = JSON.stringify([isHighlighted, opacityLevel, transparent])
+  const key = JSON.stringify([
+    isHighlighted,
+    opacityLevel,
+    transparent,
+    drawing,
+  ])
   let material = materials.get(key)
   if (!material) {
     material = new MeshBasicMaterial({
@@ -70,10 +113,10 @@ export function getVoidMatMaterial(
       side: DoubleSide,
       transparent,
       opacity: opacityLevel,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
+      ...getDrawing(drawing),
     })
+    // Keeps the printed stars and hex lines readable under a higher level.
+    material.userData.lowerLevelOpacity = 0.82
     materials.set(key, material)
   }
   return material
@@ -82,10 +125,11 @@ export function getVoidMatMaterial(
 export function getVoidMatFallbackMaterial(
   color: string,
   opacity?: number,
+  drawing: VoidMatDrawing = 'alone',
 ): MeshBasicMaterial {
   const transparent = opacity !== undefined
   const opacityLevel = opacity ?? 1
-  const key = JSON.stringify([color, opacityLevel, transparent])
+  const key = JSON.stringify([color, opacityLevel, transparent, drawing])
   let material = fallbackMaterials.get(key)
   if (!material) {
     material = new MeshBasicMaterial({
@@ -93,6 +137,7 @@ export function getVoidMatFallbackMaterial(
       side: DoubleSide,
       transparent,
       opacity: opacityLevel,
+      ...getDrawing(drawing),
     })
     fallbackMaterials.set(key, material)
   }

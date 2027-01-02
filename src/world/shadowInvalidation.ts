@@ -1,3 +1,5 @@
+import type { Object3D } from 'three'
+
 export type ShadowRelevantState = {
   boardHexes: unknown
   boardPieces: unknown
@@ -19,6 +21,19 @@ export type ShadowUpdateWindow = {
 
 export const SHADOW_SETTLE_FRAMES = 3
 export const MODEL_MOUNTED_EVENT = 'hexoscape-model-mounted'
+
+const shadowUpdateListeners = new Set<(reason: string) => void>()
+
+export function subscribeToShadowUpdateRequests(
+  listener: (reason: string) => void,
+) {
+  shadowUpdateListeners.add(listener)
+  return () => shadowUpdateListeners.delete(listener)
+}
+
+export function notifyShadowUpdateRequested(reason: string) {
+  for (const listener of shadowUpdateListeners) listener(reason)
+}
 
 export function notifyModelMounted(target: EventTarget) {
   target.dispatchEvent(new Event(MODEL_MOUNTED_EVENT))
@@ -74,6 +89,19 @@ function hasOnlyObjectiveMarkerChanges(previous: unknown, current: unknown) {
 
 export function invalidateShadowMap(shadowMap: { needsUpdate: boolean }) {
   shadowMap.needsUpdate = true
+}
+
+export function disableShadowCasting(root: Object3D) {
+  root.traverse((object) => {
+    object.castShadow = false
+  })
+}
+
+export function shouldRefreshShadowAfterMotion(
+  previousMotionCount: number,
+  currentMotionCount: number,
+) {
+  return previousMotionCount > 0 && currentMotionCount === 0
 }
 
 export function requestShadowUpdate(

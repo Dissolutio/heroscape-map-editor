@@ -4,31 +4,157 @@ on:
   pull_request:
     branches: [dev, main]
   push:
-    branches: [main]
+    branches: [dev, main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A newer push to the same PR or branch makes the older run pointless.
+# What runs when:
+# - PR into dev: e2e-smoke and the specs the PR adds or changes.
+# - Push to dev (a merge), PR into main, push to main: the full suite.
+#
+# A newer push to a PR makes the older run pointless. On dev the running suite
+# finishes, so quick merges can't keep it from ever reporting; only the newest
+# waiting run is kept.
 concurrency:
   group: e2e-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The suite runs on software WebGL with one worker per job, so one job takes
-  # 10+ minutes and grows with every spec. Shards run in parallel; with three,
-  # shard 2 reached about 17 minutes of tests and hit the 20-minute job limit,
-  # so the suite is split five ways to keep each shard well under it.
-  e2e-shard:
-    name: e2e (shard ${{ matrix.shard }}/5)
+  # Decides whether the browser tests are worth running. A PR that only
+  # touches docs skips them; the jobs then report "skipped", which branch
+  # protection treats as passing. Pushes and manual runs always test.
+  changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5]
+    outputs:
+      app: ${{ steps.diff.outputs.app }}
+      specs: ${{ steps.diff.outputs.specs }}
+    steps:
+      - name: Checkout repository
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/checkout@v4
+        with:
+          # the PR's merge commit and its first parent, the base branch
+          fetch-depth: 2
 
+      - name: Look for changes outside the docs
+        id: diff
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only HEAD^1 HEAD)
+          # Added or changed spec files, on one line. Only plain file names,
+          # because they end up in a command.
+          specs=$(git diff --name-only --diff-filter=d HEAD^1 HEAD -- e2e \
+            | grep -E '^e2e/[A-Za-z0-9._/-]+\.spec\.ts$' | tr '\n' ' ' || true)
+          echo "specs=$specs" >> "$GITHUB_OUTPUT"
+          echo "Changed files:"
+          echo "$files"
+          # Docs: any Markdown file, docs/, LICENSE and the agent notes.
+          # release-notes.md is not a doc: the What's New dialog imports it.
+          app=$(echo "$files" \
+            | grep -vE '\.md$|^docs/|^LICENSE$|^\.github/agents/' \
+            || true)
+          if echo "$files" | grep -qE '^release-notes\.md$|^(src|public)/'; then
+            app=yes
+          fi
+          if [ -n "$app" ]; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Docs only: skipping the browser tests."
+            echo "app=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # A five-test sample of the suite (tests tagged @smoke) that reports in a
+  # few minutes, before the rest finish.
+  e2e-smoke:
+    name: e2e-smoke
+    needs: changes
+    # Skipped counts as passing for a required check, so skip only when the
+    # changes job said "docs only", never because it failed.
+    # The full suite already contains these tests, so a push doesn't need them.
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.app != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Run smoke tests
+        run: npm run test:e2e:smoke
+
+      - name: Upload Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-smoke
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The specs a PR into dev adds or changes. Not a required check.
+  e2e-changed:
+    name: e2e-changed
+    needs: changes
+    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'dev' && needs.changes.outputs.specs != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the changed specs
+        env:
+          SPECS: ${{ needs.changes.outputs.specs }}
+        # unquoted on purpose: one argument per file
+        run: npx playwright test $SPECS
+
+      - name: Upload Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-changed
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  e2e-all:
+    name: e2e (all browser tests)
+    needs: changes
+    if: ${{ needs.changes.outputs.app == 'true' && (github.event_name != 'pull_request' || github.base_ref == 'main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -46,13 +172,13 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run Playwright tests
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/5
+        run: npm run test:e2e
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-shard-${{ matrix.shard }}
+          name: playwright-report
           path: |
             playwright-report/
             test-results/
@@ -60,15 +186,25 @@ jobs:
           if-no-files-found: ignore
 
   # Keeps the single check name "e2e" for branch protection and humans.
+  # "skipped" tests mean a docs-only PR, which passes; that only counts if
+  # the changes job itself succeeded.
   e2e:
     name: e2e
-    needs: e2e-shard
-    if: ${{ always() }}
+    needs: [changes, e2e-all]
+    # PRs into dev don't run them all, so this must not report a pass there.
+    if: ${{ always() && (github.event_name != 'pull_request' || github.base_ref == 'main') }}
     runs-on: ubuntu-latest
     steps:
-      - name: All shards passed
+      - name: All browser tests passed
         run: |
-          if [ "${{ needs.e2e-shard.result }}" != "success" ]; then
-            echo "e2e shards result: ${{ needs.e2e-shard.result }}"
+          changes="${{ needs.changes.result }}"
+          tests="${{ needs.e2e-all.result }}"
+          if [ "$changes" != "success" ]; then
+            echo "changes job result: $changes"
             exit 1
           fi
+          if [ "$tests" != "success" ] && [ "$tests" != "skipped" ]; then
+            echo "e2e tests result: $tests"
+            exit 1
+          fi
+          echo "changes: $changes, tests: $tests"

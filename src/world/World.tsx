@@ -1,3 +1,9 @@
+import {
+  consumeInspectionPointerEvent,
+  isConflictInspectionButton,
+  useConflictInspectionInput,
+} from './ConflictInspectionVisual'
+import { useConflictInspection } from './conflictInspection'
 import { Button } from '@/components/ui/button'
 import { useClickAway } from '../hooks/useClickAway'
 import * as Sentry from '@sentry/react'
@@ -8,13 +14,12 @@ import {
   OrthographicCamera,
   PerspectiveCamera,
   Stars,
-  Stats,
   Text,
 } from '@react-three/drei'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, events, useThree } from '@react-three/fiber'
 import { Profiler } from 'react'
 import type React from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   Group,
   Object3DEventMap,
@@ -28,13 +33,14 @@ import { ReadySignal } from '../e2e/ReadySignal'
 import { TestBridge } from '../e2e/TestBridge'
 import useBoundStore from '../store/store'
 import { pickPieceAsPenMode } from '../hooks/useMiddleClickPickPenMode'
-import { getBoardHexesRectangularMapDimensions } from '../utils/map-utils'
 import Lights from './Lights'
 import LookSettingsApplier from './LookSettingsApplier'
 import MapDisplay3D from './MapDisplay3D'
 import AutoZoomToMap from './camera/AutoZoomToMap'
 import MyCameraControls from './camera/MyCameraControls'
 import { DragContext } from './drag/DragContext'
+import { BoxSelectionController } from './BoxSelectionController'
+import { TouchBoxSelection } from './TouchBoxSelection'
 import TakeAPictureBox from './camera/TakeAPictureBox'
 import PerspectiveFovApplier from './camera/PerspectiveFovApplier'
 import SelectionContextMenu from '../selection/SelectionContextMenu'
@@ -54,7 +60,6 @@ import {
   recordReactRender,
 } from '../performance/performance'
 import { clearLastPointerWorldPoint } from './hoverWorldPoint'
-import LookSettingsDialog from '../layout/LookSettingsDialog'
 import ActionLog from './ActionLog'
 import { useMuiMediaQuery } from '../layout/useMuiMediaQuery'
 import {
@@ -64,11 +69,17 @@ import {
   type WebGLDiagnostics,
   WebGLContextCreationError,
 } from './webglContext'
-import { getDragState } from './drag/dragController'
+import {
+  cancelDragForModeChange,
+  getDragState,
+  registerTouchContextMenuHandler,
+} from './drag/dragController'
+import { filterBirdsEyeIntersections } from './birdsEyePicking'
 import {
   didLastPointerGestureMove,
   startPointerGestureTracking,
 } from '../utils/pointerGesture'
+import { installPieceWheelRotation } from './pieceWheelRotation'
 
 const NARROW_WORLD_WIDTH_PX = 680
 
@@ -76,6 +87,40 @@ const BILLBOARD_WARMUP_MS = 4000
 const WEBGL_FAILURE_SESSION_KEY = 'webgl-context-failure-reported'
 let webglFailureReported = false
 let webglFailureDiagnostics: WebGLDiagnostics | null = null
+
+function PieceWheelRotation() {
+  const canvas = useThree((state) => state.gl.domElement)
+  useEffect(() => installPieceWheelRotation(canvas), [canvas])
+  return null
+}
+
+const createWorldEvents: typeof events = (store) => {
+  const pointer = events(store)
+  return {
+    ...pointer,
+    handlers: pointer.handlers && {
+      ...pointer.handlers,
+      onPointerUp: (event) => {
+        if (
+          !isConflictInspectionButton(event) &&
+          !consumeInspectionPointerEvent(event)
+        )
+          pointer.handlers?.onPointerUp(event)
+      },
+      onClick: (event) => {
+        if (
+          !isConflictInspectionButton(event) &&
+          !consumeInspectionPointerEvent(event)
+        )
+          pointer.handlers?.onClick(event)
+      },
+    },
+    filter: (intersections) =>
+      useBoundStore.getState().cameraMode === 'birdsEye'
+        ? filterBirdsEyeIntersections(intersections)
+        : intersections,
+  }
+}
 
 const isTauri = () =>
   typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -211,15 +256,15 @@ function WebGLFailure({ error }: { error: unknown }) {
           The 3D view could not start
         </h1>
         <p className="m-0 text-muted-foreground">
-          This device could not create a WebGL graphics context. The 2D and PDF
-          views are still available.
+          This device could not create a WebGL graphics context. Print is still
+          available.
         </p>
         <div className="flex flex-wrap justify-center gap-2">
           <Button
             variant="default"
-            onClick={() => useBoundStore.getState().toggleIs2DOpen(true)}
+            onClick={() => useBoundStore.getState().toggleIsPdfOpen(true)}
           >
-            Switch to 2D view
+            Open Print
           </Button>
           <Button onClick={copyDiagnostics}>Copy diagnostics</Button>
         </div>
@@ -282,15 +327,33 @@ function BillboardWarmup() {
   )
 }
 
+// CameraControls listens directly to the canvas, so panning and orbiting stay
+// available while map edits are handled by the Resize / Shift panel.
+function PausePiecePicking() {
+  const get = useThree((s) => s.get)
+  useEffect(() => {
+    const { events, setEvents } = get()
+    setEvents({ enabled: false })
+    return () => setEvents({ enabled: events.enabled })
+  }, [get])
+  return null
+}
+
 const World = ({
+  isResizing,
+  mapFrameRevision,
   cameraControlsRef,
   mapGroupRef,
-  isHidden,
+  onPictureCaptured,
 }: {
   cameraControlsRef: React.RefObject<CameraControls>
   mapGroupRef: React.RefObject<Group<Object3DEventMap>>
-  isHidden: boolean
+  isResizing: boolean
+  mapFrameRevision: number
+  onPictureCaptured: (picture: string) => void
 }) => {
+  useConflictInspectionInput()
+  const inspection = useConflictInspection()
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
   const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
@@ -308,17 +371,21 @@ const World = ({
   )
   const isDraggingPiece = useBoundStore((s) => s.isDraggingPiece)
   const isOrthoCam = useBoundStore((s) => s.isOrthoCam)
+  const isBirdsEye = useBoundStore((s) => s.cameraMode === 'birdsEye')
+  const cameraMode = useBoundStore((s) => s.cameraMode)
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
-  const fov = useBoundStore((s) => s.lookSettings.fov)
   const isFrameloopDemand = useBoundStore((s) => s.isFrameloopDemand)
   const isTakingPicture = useBoundStore((s) => s.isTakingPicture)
   const isShowActionLog = useBoundStore((s) => s.isShowActionLog)
   const selectedObjectiveMarkerUID = useBoundStore(
     (s) => s.selectedObjectiveMarkerUID,
   )
-  const is2DOpen = useBoundStore((s) => s.is2DOpen)
+  const isTouchBoxing = useBoundStore((s) => s.touchBox !== null)
+  const isPickingSymmetryCenter = useBoundStore(
+    (s) => s.isPickingSymmetryCenter,
+  )
   const isPdfOpen = useBoundStore((s) => s.isPdfOpen)
   const { isSmallScreenWidth } = useMuiMediaQuery()
   const worldContainerRef = useRef<HTMLDivElement>(null)
@@ -329,6 +396,7 @@ const World = ({
   )
   const [isTabActive, setIsTabActive] = useState(true)
   const perspectiveCameraRef = useRef<ThreePerspectiveCamera>(null)
+  const previousCameraMode = useRef(cameraMode)
   const rightPointerDown = useRef<{ x: number; y: number } | null>(null)
   const rightPointerUp = useRef<{ x: number; y: number } | null>(null)
   const rightContextMenuRequest = useRef<{ x: number; y: number } | null>(null)
@@ -342,7 +410,6 @@ const World = ({
   >([])
   const [selectionMenuTargetPieceUID, setSelectionMenuTargetPieceUID] =
     useState('')
-  const { width, length } = getBoardHexesRectangularMapDimensions(boardHexes)
   // const isTakingPicture = useBoundStore(s => s.isTakingPicture)
   const toggleHoveredPieceID = useBoundStore((s) => s.toggleHoveredPieceID)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
@@ -350,13 +417,27 @@ const World = ({
     (s) => s.setSelectedObjectiveMarkerUID,
   )
   const closeSelectionMenu = () => setSelectionMenuAnchor(null)
-  useEffect(() => startPointerGestureTracking(), [])
+  useEffect(() => startPointerGestureTracking(() => true), [])
+  useEffect(() => {
+    const query = window.matchMedia('(pointer: coarse) and (hover: none)')
+    const update = () => useBoundStore.getState().setIsTouchFirst(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  useEffect(() => {
+    if (previousCameraMode.current === cameraMode) return
+    previousCameraMode.current = cameraMode
+    cancelDragForModeChange()
+  }, [cameraMode])
   const handleRightClickPiece = (uid: string) => {
+    if (useBoundStore.getState().isTakingPicture) return
     rightClickPieceID.current = uid
   }
   const handleContainerPointerDown = (
     event: React.PointerEvent<HTMLDivElement>,
   ) => {
+    if (useBoundStore.getState().isTakingPicture) return
     // React passes events from portals (the selection menu, dialogs) up
     // through this container. Only presses on the 3D view itself count:
     // a press on a menu item must not close the menu before its click runs.
@@ -381,7 +462,12 @@ const World = ({
     }
 
     const state = useBoundStore.getState()
-    if (state.isDraggingPiece || getDragState().phase !== 'idle') return
+    if (
+      state.isTakingPicture ||
+      state.isDraggingPiece ||
+      getDragState().phase !== 'idle'
+    )
+      return
     const visiblePieces = getVisibleSelectionPieces(
       state.boardPieces,
       state.boardHexes,
@@ -407,6 +493,7 @@ const World = ({
   const handleContainerPointerUp = (
     event: React.PointerEvent<HTMLDivElement>,
   ) => {
+    if (useBoundStore.getState().isTakingPicture) return
     if (event.button === 2) {
       rightPointerUp.current = { x: event.clientX, y: event.clientY }
       const request = rightContextMenuRequest.current
@@ -417,6 +504,7 @@ const World = ({
     }
   }
   const handleCanvasContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (useBoundStore.getState().isTakingPicture) return
     if (!(event.target instanceof HTMLCanvasElement)) return
     event.preventDefault()
     if (event.button !== 2) return
@@ -451,6 +539,32 @@ const World = ({
     pickPieceAsPen: (pieceUID) =>
       pickPieceAsPenMode(pieceUID, { preserveSelection: true }),
   }
+  const openTouchSelectionMenu = useCallback(
+    (uid: string, position: { x: number; y: number }) => {
+      const state = useBoundStore.getState()
+      const visiblePiece = getVisibleSelectionPieces(
+        state.boardPieces,
+        state.boardHexes,
+        state.viewingLevel,
+        state.isShowStartZones,
+        state.isShowGlyphs,
+      ).some((piece) => piece.uid === uid)
+      if (!visiblePiece) return
+      setSelectionMenuTargetPieceUID(uid)
+      if (!state.selectedPieceIDs.includes(uid)) {
+        state.setSelectedPieceIDs([uid])
+      }
+      setSelectionMenuSeedPieceIDs([
+        ...useBoundStore.getState().selectedPieceIDs,
+      ])
+      setSelectionMenuAnchor({ left: position.x, top: position.y })
+    },
+    [],
+  )
+  useEffect(
+    () => registerTouchContextMenuHandler(openTouchSelectionMenu),
+    [openTouchSelectionMenu],
+  )
   const handleClickAway = () => {
     toggleHoveredPieceID('')
     // toggleSelectedPieceID('')
@@ -482,13 +596,14 @@ const World = ({
   return (
     <div
       ref={worldContainerRef}
-      onPointerDownCapture={handleContainerPointerDown}
-      onPointerUpCapture={handleContainerPointerUp}
-      onContextMenuCapture={handleCanvasContextMenu}
+      onPointerDownCapture={isResizing ? undefined : handleContainerPointerDown}
+      onPointerUpCapture={isResizing ? undefined : handleContainerPointerUp}
+      onContextMenuCapture={
+        isResizing ? (event) => event.preventDefault() : handleCanvasContextMenu
+      }
       style={{
         width: '100%',
         height: '100%',
-        display: isHidden ? 'none' : 'block',
         position: 'relative',
         backgroundColor: 'var(--black)',
       }}
@@ -512,10 +627,16 @@ const World = ({
                 priority: 1,
                 connected: undefined,
               })
-            : undefined
+            : createWorldEvents
         }
         onPointerMissed={(event) => {
-          if (event.button !== 0) {
+          if (
+            isTakingPicture ||
+            isConflictInspectionButton(event) ||
+            consumeInspectionPointerEvent(event)
+          )
+            return
+          if (isResizing || event.button !== 0) {
             return
           }
           if (didLastPointerGestureMove(event.button)) return
@@ -531,8 +652,7 @@ const World = ({
         frameloop={
           !isTabActive ? 'never' : isFrameloopDemand ? 'demand' : 'always'
         }
-        hidden={isHidden}
-        shadows={isLightsAndShadowsRender ? 'percentage' : false}
+        shadows={isLightsAndShadowsRender && !isBirdsEye ? 'percentage' : false}
       >
         {/* <Stars
             radius={100}
@@ -543,12 +663,27 @@ const World = ({
             fade
             speed={1}
           /> */}
+        {!isResizing && !isTakingPicture && <PieceWheelRotation />}
+        <BoxSelectionController
+          enabled={
+            !isResizing &&
+            !isTakingPicture &&
+            !isPdfOpen &&
+            !isTouchBoxing &&
+            !isPickingSymmetryCenter
+          }
+        />
+        {!isTakingPicture && isTouchBoxing && <TouchBoxSelection />}
+        {!isTakingPicture &&
+          (isResizing || isTouchBoxing || isPickingSymmetryCenter) && (
+            <PausePiecePicking />
+          )}
         <LookSettingsApplier />
         <PerspectiveCamera
           ref={perspectiveCameraRef}
           position={[10, 10, 10]}
-          fov={fov}
-          makeDefault={!isOrthoCam}
+          fov={45} // only to start with: PerspectiveFovApplier sets the lens
+          makeDefault={!isOrthoCam && !isBirdsEye}
         />
         <PerspectiveFovApplier
           cameraControlsRef={cameraControlsRef}
@@ -563,24 +698,10 @@ const World = ({
             far={2000}
           /> */}
         <OrthographicCamera
-          makeDefault={isOrthoCam}
+          makeDefault={isOrthoCam || isBirdsEye}
           position={[100, 1000, 100]}
           zoom={30}
         />
-        {/* Stats displays the fps */}
-        {!isHidden && import.meta.env.DEV && <Stats className="stats-panel" />}
-        {/* TOP LEFT */}
-        {!isTakingPicture && (
-          <axesHelper position={[0, 0.1, 0]} scale={[width, 0, length]} />
-        )}
-
-        {/* BOTTOM RIGHT */}
-        {/* <axesHelper
-                  position={[width, 0, length]}
-                  // position={[height - HEXGRID_HEX_APOTHEM, 0, length - 1]}
-                  scale={[width, 0, length]}
-                // rotation={new Euler(0, Math.PI, 0)}
-                /> */}
         <Bvh firstHitOnly>
           {isPerformanceEnabled ? (
             <Profiler
@@ -603,7 +724,6 @@ const World = ({
         <ShadowMapInvalidator />
         <BillboardWarmup />
         <Lights />
-        {/* {!isTakingPicture && <GridHelper />} */}
         <MyCameraControls
           cameraControlsRef={cameraControlsRef}
           onCameraMove={closeSelectionMenu}
@@ -613,30 +733,41 @@ const World = ({
         <AutoZoomToMap
           cameraControlsRef={cameraControlsRef}
           mapGroupRef={mapGroupRef}
+          frameRevision={mapFrameRevision}
         />
-        <TakeAPictureBox />
+        <TakeAPictureBox onPictureCaptured={onPictureCaptured} />
         {/* Readiness is shared with startup UI; browser hooks stay e2e-only. */}
         <ReadySignal mapGroupRef={mapGroupRef} />
         <TestBridge />
       </WebGLCanvas>
-      <SelectionContextMenu
-        anchorPosition={selectionMenuAnchor}
-        context={selectionMenuContext}
-        onClose={closeSelectionMenu}
-      />
-      <E2EStatus />
-      {!isHidden &&
-        !isTakingPicture &&
-        !is2DOpen &&
+      {!isTakingPicture && inspection && (
+        <div
+          className="placement-preview-reason conflict-inspection-label"
+          role="status"
+          data-testid="conflict-inspection"
+        >
+          {inspection.label}
+        </div>
+      )}
+      {!isTakingPicture && (
+        <SelectionContextMenu
+          anchorPosition={selectionMenuAnchor}
+          context={selectionMenuContext}
+          onClose={closeSelectionMenu}
+        />
+      )}
+      {!isTakingPicture && <E2EStatus />}
+      {!isTakingPicture &&
         !isPdfOpen &&
         isShowActionLog &&
         !(
           selectedObjectiveMarkerUID &&
           (isSmallScreenWidth || isNarrowWorld)
         ) && <ActionLog />}
-      {isPerformanceEnabled && <PerformanceOverlay />}
-      <SelectedPieceReadout cameraControlsRef={cameraControlsRef} />
-      <LookSettingsDialog />
+      {isPerformanceEnabled && !isTakingPicture && <PerformanceOverlay />}
+      {!isTakingPicture && (
+        <SelectedPieceReadout cameraControlsRef={cameraControlsRef} />
+      )}
       {/* <HoveredPieceReadout /> */}
     </div>
   )

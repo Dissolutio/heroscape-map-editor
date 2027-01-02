@@ -16,39 +16,37 @@ npx playwright install chromium
 Run the tests with `npm run test:e2e`. The config starts the dev server
 itself (or reuses one already on port 5173).
 
-`sets-to-build-map.spec.ts` loads the standard fixture map and verifies the
-catalog dialog, its set recommendations, and the Map Inventory separation.
-`void-mat-level-0.spec.ts` covers a Void Mat with tiles at viewing level 0, selects it by its origin hex and by a half-hex, and checks that rotating it leaves the level on 0.
-`road-wall-on-fluid.spec.ts` places fluid and grass-seated road walls through
-the UI, checks their saved levels in the snapshot, and selects the fluid-seated
-wall through its rendered-model click target.
-`floating-overlays.spec.ts` places a glyph, paints land under it, and checks its
-altitude before and after undo in the snapshot.
+## What is here, and why so little
 
-`duplicate-pieces.spec.ts` clicks the same spot beside a ladder four times and
-checks the resulting piece count and ladder count through the test bridge.
-`feedback.spec.ts` opens the anonymous feedback dialog, attaches a file, checks
-the development-build note, and closes the dialog.
-`file-drop.spec.ts` drops JSON and VirtualScape fixtures, checks unsupported
-file warnings, and verifies that the feedback dialog handles its own drops.
+A handful of tests that say "the app works": it opens, you can place and change
+a piece on a phone, and saving, loading, sharing and exporting keep your map.
+Rules (stacking, conflicts, import, inventory) belong in the unit tests.
 
-`graphics-tier.spec.ts` verifies the lights default at every tier, persistent
-opt-out, and the fixture map's directional shadow-camera fit.
-`look-settings.spec.ts` verifies the five live lighting presets, Custom state,
-saved custom values after reload, and resetting to Midday.
+The screens still change often, and tests of how they look or where a button
+sits broke with every change, so those were removed in December 2026. **Add a
+browser test only when the owner asks for one.** Old ones are in Git history
+(before `chore/cut-browser-tests`).
 
-`lights-off-models.spec.ts` samples the forest tree, road wall, ruin, and
-glacier from the canvas at Low and High, with lights both off and on.
-`lighting-materials.spec.ts` samples land and water caps plus a Superfrog palm,
-castle wall, and other model surfaces at Low and High under Midday and Evening.
-It checks selected-model highlight stability, shadow-rig toggle state,
-glyph/start-zone pixels, and distinct unlit objective-marker colors. Medium is
-not included in this pixel sweep.
+- `smoke.spec.ts`: the map loads, a click selects a piece, a piece becomes the pen
+- `phone-build.spec.ts`: place, adjust and delete on a phone
+- `save.spec.ts`: an edited map is still there after a reload
+- `file-drop.spec.ts`: JSON, VirtualScape and PDF files dropped on the map
+- `load-fits-map.spec.ts`, `share-url-fallback.spec.ts`: share links
+- `exports.spec.ts`: SVG, ZIP and PDF downloads
 
 ## Running
 
+`npm run test:e2e` runs all of them, and `npm run test:e2e:smoke` the five
+tagged `@smoke`. A PR into `dev` runs the smoke tests (`e2e-smoke`) and the
+specs it changes (`e2e-changed`). All of them run on `dev` after each merge and
+on release PRs into `main`.
+
+On a PR, the e2e workflow skips the browser tests when only docs changed
+(Markdown, `docs/`, `LICENSE`, `.github/agents/`; `release-notes.md` still
+counts as app code).
+
 Evidence screenshots are temporary review aids and are off by default. The
-`saveEvidence` and `saveLocatorEvidence` helpers in `e2e/fixtures.ts` only save
+`saveEvidence` helper in `e2e/fixtures.ts` only saves
 screenshots locally under the ignored `docs/evidence/` directory when
 `E2E_EVIDENCE=1`. Generate them with:
 
@@ -161,8 +159,16 @@ The canvas is invisible to accessibility snapshots, so read state in text:
   `altitude`, `rotation`, `pieceCoords`). **uids are random on every load**:
   find pieces by `inventoryID` and coordinates (`findPieceUid` in
   `e2e/fixtures.ts`).
+- `window.__TEST__.rotationPresentations()`: active short-lived scene matrices
+  for placed-piece turns and preview/drag-ghost turns; useful for asserting
+  presentation motion without delaying or altering canonical map state.
+- `window.__TEST__.birdsEyeLayers()`: the mounted level groups, their piece
+  UIDs, material opacities and instanced-mesh counts.
 - `window.__TEST__.cameraPose()`: the camera's `position`, `target` and
   `zoom` (rounded), to check that something did not move the camera.
+- `window.__TEST__.shadowMapEnabled()`: whether the renderer is drawing shadow maps.
+- `window.__TEST__.shadowPreviewCasterCount()`: number of shadow-casting objects
+  under pen, drag, and operation preview roots.
 - `window.__TEST__.stats()`: draw calls and triangles.
 - `window.__TEST__.fortressBounds(uid)`: world bounds (`min`, `max`) of a
   castle base, wall, arch, ladder or battlement's drawn 3D model, without the
@@ -181,7 +187,6 @@ The bridge is read-only apart from the camera and setup-only `setPen` and
 clicks, as a user would. `setPen(penMode, size, rotation?)` prepares a preview
 test. `paintPiece(inventoryID, coords, altitude, rotation?)` invokes the real
 paint action for cases where an existing model occludes the target hex.
-`hoverHex` in `e2e/fixtures.ts` moves the mouse to the projected hex position.
 
 ## Clicking the canvas
 
@@ -197,34 +202,14 @@ Both return `null` (and the helpers throw) when the target is off screen. Move
 the camera instantly with
 `await window.__TEST__.setCamera([x, y, z], [targetX, targetY, targetZ])`
 (it resolves once the move has rendered), then wait for ready again.
-To test a pen hover, use `hoverHex(page, { q, r, altitude })` from
-`e2e/fixtures.ts`; it moves the mouse to
-`window.__TEST__.screenPosOfHex(...)`.
-
-To drag a piece, use `dragPiece(page, uid, { q, r, altitude })` from
-`e2e/fixtures.ts`: it presses at `screenPosOfPiece`, moves in several steps
-past the 5 px click tolerance, and releases at `screenPosOfHex`.
-`startDrag` does the same without releasing (for Esc, right-click cancellation,
-or to read `snapshot().drag` mid-drag; finish with `page.mouse.up()`). The one
-selected piece or an all-draggable selected group drags in any pen mode,
-including start zones. A press that stays within the click tolerance keeps
-that pen's usual click behavior. Dropping a start zone onto an occupied
-start-zone position is refused so it cannot disappear. A drag that starts
-anywhere else or with a non-draggable member orbits the camera. While dragging,
-the moving pieces are see-through to the pointer, so
-`drag.targetHex` over their own spots is the hex under them.
-For a target that is itself a model (for example, a Laur pillar port), use
-`dragPieceToPiece(page, uid, targetUID)`; it uses the bridge's
-`screenPosOfPiece` for both endpoints.
-For a specific edge of a hovered hex, use `startDragToHexEdge` and
-`window.__TEST__.screenPosOfHexEdge`; the helper aims just inside that edge
-while still letting the app resolve the real hovered hex and pointer point.
+To drag a piece, press at `screenPosOfPiece`, move in several steps past the
+5 px click tolerance, and release at `screenPosOfHex`.
 Dragging a ladder moves the grabbed ladder and every contiguous ladder above
 it; ladders below it stay in place.
 While a drag is active, the mouse wheel and configured rotate hotkeys rotate
-the piece or dragged group. Ladders, Laur add-ons, and lone edge pieces ignore
+the piece or dragged group. Ladders and lone battlements or rope ladders ignore
 both inputs; for ladders, the pointer's sector on the hovered hex sets
-orientation instead.
+orientation instead. On a pillar, a Laur add-on turns through its open ports.
 
 Things that decide what a click does:
 
@@ -271,19 +256,36 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Hidden status text                                                                                                                                                                                                                   | `src/e2e/E2EStatus.tsx`                                                             |
 | Window typings                                                                                                                                                                                                                       | `src/e2e/e2e-globals.d.ts`                                                          |
 | Tests, fixtures                                                                                                                                                                                                                      | `e2e/`                                                                              |
+| Every registered piece has a mesh-backed drag ghost and operation-preview ghost                                                                                                                                                      | `e2e/piece-ghost-catalogue.spec.ts`                                                 |
+| Castle-wall hover follows a neighbor and clears after a quick pointer exit                                                                                                                                                           | `e2e/empty-hex-selection.spec.ts`                                                   |
+| Dragging and wheel-rotating a castle wall moves its base in one undoable group                                                                                                                                                       | `e2e/drag-move.spec.ts`                                                             |
+| Drag-ghost rotation has a transient presentation transform before drop and preserves undo behavior                                                                                                                                   | `e2e/drag-rotate-wheel.spec.ts`                                                     |
+| Selection rotation updates canonical state immediately while its transient 3D transform completes                                                                                                                                    | `e2e/piece-wheel-rotation.spec.ts`                                                  |
+| While a far hex of a tile is dragged, its ghost stays with its footprint and the start hex and held hex stay put through wheel rotation                                                                                              | `e2e/drag-ghost-follow.spec.ts`                                                     |
+| Pulling an Evergreen Tree shows its full-color Flat tile symbol and upright label through wheel rotation on a phone-sized viewport                                                                                                   | `e2e/flat-tile-drag.spec.ts`                                                        |
+| Touch drags pan while held at the screen edge in Free and Bird's-eye modes, stop when the finger returns inward, and drop on the updated footprint                                                                                   | `e2e/infinite-map-building.spec.ts`                                                 |
+| Flat tiles Birds-eye batches, visibility, selection, and persisted setting at desktop/phone viewports                                                                                                                                | `e2e/birds-eye-flat-look.spec.ts`                                                   |
+| Flat-tile preview route renders meshes, filters by name and terrain, steps rotations, and has no console/page errors                                                                                                                 | `e2e/flat-preview.spec.ts`                                                          |
+| Snow, ice, road, wall-walk, toxic, toxic-water, and wood flat decorations match their SVG artwork within the raster tolerance                                                                                                        | `e2e/flat-terrain-parity.spec.ts`                                                   |
+| Full catalogue entries match SVG at rotations 0 and 1; reported partials are skipped and the Laur wall-footprint negative control fails                                                                                              | `e2e/flat-catalogue-parity.spec.ts`                                                 |
+| Original stroke artwork and filled SVG artwork match within pixel tolerance across 17 IDs, six rotations, and normal/sublevel views                                                                                                  | `e2e/filled-svg-artwork-parity.spec.ts`                                             |
 | Viewing-level regression                                                                                                                                                                                                             | `e2e/viewing-level.spec.ts`                                                         |
 | Pen hotkeys, focus after choosing a pen mode, hotkey search/recording, and rebind/export/reset/import                                                                                                                                | `e2e/hotkeys.spec.ts`                                                               |
 | Load-time map fitting                                                                                                                                                                                                                | `e2e/load-fits-map.spec.ts`                                                         |
-| Converting between hexagon and rectangle tables without moving pieces                                                                                                                                                                | `e2e/convert-map-shape.spec.ts`                                                     |
-| Live physical-size labels and diagram updates in Edit and New Map controls                                                                                                                                                           | `e2e/map-size-display.spec.ts`                                                      |
+| Opt-in infinite-grid preview and camera/target stability                                                                                                                                                                             | `e2e/infinite-grid-visual.spec.ts`                                                  |
+| Converting between bounded and infinite maps without moving content or camera, plus build-and-undo beyond the old edge                                                                                                               | `e2e/convert-map-shape.spec.ts`                                                     |
+| Infinite-by-default New Map dialog, bounded physical-size labels and diagrams, live updates, and readable Hexagon slider marks at phone width                                                                                        | `e2e/map-size-display.spec.ts`                                                      |
 | Group rotation around a clicked footprint hex                                                                                                                                                                                        | `e2e/group-rotate-pivot.spec.ts`                                                    |
 | Single-piece rotation around a clicked footprint hex                                                                                                                                                                                 | `e2e/single-rotate-pivot.spec.ts`                                                   |
 | Deleting unrelated water beside a permissively overlapped Ship Wall and reloading its share link                                                                                                                                     | `e2e/conflicted-delete.spec.ts`                                                     |
 | Deleting support and undoing, plus load warning, selected readout, and right-click selection for unsupported land                                                                                                                    | `e2e/unsupported-land.spec.ts`                                                      |
+| Bold unsupported/conflict bands on every exposed edge at desktop and phone sizes, across Models/Flat tiles and graphics tiers; selected pieces retain blue beside yellow, and five terrain colors are pixel-checked in both themes   | `e2e/unsupported-outline.spec.ts`                                                   |
+| Attached-piece preview support reasons, clearing amber beside land, refusal text, and desktop label bounds/hit testing                                                                                                               | `e2e/placement-preview.spec.ts`                                                     |
 | Copying an oversized map as a reduced share link without changing the editor map                                                                                                                                                     | `e2e/share-url-fallback.spec.ts`                                                    |
 | Ship Wall symbols remain in the 2D view after a water tile takes their origin hex                                                                                                                                                    | `e2e/origin-symbol-overlap.spec.ts`                                                 |
 | Empty-hex deselection, pen placement, moved camera releases over pieces, and selection safety                                                                                                                                        | `e2e/empty-hex-selection.spec.ts`                                                   |
-| Right-click selection actions, keyboard dismissal, moved camera-release safety, and graphics-tier coverage                                                                                                                           | `e2e/selection-context-menu.spec.ts`                                                |
+| Box-selection preview, cancellation, modifier clicks, Free/Bird's-eye Models/Flat tiles, and a real-map fine-grid ray-pick oracle across renderer tiers and DPRs                                                                     | `e2e/box-selection.spec.ts`                                                         |
+| Right-click selection actions, including moving a selected stack together with one undo, keyboard dismissal, moved camera-release safety, and graphics-tier coverage                                                                 | `e2e/selection-context-menu.spec.ts`                                                |
 | Hiding placed start zones in the 3D view                                                                                                                                                                                             | `e2e/start-zone-visibility.spec.ts`                                                 |
 | Hiding glyphs in 3D while preserving SVG downloads                                                                                                                                                                                   | `e2e/glyph-visibility.spec.ts`                                                      |
 | Glyph altitude follows land placement and undo restores both pieces                                                                                                                                                                  | `e2e/floating-overlays.spec.ts`                                                     |
@@ -293,12 +295,17 @@ loads cleanly, so format drift fails in `npm test` rather than in the browser.
 | Collection inventory gating, missing-terrain and obstacle rows, ranked substitutes, same-footprint evergreen-to-snow-tree adaptation and undo, naming/cancel, metadata persistence, buried fill, and leftovers                       | `e2e/adapt-to-collection.spec.ts`                                                   |
 | Opaque glyph SVG fills and hide-heights export option                                                                                                                                                                                | `e2e/glyph-export-options.spec.ts`                                                  |
 | Legend viewing step, color-bordered SVG key shapes, Illustrator-safe level/legend SVGs, ZIP and layered whole-map downloads, and PDF downloads with both border modes                                                                | `e2e/svg-piece-key.spec.ts`                                                         |
-| View tooltips, 3D/2D/PDF navbar switching, camera visibility, map inventory pen selection, Pieces Grid filter persistence, map shrink safety, and new-map author details                                                             | `e2e/ui-polish.spec.ts`                                                             |
+| View tooltips, 3D/2D/PDF navbar switching, touch-phone defaults and camera controls, map inventory pen selection, Pieces Grid filter persistence, map shrink safety, and new-map author details                                      | `e2e/ui-polish.spec.ts`                                                             |
+| First Free-camera framing on phone across map shapes and contained view-switch fills in both themes                                                                                                                                  | `e2e/first-free-camera.spec.ts`                                                     |
 | Per-hex land pixels, diffuse textures, tier changes, and lights toggles                                                                                                                                                              | `e2e/per-hex-land.spec.ts`                                                          |
 | Multi-hex fluid cap join vertices and dark-pixel checks at Medium/High                                                                                                                                                               | `e2e/fluid-cap-vertices.spec.ts`                                                    |
 | Hive, jungle palm, evergreen, Snow Evergreen, and Marvel Ruin, Stone Wall, Ruins 2/3 texture maps and selection across Low/Medium/High, transparent placement previews, lazy tier loading, and picture-only High setting restoration | `e2e/graphics-tier.spec.ts`                                                         |
-| Opt-in performance overlay                                                                                                                                                                                                           | `e2e/performance.spec.ts`                                                           |
+| Opt-in performance overlay, 5,000-piece software-WebGL grid and 500-piece selection-motion measurements, per-phase p50/p95/worst frame times, draw calls/resources, and paint latency                                                | `e2e/performance.spec.ts`                                                           |
 
 The map-settle tracker also feeds the app's startup UI in normal runs. The
 window bridge, hidden status element, deterministic rotation, and other
 browser-only hooks remain gated by `isE2E.ts`.
+
+`readable-map.spec.ts` checks footprint and problem outlines, conflict
+inspection in Free and both Bird's-eye looks, a 360 × 640 touch dismissal,
+map and undo preservation, and relative rock seam brightness.

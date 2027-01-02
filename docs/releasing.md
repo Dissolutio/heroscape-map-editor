@@ -29,3 +29,14 @@ The release workflow itself must be verified by the owner on its first real
 run. Confirm that the version output is correct, all three platform builds
 succeed, the created tag points to the triggering commit, and the published
 release contains the expected signed updater assets and Sentry release version.
+
+## Dev web preview
+
+Each push to `dev` uploads the web build made by CI and deploys it as a draft
+to `https://dev--<site>.netlify.app`; Netlify does not build it again. The live
+website continues to build and deploy from `main` through Netlify.
+
+The `netlify-dev` GitHub environment supplies `NETLIFY_AUTH_TOKEN` and
+`NETLIFY_SITE_ID` to the deploy step. To renew the token, create a replacement
+personal access token in Netlify, update `NETLIFY_AUTH_TOKEN` in the
+`netlify-dev` environment settings, then revoke the old token.

@@ -126,6 +126,7 @@ export default function PiecesGridDialog({ cameraControlsRef }: Props) {
         targetUID: row.id,
         mapWidth,
         mapLength,
+        isBirdsEye: useBoundStore.getState().cameraMode === 'birdsEye',
       })
       toggleSelectedPieceID(row.id)
       handleClose()

@@ -1,11 +1,14 @@
 import { useThree } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Object3D, type DirectionalLight, type OrthographicCamera } from 'three'
+import type { ContentBounds } from '../data/contentBounds'
+import { getInfiniteMapContentBounds } from '../data/infiniteMap'
 import useBoundStore from '../store/store'
 import type { BoardHexes, BoardPieces } from '../types'
 import { isE2EDeterministic } from '../e2e/isE2E'
 import {
   getShadowCameraBounds,
+  getShadowCameraBoundsFromContent,
   getShadowMapSize,
 } from '../data/lightingPresets'
 import { getAmbientIntensity } from '../data/lookSettings'
@@ -15,8 +18,14 @@ export default function Lights() {
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
+  const isBirdsEye = useBoundStore((s) => s.cameraMode === 'birdsEye')
   const boardHexes = useBoundStore((s) => s.boardHexes)
   const boardPieces = useBoundStore((s) => s.boardPieces)
+  const hexMap = useBoundStore((s) => s.hexMap)
+  const contentBounds = useMemo(
+    () => getInfiniteMapContentBounds(hexMap, boardPieces),
+    [hexMap, boardPieces],
+  )
 
   const lookSettings = useBoundStore((s) => s.lookSettings)
 
@@ -25,12 +34,14 @@ export default function Lights() {
       <DirectionalSunLight
         boardHexes={boardHexes}
         boardPieces={boardPieces}
+        contentBounds={contentBounds}
         keyDirection={lookSettings.keyDirection}
         keyColor={lookSettings.keyColor}
         keyIntensity={lookSettings.keyIntensity}
         skyColor={lookSettings.skyColor}
         groundColor={lookSettings.groundColor}
         fillIntensity={lookSettings.fillIntensity}
+        castShadow={!isBirdsEye}
       />
     )
   }
@@ -51,29 +62,36 @@ export default function Lights() {
 function DirectionalSunLight({
   boardHexes,
   boardPieces,
+  contentBounds,
   keyDirection,
   keyColor,
   keyIntensity,
   skyColor,
   groundColor,
   fillIntensity,
+  castShadow,
 }: {
   boardHexes: BoardHexes
   boardPieces: BoardPieces
+  contentBounds?: ContentBounds
   keyDirection: readonly [number, number, number]
   keyColor: string
   keyIntensity: number
   skyColor: string
   groundColor: string
   fillIntensity: number
+  castShadow: boolean
 }) {
   const light = useRef<DirectionalLight>(null)
   const target = useMemo(() => new Object3D(), [])
   const shadowMap = useThree((state) => state.gl.shadowMap)
   const canvas = useThree((state) => state.gl.domElement)
   const bounds = useMemo(
-    () => getShadowCameraBounds(boardHexes, boardPieces, keyDirection),
-    [boardHexes, boardPieces, keyDirection],
+    () =>
+      contentBounds
+        ? getShadowCameraBoundsFromContent(contentBounds, keyDirection)
+        : getShadowCameraBounds(boardHexes, boardPieces, keyDirection),
+    [boardHexes, boardPieces, contentBounds, keyDirection],
   )
   const shadowMapSize = getShadowMapSize(
     typeof window !== 'undefined' &&
@@ -114,7 +132,7 @@ function DirectionalSunLight({
         target={target}
         color={keyColor}
         intensity={keyIntensity}
-        castShadow
+        castShadow={castShadow}
         shadow-mapSize-width={shadowMapSize}
         shadow-mapSize-height={shadowMapSize}
         shadow-bias={-0.0002}

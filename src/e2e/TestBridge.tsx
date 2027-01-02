@@ -5,32 +5,59 @@ import { useEffect } from 'react'
 import {
   Box3,
   DirectionalLight,
+  InstancedMesh,
   Mesh,
   PerspectiveCamera,
   Quaternion,
   Raycaster,
   Vector2,
   Vector3,
+  type Intersection,
   type Object3D,
 } from 'three'
 import { getPieceIDForPenMode } from '../data/flatPieceSizes'
 import { isPieceSeatedOnFluid } from '../data/hexGrid/pieceCells'
+import { getDraggableSelectionGroup } from '../data/dragMove'
+import {
+  classifyBirdsEyeLevel,
+  getBirdsEyeDisplayedLevels,
+} from '../data/birdsEyeVisibility'
 import { getLaurAddonFeaturePoint } from '../data/laurAddonPlacement'
 import { piecesSoFar } from '../data/pieces'
-import { resolveRotationPivot } from '../data/rotationPivot'
+import { rotateSelectedPiecesWithWheel } from '../controls/rotateSelectedPieces'
+import {
+  isRotationPivotEnabled,
+  resolveRotationPivot,
+} from '../data/rotationPivot'
 import { isGlyphBoardPiece } from '../data/startZoneVisibility'
 import { isVoidMatPieceID } from '../data/voidMat'
+import { getVisibleSelectionPieces } from '../selection/selectionMenuActions'
 import useBoundStore from '../store/store'
-import { type BoardHex, type BoardPiece, Pieces } from '../types'
+import { HexTerrain, type BoardHex, type BoardPiece, Pieces } from '../types'
 import { getPortAddonEnds } from '../data/portPieces'
 import { isLaurWallAddonPieceID } from '../utils/board-utils'
-import { HEXGRID_HEXCAP_HEIGHT, HEXGRID_HEX_HEIGHT } from '../utils/constants'
+import {
+  getFlatTileArtworkLabels,
+  getFlatTileRecipe,
+} from '../flat-tiles/converter'
+import { filterBirdsEyeIntersections } from '../world/birdsEyePicking'
+import {
+  HEXGRID_HEXCAP_HEIGHT,
+  HEXGRID_HEXCAP_FLUID_SCALE,
+  HEXGRID_HEX_HEIGHT,
+  HEXGRID_HEX_RADIUS,
+} from '../utils/constants'
 import { cubeToPixel, hexUtilsGetNeighborForRotation } from '../utils/hex-utils'
 import { getBoardHex3DCoords } from '../utils/map-utils'
-import { getDragState, isVoidMatDragging } from '../world/drag/dragController'
+import {
+  getDragState,
+  getLastDragCancelReason,
+  isVoidMatDragging,
+} from '../world/drag/dragController'
 import { getLandRendererMode } from '../world/landRendererTier'
 import { getLandSubterrainInstanceData } from '../world/models/LandSubterrainInstanced'
 import { buildLandHexInstanceData } from '../world/models/landHexInstances'
+import { getPieceMotionTransforms } from '../world/pieceMotionTransforms'
 import {
   getObjectiveMarker3DPosition,
   isObjectiveMarkerVisibleAtLevel,
@@ -57,14 +84,25 @@ const round4Vector = (v: Vector3): [number, number, number] => [
   round4(v.y),
   round4(v.z),
 ]
-
-const getDragSnapshot = (): E2EDragSnapshot | null => {
+const getDragSnapshot = (scene: Object3D): E2EDragSnapshot | null => {
   const dragState = getDragState()
   if (dragState.phase === 'idle') return null
   const preview = useBoundStore.getState().dragPreview
   const draggedMember = preview?.members?.find(
     (member) => member.uid === dragState.uid,
   )
+  const ghostOffsets: number[] = []
+  const flatTileSymbols: NonNullable<E2EDragSnapshot['flatTileSymbols']> = []
+  const flatTileMapPieceUIDs: string[] = []
+  scene.traverse((object) => {
+    const symbol = object.userData.flatTileDragSymbol
+    if (symbol) flatTileSymbols.push(symbol)
+    const mapPieceUIDs = object.userData.flatTilePieceUIDs
+    if (Array.isArray(mapPieceUIDs)) flatTileMapPieceUIDs.push(...mapPieceUIDs)
+    if (!object.userData.dragGhost) return
+    const { x, z } = object.position
+    ghostOffsets.push(round4(Math.hypot(x, z) / HEXGRID_HEX_RADIUS))
+  })
   return {
     state: dragState.phase,
     targetStatus: preview?.status ?? null,
@@ -72,13 +110,17 @@ const getDragSnapshot = (): E2EDragSnapshot | null => {
     unsupported: draggedMember?.unsupported ?? false,
     footprintCount: preview?.footprintHexes.length ?? 0,
     targetHex: preview?.pointerHex ? { ...preview.pointerHex } : null,
+    startHex: preview?.startHex ? { ...preview.startHex } : null,
+    grabbedHex: preview?.grabbedHex ? { ...preview.grabbedHex } : null,
+    ghostOffsets,
+    flatTileSymbols,
+    flatTileMapPieceUIDs,
   }
 }
 
 /**
- * Installs `window.__TEST__`, a read-only view of the app (plus camera
- * control) for browser automation. Reads the store with getState() so it
- * never causes a re-render. See e2e/README.md.
+ * Installs `window.__TEST__`, a view of the app plus test-only controls for
+ * browser automation. See e2e/README.md.
  */
 export function TestBridge() {
   if (!isE2E) return null
@@ -165,9 +207,10 @@ function TestBridgeInner() {
         if (point || !(object instanceof Mesh) || !matches(object)) return
         const bounds = new Box3().setFromObject(object)
         const modelSize = bounds.getSize(new Vector3())
-        for (const xRatio of [0.25, 0.5, 0.75]) {
+        // The middle first: a model's edges can be in its own shade.
+        for (const xRatio of [0.5, 0.25, 0.75]) {
           for (const yRatio of [0.35, 0.55, 0.75]) {
-            for (const zRatio of [0.25, 0.5, 0.75]) {
+            for (const zRatio of [0.5, 0.25, 0.75]) {
               const candidate = new Vector3(
                 bounds.min.x + modelSize.x * xRatio,
                 bounds.min.y + modelSize.y * yRatio,
@@ -200,6 +243,148 @@ function TestBridgeInner() {
         }
       })
       return point
+    }
+
+    const raycastPieceUIDsAt = (
+      screenPoint: ScreenPoint,
+      includeOccluded: boolean,
+    ) => {
+      const { camera, scene, size } = get()
+      camera.updateMatrixWorld()
+      scene.updateMatrixWorld(true)
+      const raycaster = new Raycaster()
+      raycaster.params.Line.threshold = 0.02
+      raycaster.setFromCamera(
+        new Vector2(
+          (screenPoint.x / size.width) * 2 - 1,
+          -(screenPoint.y / size.height) * 2 + 1,
+        ),
+        camera,
+      )
+      const rawIntersections = raycaster.intersectObject(scene, true)
+      const flatTileIntersections: Intersection[] = []
+      scene.traverse((object) => {
+        if (
+          object instanceof Mesh &&
+          Array.isArray(object.userData.flatTileVertexUIDs)
+        ) {
+          Mesh.prototype.raycast.call(object, raycaster, flatTileIntersections)
+        }
+      })
+      rawIntersections.push(...flatTileIntersections)
+      rawIntersections.sort((first, second) => first.distance - second.distance)
+      const state = useBoundStore.getState()
+      const intersections =
+        state.cameraMode === 'birdsEye'
+          ? filterBirdsEyeIntersections(rawIntersections)
+          : rawIntersections
+      const pieceUIDs = new Set<string>()
+      for (const intersection of intersections) {
+        let current: Object3D | null = intersection.object
+        let visible = true
+        while (current) {
+          if (
+            !current.visible ||
+            current.userData.placementGhost ||
+            current.userData.pieceGhost ||
+            current.userData.penPreviewPieceID
+          ) {
+            visible = false
+            break
+          }
+          current = current.parent
+        }
+        if (!visible) continue
+
+        const object = intersection.object
+        if (
+          object instanceof Mesh &&
+          object.userData.landHexRenderer &&
+          intersection.instanceId !== undefined &&
+          intersection.face
+        ) {
+          const directions = object.geometry.getAttribute('landDirection')
+          const visibility = object.geometry.getAttribute('landVisibility')
+          if (directions && visibility) {
+            const packedVisibility = visibility.getX(intersection.instanceId)
+            const triangleIsVisible = [
+              intersection.face.a,
+              intersection.face.b,
+              intersection.face.c,
+            ].every((vertex) => {
+              const direction = directions.getX(vertex)
+              if (direction < 0) {
+                return Math.floor(packedVisibility / 64) % 2 === 1
+              }
+              const sideMask = packedVisibility % 64
+              return Math.floor(sideMask / 2 ** direction) % 2 === 1
+            })
+            if (!triangleIsVisible) continue
+          }
+        }
+        let visibleMaterial = true
+        for (
+          let materialObject: Object3D | null = object;
+          materialObject;
+          materialObject = materialObject.parent
+        ) {
+          if (!(materialObject instanceof Mesh)) continue
+          const materials = Array.isArray(materialObject.material)
+            ? materialObject.material
+            : [materialObject.material]
+          const materialIndex = intersection.face?.materialIndex ?? 0
+          const material = materials[materialIndex]
+          if (
+            !material?.visible ||
+            !material.colorWrite ||
+            material.opacity <= 0
+          ) {
+            visibleMaterial = false
+            break
+          }
+        }
+        if (!visibleMaterial) continue
+
+        let uid: unknown
+        current = object
+        while (typeof uid !== 'string' && current) {
+          const directInstanceUID = current.userData.boxSelectionPieceUID
+          if (typeof directInstanceUID === 'string') {
+            uid = directInstanceUID
+            break
+          }
+          const instanceUIDs = current.userData.boxSelectionInstanceUIDs
+          if (
+            typeof intersection.instanceId === 'number' &&
+            Array.isArray(instanceUIDs)
+          ) {
+            uid = instanceUIDs[intersection.instanceId]
+          }
+          if (
+            typeof uid !== 'string' &&
+            current.userData.flatTileVertexUIDs &&
+            intersection.face
+          ) {
+            const vertexUIDs = current.userData.flatTileVertexUIDs
+            uid = [
+              intersection.face.a,
+              intersection.face.b,
+              intersection.face.c,
+            ]
+              .map((index) => vertexUIDs[index])
+              .find((candidate) => typeof candidate === 'string')
+          }
+          const ownerUID = current.userData.boardPieceUID
+          if (typeof uid !== 'string' && typeof ownerUID === 'string') {
+            uid = ownerUID
+          }
+          current = current.parent
+        }
+        if (typeof uid !== 'string') continue
+        pieceUIDs.add(uid)
+        if (!includeOccluded) break
+      }
+      return [...pieceUIDs]
     }
 
     // Ruin origin hexes can be offset from the wall meshes, so target a
@@ -262,6 +447,181 @@ function TestBridgeInner() {
     }
 
     const bridge: E2ETestBridge = {
+      flatTileRecipe: (inventoryID, rotation = 0) => {
+        const recipe = getFlatTileRecipe(
+          inventoryID,
+          useBoundStore.getState().isShowBirdsEyeColorBorders,
+        )
+        if (!recipe) return null
+        return {
+          fillColor: recipe.fillColor,
+          borderColor: recipe.borderColor,
+          decorations: recipe.decorations.map(({ color }) => color),
+          labels: getFlatTileArtworkLabels(inventoryID, rotation).map(
+            ({ text }) => text,
+          ),
+        }
+      },
+      rotationPresentations: () => {
+        const presentations: ReturnType<
+          E2ETestBridge['rotationPresentations']
+        > = []
+        const sceneUIDs = new Set<string>()
+        get().scene.traverse((object) => {
+          const uid = object.userData.pieceMotionUID
+          if (typeof uid === 'string') {
+            sceneUIDs.add(uid)
+            presentations.push({
+              kind: 'placed',
+              uid,
+              matrix: object.matrix.elements.map(round4),
+            })
+          }
+          if (object.userData.pieceRotationPresentation === true) {
+            const offset: unknown = object.userData.presentationRotationOffset
+            presentations.push({
+              kind: 'preview',
+              matrix: object.matrix.elements.map(round4),
+              ...(typeof offset === 'number' ? { rotationOffset: offset } : {}),
+            })
+          }
+        })
+        for (const [uid, matrix] of getPieceMotionTransforms()) {
+          if (sceneUIDs.has(uid)) continue
+          presentations.push({
+            kind: 'placed',
+            uid,
+            matrix: matrix.elements.map(round4),
+          })
+        }
+        return presentations
+      },
+      pieceOutlineSample: (uid) => {
+        let sample: number[] | null = null
+        get().scene.traverse((object) => {
+          if (
+            sample ||
+            !(object instanceof Mesh) ||
+            !object.userData.pieceOutlineUIDs?.includes(uid)
+          )
+            return
+          const positions = object.geometry.getAttribute('position')
+          if (positions) {
+            sample = Array.from(positions.array)
+              .slice(0, 96)
+              .map((value) => Number(value))
+          }
+        })
+        return sample
+      },
+      flatBirdsEyeLayers: () => {
+        const layers: ReturnType<E2ETestBridge['flatBirdsEyeLayers']> = {
+          lower: null,
+          current: null,
+          ghost: null,
+        }
+        get().scene.traverse((object) => {
+          const level: unknown = object.userData.birdsEyeVisibility
+          const pieceUIDs = object.userData.flatTilePieceUIDs
+          if (
+            (level !== 'lower' && level !== 'current' && level !== 'ghost') ||
+            !Array.isArray(pieceUIDs)
+          ) {
+            return
+          }
+          const layer = layers[level] ?? {
+            pieceUIDs: [],
+            pieceStyles: {},
+            chunkCount: 0,
+            materialOpacities: [],
+            pieceOpacities: {},
+          }
+          const validUIDs = pieceUIDs.filter(
+            (uid): uid is string => typeof uid === 'string',
+          )
+          layer.pieceUIDs.push(...validUIDs)
+          const styles = object.userData.flatTilePieceStyles
+          if (Array.isArray(styles)) {
+            for (const style of styles) {
+              if (
+                typeof style?.uid === 'string' &&
+                typeof style.color === 'string'
+              ) {
+                layer.pieceStyles[style.uid] = style.color
+              }
+            }
+          }
+          layer.chunkCount += 1
+          if (object instanceof Mesh) {
+            const opacities = (
+              Array.isArray(object.material)
+                ? object.material
+                : [object.material]
+            ).map((material) => round4(material.opacity))
+            layer.materialOpacities.push(...opacities)
+            for (const uid of validUIDs) {
+              layer.pieceOpacities[uid] = opacities[0] ?? 1
+            }
+          }
+          layers[level] = layer
+        })
+        return layers
+      },
+      birdsEyeLayers: () => {
+        const layers: ReturnType<E2ETestBridge['birdsEyeLayers']> = {
+          lower: null,
+          current: null,
+          ghost: null,
+        }
+        get().scene.traverse((object) => {
+          const level: unknown = object.userData.birdsEyeVisibility
+          if (level !== 'lower' && level !== 'current' && level !== 'ghost')
+            return
+          const opacity: unknown = object.userData.birdsEyeOpacity
+          if (typeof opacity !== 'number') return
+          const layer = layers[level] ?? {
+            pieceUIDs: [],
+            materialOpacities: [],
+            instanceCount: 0,
+            objectiveMarkerUIDs: [],
+            pieceOpacities: {},
+          }
+          object.traverse((child) => {
+            if (typeof child.userData.objectiveMarkerFaceUID === 'string') {
+              layer.objectiveMarkerUIDs.push(
+                child.userData.objectiveMarkerFaceUID,
+              )
+            }
+            if (typeof child.userData.boardPieceUID === 'string') {
+              const uid = child.userData.boardPieceUID
+              layer.pieceUIDs.push(uid)
+              layer.pieceOpacities[uid] = round4(opacity)
+            }
+            const flatUIDs = child.userData.flatTilePieceUIDs
+            if (Array.isArray(flatUIDs)) {
+              for (const uid of flatUIDs) {
+                if (typeof uid !== 'string') continue
+                layer.pieceUIDs.push(uid)
+                layer.pieceOpacities[uid] = round4(opacity)
+              }
+            }
+            if (!(child instanceof Mesh)) return
+            for (const material of Array.isArray(child.material)
+              ? child.material
+              : [child.material]) {
+              layer.materialOpacities.push(round4(material.opacity))
+            }
+            if (child instanceof InstancedMesh) {
+              layer.instanceCount += child.count
+            }
+          })
+          layers[level] = {
+            ...layer,
+            pieceUIDs: [...new Set(layer.pieceUIDs)],
+          }
+        })
+        return layers
+      },
       snapshot: () => {
         const s = useBoundStore.getState()
         const camera = get().camera
@@ -315,7 +675,12 @@ function TestBridgeInner() {
         }> = []
         const marvelRuinMaterials: E2ESnapshot['marvelRuinMaterials'] = []
         const placementGhosts: E2ESnapshot['placementGhosts'] = []
+        const objectiveMarkerPreviewUIDs: string[] = []
         get().scene.traverse((object) => {
+          const markerPreviewUID = object.userData.objectiveMarkerPreviewUID
+          if (typeof markerPreviewUID === 'string') {
+            objectiveMarkerPreviewUIDs.push(markerPreviewUID)
+          }
           const placementGhost = object.userData.placementGhost
           if (typeof placementGhost?.pieceID === 'string') {
             placementGhosts.push(placementGhost)
@@ -459,6 +824,25 @@ function TestBridgeInner() {
             })
           }
         })
+        const pieceOutlineUIDs: string[] = []
+        const problemOutlineUIDs: string[] = []
+        const inspectionPieceUIDs: string[] = []
+        let tableHighlight: { q: number; r: number } | null = null
+        get().scene.traverse((object) => {
+          if (!object.visible) return
+          if (Array.isArray(object.userData.pieceOutlineUIDs)) {
+            pieceOutlineUIDs.push(...object.userData.pieceOutlineUIDs)
+          }
+          if (Array.isArray(object.userData.problemOutlineUIDs)) {
+            problemOutlineUIDs.push(...object.userData.problemOutlineUIDs)
+          }
+          if (typeof object.userData.conflictInspectionUID === 'string') {
+            inspectionPieceUIDs.push(object.userData.conflictInspectionUID)
+          }
+          if (!object.userData.tableHexHighlight) return
+          const { q, r } = object.userData.tableHexHighlight
+          tableHighlight = { q, r }
+        })
         return {
           ready: getReady(),
           mapId: s.hexMap.id,
@@ -468,6 +852,10 @@ function TestBridgeInner() {
           mapOriginQ: s.hexMap.originQ ?? 0,
           mapOriginR: s.hexMap.originR ?? 0,
           conflictedPieceCount: s.conflictedPieceUIDs.length,
+          undoCount: useBoundStore.temporal.getState().pastStates.length,
+          pieceOutlineUIDs,
+          problemOutlineUIDs,
+          inspectionPieceUIDs,
           unsupportedPieceUIDs: [...s.unsupportedPieceUIDs],
           pieceCount: s.boardPieces.length,
           glyphs: s.boardPieces
@@ -503,6 +891,7 @@ function TestBridgeInner() {
           objectiveMarkerAnchors: (s.hexMap.objectiveMarkers ?? []).map(
             ({ uid, anchor }) => ({ uid, anchor: { ...anchor } }),
           ),
+          objectiveMarkerPreviewUIDs,
           voidPieces: s.boardPieces
             .filter((piece) => isVoidMatPieceID(piece.inventoryID))
             .map((piece) => ({
@@ -530,23 +919,36 @@ function TestBridgeInner() {
           roadWallMaterials,
           marvelRuinMaterials,
           viewingLevel: s.viewingLevel,
+          cameraMode: s.cameraMode,
+          birdsEyeLook: s.birdsEyeLook,
+          activePieceID: getPieceIDForPenMode(s.lastPenMode, s.lastPenSize),
+          activeMode: s.lastPenMode,
+          activeSize: s.lastPenSize,
           penMode: s.penMode,
           penPieceID: getPieceIDForPenMode(s.penMode, s.pieceSize),
+          penModeRotation: s.penModeRotation,
+          pieceSize: s.pieceSize,
           selectedPieceIDs: [...s.selectedPieceIDs],
-          rotationPivot:
-            resolveRotationPivot(
-              s.selectedPieceIDs,
-              s.boardPieces,
-              s.boardHexes,
-              s.rotationPivot,
-            ) ?? null,
+          rotationPivot: isRotationPivotEnabled(s)
+            ? (resolveRotationPivot(
+                s.selectedPieceIDs,
+                s.boardPieces,
+                s.boardHexes,
+                s.rotationPivot,
+              ) ?? null)
+            : null,
           hoveredPieceID: s.hoveredPieceID,
           isOrthoCam: s.isOrthoCam,
           cameraFov: camera instanceof PerspectiveCamera ? camera.fov : null,
           lighting: getLightingSnapshot(),
           placementPreview: getPlacementPreview(),
+          hoveredHex: s.hoveredHex
+            ? { q: s.hoveredHex.q, r: s.hoveredHex.r }
+            : null,
+          tableHighlight,
           placementGhosts,
-          drag: getDragSnapshot(),
+          drag: getDragSnapshot(get().scene),
+          dragCancelReason: getLastDragCancelReason(),
           ghostingOtherLevels: isVoidMatDragging(),
         }
       },
@@ -580,6 +982,101 @@ function TestBridgeInner() {
           rotation: bp.rotation,
           pieceCoords: { ...bp.pieceCoords },
         })),
+      setSelectedPieceIDs: (ids) =>
+        useBoundStore.getState().setSelectedPieceIDs(ids),
+      rotateSelectedPieces: (direction) =>
+        rotateSelectedPiecesWithWheel(direction),
+      listMountedPieceGhosts: () => {
+        const ghosts: Array<{
+          inventoryID: string
+          kind: 'drag' | 'operation' | 'pen'
+          meshCount: number
+        }> = []
+        get().scene.traverse((object) => {
+          const ghost = object.userData.pieceGhost
+          const inventoryID =
+            ghost?.inventoryID ?? object.userData.penPreviewPieceID
+          if (!inventoryID) return
+          let meshCount = 0
+          object.traverse((child) => {
+            if (child instanceof Mesh) meshCount += 1
+          })
+          ghosts.push({
+            inventoryID,
+            kind: ghost?.kind ?? 'pen',
+            meshCount,
+          })
+        })
+        return ghosts
+      },
+      shadowPreviewCasterCount: () => {
+        let count = 0
+        get().scene.traverse((object) => {
+          if (!object.castShadow) return
+          let current: Object3D | null = object
+          while (current) {
+            if (current.userData.shadowPreview || current.userData.pieceGhost) {
+              count += 1
+              return
+            }
+            current = current.parent
+          }
+        })
+        return count
+      },
+      showPieceGhostCatalog: () => {
+        const pieceCoords = { q: 0, r: 0, s: 0 }
+        const catalogPieces = Object.keys(piecesSoFar).map(
+          (inventoryID): BoardPiece => ({
+            uid: `ghost-${inventoryID}`,
+            inventoryID,
+            altitude: 0,
+            rotation: 0,
+            pieceCoords,
+          }),
+        )
+        const pointerHex = { ...pieceCoords, altitude: 0 }
+        useBoundStore.setState({
+          boardPieces: catalogPieces,
+          piecePreviews: catalogPieces,
+          dragPreview: {
+            uid: catalogPieces[0].uid,
+            startHex: pointerHex,
+            grabbedHex: pointerHex,
+            pointerHex,
+            status: 'ok',
+            reason: null,
+            footprintHexes: [],
+            previewBp: catalogPieces[0],
+            members: catalogPieces.map((bp) => ({
+              uid: bp.uid,
+              pointerHex,
+              status: 'ok',
+              reason: null,
+              footprintHexes: [],
+              previewBp: bp,
+              unsupported: false,
+            })),
+          },
+        })
+        return catalogPieces.map((bp) => bp.inventoryID)
+      },
+      dragPreviewMemberUIDs: () =>
+        useBoundStore
+          .getState()
+          .dragPreview?.members?.map((member) => member.uid) ?? [],
+      selectedDragMemberUIDs: (grabbedUID) => {
+        const state = useBoundStore.getState()
+        return (
+          getDraggableSelectionGroup(
+            state.selectedPieceIDs,
+            grabbedUID,
+            state.boardPieces,
+            state.isShowStartZones,
+            state.isShowGlyphs,
+          )?.map((member) => member.uid) ?? []
+        )
+      },
       listPieceHexes: (uid) =>
         Object.values(useBoundStore.getState().boardHexes)
           .filter((hex) => hex.boardPieceUID === uid)
@@ -670,17 +1167,40 @@ function TestBridgeInner() {
           round4(quaternion.w),
         ]
       },
-      screenPosOfHex: ({ q, r, altitude }) => {
-        const { x, y, z } = getBoardHex3DCoords({ q, r, s: -q - r, altitude })
+      screenPosOfHex: ({ q, r, altitude, surface = 'solid' }) => {
+        const {
+          x,
+          y: hexY,
+          z,
+        } = getBoardHex3DCoords({
+          q,
+          r,
+          s: -q - r,
+          altitude,
+        })
+        const y =
+          surface === 'fluid'
+            ? hexY -
+              (HEXGRID_HEX_HEIGHT -
+                HEXGRID_HEX_HEIGHT * HEXGRID_HEXCAP_FLUID_SCALE) +
+              0.001
+            : hexY
         return project(x, y, z)
       },
-      screenPosOfHexEdge: ({ q, r, altitude, edge }) => {
+      screenPosOfHexEdge: ({ q, r, altitude, edge, surface = 'solid' }) => {
         const center = getBoardHex3DCoords({ q, r, s: -q - r, altitude })
         const neighbor = hexUtilsGetNeighborForRotation(edge)
         const offset = cubeToPixel(neighbor)
+        const y =
+          surface === 'fluid'
+            ? center.y -
+              (HEXGRID_HEX_HEIGHT -
+                HEXGRID_HEX_HEIGHT * HEXGRID_HEXCAP_FLUID_SCALE) +
+              0.001
+            : center.y
         return project(
           center.x + offset.x * 0.35,
-          center.y,
+          y,
           center.z + offset.y * 0.35,
         )
       },
@@ -846,7 +1366,10 @@ function TestBridgeInner() {
         ) {
           const bounds = new Box3()
           get().scene.traverse((object) => {
-            if (object.userData.boardPieceUID === uid) {
+            if (
+              object.userData.boardPieceUID === uid &&
+              object.userData.inventoryID === bp.inventoryID
+            ) {
               bounds.union(new Box3().setFromObject(object))
             }
           })
@@ -868,6 +1391,57 @@ function TestBridgeInner() {
           hex ?? { ...bp.pieceCoords, altitude: bp.altitude + 1 },
         )
         return project(x, y, z)
+      },
+      raycastPieceUIDsAt,
+      selectionEligibleUIDs: () => {
+        const state = useBoundStore.getState()
+        const visibleUIDs = new Set(
+          getVisibleSelectionPieces(
+            state.boardPieces,
+            state.boardHexes,
+            state.viewingLevel,
+            state.isShowStartZones,
+            state.isShowGlyphs,
+          )
+            .filter(
+              (piece) =>
+                piecesSoFar[piece.inventoryID]?.terrain !==
+                HexTerrain.startZone,
+            )
+            .map((piece) => piece.uid),
+        )
+        for (const piece of state.boardPieces) {
+          if (
+            isVoidMatPieceID(piece.inventoryID) &&
+            piece.altitude <= state.viewingLevel
+          ) {
+            visibleUIDs.add(piece.uid)
+          }
+        }
+        const birdsEyeLevels =
+          state.cameraMode === 'birdsEye'
+            ? getBirdsEyeDisplayedLevels({
+                boardPieces: state.boardPieces,
+                boardHexes: state.boardHexes,
+              })
+            : undefined
+        return state.boardPieces
+          .filter((piece) => {
+            if (!visibleUIDs.has(piece.uid)) return false
+            if (
+              piecesSoFar[piece.inventoryID]?.terrain === HexTerrain.startZone
+            ) {
+              return false
+            }
+            if (!birdsEyeLevels) return true
+            const level = birdsEyeLevels.get(piece.uid)
+            return (
+              level !== undefined &&
+              classifyBirdsEyeLevel(level, state.viewingLevel, false) ===
+                'current'
+            )
+          })
+          .map((piece) => piece.uid)
       },
       screenPosOfObjectiveMarker: (uid) => {
         const state = useBoundStore.getState()
@@ -902,17 +1476,27 @@ function TestBridgeInner() {
         const cameraControls = controls as CameraControls | null
         if (!cameraControls) return null
         return {
-          position: round4Vector(cameraControls.getPosition(new Vector3())),
+          position: round4Vector(camera.position),
           target: round4Vector(cameraControls.getTarget(new Vector3())),
           zoom: round4(camera.zoom),
         }
       },
+      shadowMapEnabled: () => get().gl.shadowMap.enabled,
       setPen: (penMode, size, rotation, preserveSelection) => {
         const store = useBoundStore.getState()
         store.togglePenMode(penMode, { preserveSelection })
         store.togglePieceSize(size)
         if (rotation !== undefined) {
           store.togglePenModeRotation(rotation)
+        }
+      },
+      setObjectiveMarkerDragPreview: (uid) => {
+        const state = useBoundStore.getState()
+        const marker = state.hexMap.objectiveMarkers?.find(
+          (item) => item.uid === uid,
+        )
+        if (marker) {
+          state.setObjectiveMarkerDragPreview({ marker, status: 'ok' })
         }
       },
       paintPiece: (inventoryID, coords, altitude, rotation = 0) => {

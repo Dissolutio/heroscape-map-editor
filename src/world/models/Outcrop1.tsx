@@ -25,7 +25,6 @@ export function Outcrop1({
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
@@ -40,22 +39,10 @@ export function Outcrop1({
       { x: event.point.x, z: event.point.z },
     )
   }
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
-  const yellowColor = 'yellow'
-  const isSelected = selectedPieceIDs.includes(pid)
-  const isHighlighted = hoveredPieceID === pid || isSelected
-  const iceColor = isHighlighted
-    ? yellowColor
-    : hexTerrainColor[HexTerrain.glacier]
-  const lavaColor = isHighlighted
-    ? yellowColor
-    : hexTerrainColor[HexTerrain.lavaField]
-  const toxicColor = isHighlighted
-    ? yellowColor
-    : hexTerrainColor[HexTerrain.toxic]
-  const outcropColor = isHighlighted
-    ? yellowColor
-    : hexTerrainColor[HexTerrain.outcrop]
+  const iceColor = hexTerrainColor[HexTerrain.glacier]
+  const lavaColor = hexTerrainColor[HexTerrain.lavaField]
+  const toxicColor = hexTerrainColor[HexTerrain.toxic]
+  const outcropColor = hexTerrainColor[HexTerrain.outcrop]
   const color = isGlacier
     ? iceColor
     : isLavaRock

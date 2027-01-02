@@ -5,6 +5,7 @@ const PORT = 5173 // matches server.port in vite.config.ts (strictPort)
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.spec.ts',
+  fullyParallel: true,
   // Software WebGL is slow: give the map room to load.
   // Leave room for waitForAppReady's 60s timeout to report its diagnostics.
   timeout: 75_000,
@@ -24,7 +25,9 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     viewport: { width: 1280, height: 720 },
     deviceScaleFactor: 1,
-    trace: 'retain-on-failure',
+    // Recording a trace slows every test; CI retries once, so the retry of a
+    // failing test is still traced.
+    trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     launchOptions: {
       // Headless Chromium has no GPU: render WebGL in software.

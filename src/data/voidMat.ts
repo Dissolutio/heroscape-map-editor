@@ -11,6 +11,30 @@ import getPieceTemplateCoords from './rotationTransforms'
 export const isVoidMatPieceID = (inventoryID: string) =>
   piecesSoFar[inventoryID]?.terrain === HexTerrain.voidMat
 
+export function countVoidMarkers(boardPieces: readonly BoardPiece[]) {
+  return boardPieces.filter((piece) => piece.inventoryID === Pieces.voidMarker)
+    .length
+}
+
+/**
+ * The rotation a pen paints with. Void Markers get a scattered extra turn per
+ * hex, so a painted field doesn't repeat one star pattern. It depends only on
+ * the hex, so the preview shows what will be placed; the pen's rotation still
+ * turns it. Other pieces keep the pen's rotation.
+ */
+export function getPaintRotation(
+  inventoryID: string,
+  { q, r }: Pick<CubeCoordinate, 'q' | 'r'>,
+  penRotation: number,
+) {
+  if (inventoryID !== Pieces.voidMarker) return penRotation
+  let hash = Math.imul(q, 0x9e3779b1) ^ Math.imul(r, 0x85ebca77)
+  hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b)
+  hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b)
+  hash = (hash ^ (hash >>> 16)) >>> 0
+  return (penRotation + (hash % 6)) % 6
+}
+
 export type VoidMatLayout = {
   pieceCoords: CubeCoordinate
   rotation: number

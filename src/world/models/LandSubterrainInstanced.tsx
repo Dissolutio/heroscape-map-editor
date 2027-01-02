@@ -1,9 +1,12 @@
+import { isEqual } from 'lodash'
 import { Instance, Instances } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import React from 'react'
 import { Vector3 } from 'three'
 import { piecesSoFar } from '../../data/pieces'
 import usePieceHoverState from '../../hooks/usePieceHoverState'
+import { ReleaseInstanceBuffers } from '../maphex/ReleaseInstanceBuffers'
+import { useInstanceCapacity } from '../maphex/useInstanceCapacity'
 import useBoundStore from '../../store/store'
 import {
   type BoardHexes,
@@ -15,7 +18,6 @@ import { isFluidTerrainHex, isSolidTerrainHex } from '../../utils/board-utils'
 import {
   HEXGRID_HEXCAP_FLUID_SCALE,
   HEXGRID_HEX_APOTHEM,
-  INSTANCE_LIMIT,
 } from '../../utils/constants'
 import {
   getBoardHex3DCoords,
@@ -28,9 +30,11 @@ import {
   pressPieceForDrag,
   reportDragTargetHex,
 } from '../drag/dragController'
-import { applyUnlitInstanceHighlight } from './instanceHighlightShader'
 import { hexTerrainColor } from '../maphex/hexColors'
-import type { InstanceRefType } from '../maphex/instance-hex'
+import {
+  type InstanceRefType,
+  getDreiInstanceUIDs,
+} from '../maphex/instance-hex'
 import {
   getLandHexFluidMaterialClass,
   getLandHexFluidMaterialSettings,
@@ -39,6 +43,7 @@ import {
 } from './landHexInstances'
 import { LIT_STANDARD_MATERIAL_DEFAULTS } from './materials'
 import { useDisposableGLTF } from './useDisposableGLTF'
+import { ModelErrorBoundary } from '../ModelErrorBoundary'
 
 type SubterrainSize =
   '1' | '2' | '3' | '4' | '5' | '6' | '6B' | '7' | '7B' | '9' | '24'
@@ -100,12 +105,14 @@ export function getLandSubterrainInstanceData(
   boardPieces: BoardPiece[],
   boardHexes: BoardHexes,
   viewingLevel: number,
+  hiddenPieceUIDs: ReadonlySet<string> = new Set(),
 ): LandSubterrainInstanceDatum[] {
   const data: LandSubterrainInstanceDatum[] = []
   // Real surface altitude per piece uid (correctly half-level for fluid-on-fluid stacks),
   // instead of assuming every land piece rises exactly one whole level from its support.
   const surfaceByUID = getSurfaceAltitudeByPieceUID(boardHexes)
   for (const bp of boardPieces) {
+    if (hiddenPieceUIDs.has(bp.uid)) continue
     const surfaceAltitude = surfaceByUID.get(bp.uid) ?? bp.altitude + 1
     if (surfaceAltitude > viewingLevel) continue
     if (NON_INSTANCED_SUBTERRAIN_PIECES.has(bp.inventoryID)) continue
@@ -134,8 +141,10 @@ export function getLandSubterrainInstanceData(
 
 export default function LandSubterrainInstanced({
   data,
+  limit,
 }: {
   data: LandSubterrainInstanceDatum[]
+  limit?: number
 }) {
   if (data.length === 0) return null
 
@@ -156,16 +165,18 @@ export default function LandSubterrainInstanced({
   return (
     <>
       {Array.from(groups.entries()).map(([key, items]) => (
-        <SubterrainSizeGroup
-          key={key}
-          size={items[0].size}
-          fluidMaterialClass={
-            items[0].isFluid
-              ? getLandHexFluidMaterialClass(items[0].terrain)
-              : null
-          }
-          items={items}
-        />
+        <ModelErrorBoundary key={key} name="some land tiles">
+          <SubterrainSizeGroup
+            size={items[0].size}
+            fluidMaterialClass={
+              items[0].isFluid
+                ? getLandHexFluidMaterialClass(items[0].terrain)
+                : null
+            }
+            items={items}
+            limit={limit}
+          />
+        </ModelErrorBoundary>
       ))}
     </>
   )
@@ -175,18 +186,29 @@ function SubterrainSizeGroup({
   size,
   fluidMaterialClass,
   items,
+  limit,
 }: {
   size: SubterrainSize
   fluidMaterialClass: LandHexFluidMaterialClass | null
   items: LandSubterrainInstanceDatum[]
+  limit?: number
 }) {
   const ref = React.useRef<InstanceRefType>(null)
+  const capacity = useInstanceCapacity(items.length)
   const isLightsAndShadowsRender = useBoundStore(
     (s) => s.isLightsAndShadowsRender,
   )
   const fluidSettings = fluidMaterialClass
     ? getLandHexFluidMaterialSettings(fluidMaterialClass)
     : { opacity: 1, transparent: false }
+  React.useLayoutEffect(() => {
+    if (ref.current) {
+      ref.current.userData.boxSelectionInstanceUIDs = getDreiInstanceUIDs(
+        ref.current,
+        items.length,
+      )
+    }
+  }, [items])
   // biome-ignore lint/suspicious/noExplicitAny: <mesh names from Blender>
   const { nodes } = useDisposableGLTF(GEOMETRY_FILE_BY_SIZE[size]) as any
   const geometry = nodes[GEOMETRY_NODE_BY_SIZE[size]]?.geometry
@@ -195,7 +217,8 @@ function SubterrainSizeGroup({
 
   return (
     <Instances
-      limit={INSTANCE_LIMIT}
+      key={limit ?? capacity}
+      limit={limit ?? capacity}
       range={items.length}
       ref={ref}
       frustumCulled={false}
@@ -203,21 +226,20 @@ function SubterrainSizeGroup({
       receiveShadow={isLightsAndShadowsRender}
       castShadow={isLightsAndShadowsRender}
     >
+      <ReleaseInstanceBuffers meshRef={ref} />
       {isLightsAndShadowsRender ? (
         <meshStandardMaterial
           {...LIT_STANDARD_MATERIAL_DEFAULTS}
           transparent={fluidSettings.transparent}
           opacity={fluidSettings.opacity}
-          onBeforeCompile={applyUnlitInstanceHighlight}
         />
       ) : fluidMaterialClass ? (
         <meshMatcapMaterial
           transparent={fluidSettings.transparent}
           opacity={fluidSettings.opacity}
-          onBeforeCompile={applyUnlitInstanceHighlight}
         />
       ) : (
-        <meshMatcapMaterial onBeforeCompile={applyUnlitInstanceHighlight} />
+        <meshMatcapMaterial />
       )}
       {items.map((item) => (
         <SubterrainInstance
@@ -230,7 +252,14 @@ function SubterrainSizeGroup({
   )
 }
 
-function SubterrainInstance({
+const SubterrainInstance = React.memo(
+  SubterrainInstanceView,
+  (previous, next) =>
+    previous.isLightsAndShadowsRender === next.isLightsAndShadowsRender &&
+    isEqual(previous.item, next.item),
+)
+
+function SubterrainInstanceView({
   item,
   isLightsAndShadowsRender,
 }: {
@@ -240,8 +269,6 @@ function SubterrainInstance({
   // biome-ignore lint/suspicious/noExplicitAny: <drei Instance ref type>
   const ref = React.useRef<any>(null)
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
 
   const isDirtSubterrain =
@@ -259,8 +286,6 @@ function SubterrainInstance({
     ? hexTerrainColor[HexTerrain.dirt]
     : (genericSideColor ??
       hexTerrainColor[item.terrain as keyof typeof hexTerrainColor])
-  const isSelected = selectedPieceIDs.includes(item.uid)
-  const displayColor = isSelected ? 'yellow' : baseColor
 
   // Subterrain-6B model is authored off-center from its hex origin (needs rotating with the piece)
   const xOffset = item.size === '6B' ? -2 * HEXGRID_HEX_APOTHEM : 0
@@ -281,21 +306,13 @@ function SubterrainInstance({
     ref.current.scale.set(1, item.isFluid ? HEXGRID_HEXCAP_FLUID_SCALE : 1, 1)
   }, [item.x, item.y, item.z, item.pieceRotation, item.isFluid, xOffset])
 
-  // Effect: color, reacting to hover/selection changes from anywhere (not just this instance's pointer events)
-  React.useEffect(() => {
-    if (!ref.current) return
-    ref.current.color.set(hoveredPieceID === item.uid ? 'yellow' : displayColor)
-  }, [item.uid, hoveredPieceID, displayColor])
-
   const handlePointerEnter = (e: ThreeEvent<PointerEvent>) => {
     // the pointer sees through a piece being dragged
     if (isDragPassThrough(item.uid)) return
     e.stopPropagation() // prevent this hover from passing through and affecting behind
     onPointerEnterPID(e, item.uid)
-    ref?.current?.color?.set?.('yellow')
   }
   const handlePointerOut = (e: ThreeEvent<PointerEvent>) => {
-    ref?.current?.color?.set?.(displayColor)
     onPointerOut(e)
   }
   const handlePointerUp = (e: ThreeEvent<PointerEvent>) => {
@@ -311,6 +328,11 @@ function SubterrainInstance({
   return (
     <Instance
       ref={ref}
+      userData={{
+        boxSelectionPieceUID: item.uid,
+        pieceMotionInstanceUID: item.uid,
+      }}
+      color={baseColor}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerOut}
       onPointerUp={handlePointerUp}
@@ -320,10 +342,15 @@ function SubterrainInstance({
       onPointerMove={(e: ThreeEvent<PointerEvent>) =>
         // a tile's side stands for its top in that column
         isDragging() &&
-        reportDragTargetHex(findPieceHexAt(item.uid, e.point), item.uid, {
-          x: e.point.x,
-          z: e.point.z,
-        }) &&
+        reportDragTargetHex(
+          findPieceHexAt(item.uid, e.point),
+          item.uid,
+          {
+            x: e.point.x,
+            z: e.point.z,
+          },
+          { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY },
+        ) &&
         e.stopPropagation()
       }
       frustumCulled={false}

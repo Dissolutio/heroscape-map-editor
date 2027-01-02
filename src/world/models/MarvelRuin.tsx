@@ -70,10 +70,7 @@ export function MarvelRuin({
 }) {
   // biome-ignore lint/suspicious/noExplicitAny: <mesh names from Blender>
   const { nodes } = useDisposableGLTF('/marvel-ruin-6-textured.glb') as any
-  const selectedPieceIDs = useBoundStore((s) => s.selectedPieceIDs)
   const toggleSelectedPieceID = useBoundStore((s) => s.toggleSelectedPieceID)
-  const isSelected = selectedPieceIDs.includes(pid)
-  const hoveredPieceID = useBoundStore((s) => s.hoveredPieceID)
   const { onPointerEnterPID, onPointerOut } = usePieceHoverState()
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation()
@@ -84,11 +81,11 @@ export function MarvelRuin({
       { x: event.point.x, z: event.point.z },
     )
   }
-  const isHighlighted = hoveredPieceID === pid || isSelected
+  const isHighlighted = false
   const { isUpperFloor, isWallIntact } = getMarvelRuinParts(inventoryID)
   const meshNames = getMarvelRuinMeshNames(isUpperFloor, isWallIntact)
-  const color = isHighlighted ? 'yellow' : hexTerrainColor.marvelRuin
-  const colorUpperFloor = isHighlighted ? 'yellow' : hexTerrainColor.ladder
+  const color = hexTerrainColor.marvelRuin
+  const colorUpperFloor = hexTerrainColor.ladder
 
   return (
     <group

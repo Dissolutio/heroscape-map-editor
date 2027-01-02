@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from 'three'
 import {
+  disableShadowCasting,
   invalidateShadowMap,
+  notifyShadowUpdateRequested,
   notifyModelMounted,
   requestShadowUpdate,
   SHADOW_SETTLE_FRAMES,
   shouldInvalidateShadowMap,
+  shouldRefreshShadowAfterMotion,
   subscribeToModelMounts,
+  subscribeToShadowUpdateRequests,
   type ShadowRelevantState,
   updateShadowSettleWindow,
 } from './shadowInvalidation'
@@ -105,6 +110,58 @@ describe('static shadow map invalidation', () => {
     const shadowMap = { needsUpdate: false }
     invalidateShadowMap(shadowMap)
     expect(shadowMap.needsUpdate).toBe(true)
+  })
+
+  it('notifies shadow invalidators for motion and post-motion refreshes', () => {
+    const shadowMap = { needsUpdate: false }
+    const window = { framesRemaining: 0 }
+    const reasons: string[] = []
+    const unsubscribe = subscribeToShadowUpdateRequests((reason) => {
+      reasons.push(reason)
+      requestShadowUpdate(shadowMap, window)
+    })
+
+    notifyShadowUpdateRequested('motion')
+    expect(shadowMap.needsUpdate).toBe(true)
+    expect(window.framesRemaining).toBe(SHADOW_SETTLE_FRAMES)
+
+    shadowMap.needsUpdate = false
+    notifyShadowUpdateRequested('motion-settled')
+    expect(shadowMap.needsUpdate).toBe(true)
+    expect(window.framesRemaining).toBe(SHADOW_SETTLE_FRAMES)
+    expect(reasons).toEqual(['motion', 'motion-settled'])
+    unsubscribe()
+  })
+
+  it('requests a final shadow refresh when a glide completes or is interrupted', () => {
+    expect(shouldRefreshShadowAfterMotion(1, 0)).toBe(true)
+    expect(shouldRefreshShadowAfterMotion(3, 0)).toBe(true)
+    expect(shouldRefreshShadowAfterMotion(1, 1)).toBe(false)
+    expect(shouldRefreshShadowAfterMotion(0, 0)).toBe(false)
+  })
+
+  it('disables shadow casting for current and later-mounted preview models', () => {
+    const preview = new Group()
+    preview.castShadow = true
+    const initialModel = new Mesh(new BoxGeometry(), new MeshBasicMaterial())
+    initialModel.castShadow = true
+    preview.add(initialModel)
+
+    disableShadowCasting(preview)
+
+    expect(preview.castShadow).toBe(false)
+    expect(initialModel.castShadow).toBe(false)
+
+    const lateModel = new Mesh(new BoxGeometry(), new MeshBasicMaterial())
+    lateModel.castShadow = true
+    preview.add(lateModel)
+    disableShadowCasting(preview)
+    expect(lateModel.castShadow).toBe(false)
+
+    initialModel.geometry.dispose()
+    initialModel.material.dispose()
+    lateModel.geometry.dispose()
+    lateModel.material.dispose()
   })
 
   it('requests a refresh when a preloaded model mounts after loading is idle', () => {

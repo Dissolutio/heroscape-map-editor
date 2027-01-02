@@ -17,7 +17,9 @@ the source before relying on it.
 
 ## Checks
 
-These match CI (`.github/workflows/ci.yml`):
+These match CI (`.github/workflows/ci.yml`). The `pre-push` hook in
+`.githooks/` runs the lint and format checks; don't skip it, and don't pipe a
+check through `tail` or `grep` in a way that hides its exit code.
 
 - `npx @biomejs/biome lint ./src ./e2e playwright.config.ts`
 - `npx @biomejs/biome format ./src ./e2e playwright.config.ts` (add `--write`
@@ -26,11 +28,11 @@ These match CI (`.github/workflows/ci.yml`):
 - `npx tsc -b` and `npx tsc -p e2e`
 - `npm test` (Vitest) and `npm run build`
 
-CI runs the e2e suite in 5 shards on every PR into `dev`. Agents on the
-owner's machine don't run it locally (it takes about 40 minutes there).
-They run any checks they need locally, then push, report and stop. They
-never wait for or watch cloud CI on a PR; the PM reviews CI and re-prompts
-if more is needed.
+The browser tests in `e2e/` are a handful on purpose: the app opens, a piece can
+be placed on a phone, and saving, loading, sharing and exporting work. **Don't
+add browser tests unless the owner asks.** Run `npm run test:e2e:smoke` when a
+change touches the UI or the map. After pushing, report and stop; don't wait
+for CI.
 
 ## Project decisions
 

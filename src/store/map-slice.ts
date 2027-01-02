@@ -5,6 +5,19 @@ import { nanoid } from 'nanoid'
 import { enqueueSnackbar } from 'notistack'
 import type { StateCreator } from 'zustand'
 import { addPiece } from '../data/addPiece'
+import type { LaurAddonAim } from '../data/laurAddonPlacement'
+import {
+  type PlacementPolicy,
+  evaluatePlacementPlan,
+  isPlacementBlocked,
+  placementBlockedMessages,
+  resolvePlacementPlan,
+} from '../data/placement'
+import {
+  getDisplayedLevelAtPlacement,
+  getPieceDisplayedLevel,
+  isAtRequestedLevel,
+} from '../data/placementLevels'
 import {
   findIdenticalPiece,
   IDENTICAL_PIECE_MESSAGE,
@@ -13,10 +26,20 @@ import { getNewPieceSizeForPenMode } from '../data/flatPieceSizes'
 import { getPieceEdgeId } from '../data/hexGrid/pieceFeatures'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import { type MovePieceArgs, applyPieceMoves } from '../data/movePieces'
+import {
+  keepUnchangedHexes,
+  keepUnchangedList,
+  keepUnchangedPieces,
+} from '../data/keepUnchanged'
 import { filterVisibleObjectiveMarkerUIDs } from '../data/objectiveMarkerVisibility'
 import { floatOverlaysWithChangedLand } from '../data/floatingOverlays'
 import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement'
 import { mapTableHexes } from '../data/fitMapToPieces'
+import {
+  getSymmetryGuideSettingsForMap,
+  transformSymmetryGuideCenter,
+  type SymmetryGuideTransform,
+} from '../data/symmetryGuide'
 import { findVoidMatLayoutForMarkers, getVoidMatHexes } from '../data/voidMat'
 import {
   type NewObjectiveMarker,
@@ -52,6 +75,7 @@ import { HexTerrain, Pieces } from '../types'
 import type {
   AddRemovePieceError,
   BoardPiece,
+  BoardHex,
   CubeCoordinate,
   MapState,
   Piece,
@@ -59,10 +83,12 @@ import type {
 import { PiecePrefixes } from '../types'
 import { normalizeBoardPieces } from '../utils/map-utils'
 import { normalizePieceInventory } from '../utils/piece-inventory'
+import { triggerHaptic } from '../utils/haptics'
 import {
   getAvailableLandPrefixesForInventory,
   getAvailableLandPrefixesForSets,
   getEffectiveTerrainConstraintInventory,
+  isTerrainUnlimited,
 } from '../utils/terrain-constraints'
 import { clearGlobalMaterialCache } from '../world/models/materials'
 import type { AppState } from './store'
@@ -106,7 +132,15 @@ function getPreferredConstrainedPenMode(setsUsed?: string[]) {
   const preferred = preferredConstrainedPenModes.find((prefix) =>
     availablePrefixes.has(prefix),
   )
-  return preferred ?? [...availablePrefixes][0]
+  return (
+    preferred ??
+    [...availablePrefixes].find(
+      (prefix) =>
+        prefix !== PiecePrefixes.generic &&
+        prefix !== PiecePrefixes.genericFluid,
+    ) ??
+    [...availablePrefixes].find((prefix) => prefix === PiecePrefixes.generic)
+  )
 }
 
 function getPreferredConstrainedPenModeFromInventory(
@@ -121,7 +155,15 @@ function getPreferredConstrainedPenModeFromInventory(
   const preferred = preferredConstrainedPenModes.find((prefix) =>
     availablePrefixes.has(prefix),
   )
-  return preferred ?? [...availablePrefixes][0]
+  return (
+    preferred ??
+    [...availablePrefixes].find(
+      (prefix) =>
+        prefix !== PiecePrefixes.generic &&
+        prefix !== PiecePrefixes.genericFluid,
+    ) ??
+    [...availablePrefixes].find((prefix) => prefix === PiecePrefixes.generic)
+  )
 }
 
 function getDefaultSizeForLandPrefix(prefix: string) {
@@ -145,6 +187,8 @@ export interface MapSlice extends MapState {
   movePieces: (args: {
     moves: MovePieceArgs[]
     preserveRotationPivot?: boolean
+    preserveExactLevels?: boolean
+    keepMovedOverlaysAtRequestedLevel?: boolean
   }) => void
   addObjectiveMarker: (marker: NewObjectiveMarker) => string | undefined
   updateObjectiveMarker: (
@@ -153,7 +197,11 @@ export interface MapSlice extends MapState {
       Pick<ObjectiveMarker, 'size' | 'rotation' | 'style' | 'content' | 'name'>
     >,
   ) => void
-  moveObjectiveMarker: (uid: string, anchor: ObjectiveMarkerAnchor) => void
+  moveObjectiveMarker: (
+    uid: string,
+    anchor: ObjectiveMarkerAnchor,
+    rotation?: ObjectiveMarker['rotation'],
+  ) => void
   removeObjectiveMarker: (uid: string) => void
   loadMap: (
     map: MapState & { dimensionsAdjusted?: boolean },
@@ -173,6 +221,7 @@ export interface MapSlice extends MapState {
 
 export type LoadMapOptions = {
   holdAutosave?: boolean
+  symmetryGuideTransform?: SymmetryGuideTransform
 }
 
 type PaintTileArgs = {
@@ -180,6 +229,13 @@ type PaintTileArgs = {
   clickedHexCoords: CubeCoordinate
   altitude: number
   rotation: number
+  placementPolicy?: PlacementPolicy
+  placementRequest?: {
+    pointerHex: BoardHex
+    rotation: number
+    worldPoint?: { x: number; z: number }
+    laurAddonAim?: LaurAddonAim | null
+  }
   automaticBases?: {
     piece: Piece
     clickedHexCoords: CubeCoordinate
@@ -239,17 +295,82 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: draft.boardPieces,
           boardHexes: draft.boardHexes,
+          hexMap: draft.hexMap,
         })
       }),
     ),
   paintTile: ({
     piece,
-    clickedHexCoords,
-    altitude,
-    rotation,
-    automaticBases,
+    clickedHexCoords: initialCoords,
+    altitude: initialAltitude,
+    rotation: initialRotation,
+    automaticBases: initialBases,
+    placementPolicy,
+    placementRequest,
   }: PaintTileArgs): AddRemovePieceError => {
     let error: AddRemovePieceError
+    let clickedHexCoords = initialCoords
+    let altitude = initialAltitude
+    let rotation = initialRotation
+    let automaticBases = initialBases
+    if (placementPolicy?.mode === 'exact' && placementRequest) {
+      const state = get()
+      if (
+        state.cameraMode !== 'birdsEye' ||
+        state.viewingLevel !== placementPolicy.displayedLevel
+      ) {
+        triggerHaptic('placementRefused', state.isVibrationEnabled)
+        return { message: 'The viewing level changed before placement' }
+      }
+      const board = {
+        boardHexes: state.boardHexes,
+        boardPieces: state.boardPieces,
+        hexMap: state.hexMap,
+        setsUsed: state.hexMap.setsUsed,
+      }
+      const plan = resolvePlacementPlan(
+        piece,
+        placementRequest.pointerHex,
+        placementRequest.rotation,
+        board,
+        {
+          policy: placementPolicy,
+          worldPoint: placementRequest.worldPoint,
+          laurAddonAim: placementRequest.laurAddonAim,
+        },
+      )
+      if (isPlacementBlocked(plan.resolution)) {
+        triggerHaptic('placementRefused', state.isVibrationEnabled)
+        return {
+          message:
+            placementBlockedMessages[plan.resolution.blocked] ??
+            'This piece cannot be placed on that surface',
+        }
+      }
+      const evaluation = evaluatePlacementPlan(board, plan, {
+        glyphsFollowLand: state.isOverlayPiecesFollowLand,
+      })
+      if (evaluation.status === 'blocked') {
+        triggerHaptic('placementRefused', state.isVibrationEnabled)
+        return {
+          message:
+            placementBlockedMessages[
+              evaluation.reason as keyof typeof placementBlockedMessages
+            ] ??
+            evaluation.reason ??
+            'This placement is not allowed',
+        }
+      }
+      clickedHexCoords = plan.resolution.coords
+      altitude = plan.resolution.altitude
+      rotation = plan.resolution.rotation
+      automaticBases = plan.automaticBases?.map((base) => ({
+        piece: base.piece,
+        clickedHexCoords: base.coords,
+        altitude: base.altitude,
+        rotation: base.rotation,
+      }))
+    }
     const uid = nanoid(10)
     const automaticBaseUIDs = automaticBases?.map(() => nanoid(10)) ?? []
     get().pushPendingUndoSelectionRestore({
@@ -265,6 +386,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
             piece: automaticBase.piece,
             boardHexes,
             boardPieces,
+            hexMap: draft.hexMap,
             pieceCoords: automaticBase.clickedHexCoords,
             placementAltitude: automaticBase.altitude,
             rotation: automaticBase.rotation,
@@ -279,6 +401,29 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           boardHexes = baseResult.newBoardHexes
           boardPieces = baseResult.newBoardPieces
         }
+        if (placementPolicy?.mode === 'exact') {
+          const actualLevel = getDisplayedLevelAtPlacement(
+            piece,
+            clickedHexCoords,
+            rotation,
+            altitude,
+            { boardHexes, boardPieces, hexMap: draft.hexMap },
+          )
+          if (
+            state.cameraMode !== 'birdsEye' ||
+            state.viewingLevel !== placementPolicy.displayedLevel ||
+            !isAtRequestedLevel(
+              piece,
+              actualLevel,
+              placementPolicy.displayedLevel,
+            )
+          ) {
+            error = {
+              message: 'This piece cannot be placed exactly on that level',
+            }
+            return
+          }
+        }
         const {
           newBoardHexes,
           newBoardPieces,
@@ -288,6 +433,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           piece,
           boardHexes,
           boardPieces,
+          hexMap: draft.hexMap,
           pieceCoords: clickedHexCoords,
           placementAltitude: altitude,
           rotation,
@@ -300,10 +446,13 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         })
         error = addPieceError
         if (error?.message === IDENTICAL_PIECE_MESSAGE) return
-        draft.viewingLevel = getViewingLevelAfterPlacing(
-          state.viewingLevel,
-          surfaceAltitude,
-        )
+        if (error && placementPolicy?.mode === 'exact') return
+        if (placementPolicy?.mode !== 'exact') {
+          draft.viewingLevel = getViewingLevelAfterPlacing(
+            state.viewingLevel,
+            surfaceAltitude,
+          )
+        }
         draft.boardHexes = newBoardHexes
         let nextBoardPieces = newBoardPieces
         if (draft.isOverlayPiecesFollowLand) {
@@ -312,6 +461,8 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
             boardHexes: newBoardHexes,
             boardPieces: newBoardPieces,
             objectiveMarkers: draft.hexMap.objectiveMarkers,
+            excludePieceUIDs:
+              placementPolicy?.mode === 'exact' ? new Set([uid]) : undefined,
           })
           nextBoardPieces = floating.boardPieces
           if (floating.objectiveMarkers !== draft.hexMap.objectiveMarkers) {
@@ -328,6 +479,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: nextBoardPieces,
           boardHexes: newBoardHexes,
+          hexMap: draft.hexMap,
         })
       })
     })
@@ -340,6 +492,9 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           pieceUIDs: [...automaticBaseUIDs, uid],
         },
       })
+      triggerHaptic('piecePlaced', get().isVibrationEnabled)
+    } else {
+      triggerHaptic('placementRefused', get().isVibrationEnabled)
     }
     return error
   },
@@ -401,6 +556,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: nextBoardPieces,
           boardHexes: rebuilt.boardHexes,
+          hexMap: draft.hexMap,
         })
       })
     })
@@ -476,6 +632,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
               piece: piecesSoFar[Pieces.voidMarker],
               boardHexes: workingHexes,
               boardPieces: workingPieces,
+              hexMap: draft.hexMap,
               pieceCoords: coords,
               placementAltitude: currentMat.altitude,
               rotation: currentMat.rotation,
@@ -506,6 +663,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: rebuilt.boardPieces,
           boardHexes: rebuilt.boardHexes,
+          hexMap: draft.hexMap,
         })
         draft.selectedPieceIDs = markerUIDs
         draft.rotationPivot = null
@@ -567,6 +725,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           piece: piecesSoFar[Pieces.voidMat],
           boardHexes: workingHexes,
           boardPieces: workingPieces,
+          hexMap: draft.hexMap,
           pieceCoords: layout.pieceCoords,
           placementAltitude: 0,
           rotation: layout.rotation,
@@ -587,6 +746,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: rebuilt.boardPieces,
           boardHexes: rebuilt.boardHexes,
+          hexMap: draft.hexMap,
         })
         draft.selectedPieceIDs = [matUID]
         draft.rotationPivot = null
@@ -708,6 +868,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
             piece: targetPiece,
             boardHexes: removeResult.newBoardHexes,
             boardPieces: removeResult.newBoardPieces,
+            hexMap: draft.hexMap,
             pieceCoords: boardPiece.pieceCoords,
             placementAltitude: boardPiece.altitude,
             rotation: boardPiece.rotation,
@@ -766,6 +927,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
             boardPieces: workingPieces,
             boardHexes: rebuilt.boardHexes,
+            hexMap: draft.hexMap,
           })
         }
       })
@@ -784,9 +946,13 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
   movePieces: ({
     moves,
     preserveRotationPivot = false,
+    preserveExactLevels = false,
+    keepMovedOverlaysAtRequestedLevel = false,
   }: {
     moves: MovePieceArgs[]
     preserveRotationPivot?: boolean
+    preserveExactLevels?: boolean
+    keepMovedOverlaysAtRequestedLevel?: boolean
   }) => {
     const stateBeforeMove = get()
     const piecesBeforeMove = stateBeforeMove.boardPieces
@@ -898,6 +1064,26 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           draft.isOverlayPiecesFollowLand,
         )
         if (!moved) return
+        if (
+          preserveExactLevels &&
+          effectiveMoves.some((move) => {
+            const before = state.boardPieces.find(
+              (piece) => piece.uid === move.uid,
+            )
+            const after = moved.boardPieces.find(
+              (piece) => piece.uid === move.uid,
+            )
+            const piece = before && piecesSoFar[before.inventoryID]
+            if (!before || !after || !piece) return true
+            const from = getPieceDisplayedLevel(piece, before, state)
+            const to = getPieceDisplayedLevel(piece, after, moved)
+            // A lone fluid tile may settle; a group keeps its shape.
+            return movesWithSeats.length === 1
+              ? !isAtRequestedLevel(piece, to, from)
+              : to !== from
+          })
+        )
+          return
         let nextBoardPieces = moved.boardPieces
         if (draft.isOverlayPiecesFollowLand) {
           const floating = floatOverlaysWithChangedLand({
@@ -905,6 +1091,10 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
             boardHexes: moved.boardHexes,
             boardPieces: moved.boardPieces,
             objectiveMarkers: draft.hexMap.objectiveMarkers,
+            excludePieceUIDs:
+              preserveExactLevels || keepMovedOverlaysAtRequestedLevel
+                ? new Set(effectiveMoves.map((move) => move.uid))
+                : undefined,
           })
           nextBoardPieces = floating.boardPieces
           if (floating.objectiveMarkers !== draft.hexMap.objectiveMarkers) {
@@ -925,19 +1115,37 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
               )
             : null
         }
-        draft.boardHexes = moved.boardHexes
-        draft.boardPieces = nextBoardPieces
-        draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
+        draft.boardHexes = keepUnchangedHexes(
+          state.boardHexes,
+          moved.boardHexes,
+        )
+        draft.boardPieces = keepUnchangedPieces(
+          state.boardPieces,
           nextBoardPieces,
-          draft.isOverlayPiecesFollowLand,
-          draft.hexMap.objectiveMarkers,
         )
-        draft.unsupportedPieceUIDs = moved.unsupportedPieceUIDs
+        draft.conflictedPieceUIDs = keepUnchangedList(
+          state.conflictedPieceUIDs,
+          moved.canReuseConflicts &&
+            nextBoardPieces === moved.boardPieces &&
+            !draft.hexMap.objectiveMarkers?.length
+            ? moved.conflictedPieceUIDs
+            : computeConflictedPieceUIDs(
+                nextBoardPieces,
+                draft.isOverlayPiecesFollowLand,
+                draft.hexMap.objectiveMarkers,
+              ),
+        )
+        draft.unsupportedPieceUIDs = keepUnchangedList(
+          state.unsupportedPieceUIDs,
+          moved.unsupportedPieceUIDs,
+        )
         // same as painting: keep a piece moved up into view
-        draft.viewingLevel = getViewingLevelAfterPlacing(
-          state.viewingLevel,
-          moved.highestSurfaceAltitude,
-        )
+        if (state.cameraMode !== 'birdsEye') {
+          draft.viewingLevel = getViewingLevelAfterPlacing(
+            state.viewingLevel,
+            moved.highestSurfaceAltitude,
+          )
+        }
       })
     })
     get().clearPendingUndoSelectionRestore()
@@ -1019,7 +1227,8 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
     const placement = getObjectiveMarkerPlacementStatus({
       marker: normalized,
       boardHexes: state.boardHexes,
-      mapHexIDs: new Set(mapTableHexes(state.hexMap)),
+      mapHexIDs: mapTableHexes(state.hexMap),
+      hexMap: state.hexMap,
       markers: existing,
       boardPieces: state.boardPieces,
       followLand: state.isOverlayPiecesFollowLand,
@@ -1061,7 +1270,8 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
     const placement = getObjectiveMarkerPlacementStatus({
       marker: normalized,
       boardHexes: state.boardHexes,
-      mapHexIDs: new Set(mapTableHexes(state.hexMap)),
+      mapHexIDs: mapTableHexes(state.hexMap),
+      hexMap: state.hexMap,
       markers: existing,
       boardPieces: state.boardPieces,
       followLand: state.isOverlayPiecesFollowLand,
@@ -1092,19 +1302,20 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
       selection: { pieceUIDs: [], objectiveMarkerUID: uid },
     })
   },
-  moveObjectiveMarker: (uid, anchor) => {
+  moveObjectiveMarker: (uid, anchor, rotation) => {
     const existing = get().hexMap.objectiveMarkers ?? []
     const state = get()
     const current = existing.find((marker) => marker.uid === uid)
     if (!current) return
     const [normalized] = normalizeObjectiveMarkers([
-      { ...current, anchor, uid },
+      { ...current, anchor, uid, rotation: rotation ?? current.rotation },
     ])
     if (!normalized) return
     const placement = getObjectiveMarkerPlacementStatus({
       marker: normalized,
       boardHexes: state.boardHexes,
-      mapHexIDs: new Set(mapTableHexes(state.hexMap)),
+      mapHexIDs: mapTableHexes(state.hexMap),
+      hexMap: state.hexMap,
       markers: existing,
       boardPieces: state.boardPieces,
       followLand: state.isOverlayPiecesFollowLand,
@@ -1200,6 +1411,9 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           customConstraintInventory: draft.customConstraintInventory,
           userPieceInventory: draft.userPieceInventory,
         })
+        if (isTerrainUnlimited(draft.terrainConstraintSource, val)) {
+          return
+        }
         const constrainedPenMode =
           draft.terrainConstraintSource === 'setsUsed'
             ? getPreferredConstrainedPenMode(val)
@@ -1222,6 +1436,14 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
   syncTerrainConstraintPenMode: () =>
     set((state) => {
       return produce(state, (draft) => {
+        if (
+          isTerrainUnlimited(
+            draft.terrainConstraintSource,
+            draft.hexMap.setsUsed,
+          )
+        ) {
+          return
+        }
         const constrainedInventory = getEffectiveTerrainConstraintInventory({
           setsUsed: draft.hexMap.setsUsed,
           terrainConstraintSource: draft.terrainConstraintSource,
@@ -1269,6 +1491,23 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
     const hexMap = isEqual(current.hexMap, mapState.hexMap)
       ? current.hexMap
       : mapState.hexMap
+    // Only a move of this same map moves the center. A page load also comes
+    // through here, before the map is set: the guide saved for it must stay.
+    const currentSymmetryGuide = getSymmetryGuideSettingsForMap(
+      current.symmetryGuide,
+      current.hexMap,
+    )
+    const symmetryGuide =
+      options.symmetryGuideTransform && current.hexMap.id === mapState.hexMap.id
+        ? {
+            ...currentSymmetryGuide,
+            center: transformSymmetryGuideCenter(
+              currentSymmetryGuide.center,
+              currentSymmetryGuide.layout,
+              options.symmetryGuideTransform,
+            ),
+          }
+        : getSymmetryGuideSettingsForMap(current.symmetryGuide, mapState.hexMap)
     // A map with community custom (VC) pieces turns Include VC unit/terrain
     // data on. It is a setting, not map state: no undo step, no autosave.
     const turnsOnVC =
@@ -1296,6 +1535,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.boardHexes = boardHexes
         draft.hexMap = hexMap
         draft.boardPieces = boardPieces
+        draft.symmetryGuide = symmetryGuide
         draft.savedSelections = pruneSavedSelections(
           normalizeSavedSelections(mapState.savedSelections),
           new Set(mapState.boardPieces.map((piece) => piece.uid)),
@@ -1307,6 +1547,9 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         )
         draft.selectedObjectiveMarkerUID = null
         draft.rotationPivot = null
+        draft.isPickingSymmetryCenter = false
+        draft.symmetryGuidePreviewCenter = null
+        draft.symmetryGuideCenterBeforePick = null
         draft.conflictedPieceUIDs = computeConflictedPieceUIDs(
           mapState.boardPieces,
           draft.isOverlayPiecesFollowLand,
@@ -1315,6 +1558,7 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
         draft.unsupportedPieceUIDs = getUnsupportedPieceUIDs({
           boardPieces: mapState.boardPieces,
           boardHexes,
+          hexMap: mapState.hexMap,
         })
         draft.isAutosaveHeld = options.holdAutosave ?? false
         draft.mapLoadRevision += 1
@@ -1326,6 +1570,10 @@ const createMapSlice: StateCreator<AppState, [], [], MapSlice> = (
           userPieceInventory: draft.userPieceInventory,
         })
         if (
+          !isTerrainUnlimited(
+            draft.terrainConstraintSource,
+            mapState.hexMap?.setsUsed,
+          ) &&
           !getAvailableLandPrefixesForInventory(constrainedInventory).has(
             draft.lastPenMode,
           )
