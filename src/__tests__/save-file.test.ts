@@ -44,7 +44,7 @@ describe('saving a file in the desktop app', () => {
   })
 
   it('says so when the file could not be written', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockReturnValue(undefined)
     save.mockResolvedValue('/media/full/map.json')
     writeFile.mockRejectedValue('no space left')
     expect(await saveFile('map.json', new Blob(['{}']))).toBe(false)
