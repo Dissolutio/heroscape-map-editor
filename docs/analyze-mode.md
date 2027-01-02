@@ -181,8 +181,34 @@ height and overhang assumptions. Project Hexagon's private sight work and
 Hexopolis were reviewed read-only. This implementation uses Hexoscape's
 own terrain data and does not copy their code or assets.
 
+## Contested ground
+
+Open **Analyze Map → Contested ground** and select the players, figure
+movement and height, and a one-to-three-activation horizon. Each player
+starts from its best usable marked space. A space is colored and labeled for
+the earliest player, marked with an equals sign for a tie, or shown in gray
+when nobody reaches it within the limit. The counts include the starting
+spaces at turn zero. Multiple player counts and disconnected start-zone
+patches are supported.
+
+Choose a space on the map or in the **Inspect a space** selector to see each
+player's earliest arrival and an example route. Route colors are labeled in
+the legend. **Results by space** provides the same ownership and arrival
+information in text. Missing or unsupported start spaces are reported and
+can make the comparison incomplete.
+
+Enable **Show sight from the inspected space** to mark and list spaces that
+the generic figure can see from there. This uses the geometric line-of-sight
+estimate and the same figure height at both ends. Sight does not change
+arrival times and does not imply that a space is in attack range. The
+comparison represents independent alternatives for one figure per player.
+It does not simulate initiative, opposing figures, attacks or engagement.
+Movement, flying, obstacles and sight retain the assumptions described in
+the sections below.
+
 ## Contents
 
+- [Contested ground](#contested-ground)
 - [Sight in threat overlays](#sight-in-threat-overlays)
 - [Geometric line of sight](#geometric-line-of-sight)
 - [Opening and revisiting the report](#opening-and-revisiting-the-report)

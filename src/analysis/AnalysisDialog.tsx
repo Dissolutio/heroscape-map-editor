@@ -31,6 +31,7 @@ import {
 } from './MovementPanel'
 import { DoublePanel } from './DoublePanel'
 import { SightPanel } from './SightPanel'
+import { ContestedPanel } from './ContestedPanel'
 import { sightScene } from './sight'
 import { sightKey } from './threatSight'
 import { useThreatSight } from './useThreatSight'
@@ -41,6 +42,7 @@ const sections = [
   'Glyph access',
   'Start zones',
   'Movement',
+  'Contested ground',
   'Double-space movement',
   'Line of sight',
   'Ranged threat',
@@ -356,7 +358,16 @@ export default function AnalysisDialog() {
               (small && !expanded ? 'overflow-y-auto' : 'flex')
             }
           >
-            {section === 'Line of sight' ? (
+            {section === 'Contested ground' ? (
+              <ContestedPanel
+                mapId={map.id}
+                hexes={hexes}
+                pieces={pieces}
+                report={report}
+                profile={movement}
+                adjust={adjust}
+              />
+            ) : section === 'Line of sight' ? (
               <SightPanel mapId={map.id} hexes={hexes} pieces={pieces} />
             ) : section === 'Double-space movement' && board ? (
               <DoublePanel board={board} profile={movement} update={adjust} />

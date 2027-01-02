@@ -372,3 +372,89 @@ test('sight filters Krav and Zelrig targets and exposes readable results', async
   await dialog.getByLabel('Check line of sight').check()
   await expect(dialog.getByRole('status')).toContainText('Sight checked')
 })
+
+test('contested ground compares starts, shows routes and optional sight on desktop and phone', async ({
+  page,
+}) => {
+  const ids = [
+    ...Array.from({ length: 5 }, (_, q) => `0~${q}~2~0~g1`),
+    '1~0~2~0~z1',
+    '1~4~2~0~z3',
+  ]
+  await page.goto(mapUrl(FIXTURE_HEX_MAP, ids))
+  await waitForAppReady(page)
+  await page.keyboard.press('Alt+a')
+  const dialog = page.getByRole('dialog')
+  await dialog
+    .getByRole('button', { name: 'Contested ground', exact: true })
+    .click()
+  await dialog.getByRole('spinbutton', { name: 'Move', exact: true }).fill('2')
+  await expect(dialog.getByText('Arrival calculations complete.')).toBeVisible()
+  await dialog
+    .getByLabel('Inspect a space')
+    .selectOption({ label: '(2,2) level 1' })
+  await expect(
+    dialog.getByText(/Tie · Player 1, Player 3/).first(),
+  ).toBeVisible()
+  await expect(
+    dialog.getByText(/Player 1: turn 1 · Player 3: turn 1/).first(),
+  ).toBeVisible()
+  await expect(dialog.locator('svg polyline')).toHaveCount(4)
+  await dialog.getByLabel('Show sight from the inspected space').check()
+  await expect(dialog.getByText(/Sight checked for 4 spaces/)).toBeVisible()
+  await dialog.getByText('Results by space').click()
+  await expect(
+    dialog.getByRole('button', { name: /\(0,2\).*sight visible/ }),
+  ).toBeVisible()
+  await dialog
+    .getByRole('checkbox', { name: 'Player 3', exact: true })
+    .uncheck()
+  await expect(
+    dialog.getByText(
+      'Choose another player to compare. One player’s reach is shown.',
+    ),
+  ).toBeVisible()
+  await expect(dialog.getByText('Arrival calculations complete.')).toBeVisible()
+  await expect(dialog.getByText(/Player 1 first/).first()).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(
+    dialog.getByRole('combobox', { name: 'Report section' }),
+  ).toHaveValue('Contested ground')
+  await expect(dialog.getByLabel('Inspect a space')).toHaveValue('2,2@1')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Alt+a')
+  await expect(dialog.getByLabel('Inspect a space')).toHaveValue('2,2@1')
+  await expect(
+    dialog.getByLabel('Show sight from the inspected space'),
+  ).toBeChecked()
+})
+
+test('contested ground reports blocked sight without changing arrival ownership', async ({
+  page,
+}) => {
+  const ids = [
+    ...Array.from({ length: 5 }, (_, q) => `0~${q}~2~0~g1`),
+    ...Array.from({ length: 5 }, (_, i) => `${i + 1}~2~2~0~r1`),
+    '1~0~2~0~z1',
+    '1~4~2~0~z3',
+  ]
+  await page.goto(mapUrl(FIXTURE_HEX_MAP, ids))
+  await waitForAppReady(page)
+  await page.keyboard.press('Alt+a')
+  const dialog = page.getByRole('dialog')
+  await dialog
+    .getByRole('button', { name: 'Contested ground', exact: true })
+    .click()
+  await expect(dialog.getByText('Arrival calculations complete.')).toBeVisible()
+  await dialog
+    .getByLabel('Inspect a space')
+    .selectOption({ label: '(0,2) level 1' })
+  await expect(dialog.getByText(/Player 1 first/).first()).toBeVisible()
+  await dialog.getByLabel('Show sight from the inspected space').check()
+  await expect(dialog.getByText(/Sight checked for/)).toBeVisible()
+  await dialog.getByText('Results by space').click()
+  await expect(
+    dialog.getByRole('button', { name: /\(4,2\).*sight blocked by/ }),
+  ).toBeVisible()
+  await expect(dialog.getByText(/Player 1 first/).first()).toBeVisible()
+})

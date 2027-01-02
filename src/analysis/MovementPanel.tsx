@@ -196,9 +196,11 @@ function mapPoint(space: Surface, board?: Board) {
 export function RouteLines({
   routes,
   board,
+  colors,
 }: {
   routes: Route[]
   board?: Board
+  colors?: string[]
 }) {
   return (
     <g pointerEvents="none">
@@ -221,7 +223,9 @@ export function RouteLines({
               <polyline points={points} stroke="#1e293b" strokeWidth=".21" />
               <polyline
                 points={points}
-                stroke={i % 2 ? '#67e8f9' : '#fde047'}
+                stroke={
+                  colors?.[i % colors.length] ?? (i % 2 ? '#67e8f9' : '#fde047')
+                }
                 strokeWidth=".12"
                 strokeDasharray={n % 2 ? '.22 .08' : undefined}
               />
