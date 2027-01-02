@@ -111,9 +111,7 @@ export function ConvertTerrainQuickSelect({
     canConvertVoidMarkersToMat,
   } = availability
   const useLegacyStartZones = useBoundStore((s) => s.useLegacyStartZones)
-  const toggleIsEditMapDialogOpen = useBoundStore(
-    (s) => s.toggleIsEditMapDialogOpen,
-  )
+  const openTerrainConstraints = useBoundStore((s) => s.openTerrainConstraints)
   const convertTerrainForPieces = useBoundStore(
     (s) => s.convertTerrainForPieces,
   )
@@ -339,7 +337,7 @@ export function ConvertTerrainQuickSelect({
                     variant="outline"
                     onClick={(event) => {
                       event.stopPropagation()
-                      toggleIsEditMapDialogOpen(true)
+                      openTerrainConstraints()
                     }}
                   >
                     Edit Constraints
