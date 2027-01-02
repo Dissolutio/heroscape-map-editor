@@ -1255,6 +1255,7 @@ describe('settings persistence', () => {
       'pendingUndoSelectionRestore',
       'currentDialog',
       'cropDialogReturnToEditMap',
+      'isOpeningTerrainConstraints',
       'isTakingPicture',
       'actionLog',
       'actionLogUndoStack',

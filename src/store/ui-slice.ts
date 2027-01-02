@@ -186,6 +186,9 @@ export interface UISlice {
   closeCropMapPortraitDialog: () => void
   toggleIsNewMapDialogOpen: (b: boolean) => void
   toggleIsEditMapDialogOpen: (b: boolean) => void
+  /** Edit Map is to open with its terrain constraints open, too. */
+  isOpeningTerrainConstraints: boolean
+  openTerrainConstraints: () => void
   toggleIsPieceInventoryDialogOpen: (b: boolean) => void
 
   // WORLD STATE
@@ -1461,8 +1464,12 @@ const createUISlice: StateCreator<
     set(
       produce((s) => {
         s.currentDialog = b ? DIALOGS.editMap : ''
+        s.isOpeningTerrainConstraints = false
       }),
     ),
+  isOpeningTerrainConstraints: false,
+  openTerrainConstraints: () =>
+    set({ currentDialog: DIALOGS.editMap, isOpeningTerrainConstraints: true }),
   toggleIsPieceInventoryDialogOpen: (b: boolean) =>
     set(
       produce((s) => {

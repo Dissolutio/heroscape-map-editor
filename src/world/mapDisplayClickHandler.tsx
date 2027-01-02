@@ -422,9 +422,20 @@ export function warnNoPiecesLeft(
 ) {
   if (getPiecesLeft(currentState, piece.id) !== 0) return
   enqueueSnackbar({
-    message: `No ${piece.title} left. This map is limited to the terrain you chose.`,
+    message: `No ${piece.title} left in this map's terrain.`,
     variant: 'warning',
-    autoHideDuration: 5000,
+    autoHideDuration: 8000,
+    action: (key) => (
+      <Button
+        variant="plain"
+        onClick={() => {
+          closeSnackbar(key)
+          useBoundStore.getState().openTerrainConstraints()
+        }}
+      >
+        Change terrain
+      </Button>
+    ),
     // One message for a whole paint stroke
     key: 'terrain-limit-reached',
     preventDuplicate: true,
