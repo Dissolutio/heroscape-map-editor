@@ -1,17 +1,17 @@
-Jan-01-2026
+Jan-01-2027
 TLDR: A new layout for desktop and phones. Drag pieces onto the map. A 2D builder. Maps without edges. 'My maps' keeps every map you make. A symmetry guide. A new way to take map pictures. Left-handed mode. QR code map share.
 
-- **Build dock**: All the pieces are at the bottom of the screen, with pictures. Drag one onto the map, or press Paint to place many. The Active Piece shows what you're holding. If your map uses only a few terrain sets, the dock shows just those pieces.
-- **Made for phones**: Its own layout held upright and sideways, and a left-handed option in Settings. Drag pieces with one finger, pan and zoom with two.
+- **Build dock**: All the pieces are at the bottom of the screen, with pictures. Drag one onto the map, or press Paint to place many. Display pieces categorized or all laid out.
+- **Made for phones**: Looks great on mobile portrait and landscape, and a left-handed option in Settings. Drag pieces with one finger, pan and zoom with two.
 - **2D Builder**: Switch at the top. In 2D you see the map from above, one level at a time. (Like VirtualScape)
 - **Maps without edges**: New maps have no border, so just start building. Exports are cropped to what you built. Infinity/rectangle/hexagon: Pick it in New Map, or convert your map later.
 - **My maps**: Every map you make or change is kept on your device, so starting a new one doesn't lose the last. Safari deletes them after 7 days without a visit, so download the ones you care about.
 - **Symmetry guide**: Mirrored and turned layouts. It shows which hexes the other side still needs. Turn it on in New Map or in Settings.
-- **Take a map picture**: The camera-with-flash button hides everything but your map. Line up the shot, then download, copy or share it.
+- **Take a picture flow**: The camera-with-flash button hides everything but your map. Line up the shot, then download, copy or share it.
 - **QR Code share**: Easy to add a map to your phone from desktop, or share a map between phones.
 - **3D camera**: 3D opens in perspective, with a lens that fits your screen. Change it in Settings on any graphics level. Used Hexoscape before? Press "Reset camera settings" in Settings to try it. The hand button turns off dragging pieces, so you can move the camera from anywhere.
 - **Turn and shift the whole map**: Resize / Shift turns the whole map in 60 degree steps. The arrows follow the camera.
-- **Select more, faster**: Shift-drag a box, or use Box select on a phone. Right-click: Select with everything on top.
+- **Select more, faster**: Shift-drag a box, or use Box select on a phone. Right-click: Select with everything on top. Ctrl-drag: Drag a box to deselect. On phones, use the Select / Deselect switch.
 - **Rotate**: Scroll the mouse wheel over a selected piece to turn it. Pieces turn and move smoothly.
 - **Easier to read**: Conflicts are red and unsupported pieces amber, with the reason before you place them. Selected pieces keep their own colors.
 - **Glyphs**: 22 more glyphs, sticker art in 3D, and corrected texts. Thank you heroscapehelper.com and heroscape.org!
