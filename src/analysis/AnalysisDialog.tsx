@@ -130,7 +130,7 @@ export default function AnalysisDialog() {
       ? settings.measure
       : undefined
   const active = section === 'Movement' || !!measuring || !!options?.terrain
-  const height = profile ? 5 : movement.height
+  const height = profile === 'Zelrig' ? 11 : profile ? 5 : movement.height
   const board = useMemo(
     () =>
       active

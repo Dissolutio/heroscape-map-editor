@@ -5,6 +5,7 @@ import {
   type CubeCoordinate,
   HexTerrain,
 } from '../types'
+import { piecesSoFar } from '../data/pieces'
 import { isFluidTerrainHex, isSolidTerrainHex } from '../utils/board-utils'
 import { hexUtilsGetNeighborForRotation } from '../utils/hex-utils'
 
@@ -45,7 +46,13 @@ export function surfaces(
   glyphs: BoardPiece[],
   height: number,
 ) {
-  const glyphStops = new Set(glyphs.map(markerId))
+  const glyphStops = new Set(
+    glyphs
+      .filter(
+        (g) => piecesSoFar[g.inventoryID]?.terrain === HexTerrain.glyphPower,
+      )
+      .map(markerId),
+  )
   const columns = new Map<string, BoardHex[]>()
   for (const h of Object.values(hexes)) {
     if (h.terrain === HexTerrain.empty) continue
@@ -79,10 +86,12 @@ export function surfaces(
             h.terrain === HexTerrain.road || h.terrain === HexTerrain.wallWalk,
           stop: glyphStops.has(id)
             ? 'Glyph'
-            : h.terrain === HexTerrain.water ||
-                h.terrain === HexTerrain.wellspringWater
-              ? 'Water'
-              : undefined,
+            : h.terrain === HexTerrain.lava
+              ? 'Molten lava'
+              : h.terrain === HexTerrain.water ||
+                  h.terrain === HexTerrain.wellspringWater
+                ? 'Water'
+                : undefined,
           neighbors: [],
         }
         board.set(id, space)

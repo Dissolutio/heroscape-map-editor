@@ -105,7 +105,7 @@ export function threat(
       destinations.add(id)
       for (const space of oneTurn(terrain, origin, {
         move,
-        height: 5,
+        height: splash ? 11 : 5,
         flying: splash,
       }).keys()) {
         const spot = column(space)

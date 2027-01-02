@@ -46,6 +46,8 @@ uses one reference hex, excluding occupied defending spaces, and splash
 counts the target and its occupied horizontal neighbors. Neither preview
 checks paths, height, engagement, base fit or line of sight.
 
+See the [movement rules audit](movement-rules-audit.md) for sources, verified corrections and open interpretations.
+
 ## Available in slice 4
 
 **Movement** uses a single-space figure, initially Move 5 and Height 5.
@@ -69,7 +71,7 @@ route from the available starts. Either suppresses the advantage or spread.
 **Ranged threat** and **Zelrig** keep their original range-only default.
 Enable **Terrain-aware movement** to restrict firing positions to those
 reachable in one walking or flying activation respectively. The estimates
-use Height 5 clearance and project the resulting positions onto horizontal
+use Height 5 for the Krav and Height 11 for Zelrig and project the resulting positions onto horizontal
 columns for attacks. Zelrig still uses one reference hex. Actual base fit,
 engagement and line of sight remain outside this estimate.
 
@@ -80,8 +82,9 @@ engagement and line of sight remain outside this estimate.
   Descents cost one and the estimate ignores falling damage. See the
   [Master Game Guide](https://www.hasbro.com/common/instruct/HeroScape_2nd_Edition_Rules.pdf#page=10).
 - Walking onto water ends an activation. The model treats Wellspring
-  as water and assumes every glyph is a stop. Other fluid terrain adds
-  no level and has no special movement cost in this estimate.
+  as water. Power glyphs force a stop and treasure glyphs do not. Molten
+  lava forces a stop and the model assumes survival. Other fluid terrain
+  adds no level and has no special movement cost in this estimate.
 - A turn entirely on road or wall walk, including its start, gets three
   extra points. Routes may stop early to start the next turn on road.
   See the [Road to the Forgotten Forest rules](https://heroscape.glasq.com/rules/mastr_01.html).

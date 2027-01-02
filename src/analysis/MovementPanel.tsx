@@ -64,14 +64,15 @@ export function MovementControls({
       <p className="text-muted-foreground">
         {profile.flying
           ? 'Flight counts horizontal distance to landing spaces, crossing gaps and obstacles. No road bonus.'
-          : 'Walking costs 1 per hex plus levels climbed. Climbs must be below Height. Water and glyphs end a move. An all-road or wall-walk turn gets +3.'}
+          : 'Walking costs 1 per hex plus levels climbed. Climbs must be below Height. Water, molten lava and power glyphs end a move. An all-road or wall-walk turn gets +3.'}
       </p>
       <details className="text-muted-foreground">
         <summary className="cursor-pointer">Movement assumptions</summary>
-        Single-space figures with vertical clearance. All glyphs force a walking
-        stop. Water includes Wellspring. No edge barriers, ladders, engagement,
-        falling damage or special terrain effects. Flight assumes open access to
-        each landing.
+        Single-space figures with vertical clearance. Power glyphs force a
+        walking stop. Treasure glyphs do not. Water includes Wellspring. Molten
+        lava stops movement and may destroy the figure. Routes beyond it assume
+        survival. No edge barriers, ladders, engagement, falling damage or
+        special terrain effects. Flight assumes open access to each landing.
       </details>
     </div>
   )

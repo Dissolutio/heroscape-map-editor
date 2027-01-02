@@ -117,8 +117,9 @@ export function ThreatPanel({
         <p>
           {t.splash
             ? 'Flying uses one reference hex.'
-            : 'Walking includes climbs, water, glyph stops and road bonuses.'}{' '}
-          Height 5 clearance estimate. Attacks use horizontal range.
+            : 'Walking includes climbs, water, molten lava, power glyph stops and road bonuses. Routes assume survival on lava.'}{' '}
+          {t.splash ? 'Height 11' : 'Height 5'} clearance estimate. Attacks use
+          horizontal range.
         </p>
       )}
       {!t.attacker || (t.splash && !t.defender) ? (

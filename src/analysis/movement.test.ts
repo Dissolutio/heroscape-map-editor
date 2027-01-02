@@ -139,3 +139,29 @@ describe('single-space movement', () => {
     ).toEqual(['3,0'])
   })
 })
+
+describe('audited terrain and glyph stops', () => {
+  it('passes treasure glyphs but stops on power glyphs', () => {
+    const h = terrain([0, 1], [1, 1], [2, 1])
+    const treasure = surfaces(h, [marker(1, 'y1')], 5)
+    const power = surfaces(h, [marker(1, 'y0')], 5)
+    expect(path(treasure)(2)?.turns).toBe(1)
+    expect(path(power)(2)?.turns).toBe(2)
+  })
+
+  it('stops on molten lava and assumes survival for subsequent turns', () => {
+    const b = surfaces(terrain([0, 1], [1, 1, T.lava], [2, 1]), [], 5)
+    const route = path(b)(2)
+    expect(route?.turns).toBe(2)
+    expect(route && itinerary(route)[0].steps[0].space.stop).toBe('Molten lava')
+  })
+})
+
+it('uses Zelrig height 11 when filtering landing clearance', () => {
+  const h = terrain([0, 1], [1, 1], [1, 9, T.road], [2, 1])
+  const r = analyze([marker(0, 'z1'), marker(2, 'z3')], h)
+  const board = surfaces(h, [], 11)
+  expect(board.board.has('1,0@1')).toBe(false)
+  expect(threat(r, 'Zelrig', {}, board).landings.has('1,0')).toBe(true)
+  expect(board.board.has('1,0@9')).toBe(true)
+})
