@@ -28,8 +28,10 @@ describe('file names', () => {
     for (const folder of ['src', 'public', 'e2e']) {
       const paths = readdirSync(resolve(process.cwd(), folder), {
         recursive: true,
-        encoding: 'utf8',
+        withFileTypes: true,
       })
+        .filter((entry) => entry.isFile())
+        .map((entry) => `${entry.parentPath}/${entry.name}`)
       expect(findClashes(paths)).toEqual([])
     }
   })
