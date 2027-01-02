@@ -26,6 +26,7 @@ export default function SelectionRecallButton({
   className,
   disabled = false,
   switchToSelectMode = false,
+  onRecall,
 }: {
   selection: SelectionUnit
   label: string
@@ -33,6 +34,8 @@ export default function SelectionRecallButton({
   className?: string
   disabled?: boolean
   switchToSelectMode?: boolean
+  /** After a plain click; a Shift-click is for adding more. */
+  onRecall?: () => void
 }) {
   const showHotkeyHints = useHotkeyHintVisibility()
   const boardPieces = useBoundStore((state) => state.boardPieces)
@@ -76,6 +79,7 @@ export default function SelectionRecallButton({
       onClick={(event: MouseEvent<HTMLButtonElement>) => {
         if (switchToSelectMode) togglePenMode(SELECT_PEN_MODE)
         selectSelectionUnit(selection, event.shiftKey)
+        if (!event.shiftKey) onRecall?.()
       }}
       title={
         showHotkeyHints

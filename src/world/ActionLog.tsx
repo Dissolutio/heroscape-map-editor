@@ -255,7 +255,7 @@ export default function ActionLog() {
         .filter(Boolean)
         .join(' ')}
     >
-      {isExpanded && <SavedSelections />}
+      {isExpanded && <SavedSelections onRecall={() => setIsExpanded(false)} />}
       {isExpanded && entries.length > 0 && (
         <div
           aria-live="polite"
