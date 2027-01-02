@@ -16,7 +16,7 @@ const mat = (
 })
 
 describe('Void Mat layers', () => {
-  it('puts a later mat over an earlier one it overlaps, and reuses layers', () => {
+  it('puts a later mat over an earlier one it overlaps, and no other in a layer', () => {
     const layers = getVoidMatLayers([
       mat('a', 0, 0),
       mat('grass', 0, 0, Pieces.grass1),
@@ -27,15 +27,14 @@ describe('Void Mat layers', () => {
     expect([...layers]).toEqual([
       ['a', 0],
       ['b', 1],
-      ['far', 0],
       ['c', 2],
     ])
   })
 
-  it('keeps a field of markers in one layer', () => {
+  it('needs no layers for a field of markers', () => {
     const markers = Array.from({ length: 30 }, (_, index) =>
       mat(`m${index}`, index, 0, Pieces.voidMarker),
     )
-    expect(new Set(getVoidMatLayers(markers).values())).toEqual(new Set([0]))
+    expect(getVoidMatLayers(markers).size).toBe(0)
   })
 })
