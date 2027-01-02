@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import * as voidMatGeometry from '../world/models/voidMatGeometry'
 import {
   configureVoidMatTexture,
+  getVoidMatDepthMaterial,
   getVoidMatFallbackMaterial,
   getVoidMatGeometry,
   getVoidMatMaterial,
@@ -52,6 +53,17 @@ describe('Void Mat shared rendering resources', () => {
     expect(selectedMaterial.color.getHexString()).toBe('fff59d')
     // Mats must write depth: without it the table drew over them (#442).
     expect(normalMaterials[0].depthWrite).toBe(true)
+  })
+
+  it('never pulls a mat far enough to hide land from a distance', () => {
+    const texture = new Texture()
+    const stacked = getVoidMatMaterial(texture, false, undefined, 'stacked')
+    // Units of depth grow with distance: -48 hid land when zoomed out.
+    for (const material of [stacked, getVoidMatDepthMaterial()])
+      expect(material.polygonOffsetUnits).toBe(-1)
+    expect(stacked.depthWrite).toBe(false)
+    expect(getVoidMatDepthMaterial().depthWrite).toBe(true)
+    expect(getVoidMatDepthMaterial().colorWrite).toBe(false)
   })
 
   it('shares fallback materials for matching preview opacity', () => {

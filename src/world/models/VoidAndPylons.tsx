@@ -11,6 +11,7 @@
 import { useTexture } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useLayoutEffect, useRef } from 'react'
+import type { Material } from 'three'
 import { getLaurAddonHitHex } from '../../data/laurAddonStacking'
 import usePieceHoverState from '../../hooks/usePieceHoverState'
 import useBoundStore from '../../store/store'
@@ -32,7 +33,7 @@ import {
   configureVoidMatTexture,
   getVoidMatFallbackMaterial,
   getVoidMatGeometry,
-  getVoidMatLayerHeight,
+  getVoidMatDepthMaterial,
   getVoidMatMaterial,
 } from './voidMatResources'
 
@@ -273,27 +274,64 @@ export function VoidMat3D({
   isHighlighted = false,
   isMarker = false,
   opacity,
-  layer = 0,
+  layer,
 }: {
   isHighlighted?: boolean
   isMarker?: boolean
   opacity?: number
-  /** See getVoidMatLayers. */
+  /** Its place among mats that overlap. None: it overlaps no other. */
   layer?: number
 }) {
-  const geometry = getVoidMatGeometry(isMarker)
   const texture = useTexture('/textures/void-mat.webp')
   useLayoutEffect(() => {
     configureVoidMatTexture(texture)
   }, [texture])
   return (
-    <mesh
-      geometry={geometry}
-      position={[0, getVoidMatLayerHeight(layer), 0]}
-      material={getVoidMatMaterial(texture, isHighlighted, opacity, layer)}
-      raycast={() => null}
-      renderOrder={-1}
+    <VoidMatMesh
+      isMarker={isMarker}
+      layer={layer}
+      material={getVoidMatMaterial(
+        texture,
+        isHighlighted,
+        opacity,
+        layer === undefined ? 'alone' : 'stacked',
+      )}
     />
+  )
+}
+
+/**
+ * Before all land, which is then drawn over it. Mats that overlap go first, in
+ * the order of their layers and without depth, and then once more for the depth
+ * alone: nothing depends on which of two mats in one plane is nearer.
+ */
+function VoidMatMesh({
+  isMarker,
+  layer,
+  material,
+}: {
+  isMarker: boolean
+  layer?: number
+  material: Material
+}) {
+  const geometry = getVoidMatGeometry(isMarker)
+  return (
+    <>
+      <mesh
+        geometry={geometry}
+        material={material}
+        raycast={() => null}
+        renderOrder={layer === undefined ? -1 : layer / 1000 - 3}
+      />
+      {layer !== undefined && (
+        <mesh
+          geometry={geometry}
+          material={getVoidMatDepthMaterial()}
+          raycast={() => null}
+          renderOrder={-1}
+        />
+      )}
+    </>
   )
 }
 
@@ -302,25 +340,23 @@ export function VoidMatFallback({
   isHighlighted = false,
   isMarker = false,
   opacity,
-  layer = 0,
+  layer,
 }: {
   isHighlighted?: boolean
   isMarker?: boolean
   opacity?: number
-  /** See getVoidMatLayers. */
+  /** Its place among mats that overlap. None: it overlaps no other. */
   layer?: number
 }) {
-  const geometry = getVoidMatGeometry(isMarker)
   return (
-    <mesh
-      geometry={geometry}
-      position={[0, getVoidMatLayerHeight(layer), 0]}
+    <VoidMatMesh
+      isMarker={isMarker}
+      layer={layer}
       material={getVoidMatFallbackMaterial(
         isHighlighted ? HIGHLIGHT_COLOR : hexTerrainColor[HexTerrain.voidMat],
         opacity,
-        layer,
+        layer === undefined ? 'alone' : 'stacked',
       )}
-      raycast={() => null}
     />
   )
 }

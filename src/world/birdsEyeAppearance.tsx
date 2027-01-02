@@ -103,7 +103,9 @@ function fadeMaterial(
   // Invisible touch padding must not occlude artwork in the lower group.
   faded.depthWrite = hitTestOnly
     ? false
-    : keepsAlpha || !source.colorWrite
+    : keepsAlpha ||
+        !source.colorWrite ||
+        source.userData.keepsDepthWrite === true
       ? source.depthWrite
       : !!fadeToColor
   faded.visible = hitTestOnly ? false : source.visible

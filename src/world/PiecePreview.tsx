@@ -81,7 +81,6 @@ import Shroudshroom10 from './models/Shroudshroom10'
 import Shroudshroom13 from './models/Shroudshroom13'
 import { SnowEvergreenTree } from './models/SnowEvergreenTree'
 import { StartZone3D } from './models/StartZone3D'
-import { VOID_MAT_PREVIEW_LAYER } from './models/voidMatResources'
 import {
   VOID_MAT_Y_OFFSET,
   VoidMat3D,
@@ -824,23 +823,19 @@ function PiecePreviewModel({
     const isMarker = pieceID === Pieces.voidMarker
     return (
       <group
-        position={[x, VOID_MAT_Y_OFFSET, z]}
+        // A little over the mats that are there
+        position={[x, VOID_MAT_Y_OFFSET + 0.004, z]}
         rotation={[0, pieceRotation, 0]}
       >
         <Suspense
           fallback={
             <VoidMatFallback
               isMarker={isMarker}
-              layer={VOID_MAT_PREVIEW_LAYER}
               opacity={PIECE_PREVIEW_OPACITY}
             />
           }
         >
-          <VoidMat3D
-            isMarker={isMarker}
-            opacity={PIECE_PREVIEW_OPACITY}
-            layer={VOID_MAT_PREVIEW_LAYER}
-          />
+          <VoidMat3D isMarker={isMarker} opacity={PIECE_PREVIEW_OPACITY} />
         </Suspense>
       </group>
     )
