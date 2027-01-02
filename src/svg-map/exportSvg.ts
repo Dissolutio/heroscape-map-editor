@@ -1,3 +1,4 @@
+import { saveFile } from '../utils/saveFile'
 import {
   LEVEL_LOGO_ASPECT_RATIO,
   LEVEL_LOGO_LABEL_BASELINE_Y,
@@ -953,16 +954,8 @@ export async function serializeSvgWithEmbeddedFont(
 }
 
 export function downloadSvgString(filename: string, svgContent: string) {
-  downloadBlob(
+  return saveFile(
     filename,
     new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' }),
   )
-}
-
-export function downloadBlob(filename: string, blob: Blob) {
-  const link = document.createElement('a')
-  link.download = filename
-  link.href = URL.createObjectURL(blob)
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 0)
 }
