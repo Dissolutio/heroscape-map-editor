@@ -263,3 +263,50 @@ test('double-space movement selects both halves and inspects a destination', asy
     dialog.getByRole('img', { name: 'Double-space movement map' }),
   ).toBeVisible()
 })
+
+test('line of sight offers a readable result, space list and persists selections', async ({
+  page,
+}) => {
+  await page.goto(
+    mapUrl(FIXTURE_HEX_MAP, [
+      '0~0~2~0~g1',
+      '0~1~2~0~g1',
+      '0~2~2~0~g1',
+      '1~1~2~0~r1',
+      '2~1~2~0~r1',
+      '3~1~2~0~r1',
+      '4~1~2~0~r1',
+      '5~1~2~0~r1',
+    ]),
+  )
+  await waitForAppReady(page)
+  await page.keyboard.press('Alt+a')
+  const dialog = page.getByRole('dialog')
+  await dialog
+    .getByRole('button', { name: 'Line of sight', exact: true })
+    .click()
+  await dialog
+    .getByRole('combobox', { name: 'Observer', exact: true })
+    .selectOption({ label: '(0,2) level 1' })
+  await dialog
+    .getByRole('combobox', { name: 'Target', exact: true })
+    .selectOption({ label: '(2,2) level 1' })
+  await expect(dialog.getByRole('status').first()).toContainText('Blocked')
+  await expect(dialog.getByRole('status').first()).toContainText('level')
+  await dialog.getByLabel('Target height').fill('12')
+  await expect(dialog.getByRole('status').first()).toContainText('Visible')
+  await dialog.getByLabel('Check every target space').check()
+  await expect(dialog.getByText('Results by space')).toBeVisible()
+  await expect(
+    dialog.getByRole('button', { name: /\(2,2\).*Visible/ }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Alt+a')
+  await expect(dialog.getByRole('status').first()).toContainText('Visible')
+  await expect(dialog.getByLabel('Target height')).toHaveValue('12')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(
+    dialog.getByRole('combobox', { name: 'Report section' }),
+  ).toHaveValue('Line of sight')
+  await expect(dialog.getByRole('status').first()).toContainText('Visible')
+})

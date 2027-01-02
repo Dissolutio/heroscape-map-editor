@@ -30,6 +30,7 @@ import {
   type MovementView,
 } from './MovementPanel'
 import { DoublePanel } from './DoublePanel'
+import { SightPanel } from './SightPanel'
 import './analysis.css'
 
 const sections = [
@@ -38,6 +39,7 @@ const sections = [
   'Start zones',
   'Movement',
   'Double-space movement',
+  'Line of sight',
   'Ranged threat',
   'Zelrig',
 ] as const
@@ -287,7 +289,9 @@ export default function AnalysisDialog() {
               (small && !expanded ? 'overflow-y-auto' : 'flex')
             }
           >
-            {section === 'Double-space movement' && board ? (
+            {section === 'Line of sight' ? (
+              <SightPanel mapId={map.id} hexes={hexes} pieces={pieces} />
+            ) : section === 'Double-space movement' && board ? (
               <DoublePanel board={board} profile={movement} update={adjust} />
             ) : (
               <>

@@ -118,8 +118,39 @@ adjacency. Terrain-aware splash uses defender height and elevation. Range
 and line of sight remain estimates, and the interface does not model a
 full mixed army deployment.
 
+## Geometric line of sight
+
+Open **Analyze Map → Line of sight**. Choose an observer and target space,
+including their levels, and set each figure's height. The status gives a
+deterministic visible or blocked estimate. When blocked, it names the piece
+that blocks the most sampled rays. Select **Check every target space** to
+see a map overlay and an accessible list of results. The map can also select
+spaces, zoom and pan. The report remembers its selections for the map during
+the current session.
+
+The observer's eye is at the center of its space, half a level below its
+selected height. The target is a generic upright shape sampled at a fixed
+set of central and side points at five heights. If any sample is reached,
+the result is visible. A dashed line shows the first clear ray, or a blocked
+ray ending at the reported blocker. This is a deterministic estimate for
+a generic figure, with no figure rotation or manual sight-point adjustment.
+
+Land tiles block as hexagonal prisms. For obstacles, the estimate uses the
+editor's existing placement footprints, including edge and node cells, and
+approximates other occupied obstacle columns as full hexagonal volumes. The
+outlines on the map show those approximations. These shapes can block more
+or less than a real model, particularly for trees, irregular ruins and
+overhangs. Other figures, exact figure models and card-specific hit zones
+are not modeled. The result does not check attack range or engagement.
+
+The [movement rules audit](movement-rules-audit.md) records the related
+height and overhang assumptions. Project Hexagon's private sight work and
+Hexopolis were reviewed read-only. This implementation uses Hexoscape's
+own terrain data and does not copy their code or assets.
+
 ## Contents
 
+- [Geometric line of sight](#geometric-line-of-sight)
 - [Opening and revisiting the report](#opening-and-revisiting-the-report)
 - [Overview and glyph access](#overview-and-glyph-access)
 - [Start zones and development](#start-zones-and-development)
