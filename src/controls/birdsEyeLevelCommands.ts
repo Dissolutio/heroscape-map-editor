@@ -5,7 +5,11 @@ import {
   planBirdsEyeLevelMove,
 } from '../data/birdsEyeLevelCommands'
 import { mapTableHexes } from '../data/fitMapToPieces'
-import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement'
+import {
+  getMarkerSurfaceMessage,
+  getObjectiveMarkerPlacementStatus,
+} from '../data/objectiveMarkerPlacement'
+import { getMarkerTargetAltitude, getOverlayLevel } from '../data/overlayLevels'
 import { piecesSoFar } from '../data/pieces'
 import { getPieceDisplayedLevel } from '../data/placementLevels'
 import useBoundStore from '../store/store'
@@ -15,6 +19,7 @@ export function navigateBirdsEyeLevel(direction: 1 | -1) {
   const { levels } = getBirdsEyeLevels(
     { boardHexes: state.boardHexes, boardPieces: state.boardPieces },
     state.viewingLevel,
+    state.hexMap.objectiveMarkers,
   )
   const target =
     direction === 1
@@ -46,12 +51,16 @@ export function moveSelectedBirdsEyeLevel(direction: 1 | -1) {
   const marker = state.hexMap.objectiveMarkers?.find(
     (candidate) => candidate.uid === state.selectedObjectiveMarkerUID,
   )
-  const current =
-    marker?.anchor.altitude ??
-    (anchor && anchorPiece
+  const current = marker
+    ? getOverlayLevel(marker.anchor.altitude)
+    : anchor && anchorPiece
       ? getPieceDisplayedLevel(anchorPiece, anchor, board)
-      : state.viewingLevel)
-  const { levels } = getBirdsEyeLevels(board, current)
+      : state.viewingLevel
+  const { levels } = getBirdsEyeLevels(
+    board,
+    current,
+    state.hexMap.objectiveMarkers,
+  )
   const index = levels.indexOf(current)
   const target = levels[index + direction]
   if (target === undefined) return
@@ -62,7 +71,15 @@ export function moveSelectedBirdsEyeLevel(direction: 1 | -1) {
   if (marker) {
     const updated = {
       ...marker,
-      anchor: { ...marker.anchor, altitude: target },
+      anchor: {
+        ...marker.anchor,
+        altitude: getMarkerTargetAltitude(
+          { mode: 'exact', displayedLevel: target },
+          marker.anchor.altitude,
+          marker.anchor,
+          state.boardHexes,
+        ),
+      },
     }
     const placement = getObjectiveMarkerPlacementStatus({
       marker: updated,
@@ -74,7 +91,7 @@ export function moveSelectedBirdsEyeLevel(direction: 1 | -1) {
       followLand: state.isOverlayPiecesFollowLand,
     })
     if (placement.status === 'blocked') {
-      warn('Markers must fit on a supported space.')
+      warn(getMarkerSurfaceMessage('birdsEye'))
       return
     }
     state.moveObjectiveMarker(marker.uid, updated.anchor)

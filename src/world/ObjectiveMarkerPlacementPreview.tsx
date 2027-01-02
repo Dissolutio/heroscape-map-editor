@@ -2,7 +2,8 @@ import { Billboard, Text } from '@react-three/drei'
 import { useMemo } from 'react'
 import { mapTableHexes } from '../data/fitMapToPieces'
 import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement'
-import { getOverlayTargetLevel, getPlacementPolicy } from '../data/placement'
+import { getMarkerTargetAltitude } from '../data/overlayLevels'
+import { getPlacementPolicy } from '../data/placement'
 import {
   OBJECTIVE_MARKER_PEN_MODE,
   getObjectiveMarkerDraftContent,
@@ -56,9 +57,11 @@ export default function ObjectiveMarkerPlacementPreview() {
             q: hoveredHex.q,
             r: hoveredHex.r,
             s: hoveredHex.s,
-            altitude: getOverlayTargetLevel(
+            altitude: getMarkerTargetAltitude(
               getPlacementPolicy(cameraMode, viewingLevel),
               hoveredHex.altitude,
+              hoveredHex,
+              boardHexes,
             ),
           },
           size: draft.size,

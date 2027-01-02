@@ -11,6 +11,12 @@ import {
   isOverlaySurface,
 } from './overlayCellConflicts'
 
+/** In 2D the level matters, so say which one it is. */
+export const getMarkerSurfaceMessage = (cameraMode: string) =>
+  cameraMode === 'birdsEye'
+    ? 'Markers go on top of a piece or the table, one level above it.'
+    : 'Markers must fit on a supported space.'
+
 export type ObjectiveMarkerPlacementStatus =
   | { status: 'ok'; footprint: ReturnType<typeof getObjectiveMarkerFootprint> }
   | {

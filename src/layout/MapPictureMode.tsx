@@ -24,7 +24,7 @@ import {
 import { CAMERA_FOV_RANGE } from '../data/cameraLens'
 import type { useApplyHotkeys } from '../controls/useApplyHotkeys'
 import useBoundStore from '../store/store'
-import { getBoardPiecesMaxLevel } from '../utils/map-utils'
+import { getTopViewLevel } from '../utils/map-utils'
 import {
   getMapPictureFilename,
   resolveMapPictureFormat,
@@ -94,7 +94,7 @@ function PictureLevel({
 }) {
   const level = useBoundStore((s) => s.viewingLevel)
   const maxLevel = useBoundStore((s) =>
-    getBoardPiecesMaxLevel(s.boardPieces, s.boardHexes),
+    getTopViewLevel(s.boardPieces, s.boardHexes, s.hexMap.objectiveMarkers),
   )
   if (maxLevel === 0) return null
   return (

@@ -64,3 +64,12 @@ end pillar is reported by the separate support status. A blocked hex conflicts
 with land or another non-add-on piece in-band. Add-on footprints conflict with
 each other only where their blocked hexes overlap; sharing an end pillar, such
 as two walls on different ports, is not a physical conflict.
+
+## Levels of glyphs, start zones and objective markers
+
+They are stored at the height of the surface they lie on (`altitude` 1 for a
+glyph on level-1 grass). On screen they are on the level above it (level 2), as
+in VirtualScape and like a tree on that grass: that is where 2D shows, places
+and moves them. On water on water (1.5) that is level 2 too. See
+`src/data/overlayLevels.ts`. Files, links, PDF and SVG use the stored height and
+did not change.

@@ -248,7 +248,7 @@ describe('placement rules (strict mode)', () => {
       altitude: 0,
     })
     expect(tableGlyph.error?.message).toBe(
-      'Glyphs need a land cap or Marvel Ruin floor',
+      'Glyphs need land or a Marvel Ruin floor right below them',
     )
     expect(tableGlyph.board.boardHexes).toEqual(table.boardHexes)
 

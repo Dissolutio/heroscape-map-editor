@@ -6,7 +6,6 @@ import { piecesSoFar } from '../data/pieces'
 import { getObjectiveMarkerPlacementStatus } from '../data/objectiveMarkerPlacement'
 import type { ObjectiveMarker } from '../data/objectiveMarkers'
 import {
-  getOverlayTargetLevel,
   getPlacementPolicy,
   resolvePlacement,
   resolvePlacementPlan,
@@ -18,6 +17,7 @@ import {
 } from '../data/placementLevels'
 import getPieceTemplateCoords from '../data/rotationTransforms'
 import { getPlacementPreviewState } from '../data/placementPreview'
+import { getMarkerTargetAltitude } from '../data/overlayLevels'
 import { isPlacedPieceVisibleAtLevel } from '../data/startZoneVisibility'
 import { getUnsupportedPieceUIDs } from '../data/unsupportedPieces'
 import useBoundStore from '../store/store'
@@ -255,7 +255,7 @@ describe("Bird's eye placement policy", () => {
       grass,
       undefined,
       true,
-      exact(1),
+      exact(2),
     )
     expect(preview.resolution).toMatchObject({ altitude: 1 })
     expect(preview.evaluation.status).not.toBe('blocked')
@@ -264,14 +264,22 @@ describe("Bird's eye placement policy", () => {
       resolvePlacement(piecesSoFar[Pieces.startZone1], hit, 0, board, {
         policy: exact(3),
       }),
-    ).toMatchObject({ altitude: 3 })
+    ).toMatchObject({ altitude: 2 })
   })
 
-  it('uses the exact anchor level for objective markers and refuses missing support', () => {
+  it('puts objective markers one level above their surface and refuses missing support', () => {
     const board = makeTable(9)
     const marker: ObjectiveMarker = {
       uid: 'marker',
-      anchor: { ...board.center, altitude: getOverlayTargetLevel(exact(3), 0) },
+      anchor: {
+        ...board.center,
+        altitude: getMarkerTargetAltitude(
+          exact(3),
+          0,
+          board.center,
+          board.boardHexes,
+        ),
+      },
       size: 1,
       style: 'black',
       content: { kind: 'number', value: 1 },
@@ -285,25 +293,26 @@ describe("Bird's eye placement policy", () => {
       mapHexIDs: new Set(Object.keys(board.boardHexes)),
     })
 
-    expect(marker.anchor.altitude).toBe(3)
+    expect(marker.anchor.altitude).toBe(2)
     expect(status).toMatchObject({ status: 'blocked', reason: 'unsupported' })
-    expect(getOverlayTargetLevel({ mode: 'smart' }, 2)).toBe(2)
+    expect(
+      getMarkerTargetAltitude({ mode: 'smart' }, 2, board.center, {}),
+    ).toBe(2)
   })
 
-  it('shows glyphs and start zones on their exact anchor level only in Bird’s eye', () => {
+  it('shows glyphs and start zones one level above their surface', () => {
     const board = makeTable(9)
     for (const inventoryID of [Pieces.glyphPower, Pieces.startZone1]) {
       const piece = { inventoryID, altitude: 2 }
-      expect(isPlacedPieceVisibleAtLevel(piece, 2, 'birdsEye')).toBe(true)
-      expect(isPlacedPieceVisibleAtLevel(piece, 2, 'free')).toBe(false)
-      expect(isPlacedPieceVisibleAtLevel(piece, 3, 'free')).toBe(true)
+      expect(isPlacedPieceVisibleAtLevel(piece, 2)).toBe(false)
+      expect(isPlacedPieceVisibleAtLevel(piece, 3)).toBe(true)
       expect(
         getPieceDisplayedLevel(
           piecesSoFar[inventoryID],
           { ...piece, uid: 'overlay', rotation: 0, pieceCoords: board.center },
           board,
         ),
-      ).toBe(2)
+      ).toBe(3)
     }
   })
 

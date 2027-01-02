@@ -34,7 +34,7 @@ import { getStartingViewingLevel } from '../data/birdsEyeLevelCommands'
 import useBoundStore, { type AppState } from '../store/store'
 import { saveMapPortraitWithoutUndo } from '../store/store'
 import { lazyWithRetry } from '../utils/lazyWithRetry'
-import { getBoardHex3DCoords, getBoardPiecesMaxLevel } from '../utils/map-utils'
+import { getBoardHex3DCoords, getTopViewLevel } from '../utils/map-utils'
 import { canvasToMapPortrait } from '../utils/mapPortrait'
 import { fitPointsAtAngle } from '../utils/fitPointsAtAngle'
 import {
@@ -70,6 +70,7 @@ import { TOUCH_FIRST_MEDIA_QUERY } from '../hooks/useMediaQuery'
 let maxLevelCache: {
   pieces?: AppState['boardPieces']
   hexes?: AppState['boardHexes']
+  markers?: AppState['hexMap']['objectiveMarkers']
   level: number
 } = { level: 0 }
 
@@ -97,15 +98,18 @@ const getCanvasSize = () => {
 }
 
 // Selectors run on every store change, hover included: only walk a new board.
-function selectMaxLevel({ boardPieces, boardHexes }: AppState) {
+function selectMaxLevel({ boardPieces, boardHexes, hexMap }: AppState) {
+  const markers = hexMap.objectiveMarkers
   if (
+    markers !== maxLevelCache.markers ||
     boardPieces !== maxLevelCache.pieces ||
     boardHexes !== maxLevelCache.hexes
   ) {
     maxLevelCache = {
       pieces: boardPieces,
       hexes: boardHexes,
-      level: getBoardPiecesMaxLevel(boardPieces, boardHexes),
+      markers,
+      level: getTopViewLevel(boardPieces, boardHexes, markers),
     }
   }
   return maxLevelCache.level
@@ -258,7 +262,11 @@ export default function HomePage({
     state.setLaurAddonAim(null)
     // The whole map, also when only its lower levels were in view
     state.toggleViewingLevel(
-      getBoardPiecesMaxLevel(state.boardPieces, state.boardHexes),
+      getTopViewLevel(
+        state.boardPieces,
+        state.boardHexes,
+        state.hexMap.objectiveMarkers,
+      ),
     )
     state.toggleIsTakingPicture(true)
     setUseAsMapPicture(true)

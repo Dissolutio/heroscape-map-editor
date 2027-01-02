@@ -1,3 +1,4 @@
+import { getOverlayLevel } from '../data/overlayLevels'
 import {
   buildLadderIndex,
   getDerivedPieceSupport,
@@ -139,7 +140,9 @@ export function getVisibleSelectionPieces(
       isFluidTerrainHex(definition.terrain)
     const visibleAltitude = isLand
       ? (surfaceAltitudeByUID.get(piece.uid) ?? piece.altitude + 1)
-      : piece.altitude + 1
+      : isStartZoneBoardPiece(piece) || isGlyphBoardPiece(piece)
+        ? getOverlayLevel(piece.altitude)
+        : piece.altitude + 1
     return visibleAltitude <= viewingLevel
   })
 }

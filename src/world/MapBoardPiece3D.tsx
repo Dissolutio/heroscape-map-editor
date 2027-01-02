@@ -177,8 +177,7 @@ export const MapBoardPiece3D = memo(function MapBoardPiece3D(
     isRotationPivotEnabled({ cameraMode, isTouchFirst }) &&
     Boolean(pivot?.isShown)
   const isVisible =
-    props.forceVisible ||
-    isPlacedPieceVisibleAtLevel(props.bp, viewingLevel, cameraMode)
+    props.forceVisible || isPlacedPieceVisibleAtLevel(props.bp, viewingLevel)
   const {
     x: matX,
     z: matZ,
@@ -365,9 +364,8 @@ const MapBoardPiece3DModel = ({
     ? yWithBase - HEXGRID_HEX_HEIGHT + HEXGRID_HEXCAP_FLUID_HEIGHT
     : yWithBase - pillarStackYOffset
   const viewingLevel = useBoundStore((s) => s.viewingLevel)
-  const cameraMode = useBoundStore((s) => s.cameraMode)
   const isVisible =
-    forceVisible || isPlacedPieceVisibleAtLevel(bp, viewingLevel, cameraMode)
+    forceVisible || isPlacedPieceVisibleAtLevel(bp, viewingLevel)
   const isTreasureGlyph = inventoryID === Pieces.glyphTreasure
   const isAnyGlyph = inventoryID.startsWith('y')
   if (!isVisible) {

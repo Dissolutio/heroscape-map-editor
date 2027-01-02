@@ -79,12 +79,6 @@ export const getPlacementPolicy = (
     ? { mode: 'exact', displayedLevel: viewingLevel }
     : { mode: 'smart' }
 
-/** Marker anchors are already displayed levels; unlike land they need no offset. */
-export const getOverlayTargetLevel = (
-  policy: PlacementPolicy,
-  hitLevel: number,
-): number => (policy.mode === 'exact' ? policy.displayedLevel : hitLevel)
-
 type PlacementOptions = {
   ignoreUID?: IgnoredPieceUIDs
   deferOffMapCheck?: boolean

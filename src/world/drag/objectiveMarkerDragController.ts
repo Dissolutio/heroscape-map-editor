@@ -11,6 +11,7 @@ import type { RootState, ThreeEvent } from '@react-three/fiber'
 import type React from 'react'
 import { enqueueSnackbar } from 'notistack'
 import {
+  getMarkerSurfaceMessage,
   getObjectiveMarkerPlacementStatus,
   type ObjectiveMarkerPlacementStatus,
 } from '../../data/objectiveMarkerPlacement'
@@ -18,7 +19,11 @@ import { worldToCube } from '../../data/dragMove'
 import { canSelectObjectiveMarker } from '../../data/objectiveMarkerVisibility'
 import type { ObjectiveMarker } from '../../data/objectiveMarkers'
 import { mapTableHexes } from '../../data/fitMapToPieces'
-import { getOverlayTargetLevel, getPlacementPolicy } from '../../data/placement'
+import {
+  getMarkerTargetAltitude,
+  getOverlayLevel,
+} from '../../data/overlayLevels'
+import { getPlacementPolicy } from '../../data/placement'
 import useBoundStore from '../../store/store'
 import type { BoardHex } from '../../types'
 import { SELECT_PEN_MODE } from '../../types'
@@ -142,9 +147,14 @@ export function reportObjectiveMarkerDragTarget(
       q: hex.q,
       r: hex.r,
       s: hex.s,
-      altitude: getOverlayTargetLevel(
-        getPlacementPolicy(state.cameraMode, marker.anchor.altitude),
+      altitude: getMarkerTargetAltitude(
+        getPlacementPolicy(
+          state.cameraMode,
+          getOverlayLevel(marker.anchor.altitude),
+        ),
         hex.altitude,
+        hex,
+        state.boardHexes,
       ),
     },
   }
@@ -277,9 +287,14 @@ function onWindowPointerMove(event: PointerEvent) {
     rotation: press.rotation,
     anchor: {
       ...coords,
-      altitude: getOverlayTargetLevel(
-        getPlacementPolicy(state.cameraMode, marker.anchor.altitude),
+      altitude: getMarkerTargetAltitude(
+        getPlacementPolicy(
+          state.cameraMode,
+          getOverlayLevel(marker.anchor.altitude),
+        ),
         marker.anchor.altitude,
+        coords,
+        state.boardHexes,
       ),
     },
   })
@@ -350,7 +365,7 @@ function onWindowPointerUpCapture(event: PointerEvent) {
             ? 'That marker is beyond the safe coordinate limit for infinite maps.'
             : current.target.placement.reason === 'outOfBounds'
               ? 'That marker would hang off the edge of the map.'
-              : 'Markers must fit on a supported space at this level.',
+              : getMarkerSurfaceMessage('birdsEye'),
         variant: 'warning',
         autoHideDuration: 2500,
       })
