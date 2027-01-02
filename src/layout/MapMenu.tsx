@@ -9,6 +9,7 @@ import { SimpleTooltip } from '@/components/ui/tooltip'
 import { useMemo, useRef, useState } from 'react'
 import {
   MdMenu,
+  MdAnalytics,
   MdFavorite,
   MdFeedback,
   MdNewReleases,
@@ -157,6 +158,11 @@ export function MapMenu({
                 onClick={() =>
                   launch(() => toggleDialog(DIALOGS.viewPiecesGrid))
                 }
+              />
+              <Row
+                primary="Analyze Map"
+                icon={<MdAnalytics />}
+                onClick={() => launch(() => toggleDialog(DIALOGS.analyze))}
               />
               <SimpleTooltip
                 title="Add your pieces in the inventory first"

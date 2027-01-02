@@ -613,6 +613,7 @@ export const useApplyHotkeys = ({
     saveSelection: promptToSaveSelection,
     openConvertTerrainPicker,
     openMapInventory,
+    analyzeMap: () => toggleCurrentDialog(DIALOGS.analyze),
 
     togglePenModeSelect: togglePenModeSelect,
     togglePenModePick: togglePenModePick,
@@ -643,6 +644,7 @@ export const useApplyHotkeys = ({
     {
       enabled:
         (!isTakingPicture || isFramingPicture) &&
+        currentDialog !== DIALOGS.analyze &&
         currentDialog !== DIALOGS.cropMapPortrait,
       enableOnFormTags: false,
       enableOnContentEditable: false,

@@ -62,7 +62,7 @@ export const defaultHotkeyConfig = {
 
   a: 'togglePenModeAsphalt',
   'shift+a': 'togglePenModeLadder',
-  'alt+a': undefined,
+  'alt+a': 'analyzeMap',
   b: 'togglePenModeWood',
   'shift+b': 'togglePenModeBattlement',
   'alt+b': undefined,
@@ -301,6 +301,7 @@ export const HOTKEY_ACTIONS: {
     label: 'Delete selected pieces',
     group: 'Selection',
   },
+  { id: 'analyzeMap', label: 'Analyze map', group: 'Map' },
   { id: 'openMapInventory', label: 'Open map inventory', group: 'Map' },
   { id: 'undoWorld', label: 'Undo', group: 'Undo and redo' },
   { id: 'redoWorld', label: 'Redo', group: 'Undo and redo' },
@@ -533,6 +534,7 @@ const newDefaultHotkeyKeys = new Set([
   'shift+c',
   'k',
   'shift+k',
+  'alt+a',
 ])
 const keyNames = new Set([
   'backspace',

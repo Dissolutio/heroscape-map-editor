@@ -112,6 +112,7 @@ describe('hotkey overrides', () => {
       'shift+c',
       'k',
       'shift+k',
+      'alt+a',
     ])
     const existing = Object.fromEntries(
       Object.entries(defaultHotkeyConfig).filter(
@@ -164,6 +165,7 @@ describe('hotkey overrides', () => {
     expect(actionIds).toContain('openMapInventory')
     expect(actionIds).toContain('openConvertTerrainPicker')
     expect(defaults.openMapInventory).toEqual(['k'])
+    expect(defaults.analyzeMap).toEqual(['alt+a'])
     expect(defaults.openConvertTerrainPicker).toEqual(['shift+k'])
   })
 

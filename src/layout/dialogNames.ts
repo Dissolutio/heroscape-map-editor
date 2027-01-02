@@ -1,4 +1,5 @@
 export const DIALOGS = {
+  analyze: 'analyze',
   newMap: 'newMap',
   editMap: 'editMap',
   cropMapPortrait: 'cropMapPortrait',

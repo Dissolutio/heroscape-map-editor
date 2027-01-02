@@ -1,0 +1,40 @@
+.analysis-report table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.analysis-report :is(th, td) {
+  padding: 0.375rem;
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+  min-width: 4rem;
+}
+.analysis-report thead th {
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+}
+.analysis-report th:first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: var(--card);
+  max-width: 9rem;
+}
+.analysis-report table button {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.3rem;
+  cursor: pointer;
+  border-radius: 0.4rem;
+}
+.analysis-report th button {
+  text-align: left;
+}
+.analysis-report table button:hover {
+  background: var(--accent);
+}
+.analysis-report table button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}

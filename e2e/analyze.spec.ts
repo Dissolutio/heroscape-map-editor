@@ -1,0 +1,99 @@
+import { test, expect } from '@playwright/test'
+import { mapUrl, waitForAppReady, clickPiece, findPieceUid } from './fixtures'
+import { FIXTURE_HEX_MAP, FIXTURE_PIECE_IDS } from './fixture-map'
+import { openDrawer } from './drawer'
+
+const url = mapUrl(FIXTURE_HEX_MAP, [
+  ...FIXTURE_PIECE_IDS,
+  '1~0~2~0~z1',
+  '1~2~2~0~z3',
+  '2~1~2~0~y0',
+  '1~1~3~0~y0',
+])
+
+test('Analyze links glyphs, start spaces and the report without editing the map', async ({
+  page,
+}) => {
+  await page.goto(url)
+  await waitForAppReady(page)
+  const uid = await findPieceUid(page, { inventoryID: 'y0', q: 1, r: 3 })
+  await clickPiece(page, uid)
+  const snapshot = () => page.evaluate(() => window.__TEST__?.snapshot())
+  const before = await snapshot()
+  expect(before?.selectedPieceIDs).toEqual([uid])
+  await page.keyboard.press('Alt+a')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Analyze Map')
+  await dialog.getByRole('navigation').getByText('Glyph access').click()
+  await dialog.getByRole('button', { name: /^B Player 1 · 1 hex/ }).click()
+  await expect(dialog.locator('svg g[aria-pressed=true]')).toHaveCount(2)
+  await dialog.getByRole('button', { name: /^Glyph A/ }).click()
+  await expect(dialog).toContainText('A · Deployment options')
+  await dialog.getByRole('spinbutton').fill('1')
+  await dialog.getByRole('button', { name: /Player 1.*0 \/ 1/ }).click()
+  await expect(dialog.locator('svg g[aria-pressed=true]')).toHaveCount(1)
+  await page.keyboard.press('Delete')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  expect((await snapshot())?.selectedPieceIDs).toEqual(before?.selectedPieceIDs)
+  expect((await snapshot())?.pieceCount).toEqual(before?.pieceCount)
+  await page.keyboard.press('Alt+a')
+  await expect(dialog).toContainText('A · Deployment options')
+  await expect(dialog.getByRole('spinbutton')).toHaveValue('1')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await page.keyboard.press('Delete')
+  await page.keyboard.press('Alt+a')
+  await expect(dialog).toContainText('Horizontal hex distance')
+  await expect(dialog).not.toContainText('Deployment options')
+  await expect(dialog.locator('svg g[aria-pressed=true]')).toHaveCount(0)
+})
+
+test('phone report opens from Map menu and expands the preview', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(url)
+  await waitForAppReady(page)
+  const drawer = await openDrawer(page)
+  await drawer.getByText('Analyze Map').click()
+  const dialog = page.getByRole('dialog', { name: /Analyze Map/ })
+  await expect(dialog).toContainText('Glyph access')
+  await dialog.getByRole('combobox').selectOption('Start zones')
+  await dialog.getByRole('button', { name: /Closest starts · 2/ }).click()
+  await expect(dialog.locator('svg g[aria-pressed=true]')).toHaveCount(2)
+  await dialog.getByLabel('Expand map').click()
+  await dialog.getByLabel('Zoom in').click()
+  await dialog.getByLabel('Fit map').click()
+  await dialog.getByLabel('Restore report').click()
+  await dialog.getByLabel('Close', { exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+})
+
+test('multiplayer filters affect glyph comparisons and every pair remains inspectable', async ({
+  page,
+}) => {
+  await page.goto(
+    mapUrl(FIXTURE_HEX_MAP, [
+      ...FIXTURE_PIECE_IDS,
+      '0~3~2~0~g1',
+      '1~0~2~0~z1',
+      '1~2~2~0~z2',
+      '1~1~3~0~z3',
+      '1~3~2~0~z4',
+      '2~1~2~0~y0',
+    ]),
+  )
+  await waitForAppReady(page)
+  await page.keyboard.press('Alt+a')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('Spread')).toBeVisible()
+  for (const name of ['Player 3', 'Player 4'])
+    await dialog.getByRole('checkbox', { name }).uncheck()
+  await expect(dialog.getByText('Equal')).toBeVisible()
+  await dialog.getByRole('button', { name: /^Glyph A/ }).press('Enter')
+  await expect(dialog.locator('svg g[aria-pressed=true]')).toHaveCount(3)
+  await dialog.getByRole('navigation').getByText('Start zones').click()
+  await dialog.getByRole('button', { name: /Player 1 to Player 4 · 3/ }).click()
+  await expect(dialog.locator('svg g[aria-pressed=true]')).toHaveCount(2)
+})

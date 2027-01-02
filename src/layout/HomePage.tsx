@@ -58,8 +58,8 @@ import WhatsNewDialog, { releaseNoteEntries } from './WhatsNewDialog'
 // 1. Define your lazy-loaded components
 const ReactPdfRoot = lazyWithRetry(() => import('../pdf-map/ReactPdfRoot'))
 const World = lazyWithRetry(() => import('../world/World'))
-// The pieces grid is only needed when its dialog is open; loading it lazily
-// keeps its table code out of the startup bundle.
+// Keep the reports out of the startup bundle.
+const AnalysisDialog = lazyWithRetry(() => import('../analysis/AnalysisDialog'))
 const PiecesGridDialog = lazyWithRetry(() => import('./PiecesGridDialog'))
 import { useApplyHotkeys } from '../controls/useApplyHotkeys'
 import { useHotkeyConfig } from '../controls/useHotkeyConfig'
@@ -157,6 +157,7 @@ export default function HomePage({
   // A number, so that a board change does not redraw the whole app.
   const maxLevel = useBoundStore(selectMaxLevel)
   const isAppReady = useAppReady()
+  const analyzing = useBoundStore((s) => s.currentDialog === DIALOGS.analyze)
   const isPiecesGridOpen = useBoundStore(
     (s) => s.currentDialog === DIALOGS.viewPiecesGrid,
   )
@@ -554,6 +555,11 @@ export default function HomePage({
       )}
       <EditPieceInventoryDialog />
       <ViewMapInventoryDialog />
+      {analyzing && (
+        <Suspense fallback={null}>
+          <AnalysisDialog />
+        </Suspense>
+      )}
       {hasOpenedPiecesGrid && (
         <Suspense fallback={null}>
           <PiecesGridDialog cameraControlsRef={cameraControlsRef} />
