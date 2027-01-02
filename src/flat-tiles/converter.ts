@@ -118,6 +118,8 @@ import {
  */
 export const SVG_CURVE_SEGMENTS = 24
 const BORDER_WIDTH = (SVG_BORDER_WIDTH / SVG_HEX_RADIUS) * HEXGRID_HEX_RADIUS
+/** A start zone leaves the land under it in view. PDF and SVG fill the hex. */
+const START_ZONE_SCALE = 0.5
 export type FlatTileCoverage = 'full' | 'partial' | 'none'
 
 export type FlatTileLabel = {
@@ -1713,6 +1715,8 @@ const makeRecipe = (
     ? get3HexStraightSvgPolygonPointsAt00(HEXGRID_HEX_RADIUS).corners
     : source?.fill.corners
   const fillGeometry = fillPoints ? geometryForPoints(fillPoints) : undefined
+  if (piece.terrain === HexTerrain.startZone)
+    fillGeometry?.scale(START_ZONE_SCALE, 1, START_ZONE_SCALE)
   const borderGeometry =
     source && piece.terrain !== HexTerrain.startZone
       ? geometryForPoints(source.outline.corners, true)
