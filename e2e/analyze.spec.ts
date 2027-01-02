@@ -97,3 +97,67 @@ test('multiplayer filters affect glyph comparisons and every pair remains inspec
   await dialog.getByRole('button', { name: /Player 1 to Player 4 · 3/ }).click()
   await expect(dialog.locator('svg g[aria-pressed=true]')).toHaveCount(2)
 })
+
+test('range-only presets trace attacks, swap sides and remember independent settings', async ({
+  page,
+}) => {
+  await page.goto(url)
+  await waitForAppReady(page)
+  await page.keyboard.press('Alt+a')
+  const dialog = page.getByRole('dialog')
+  const button = (name: string) =>
+    dialog.getByRole('button', { name, exact: true })
+  await button('Ranged threat').click()
+  await expect(dialog.getByText('Krav Maga Agents')).toBeVisible()
+  await expect(dialog.getByText('Range only')).toBeVisible()
+  await dialog.getByLabel('Move', { exact: true }).fill('0')
+  await dialog.getByLabel('Count firing positions per space').check()
+  await button('Pick start').click()
+  await button('Start at 0,2').click()
+  await expect(dialog.getByLabel('Deploy from')).toHaveValue('0,2')
+  await button('Target 2,2').click()
+  await expect(dialog.locator('svg line')).toHaveCount(1)
+  await button('Pick firing hex').click()
+  await button('Fire from 0,2').click()
+  await expect(dialog.getByText('From 0,2')).toBeVisible()
+  await button('Zelrig').click()
+  await expect(dialog.getByLabel('Move', { exact: true })).toHaveValue('6')
+  await button('Show worst attack').click()
+  await expect(dialog.getByText(/1 hit/)).toBeVisible()
+  await button('Show all attacks').click()
+  await expect(dialog.locator('svg line')).toHaveCount(0)
+  await button('Swap sides').click()
+  await expect(dialog.getByLabel('Attacker')).toHaveValue('z3')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Alt+a')
+  await expect(dialog.getByLabel('Attacker')).toHaveValue('z3')
+  await button('Ranged threat').click()
+  await expect(dialog.getByLabel('Move', { exact: true })).toHaveValue('0')
+  await button('Reset preset').click()
+  await expect(dialog.getByLabel('Move', { exact: true })).toHaveValue('6')
+})
+
+test('Zelrig shows a full cluster on a phone and keeps the warning when expanded', async ({
+  page,
+}) => {
+  const ids: string[] = []
+  for (let r = 0; r < 8; r++)
+    for (let x = 0; x < 17; x++) {
+      const coord = [x - Math.floor(r / 2), r, 0].join('~')
+      ids.push(`0~${coord}~g1`)
+      if (x < 3 || x >= 14) ids.push(`1~${coord}~${x < 3 ? 'z1' : 'z3'}`)
+    }
+  await page.goto(mapUrl({ ...FIXTURE_HEX_MAP, width: 17, length: 8 }, ids))
+  await waitForAppReady(page)
+  await page.keyboard.press('Alt+a')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Zelrig' }).click()
+  await expect(
+    dialog.getByText('Most hit at once').locator('..'),
+  ).toContainText('7')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await dialog.getByRole('button', { name: 'Show worst attack' }).click()
+  await dialog.getByLabel('Expand map').click()
+  await expect(dialog.getByText('Range only')).toBeInViewport()
+  await expect(dialog.getByText(/7 hit/)).toBeInViewport()
+})

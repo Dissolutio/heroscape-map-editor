@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   MdAdd,
   MdRemove,
@@ -13,6 +13,9 @@ import {
   terrainCapColors,
 } from '../world/maphex/hexColors'
 import type { Report } from './report'
+
+import type { ThreatView } from './ThreatPanel'
+import { ThreatLegend, ThreatLayer, type PickMode } from './ThreatLayer'
 
 const home = { scale: 1, x: 0, y: 0 }
 const tile = 'M0 -1 .866 -.5 .866 .5 0 1 -.866 .5 -.866 -.5Z'
@@ -83,6 +86,7 @@ function geometry(report: Report) {
 }
 
 type Props = {
+  threatView?: ThreatView
   report: Report
   highlighted: Set<string>
   select: (uid: string, zone: string) => void
@@ -91,6 +95,7 @@ type Props = {
   caption: string
 }
 export function AnalysisMap({
+  threatView,
   report,
   highlighted,
   select,
@@ -102,6 +107,12 @@ export function AnalysisMap({
     () => geometry(report),
     [report],
   )
+  const [mode, setMode] = useState<PickMode>('target')
+  // Changing a profile control (including Show worst attack) ends a pending pick.
+  const threatResult = threatView?.result
+  useEffect(() => {
+    if (threatResult) setMode('target')
+  }, [threatResult])
   const [view, setView] = useState(home)
   const drag = useRef<{
     x: number
@@ -139,6 +150,12 @@ export function AnalysisMap({
           {expanded ? <MdFullscreenExit /> : <MdFullscreen />}
         </IconButton>
       </div>
+      {threatView && (
+        <p className="text-xs">
+          <strong>Range only</strong> · Ignores paths, height, obstacles,
+          engagement, base fit and line of sight.
+        </p>
+      )}
       {/* biome-ignore lint/a11y/useSemanticElements: A fieldset cannot provide an SVG viewport. */}
       <svg
         aria-label="Analysis map"
@@ -179,81 +196,93 @@ export function AnalysisMap({
         <g stroke="white" strokeWidth=".04" opacity=".65">
           {tiles}
         </g>
-        {points.map(({ piece, label, zone, name, x, y, size }) => {
-          const active = highlighted.has(piece.uid)
-          const title =
-            (zone ? name : `Glyph ${label} · ${name}`) +
-            ' at ' +
-            piece.pieceCoords.q +
-            ', ' +
-            piece.pieceCoords.r +
-            ' · level ' +
-            piece.altitude
-          return (
-            // biome-ignore lint/a11y/useSemanticElements: HTML buttons cannot be placed inside SVG.
-            <g
-              key={piece.uid}
-              role="button"
-              aria-label={title}
-              aria-pressed={active}
-              tabIndex={0}
-              transform={`translate(${x} ${y}) scale(${size})`}
-              className="cursor-pointer outline-offset-2 hover:brightness-125"
-              opacity={highlighted.size && !active ? 0.48 : 1}
-              onClick={(e) => {
-                if (!e.detail || !drag.current?.moved) select(piece.uid, zone)
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  select(piece.uid, zone)
-                }
-              }}
-            >
-              <title>{title}</title>
-              {active && (
-                <circle
-                  r=".88"
-                  fill="white"
-                  stroke="#122437"
-                  strokeWidth=".11"
-                />
-              )}
-              {zone ? (
-                <circle
-                  r=".61"
-                  fill={virtualscapeTileColors[zone]}
-                  stroke="#182333"
-                  strokeWidth=".09"
-                />
-              ) : (
-                <path
-                  d={tile}
-                  transform="scale(.78)"
-                  fill="#20283b"
-                  stroke="#ffd264"
-                  strokeWidth=".13"
-                />
-              )}
-              <text
-                textAnchor="middle"
-                y=".25"
-                fill={zone ? 'white' : '#ffe38a'}
-                stroke="#131c2e"
-                strokeWidth=".13"
-                paintOrder="stroke"
-                fontSize={label.length > 1 ? '.59' : '.8'}
-                fontWeight="bold"
+        {threatView ? (
+          <ThreatLayer
+            view={threatView}
+            mode={mode}
+            dragged={() => !!drag.current?.moved}
+          />
+        ) : (
+          points.map(({ piece, label, zone, name, x, y, size }) => {
+            const active = highlighted.has(piece.uid)
+            const title =
+              (zone ? name : `Glyph ${label} · ${name}`) +
+              ' at ' +
+              piece.pieceCoords.q +
+              ', ' +
+              piece.pieceCoords.r +
+              ' · level ' +
+              piece.altitude
+            return (
+              // biome-ignore lint/a11y/useSemanticElements: HTML buttons cannot be placed inside SVG.
+              <g
+                key={piece.uid}
+                role="button"
+                aria-label={title}
+                aria-pressed={active}
+                tabIndex={0}
+                transform={`translate(${x} ${y}) scale(${size})`}
+                className="cursor-pointer outline-offset-2 hover:brightness-125"
+                opacity={highlighted.size && !active ? 0.48 : 1}
+                onClick={(e) => {
+                  if (!e.detail || !drag.current?.moved) select(piece.uid, zone)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    select(piece.uid, zone)
+                  }
+                }}
               >
-                {label}
-              </text>
-            </g>
-          )
-        })}
+                <title>{title}</title>
+                {active && (
+                  <circle
+                    r=".88"
+                    fill="white"
+                    stroke="#122437"
+                    strokeWidth=".11"
+                  />
+                )}
+                {zone ? (
+                  <circle
+                    r=".61"
+                    fill={virtualscapeTileColors[zone]}
+                    stroke="#182333"
+                    strokeWidth=".09"
+                  />
+                ) : (
+                  <path
+                    d={tile}
+                    transform="scale(.78)"
+                    fill="#20283b"
+                    stroke="#ffd264"
+                    strokeWidth=".13"
+                  />
+                )}
+                <text
+                  textAnchor="middle"
+                  y=".25"
+                  fill={zone ? 'white' : '#ffe38a'}
+                  stroke="#131c2e"
+                  strokeWidth=".13"
+                  paintOrder="stroke"
+                  fontSize={label.length > 1 ? '.59' : '.8'}
+                  fontWeight="bold"
+                >
+                  {label}
+                </text>
+              </g>
+            )
+          })
+        )}
       </svg>
-      <p className="min-h-10 text-sm" aria-live="polite">
-        {caption}
-      </p>
+      {threatView ? (
+        <ThreatLegend view={threatView} mode={mode} setMode={setMode} />
+      ) : (
+        <p className="min-h-10 text-sm" aria-live="polite">
+          {caption}
+        </p>
+      )}
     </div>
   )
 }

@@ -22,8 +22,29 @@ areas. The section and selections last for the current app session.
 All distances are horizontal hex counts. The preview shows the top occupied
 hex in each column with start and glyph markers overlaid. The footprint
 estimates the area spanned by those hexes, excluding model overhangs.
-Visible terrain counts exclude columns topped by obstacles. Playability,
-walking routes and threat coverage are future work.
+Visible terrain counts exclude columns topped by obstacles. Walking
+routes and legal figure placement are future work.
+
+## Available in slice 3
+
+**Ranged threat** opens the Krav Maga Agents preset. **Zelrig** opens
+the area attack preset. Both start at Move 6 and Range 7. Each keeps
+its own settings for the map. Choose a whole zone or **Pick start**,
+then **Pick firing hex** to isolate one position. **Pick target** traces
+one example shot and highlights the positions and starts that allow it.
+**Clear** returns to the whole attacking zone.
+
+For Zelrig, compare **Show worst attack** with **Show all attacks**.
+Numbers mark the figures affected by targeting that hex. A plus marks
+splash and D marks other defending spaces. Swap sides to test the reverse
+attack. A selected firing hex limits the comparison.
+
+These are horizontal estimates. Each visible land or fluid column and
+each starting coordinate supplies one candidate space. Movement ignores
+gaps and obstacles. A shot needs a distinct target within range. Zelrig
+uses one reference hex, excluding occupied defending spaces, and splash
+counts the target and its occupied horizontal neighbors. Neither preview
+checks paths, height, engagement, base fit or line of sight.
 
 ## Contents
 

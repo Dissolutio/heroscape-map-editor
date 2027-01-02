@@ -11,13 +11,22 @@ import useBoundStore from '../store/store'
 import { virtualscapeTileColors } from '../world/maphex/hexColors'
 import { AnalysisMap } from './AnalysisMap'
 import { analyze, distance, glyphRows, type Zone, type Report } from './report'
+import { ThreatPanel, type ThreatView } from './ThreatPanel'
+import { threat, type Profile, type ThreatSettings } from './threat'
 import './analysis.css'
 
-const sections = ['Overview', 'Glyph access', 'Start zones'] as const
+const sections = [
+  'Overview',
+  'Glyph access',
+  'Start zones',
+  'Ranged threat',
+  'Zelrig',
+] as const
 type Section = (typeof sections)[number]
 type Settings = {
   section: Section
   hidden: string[]
+  threats?: Partial<Record<Profile, ThreatSettings>>
   glyph?: string
   player?: string
   pair?: string
@@ -90,6 +99,27 @@ export default function AnalysisDialog() {
   }
   const { section, player } = settings
   const zoneView = section === 'Start zones'
+  const profile =
+    section === 'Ranged threat' || section === 'Zelrig' ? section : undefined
+  const options = profile ? settings.threats?.[profile] : undefined
+  const result = useMemo(
+    () => (profile ? threat(report, profile, options ?? {}) : undefined),
+    [profile, options, report],
+  )
+  const view: ThreatView | undefined =
+    result && profile
+      ? {
+          result,
+          settings: options ?? {},
+          update: (change) =>
+            update({
+              threats: {
+                ...settings.threats,
+                [profile]: { ...options, ...change },
+              },
+            }),
+        }
+      : undefined
   const comparison = compareGlyphs(report, settings)
   const { highlighted, caption } = mapSelection(report, settings, comparison)
   function selectGlyph(glyph: string, player?: string, within = false) {
@@ -147,7 +177,7 @@ export default function AnalysisDialog() {
           {!small && !expanded && (
             <nav
               aria-label="Report sections"
-              className="flex flex-col gap-1 border-border border-r p-3"
+              className="flex flex-col gap-1 overflow-y-auto border-border border-r p-3"
             >
               {sections.map((s) => (
                 <Button
@@ -176,33 +206,41 @@ export default function AnalysisDialog() {
                   (small ? '' : 'w-[48%] overflow-y-auto')
                 }
               >
-                {section === 'Overview' && <Summary report={report} />}
-                <h2 className="font-semibold text-lg">
-                  {zoneView ? 'Start zones' : 'Glyph access'}
-                </h2>
-                <p className="mb-3 text-muted-foreground">
-                  Horizontal hex distance ignores elevation, terrain and
-                  obstacles.
-                </p>
-                {!report.zones.length && (
-                  <p>Add start zones to measure distances.</p>
-                )}
-                {zoneView ? (
-                  <ZoneTable
-                    report={report}
-                    player={player}
-                    pair={settings.pair}
-                    selectZone={selectZone}
-                    selectPair={(pair) => update({ pair, player: undefined })}
-                  />
+                {view ? (
+                  <ThreatPanel view={view} zones={report.zones} />
                 ) : (
-                  <GlyphTable
-                    report={report}
-                    settings={settings}
-                    update={update}
-                    comparison={comparison}
-                    selectGlyph={selectGlyph}
-                  />
+                  <>
+                    {section === 'Overview' && <Summary report={report} />}
+                    <h2 className="font-semibold text-lg">
+                      {zoneView ? 'Start zones' : 'Glyph access'}
+                    </h2>
+                    <p className="mb-3 text-muted-foreground">
+                      Horizontal hex distance ignores elevation, terrain and
+                      obstacles.
+                    </p>
+                    {!report.zones.length && (
+                      <p>Add start zones to measure distances.</p>
+                    )}
+                    {zoneView ? (
+                      <ZoneTable
+                        report={report}
+                        player={player}
+                        pair={settings.pair}
+                        selectZone={selectZone}
+                        selectPair={(pair) =>
+                          update({ pair, player: undefined })
+                        }
+                      />
+                    ) : (
+                      <GlyphTable
+                        report={report}
+                        settings={settings}
+                        update={update}
+                        comparison={comparison}
+                        selectGlyph={selectGlyph}
+                      />
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -210,11 +248,15 @@ export default function AnalysisDialog() {
               className={
                 'flex min-w-0 flex-1 border-border bg-muted/20 px-4 py-2 ' +
                 (small && !expanded
-                  ? 'h-[55dvh] min-h-72 border-t'
+                  ? view
+                    ? 'h-[72dvh] min-h-[440px] border-t'
+                    : 'h-[55dvh] min-h-72 border-t'
                   : 'border-l')
               }
             >
               <AnalysisMap
+                key={profile ?? 'overview'}
+                threatView={view}
                 report={report}
                 highlighted={highlighted}
                 expanded={expanded}
